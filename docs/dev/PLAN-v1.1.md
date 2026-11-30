@@ -30,7 +30,10 @@ Earshot level built only from confirmed ability marks, never lost, with skill me
   (12 → 0 dB); with more, each other voice is spread around the planned level (about ±4 dB). A recurring
   noise is recognised after about 4–10 hearings, without feedback, and remembered for weeks (Agus 2010), so no
   0.5–2-s stretch of a recorded bed is heard more than about 4 times per player per fortnight (needs D4's longer
-  beds). Lead-ins vary. Bet: maskers learned as types, not samples (Agus 2010; Van Engen 2012).
+  beds). Always-on floor: every voice in every mix gets a small loudness drift (about ±1.5 dB, slower than 2 Hz)
+  and pace wobble (m ≈ 0.1), drawn new each trial, so no clip sounds the same twice and the level rank can flip
+  inside a trial (R13 §4; the scored words' local offsets are logged). Lead-ins vary. Bet: maskers learned as
+  types, not samples (Agus 2010; Van Engen 2012).
 - A2 Hear first, then choose: options appear only after the sound ends in every exercise; Repair's missing word
   anywhere in the sentence (now always last, 156/156). Options come from real confusions (the pooled error log and
   phoneme confusions, not only one-sound neighbours), 6 at the hardest closed step: a closed set behaves like open
@@ -147,6 +150,34 @@ Earshot level built only from confirmed ability marks, never lost, with skill me
   1.0's Seek dose is far below the study's (median 35 h in 30–60-minute sittings; transfer followed the tracing
   game, which 1.0 lacks; Whitton 2017).
 
+- D9 Live voices (the owner's idea, researched in R13): voices move while they talk, as three named kinds with their
+  own steps, and every voice in a mix draws from the same distribution (when only the target moved, or only the
+  others, accuracy shifted by 11 points, so a lone moving voice would be a new cue; McAuley 2020).
+  - swell, "Loudness moves" (Crowd, Far, Echo; Repair gets a "the word fades out" fill): peak-to-trough 0, 3, 6, 9,
+    12, 15 dB at an unchanged mean level; shapes trail-off, dip, lean-in, drift; each scored word's offset logged.
+    Level change costs nothing in itself (words roved over 30 dB were heard as well; Sommers 1994): it moves the
+    local signal-to-noise ratio, so its cost is predictable, and it closes the within-trial level-rank cue. In Far
+    it moves the direct sound only (turning away, stepping back), with a placeholder high-frequency roll-off.
+  - pace, "Uneven pace" (Crowd; a Strange family "an uneven talker"; Echo at low steps only): local duration
+    1 ± m at 0.7–1.3 Hz, m = 0, 0.2, 0.35, 0.5, 0.65, 0.75; m ≥ 0.5 is labelled a stress test and excluded from
+    marks (m = 0.5 cost 11 points among talkers while the clean sentence stayed ≈ 99 % clear; McAuley 2020; the
+    same talkers' slow-to-fast span is about m ≈ 0.4; Sommers 1994).
+  - lilt, "Melody" (Crowd, Voices; a gated bet): named conditions, not a ladder: everyone natural, everyone lively
+    (×1.5 contour), everyone flat (×0.25), the target apart from the others (the easy one). Matched lively or matched
+    flat voices were the hardest to separate and a mismatch helped by 4–9 dB (Calandruccio 2019, produced speech);
+    processed contours moved thresholds less (Shen & Souza 2017; Binns & Culling 2007). Never inverted or random
+    contours (they cost most and teach nothing real; Miller 2010). Behind a quality gate: the recogniser passes
+    ≥ 98 % of clips per condition, and the owner hears 20 random clips blind with ≤ 1 marked "broken".
+  - Staging by B2: the kinds are distinct and may mix once learned; the steps of one kind are confusable (runs ≥ 5,
+    named on screen). A kind enters when the primary dial's edge has held ≥ 2 days, or as a plateau or ceiling
+    lever; the first week hears only the floor; the primary dial eases by the predicted cost; yardstick sets and the
+    Lab stay at the floor. Bet: holding on to a voice that moves, and no shortcut from a voice that holds still (new;
+    no study has trained with within-utterance movement). The app quotes what studies found about listening, never
+    that this training transfers.
+  - Measured on the board's 34 clips (10 voices): within-utterance F0 SD 1.9–3.5 semitones, close to natural reading
+    (≈ 2.5–2.9), so our voices are not unusually flat; a prototype pitch-synchronous resynthesis scaled that SD by
+    1.35–1.56× at ×1.5 for 8 of 10 voices but flattening reached only 0.27–0.48×, hence the gate.
+
 ### E. Lab
 - E1 An open-set check (type the sentence, natural held-out voices; the target's level rank roved from the start);
   E2 Two voices gets new sentences each week, and pooled data show whether its thresholds sit below 0 dB, where the
@@ -170,17 +201,21 @@ Earshot level built only from confirmed ability marks, never lost, with skill me
 - M1 Engine: B1–B5, B9, B10 with the sim learners extended (daily dose threshold, random-mix penalty for
   confusable conditions, switch cost, stage gates in days, runs ≥ 5). Check: sims compare 1.0 vs 1.1 schedules; shortcut, memory and level responders within
   chance + 0.05 per bin.
-- M2 Sound: A1 per-trial noise mixes and level roving; D1 lazy packs. Check: levels within 0.5 dB of plan; no bed
-  heard on more than its planned share of trials; first session loads ≤ 4 MB on Pages; single file still
-  offline-complete.
-- M3 Content: D2–D5 packs, D4 pools, D6 missions; licence ledger. Check: recogniser pass on every clip; budget; no
+- M2 Sound: A1 per-trial noise mixes, level roving and the always-on floor; D9 swell and pace (WSOLA with a varying
+  hop and a time map for word times); D1 lazy packs. Check: levels within 0.5 dB of plan; no bed
+  heard on more than its planned share of trials; swell keeps the part's level within 0.5 dB and logs each scored
+  word's offset within 0.5 dB; pace keeps duration within ±3 % and word times within 15 ms; added render time
+  ≤ 30 ms per trial on a mid-range phone; a responder that follows the momentarily quieter voice, or the only moving
+  voice, stays within chance + 0.05; first session loads ≤ 4 MB on Pages; single file still offline-complete.
+- M3 Content: D2–D5 packs, D4 pools, D6 missions; licence ledger; each training voice's within-utterance pitch
+  movement (semitones) listed in docs/dev/STIMULI.md. Check: recogniser pass on every clip; budget; no
   0.5-s stretch of a recorded bed heard more than 4 times per fortnight by a simulated daily player.
 - M4 Answers: A4 typed answers (scorer with ≥ 200 test cases), A2 confusion-based options, A6 catch trials, A7
   strategy spotting. Check: scorer
   agreement with hand-scored cases ≥ 95 %; phone typing fits 360×640 with the keyboard open.
 - M5 Game: C1–C8, B8. Check: calibration sims (level overclaim ≤ 5 %, non-learner PBs ≤ 10 % of sessions); no
   counters in a row anywhere; two-minute start unchanged.
-- M6 Conversation exercise (D7), Seek Trace (D8) and Lab E1–E5. Check: two-minute start on a fresh agent; Lab sims.
+- M6 Conversation exercise (D7), Seek Trace (D8), D9 lilt behind its gate (else 1.2) and Lab E1–E5. Check: two-minute start on a fresh agent; Lab sims.
 - M7 Reviews (stimuli, play/a11y, fresh players, claims), fixes, guide 1.1, release.
 
 ## 4. Absorbed from the 1.0 backlog
