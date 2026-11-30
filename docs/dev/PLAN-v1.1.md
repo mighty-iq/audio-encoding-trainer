@@ -51,15 +51,18 @@ Earshot level built only from confirmed ability marks, never lost, with skill me
 
 ### B. Progress that is real (progression)
 - B1 Concentrated dose: a sitting trains ≤ 3 exercises, ≥ 60 scored trials for the one at its edge and ≥ 40 for
-  the others, sets of one exercise within about 30 minutes, the rest on other days; the daily amount is a model
-  parameter. Learning builds between days once a per-day amount is reached, and trials per day matter more than the
-  total (Wright & Sabin 2007, tones). Listen-only blocks: after a scored block, as many new items from the same talker
-  and kind play while the player rests on the summary screen (8 scored, then 8 heard, in Strange's accent work), and
-  each heard item counts toward the daily amount. With accented sentences in noise, 40 written + 40 heard a day
-  equalled 80 written on a new talker of the accent, and 40 written alone did nothing measurable; with a new speech
-  category, 120 practised + 120 heard beat 240 practised (Wright et al. 2015; exposure was unattended and came
-  straight after practice; other orders, delays and attentive listening are untested). So accent and talker work
-  counts ≥ 80 items a day, of which ≥ 40 scored.
+  the others, the rest on other days. These amounts are a working rule and a model parameter, not measured
+  thresholds: a daily minimum exists and is task-specific (360 tone trials a day did nothing, 900 worked; 40 written
+  sentences a day did nothing on a new talker, 80 worked; Wright & Sabin 2007; Wright et al. 2010, 2015). Listen-only
+  blocks: as many new items as the scored block, from its talkers and conditions, played directly before (a warm-up)
+  or after it in the same sitting while the player rests (15 minutes apart is the outer limit: a 15-minute gap
+  weakened the effect and 4 hours abolished it); attention is not required. Each such item counts toward the daily
+  amount, never on a day without scored practice of that exercise, and never when it is other material (exposure
+  helped only when it shared the trained feature). Tested: 40 written + 40 heard a day equalled 80 written on a new
+  talker of the accent; 360 + 360 tone trials matched 900 (Wright et al. 2015, 2010). So accent and talker work
+  counts ≥ 80 items a day, of which ≥ 40 scored, in blocks of about 8 scored then 8 heard. Short breaks between
+  sets stay breaks and do not count. Nothing rewards play past the day's amount: the app marks "today's amount
+  reached", never total minutes (hours played did not predict gains in a 5-week game trial; Reynard 2022).
 - B2 Variety by readiness, counted in days. Confusable conditions within an exercise (fine steps of one dial,
   spatial layouts, small pitch gaps, sound-alike options) go blocked → runs → random: runs of ≥ 5 trials of one
   condition, each trial labelled with the condition's name (runs of 3 gave no learning, 5 did, 8 more; a named label
@@ -153,7 +156,9 @@ Earshot level built only from confirmed ability marks, never lost, with skill me
   probes also score whole sentences, where the one controlled transfer appeared (Whitton 2017); E5 probe items never
   repeat for a player (a repeated sentence list gained 2.7 dB from item learning, unique lists 0.3 dB; Yund & Woods
   2010); sentence probes count from the third run, digits from the second (Smits 2013), the first week's runs
-  serving as practice; a real gain must exceed the ≈ 0.1–0.2 dB per session of procedural drift.
+  serving as practice; a real gain must exceed the ≈ 0.1–0.2 dB per session of procedural drift. Lab scores and the
+  real-life diary are shown side by side, never merged (self-rated hearing did not track a lab multi-talker score;
+  resistance to an auditory distractor did, apart from fine-timing hearing; Oberfeld & Klöckner-Nowotny 2016).
 
 ## 3. Milestones and acceptance checks
 - M0 (1.0.1, small): C9 claim fixes; Crowd with one other voice floored at 0 dB target-to-masker ratio (until A1's
