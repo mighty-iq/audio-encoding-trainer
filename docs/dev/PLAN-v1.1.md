@@ -53,8 +53,13 @@ Earshot level built only from confirmed ability marks, never lost, with skill me
 - B1 Concentrated dose: a sitting trains ≤ 3 exercises, ≥ 60 scored trials for the one at its edge and ≥ 40 for
   the others, sets of one exercise within about 30 minutes, the rest on other days; the daily amount is a model
   parameter. Learning builds between days once a per-day amount is reached, and trials per day matter more than the
-  total (Wright & Sabin 2007, principle only: its numbers are for tones); the 40–80 sentences and the listen-only
-  half-trials (6–8 items right after a set) rest on Wright et al. 2010 and 2015.
+  total (Wright & Sabin 2007, tones). Listen-only blocks: after a scored block, as many new items from the same talker
+  and kind play while the player rests on the summary screen (8 scored, then 8 heard, in Strange's accent work), and
+  each heard item counts toward the daily amount. With accented sentences in noise, 40 written + 40 heard a day
+  equalled 80 written on a new talker of the accent, and 40 written alone did nothing measurable; with a new speech
+  category, 120 practised + 120 heard beat 240 practised (Wright et al. 2015; exposure was unattended and came
+  straight after practice; other orders, delays and attentive listening are untested). So accent and talker work
+  counts ≥ 80 items a day, of which ≥ 40 scored.
 - B2 Variety by readiness, counted in days. Confusable conditions within an exercise (fine steps of one dial,
   spatial layouts, small pitch gaps, sound-alike options) go blocked → runs → random: runs of ≥ 5 trials of one
   condition, each trial labelled with the condition's name (runs of 3 gave no learning, 5 did, 8 more; a named label
