@@ -1,6 +1,6 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-11-28 18:12 UTC
+Updated: 2026-11-30 17:29 UTC
 
 ## Phase
 1.1 — phase 1 (research and plan). Earshot 1.0.0 is released on `main` (c5fbb63). The owner asked (2026-11-28) for
@@ -8,10 +8,14 @@ research into better progression, level tracking and other game features, and an
 real-world transfer. Plan gate: decision board + short plan message, then wait for the owner's go.
 
 ## Running subagents
-- R12 reader: Wright et al. 2010 and 2015 in full (plan B1's daily amount and listen-only rule), Hickson 2007
-  effect sizes, Oberfeld 2016, Reynard 2022 → docs/research/v1.1/R12-papers-fetched.md (uncommitted until checked).
+- None. R12 (Wright 2010/2015 etc.) and R13 (live voices) done.
 
 ## Done since the last milestone
+- Owner's idea (2026-11-30): voices that change while speaking → R13 → plan D9 "Live voices" (swell, pace, lilt
+  behind a gate) + A1 always-on floor; board 1.1 republished with a Live voices card and a playable sketch (both
+  voices move; DSP prototype of varying-speed WSOLA, TD-PSOLA and gain curves kept outside the repository in the
+  container folder proto/, to become js/audio/dsp code in M2). R12: listen-only blocks 1:1 with the scored block,
+  adjacent (≤ 15 min), same material; accent work ≥ 80 items a day.
 - 1.1 research: R0, R7, R8, R9; R10 (seven core papers the owner supplied, read in full) and R11 (16 papers through
   Scholar) corrected the plan (A1 retargeted to the recorded loops + level roving; B1 numbers; B2 in days, runs ≥ 5
   with named conditions; B8–B10; C2 yardsticks; D8 Seek Trace; E4–E5); decision board 1.1 republished with a
