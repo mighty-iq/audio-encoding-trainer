@@ -1,4 +1,5 @@
-/* Earshot audio assets: lazy decode of base64 clips from ES.packs into 16 kHz AudioBuffers, LRU cache (<= 60 s of
+/* Earshot audio assets: lazy decode of base64 clips from ES.packs into 16 kHz AudioBuffers (waiting for a lazily loaded
+   pack through ES.core.loader when there is one; plan 1.1 D1), LRU cache (<= 60 s of
    audio), measured active levels. Decoding uses an OfflineAudioContext, so it needs no user gesture. MIT licence. */
 (function (root) {
   'use strict';
@@ -47,24 +48,47 @@
     ids.sort(function (a, b) { return cache[a].t - cache[b].t; });
     for (var i = 0; i < ids.length && total > LIMIT_SEC; i++) { total -= cache[ids[i]].sec; delete cache[ids[i]]; }
   }
+  /* Plan 1.1 D1 (lazy packs on Pages): a clip whose pack is not loaded yet waits for ES.core.loader.pack(name) ->
+     Promise (the shell's loader; one wait per pack). Without a loader every pack is present, as in 1.0. */
+  function loader() { var L = ES.core && ES.core.loader; return L && typeof L.pack === 'function' ? L : null; }
+  var packWait = {};
+  function waitPack(name) {
+    if (!packWait[name]) {
+      var done = function () { delete packWait[name]; };
+      packWait[name] = Promise.resolve().then(function () { return loader().pack(name); })
+        .then(function (r) { done(); return r; }, function (err) { done(); throw err; });
+    }
+    return packWait[name];
+  }
+  function lazyPack(id) { var m = !raw(id) && loader() ? manifest()[id] : null; return m && m.pack ? m.pack : null; }
   function entry(id) {
     var e = cache[id];
     if (e) { e.t = ++tick; return e; }
-    var d = raw(id);
-    if (!d) return null;
+    var d = raw(id), pk = d ? null : lazyPack(id);
+    if (!d && !pk) return null;
     e = cache[id] = { t: ++tick, sec: 0, buf: null, adb: null, pin: false, p: null };
-    e.p = decode(b64ToArrayBuffer(d)).then(function (b) {
+    var loaded = true, src = d ? decode(b64ToArrayBuffer(d)) : waitPack(pk).then(function () {
+      var r = raw(id);
+      if (!r) throw new Error('missing clip ' + id + ' (pack ' + pk + ' loaded without it)');
+      loaded = true;
+      return decode(b64ToArrayBuffer(r));
+    }, function (err) { loaded = false; throw err; });
+    e.p = src.then(function (b) {
       if (cache[id] !== e) return b; // released while decoding
       e.buf = b; e.sec = b.duration; total += e.sec; evict();
       return b;
-    }, function (err) { if (cache[id] === e) delete cache[id]; throw new Error('cannot decode clip ' + id + ': ' + (err && err.message || err)); });
+    }, function (err) {
+      if (cache[id] === e) delete cache[id]; // a later call tries again
+      var msg = err && err.message || err;
+      throw new Error(loaded ? (/^missing clip/.test(msg) ? msg : 'cannot decode clip ' + id + ': ' + msg) : 'cannot load the pack of clip ' + id + ' (' + pk + '): ' + msg);
+    });
     return e;
   }
 
   A.assets = {
     limitSec: LIMIT_SEC,
     sampleRate: function () { decodeCtx(); return A.RENDER_SR; },
-    has: function (id) { return !!cache[id] || !!raw(id); },
+    has: function (id) { return !!cache[id] || !!raw(id) || !!lazyPack(id); },
     meta: function (id) { return manifest()[id] || null; },
     // Promise<AudioBuffer> (mono, at the render rate).
     buffer: function (id) {

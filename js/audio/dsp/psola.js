@@ -2,8 +2,8 @@
    docs/research/v1.1/R13-changing-voices.md §5, §7.3, §7.6-3). Ported from the lead's prototype (MIT) and sped up.
    Used only when ES.audio.native.liltOk is true (false until M6's quality gate passes). Pure; MIT licence.
    - D.pitchTrack(x, sr): YIN-style F0 track (cumulative-mean-normalised difference) on an 8 kHz copy, 10 ms hop,
-     octave repair per voiced run, median of 5
-   - D.pitchMarks(x, sr, tr): one mark per period on voiced runs (peaks of a 1 kHz low-passed copy)
+     octave repair against nearby frames, median of 5
+   - D.pitchMarks(x, sr, tr): one mark per period on voiced runs (peaks of a copy low-passed near F0)
    - D.psola(x, sr, tr, marks, ratioAt): TD-PSOLA; duration kept; asymmetric Hann grains, so ratio 1 rebuilds x
    - D.lilt(x, sr, {k}): the contour scaled around the clip's median, F0' = med (F0 / med)^k, shifts within +-5 st */
 (function (root) {
@@ -15,10 +15,11 @@
   function lp2(x, sr, fc) { return D.filter(x, [D.biquad('lowpass', fc, Math.SQRT1_2, sr), D.biquad('lowpass', fc, Math.SQRT1_2, sr)]); }
   function median(a) { var b = Array.prototype.slice.call(a).sort(function (u, v) { return u - v; }); return b.length ? b[b.length >> 1] : 0; }
 
-  /* Track: frames of 30 ms every 10 ms on a copy at about 8 kHz. Pass 1 takes each frame's lowest normalised
-     difference between fmin and fmax; frames with energy within 30 dB of the loudest and periodicity > 0.5 are
-     voiced (runs shorter than 3 frames dropped). Pass 2 re-picks each voiced frame's lag within 0.8-1.25 x its run's
-     median lag (removes octave jumps), with parabolic interpolation; then a median of 5.
+  /* Track: frames of 30 ms every 10 ms on a copy at about 8 kHz. Pass 1 takes each frame's first normalised
+     difference dip below 0.15 between fmin and fmax (YIN's absolute threshold), else its lowest; frames with energy within 30 dB of the loudest and periodicity > 0.5 are
+     voiced (runs shorter than 3 frames dropped). Pass 2 re-picks each voiced frame's lag within 0.75-1.34 x the median
+     lag of its neighbours (+-70 ms of the same run: follows intonation of +-5 st, removes octave jumps), with
+     parabolic interpolation; then a median of 5.
      Returns {sr, hop, start (sample of frame 0's centre), f0: Float32Array (Hz, 0 = unvoiced), voiced, median}. */
   D.pitchTrack = function (x, sr, o) {
     o = o || {};
@@ -44,6 +45,11 @@
         CM[off + tau] = c;
         if (tau >= tmin && tau <= tmax && c < bv) { bv = c; best = tau; }
       }
+      // YIN's absolute threshold: the first dip below 0.15 (the shortest plausible period) beats a deeper dip at a
+      // multiple of it (octave-down errors on very regular stretches); else the global minimum
+      for (tau = tmin; tau <= tmax; tau++) {
+        if (CM[off + tau] < 0.15) { while (tau < tmax && CM[off + tau + 1] < CM[off + tau]) tau++; best = tau; bv = CM[off + tau]; break; }
+      }
       lag[f] = best; conf[f] = 1 - bv;
     }
     var voiced = new Uint8Array(nF), thr = o.periodicity == null ? 0.5 : o.periodicity, raw = new Float32Array(nF), f0 = new Float32Array(nF), h;
@@ -53,10 +59,10 @@
       if (!voiced[f]) { f++; continue; }
       var g = f; while (g < nF && voiced[g]) g++;
       if (g - f < 3) { for (h = f; h < g; h++) voiced[h] = 0; f = g; continue; }
-      var good = [], all = [];
-      for (h = f; h < g; h++) { all.push(lag[h]); if (conf[h] > 0.75) good.push(lag[h]); }
-      var ml = median(good.length >= 3 ? good : all), lo = Math.max(tmin, Math.floor(ml * 0.8)), hi = Math.min(tmax, Math.ceil(ml * 1.25));
       for (h = f; h < g; h++) {
+        var good = [], all = [];
+        for (var q0 = Math.max(f, h - 7); q0 < Math.min(g, h + 8); q0++) { all.push(lag[q0]); if (conf[q0] > 0.75) good.push(lag[q0]); }
+        var ml = median(good.length >= 3 ? good : all), lo = Math.max(tmin, Math.floor(ml * 0.75)), hi = Math.min(tmax, Math.ceil(ml * 1.34));
         var o2 = h * M, bt = lo, bb = 2;
         for (tau = lo; tau <= hi; tau++) if (CM[o2 + tau] < bb) { bb = CM[o2 + tau]; bt = tau; }
         var pq = bt;
@@ -77,18 +83,26 @@
     return { sr: sr, hop: hop * k, start: Math.round(W / 2) * k, f0: f0, voiced: voiced, median: median(vals) };
   };
   function frameAt(tr, i) { var f = Math.round((i - tr.start) / tr.hop); return f < 0 ? 0 : f >= tr.f0.length ? tr.f0.length - 1 : f; }
-  // Within-utterance F0 spread (semitones SD around the median) of a track; R13 §7.6-4 reports it per voice.
+  // Within-utterance F0 spread (semitones SD around the median) of a track, without the two frames at each end of a
+  // voiced run (pitch at voicing onsets and offsets is unreliable); R13 §7.6-4 reports it per voice.
   D.f0SdSt = function (tr) {
-    var v = [], s = 0, s2 = 0;
-    for (var f = 0; f < tr.f0.length; f++) if (tr.voiced[f] && tr.f0[f] > 0) v.push(12 * Math.log(tr.f0[f] / tr.median) / Math.LN2);
+    var v = [], s = 0, s2 = 0, n = tr.f0.length, f = 0;
+    while (f < n) {
+      if (!tr.voiced[f]) { f++; continue; }
+      var g = f; while (g < n && tr.voiced[g]) g++;
+      for (var h = f + 2; h < g - 2; h++) if (tr.f0[h] > 0) v.push(12 * Math.log(tr.f0[h] / tr.median) / Math.LN2);
+      f = g;
+    }
     v.forEach(function (u) { s += u; s2 += u * u; });
     return v.length > 1 ? Math.sqrt(Math.max(0, s2 / v.length - (s / v.length) * (s / v.length))) : 0;
   };
 
-  // Pitch marks: in each voiced run, peaks (of the run's dominant polarity) of a 1 kHz low-passed copy, one per
-  // local period (searched within 0.75-1.25 periods of the last mark).
+  // Pitch marks: in each voiced run, peaks (of the run's dominant polarity) of a copy low-passed at 1.5 x the voice's
+  // median F0 (a near-sinusoid at F0: one peak per period, so marks keep their phase; a 1 kHz low-pass, as in the
+  // prototype, leaves the first formant's ringing and lets marks hop between its peaks), one per local period
+  // (searched within 0.75-1.25 periods of the last mark).
   D.pitchMarks = function (x, sr, tr) {
-    var lp = lp2(x, sr, 1000), out = [], nF = tr.f0.length, f = 0, i;
+    var lp = lp2(x, sr, D.clamp(1.5 * (tr.median || 150), 90, 600)), out = [], nF = tr.f0.length, f = 0, i;
     while (f < nF) {
       if (!tr.voiced[f]) { f++; continue; }
       var g = f; while (g < nF && tr.voiced[g]) g++;
