@@ -12,6 +12,7 @@
   ES.engine = ES.engine || {};
   var E = ES.engine;
   var LN2PI8 = Math.PI / 8, GRID = 61, DAY = 86400000;
+  var HELD_W = 0.3;   // weight of a held condition step's own update on a trial whose level dial carried the staircase
 
   function L(z) { return z >= 0 ? 1 / (1 + Math.exp(-z)) : Math.exp(z) / (1 + Math.exp(z)); }
   function logit(p) { p = Math.min(1 - 1e-9, Math.max(1e-9, p)); return Math.log(p / (1 - p)); }
@@ -376,9 +377,21 @@
       // too lets confounded posteriors wander off). Every dial is the focus often enough (bandit + staleness).
       var fid = set.focus && dials[set.focus] !== undefined ? set.focus : act[0].id;
       var keff = Math.pow(k, 0.7), now = self.clock();
+      // 1.1 B2 runs: when the trial held a condition step (the focus dial at a fixed step for the run) and the
+      // exercise's level dial carried the staircase (decision.primary), the dial that moved is the one the trial
+      // informs: it learns first and fully; the held step learns at a fraction (HELD_W), from the updated level, so its
+      // threshold still follows across runs at different steps (lead request 2026-12-03: Crowd's tmr never learned in
+      // a blocked set that held another dial)
+      var prim = trial.meta && trial.meta.decision && trial.meta.decision.primary;
+      var plan = prim && prim !== fid && dials[prim] !== undefined && act.some(function (d) { return d.id === prim; }) ? [[prim, 1], [fid, HELD_W]] : [[fid, 1]];
+      plan.forEach(function (step, si) {
+      if (si > 0) {
+        posts = act.map(function (d) { return post(ex, d, ck); });
+        comps = act.map(function (d, i) { return compP(d, dials[d.id], posts[i], zs, offsetFor(ex, d, dials, offDb, set.focus)); });
+      }
       act.forEach(function (d, j) {
-        if (d.id !== fid) return;
-        var w = 1;
+        if (d.id !== step[0]) return;
+        var w = step[1];
         var others = 1;
         for (var i = 0; i < act.length; i++) if (i !== j) others *= comps[i];
         var pr = posts[j];
@@ -409,6 +422,7 @@
         if (r.u % 8 === 0) { r.h = r.h || []; r.h.push(Math.round(d.dir * d.slope * r.m * 1000) / 1000); if (r.h.length > 10) r.h.shift(); }
         st.dials[key(ck, d.id)] = r;
         out.updated.push(d.id);
+      });
       });
       return out;
     }

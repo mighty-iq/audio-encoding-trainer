@@ -160,3 +160,44 @@ export const tests = [
     }
   } }
 ];
+// lead's list (2026-12-03): the level dial learns inside held conditions; measured rooms by distance; beds to decode early
+tests.push(
+  { name: 'B2 runs: in a set that holds a condition step, the level dial that carried the staircase learns (Crowd tmr), the held step at a fraction', fn(ES, assert) {
+    const E = ES.engine;
+    let now = T0;
+    const lr = E.learner.create(null, () => now);
+    const sc = E.flow.start('crowd', { learner: lr, mode: 'edge', seed: 'test:crowd:1', trials: 24 });
+    let spec, held = 0;
+    while ((spec = E.flow.next(sc))) {
+      const pr = spec.meta.decision.primary;
+      if (pr) { held++; assert.equal(pr, 'tmr'); assert.notEqual(spec.setting.focus, 'tmr'); }
+      const before = JSON.parse(JSON.stringify(lr.state.dials));
+      const up = E.flow.answer(sc, spec, { picks: spec.question.slots.map((s, i) => (i % 2 ? s.answer : s.options.find((o) => o !== s.answer))) }).update;
+      if (pr && up && up.updated.length) {
+        assert.equal(up.updated[0], 'tmr', 'the level dial learns first');
+        const k = 'crowd.' + spec.setting.focus, nb = before[k] ? before[k].n : 0;
+        assert.ok(Math.abs(lr.state.dials[k].n - nb - 0.3) < 0.011, 'the held step learns at 0.3: ' + (lr.state.dials[k].n - nb));
+      }
+      now += 7000;
+    }
+    E.flow.end(sc);
+    assert.ok(held >= 8, 'trials with a held step: ' + held);
+    assert.ok(lr.state.dials['crowd.tmr'] && lr.state.dials['crowd.tmr'].n >= 8, 'tmr learned: ' + JSON.stringify(lr.state.dials['crowd.tmr']));
+  } },
+  { name: 'D3 measured rooms: the response measured nearest the trial’s distance (among the nearest reverberation step); bedsNeeded lists beds to decode early', fn(ES0, assert) {
+    const ES = real(); if (!ES) return;
+    const E = ES.engine, man = ES.data.manifest.clips, F = E.items.far;
+    for (let s = 0; s < 200; s++) {
+      const dist = [1, 1.5, 2, 3, 4, 6][s % 6], lvl = s % 9, got = F.measuredRoom(ES.core.rng('mr:' + s), lvl, dist);
+      if (!got) continue;
+      const rivals = E.items.data.idx().rirs.map((id) => man[id]).filter((c) => dist <= 0.8 * E.items.data.ROOM_LEN[c.room.size] && Math.abs(F.rtLevel(c.rt60) - lvl) === Math.abs(got.L - lvl));
+      const d = (c) => Math.abs(Math.log(c.room.dist / dist));
+      assert.ok(rivals.every((c) => d(c) >= d(got.c) - 0.011), 'nearest measured distance for ' + dist + ' m: ' + got.c.room.dist);
+    }
+    const fresh = E.learner.create(null, () => T0), old = E.learner.create({ n: 9, dials: {} }, () => T0);
+    const b1 = E.bedsNeeded(['far', 'crowd'], { learner: fresh }), b2 = E.bedsNeeded({ sets: [{ exId: 'echo' }] }, { learner: old, limit: 6 });
+    assert.ok(b1.length && b1.every((id) => ES.data.packs[man[id].pack].stage === 'first'), 'first day: first-pack beds ' + b1);
+    assert.equal(b2.length, 6); b2.forEach((id) => assert.equal(man[id].kind, 'bed'));
+    assert.deepEqual(E.bedsNeeded(['strange', 'repair']), [], 'exercises without recorded beds');
+  } }
+);

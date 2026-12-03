@@ -7,7 +7,8 @@
    - phase(learner, now) → 'first' | null: 'first' for a player with no answered trial yet, or whose first answered
      trial was today (state.d0, stamped by flow.start for a new player); never for a 1.0 player (trials before d0).
    - packsNeeded(plan, opts) → pack names the plan's exercises read in this phase (plan: the planner's result, a list
-     of exercise ids or one id; 'lab' asks for the Lab's packs), for the shell's loader.
+     of exercise ids or one id; 'lab' asks for the Lab's packs), for the shell's loader; bedsNeeded(plan, opts) → the
+     recorded beds it will most likely play first (to decode early).
    - Every generator call (make, exposure) runs in the phase its ctx names (ctx.packs: 'first' | 'all'); a tutorial
      without one takes the app learner's phase. flow and the planner pass it. */
 (function (root) {
@@ -63,6 +64,25 @@
       return ph !== 'first' || st === 'first';
     }).sort();
   }
+  /* The recorded beds a plan will most likely play first, for the shell to decode before the session starts (a bed's
+     first decode delays a trial by 110–160 ms on a slow phone: requests 2026-12-03, m23-audio). The bed scheduler
+     (items/beds.js) plays this player's least-heard stretches, so the beds with the fewest hearings over the last three
+     weeks come first. opts: {learner, now, phase, limit (default 4)}. Returns clip ids (kind 'bed'). */
+  var BED_USE = { far: null, echo: null, crowd: ['cafe', 'hum', 'party', 'street'], voices: ['cafe'] };   // null: every kind
+  function bedsNeeded(plan, opts) {
+    opts = opts || {};
+    var exs = exercisesOf(plan).filter(function (ex) { return BED_USE.hasOwnProperty(ex); });
+    if (!exs.length || !I.beds) return [];
+    var lr = lrOf(opts.learner), t = opts.now || (lr && typeof lr.clock === 'function' ? lr.clock() : Date.now());
+    var ph = opts.phase !== undefined ? opts.phase : phase(lr, t), all = exs.some(function (ex) { return BED_USE[ex] === null; }), kinds = {};
+    exs.forEach(function (ex) { (BED_USE[ex] || []).forEach(function (k) { kinds[k] = 1; }); });
+    return X().using(ph === 'first' ? 'first' : null, function () {
+      var cand = I.beds.candidates(all ? null : Object.keys(kinds));
+      cand.forEach(function (c) { c.load = I.beds.totals(lr, c.id, t).reduce(function (a, x) { return a + x; }, 0); });
+      cand.sort(function (a, b) { return a.load - b.load || (a.id < b.id ? -1 : 1); });
+      return cand.slice(0, opts.limit || 4).map(function (c) { return c.id; });
+    });
+  }
   // The phase a generator call runs in: ctx.packs when named; a tutorial without one takes the app learner's phase;
   // else the phase in force (a call from inside flow keeps flow's).
   function stageFor(ctx) {
@@ -87,6 +107,7 @@
   }
   wrap();
 
-  E.packs = { phase: phase, stamp: stamp, ownReady: ownReady, runnable: runnable, packsNeeded: packsNeeded, exercisesOf: exercisesOf, wrap: wrap };
+  E.packs = { phase: phase, stamp: stamp, ownReady: ownReady, runnable: runnable, packsNeeded: packsNeeded, bedsNeeded: bedsNeeded, exercisesOf: exercisesOf, wrap: wrap };
   E.packsNeeded = packsNeeded;
+  E.bedsNeeded = bedsNeeded;
 })(typeof window !== 'undefined' ? window : globalThis);

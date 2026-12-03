@@ -130,6 +130,7 @@
       floor: !!dec.floor, saturated: !!dec.saturated, coach: dec.coach || null };
     if (dec.sw) spec.meta.decision.sw = dec.sw;          // planned easier by this switch cost (B2); p is the model's
     if (dec.run) spec.meta.decision.run = dec.run;
+    if (dec.primary) spec.meta.decision.primary = dec.primary;   // the dial that carried the staircase inside a held step
     if (dec.capped) spec.meta.decision.capped = true;
     // The generator reports what it delivered (relaxations; Crowd never below 0 dB with one other voice: 1.0.1,
     // plan A1 interim). When that differs from the plan, the planned accuracy is the model's p for what was played.

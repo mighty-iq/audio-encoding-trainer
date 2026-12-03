@@ -17,7 +17,8 @@
   function val(id, i) { var d = E.dialDef('far', id); return d.values[Math.max(d.min, Math.min(d.max, Math.round(i)))]; }
   /* D3 measured rooms (PLAN-v1.1 D3; docs/dev/STIMULI.md "Measured rooms": 20 responses of the Aachen database, kind
      'rir'): next to the synthetic rooms, a room is a measured one when its size holds the distance (≤ 0.8 × its length,
-     CONTRACTS §12 R1) and its reverberation time (T20) sits within one step of the dial's; the dial then reports the
+     CONTRACTS §12 R1) and its reverberation time (T20) sits within one step of the dial's (the nearest step, then the
+     response measured nearest the trial's distance); the dial then reports the
      step nearest the measured time, and the renderer adds the direct sound at the distance's ratio (room.ir). Several
      rooms trained reach new rooms (Vlahou 2019). */
   var MEASURED = { p: 0.2, k: 0.2 };
@@ -31,8 +32,13 @@
       if (Math.abs(L - lvl) <= 1) out.push({ id: id, c: c, L: L });
     });
     if (!out.length) return null;
+    // the nearest reverberation step first, then the response measured nearest the trial's distance (requests
+    // 2026-12-03, m23-audio: its early reflections fit that distance best; distances compared as ratios)
     var best = Math.min.apply(null, out.map(function (o) { return Math.abs(o.L - lvl); }));
-    return C.pick(rng, out.filter(function (o) { return Math.abs(o.L - lvl) === best; }));
+    out = out.filter(function (o) { return Math.abs(o.L - lvl) === best; });
+    var dd = function (o) { var m = +o.c.room.dist; return m > 0 ? Math.round(Math.abs(Math.log(m / distM)) * 100) / 100 : 9; };
+    var nearest = Math.min.apply(null, out.map(dd));
+    return C.pick(rng, out.filter(function (o) { return dd(o) === nearest; }));
   }
 
   function make(rng, setting, ctx) {
