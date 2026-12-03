@@ -54,11 +54,17 @@ rooms.
 
 | Source | Licence | Use |
 |---|---|---|
-| CMU Pronouncing Dictionary (raw cmudict.dict, github.com/cmusphinx/cmudict) | BSD-style CMU licence (notice below) | Build time: syllable counts, rhyme families and the phonetic-neighbour lists stored in `data/vocab.js`; matching recogniser spellings to the expected words |
+| CMU Pronouncing Dictionary (raw cmudict.dict, github.com/cmusphinx/cmudict) | BSD-style CMU licence (notice below) | Build time: syllable counts, rhyme families and the phonetic-neighbour lists stored in `data/vocab.js`; matching recogniser spellings to the expected words. From 1.1 also the pronunciations, sound-alike options and homophones stored in `data/phon.js` |
+| SCOWL (Spell Checker Oriented Word Lists) by Kevin Atkinson, as packaged for hunspell en_US (Debian package hunspell-en-us 2020.12.07) | SCOWL licence (permissive, notice below), which includes the WordNet 1.6 licence (notice below) | Build time (1.1): which words are ordinary lower-case words rather than names, and their plural and third-person -s forms; the selected words ship in `data/phon.js` |
 | espeak-ng through `phonemizer` and `espeakng_loader` | GPL-3.0 (build-time tool only) | Turning text into phonemes for the synthesisers; no espeak code or data ships |
 | NVIDIA Parakeet TDT 0.6B v2 (int8, sherpa-onnx export; weights CC BY 4.0 by NVIDIA, who do not endorse this project), Whisper base.en (sherpa-onnx export; MIT) | CC BY 4.0 / MIT (models), sherpa-onnx Apache-2.0 | Build time: checking that every clip says its text |
 | onnxruntime, onnx, kokoro-onnx, numpy, scipy, soundfile, ffmpeg/libmp3lame | MIT / Apache-2.0 / BSD / LGPL | Build time: running the models, signal processing, MP3 encoding |
-| wordfreq 3.1.1 (Robyn Speer; word frequencies from subtitles, Wikipedia, books and the web) | code Apache-2.0; data CC BY-SA 4.0 | Build time only (1.1): keeping open-set LibriVox sentences to words common in today's English (Zipf frequency at least 3.0); no frequency data ships |
+| wordfreq 3.1.1 (Robyn Speer; word frequencies from subtitles, Wikipedia, books and the web) | code Apache-2.0; data CC BY-SA 4.0 | Build time only (1.1): keeping open-set LibriVox sentences to words common in today's English (Zipf frequency at least 3.0), and choosing common words for the options (Zipf at least 3.2) and the real-word list (at least 2.5) in `data/phon.js`; no frequency numbers ship |
+
+`data/phon.js` (1.1) is generated from the three word sources above by `tools/audio/phon.py`: for every word the
+app can ask for, its CMUdict pronunciation, up to eight common sound-alike words, homophones, plural forms, and
+the common real words within a typo's distance (so a typed answer can be told apart from a typo). It is offered
+under CC BY-SA 4.0 together with the CMU, SCOWL and WordNet notices below, which its first line also names.
 
 All word lists, sentences, messages, stories and questions written for this app are original (CC BY-SA 4.0
 with the other texts), and none is copied from a clinical or commercial test. The exceptions are the corpora's
@@ -118,3 +124,25 @@ ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (
 PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
 OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+SCOWL (hunspell en_US word list) — Copyright 2000-2011 by Kevin Atkinson. Permission to use, copy, modify,
+distribute and sell these word lists, the associated scripts, the output created from the scripts, and its
+documentation for any purpose is hereby granted without fee, provided that the above copyright notice appears
+in all copies and that both that copyright notice and this permission notice appear in supporting
+documentation. Kevin Atkinson makes no representations about the suitability of this array for any purpose. It
+is provided "as is" without express or implied warranty. (SCOWL also credits Alan Beale's 12Dicts, the Moby
+Words II list and Brian Kelk's UK English word list, all public domain.)
+
+WordNet 1.6 (used in SCOWL's inflection database) — WordNet 1.6 Copyright 1997 by Princeton University. All
+rights reserved. Permission to use, copy, modify and distribute this software and database and its documentation
+for any purpose and without fee or royalty is hereby granted, provided that you agree to comply with the
+following copyright notice and statements, including the disclaimer, and that the same appear on ALL copies of
+the software, database and documentation, including modifications that you make for internal use or for
+distribution. THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND PRINCETON UNIVERSITY MAKES NO REPRESENTATIONS OR
+WARRANTIES, EXPRESS OR IMPLIED. BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON UNIVERSITY MAKES NO
+REPRESENTATIONS OR WARRANTIES OF MERCHANTABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF THE
+LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR
+OTHER RIGHTS. The name of Princeton University or Princeton may not be used in advertising or publicity
+pertaining to distribution of the software and/or database. Title to copyright in this software, database and
+any associated documentation shall at all times remain with Princeton University and LICENSEE agrees to preserve
+same.

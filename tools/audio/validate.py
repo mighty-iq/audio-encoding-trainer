@@ -81,6 +81,45 @@ def minimums(clips, vocab, reg, errs, warn, voices=None):
         errs.append(f'first-session packs: {first / 1e6:.2f} MB of JS (plan D1: <= {FIRST_JS / 1e6:.1f} MB)')
 
 
+def check_phon(root, vocab, errs, warn):
+    """data/phon.js (plan A2/A4): shape, options that never include the word's own sound, forms, a probe word or
+    a blocked word, and coverage of the closed-set words."""
+    import lexicon
+    import phon
+    p = root / 'data' / 'phon.js'
+    if not p.exists():
+        errs.append('data/phon.js missing')
+        return
+    d = js_obj(p)
+    for k in ('pron', 'nb', 'hom', 'forms', 'real', 'num', 'typo'):
+        if k not in d:
+            errs.append(f'phon: field {k} missing')
+            return
+    mx = {w for k, v in (vocab.get('matrix') or {}).items() if k != 'slots' for w in v}
+    mx |= {it['key'] for it in vocab.get('twovoices', [])}
+    bad = 0
+    for w, opts in d['nb'].items():
+        own = {phon.strip_stress(x) for x in lexicon.prons(w, stress=True)}
+        seen = set(own)
+        if len(opts) != len(set(opts)) or len(opts) > phon.NB_MAX:
+            errs.append(f'phon.nb[{w}]: duplicates or too many')
+        for o in opts:
+            ps = {phon.strip_stress(x) for x in lexicon.prons(o, stress=True)}
+            if o == w or o in mx or o in phon.BLOCK or o in d['forms'].get(w, []) or o in d['hom'].get(w, []) \
+                    or (ps and ps <= seen):
+                bad += 1
+                errs.append(f'phon.nb[{w}]: option {o} is the word, a form, a homophone, a probe or blocked word')
+            seen |= ps
+    if d['real'] != sorted(set(d['real'])) or set(d['real']) & set(d['pron']):
+        errs.append('phon.real: not sorted and unique, or holds a key')
+    closed = set(phon.askable(vocab, {})[1])
+    have = sum(1 for w in closed if len(d['nb'].get(w, [])) >= 4)
+    if closed and have / len(closed) < 0.6:
+        warn.append(f'phon: only {have} of {len(closed)} closed-set words have >= 4 sound-alike options')
+    if p.stat().st_size > 200e3:
+        warn.append(f'phon.js is {p.stat().st_size / 1e3:.0f} kB')
+
+
 def main(argv=()):
     log = Log('validate')
     errs, warn = [], []
@@ -179,6 +218,7 @@ def main(argv=()):
     if rate < 0.98:
         errs.append(f'ASR pass rate {rate:.3f} < 0.98')
     minimums(clips, vocab, reg, errs, warn, voices)
+    check_phon(root, vocab, errs, warn)
     total = sum(p['bytes'] for p in reg.values())
     if total > BUDGET:
         errs.append(f'audio budget exceeded: {total / 1e6:.3f} MB > {BUDGET / 1e6:.1f} MB')

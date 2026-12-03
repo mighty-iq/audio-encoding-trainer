@@ -207,7 +207,10 @@ def ships(man):
             out.append(f"| {c['source']} | {c['licence']} | {r['clips']} | {r['dur']:.0f} | "
                        f"{', '.join(sorted(r['packs']))} | {use} |")
     out += ['', 'Also shipped: `data/vocab.js` (rhymes and sound-alike lists computed with the CMU Pronouncing '
-            'Dictionary) and the fonts Archivo and JetBrains Mono (SIL OFL 1.1).', '<!-- ships:end -->']
+            'Dictionary), `data/phon.js` (pronunciations, sound-alike options, homophones, plural forms and the '
+            'real-word list for typed answers, from the CMU Pronouncing Dictionary and SCOWL, common words chosen with '
+            'wordfreq; CC BY-SA 4.0 with the notices below) and the fonts Archivo and JetBrains Mono (SIL OFL 1.1).',
+            '<!-- ships:end -->']
     p = REPO / 'LICENSES-ASSETS.md'
     t = p.read_text()
     t = re.sub(r'<!-- ships:start -->.*?<!-- ships:end -->', lambda m: '\n'.join(out), t, flags=re.S)
