@@ -70,6 +70,30 @@ export const tests = {
     assert.equal(L.hardAt('crowd', 'tmr', { talkers: 0 }), 0, 'one other voice: 0 dB');
     assert.equal(L.hardAt('crowd', 'tmr', { talkers: 1 }), null, 'two or more other voices keep the whole range');
   },
+  async '1.0.1: a player short of the floor sees their careful earshot; only a careful earshot at the floor reads "(top)"'(ES0, assert, env) {
+    // the release check's case: the point estimate is past 0 dB but its careful side is not (1.0 showed +4 dB there)
+    const ES = await spawnGame(env), V = ES.game.venues, L = ES.engine.learner;
+    trainDial(ES, 'crowd', 'tmr', { tmr: -6, talkers: 1, similar: 1 }, Array(6).fill(1));   // heard below 0 dB (two voices)
+    const set = (key, m, s) => { L.state.dials[key] = { m, s, n: 30, at: Date.now() }; };
+    set('crowd.talkers', 1.5, 0.3); set('crowd.similar', 2.5, 0.3);
+    const seen = { short: 0, top: 0 };
+    for (const [m, s] of [[-1, 3], [-1.5, 4], [-2, 4], [-3, 5], [-8, 0.5], [-10, 0.6]]) {
+      set('crowd.tmr', m, s); if (L.save) L.save();
+      for (const id of ['cafe', 'restaurant']) {
+        const e = V.earshot(id), past = e.u0 > 0;            // the point solution lies below 0 dB (u = −x)
+        if (e.status === 'beyond') {
+          seen.top++;
+          assert.equal(e.text, '0 dB (top)');
+          assert.ok(past, id + ' at the top only when the point solution is past the floor: ' + JSON.stringify(e));
+        } else if (e.status === 'in') {
+          assert.ok(e.x > 0 && !/top/.test(e.text), id + ' ' + JSON.stringify(e));
+          if (past) seen.short++;                             // the careful 90 % side is still above the floor
+        }
+      }
+    }
+    assert.ok(seen.short >= 1, 'a careful earshot above the floor is shown as such: ' + JSON.stringify(seen));
+    assert.ok(seen.top >= 1, 'a careful earshot at the floor reads "0 dB (top)": ' + JSON.stringify(seen));
+  },
   async 'openings follow the rule, are stored, and are never undone'(ES0, assert, env) {
     const ES = await spawnGame(env);
     crowdAt(ES, 40, -3, 1);
