@@ -192,7 +192,9 @@
   PROBES.twovoices = {
     id: 'twovoices', name: 'Two voices', distance: 'mid', reach: 'a step from training', minutes: 2.5, core: true, proc: 'twovoices-1', n: 24,
     unit: 'dB', better: -1, sigmaW: 1.8, sigmaX: 0.8, practice: { c0: 0.8, sd: 0.8, q: 0.35 }, ref: { m: -2, s: 3 },
-    short: 'One real voice to follow while two others talk over it.',
+    // true for both forms: 1.0 (twovoices-1) plays a held-out recorded talker, the weekly form (twovoices-2, probes-11.js) a
+    // held-out synthetic voice; no comma, since the Lab card shows the text up to its first comma (screen-lab.js)
+    short: 'Follow one voice you never train with while two others talk over it.',
     measures: 'How much louder the two other voices can be while you still follow yours. Lower is better.',
     answerHow: 'Meet the voice first. Then, after each mix, tap what that voice said. Guess when unsure.',
     grid: { lo: -25, hi: 20, step: 0.25, mu: 0, sd: 8, slopes: [0.03, 0.05, 0.08, 0.12], slopeW: [1, 2, 2, 1],
