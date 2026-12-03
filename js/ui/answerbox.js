@@ -1,0 +1,259 @@
+/* ES.ui.answerBox(trial, onDone, opts) — the answer area of a trial (1.1 M4; CONTRACTS-v1.1 §8; PLAN-v1.1 A2, A4, A6,
+   A7; fields as m4-engine described them in docs/dev/requests.md, 2026-12-03 18:29 UTC):
+   - tap: the closed-set keys (ES.ui.answerPanel; 4 options, or 6 at the hardest closed step as 3 × 2 keys);
+   - type (question.mode 'type'): one line for the whole question (typeLayout 'one': what was said, in any order) or
+     one line per question, labelled with it (typeLayout 'each', Echo); autocorrect, autocapitalize and spell-check
+     off; Done or Enter in the last line answers. When Settings' "Answer by tapping" is on and every slot has options,
+     a "Tap instead" link swaps in the keys (the answer is then a tapped one: mode 'tap', switched);
+   - question.notThere: a "Not there" key beside the keys, the same on every trial of the set (so it never cues a
+     "not there" trial; R9 §2.3); question.again: an "I didn't catch it" key (Crowd and Far) that hands over to
+     opts.onAgain(response) — the trial view plays the same mix with the voice louder, then shows the answer.
+   Both become active with the answers. opts.plain (tutorials, demos): keys only, never typing or the two extra keys.
+   onDone(response) gets {picks, idx, rts, rt, mode, typed?, switched?, notThere?}; rt = ms from enable() to the first
+   tap on a key or the first keystroke ("Tap instead" is not an answer), for the engine's fast-answer check.
+   The handle has answerPanel's interface: el, enable, disable, lock, isLocked, focusFirst, mark(result),
+   annotate(notes), destroy; plus typed() (true while the typed lines show). */
+(function (ES, win) {
+  'use strict';
+  var U = ES.core.util;
+  var KIND = { exact: '', typo: 'a typo, counted', homophone: 'sounds the same, counted', number: 'the same number, counted' };
+
+  function notThereValue() { var s = ES.engine && ES.engine.score; return (s && s.NOT_THERE) || '(not there)'; }
+  function tapAllowed() { try { var p = ES.core.store.peek('profile'); return !!(p && p.settings && p.settings.answerTap); } catch (e) { return false; } }
+  function hasOptions(slots) { return slots.length > 0 && slots.every(function (s) { return s && s.options && s.options.length >= 2 && s.kind !== 'locate'; }); }
+  function str(v) { return v === null || v === undefined ? '' : String(v); }
+
+  function answerBox(trial, onDone, opts) {
+    opts = opts || {};
+    var q = trial.question || { slots: [] }, slots = (q.slots || []).slice(0, 3), plain = !!opts.plain;
+    var typing = !plain && q.mode === 'type' && slots.length > 0 && slots[0].kind !== 'locate';
+    var layout = q.typeLayout === 'each' && slots.length > 1 ? 'each' : 'one';
+    var root = U.el('div', { class: 'answer-box', 'data-mode': typing ? 'type' : 'tap' });
+    var enabled = false, locked = false, enabledAt = 0, firstAt = 0, switched = false, panel = null, panelAt = 0;
+    var form = null, inputs = [], doneBtn = null, typedOut = null, extras = null, ntKey = null, agKey = null, answeredBy = null;
+
+    function first() { if (enabled && !locked && !firstAt) firstAt = Date.now(); }
+    function finish(resp) {
+      if (locked) return;
+      locked = true;
+      if (resp.rt === undefined) resp.rt = firstAt ? firstAt - enabledAt : null;
+      paint();
+      if (typeof onDone === 'function') onDone(resp);
+    }
+
+    // ---- keys (the closed set) ----
+    function buildPanel() {
+      panel = ES.ui.answerPanel(slots, function (r) {
+        var ok = (r.rts || []).filter(function (x) { return typeof x === 'number'; });
+        // the first pick, on the box's clock (the keys may have opened later, after "Tap instead")
+        if (!firstAt && ok.length) firstAt = (panelAt || enabledAt) + Math.min.apply(null, ok);
+        answeredBy = 'key';
+        var resp = { picks: r.picks, idx: r.idx, rts: r.rts, mode: 'tap' };
+        if (switched) resp.switched = true;
+        finish(resp);
+      }, { enabled: false, label: opts.label });
+      return panel.el;
+    }
+    // ---- typed lines ----
+    function buildForm() {
+      form = U.el('form', { class: 'answer-type', 'data-layout': layout, novalidate: '', autocomplete: 'off' });
+      var fields = layout === 'each' ? slots.map(function (s, i) { return { label: s.label || 'Answer ' + (i + 1) }; })
+        : [{ label: q.typeLabel || 'Type what you heard' }];
+      fields.forEach(function (f, i) {
+        var id = U.uid('typed');
+        var inp = U.el('input', { type: 'text', id: id, class: 'text-input type-input', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off',
+          spellcheck: 'false', enterkeyhint: i === fields.length - 1 ? 'done' : 'next', inputmode: 'text', maxlength: '160', 'data-typed': String(i),
+          placeholder: layout === 'each' ? '' : f.label, 'aria-label': f.label });
+        inp.disabled = true;
+        inp.addEventListener('input', first);
+        inp.addEventListener('keydown', function (e) {
+          if (e.key !== 'Enter' || e.isComposing) return;
+          e.preventDefault();
+          if (i < inputs.length - 1) U.focus(inputs[i + 1]); else submit();
+        });
+        inputs.push(inp);
+        form.appendChild(layout === 'each' ? U.el('div', { class: 'type-row' }, [U.el('label', { class: 'answer-label', for: id }, f.label), inp])
+          : U.el('div', { class: 'type-row' }, inp));
+      });
+      doneBtn = ES.ui.button('Done', { kind: 'primary', cls: 'type-done', attrs: { type: 'submit', 'data-type-done': '' } });
+      doneBtn.disabled = true;
+      var row = U.el('div', { class: 'type-actions' }, [doneBtn]);
+      if (tapAllowed() && hasOptions(slots)) {
+        row.appendChild(U.el('button', { type: 'button', class: 'btn btn-ghost btn-small tap-instead', 'data-tap-instead': '', on: { click: tapInstead } }, 'Tap instead'));
+      }
+      form.appendChild(row);
+      form.addEventListener('submit', function (e) { e.preventDefault(); submit(); });
+      // while a line has the focus the trial's picture steps aside (css .trial-body.is-typing), so a phone keyboard
+      // leaves the prompt, the line and Done in view
+      form.addEventListener('focusin', function () { typingLayout(true); });
+      form.addEventListener('focusout', function () { setTimeout(function () { if (!form.contains(win.document.activeElement)) typingLayout(false); }, 0); });
+      typedOut = U.el('div', { class: 'typed-result', hidden: true, 'data-typed-result': '' });
+      return U.el('div', { class: 'answer-typed' }, [form, typedOut]);
+    }
+    function typingLayout(on) {
+      var body = root.closest ? root.closest('.trial-body') : null;
+      if (body) body.classList.toggle('is-typing', !!on && !locked);
+    }
+    function submit() {
+      if (!enabled || locked) return;
+      var vals = inputs.map(function (x) { return str(x.value).replace(/\s+/g, ' ').trim(); });
+      answeredBy = 'typed';
+      finish({ mode: 'type', typed: layout === 'each' ? vals : vals[0], picks: [], idx: [], rts: [firstAt ? firstAt - enabledAt : null] });
+      typingLayout(false);
+      if (win.document.activeElement && form.contains(win.document.activeElement)) win.document.activeElement.blur();   // the keyboard goes
+    }
+    /** "Tap instead" (Settings › Answer by tapping): the keys take the typed lines' place for this trial. */
+    function tapInstead() {
+      if (!enabled || locked || switched) return;
+      switched = true;
+      typing = false;
+      typingLayout(false);
+      root.setAttribute('data-mode', 'tap');
+      var holder = form.parentNode;
+      holder.parentNode.replaceChild(buildPanel(), holder);
+      panelAt = Date.now();
+      panel.enable();
+      panel.focusFirst();
+    }
+    // ---- "Not there" and "I didn't catch it" ----
+    function buildExtras() {
+      if (plain || (!q.notThere && !q.again)) return null;
+      extras = U.el('div', { class: 'answer-extras', 'data-extras': '' });
+      if (q.notThere) {
+        ntKey = U.el('button', { type: 'button', class: 'key key-extra key-notthere', 'data-not-there': '', on: { click: function () {
+          if (!enabled || locked) return;
+          first(); answeredBy = 'notThere';
+          finish({ notThere: true, picks: [], idx: [], rts: [firstAt - enabledAt], mode: typing ? 'type' : 'tap' });
+        } } }, [U.el('span', { class: 'key-t' }, 'Not there'), U.el('span', { class: 'key-mark' }), U.el('span', { class: 'sr-only key-sr' })]);
+        extras.appendChild(ntKey);
+      }
+      if (q.again && q.again.audio) {
+        agKey = U.el('button', { type: 'button', class: 'key key-extra key-again', 'data-again': '', on: { click: function () {
+          if (!enabled || locked) return;
+          first(); answeredBy = 'again';
+          var resp = { again: true, picks: [], idx: [], rts: [firstAt - enabledAt], mode: typing ? 'type' : 'tap' };
+          resp.rt = firstAt - enabledAt;
+          locked = true; paint();
+          if (typeof opts.onAgain === 'function') opts.onAgain(resp); else if (typeof onDone === 'function') onDone(resp);
+        } } }, U.el('span', { class: 'key-t' }, q.again.label || 'I didn’t catch it'));
+        extras.appendChild(agKey);
+      }
+      return extras;
+    }
+
+    root.appendChild(typing ? buildForm() : buildPanel());
+    var ex = buildExtras();
+    if (ex) root.appendChild(ex);
+
+    function paint() {
+      var live = enabled && !locked;
+      inputs.forEach(function (x) { x.disabled = !live; });
+      if (doneBtn) doneBtn.disabled = !live;
+      [ntKey, agKey].forEach(function (k) { if (k) { k.disabled = !live; k.setAttribute('aria-disabled', live ? 'false' : 'true'); } });
+      root.classList.toggle('is-enabled', live);
+      root.classList.toggle('is-locked', locked);
+    }
+    /** Typed answers after scoring: the line as typed, each keyword with ✓/✕ and how a typed word counted. */
+    function markTyped(result) {
+      var rs = (result && result.slots) || [];
+      U.clear(typedOut);
+      var said = layout === 'each' ? inputs.map(function (x) { return str(x.value).trim(); }).filter(Boolean).join(' · ') : str(inputs[0] && inputs[0].value).trim();
+      typedOut.appendChild(U.el('p', { class: 'typed-line' }, said ? ['You typed: ', U.el('span', { class: 'typed-said' }, '“' + said + '”')] : 'You typed nothing.'));
+      if (!result || result.isCatch || result.notThere || result.again) { form.hidden = true; typedOut.hidden = false; return; }
+      var list = U.el('ul', { class: 'typed-keys', 'aria-label': 'Keywords' });
+      slots.forEach(function (s, i) {
+        var r = rs[i] || {}, ok = !!r.correct, note = ok && r.kind && KIND[r.kind] ? ' (“' + str(r.picked) + '”: ' + KIND[r.kind] + ')' : '';
+        list.appendChild(U.el('li', { class: 'typed-key ' + (ok ? 'is-right' : 'is-wrong'), 'data-kind': r.kind || '' }, [
+          ES.ui.glyph(ok ? 'right' : 'wrong'),
+          U.el('span', null, (layout === 'each' && s.label ? s.label + ' ' : '') + str(r.answer != null ? r.answer : s.answer) + note),
+          U.el('span', { class: 'sr-only' }, ok ? ' (counted)' : ' (missed)')]));
+      });
+      typedOut.appendChild(list);
+      form.hidden = true;
+      typedOut.hidden = false;
+    }
+    function markExtra(result) {
+      if (!ntKey) return;
+      var picked = answeredBy === 'notThere', isAns = !!(result && result.isCatch);
+      var mark = ntKey.querySelector('.key-mark'), sr = ntKey.querySelector('.key-sr');
+      U.clear(mark);
+      ntKey.classList.remove('right', 'wrong', 'answer', 'picked');
+      if (picked && isAns) { ntKey.classList.add('right'); mark.appendChild(ES.ui.glyph('right')); sr.textContent = ' (your answer, right)'; }
+      else if (picked) { ntKey.classList.add('wrong'); mark.appendChild(ES.ui.glyph('wrong')); sr.textContent = ' (your answer, wrong)'; }
+      else if (isAns) { ntKey.classList.add('answer'); mark.appendChild(ES.ui.glyph('right')); sr.textContent = ' (the right answer)'; }
+    }
+
+    var handle = {
+      el: root,
+      enable: function () {
+        if (locked) return;
+        enabled = true; enabledAt = Date.now();
+        if (panel) { panel.enable(); panelAt = enabledAt; }
+        paint();
+      },
+      disable: function () { enabled = false; if (panel) panel.disable(); paint(); },
+      lock: function () { locked = true; if (panel) panel.lock(); paint(); },
+      isLocked: function () { return locked; },
+      typed: function () { return typing && !switched; },
+      /** Answers open: the first typed line takes the focus (a phone opens its keyboard), else the keys' group. */
+      focusFirst: function () { if (typing && inputs[0]) U.focus(inputs[0]); else if (panel) panel.focusFirst(); },
+      /** result.slots[i] = {picked, answer, correct, kind?}; a "not there" trial's answers are ES.engine.score.NOT_THERE. */
+      mark: function (result) {
+        locked = true; paint();
+        if (typing && form) markTyped(result);
+        if (panel) {
+          var nt = notThereValue(), rs = result && result.slots ? result.slots.map(function (r) {
+            // "Not there" is no key of the grid: on a "not there" trial no word is the answer; a Not-there tap picked none
+            return r && (r.answer === nt || r.picked === nt) ? Object.assign({}, r, { answer: r.answer === nt ? null : r.answer, picked: r.picked === nt ? null : r.picked }) : r;
+          }) : [];
+          panel.mark({ slots: rs });
+        }
+        markExtra(result);
+      },
+      annotate: function (notes) { if (panel) panel.annotate(notes); },
+      destroy: function () { enabled = false; locked = true; if (panel) panel.destroy(); if (root.parentNode) root.parentNode.removeChild(root); },
+      supports: { type: true, notThere: true, again: true }
+    };
+    paint();
+    return handle;
+  }
+
+  /** Feedback lines for the answers M4 added (null for an ordinary answer, whose slot lines and review stay):
+      "I didn't catch it", a "not there" trial, "Not there" when the voice did speak. → {head, text} */
+  function feedback(trial, result) {
+    if (!result) return null;
+    var said = trial && trial.feedback && trial.feedback.text ? String(trial.feedback.text) : '', nt = notThereValue();
+    if (result.again) return { head: 'Not quite', text: 'You didn’t catch it, so it counts as a miss, without a guess.' };
+    if (result.isCatch) {
+      if (result.correct) return { head: 'Right', text: said || 'The voice you were waiting for did not speak this time.' };
+      var r = (result.slots || []).filter(function (x) { return x && x.picked != null && x.picked !== nt; })[0];
+      var why = !r ? '' : r.foil === 'masker' ? ' “' + r.picked + '” came from another voice.' : result.mode === 'type' ? '' : ' Nobody said “' + r.picked + '” this time.';
+      return { head: 'Not quite', text: (said || 'The voice you were waiting for did not speak this time.') + why + ' When that happens, tap Not there.' };
+    }
+    if (result.notThere) return { head: 'Not quite', text: 'You tapped Not there, but the voice you follow did speak.' };
+    return null;
+  }
+  /** What a set's answer format asks, said before its first trial (setting.answer / the planner's set.answer:
+      {mode, n, step, why}): a typed round every time; six choices once per exercise (profile.cards). → {eyebrow, text,
+      seen} | null; seen(): call when shown. */
+  function intro(exId, answer) {
+    if (!answer) return null;
+    if (answer.mode === 'type') {
+      var each = exId === 'echo', top = answer.why === 'top';
+      return { eyebrow: top ? 'Top step: type it' : 'Type it', text: (each ? 'This set, type each answer' : 'This set, type what you heard') +
+        ' instead of tapping' + (each ? '' : ', in any order') + '. A typo still counts; a different word does not.' +
+        (tapAllowed() ? ' Tap instead is there if typing is hard (Settings).' : ''), seen: function () {} };
+    }
+    if (answer.n === 6) {
+      var id = 'm4-six-' + exId, cards = {};
+      try { cards = (ES.core.store.peek('profile') || {}).cards || {}; } catch (e) { cards = {}; }
+      if (cards[id]) return null;
+      return { eyebrow: 'Six choices', text: 'From here each answer has six options, among them words that are easy to mix up with the right one. Listen to the end, then choose.',
+        seen: function () { ES.core.store.update('profile', function (r) { r.cards = r.cards || {}; if (!r.cards[id]) r.cards[id] = Date.now(); }); } };
+    }
+    return null;
+  }
+  answerBox.feedback = feedback;
+  answerBox.intro = intro;
+  ES.ui.answerBox = answerBox;
+})(window.ES, window);

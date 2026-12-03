@@ -97,6 +97,24 @@
   }
   function t(ms) { return ms ? new Date(ms).toISOString().slice(11, 16) + 'Z' : '–'; }
 
+  /** 1.1 plan D1: which sound packs came with the page and which loaded later (and how fast), and the decoded-sound
+      cache (ES.audio.assets.stats(): m23-audio's suggestion, requests 2026-12-03 18:02 UTC). */
+  function soundsLine() {
+    var Ld = ES.core.loader, A = ES.audio && ES.audio.assets, parts = [];
+    try {
+      if (Ld && typeof Ld.stats === 'function') {
+        var ls = Ld.stats();
+        parts.push('packs ' + ls.loaded.length + (Ld.inline() ? ' (all in the file)' : ' in, ' + ls.loads + ' loaded later' +
+          (ls.loads ? ' (' + (ls.bytes / 1e6).toFixed(1) + ' MB in ' + (ls.ms / 1000).toFixed(1) + ' s)' : '')) + (ls.failures ? ', ' + ls.failures + ' failed' : ''));
+      }
+      if (A && typeof A.stats === 'function') {
+        var as = A.stats() || {};
+        if (as.bytes != null) parts.push('decoded ' + (as.bytes / 1e6).toFixed(1) + ' MB' + (as.decodes != null ? ' · ' + as.decodes + ' decodes' : '') +
+          (as.evictions ? ' · ' + as.evictions + ' evictions' : '') + (as.decodeMs != null ? ' · ' + Math.round(as.decodeMs) + ' ms decoding' : ''));
+      }
+    } catch (e) { return ''; }
+    return parts.length ? 'Sounds: ' + parts.join(' · ') : '';
+  }
   function reportText() {
     var s = store(), st = s ? s.status() : { mode: 'none' };
     var rec = s ? s.peek('playtest') : {}, log = s ? s.peek('log') : { sessions: [] };
@@ -113,6 +131,8 @@
     var nat = (ES.audio && ES.audio.native) || null;
     L.push('Audio: ' + (au ? au.sampleRate + ' Hz · base ' + au.baseMs + ' ms · output ' + au.outMs + ' ms · ' + au.state + (au.engine ? ' · ' + au.engine : '') : 'not started') +
       ' · HRTF ' + (nat && nat.hrtfOk === true ? 'ok' : nat && nat.hrtfOk === false ? 'failed (head model used)' : 'not probed'));
+    var snd = soundsLine();
+    if (snd) L.push(snd);
     var fr = (rec.frames || []).slice(-6);
     L.push('Frames (' + fr.length + '): ' + (fr.map(function (f) {
       return f.where + ' mean ' + f.mean + ' p95 ' + f.p95 + ' max ' + f.max + ' >20ms ' + f.over20 + '/' + f.n;

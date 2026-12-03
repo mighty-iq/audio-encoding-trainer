@@ -15,6 +15,16 @@
     Object.keys(end).slice(0, 3).forEach(function (k) { var t = ES.ui.w.dialText(set.exId, k, end[k]); if (t) parts.push(t); });
     return parts.join(' · ');
   }
+  /** One tip between sets (plan A7; flow.end's tip {kind, title, text, n, of}) when one kind of miss led the set; never
+      beside a plateau card, which already says what changes. */
+  function tipCard(set) {
+    var tip = set.entry && set.entry.tip;
+    if (!tip || !tip.text || set.plateau || set.partial) return null;
+    return U.el('section', { class: 'card tip-card', 'data-tip': tip.kind || '' }, [
+      U.el('p', { class: 'eyebrow mono' }, 'A tip from this set'),
+      tip.title ? U.el('h2', { class: 'h-small' }, tip.title) : null,
+      U.el('p', null, tip.text)]);
+  }
   /** Plateau news: the reason, what changes next, and a strategy card when the breaker is a strategy. */
   function plateauCard(set) {
     var pl = set.plateau, br = pl.breaker || {}, card = null;
@@ -99,6 +109,7 @@
       U.el('h1', { class: 'h-big', 'data-autofocus': '', 'data-headline': T.multi ? 'answers' : 'trials' }, head),
       T.multi ? U.el('p', { class: 'hint', 'data-trials-line': '' }, T.right + ' of ' + T.trials + ' trials fully right' + (T.partial ? ', ' + T.partial + ' partly right' : '') + '.') : null,
       ES.ui.w.glyphRow(set.results),
+      T.aside ? U.el('p', { class: 'hint', 'data-aside-line': '' }, (T.aside === 1 ? '1 answer came' : T.aside + ' answers came') + ' faster than you can hear, so ' + (T.aside === 1 ? 'it was' : 'they were') + ' set aside, not scored.') : null,
       U.el('p', { class: 'facts mono' }, ['Active ' + U.fmtClock(set.activeMs || 0), levelLine(set, entry) ? ' · ' + levelLine(set, entry) : '']),
       set.demo ? U.el('p', { class: 'hint' }, 'A demo set: tone trials stand in until the voice exercises are installed. Nothing here counts toward your levels.') : null,
       set.endReason && ENDED[set.endReason] ? U.el('p', { class: 'lead', 'data-end-reason': set.endReason }, ENDED[set.endReason]) : null,
@@ -109,6 +120,7 @@
       set.demo || !ES.ui.today ? null : ES.ui.today.card(planned(S), { lead: set.index === 0 ? undefined : false }),
       interlude,
       set.plateau ? plateauCard(set) : null,
+      tipCard(set),
       news,
       invites
     ]);

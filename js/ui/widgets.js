@@ -49,8 +49,13 @@
   function glyphRow(results) {
     var t = tally(results);
     function kind(r) { var n = Math.max(1, r.slots | 0); return r.correct ? 'right' : n > 1 && (+r.prop || 0) > 0 ? 'partial' : 'wrong'; }
-    return U.el('ol', { class: 'glyph-row', 'aria-label': t.right + ' right, ' + (t.partial ? t.partial + ' partly right, ' : '') + (t.trials - t.right - t.partial) + ' wrong' },
-      results.map(function (r) { var k = kind(r); return U.el('li', { class: 'is-' + k }, ES.ui.glyph(k)); }));
+    // M4: a fast tap set aside is not scored: a plain dot, out of the counts (plan A7)
+    return U.el('ol', { class: 'glyph-row', 'aria-label': t.right + ' right, ' + (t.partial ? t.partial + ' partly right, ' : '') + (t.trials - t.right - t.partial) + ' wrong' +
+      (t.aside ? ', ' + t.aside + ' set aside' : '') },
+      results.map(function (r) {
+        if (r.aside) return U.el('li', { class: 'is-aside', title: 'Set aside: answered faster than you can hear' }, U.el('span', { class: 'glyph-dot', 'aria-hidden': 'true' }));
+        var k = kind(r); return U.el('li', { class: 'is-' + k }, ES.ui.glyph(k));
+      }));
   }
   function mark() {
     return U.svg('svg', { class: 'wordmark-mark', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, [
@@ -101,8 +106,10 @@
   }
   /** One count for a set's trials (RV P5): multi-answer trials count their answers, partly right ones are marked. */
   function tally(results) {
-    var t = { trials: results.length, right: 0, partial: 0, answers: 0, answersRight: 0, multi: false };
+    var t = { trials: 0, right: 0, partial: 0, answers: 0, answersRight: 0, multi: false, aside: 0 };
     results.forEach(function (r) {
+      if (r.aside) { t.aside++; return; }                  // M4: set aside, not scored (plan A7)
+      t.trials++;
       var n = Math.max(1, r.slots | 0), got = Math.round((+r.prop || (r.correct ? 1 : 0)) * n);
       if (n > 1) t.multi = true;
       t.answers += n; t.answersRight += r.correct ? n : Math.min(got, n - 1);

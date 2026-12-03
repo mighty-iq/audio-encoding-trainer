@@ -142,9 +142,10 @@
     if (!t || !k || t._exA || t.ex !== 'repair') return t;
     t._exA = true;
     var l2 = lost2(t), key = t.meta && typeof t.meta.key === 'number' ? t.meta.key : null;
-    if (t.question) t.question.prompt = l2 && key !== null ? 'Two words are lost. Hold the whole sentence, then tap the ' + (l2.index < key ? 'second' : 'first') + ' of them.'
-      : hasContext(t) ? 'One word is lost. Hold the whole sentence, then tap the word that was there.'
-        : 'One word is lost. Tap the word that was there.';
+    var v = K().verb(t);                       // 'type' at Repair's typed top step (1.1 M4)
+    if (t.question) t.question.prompt = l2 && key !== null ? 'Two words are lost. Hold the whole sentence, then ' + v + ' the ' + (l2.index < key ? 'second' : 'first') + ' of them.'
+      : hasContext(t) ? 'One word is lost. Hold the whole sentence, then ' + v + ' the word that was there.'
+        : 'One word is lost. ' + K().cap(v) + ' the word that was there.';
     t.picture = { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }], maxDist: 2.4, compact: false,
       title: 'One voice ahead of you; one of its words is lost' };
     t.feedback = t.feedback || {};

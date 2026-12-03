@@ -1,4 +1,4 @@
-/* Screen 'settings' — mode (with when each is right), session length, sound (volume setup, headphones),
+/* Screen 'settings' — mode (with when each is right), session length, answering by tapping (1.1 M4), sound (volume setup, headphones),
    theme, nickname, playtest, and the data section (js/ui/screens/settings-data.js). */
 (function (ES, win) {
   'use strict';
@@ -139,7 +139,10 @@
       U.el('h1', { class: 'sr-only' }, 'Settings'),
       section('Training', modeList(s.mode || 'edge').concat([
         U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Session length'), U.el('span', { class: 'hint' }, 'Minutes of listening per session.')]),
-          seg('Session length', LENGTHS.map(function (n) { return [n, n + ' min']; }), s.sessionMin || 15, function (v) { setSetting('sessionMin', v); })])
+          seg('Session length', LENGTHS.map(function (n) { return [n, n + ' min']; }), s.sessionMin || 15, function (v) { setSetting('sessionMin', v); })]),
+        // 1.1 M4 (plan A4): typed rounds keep their field; this adds a "Tap instead" link to them
+        toggle('Answer by tapping', 'Rounds that ask you to type what you heard get a Tap instead link, to pick from the options. A typed answer can’t be guessed from a list; turn this on if typing is hard for you.',
+          !!s.answerTap, function (on) { setSetting('answerTap', on); }, { key: 'answerTap' })
       ]), 'training'),
       section('Sound', [
         U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Comfortable level'),

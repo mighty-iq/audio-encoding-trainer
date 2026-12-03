@@ -19,6 +19,12 @@
     return Promise.resolve(ES.audio.render(spec, { seed: String(trial.seed) }))
       .then(function (r) { if (which == null) annotate(trial, r && r.report); return r && r.buffer ? r.buffer : r; });
   }
+  /** Any other sound of the trial (M4: "I didn't catch it" plays question.again.audio): the trial's own seed, so its
+      random streams are the stimulus's (the same mix, here with the voice louder). */
+  function renderSpec(trial, spec) {
+    if (!spec) return Promise.reject(new Error('no sound to play'));
+    return Promise.resolve(ES.audio.render(spec, { seed: String(trial.seed) })).then(function (r) { return r && r.buffer ? r.buffer : r; });
+  }
   function annotate(trial, report) {
     var I = ES.engine && ES.engine.items;
     if (!report || !I || typeof I.annotate !== 'function') return;
@@ -65,5 +71,5 @@
     });
   }
 
-  ES.ui.trialAudio = { isDemo: isDemo, replay: replay, replaySpec: replaySpec, render: render, play: play, renderMs: renderMs, withTimeout: withTimeout, annotate: annotate };
+  ES.ui.trialAudio = { isDemo: isDemo, replay: replay, replaySpec: replaySpec, render: render, renderSpec: renderSpec, play: play, renderMs: renderMs, withTimeout: withTimeout, annotate: annotate };
 })(window.ES, window);

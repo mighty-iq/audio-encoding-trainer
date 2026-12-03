@@ -6,7 +6,7 @@
    waits until it has been on screen for LEAD_MS: a named label restored learning when conditions were mixed, a
    preview of the stimulus did not (Zhang 2008; docs/research/v1.1/R11). Live voices (plan D9) reach the player only
    through this label and the dial phrases; nothing about them moves on screen. */
-(function (ES) {
+(function (ES, win) {
   'use strict';
   var U = ES.core.util, LEAD_MS = 1000;
 
@@ -34,5 +34,25 @@
     return p;
   }
 
-  ES.ui.trialCue = { of: of, el: el, LEAD_MS: LEAD_MS };
-})(window.ES);
+  /** Testing aid for agents that cannot hear (test builds only, `?captions=1`): after the sound, a line under the
+      prompt says what the target said (moved here from js/ui/trialview.js, 2026-12-03). */
+  function caption(prompt, trial) {
+    var on = false;
+    try { on = !!ES.TEST_BUILD && (!!(ES.CONFIG && ES.CONFIG.captions) || /[?&]captions=1(&|$)/.test(String(win.location.search))); } catch (e) { on = false; }
+    if (!on || !prompt.parentNode) return;
+    clearCaption(prompt);
+    var m = trial.meta || {}, said = m.text || (m.items && m.items.length ? m.items.join(' · ') : '(no text for this trial)');
+    if (m.catch) said = '(nobody: a “not there” trial)';
+    var who = '';
+    try {
+      var vid = m.voices && m.voices.length === 1 ? m.voices[0] : null, vo = vid && ES.data && ES.data.voices && ES.data.voices[vid];
+      if (vid) who = ' · voice: ' + ((vo && vo.cast && vo.cast.name) || vid);
+    } catch (e) { who = ''; }
+    prompt.parentNode.appendChild(U.el('p', { class: 'trial-caption', 'data-caption': '' }, 'Test aid · said: ' + said + who));
+  }
+  function clearCaption(prompt) {
+    try { var old = prompt.parentNode && prompt.parentNode.querySelectorAll('.trial-caption'); for (var i = 0; old && i < old.length; i++) old[i].parentNode.removeChild(old[i]); } catch (e) { /* ignore */ }
+  }
+
+  ES.ui.trialCue = { of: of, el: el, LEAD_MS: LEAD_MS, caption: caption, clearCaption: clearCaption };
+})(window.ES, window);

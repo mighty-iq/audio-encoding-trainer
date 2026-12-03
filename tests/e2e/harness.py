@@ -259,8 +259,23 @@ def wait_state(page, states, timeout=12000):
                            arg=states, timeout=timeout)
 
 
+_OPEN_WAIT = [0]
+
+
+def wait_open(page, ms=650):
+    """Wait until the running trial's answers have been open for about `ms` (650–1,050 ms, varied): 1.1 M4 sets aside
+    a tap faster than the player's guessing threshold (600 ms at first; CONTRACTS-v1.1 §8, A7), so a test that taps at
+    once would answer no scored trial. A trial view without answerAt (1.0 builds) is not waited for."""
+    _OPEN_WAIT[0] += 1
+    want = ms + (_OPEN_WAIT[0] * 53) % 400
+    page.wait_for_function("""(ms) => { const v = ES.ui.trialView && ES.ui.trialView.current;
+      if (!v || typeof v.answerAt !== 'function') return true; const t = v.answerAt(); return t > 0 && Date.now() - t >= ms; }""",
+                           arg=want, timeout=max(5000, want + 4000))
+
+
 def answer_current(page, right=True):
     """Tap the right (or a wrong) option in every slot of the running trial; returns the picks."""
+    wait_open(page)
     slots = page.evaluate("""() => { const t = ES.ui.trialView.current.trial;
       return t.question.slots.map(s => ({ answer: String(s.answer), options: s.options.map(o => String(o && typeof o === 'object' ? (o.id ?? o.value) : o)) })); }""")
     picks = []

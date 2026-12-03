@@ -125,7 +125,8 @@
   }
   function prepWho(t) {
     var m = t.meta || {}, v = targetOf(t), name = nameOf(v), noisy = !!(t.audio && t.audio.beds && t.audio.beds.length);
-    t.question.prompt = noisy ? 'Who is talking through the noise? Tap the name.' : 'Who is talking? Tap the name.';
+    var vb = K().cap(K().verb(t));              // 'Type' in a typed round (1.1 M4)
+    t.question.prompt = noisy ? 'Who is talking through the noise? ' + vb + ' the name.' : 'Who is talking? ' + vb + ' the name.';
     var vs = [{ id: 'v0', role: 'target', az: 0, dist: 1.2, label: '?' }];
     if (noisy) [[-120, 2.4], [70, 2.2], [160, 2.7]].forEach(function (p, i) { vs.push({ id: 'n' + i, role: 'other', az: p[0], dist: p[1], label: '' }); });
     t.picture = { voices: vs, maxDist: 2.8, labels: false, title: 'Someone you have met is talking' + (noisy ? ', in noise' : '') };
@@ -148,7 +149,7 @@
   function prepFind(t) {
     var k = K(), v = targetOf(t), name = nameOf(v), parts = (t.audio && t.audio.parts) || [];
     var others = parts.filter(function (p) { return p.role === 'masker'; }).length;
-    t.question.prompt = 'Find ' + name + ' among the voices and tap the word ' + name + ' said.';
+    t.question.prompt = 'Find ' + name + ' among the voices and ' + k.verb(t) + ' the word ' + name + ' said.';
     var vs = [{ id: 'v0', role: 'target', az: 0, dist: 1.5, label: name }];
     for (var i = 0; i < others; i++) vs.push({ id: 'v' + (i + 1), role: 'other', az: 0, dist: 1.5, label: '' });
     if (k) k.clusterSamePlace(vs, 1.5);

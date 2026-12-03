@@ -120,7 +120,26 @@
     return { stage: stage, pos: pos, of: mine.length, last: path.i >= all.length - 1, i: path.i, total: all.length,
       text: 'Path · ' + stage + ' · step ' + pos + ' of ' + mine.length };
   }
+  /** M4 (CONTRACTS-v1.1 §8, plan A7): a fast tap the set's flow set aside reaches the trial view as result.aside
+      {why, rt, threshold, say}; "That was fast — did you hear it?" is said at most once a session (S.fastSaid). */
+  function m4Out(S, out) {
+    if (!out || !out.result || !out.aside) return;
+    var say = !!out.aside.say && !(S && S.fastSaid);
+    if (say && S) S.fastSaid = true;
+    out.result.aside = { why: out.aside.why || 'fast', rt: out.aside.rt, threshold: out.aside.threshold, say: say };
+  }
+  /** An answered trial as the set keeps it (dots, results, glyph row): aside (not scored), a "not there" trial, no guess. */
+  function recOf(trial, result, focusLevel) {
+    var rec = { correct: !!result.correct, prop: +result.prop || 0, intrusions: result.intrusions | 0, focus: trial.setting && trial.setting.focus || '', level: focusLevel(trial),
+      slots: (trial.question && trial.question.slots && trial.question.slots.length) || 1 };
+    if (result.aside) rec.aside = true;
+    if (result.isCatch) rec.notThere = true;
+    if (result.again) rec.again = true;
+    if (result.mode === 'type') rec.typed = true;
+    return rec;
+  }
+
   ES.ui.sessionInfo = { NAMES: NAMES, pathPlace: pathPlace, flowOk: flowOk, engineReady: engineReady, runnable: runnable, audioData: audioData,
     realAvailable: realAvailable, exInfo: exInfo, labInfo: labInfo, focusLevel: focusLevel, levelText: levelText, pbText: pbText,
-    fallbackEntry: fallbackEntry, planCopy: planCopy, rowOf: rowOf, today: today, needsTutorial: needsTutorial };
+    fallbackEntry: fallbackEntry, planCopy: planCopy, rowOf: rowOf, today: today, needsTutorial: needsTutorial, m4Out: m4Out, recOf: recOf };
 })(window.ES, window);

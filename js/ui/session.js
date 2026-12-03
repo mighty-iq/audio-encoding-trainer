@@ -6,8 +6,7 @@
    true, so Chimera invitations wait for the screen between sets. */
 (function (ES, win) {
   'use strict';
-  var U = ES.core.util;
-  var S = null, MAX_REPLACE = 3, SS = ES.ui.sessionStore;
+  var U = ES.core.util, S = null, MAX_REPLACE = 3, SS = ES.ui.sessionStore;
   ES.ui.inSet = false;
 
   function store() { return ES.core.store; }
@@ -98,7 +97,8 @@
         hint: p.hint, avoidVoices: p.avoidVoices, daysAway: p.daysAway, lab: labInfo(), trials: Math.max(1, set.n - set.results.length),
         pin: p.pin, focus: typeof p.focus === 'string' ? p.focus : undefined, family: typeof p.family === 'string' ? p.family : undefined,
         overrides: free && Object.keys(free).length ? free : null, role: p.role, check: p.check === true ? true : undefined,
-        listen: p.listen === false ? false : undefined, learn: noLearn(set) ? false : undefined, packs: p.packs === 'first' || p.packs === 'all' ? p.packs : undefined });
+        listen: p.listen === false ? false : undefined, learn: noLearn(set) ? false : undefined, packs: p.packs === 'first' || p.packs === 'all' ? p.packs : undefined,
+        answer: p.answer && p.answer.force ? p.answer : undefined });
     } catch (e) { report('flow.start', e); set.sc = null; }
   }
   function beginSet(i) {
@@ -172,6 +172,7 @@
       if (quiet) sc.learn = false;
       try { var out = E().flow.answer(sc, t, r); } finally { if (quiet) sc.learn = was; }
       set.lastOut = out;
+      I.m4Out(S, out);                                  // M4: a fast tap set aside (said once a session)
       var dp = t.meta && t.meta.decision && t.meta.decision.path;
       if (dp) set.pathAt = dp;                          // Path mode: where the set is, and its moves (RV P4)
       if (out.path && (out.path.advanced || out.path.back)) set.pathMoves = (set.pathMoves || []).concat([{ advanced: !!out.path.advanced, back: !!out.path.back, i: out.path.i }]);
@@ -189,8 +190,7 @@
   function record(trial, result, resp, opts) {
     var set = currentSet();
     if (!set) return;
-    var rec = { correct: !!result.correct, prop: +result.prop || 0, intrusions: result.intrusions | 0, focus: trial.setting && trial.setting.focus || '', level: focusLevel(trial),
-      slots: (trial.question && trial.question.slots && trial.question.slots.length) || 1 };
+    var rec = I.recOf(trial, result, focusLevel);
     set.results.push(rec);
     S.rows.push(I.rowOf(trial, set.exId, rec, result));
     if (trial.meta && trial.meta.demo) S.demoTmr = ES.ui.demo.nextTmr(S.demoTmr, rec.correct);
@@ -260,7 +260,7 @@
     } else if (extra.ex && extra.n != null) entry = U.copy(extra);
     if (!entry) entry = fallbackEntry(set, extra);
     entry.n = set.results.length || entry.n;
-    entry.correct = set.results.length ? set.results.filter(function (r) { return r.correct; }).length : entry.correct;
+    entry.correct = set.results.length ? set.results.filter(function (r) { return r.correct && !r.aside && !r.notThere; }).length : entry.correct;   // scored ones (M4)
     entry.activeMs = set.activeMs;
     if (partial) { entry.partial = true; entry.planned = set.planned || set.n; entry.pb = false; entry.pbs = []; }
     if (set.plan.kind && set.plan.kind !== 'normal') entry.kind = set.plan.kind;

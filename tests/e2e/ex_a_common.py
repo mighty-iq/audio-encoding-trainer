@@ -168,7 +168,13 @@ def last_trial(page):
 
 
 def answer(page, picks):
-    """Tap the given option text in each slot (pointer events, like a finger)."""
+    """Tap the given option text in each slot (pointer events, like a finger), after the answers have been open for
+    about 650 ms (1.1 M4 sets a faster tap aside; harness.wait_open)."""
+    try:
+        from harness import wait_open
+        wait_open(page)
+    except Exception:  # an older harness, or no trial view running: tap at once
+        pass
     for si, word in enumerate(picks):
         key = page.locator('.answer-slot[data-slot="%d"] .key' % si).filter(has_text=re.compile('^\\s*\\d?\\s*%s\\s*$' % re.escape(word)))
         if key.count() == 0:

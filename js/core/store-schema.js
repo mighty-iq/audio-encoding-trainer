@@ -300,6 +300,8 @@
         volumeSet: T.num(0, { min: 0, merge: 'max' }),
         playtest: T.bool(false),
         captions: T.bool(false),
+        // 1.1 M4 settings.answerTap ("Answer by tapping": a Tap instead link in typed rounds) is not declared here, so a
+        // 1.0 profile reads back byte for byte; unknown fields pass through, and the app reads it as !!answerTap.
         free: T.any(null)                                       // Free mode: {exId, dials:{id: value}}
       }),
       welcomeSeen: T.num(0, { min: 0, merge: 'max' }),

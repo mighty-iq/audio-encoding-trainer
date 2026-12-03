@@ -256,3 +256,36 @@
 .gate-fill { display: block; height: 100%; width: 0; background: var(--ink); transition: width .2s ease-out; }
 .gate-actions { margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .gate-fill { transition: none; } }
+
+/* 1.1 M4 (CONTRACTS-v1.1 §8): typed answers, "Not there", "I didn't catch it", fast answers set aside, tips. */
+.answer-box { display: flex; flex-direction: column; gap: 8px; }
+.answer-extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
+.key-extra { min-height: 44px; font-size: var(--fs-2); font-weight: 600; border-style: solid; }
+.answer-box:not(.is-enabled):not(.is-locked) .key-extra { color: var(--ink-3); background: var(--surface-2); border-style: dashed; }
+.answer-box.is-enabled .key-extra { cursor: pointer; }
+.key-again { color: var(--ink-2); }
+.answer-type { display: flex; flex-direction: column; gap: 8px; }
+.type-row { display: flex; flex-direction: column; gap: 4px; }
+.type-input { width: 100%; min-height: 48px; font-size: max(16px, var(--fs-3)); font-weight: 600; }  /* ≥ 16 px: no zoom on focus */
+.type-actions { display: flex; align-items: center; gap: 10px; }
+.type-done { flex: 1 1 auto; }
+.tap-instead { flex: none; }
+.typed-result[hidden], .answer-type[hidden] { display: none; }
+.typed-line { margin: 0; color: var(--ink-2); font-size: var(--fs-2); overflow-wrap: anywhere; }
+.typed-said { color: var(--ink); font-weight: 600; }
+.typed-keys { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.typed-key { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: var(--r-1); border: 1px solid var(--rule-2);
+  background: var(--surface); font-weight: 600; font-size: var(--fs-2); }
+.typed-key.is-right { border-color: var(--ok); background: var(--ok-wash); }
+.typed-key .glyph { width: 14px; height: 14px; }
+.fb-aside { margin: 4px auto 0; max-width: 34em; font: 500 var(--fs-1)/1.4 var(--mono); color: var(--ink-2); }
+.glyph-row li.is-aside { background: transparent; border-style: dashed; }
+.glyph-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); }
+.tip-card { margin: 14px 0; }
+.tip-card .h-small { margin: 0 0 4px; }
+/* Typing on a phone: while a typed line has the focus the picture steps aside, so the prompt, the line and Done stay
+   above the keyboard (checked at a 360×360 visible area). */
+.trial-body.is-typing { grid-template-rows: auto auto auto; align-content: start; }
+.trial-body.is-typing .trial-field, .trial-body.is-typing .trial-status:empty { display: none; }
+.trial-body.is-typing .trial-text { min-height: 0; }
+.set-intro-more { margin: 0; font-size: var(--fs-3); line-height: 1.35; }

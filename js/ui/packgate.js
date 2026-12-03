@@ -36,7 +36,18 @@
     if (!q.ex.length || typeof fn !== 'function' || !L()) return [];
     try { return fn(q.ex, q.phase === undefined ? {} : { phase: q.phase }) || []; } catch (e) { report(e); return []; }
   }
-  function missing(what) { return L() ? L().missing(needed(what)) : []; }
+  /** Clips per pack in the manifest (a table may name packs no clip uses, as test fixtures do: those are never waited for). */
+  function clipCounts() {
+    var c = ES.data && ES.data.manifest && ES.data.manifest.clips, out = {};
+    if (!c) return null;
+    for (var id in c) if (Object.prototype.hasOwnProperty.call(c, id) && c[id] && c[id].pack) out[c[id].pack] = (out[c[id].pack] || 0) + 1;
+    return out;
+  }
+  function missing(what) {
+    if (!L()) return [];
+    var n = clipCounts();
+    return L().missing(needed(what)).filter(function (name) { return !n || n[name] > 0; });
+  }
   function beds(what) {
     var q = parse(what), fn = E().bedsNeeded;
     if (!q.ex.length || typeof fn !== 'function') return [];

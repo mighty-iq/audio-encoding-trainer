@@ -158,7 +158,7 @@
     var k = K();
     if (!t || !k || t._exA || t.ex !== 'strange') return t;
     t._exA = true;
-    if (t.question) t.question.prompt = kindText(t) + ': tap the ' + (K().slotsOf(t).length > 1 ? 'words' : 'word') + ' you heard.';
+    if (t.question) t.question.prompt = kindText(t) + ': ' + K().verb(t) + ' the ' + (K().slotsOf(t).length > 1 ? 'words' : 'word') + ' you heard.';
     t.picture = picture(t);
     t.feedback = t.feedback || {};
     t.feedback.replays = k.withWords(t, []);   // the pop-out replay: the same sound, the words on screen (plan A5)

@@ -4,9 +4,11 @@
    ES.engine.migrate.learner(rec, log), .log(rec), .trials(rec)), looked up when a record is read, because the engine
    loads after the core; without the engine a record keeps its fields and only its version changes. A 1.0 or 1.0.1
    save loads without loss: every v1 field stays as it was, and nothing is written back until the app changes a
-   record. The learner's new maps (days, stage, sched, lvl, live, mast, cseen, tvoice, bday, unlock, v1days) merge per
-   key: days and levels per day (both tabs' days kept), stage records by the newer move then more trials, schedules by
-   the newer write, mastered levels by progress, live kinds as a union, counts by the larger value. */
+   record. The learner's new maps (days, stage, sched, lvl, live, mast, cseen, tvoice, bday, unlock, v1days; then bedx,
+   fmt, rt, fa, ep, conf and the day string d0) merge per key: days and levels per day (both tabs' days kept), stage records by the newer move then more trials, schedules by
+   the newer write, mastered levels by progress, live kinds as a union, counts by the larger value; bed hearings,
+   answer formats, false alarms and error profiles by the newer write, response-time lists by the longer, confusions
+   last-writer, d0 the earlier day. */
 (function (ES) {
   'use strict';
   var U = ES.core.util, SC = ES.core.storeSchema, T = SC.T;
@@ -50,6 +52,15 @@
     return da > db ? a : b;
   }
 
+  /** d0 (a day string): the earlier of two days the player began, any non-empty one over none. */
+  function earlierDay(a, b) {
+    if (!a) return b; if (!b) return a;
+    var ta = dayTime(a), tb = dayTime(b);
+    return ta && (!tb || ta <= tb) ? a : b;
+  }
+  /** rt lists (≤ 200 response times per exercise, newest last): the longer one. */
+  function longer(a, b) { return (Array.isArray(b) ? b.length : -1) >= (Array.isArray(a) ? a.length : -1) ? b : a; }
+
   // ---- store v2: versions, migrations (the engine's), field rules
   function engineMigrate() { var E = ES.engine; return E && E.migrate && typeof E.migrate.learner === 'function' ? E.migrate : null; }
   SC.SCHEMAS.learner.v = 2; SC.SCHEMAS.log.v = 2; SC.SCHEMAS.trials.v = 2;
@@ -76,6 +87,15 @@
   LF.bday = T.map(T.str(''));
   LF.unlock = T.map(T.str(''));
   LF.v1days = T.map(T.num(0, { min: 0, merge: 'max' }));
+  // engine 1.1 follow-ups and M4 (requests 2026-12-03 17:59 and 18:29 UTC): recorded-bed hearings per bed (R7), the day a
+  // 1.1 player began (D1), answer formats, response times, "not there" false alarms, error profiles, confusions
+  LF.bedx = T.map(T.obj({}, { merge: 'newest', by: 'at' }));
+  LF.d0 = T.str('', { merge: 'fn', fn: earlierDay });
+  LF.fmt = T.map(T.obj({}, { merge: 'newest', by: 'at' }));
+  LF.rt = T.map(T.any([], { merge: 'fn', fn: longer }));
+  LF.fa = T.map(T.obj({}, { merge: 'newest', by: 'at' }));
+  LF.ep = T.map(T.obj({}, { merge: 'newest', by: 'at' }));
+  LF.conf = T.map(T.any([]));
 
   // The learner is saved from the engine's in-memory state, which may predate records another tab wrote; saving
   // merges per record instead of replacing the whole object (RV M1): newer `at` per dial and condition, more
@@ -110,9 +130,11 @@
     if (!inc.seed && cur.seed) out.seed = cur.seed;
     // 1.1 maps (only where either side has them, so a v1 record stays as it was)
     var V2 = { days: mergeDays, stage: mergeStage, sched: byAt, lvl: mergeLvl, mast: mergeMast, cseen: max, v1days: max, tvoice: theirs, bday: theirs, unlock: theirs,
+      bedx: byAt, fmt: byAt, fa: byAt, ep: byAt, rt: longer, conf: theirs,
       live: function (a, b) { var o = U.isObj(a) ? U.copy(a) : {}; if (U.isObj(b)) Object.keys(b).forEach(function (k) { if (!U.badKey(k) && !has(o, k)) o[k] = b[k]; }); return o; } };
     Object.keys(V2).forEach(function (f) { if (U.isObj(cur[f]) || U.isObj(inc[f])) per(f, V2[f]); });
     if (num(cur.first) > 0 && !(num(inc.first) > 0 && inc.first <= cur.first)) out.first = cur.first;     // the earliest first day
+    if (cur.d0 || inc.d0) out.d0 = earlierDay(cur.d0, inc.d0);                                            // D1: the day training began
     if (U.isObj(cur.assign) && cur.assign.schedule && (!U.isObj(inc.assign) || num(cur.assign.at) < num(inc.assign.at))) out.assign = U.copy(cur.assign);   // assigned once (B7)
     if (!inc.taught && cur.taught) out.taught = U.copy(cur.taught);
     return out;

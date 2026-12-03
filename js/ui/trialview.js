@@ -16,7 +16,11 @@
    Optional exercise hooks (requests from exA; all guarded): ES.ex[id].prepare(trial) → trial at the start;
    trial.prime = {text, ms} shows the words for ≥ 1 s before playback (static during it); ES.ex[id].review(trial,
    result) → {text, words, auto:[replay index]} replaces the generic lines and plays those replays in order.
-   Sound helpers (render with the trial's seed, play once, time-outs): js/ui/trialaudio.js. */
+   Sound helpers (render with the trial's seed, play once, time-outs): js/ui/trialaudio.js.
+   1.1 M4 (CONTRACTS-v1.1 §8): the answer area is ES.ui.answerBox — typed lines (question.mode 'type'), "Tap instead",
+   "Not there" and "I didn't catch it" (the same mix with the voice louder plays once, state 'again', then the answer
+   as after a miss); tutorials and demos get plain keys. A fast tap the set's flow sets aside (result.aside) still shows
+   right or wrong, with "That was fast — did you hear it?" when result.aside.say (once a session, the session decides). */
 (function (ES, win) {
   'use strict';
   var U = ES.core.util, TA = ES.ui.trialAudio;
@@ -37,7 +41,7 @@
     var trial = cfg.trial, X = trial && ES.ex[trial.ex];
     if (X && typeof X.prepare === 'function') { try { trial = X.prepare(trial) || trial; } catch (e) { report(e); } }
     var mode = cfg.mode || 'set', q = trial.question || { slots: [] }, words = Object.assign({}, FOIL_WORDS, cfg.foilWords || {});
-    var primed = false, primeT = null, holdT = null, needsHold = false, listenPauses = 0, replayTok = 0, voided = false;
+    var primed = false, primeT = null, holdT = null, needsHold = false, needsReveal = false, listenPauses = 0, replayTok = 0, voided = false;
     // Echo: question.delayMs keeps the options out of sight for a delay after the sound too (seeing them would cue
     // what to listen for); the status stays a neutral "Hold it in mind…". A demo example shows them at once.
     var delayMs = Math.max(0, Math.min(30000, +(q.delayMs) || 0)), delayLeft = delayMs > 0 && mode !== 'demo';   // Echo waits up to 20 s (B5)
@@ -61,7 +65,7 @@
       U.el('div', { class: 'trial-field' }, svg), U.el('div', { class: 'trial-text' }, [cue && ES.ui.trialCue ? ES.ui.trialCue.el(cue) : null, primeEl, prompt, status, fb, live]),
       answerBox, actions]);
     host.appendChild(body);
-    panel = ES.ui.answerPanel(q.slots, onAnswer, { enabled: false });
+    panel = ES.ui.answerBox ? ES.ui.answerBox(trial, onAnswer, { plain: mode !== 'set', onAgain: onAgain }) : ES.ui.answerPanel(q.slots, onAnswer, { enabled: false });
     answerBox.appendChild(panel.el);
     // Hear first, then choose (M0.4): hidden (visibility), not removed, so nothing moves when the options appear.
     answerBox.classList.add('is-held');
@@ -117,33 +121,16 @@
       // a new condition: its name has been on screen for CUE_MS before the sound starts (plan B2)
       var wait = cue && cue.isNew && state !== 'cue' ? cueAt + CUE_MS - Date.now() : 0;
       if (wait > 30) { setState('cue', 'Get ready…'); cueT = setTimeout(function () { cueT = null; if (!aborted && state === 'cue') listen(buf); }, wait); return; }
-      clearCaption();
+      if (ES.ui.trialCue && ES.ui.trialCue.clearCaption) ES.ui.trialCue.clearCaption(prompt);
       setState('listen', mode === 'demo' ? 'Listen to the example…' : 'Listen…');
       playBuf(buf, function (r) {
         if (aborted || state !== 'listen' || r.stopped) return;
         if (r.silent) { noSound(buf); return; }
-        showCaption();
+        if (ES.ui.trialCue && ES.ui.trialCue.caption) ES.ui.trialCue.caption(prompt, trial);
         if (mode === 'demo') { showExample(r); return; }
         if (delayLeft) { holdAnswer(r); return; }
         openAnswer(r);
       });
-    }
-    /** Testing aid for agents that cannot hear (test builds only, `?captions=1`): shows what the target said. */
-    function showCaption() {
-      var on = false;
-      try { on = !!ES.TEST_BUILD && (!!(ES.CONFIG && ES.CONFIG.captions) || /[?&]captions=1(&|$)/.test(String(win.location.search))); } catch (e) { on = false; }
-      if (!on || !prompt.parentNode) return;
-      clearCaption();
-      var m = trial.meta || {}, said = m.text || (m.items && m.items.length ? m.items.join(' · ') : '(no text for this trial)');
-      var who = '';
-      try {
-        var vid = m.voices && m.voices.length === 1 ? m.voices[0] : null, vo = vid && ES.data && ES.data.voices && ES.data.voices[vid];
-        if (vid) who = ' · voice: ' + ((vo && vo.cast && vo.cast.name) || vid);
-      } catch (e) { who = ''; }
-      prompt.parentNode.appendChild(U.el('p', { class: 'trial-caption', 'data-caption': '' }, 'Test aid · said: ' + said + who));
-    }
-    function clearCaption() {
-      try { var old = prompt.parentNode && prompt.parentNode.querySelectorAll('.trial-caption'); for (var i = 0; old && i < old.length; i++) old[i].parentNode.removeChild(old[i]); } catch (e) { /* ignore */ }
     }
     /** No sound came through: nothing is shown as heard, nothing is scored; a tap unlocks audio and plays again. */
     function noSound(buf) {
@@ -179,14 +166,25 @@
       U.clear(actions);
       actions.appendChild(ES.ui.button('Skip this trial', { kind: 'primary', attrs: { 'data-skip': '' }, onClick: function () { finish({ skipped: true, error: String(err && err.message || err) }); } }));
     }
-    function onAnswer(response) {
+    function onAnswer(response, later) {
       resp = response;
       resp.ms = Date.now() - t0;
       try { result = cfg.score(trial, resp); } catch (e) { report(e); result = ES.ui.demo.score(trial, resp); }
       if (!result || !result.slots) result = ES.ui.demo.score(trial, resp);
-      panel.mark(result);
       if (typeof cfg.onResult === 'function') { try { cfg.onResult(result, resp, trial); } catch (e) { report(e); } }
-      showFeedback();
+      if (!later) reveal();
+    }
+    function reveal() { panel.mark(result); showFeedback(); }
+    /** "I didn't catch it" (plan A7): scored at once as a miss without a guess; the same mix with the voice louder
+        (question.again.audio, the trial's own seed) plays once, then the answer and the words as after any miss. */
+    function onAgain(response) {
+      onAnswer(response, true);
+      setState('again', 'A little louder…');
+      var a = trial.question && trial.question.again, tok = ++loadTok;
+      TA.withTimeout(TA.renderSpec(trial, a && a.audio), TA.renderMs()).then(function (buf) {
+        if (aborted || tok !== loadTok || state !== 'again') return;
+        playBuf(buf, function (r) { if (!aborted && state === 'again' && !(r && r.stopped)) reveal(); });
+      }, function (e) { report(e); if (!aborted && state === 'again') reveal(); });
     }
     function slotLine(s, r) {
       if (r.correct) return null;
@@ -215,16 +213,20 @@
       U.clear(fb);
       wordsEl = null;
       var ok = !!result.correct, partly = !ok && result.prop > 0;
+      var m4 = ES.ui.answerBox && ES.ui.answerBox.feedback ? ES.ui.answerBox.feedback(trial, result) : null;   // M4 answers
       fb.appendChild(U.el('p', { class: 'fb-head ' + (ok ? 'is-right' : 'is-wrong') }, [
-        ES.ui.glyph(ok ? 'right' : 'wrong'), U.el('strong', null, ok ? 'Right' : partly ? 'Partly right' : 'Not quite')]));
+        ES.ui.glyph(ok ? 'right' : 'wrong'), U.el('strong', null, m4 && m4.head ? m4.head : ok ? 'Right' : partly ? 'Partly right' : 'Not quite')]));
       var rv = null;
       if (X && typeof X.review === 'function') { try { rv = X.review(trial, result); } catch (e) { report(e); } }
+      if (m4 && rv) rv = { words: result.isCatch ? null : rv.words, auto: rv.auto };   // its lines would read Not there or no guess as a pick
       // A miss with a with-words replay: the words get a line of their own, so the generic text leaves them out.
       var ww = ok ? -1 : withWordsIdx(), said = fbText(), apart = ww >= 0 && !(rv && rv.words), lines = [];
-      q.slots.forEach(function (s, i) { var l = slotLine(s, result.slots[i] || {}); if (l) lines.push(l); });
-      var detail = rv && rv.text ? String(rv.text) : lines.join(' ') + (said && !apart ? (lines.length ? ' ' : '') + said : '');
+      if (!m4 && result.mode !== 'type') q.slots.forEach(function (s, i) { var l = slotLine(s, result.slots[i] || {}); if (l) lines.push(l); });
+      if (m4) lines.push(m4.text);
+      var detail = rv && rv.text ? String(rv.text) : lines.join(' ') + (said && !apart && !(m4 && result.isCatch) ? (lines.length ? ' ' : '') + said : '');
       if (detail) fb.appendChild(U.el('p', { class: 'fb-text' }, detail.charAt(0).toUpperCase() + detail.slice(1)));
       if (rv && rv.words) { wordsEl = fb.appendChild(U.el('p', { class: 'fb-words' }, String(rv.words))); wordsEl.setAttribute('data-words', ''); }
+      if (result.aside && result.aside.say) fb.appendChild(U.el('p', { class: 'fb-aside', 'data-aside': '' }, 'That was fast — did you hear it? This one is set aside, not scored.'));
       if (ww >= 0) showWords();
       live.textContent = fb.textContent;                   // the verdict and the feedback, read out (RV A2)
       buildActions(result);
@@ -308,7 +310,7 @@
       }, function (e) { report(e); body.removeAttribute('data-playing'); setReplays(true); ES.ui.toast('That replay could not be prepared.'); });
     }
     function onKey(e) {
-      if (state !== 'feedback' && state !== 'example') return;
+      if (e.defaultPrevented || (state !== 'feedback' && state !== 'example')) return;   // the Enter that answered a typed line stops there
       if (ES.ui.sheetOpen && ES.ui.sheetOpen()) return;
       var a = win.document.activeElement;
       // a disabled control (a replay button while it plays) does not take Enter: Enter goes on
@@ -341,6 +343,7 @@
         replayTok++;
         if (primeT) { clearTimeout(primeT); primeT = null; }
         if (state === 'hold') { if (holdT) { clearTimeout(holdT); holdT = null; } needsHold = true; setState('paused', 'Paused'); return; }
+        if (state === 'again') { loadTok++; stopPlayer(); needsReveal = true; setState('paused', 'Paused'); return; }   // the miss is already counted
         if (state === 'listen') { listenPauses++; if (listenPauses >= 2) voided = true; }
         if (cueT) { clearTimeout(cueT); cueT = null; }
         if (state === 'listen' || state === 'loading' || state === 'prime' || state === 'cue') { loadTok++; stopPlayer(); needsReplay = true; setState('paused', 'Paused'); }
@@ -355,11 +358,14 @@
         if (aborted) return;
         if (voided) { finish({ voided: true }); return; }
         if (needsHold) { needsHold = false; holdAnswer({}); return; }
+        if (needsReveal) { needsReveal = false; reveal(); return; }
         if (!needsReplay) return;
         needsReplay = false;
         load('Listen again…');
       },
       voided: function () { return voided; },
+      /** When the answers opened (ms since the epoch; 0 before): the start of the response time (M4, plan A7). */
+      answerAt: function () { return t0; },
       abort: function () {
         if (aborted) return;
         aborted = true;
@@ -378,5 +384,5 @@
   }
 
   ES.ui.trialView = { run: run, renderAudio: TA.render, FOIL_WORDS: FOIL_WORDS, WORDS_LEAD_MS: WORDS_LEAD_MS,
-    supports: { delay: true, prime: true, review: true, afterSound: true, withWords: true } };
+    supports: { delay: true, prime: true, review: true, afterSound: true, withWords: true, type: true, notThere: true, again: true, aside: true } };
 })(window.ES, window);

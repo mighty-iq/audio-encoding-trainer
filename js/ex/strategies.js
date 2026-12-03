@@ -136,6 +136,8 @@
     return lab + (who ? who + ' said ' : 'it was ') + q(r.answer) + ', not ' + q(r.picked) + '.';
   }
   function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+  /** 'type' in a typed round (1.1 M4: question.mode 'type'), else 'tap', for prompts that say what to do. */
+  function verb(trial) { return trial && trial.question && trial.question.mode === 'type' ? 'type' : 'tap'; }
 
   /* ---- replays: taken from the generator when it gives them, derived from trial.audio otherwise ---- */
   function findReplay(trial, re) {
@@ -256,7 +258,7 @@
     return typeof mod.prepare === 'function' ? mod.prepare(t) : t;
   }
 
-  hide('_kit', { clone: clone, clamp: clamp, round: round, report: report, q: q, cap: cap,
+  hide('_kit', { clone: clone, clamp: clamp, round: round, report: report, q: q, cap: cap, verb: verb,
     venuesOf: venuesOf, nb2: nb2, dialsOf: dialsOf, dialOf: dialOf, easyEnd: easyEnd, hardEnd: hardEnd, fmt: fmt, range: range, edge: edge, value: value,
     helpBody: helpBody, openHelp: openHelp, slotsOf: slotsOf, answerIndex: answerIndex, placeAnswers: placeAnswers,
     missLine: missLine, findReplay: findReplay, withWords: withWords, WITH_WORDS: WITH_WORDS, audioAlone: audioAlone, audioNear: audioNear, audioClean: audioClean,

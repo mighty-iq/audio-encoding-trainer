@@ -117,17 +117,21 @@
     var slots = k.slotsOf(t), labels = slots.map(function (s) { return String(s.label || '').toLowerCase(); }).filter(Boolean);
     var what = labels.length ? labels.join(' and ') : 'words', cs = callSign(t), cue = cueOf(t);
     if (t.question) {
-      t.question.prompt = cue === 'preview' ? 'Follow the voice you hear first: tap the ' + what + ' it says next.'
-        : cue === 'location' ? 'Follow the voice ' + where(targetAz(t)) + ': tap its ' + what + '.'
-        : 'Follow ' + (cs || 'the red voice') + ': tap its ' + what + '.';
+      var v = k.verb(t);                       // 'type' in a typed round (1.1 M4)
+      t.question.prompt = cue === 'preview' ? 'Follow the voice you hear first: ' + v + ' the ' + what + ' it says next.'
+        : cue === 'location' ? 'Follow the voice ' + where(targetAz(t)) + ': ' + v + ' its ' + what + '.'
+        : 'Follow ' + (cs || 'the red voice') + ': ' + v + ' its ' + what + '.';
     }
     t.picture = picture(t);
     t.feedback = t.feedback || {};
-    var said = k.slotsOf(t).map(function (s) { return s.answer; }).join(', ');
+    // 1.1 M4 (plan A6): a "not there" trial keeps the engine's words ("Nora did not call this time…") and has no "alone"
+    // replay (there is no voice to play alone); its question, picture and keys stay as on every trial
+    var none = !!(t.meta && t.meta.catch);
+    var said = none ? '' : k.slotsOf(t).map(function (s) { return s.answer; }).join(', ');
     if (said) t.feedback.text = (cs ? cs + ' (red)' : 'The red voice') + ' said ' + k.q(said) + '.';   // shown with the worked example
     // 1.0.1 (plan A5): the crowd again, with the words on screen, first (1.0's "The crowd again" was that sound)
     var alone = k.findReplay(t, /alone/i);
-    t.feedback.replays = k.withWords(t, [{ label: (cs || 'The voice you follow') + ' alone', audio: alone ? alone.audio : k.audioAlone(t.audio) }]);
+    t.feedback.replays = k.withWords(t, none ? [] : [{ label: (cs || 'The voice you follow') + ' alone', audio: alone ? alone.audio : k.audioAlone(t.audio) }]);
     return t;
   };
   /** Feedback after scoring: the intrusion message when a picked word came from another voice; after a miss the

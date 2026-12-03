@@ -94,12 +94,14 @@
     var k = K();
     if (!t || !k || t._exA || t.ex !== 'far') return t;
     t._exA = true;
-    if (t.question) t.question.prompt = hasCue(t) ? 'Listen to the room, then tap ' + asked(t) + ' from the second phrase.' : 'Tap ' + asked(t) + ' from the phrase.';
+    var v = k.verb(t);                         // 'type' in a typed round (1.1 M4)
+    if (t.question) t.question.prompt = hasCue(t) ? 'Listen to the room, then ' + v + ' ' + asked(t) + ' from the second phrase.' : k.cap(v) + ' ' + asked(t) + ' from the phrase.';
     t.picture = picture(t);
     t.feedback = t.feedback || {};
     // 1.0.1 (plan A5): the with-words replay is 1.0's "Again from N m" (the same sound), now with the words on screen
-    var near = k.findReplay(t, /close|near|1 m/i);
-    t.feedback.replays = k.withWords(t, [{ label: 'Up close', audio: near ? near.audio : k.audioNear(t.audio) }]);
+    // 1.1 M4 (plan A6): a "not there" trial has no phrase to hear up close; its question and picture stay as usual
+    var near = k.findReplay(t, /close|near|1 m/i), none = !!(t.meta && t.meta.catch);
+    t.feedback.replays = k.withWords(t, none ? [] : [{ label: 'Up close', audio: near ? near.audio : k.audioNear(t.audio) }]);
     return t;
   };
   /** Feedback: the phrase (shown before any replay), a line per wrong word, what the distance did, and after a
