@@ -15,14 +15,19 @@
   var ES = root.ES = root.ES || {};
   ES.game = ES.game || {};
   // w2 (1.1): Crowd's stops end at 0 dB for any number of voices (plan A1, lead ruling R4), so the bar's ramp changed
-  // and every week's route is new (the seed carries the version).
-  var VERSION = 'w2', LINK = 'https://discord.gg/chmr', ORDER = ['crowd', 'far', 'strange', 'repair'];
-  // Candidate stops per exercise: [venue, ramp (dial units: dB, or level indices)]; Strange names its family dial.
-  // Ramps span what simulated learners reach in their first sessions (first rungs) to their sixth week (last
-  // rungs), from tests/unit/game-calibrate.mjs; see docs/dev/progress/game.md. Crowd never plays below 0 dB (engine
-  // delivery limits; 1.1 plan A1 and ruling R4, for any number of other voices): every Crowd ramp ends there.
+  // and every week's route is new (the seed carries the version). w3 (1.1 M5): with the level difference stopping at
+  // 0 dB, a Crowd ramp of the level alone stayed flat (simulated players 80–84 % right on every rung of the café,
+  // tests/unit/game-ramps.mjs), so Crowd's later rungs add closer and more voices: a rung is a level of the stop's
+  // dial, or an object of dials laid over the venue's pins.
+  var VERSION = 'w3', LINK = 'https://discord.gg/chmr', ORDER = ['crowd', 'far', 'strange', 'repair'];
+  // Candidate stops per exercise: [venue, ramp (dial units: dB, or level indices; or {dial: value})]; Strange names its
+  // family dial. Ramps span what simulated learners reach in their first week (first rungs) to their sixth week (last
+  // rungs), from tests/unit/game-ramps.mjs; see docs/dev/progress/game.md. Crowd never plays below 0 dB (engine
+  // delivery limits; 1.1 plan A1 and ruling R4, for any number of other voices).
   var STOPS = {
-    crowd: [['cafe', [12, 9, 6, 4, 2, 0]], ['restaurant', [9, 7, 5, 3, 1.5, 0]], ['bar', [10, 7, 5, 3, 1.5, 0]]],
+    crowd: [['cafe', [9, 6, 3, { tmr: 3, similar: 1 }, { tmr: 0, similar: 2 }, { tmr: 0, similar: 3 }]],
+      ['restaurant', [9, 6, 3, { tmr: 3, similar: 2 }, { tmr: 0, similar: 2 }, { tmr: 0, similar: 3 }]],
+      ['bar', [9, 6, 3, { tmr: 3, talkers: 2 }, { tmr: 0, talkers: 2, similar: 2 }, { tmr: 0, talkers: 2, similar: 3 }]]],
     far: [['lecture', [1, 3, 4, 5, 6, 7]], ['park', [0, 2, 3, 4, 5, 6]], ['station', [0, 1, 2, 3, 4, 5]]],
     strange: [['cafe', [0, 1, 3, 4, 5, 6], 'accent'], ['station', [0, 2, 3, 4, 5, 6], 'fast'], ['phone', [0, 1, 2, 3, 4, 5], 'phone'],
       ['party', [0, 1, 2, 3, 4, 5], 'muffled'], ['lecture', [0, 1, 2, 3, 4, 5], 'whisper'], ['concert', [0, 1, 2, 3, 4, 5], 'vocoded']],
@@ -46,6 +51,37 @@
   /** What must match for two players to have played the same night: app version, weekly rules, data build. */
   function identity() { return 'v' + (ES.VERSION || '0') + ' · ' + VERSION + ' · ' + dataVersion(); }
   function seedOf(wk) { return 'weekly:' + wk + ':' + VERSION; }
+
+  // ---- rungs: a level of the stop's dial, or {dial: value} laid over the venue's pins (Crowd under R4)
+  function rungDials(st, lvl) {
+    var dials = {};
+    Object.keys(st.pins || {}).forEach(function (id) { dials[id] = st.pins[id]; });
+    if (lvl && typeof lvl === 'object') Object.keys(lvl).forEach(function (id) { dials[id] = lvl[id]; });
+    else dials[st.dial] = lvl;
+    return dials;
+  }
+  function rungLevel(st, lvl) { return lvl && typeof lvl === 'object' ? (lvl[st.dial] !== undefined ? lvl[st.dial] : (st.pins || {})[st.dial]) : lvl; }
+  /** A rung in short words: the stop dial's level, then any other dial the rung sets ("0 dB · near-twin voice"). */
+  function rungText(st, lvl) {
+    var t = K().levelText(st.ex, st.dial, rungLevel(st, lvl));
+    if (lvl && typeof lvl === 'object') Object.keys(lvl).forEach(function (id) { if (id !== st.dial) t += ' · ' + K().levelText(st.ex, id, lvl[id]); });
+    return t;
+  }
+  function rungPlain(st, lvl) {
+    var d = rungDials(st, lvl), out = ES.game.venues.plainLevel(st.ex, st.dial, rungLevel(st, lvl), d);
+    if (lvl && typeof lvl === 'object') Object.keys(lvl).forEach(function (id) { if (id !== st.dial) out += ', ' + ES.game.venues.plainLevel(st.ex, id, lvl[id], d); });
+    return out;
+  }
+  /** Is rung b harder than rung a on some dial and easier on none (ramps climb, tests/unit/game-weekly.test.mjs)? */
+  function rungHarder(st, a, b) {
+    var da = rungDials(st, a), db = rungDials(st, b), more = false, less = false;
+    Object.keys(db).concat(Object.keys(da)).forEach(function (id) {
+      var d = K().dialDef(st.ex, id); if (!d) return;
+      var x = da[id] === undefined ? (d.dir > 0 ? d.min : d.max) : da[id], y = db[id] === undefined ? (d.dir > 0 ? d.min : d.max) : db[id];
+      if (d.dir * (y - x) > 1e-9) more = true; if (d.dir * (y - x) < -1e-9) less = true;
+    });
+    return more && !less;
+  }
 
   /** The week's route: four stops {k, ex, venue, dial, family, pins, ramp, name, exName}. */
   function route(wk) {
@@ -73,9 +109,7 @@
     var ctx = { breadth: 0.5, headphones: false, recentVoices: [], playerSeed: 'weekly:' + wk, learner: lr0, lastRoom: null,
       family: st.family, avoidVoices: null, tutorial: false };
     var out = st.ramp.map(function (lvl, i) {
-      var dials = {};
-      Object.keys(st.pins).forEach(function (id) { dials[id] = st.pins[id]; });
-      dials[st.dial] = lvl;
+      var dials = rungDials(st, lvl);
       var setting = { dials: dials, focus: st.dial, anchor: false, warmup: false, noUpdate: true, seed: seedOf(wk) + ':' + k + ':' + i };
       var t = gen.make(ES.core.rng(seedOf(wk) + ':' + k + ':' + i), setting, ctx);
       t.setting = t.setting || {};
@@ -88,7 +122,7 @@
       t.meta = t.meta || {};
       t.meta.weekly = { week: wk, stop: k, rung: i };
       t.meta.learn = false;
-      t.meta.levelText = 'Stop ' + (k + 1) + ' of 4 · ' + K().levelText(st.ex, st.dial, lvl);
+      t.meta.levelText = 'Stop ' + (k + 1) + ' of 4 · ' + rungText(st, lvl);
       return t;
     });
     cache[key] = out;
@@ -112,8 +146,8 @@
       if (m) for (var i = 0; i < m.length; i++) if (m[i] === '1') { r++; far = i; }
       if (m) { right += r; n += m.length; }
       return { k: s.k, ex: s.ex, venue: s.venue, name: s.name, exName: s.exName, dial: s.dial, marks: m, right: r, n: m ? m.length : 0,
-        furthest: far >= 0 ? K().levelText(s.ex, s.dial, s.ramp[far]) : null, rung: far,
-        hardest: far >= 0 ? ES.game.venues.plainLevel(s.ex, s.dial, s.ramp[far], (ES.game.data.venue(s.venue) || { head: {} }).head.pin) : null };
+        furthest: far >= 0 ? rungText(s, s.ramp[far]) : null, rung: far,
+        hardest: far >= 0 ? rungPlain(s, s.ramp[far]) : null };
     });
     return { week: wk, label: weekLabel(wk), identity: en.ver || identity(), stops: stops, right: right, n: n,
       complete: stops.every(function (s) { return s.marks; }), at: en.at || 0, practice: en.practice || [] };
@@ -173,5 +207,6 @@
 
   ES.game.weekly = { VERSION: VERSION, LINK: LINK, STOPS: STOPS, weekKey: weekKey, weekLabel: weekLabel, validWeek: validWeek, identity: identity,
     route: route, trials: trials, available: available, result: result, recordStop: recordStop, marksOf: marksOf, plan: plan, shareText: shareText, code: code,
+    rungDials: rungDials, rungLevel: rungLevel, rungText: rungText, rungPlain: rungPlain, rungHarder: rungHarder,
     glyphs: glyphs, _clear: function () { cache = {}; } };
 })(typeof window !== 'undefined' ? window : globalThis);

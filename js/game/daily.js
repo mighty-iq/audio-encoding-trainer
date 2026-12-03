@@ -20,8 +20,11 @@
   var VERSION = 'd1', LINK = 'https://discord.gg/chmr', MAX_CODES = 12;
   // Options per exercise: [venue, ramp (dial units: dB, or level indices), Strange family]. Crowd never plays below
   // 0 dB (plan A1, ruling R4); ramps run from what a first session reaches to a strong player's edge.
+  // Crowd: the level difference stops at 0 dB, so later rungs add closer and more voices (weekly.js w3).
   var OPTS = {
-    crowd: [['cafe', [12, 10, 8, 6, 4, 3, 2, 0]], ['restaurant', [12, 9, 7, 5, 3, 2, 1, 0]], ['bar', [12, 9, 7, 5, 3, 2, 1, 0]]],
+    crowd: [['cafe', [12, 9, 6, 3, { tmr: 3, similar: 1 }, { tmr: 0, similar: 1 }, { tmr: 0, similar: 2 }, { tmr: 0, similar: 3 }]],
+      ['restaurant', [12, 9, 6, 3, { tmr: 3, similar: 2 }, { tmr: 0, similar: 2 }, { tmr: 3, similar: 3 }, { tmr: 0, similar: 3 }]],
+      ['bar', [12, 9, 6, 3, { tmr: 3, talkers: 2 }, { tmr: 0, talkers: 2 }, { tmr: 0, talkers: 2, similar: 2 }, { tmr: 0, talkers: 2, similar: 3 }]]],
     far: [['lecture', [1, 2, 3, 4, 5, 6, 7]], ['park', [0, 1, 2, 3, 4, 5, 6]], ['station', [0, 1, 2, 3, 4, 5, 6]]],
     strange: [['phone', [0, 1, 2, 3, 4, 5, 6], 'phone'], ['station', [0, 1, 2, 3, 4, 5, 6], 'fast'], ['party', [0, 1, 2, 3, 4, 5, 6], 'muffled'],
       ['concert', [0, 1, 2, 3, 4, 5, 6], 'vocoded'], ['lecture', [0, 1, 2, 3, 4, 5, 6], 'whisper'], ['cafe', [0, 1, 2, 3, 4, 5, 6], 'accent']],
@@ -67,10 +70,9 @@
     if (!gen || typeof gen.make !== 'function') throw new Error('daily: no generator for ' + st.ex);
     var lr0 = E().learner && typeof E().learner.create === 'function' ? E().learner.create() : null;
     var ctx = { breadth: 0.5, headphones: false, recentVoices: [], playerSeed: 'daily:' + day, learner: lr0, lastRoom: null, family: st.family, avoidVoices: null, tutorial: false };
+    var W = ES.game.weekly;
     var out = st.ramp.map(function (lvl, i) {
-      var dials = {};
-      Object.keys(st.pins).forEach(function (id) { dials[id] = st.pins[id]; });
-      dials[st.dial] = lvl;
+      var dials = W.rungDials(st, lvl);
       var setting = { dials: dials, focus: st.dial, anchor: false, warmup: false, noUpdate: true, seed: st.seed + ':' + i };
       var t = gen.make(ES.core.rng(st.seed + ':' + i), setting, ctx);
       t.setting = t.setting || {};
@@ -82,7 +84,7 @@
       t.meta = t.meta || {};
       t.meta.daily = { day: day, rung: i };
       t.meta.learn = false;
-      t.meta.levelText = 'Daily minute · ' + (i + 1) + ' of ' + st.ramp.length + ' · ' + K().levelText(st.ex, st.dial, lvl);
+      t.meta.levelText = 'Daily minute · ' + (i + 1) + ' of ' + st.ramp.length + ' · ' + W.rungText(st, lvl);
       return t;
     });
     cache[key] = out;
@@ -113,7 +115,7 @@
   }
   function furthest(st, m) {
     var far = -1; for (var i = 0; m && i < m.length; i++) if (m[i] === '1') far = i;
-    return far >= 0 ? K().levelText(st.ex, st.dial, st.ramp[far]) : null;
+    return far >= 0 ? ES.game.weekly.rungText(st, st.ramp[far]) : null;
   }
   /** Record a finished daily set (inside a store update): the first run of the day is its card. Returns news. */
   function onSet(r, plan0, results, now) {

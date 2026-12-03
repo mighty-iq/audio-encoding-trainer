@@ -40,15 +40,16 @@ export const tests = {
   },
   '1.1 weekly: no Crowd stop asks for a level below 0 dB (plan A1, ruling R4), so every rung is played as named'(ES, assert) {
     const W = ES.game.weekly;
-    assert.equal(W.VERSION, 'w2', 'the routes changed with the ramps');
+    assert.equal(W.VERSION, 'w3', 'the routes changed with the ramps (1.1 M5: Crowd’s later rungs add closer and more voices)');
     W.STOPS.crowd.forEach(([venue, ramp]) => {
-      assert.ok(Math.min(...ramp) >= 0, venue + ': ' + ramp);
-      ramp.forEach((x, i) => { if (i) assert.ok(x < ramp[i - 1], venue + ' rungs get harder'); });
+      const st = { ex: 'crowd', dial: 'tmr', pins: {} };
+      assert.ok(Math.min(...ramp.map((x) => W.rungLevel(st, x))) >= 0, venue + ': ' + JSON.stringify(ramp));
+      ramp.forEach((x, i) => { if (i) assert.ok(W.rungHarder(st, ramp[i - 1], x), venue + ' rung ' + i + ' harder than the one before'); });
     });
     const hits = weeksWith(ES, (s) => s.ex === 'crowd');
     assert.ok(hits.length >= 2, 'weeks with a Crowd stop: ' + hits.length);
     hits.forEach(({ wk, s }) => W.trials(wk, s.k).forEach((t, i) => {
-      assert.equal(t.setting.dials.tmr, s.ramp[i], wk + ' rung ' + i + ' played as named');
+      Object.entries(W.rungDials(s, s.ramp[i])).forEach(([k, v]) => assert.equal(t.setting.dials[k], v, wk + ' rung ' + i + ' played as named: ' + k));
       assert.ok(!t.meta.limited, wk + ' rung ' + i + ' floored');
     }));
   }

@@ -19,7 +19,7 @@ export const tests = {
       assert.ok(ta.length >= 7 && ta.length <= 8, 'about a minute: ' + ta.length);
       ta.forEach((t, i) => {
         assert.equal(t.setting.learn, false); assert.equal(t.setting.noUpdate, true); assert.equal(t.meta.learn, false);
-        assert.equal(t.setting.dials[rt.dial], rt.ramp[i], 'the fixed ramp');
+        Object.entries(A.game.weekly.rungDials(rt, rt.ramp[i])).forEach(([k, v]) => assert.equal(t.setting.dials[k], v, 'the fixed ramp: ' + k));
         if (t.ex === 'crowd') assert.ok(t.setting.dials.tmr >= 0, 'Crowd never below 0 dB (R4)');
       });
       const p = D.plan(day);

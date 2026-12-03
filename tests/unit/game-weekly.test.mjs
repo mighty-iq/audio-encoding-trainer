@@ -23,8 +23,8 @@ export const tests = {
         const d = ES.engine.dialDef(s.ex, s.dial);
         assert.equal(s.ramp.length, 6);
         s.ramp.forEach((x, i) => {
-          assert.ok(x >= d.min && x <= d.max, wk + ' ' + s.ex + ' rung in range');
-          if (i) assert.ok(d.dir * (x - s.ramp[i - 1]) > 0, wk + ' ' + s.ex + ' each rung harder');
+          Object.entries(ES.game.weekly.rungDials(s, x)).forEach(([id, v]) => { const dd = ES.engine.dialDef(s.ex, id); assert.ok(v >= dd.min && v <= dd.max, wk + ' ' + s.ex + ' rung in range: ' + id); });
+          if (i) assert.ok(ES.game.weekly.rungHarder(s, s.ramp[i - 1], x), wk + ' ' + s.ex + ' each rung harder');
         });
         assert.ok(!('space' in s.pins), 'no headphone-only dial');
       });
