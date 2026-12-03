@@ -10,6 +10,8 @@ export async function setup(env) {
   const ES = loadEngine();
   const { scriptList } = await import(pathToFileURL(path.join(env.ROOT, 'tools', 'build-index.mjs')).href);
   env.audioScripts = ['js/core/ns.js', 'js/core/util.js', 'js/core/rng.js'].concat(scriptList().filter((f) => f.startsWith('js/audio/')));
+  // the engine on the data as built (null without it), for the search crowd's check
+  env.real = () => { if (env._real === undefined) { const R = loadEngine({ realData: true }); env._real = R.data.manifest && !R.data.__fixture ? R : null; } return env._real; };
   return ES;
 }
 const T = (ES) => ES.engine.items.seek.trace;
@@ -240,5 +242,59 @@ export const tests = [
     const mono = A.live.build.seats({ seats: [['b']] }, 40000, sr, false, D.rng('m'), clips)[0];
     let pk = 0; mono.forEach((v) => { pk = Math.max(pk, Math.abs(v)); });
     assert.ok(Math.abs(pk - Math.SQRT2) < 0.01, 'each clip at 0 dB active (a sine of peak √2) before the bed is scaled: ' + pk);
+  } },
+  { name: 'search crowd (fix-2 task 4): each talker its own loop of its own list, lists of different lengths, every clip at one level, the crowd at the bed level', fn(ES0, assert, env) {
+    const { ES } = env.spawn({ scripts: env.audioScripts }), A = ES.audio, D = A.dsp, sr = 16000;
+    const tone = (f, n, a) => { const x = new Float32Array(n); for (let i = 0; i < n; i++) x[i] = a * Math.sin(2 * Math.PI * f * i / sr); return x; };
+    const clip = (id, f, n, a) => ({ id, x: tone(f, n, a), lev: 20 * Math.log10(a / Math.SQRT2) });
+    const clips = { a: clip('a', 300, 32000, 0.5), b: clip('b', 450, 24000, 0.05), c: clip('c', 520, 40000, 0.2), d: clip('d', 610, 28000, 0.3), e: clip('e', 700, 36000, 0.1) };
+    const bed = { kind: 'seats', each: true, seats: [['a', 'b'], ['c', 'missing'], ['d', 'e'], ['b', 'c']] };
+    for (const style of ['babble', 'rev', 'mod']) {
+      const sl = A.live.build.seatLoops(Object.assign({ style }, bed), sr, D.rng('crowd:' + style), clips, null);
+      assert.equal(sl.length, 4, style);
+      const lens = sl.map((x) => x.y.length);
+      assert.equal(new Set(lens).size, 4, style + ': loops of different lengths ' + lens);
+      sl.forEach((x, k) => {
+        const ids = bed.seats[k].filter((id) => clips[id]), speech = ids.reduce((a, id) => a + clips[id].x.length, 0);
+        assert.ok(x.y.length >= speech + ids.length * 0.15 * sr - 1 && x.y.length <= speech + ids.length * 0.5 * sr + 1, style + ' seat ' + k + ' length');
+        assert.ok(x.off >= 0 && x.off < x.y.length / sr && x.ms > 0 && x.y.every(Number.isFinite), style + ' seat ' + k);
+        // the seam is a pause: the loop ends in silence
+        if (style !== 'mod') assert.ok(Math.max(...Array.from(x.y.subarray(x.y.length - Math.round(0.1 * sr))).map(Math.abs)) < 1e-6, style + ' seat ' + k + ' seam');
+      });
+      if (style === 'babble') {
+        // every clip at 0 dB active before scaling (a sine of peak √2): the quiet clip b as loud as the others
+        let pk = 0; for (let i = 0; i < clips.b.x.length; i++) pk = Math.max(pk, Math.abs(sl[3].y[i]));
+        assert.ok(Math.abs(pk - Math.SQRT2) < 0.01, 'clip b at the common level: ' + pk);
+      }
+      if (style === 'rev') { const fw = A.live.build.seatLoops(Object.assign({ style: 'babble' }, bed), sr, D.rng('crowd:rev'), clips, null); assert.ok(Math.abs(sl[0].y[100] - fw[0].y[clips.a.x.length - 1 - 100]) < 1e-6, 'reversed clips'); }
+      // the crowd's power (mean over the ears) at the bed level, mono and stereo
+      for (const stereo of [false, true]) {
+        const placed = A.live.build.placeSeats(sl.map((x) => Object.assign({}, x)), sr, stereo, -26);
+        const pw = placed.reduce((a, x) => a + x.g * x.g * x.ms * (x.ild * x.ild + 1 / (x.ild * x.ild)) / 2, 0);
+        assert.ok(Math.abs(10 * Math.log10(pw) + 26) < 1e-6, style + (stereo ? ' stereo' : ' mono') + ' level ' + 10 * Math.log10(pw));
+        if (stereo) assert.ok(placed.every((x) => Math.abs(x.itd) <= Math.round(0.0007 * sr) && x.ild >= D.db2g(-4) - 1e-9 && x.ild <= D.db2g(4) + 1e-9), 'ITD and ILD as the babble');
+      }
+    }
+  } },
+  { name: 'search crowd on the data as built: three to eight talkers reading at least 12 s each (or all their voices have), no clip twice, none of the scene’s voices, first-day packs on a first day', fn(ES0, assert, env) {
+    const R = env.real ? env.real() : null;
+    if (!R) return;
+    const E = R.engine, C = R.data.manifest.clips, P = R.data.packs;
+    let n = 0;
+    for (let s = 0; s < 240; s++) {
+      const packs = s % 3 ? 'all' : 'first', st = { dials: { snr: 4, decoys: s % 5, size: 1, gap: 1 }, focus: 'snr' };
+      const sp = E.items.seek.make(R.core.rng('crowd:' + s), st, { breadth: [0.2, 0.5, 0.9][s % 3], playerSeed: 'c' + (s % 4), packs, headphones: !!(s % 2) });
+      const L = sp.audio.live, b = L.bed;
+      if (b.kind === 'pink') continue;
+      n++;
+      assert.ok(b.kind === 'seats' && b.each === true && ['babble', 'rev', 'mod'].includes(b.style), 'bed ' + JSON.stringify(b).slice(0, 80));
+      assert.ok(b.seats.length >= 3 && b.seats.length <= 8, 'talkers ' + b.seats.length);
+      const all = b.seats.flat(), scene = new Set(sp.meta.voices);
+      assert.equal(new Set(all).size, all.length, 'no clip twice in a crowd');
+      all.forEach((id) => { assert.equal(C[id].kind, 'sentence'); assert.ok(!scene.has(C[id].voice), 'a scene voice in the crowd'); if (packs === 'first') assert.equal(P[C[id].pack].stage, 'first', id); });
+      const secs = b.seats.map((ids) => ids.reduce((a, id) => a + C[id].dur + 0.3, 0));
+      assert.ok(secs.filter((x) => x >= 12).length >= Math.min(3, b.seats.length), 'seats of 12 s: ' + secs.map((x) => x.toFixed(1)));
+    }
+    assert.ok(n > 200, 'crowds ' + n);
   } }
 ];

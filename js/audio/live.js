@@ -13,6 +13,11 @@
      round the listener like 'babble'. A babble bed loops one clip per talker, which recurs every few seconds in a
      long scene (a noise repeated within a trial is learned fastest: Agus 2010).
    - bed.loopSec: the bed's loop length (default 2^17 samples, 8.2 s at 16 kHz, as in 1.0).
+   - bed kind 'seats' with bed.each (Seek's search crowd; fix-2 task 4): every talker reads its own list on its own
+     loop, lists of different lengths, so the crowd as a whole never repeats within a scene (the 8.2-s mix of one
+     clip per talker repeated many times in one search; Agus 2010). bed.style 'babble' | 'rev' (each clip backwards) |
+     'mod' (speech-shaped noise under the talker's own envelope). Mono loops, placed with the babble's ITD and ILD by
+     a delay and a gain per ear; the crowd's power (mean over the ears) is the bed's level, as for the other kinds.
    - cfg.mix = {snrDb, lp}: the balanced mix. The target plays centred (no panner) and shares a constant total power
      with the bed, so the overall level stays put and only the balance tells the player anything: target gain
      sqrt(s/(1+s)), bed sqrt(1/(1+s)), s = 10^(snrDb/10), with the target's active level and the bed's RMS both at
@@ -76,7 +81,44 @@
     }
     return stereo ? [L, R] : [L];
   }
-  A.live.build = { playlist: playlist, seats: seats };
+  /** Bed kind 'seats' with each: the talkers' own loops: [{y (mono), az, off (s, where it starts), ms}]. Each list's
+      clips at the same active level with 0.15–0.5-s gaps and one after the last clip, so the loop's seam is a pause. */
+  function seatLoops(bed, sr, rng, clipData, ltas) {
+    var list = (bed.seats || []).map(function (s) { return (s || []).filter(function (id) { return clipData[id]; }); }).filter(function (s) { return s.length; });
+    var K = list.length, style = bed.style === 'rev' || bed.style === 'mod' ? bed.style : 'babble', out = [];
+    for (var k = 0; k < K; k++) {
+      var r = D.fork(rng, 'seat' + k), ids = list[k], gaps = ids.map(function () { return Math.round((0.15 + 0.35 * r.next()) * sr); });
+      var n = ids.reduce(function (a, id, i) { return a + clipData[id].x.length + gaps[i]; }, 0), y = new Float32Array(Math.max(1, n)), pos = 0;
+      ids.forEach(function (id, i) { var d = clipData[id]; D.addInto(y, style === 'rev' ? D.copy(d.x).reverse() : d.x, pos, D.db2g(-d.lev)); pos += d.x.length + gaps[i]; });
+      out.push({ y: y, az: -180 + 360 * (k + 0.5) / K + (r.next() - 0.5) * 20, off: r.next() * y.length / sr });
+    }
+    if (style === 'mod' && out.length) {
+      // as the 'mod' bed (render-prep.js): the envelope rectified and smoothed twice at 16 ms, at unit RMS; one noise
+      // for the crowd, each talker reading it from its own place
+      var L = out.reduce(function (a, x) { return Math.max(a, x.y.length); }, 1), noise = D.ssn(L, sr, ltas, D.fork(rng, 'noise'), { stereo: false }), a = Math.exp(-1 / (0.016 * sr));
+      out.forEach(function (x, k) {
+        var y = x.y, e = new Float32Array(y.length), q = 0, pp = 0, i;
+        for (i = 0; i < y.length; i++) { var v = y[i] < 0 ? -y[i] : y[i]; q = a * q + (1 - a) * v; pp = a * pp + (1 - a) * q; e[i] = pp; }
+        var g = 1 / Math.sqrt(D.meanSquare(e) || 1), sh = Math.floor(k * L / out.length);
+        for (i = 0; i < y.length; i++) y[i] = noise[(i + sh) % L] * g * e[i];
+      });
+    }
+    out.forEach(function (x) { x.ms = D.meanSquare(x.y); });
+    return out;
+  }
+  /** The loops' ear gains and delays (the babble's ITD and ILD) and one gain that puts the crowd's power, the mean over
+      the ears of the loops' summed powers, at `db` re the reference: the loops gain {itd (samples), ild, g}. */
+  function placeSeats(sl, sr, stereo, gainDb) {
+    var tot = 0;
+    sl.forEach(function (x) {
+      x.itd = stereo ? Math.round(D.itd(x.az) * sr) : 0; x.ild = stereo ? D.db2g(4 * Math.sin(x.az * Math.PI / 180)) : 1;
+      tot += x.ms * (x.ild * x.ild + 1 / (x.ild * x.ild)) / 2;
+    });
+    var g = tot > 0 ? D.db2g(gainDb) / Math.sqrt(tot) : 0;
+    sl.forEach(function (x) { x.g = g; });
+    return sl;
+  }
+  A.live.build = { playlist: playlist, seats: seats, seatLoops: seatLoops, placeSeats: placeSeats };
 
   A.live.scene = function (cfg) {
     cfg = (cfg && cfg.audio && cfg.audio.live) || (cfg && cfg.live) || cfg || {};
@@ -88,7 +130,7 @@
     if (cfg.target) voices.push({ spec: cfg.target, role: 'target' });
     (cfg.decoys || []).forEach(function (d) { if (d) voices.push({ spec: d, role: 'decoy' }); });
     var c = null, out = null, nodes = [], bedNode = null, bedGain = null, started = false, stopped = false, muted = false;
-    var pos = { x: 0, y: 0, h: 0 }, data = null, prep = null, gen = 0;
+    var pos = { x: 0, y: 0, h: 0 }, data = null, prep = null, gen = 0, seatNodes = [];
     if (spatial === 'hrtf' && N.hrtfOk == null && N.supported()) { try { N.hrtfLatency(A.assets.sampleRate()); } catch (e) { /* probe later */ } }
 
     function clipsOf(v) { return v.spec.clips && v.spec.clips.length ? v.spec.clips : [v.spec.clip]; }
@@ -102,8 +144,11 @@
     }
     /** The scene's samples (no audio nodes): the bed's channels and each voice's looping buffer. */
     function samples(clipData) {
-      var sr = A.assets.sampleRate(), REF = A.ctx.outDb, o = { sr: sr, bed: null, voices: [] };
-      if (cfg.bed) { // bed: seamless loop (ssn and pink are periodic by construction; others are crossfaded)
+      var sr = A.assets.sampleRate(), REF = A.ctx.outDb, o = { sr: sr, bed: null, seats: null, voices: [] };
+      if (cfg.bed && cfg.bed.kind === 'seats' && cfg.bed.each) {   // the talkers' own loops (Seek's search crowd)
+        var sb = cfg.bed, lt = sb.ltas || (ES.data && ES.data.ltas) || null;
+        o.seats = placeSeats(seatLoops(sb, sr, D.fork(rng, 'bed'), clipData, lt), sr, spatial !== 'mono', REF + (balanced ? 0 : +sb.db || 0));
+      } else if (cfg.bed) { // bed: seamless loop (ssn and pink are periodic by construction; others are crossfaded)
         var b = cfg.bed, kind = b.kind || 'ssn', stereo = spatial !== 'mono', ch, n = +b.loopSec > 0 ? Math.round(+b.loopSec * sr) : 1 << 17;
         if (kind === 'ssn' || kind === 'pink') {
           ch = kind === 'ssn' ? D.ssn(n, sr, b.ltas || (ES.data && ES.data.ltas) || null, D.fork(rng, 'bed'), { stereo: stereo, loop: true })
@@ -137,8 +182,22 @@
     }
     function build() {
       var sr = data.sr;
-      nodes = []; bedNode = null; bedGain = null;
+      nodes = []; bedNode = null; bedGain = null; seatNodes = [];
       out = c.createGain(); out.gain.value = 0; out.connect(A.ctx.master());
+      if (data.seats && data.seats.length) {
+        var dest = out, stereo = spatial !== 'mono';
+        if (balanced) { bedGain = c.createGain(); bedGain.gain.value = 0; bedGain.connect(out); dest = bedGain; }
+        data.seats.forEach(function (x) {
+          if (!x.buf) { x.buf = N.makeBuffer([x.y], sr); x.len = x.y.length; x.y = null; }   // kept for a later start; the samples go
+          var bs = c.createBufferSource(); bs.buffer = x.buf; bs.loop = true;
+          if (stereo) {
+            var mer = c.createChannelMerger(2), gl = c.createGain(), gr = c.createGain(), dl = c.createDelay(0.05), dr = c.createDelay(0.05);
+            gl.gain.value = x.g / x.ild; gr.gain.value = x.g * x.ild; dl.delayTime.value = Math.max(0, x.itd) / sr; dr.delayTime.value = Math.max(0, -x.itd) / sr;
+            bs.connect(gl); gl.connect(dl); dl.connect(mer, 0, 0); bs.connect(gr); gr.connect(dr); dr.connect(mer, 0, 1); mer.connect(dest);
+          } else { var g1 = c.createGain(); g1.gain.value = x.g; bs.connect(g1); g1.connect(dest); }
+          seatNodes.push({ src: bs, off: x.off });
+        });
+      }
       if (data.bed) {
         var bs = c.createBufferSource(); bs.buffer = N.makeBuffer(data.bed.length === 1 ? [data.bed[0], data.bed[0]] : data.bed, sr); bs.loop = true;
         if (balanced) { bedGain = c.createGain(); bedGain.gain.value = 0; bs.connect(bedGain); bedGain.connect(out); } else bs.connect(out);
@@ -204,6 +263,7 @@
           var t = c.currentTime + 0.05;
           update(t, true);
           if (bedNode) bedNode.start(t, data.bedOff * bedNode.buffer.duration);
+          seatNodes.forEach(function (sn) { sn.src.start(t, sn.off); });
           nodes.forEach(function (nd) { nd.src.start(t, nd.offset); });
           out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + 0.3);
           return h;
@@ -216,10 +276,10 @@
         if (!c || !out) return;
         var t = c.currentTime, o = out;
         try { o.gain.cancelScheduledValues(t); o.gain.setValueAtTime(o.gain.value, t); o.gain.linearRampToValueAtTime(0, t + 0.25); } catch (e) { /* ignore */ }
-        var all = nodes.map(function (n) { return n.src; }).concat(bedNode ? [bedNode] : []);
+        var all = nodes.map(function (n) { return n.src; }).concat(bedNode ? [bedNode] : [], seatNodes.map(function (sn) { return sn.src; }));
         all.forEach(function (s) { try { s.stop(t + 0.3); } catch (e) { /* not started */ } });
         setTimeout(function () { try { o.disconnect(); } catch (e) { /* ignore */ } }, 400);
-        out = null; nodes = []; bedNode = null; bedGain = null;
+        out = null; nodes = []; bedNode = null; bedGain = null; seatNodes = [];
       },
       prepare: prepare,
       // Move the listener (field units) and turn the head (degrees clockwise from +y).
@@ -253,6 +313,9 @@
           voices: nodes.map(function (n) { return { role: n.v.role, clip: n.v.spec.clip || (n.v.spec.clips || [])[0], gainDb: 20 * Math.log10(n.gain || 1e-9), az: n.az, dist: n.dist }; }) };
         if (balanced) s.mix = { snrDb: mixNow.snrDb, lpHz: mixNow.lpHz, bedDb: bedGain ? 20 * Math.log10(A.live.mixGains(mixNow.snrDb).b) : null };
         if (data) s.sec = { bed: data.bed ? data.bed[0].length / data.sr : 0, target: data.voices[0] ? data.voices[0].y.length / data.sr : 0 };
+        // the crowd's own loops (seconds each; together they never line up again within a scene)
+        if (data && data.seats) { s.sec.seats = data.seats.map(function (x) { return Math.round((x.y ? x.y.length : x.len) / data.sr * 1000) / 1000; });
+          s.seatLen = data.seats.map(function (x) { return x.y ? x.y.length : x.len; }); s.sr = data.sr; }
         return s;
       },
       ready: null

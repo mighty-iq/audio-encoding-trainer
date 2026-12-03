@@ -111,10 +111,20 @@
     return sc;
   }
   function clipMeta(id) { var m = ES.data && ES.data.manifest && ES.data.manifest.clips; return (m && m[id]) || {}; }
+  /** A replay bed from the scene's: a live crowd of talkers' loops (bed kind 'seats') plays as the renderer's babble of
+      one clip per talker, in the scene's style (babble, reversed or modulated). */
+  function replayBed(bed, db) {
+    if (!bed) return null;
+    if (bed.kind === 'seats') {
+      var first = (bed.seats || []).map(function (s) { return s && s[0]; }).filter(Boolean), k = bed.style === 'rev' || bed.style === 'mod' ? bed.style : 'babble';
+      return k === 'mod' ? { kind: 'mod', clips: first, env: 'babble', depth: 1, db: db } : { kind: k, clips: first, db: db };
+    }
+    return { kind: bed.kind, bed: bed.bed, clips: bed.clips, db: db };
+  }
   function oneClip(spec, clip, times, bed, db) {
-    var d = clipMeta(clip).dur || 1.2, gap = ((spec.audio.live.target || {}).gapMs || 800) / 1000, parts = [];
+    var d = clipMeta(clip).dur || 1.2, gap = ((spec.audio.live.target || {}).gapMs || 800) / 1000, parts = [], rb = replayBed(bed, db);
     for (var i = 0; i < times; i++) parts.push({ clip: clip, at: Math.round((0.25 + i * (d + gap)) * 1000) / 1000, db: 0, role: 'target' });
-    return { out: { db: -20 }, dur: Math.round((0.5 + times * (d + gap)) * 100) / 100, spatial: 'mono', parts: parts, beds: bed ? [{ kind: bed.kind, bed: bed.bed, db: db }] : [], room: null };
+    return { out: { db: -20 }, dur: Math.round((0.5 + times * (d + gap)) * 100) / 100, spatial: 'mono', parts: parts, beds: rb ? [rb] : [], room: null };
   }
   /** The engine's preview: another clip by the target voice whose words are none of the scene's (meta.preview). */
   function previewClip(spec) { return (spec.meta && spec.meta.preview) || null; }
@@ -146,6 +156,9 @@
     var body = u.el('div', { class: 'trial-body sk-body', 'data-mode': cfg.practice ? 'practice' : 'set' }, [
       u.el('div', { class: 'trial-field' }, svg), u.el('div', { class: 'trial-text' }, [prompt, status, fb]), answerBox, actions]);
     host.appendChild(body);
+    // the scene's sounds load and its crowd builds while the scene is on screen, so a grab starts the sound at once (the
+    // crowd's talkers read their own lists: about 30 clips; fix-2 task 4); a later restart builds a new scene
+    try { st.pre = sceneCfg(spec, st.pos, st.h); st.pre.prepare().then(null, function (e) { report('prepare', e); }); } catch (e) { st.pre = null; report('scene', e); }
     function phase(p, text) { st.phase = p; body.setAttribute('data-state', p); if (text != null) status.textContent = text; }
     function quiet(on) { if (st.held !== on) { st.held = on; hold(on); } }
     function decoys() { return (live.decoys || []).length; }
@@ -201,7 +214,8 @@
         st.lastT = Date.now(); st.cut = false;
         status.textContent = 'Listening… let go where it is loudest.';
         try {
-          var sc = st.scene = sceneCfg(spec, st.pos, st.h);
+          var sc = st.scene = st.pre || sceneCfg(spec, st.pos, st.h);
+          st.pre = null; sc.listener(st.pos.x, st.pos.y, st.h);
           sc.start().then(function () { if (st.scene === sc) st.heard = true; }, function (e) { report('scene', e); if (st.scene === sc) noSound('The sound didn’t play. Grab your dot to try again.'); });
         } catch (e) { report('scene', e); noSound('The sound didn’t play. Grab your dot to try again.'); }
       });

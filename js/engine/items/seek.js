@@ -86,12 +86,14 @@
     });
     if (decoys.length < nDec) dials.decoys = decoys.length;
     C.remember(ctx, tv, null);
-    // the scene's bed is live (1.1 A1, R7): the scene loops a few seconds of it for the whole search, so a recording
-    // would recur within one trial (Agus 2010: a noise repeated within a trial is learned fastest); babble from talker
-    // clips, and from variety 0.4 reversed babble or speech-like modulated noise drawn per trial
-    var bAvoid = [tv].concat(decoys.map(function (d) { return d.voice; })), bClips = X.babbleClips(rng, bAvoid, X.bedTalkers(rng, breadth));
+    // the scene's crowd is live talkers (1.1 A1, R7; fix-2 task 4): each reads its own list of sentences on its own loop
+    // (ES.audio.live bed kind 'seats' with each), lists of different lengths of at least SEAT_SEC, so the crowd as a whole
+    // never repeats within a search (Agus 2010: a noise repeated within a trial is learned fastest; 1.0's scene looped an
+    // 8.2-s mix of one clip per talker for the whole search); babble, and from variety 0.4 reversed babble or speech-like
+    // modulated noise drawn per trial
+    var bAvoid = [tv].concat(decoys.map(function (d) { return d.voice; })), bSeats = crowdSeats(rng.fork('crowd'), bAvoid, X.bedTalkers(rng, breadth));
     var bKind = breadth < 0.4 ? 'babble' : ['babble', 'rev', 'mod'][Math.min(2, Math.floor(rng.fork('seek-bed').next() * 3))];
-    var bedLive = bClips.length < 3 ? { kind: 'pink', db: 0 } : bKind === 'mod' ? { kind: 'mod', clips: bClips, env: 'babble', depth: 1, db: 0 } : { kind: bKind, clips: bClips, db: 0 };
+    var bedLive = bSeats.length < 3 ? { kind: 'pink', db: 0 } : { kind: 'seats', each: true, style: bKind, seats: bSeats, db: 0 };
     var hp = !!ctx.headphones;
     var pv = previewOf(rng, tv, [target.clip].concat(decoys.map(function (d) { return d.clip; })), [tw].concat(decoys.map(function (d) { return d.word; })));
     if (!pv) relaxed.push('no preview'); else if (pv.relaxed) relaxed.push('preview shares a name or number');
@@ -117,6 +119,22 @@
         decoyWords: decoys.map(function (d) { return d.word; }), offsetDb: (X.clip(target.clip) || {}).diff || 0,
         preview: pv ? pv.clip : null, relaxed: relaxed }
     };
+  }
+  /* The search crowd: n talkers (seats), each reading at least SEAT_SEC of sentences (at most 8 clips) from voices other
+     than the scene's; a voice with less material hands on to the next voice (as Trace's seats), and no clip is read
+     twice in one crowd. Fewer than three seats: [] (the scene then plays pink noise). */
+  var SEAT_SEC = 12;
+  function crowdSeats(rng, avoid, n) {
+    var vs = C.shuffle(rng, X.idx().voices.filter(function (v) { return avoid.indexOf(v) < 0 && X.kindsOf(v, 'sentence').length > 0; })), seats = [], used = {}, vi = 0;
+    if (vs.length < 3) return [];
+    for (var k = 0; k < n; k++) {
+      var ids = [], dur = 0;
+      for (var guard = 0; dur < SEAT_SEC && guard < vs.length; guard++) {
+        C.shuffle(rng, X.kindsOf(vs[vi++ % vs.length], 'sentence')).forEach(function (id) { if (!used[id] && dur < SEAT_SEC && ids.length < 8) { used[id] = 1; ids.push(id); dur += durOf(id) + 0.3; } });
+      }
+      if (ids.length) seats.push(ids);
+    }
+    return seats.length >= 3 ? seats : [];
   }
   // What a rise in variety from b0 to b1 adds (make(): the voice pool; reversed babble and modulated noise from 0.4),
   // for the plateau breaker's text (1.0.1, C9).
