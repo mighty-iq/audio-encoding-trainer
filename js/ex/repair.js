@@ -19,8 +19,7 @@
   var M = {
     id: 'repair', name: 'Repair',
     short: 'Rebuild words lost under bursts of noise.',
-    card: { trains: 'Words vanish under bursts of noise. Rebuild them from what came before and after.',
-      bet: 'a general strategy: hold the sentence, then repair it' },
+    card: { bet: 'a general strategy: hold the sentence, then repair it' },   // trains: below (follows the build)
     betNew: false,
     view: 'keyword', feedback: 'standard',
     strategies: ['repair.wait', 'repair.fill', 'repair.glimpse'],
@@ -69,6 +68,11 @@
     try { return !!(G && typeof G.hasLaterWords === 'function' && G.hasLaterWords()); } catch (e) { return false; }
   }
   M.hasLaterWords = later;
+  // Home and map card (1.0.1, C9): in the 1.0 material the lost word is always the last one, so the clue comes before
+  // it; "before and after" only once the build has lost words with words after them.
+  Object.defineProperty(M.card, 'trains', { enumerable: true, get: function () {
+    return 'Words vanish under bursts of noise. Rebuild them from what came before' + (later() ? ' and after.' : '.');   // as the guide's card
+  } });
 
   function lostWord(t) { var m = t.meta || {}; return m.items && m.items[0] ? String(m.items[0]) : null; }
   /** "she poured the milk into a [cup]": the generator's version when it gives one, else built from meta.text. */

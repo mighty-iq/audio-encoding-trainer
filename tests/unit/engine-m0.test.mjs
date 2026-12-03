@@ -176,12 +176,16 @@ export const tests = [
         assert.equal(E.items.repair.hasLaterWords(), false, 'every 1.0 lost word is the last');
         const M = ES.ex.repair, all = JSON.stringify([M.tips, M.tutorial.steps, ES.ex.strategies.forEx('repair')]);
         assert.ok(!/after (a|the) gap|wait for the end|early or late/i.test(all), (all.match(/.{40}(after (a|the) gap|wait for the end).{20}/i) || [''])[0]);
+        assert.equal(M.card.trains, 'Words vanish under bursts of noise. Rebuild them from what came before.', 'the card, as in the guide: the clue comes before');
         const H = ES.ex.voices.helpData();
         assert.equal(H.dials.length, false, 'Help hides the clip-length dial without word clips');
         assert.ok(!/clips shorter/.test(JSON.stringify(ES.ex.voices.tutorial.steps)));
         const s = make(ES, 'voices', 'm03v', { cast: 2, similar: 0, snr: 30, length: 2 }, { task: 'who' });
         assert.equal(s.setting.dials.length, 0, 'the delivered clip length'); assert.deepEqual(s.meta.limited, { length: 2 });
-      } else assert.equal(V.lengthTop(), 2);
+      } else {
+        assert.equal(V.lengthTop(), 2);
+        assert.ok(E.items.repair.hasLaterWords() && /before and after\.$/.test(ES.ex.repair.card.trains), 'a build with later lost words: ' + ES.ex.repair.card.trains);
+      }
       const bet = ES.ex.voices.bet + ' ' + ES.ex.voices.helpData().why;
       assert.ok(/up to six/.test(bet) && !/meeting many new voices/.test(bet), bet);
     }

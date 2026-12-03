@@ -3,8 +3,9 @@
    - est(ex, dialId): the player's threshold estimate {m, s, n} for the dial in the current context, read from the
      learner's record WITHOUT the engine's day-drift: time away never shrinks a level on any game screen; only
      trials move it (the engine keeps its drift for planning).
-   - predict(ex, dials, opts): the engine's accuracy model at a full dial setting, with those same estimates;
-     opts.shift = {dialId: k} reads that dial k SDs toward easy (venues.condEarshot moves one dial at a time).
+   - predict(ex, dials, opts): the engine's accuracy model at a full dial setting as delivered (engine delivery
+     limits), with those same estimates; opts.shift = {dialId: k} reads that dial k SDs toward easy (venues.condEarshot
+     moves one dial at a time); opts.keep = dialId leaves that dial on its own axis (the dial an earshot is solved on).
    - claim(ex, dial): what the game may say a player reaches — the careful side of the estimate, m − Z·SD in the
      dial's harder direction with Z = 1.28 (the one-sided 90 % bound: 1 SD left Far at 12–14 % overclaimed in the
      calibration, docs/dev/progress/game.md), never beyond the hardest level of that dial the player has actually
@@ -71,8 +72,13 @@
       if (full[d.id] === undefined || full[d.id] === null) full[d.id] = comfortLevel(d, p, zs);
     });
     // the setting as the generator delivers it (engine delivery limits: Crowd with one other voice stops at 0 dB;
-    // 1.0.1, plan A1 interim), so a venue's earshot never names a level its sets cannot play
-    if (E().deliver) full = E().deliver(ex, full);
+    // 1.0.1, plan A1 interim), so a venue's earshot never names a level its sets cannot play. opts.keep: a dial left on
+    // its own axis (the dial a venue's earshot is solved on; venues.condEarshot caps it at the limit afterwards)
+    if (E().deliver) {
+      var held = opts.keep ? full[opts.keep] : undefined;
+      full = E().deliver(ex, full);                    // `full` is this function's own copy, so it may be changed
+      if (opts.keep && held !== undefined) full[opts.keep] = held;
+    }
     for (var i = 0; i < act.length; i++) {
       var d = act[i], p = ps[i], b = d.slope, k = 1 / Math.sqrt(1 + LN2PI8 * b * b * p.s * p.s);
       F *= L01(k * (zs - b * d.dir * (full[d.id] - p.m)));

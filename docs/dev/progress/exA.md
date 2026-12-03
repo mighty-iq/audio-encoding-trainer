@@ -150,3 +150,8 @@ Next: rerun ex_a_tutorial.py --miss once the shell fix lands; then final report.
 - Tests: tests/unit/engine-m0.test.mjs covers the views (replays after prepare, review auto, Repair texts on real
   data); tests/e2e/ex_a_layout.py C16 now expects the direct citation. Runs: unit exa 7/7; `--only=ex_a`:
   ex_a_tutorial 68/68, --miss 76/76, ex_a_layout --quick 35/35.
+
+## 2026-12-03 15:49 UTC — 1.0.1 release fix (Repair card)
+- The Repair card said words are rebuilt "from what came before and after"; in 1.0.1 the lost word is always the
+  last, so it now reads "Rebuild them from what came before." (the guide's wording), and "and after" only for a build
+  with later lost words (hasLaterWords()). Test: engine-m0 claims. Runs: unit 242/242; --only=ex_a 68/68, 76/76, 35/35.
