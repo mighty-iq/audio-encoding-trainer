@@ -104,3 +104,55 @@ F0-movement column for every training voice, the licence ledger, and a pack layo
 session needs; sizes). Formats stay those of CONTRACTS.md §6, extended additively (new fields get documented in
 STIMULI.md): e.g. `kind:'rir'` clips with `rt60`, `drr`, `room` metadata; `voices[id].f0sd` (semitones);
 `manifest.clips[id].wt` for every speech clip.
+
+## 6. M1 + M2 engine (two builders after m0-app reports: m1-engine and m2-items)
+Ownership split inside the engine: **m1-engine** owns `js/engine/{learner,controller,planner,plateau,flow,score}.js`,
+any new core files it adds (e.g. `js/engine/stage.js`, `js/engine/dose.js`), `tests/sim/**`, `tests/unit/engine-core*`;
+**m2-items** owns `js/engine/dials.js`, `js/engine/items/**`, `tests/unit/engine-items*`. Shared data shapes below; a
+change to them goes through docs/dev/requests.md and a lead ruling.
+
+Shared shapes
+- `setting` (controller → items → views → log): `{dials, focus, anchor, warmup, cond:{id, label, family, kind:
+  'confusable'|'distinct'}, stage:'blocked'|'runs'|'random', live:{floor:{db,m}, swell?:{range,shape}, pace?:{m}},
+  dose:{scored, heard, amount}, assign:{schedule:'blocked-first'|'serial-first', amount:40|80} }`. `cond.label` is
+  the name shown on screen ("Same-sex voice", "Uneven pace").
+- TrialSpec `meta` additions: `levelRank` (1 = loudest), `f0gap`, `maskerWords`, `bed:{id, offset}` (from the render
+  report), `offsets` (per scored word, dB, from the report), `stress` (true when a step is a labelled stress test),
+  `catch` (M4), `yardstick` (C2), `planned` (planned accuracy).
+- Learner `predict(ex, dials, features)` takes trial features `{levelRank, offsets, live}`; thresholds per condition
+  where conditions are mixed (B2); the guessing floor per slot is 1/(1 + k) when the options hold k other voices'
+  words (B9).
+
+m1-engine (plan B1–B4, B6 engine side, B7, B9; sims)
+- B1 dose per day and exercise (parameters `DOSE = {edge:60, other:40, accent:80, accentScoredMin:40}`; listen-only
+  blocks of equal size, adjacent, same talkers and conditions; counted only on days with scored practice of that
+  exercise; `planner.today(exId) → {scored, heard, amount, reached}`); at most 3 exercises per sitting, the others on
+  other days; a sitting fits `profile.settings.sessionMin` and the day's amount may span two sittings.
+- B2 stage machine per exercise and condition family exactly as PLAN B2 (gates in training days with ≥ 40 trials,
+  runs ≥ 5 with `cond.label`, runs stage not judged on day 1, no random mix of a newly taught condition's neighbours
+  at the end of the sitting that taught it, widening only when thresholds are flat or improving and the switch cost
+  ≤ 0.05, variety paid for with easier settings, difficulty or variety never both in one set, focus dial held in runs
+  ≥ 5, Crowd headphone rule, new target voices one per set first). Which conditions are confusable vs distinct is a
+  table per exercise in the engine, documented in docs/dev/progress/engine.md.
+- B3 mastery across days; B4 plateau diagnosis in order with ≤ 1 card per session and only levers that exist (texts
+  promise only what the lever does); B9 floor; B6 fields; B7 seeded assignment stored once per player.
+- Learner and log migrate from v1 records without loss (unit-tested on a 1.0 save fixture).
+- Sims: learners gain a daily-dose threshold, a random-mix penalty for confusable conditions, a switch cost and
+  overnight consolidation; responders: shortcut, memory, level (quieter/louder voice) and moving-voice. Checks: 1.0 vs
+  1.1 schedules compared (time to threshold, retention); every responder within chance + 0.05 in every bin.
+
+m2-items (plan A1 engine side, B5, B10, D9 dials)
+- A1: Far and early Echo build the per-trial noise mix (live babble + room-coloured speech-shaped noise + the
+  recorded loop at a lower, jittered level from a random offset, tilt jitter ±3 dB/octave; 'mod' and 'rev' beds join
+  the masker choices) with the audio fields of §4; Crowd roves the target's level rank (one other voice: which voice
+  is louder drawn at random and the dial becomes |ΔL| 12 → 0 dB, replacing M0's floor; more voices: each other voice
+  ±4 dB around the planned level); `meta.levelRank` set.
+- Always-on floor `part.live.floor = {db:1.5, m:0.1}` on every voice of every training trial (not Lab probes, not
+  yardstick sets).
+- D9 dials: `swell` (Crowd, Far on the direct sound, Echo) steps 0, 3, 6, 9, 12, 15 dB with shapes; `pace` (Crowd; a
+  Strange family "an uneven talker"; Echo low steps only) steps m = 0, 0.2, 0.35, 0.5, 0.65, 0.75 with `meta.stress`
+  for m ≥ 0.5; every voice in a mix draws from the same distribution; Repair gets a "the word fades out" fill step.
+  Entry and staging follow §6 m1-engine B2 (first week: floor only).
+- B10 Crowd's voice ladder evened (step 1 = same sex at 2–6 st; near-twin as in M0); B5 raised ceilings where a dial
+  sits at its maximum (Repair two lost words or background noise, Strange combined families, Echo longer delays).
+- Unit tests for every generator change; solvers and shortcut responders still pass on 10,000 trials per generator.
