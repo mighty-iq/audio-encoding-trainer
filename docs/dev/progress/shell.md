@@ -325,3 +325,7 @@ docs/dev/requests.md (18:13 proposal, superseded by m4-engine 18:29; replies 19:
   card, the index rows, the week card with a plan, 360 px). Note: a reload within a few ms of a store write could miss
   it in headless Chromium on file:// (seen only in this suite, never with a pause); the suite waits 0.8 s.
   tests/unit/core.m4.test.mjs +1 (trace merges, compacted trace.b). Unit 408/408.
+- 2026-12-03 21:05 UTC correction to the note above: the reload flake is not timing. On file:// headless Chromium sometimes starts
+  a reloaded page with empty localStorage (every key gone, plain setItem writes too: 1 run in 4 here), so
+  shell_fix1.py now runs over the http server (like Pages) without a pause: 9/9 in 4 runs. Suites that reload a
+  file:// page (e.g. shell_m4's settings check) can meet the same browser quirk.

@@ -211,3 +211,4 @@ DECISIONS.md: the law (15 dB by 3 m, d0 0.4 m), the ratchet steps, the catch and
 - tests/e2e/ex_b_common.py: the fixture world's packs count as loaded (requests 19:12 UTC), so the D1 gate never waits
   for audio/pack-core.js; answer() waits ~500 ms (R8 floor 400 ms). ex_b_trace.py joins run_all's ex_b group.
 - Runs: ex_b_tutorial, ex_b_layout --quick, ex_b_map, ex_b_own, ex_b_sound pass; ex_b_trace 44/44 after the fix.
+- 2026-12-03 21:05 UTC — Seek weeks' Home card: the line under the "Seek weeks" heading drops its own "Seek weeks:" prefix.

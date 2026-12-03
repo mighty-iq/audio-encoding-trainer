@@ -322,7 +322,7 @@
     var st = traceState(), u = U();
     if (!st.weeks.on) return null;
     var n = SITTING[st.weeks.goal] || 6;
-    return u.el('div', { class: 'card home-card', 'data-seek-weeks-card': '' }, [u.el('h2', { class: 'h-small' }, 'Seek weeks'), u.el('p', null, weekLine(st)),
+    return u.el('div', { class: 'card home-card', 'data-seek-weeks-card': '' }, [u.el('h2', { class: 'h-small' }, 'Seek weeks'), u.el('p', null, weekLine(st).replace(/^Seek weeks: /, '')),
       ES.ui.button('Start a Seek sitting', { kind: 'primary', small: true, onClick: function () { sitting(n); } })]);
   };
   /** Seek's skill meter (plan D8): tracking error in m, lower is better; yardstick boards apart from the ratchet. */

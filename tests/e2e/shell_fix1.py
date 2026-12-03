@@ -5,7 +5,7 @@
   - the week card follows the player's own weekly plan from the game ("Your plan: 3 sessions"), else 4–5 a week;
   - Home fits 360×640 without sideways scroll with the new cards.
 Run: tools/with-browser.sh python3 tests/e2e/run_all.py fix1      Outputs: tests/out/fix1/*.png. MIT licence."""
-from harness import OUT, Checks, new_tab, file_url, wait_ready, close_sheets, preset
+from harness import OUT, Checks, new_tab, wait_ready, close_sheets, preset
 
 DONE = {k: True for k in ('crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices', 'demo')}
 SYNC = "() => { const L = ES.engine.learner; if (L && L.sync) L.sync(); }"
@@ -26,7 +26,9 @@ def home_again(pg):
 def home(h, c):
     tab = new_tab(h.browser, viewport=(360, 640), real=True, init=preset({'profile': {'v': 1, 'welcomeSeen': 1, 'tutorials': DONE}}))
     pg = tab.page
-    pg.goto(file_url())
+    # over http like Pages: on file:// headless Chromium sometimes starts a reloaded page with empty storage (even keys
+    # set with a plain setItem are gone), which would test the browser, not the app
+    pg.goto(h.base + '/index.html')
     wait_ready(pg, 30000)
     close_sheets(pg)
     wk = pg.evaluate("() => { const n = document.querySelector('.card.week'); return n && { plan: n.getAttribute('data-week-plan'), text: n.textContent }; }")
@@ -41,7 +43,6 @@ def home(h, c):
     saved = pg.evaluate("""() => { const T = ES.engine.items.seek.trace, L = ES.engine.learner; if (L.sync) L.sync(); const st = T.load(L);
       st.weeks = { on: true, goal: 120, since: '2026-12-01' }; st.n = 3; st.at = Date.now(); T.save(L, st); const ok = L.save(); ES.core.store.flush();
       return { ok: ok, raw: (localStorage.getItem('earshot.v1.learner') || '').indexOf('"trace":{"seek"'), url: location.href }; }""")
-    pg.wait_for_timeout(800)   # a reload within a few ms of a write can miss it in headless Chromium (file://): a person is slower
     pg.reload()
     wait_ready(pg, 30000)
     close_sheets(pg)
