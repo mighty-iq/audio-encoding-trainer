@@ -1,6 +1,10 @@
-"""Repair sentences (training): 80 original pairs ending in the same keyword. 'hi' = the context predicts
-the keyword; 'lo' = a neutral frame that does not. Keywords avoid the Crowd nouns, the phrase nouns and the
-probe matrix. Word times in the manifest let the app gate or cover any word."""
+"""Repair sentences (training): original pairs ending in the same keyword. 'hi' = the context predicts the
+keyword; 'lo' = a neutral frame that does not. Keywords avoid the Crowd nouns, the phrase nouns and the probe
+matrix. Word times in the manifest let the app gate or cover any word.
+1.0 shipped 80 pairs (20 held back for the budget). 1.1 (plan D4, A2) ships all 100 plus NEW_HI (repair-101..),
+order kept so 1.0 items keep their voices and ids: 1.0 pairs, then the held-back ones, then the new ones. New
+low-context sentences use 20 more frames (LO_FRAMES_2). Which words may be lost (`lose`) is decided after
+rendering from the word times (registry.repair_lose)."""
 
 HI = [
     ('oven', 'She baked the cake for an hour in the oven.'),
@@ -116,27 +120,117 @@ LO_FRAMES = [
 ]
 
 
+LO_FRAMES_2 = [
+    'They argued for an hour about the {}.', 'I was not expecting the {}.', 'She asked a question about the {}.',
+    'Somebody else bought the {}.', 'He laughed when he saw the {}.', 'We talked to the owner of the {}.',
+    'You never told me about the {}.', 'They took a photo of the {}.', 'I keep thinking about the {}.',
+    'She searched everywhere for the {}.', 'He was not happy with the {}.', 'We read an article about the {}.',
+    'They made a list that included the {}.', 'I almost forgot about the {}.', 'She chose a different {}.',
+    'He sent a message about the {}.', 'We waited a long time for the {}.', 'They could not afford the {}.',
+    'I noticed something odd about the {}.', 'She would rather not discuss the {}.',
+]
+
+NEW_HI = [
+    ('pillow', 'At night he rests his head on a pillow.'),
+    ('ladder', 'To reach the high shelf he climbed a ladder.'),
+    ('kettle', 'To make some tea, she boiled water in the kettle.'),
+    ('blanket', 'On cold nights she sleeps under a thick blanket.'),
+    ('candle', 'When the power went out, he lit a candle.'),
+    ('mirror', 'Before going out, she checked her face in the mirror.'),
+    ('wallet', 'He paid for the meal with cash from his wallet.'),
+    ('toaster', 'For breakfast he put two slices of bread in the toaster.'),
+    ('microphone', 'The singer stepped up and held the microphone.'),
+    ('telescope', 'To look at the planets, she used a telescope.'),
+    ('calendar', 'He wrote the date of the party on the calendar.'),
+    ('pencil', 'To draw the picture, she sharpened her pencil.'),
+    ('bicycle', 'Every morning he rides to work on his bicycle.'),
+    ('tunnel', 'The train went dark as it entered the tunnel.'),
+    ('harbour', 'The fishing boats returned safely to the harbour.'),
+    ('castle', 'The king and queen lived in a stone castle.'),
+    ('volcano', 'Hot lava poured down the side of the volcano.'),
+    ('carrot', 'The rabbit nibbled on a fresh orange carrot.'),
+    ('onion', 'Her eyes watered as she chopped the onion.'),
+    ('lemon', 'The drink tasted sour because of the lemon.'),
+    ('garden', 'She grows tomatoes and herbs in the garden.'),
+    ('kitchen', 'He cooked dinner for everyone in the kitchen.'),
+    ('camera', 'To take a photo, he picked up his camera.'),
+    ('whistle', 'The referee stopped the game with his whistle.'),
+    ('ticket', 'You cannot board the train without a ticket.'),
+    ('swimsuit', 'Before jumping in the pool, she put on her swimsuit.'),
+    ('feathers', 'The bird cleaned its wings and smoothed its feathers.'),
+    ('shadow', 'Late in the afternoon the tree cast a long shadow.'),
+    ('dinosaur', 'At the museum we saw the bones of a huge dinosaur.'),
+    ('tractor', 'The farmer ploughed the field with his tractor.'),
+    ('parachute', 'He jumped out of the plane and opened his parachute.'),
+    ('classroom', 'The pupils sat quietly in the classroom.'),
+    ('hammer', 'To hit the nail, he picked up a hammer.'),
+    ('ruler', 'To draw a straight line, use a ruler.'),
+    ('toothpaste', 'On his brush he squeezed some toothpaste.'),
+    ('raincoat', 'It was pouring outside, so she wore her raincoat.'),
+    ('sunglasses', 'On the sunny beach she wore her sunglasses.'),
+    ('motorway', 'The cars sped along the busy motorway.'),
+    ('lighthouse', 'Ships stay clear of the rocks thanks to the lighthouse.'),
+    ('orchestra', 'The conductor raised his baton to lead the orchestra.'),
+    ('skateboard', 'The boy rolled down the hill on his skateboard.'),
+    ('microwave', 'He heated up the leftovers in the microwave.'),
+    ('calculator', 'To add up the numbers, she used a calculator.'),
+    ('blender', 'She made a fruit smoothie in the blender.'),
+    ('freezer', 'The ice cream was kept cold in the freezer.'),
+    ('trumpet', 'The jazz player blew a loud note on his trumpet.'),
+    ('magnet', 'The paper clips jumped up and stuck to the magnet.'),
+    ('puzzle', 'He found the last piece and finished the puzzle.'),
+    ('necklace', 'Around her neck she wore a silver necklace.'),
+    ('snowman', 'The children rolled up snow to build a snowman.'),
+    ('fireworks', 'At midnight the sky lit up with fireworks.'),
+    ('luggage', 'At the airport we checked in our luggage.'),
+    ('rainbow', 'After the rain, the sun came out and we saw a rainbow.'),
+    ('crocodile', 'In the muddy river lurked a hungry crocodile.'),
+    ('saddle', 'Before riding the horse, she adjusted the saddle.'),
+    ('trolley', 'At the supermarket he pushed the shopping trolley.'),
+    ('microscope', 'The scientist looked at the cells under a microscope.'),
+    ('stove', 'She heated the pan on the stove.'),
+    ('radio', 'In the car we listened to music on the radio.'),
+]
+N_OLD = 100                      # HI entries of 1.0 (index i -> repair-<i+1>; frames LO_FRAMES[i % 20])
+
+
 def lo_text(i, kw):
-    return LO_FRAMES[i % len(LO_FRAMES)].format(kw)
+    if i < N_OLD:
+        return LO_FRAMES[i % len(LO_FRAMES)].format(kw)
+    return LO_FRAMES_2[(i - N_OLD) % len(LO_FRAMES_2)].format(kw)
 
 
-# keywords left out to keep the audio budget (their sentences stay here for later builds)
+# keywords 1.0 left out for the audio budget; 1.1 ships them (after the 1.0 pairs, so 1.0 voices stay put)
 DROPPED = {'saw', 'tide', 'vote', 'nets', 'leash', 'receipt', 'mustard', 'chalk', 'ribbon', 'purse', 'hiccups',
            'mittens', 'shampoo', 'seatbelt', 'doorbell', 'fuel', 'wool', 'mail', 'ink', 'ice'}
 
 
 def pairs():
     import lexicon
-    pool = [k for k, _ in HI if k not in DROPPED]
+    allhi = HI + NEW_HI
+    order = [i for i, (k, _) in enumerate(HI) if k not in DROPPED] + \
+        [i for i, (k, _) in enumerate(HI) if k in DROPPED] + list(range(len(HI), len(allhi)))
+    pool = [k for k, _ in allhi]
     out = []
-    for i, (kw, hi) in enumerate(HI):
-        if kw in DROPPED:
-            continue
+    for i in order:
+        kw, hi = allhi[i]
         assert hi.rstrip('.').split()[-1].lower().strip("'") == kw, (kw, hi)
         near = sorted((lexicon.phon_distance(kw, o), o) for o in pool if o != kw)
         out.append({'id': f'repair-{i + 1:03d}', 'keyword': kw, 'hi': hi, 'lo': lo_text(i, kw),
                     'foils': [o for _, o in near[:3]]})
     return out
+
+
+def check():
+    """Keywords unique, none a closed-set noun or a Lab matrix word."""
+    import content_probe
+    import content_words as CW
+    mx = {w for k, v in content_probe.vocab('matrix').items() if k != 'slots' for w in v}
+    kws = [k for k, _ in HI + NEW_HI]
+    probs = [f'duplicate keyword {k}' for k in set(kws) if kws.count(k) > 1]
+    probs += [f'keyword is a closed-set noun: {k}' for k in kws if k in CW.NOUNS]
+    probs += [f'keyword is a matrix word: {k}' for k in kws if k in mx]
+    return probs
 
 
 def sentences():
@@ -168,5 +262,6 @@ def vocab(key):
 if __name__ == '__main__':
     ps = pairs()
     ss = sentences()
-    print(len(ps), 'pairs', len(ss), 'sentences', ss[0], ss[1])
+    print(len(ps), 'pairs', len(ss), 'sentences', ss[0], ss[-1])
     assert len({p['keyword'] for p in ps}) == len(ps)
+    print('problems:', check() or 'none')

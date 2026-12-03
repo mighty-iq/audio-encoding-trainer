@@ -1,6 +1,7 @@
 """Validate the generated data against docs/dev/CONTRACTS.md §6 and the stimulus rules:
 schema of every manifest entry, packs <-> manifest consistency, train/probe separation (voices and probe
-content), ASR pass rate of kept clips (>= 98 %), and the audio budget (<= 8.5 MB of MP3).
+content), ASR pass rate of kept clips (>= 98 %), the audio budget (pack.BUDGET), and the 1.1 minimums of plan
+D1-D4 (pools, beds, natural held-out readers, measured rooms, first-session size).
 Usage: python3 -I tools/audio/validate.py [--publish]   (checks the staged set in ../stimwork/stage; exit 1 on
 any failure; report in ../stimwork/validate.json). --publish copies a valid staged set into data/ and audio/,
 file by file with an atomic rename, and removes pack files the new set no longer has.
@@ -17,9 +18,10 @@ import shutil  # noqa: E402
 from common import REPO, STAGE, WORK, Log  # noqa: E402
 
 KINDS = {'word', 'name', 'number', 'phrase', 'sentence', 'digit', 'intro', 'story', 'bed', 'rir'}
-SRCS = {'kokoro', 'piper-libritts', 'librivox', 'audiomnist', 'cremad', 'speechocean', 'ms-snsd', 'synth'}
+SRCS = {'kokoro', 'piper-libritts', 'librivox', 'audiomnist', 'cremad', 'speechocean', 'ms-snsd', 'synth', 'air'}
 ID_RE = re.compile(r'^[a-z0-9-]+\.[a-z0-9_-]+\.[a-z]+\.[a-z0-9-]+(\.[0-9]+)?$')
-BUDGET = 8.5e6
+from pack import BUDGET  # noqa: E402
+FIRST_JS = 4.0e6         # plan D1: a first session loads at most this much (JS bytes)
 BEDS = {'babble', 'cafe', 'party', 'street', 'station', 'hall', 'hum'}
 
 
@@ -43,6 +45,40 @@ def publish(log):
             if f.name not in new:
                 f.unlink()
     log('published the staged set to data/ and audio/')
+
+
+def minimums(clips, vocab, reg, errs, warn, voices=None):
+    """Plan D1-D4 (brief m3-stimuli): pools with audio, recorded beds, held-out natural readers, measured rooms,
+    the shared Voices lines and the first-session download."""
+    need = {'phrases': 150, 'echo': 150, 'repair': 300}
+    for key, n in need.items():
+        if len(vocab.get(key, [])) < n:
+            errs.append(f'vocab.{key}: {len(vocab.get(key, []))} items with audio (plan D4 needs {n})')
+    beds = [e for e in clips.values() if e['kind'] == 'bed' and e['set'] == 'train']
+    long_ = [e for e in beds if e['dur'] >= 60]
+    if len(long_) < 20:
+        errs.append(f'recorded beds of >= 60 s: {len(long_)} (plan D4 needs 20)')
+    if len(long_) != len(beds):
+        warn.append(f'{len(beds) - len(long_)} training beds shorter than 60 s')
+    probe_open = {it['voice'] for it in vocab.get('openProbe', [])}
+    if len(probe_open) < 8:
+        errs.append(f'held-out natural readers with open-set sentences: {len(probe_open)} (E1 needs 8)')
+    train_open = {it['voice'] for it in vocab.get('open', [])}
+    if train_open & probe_open:
+        errs.append(f'readers both in training and held out: {sorted(train_open & probe_open)}')
+    rirs = [e for e in clips.values() if e['kind'] == 'rir']
+    for e in rirs:
+        if not all(isinstance(e.get(k), (int, float)) for k in ('rt60', 'drr')) or not isinstance(e.get('room'), dict):
+            errs.append(f"room response {e['text']}: rt60/drr/room metadata missing")
+    if len(rirs) < 15:
+        warn.append(f'measured rooms: {len(rirs)} responses (plan D3: about 20)')
+    for ln in vocab.get('voicesLines', []):
+        miss = sorted({v for v, d in (voices or {}).items() if d.get('cast')} - set(ln.get('voices', [])))
+        if miss:
+            warn.append(f"Voices line {ln['id']} missing for {len(miss)} cast voices: {miss[:6]}")
+    first = sum(p['fileBytes'] for p in reg.values() if p.get('stage') == 'first')
+    if first > FIRST_JS:
+        errs.append(f'first-session packs: {first / 1e6:.2f} MB of JS (plan D1: <= {FIRST_JS / 1e6:.1f} MB)')
 
 
 def main(argv=()):
@@ -79,14 +115,17 @@ def main(argv=()):
             errs.append(f'{cid}: not in pack {e.get("pack")}')
         if e.get('kind') == 'bed' and e.get('bed') not in BEDS:
             errs.append(f'{cid}: bed category {e.get("bed")}')
-        if e.get('kind') != 'bed' and not (-45 < e.get('adb', 0) < -3):
+        if e.get('kind') not in ('bed', 'rir') and not (-45 < e.get('adb', 0) < -3):
             warn.append(f'{cid}: unusual active level {e.get("adb")}')
     for pk, d in packs.items():
         for cid, b64 in d.items():
             if cid not in clips:
                 errs.append(f'pack {pk}: clip {cid} not in the manifest')
-            raw = base64.b64decode(b64[:8])
-            if not (raw[:2] == b'\xff\xf3' or raw[:2] == b'\xff\xf2' or raw[:2] == b'\xff\xfb' or raw[:3] == b'ID3'):
+            raw = base64.b64decode(b64[:16])
+            if clips.get(cid, {}).get('kind') == 'rir':
+                if not (raw[:4] == b'RIFF' and raw[8:12] == b'WAVE'):
+                    errs.append(f'pack {pk}: room response {cid} is not a WAV file')
+            elif not (raw[:2] == b'\xff\xf3' or raw[:2] == b'\xff\xf2' or raw[:2] == b'\xff\xfb' or raw[:3] == b'ID3'):
                 errs.append(f'pack {pk}: {cid} does not start with an MP3 frame')
     for vid, v in voices.items():
         if v.get('src') not in SRCS:
@@ -95,12 +134,12 @@ def main(argv=()):
             errs.append(f'voice {vid}: set/licence missing')
     # train/probe separation: probe voices only in probe clips (checked above), probe packs hold only probes
     for cid, e in clips.items():
-        if (e['pack'] == 'probe') != (e['set'] == 'probe'):
+        if e['pack'].startswith('probe') != (e['set'] == 'probe'):
             errs.append(f'{cid}: pack {e["pack"]} with set {e["set"]}')
     probe_items = set()
     for s in vocab.get('stories', []):
         probe_items.add(s['id'])
-    for key in ('sus', 'phrases', 'repair', 'echo', 'twovoices'):
+    for key in ('sus', 'phrases', 'repair', 'echo', 'twovoices', 'openProbe'):
         for it in vocab.get(key, []):
             if isinstance(it, dict) and it.get('probe'):
                 probe_items.add(it['id'])
@@ -139,6 +178,7 @@ def main(argv=()):
     rate = ok / max(1, len(speech))
     if rate < 0.98:
         errs.append(f'ASR pass rate {rate:.3f} < 0.98')
+    minimums(clips, vocab, reg, errs, warn, voices)
     total = sum(p['bytes'] for p in reg.values())
     if total > BUDGET:
         errs.append(f'audio budget exceeded: {total / 1e6:.3f} MB > {BUDGET / 1e6:.1f} MB')

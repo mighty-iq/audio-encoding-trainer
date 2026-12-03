@@ -7,6 +7,7 @@ import content_phrases as CF
 import content_probe as CP
 import content_repair as CR
 import content_sus as CS
+import content_voices as CV
 import plan as P
 
 CALLSIGN_TAG = 'callsign'
@@ -146,7 +147,7 @@ def job_far():
 
 def job_echo():
     vs = piper(P.PIPER_TRAIN) + kokoro(P.STARTER[::3])     # mostly Piper, a few featured Kokoro voices
-    pairs = [(m['id'], m['text'], {'words': m['words']}) for m in CE.items()]
+    pairs = [(m['id'], m['text'], {'words': m['words']}) for m in CE.all_items()]
     return text_items('sentence', pairs, vs, 'echo', tags=['echo'], stride=5)
 
 
@@ -175,8 +176,23 @@ def job_stories():
     return out
 
 
+def job_voices():
+    """Plan D4: the shared Voices lines said by every cast voice (no alternative voice: a voice that misses a line
+    after the speed retries simply lacks it; the engine offers a line only when every candidate has it)."""
+    out = []
+    for vid, _, _ in P.cast_voices():
+        src, v = vid.split('.', 1)
+        for ln in CV.items():
+            it = {'id': f'{vid}.sentence.{ln["id"]}', 'src': src, 'voice': v, 'kind': 'sentence', 'text': ln['text'],
+                  'pack': 'cast', 'set': 'train', 'item': ln['id'], 'tags': ['voices', 'line']}
+            if src == 'kokoro' and v.split('_')[0][0] not in 'ab':
+                it['lang'] = 'en-us'             # voices of other languages read English with US phonemes
+            out.append(it)
+    return out
+
+
 JOBS = {
     'starter': job_starter, 'babble1': job_babble1, 'wave2': job_wave2, 'piper_cs': job_piper_cs,
     'babble2': job_babble2, 'intros': job_intros, 'sus': job_sus, 'repair': job_repair, 'echo': job_echo,
-    'matrix': job_matrix, 'stories': job_stories, 'far': job_far,
+    'matrix': job_matrix, 'stories': job_stories, 'far': job_far, 'voices': job_voices,
 }
