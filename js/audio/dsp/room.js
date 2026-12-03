@@ -55,6 +55,56 @@
     return slope < 0 ? -60 / slope : 0;
   };
 
+  /* Measures of a room impulse response h (plan 1.1 D3), with the definitions of tools/audio/rooms.py, so the app
+     and the manifest agree: k = the direct sound (first sample at >= 50 % of the peak magnitude, moved to the local
+     peak within 1 ms); the decay counts up to where the 10-ms envelope comes within 5 dB of the noise floor (its 20th
+     percentile after the envelope's maximum); rt60 = T20 (Schroeder curve from k, least-squares line between -5 and
+     -25 dB, x3), edt (0 to -10 dB, x6), drr = energy in [k - 1 ms, k + 2.5 ms) re the energy after it (dB), c50 =
+     energy up to k + 50 ms re the rest (dB). opts.cut: h is already cut at its usable end (as rooms.py ships the
+     responses: at the noise floor or -50 dB, faded out), so the whole of it counts and no floor is looked for.
+     Returns {k, end, rt60, edt, drr, c50} (rt60 or edt null where the decay is too short). */
+  D.irMeasures = function (h, sr, opts) {
+    var n = h.length, i, pk = 0, a;
+    for (i = 0; i < n; i++) { a = h[i] < 0 ? -h[i] : h[i]; if (a > pk) pk = a; }
+    if (!(pk > 0)) return null;
+    var k = 0, w = Math.floor(0.001 * sr);
+    while (k < n && (h[k] < 0 ? -h[k] : h[k]) < 0.5 * pk) k++;
+    for (i = k + 1, a = Math.abs(h[k]); i <= k + w && i < n; i++) if (Math.abs(h[i]) > a) { a = Math.abs(h[i]); k = i; }
+    var end = opts && opts.cut ? n : usableEnd(h, sr), seg = end > k + Math.floor(0.05 * sr) ? end : n;
+    var edc = new Float64Array(seg - k), s = 0;
+    for (i = seg - 1; i >= k; i--) { s += h[i] * h[i]; edc[i - k] = s; }
+    for (i = edc.length - 1; i >= 0; i--) edc[i] = 10 * Math.log10(edc[i] / s + 1e-30); // s = the total
+    var w0 = Math.max(0, k - Math.floor(0.001 * sr)), w1 = k + Math.floor(0.0025 * sr), c = k + Math.floor(0.05 * sr);
+    var eDir = sumSq(h, w0, w1, end), eRev = sumSq(h, w1, end, end), eEarly = sumSq(h, w0, c, end), eLate = sumSq(h, c, end, end);
+    return { k: k, end: end, rt60: decayTime(edc, sr, -5, -25), edt: decayTime(edc, sr, 0, -10),
+      drr: 10 * Math.log10(eDir / Math.max(eRev, 1e-30)), c50: 10 * Math.log10(eEarly / Math.max(eLate, 1e-30)) };
+  };
+  function sumSq(h, a, b, end) { var s = 0; b = Math.min(b, end); for (var i = Math.max(0, a); i < b; i++) s += h[i] * h[i]; return s; }
+  // Time for 60 dB of decay from a line fitted to the Schroeder curve d (dB) between a and b dB (rooms.decay_time).
+  function decayTime(d, sr, a, b) {
+    var i0 = 0, i1 = -1, i;
+    if (a < 0) { while (i0 < d.length && !(d[i0] <= a)) i0++; }
+    for (i = 0; i < d.length; i++) if (d[i] <= b) { i1 = i; break; }
+    if (i1 < 0 || i1 <= i0 + 10) return null;
+    var nn = i1 - i0, mx = 0, my = 0, sxy = 0, sxx = 0;
+    for (i = i0; i < i1; i++) { mx += i / sr; my += d[i]; }
+    mx /= nn; my /= nn;
+    for (i = i0; i < i1; i++) { var dx = i / sr - mx; sxy += dx * (d[i] - my); sxx += dx * dx; }
+    var slope = sxy / sxx;
+    return slope < 0 ? -60 / slope : null;
+  }
+  // Sample where the decay meets the noise floor + 5 dB (rooms.usable_end): 10-ms envelope, floor = its 20th
+  // percentile (linear interpolation, as numpy) after the envelope's maximum.
+  function usableEnd(h, sr) {
+    var L = Math.floor(0.01 * sr), m = Math.floor(h.length / L), env = new Float64Array(m), i, j, best = 0;
+    if (m < 2) return h.length;
+    for (i = 0; i < m; i++) { var s = 0; for (j = i * L; j < (i + 1) * L; j++) s += h[j] * h[j]; env[i] = 10 * Math.log10(s / L + 1e-30); if (env[i] > env[best]) best = i; }
+    var tail = Array.prototype.slice.call(env, best).sort(function (x, y) { return x - y; }), q = 0.2 * (tail.length - 1), f = Math.floor(q);
+    var floor = tail[f] + (f + 1 < tail.length ? (q - f) * (tail[f + 1] - tail[f]) : 0);
+    for (i = best; i < m; i++) if (env[i] <= floor + 5) return i * L;
+    return h.length;
+  }
+
   /* Air absorption of the direct sound: about 4 dB per 100 m at 4 kHz, growing roughly with f^1.7 (R3 section 10);
      applied as one high-shelf whose cut equals the loss at 6 kHz. Returns null below 10 m (negligible). */
   D.airLossDb = function (f, dist) { return 0.04 * Math.pow(f / 4000, 1.7) * dist; };

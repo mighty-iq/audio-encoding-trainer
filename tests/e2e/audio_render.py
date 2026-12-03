@@ -6,8 +6,9 @@ to the mix; output active level +-0.5 dB; no sample above -1 dBFS; DRR = 20 log1
 identical output for the same seed; every fx type; assets cache; file:// and a sandboxed srcdoc iframe; live scene;
 render time <= 250 ms for a 3 s trial (room + 3 parts + bed) under 4x CPU throttling. 1.1 (M2): live voices (pace,
 swell, floor) keep every level and log word offsets within 0.5 dB of NumPy measurements; new beds (mod, rev, tilt,
-jitter) at their levels; lazy packs; live stage <= 30 ms per 3-s trial under 4x CPU throttling. Exit code 1 on any
-failure. MIT licence."""
+jitter) at their levels; lazy packs; live stage <= 30 ms per 3-s trial under 4x CPU throttling. 1.1 (m23): the
+checks of audio_packs.py on the real packs (measured room responses, room.ir, 60-s beds, the cache's budget). Exit
+code 1 on any failure. MIT licence."""
 import json
 import pathlib
 import statistics
@@ -126,11 +127,10 @@ def launch_ready(pw, args=None):
         pg.goto(PAGE.as_uri())  # file://
         ready = pg.evaluate('T.ready()')
         warm = pg.evaluate('ES.audio.warm()')
-        if warm.get('hrtf'):
-            return b, pg, ready
+        if warm.get('hrtf') or attempt == 2:
+            return b, pg, ready  # the last instance stays open even when stuck (HRTF checks then report the fallback)
         print('INFO  this browser instance has a stuck HRTF panner (%s); relaunching' % warm.get('error'), flush=True)
         b.close()
-    return b, pg, ready  # last instance (HRTF checks will report the fallback)
 
 
 def run_levels(pg):
@@ -282,10 +282,12 @@ def run_assets(pg):
       const p = await a.preload(Object.keys(ES.packs.fixture)); out.failed = p.failed.length; out.afterPreload = a.stats();
       a.setLimit(60); await a.preload(Object.keys(ES.packs.fixture)); out.full = a.stats();
       a.release([id]); out.released = a.stats();
+      a.setLimitBytes(40 * 1048576); out.limitBytes = a.stats().limitBytes;
       return out; }''')
     check('assets: has/meta/buffer at 16 kHz mono, missing clip rejects', r['has'] and not r['missing'] and r['meta'] and r['bufSr'] == 16000 and r['ch'] == 1 and r['rejects'], json.dumps(r))
-    check('assets: LRU keeps decoded audio under the limit', r['afterPreload']['seconds'] <= 10 + 3.6 and r['failed'] == 0 and r['full']['seconds'] <= 60,
-          'limit 10 s -> %.1f s; limit 60 s -> %.1f s' % (r['afterPreload']['seconds'], r['full']['seconds']))
+    check('assets: LRU keeps decoded audio under the limit (bytes; setLimit in seconds)', r['afterPreload']['seconds'] <= 10 and r['failed'] == 0
+          and r['afterPreload']['bytes'] <= 10 * 4 * 16000 and r['full']['seconds'] <= 60 and r['limitBytes'] == 40 * 1048576,
+          'limit 10 s -> %.1f s (%d bytes); limit 60 s -> %.1f s' % (r['afterPreload']['seconds'], r['afterPreload']['bytes'], r['full']['seconds']))
 
 
 def run_hrir(pg):
@@ -431,6 +433,10 @@ def main():
         run_srcdoc(pw)
         run_live(pw)
         run_timing(pw, quick)
+        # 1.1 (m23): the real packs: WAV room responses in two Chromium builds, measured rooms, 60-s beds and the cache
+        import audio_packs
+        audio_packs.run(pw, quick)
+        results.extend(audio_packs.results)
     bad = [r for r in results if not r[1]]
     print('\n%d checks, %d failed' % (len(results), len(bad)))
     return 1 if bad else 0

@@ -9,6 +9,19 @@
 
   P.REF = -20; // working level (dB) of every calibrated source before the final normalisation
 
+  /* A clip as the renderers use it: {id, x (channel 0, Float32Array), lev (dB), chs?, i16?, scale?} from
+     ES.audio.assets.clip(id) (1.1: long beds come as 16-bit samples, i16 x scale, and x is then built only if some
+     code reads it); stand-ins that only offer samples() and level() (unit tests) still work. */
+  P.loadClip = function (id) {
+    var as = A.assets;
+    if (as && typeof as.clip === 'function') return as.clip(id);
+    return Promise.all([as.samples(id), as.level(id)]).then(function (r) { return { id: id, x: r[0], lev: r[1] }; });
+  };
+  function lenOf(d) { return d.i16 ? d.i16.length : d.x.length; }
+  // An excerpt of n samples of clip d looped from `off` (crossfades of xf at the wraps), read from its own storage.
+  function excerpt(d, n, off, xf) { return d.i16 ? D.loopTo(d.i16, n, off, xf, d.scale) : D.loopTo(d.x, n, off, xf); }
+  function meta(id) { try { return A.assets && A.assets.meta ? A.assets.meta(id) : null; } catch (e) { return null; } }
+
   // Stable labels role:clip#k, so a part's random stream does not depend on its position in the list
   // (a "target alone" replay processes the target exactly as in the mix).
   P.labels = function (items, keyFn) {
@@ -62,44 +75,73 @@
     var ir = room.ir ? [].concat(room.ir) : null;
     return {
       rt60: rt60, size: size, seed: seed, dims: D.roomDims(size), dc: D.critDist(rt60, size), ir: ir, rtGiven: room.rt60 != null,
-      levels: room.levels === 'source' ? 'source' : 'ear',
-      dist: room.dist == null ? 2 : Math.max(0.1, +room.dist), key: rt60 + '|' + JSON.stringify(size) + '|' + seed + '|' + (ir ? ir.join(',') : '')
+      levels: room.levels === 'source' ? 'source' : 'ear', distGiven: room.dist != null,
+      dist: room.dist == null ? 2 : Math.max(0.1, +room.dist), key: ir ? 'ir|' + ir.join(',') : rt60 + '|' + JSON.stringify(size) + '|' + seed + '|'
     };
   };
-  /* Room model for the renderer (see dsp/reverb.js), cached by room and rate. A measured response (room.ir) becomes a
-     model without separate early taps: its direct sound (up to 2.5 ms after the peak) is cut, the rest is the room
-     sound at half rate; one clip serves both ears. */
+  /* Room model for the renderer (see dsp/reverb.js), cached by room and rate.
+     Measured rooms (room.ir; plan 1.1 D3): the response's direct sound (up to 2.5 ms after its first arrival, as
+     D.irMeasures and tools/audio/rooms.py define it) is cut and the renderer adds its own; the rest is the room sound
+     at half rate (one response serves both ears; two clips, or one two-channel clip, give L and R). Such a room keeps
+     the response's own acoustics: its rt60, and its direct-to-reverberant ratio drr at the distance it was measured
+     at (dist), from the clip's manifest entry (rooms.py measured them on the raw response) or else measured here.
+     A part at distance r then gets DRR = drr + 20 log10(dist / r) (dc = dist x 10^(drr/20)), so by default (no
+     room.dist) it sits where the microphone was and hears the measured DRR. The report gives both (drrDb, ir). */
   var modelCache = [], MODEL_CACHE = 6;
   P.measuredModel = function (chs, sr) {
-    var ir = chs.map(function (x) {
-      var pk = 0, pi = 0, i;
-      for (i = 0; i < x.length; i++) { var v = Math.abs(x[i]); if (v > pk) { pk = v; pi = i; } }
-      var cut = pi + Math.round(0.0025 * sr), fd = Math.max(1, Math.round(0.001 * sr)), y = new Float32Array(Math.max(2, x.length - pi));
-      for (i = cut; i < x.length; i++) y[i - pi] = x[i] * (i - cut < fd ? (i - cut + 0.5) / fd : 1);
+    var meas = chs.map(function (x) { return D.irMeasures(x, sr, { cut: true }); });
+    var ir = chs.map(function (x, c) {
+      var k = meas[c] ? meas[c].k : 0, cut = k + Math.floor(0.0025 * sr), fd = Math.max(1, Math.round(0.001 * sr)), i;
+      var y = new Float32Array(Math.max(2, x.length - k));
+      for (i = cut; i < x.length; i++) y[i - k] = x[i] * (i - cut < fd ? (i - cut + 0.5) / fd : 1);
       return y;
     });
     if (ir.length === 1) ir = [ir[0], ir[0]];
-    var model = { sr: sr, len: ir[0].length, early: [], tail: [D.decimate2(ir[0]), D.decimate2(ir[1])], G: {}, measured: true };
+    if (ir[1].length !== ir[0].length) { var L = Math.max(ir[0].length, ir[1].length); ir = ir.map(function (y) { var z = new Float32Array(L); z.set(y); return z; }); }
+    var model = { sr: sr, len: ir[0].length, early: [], tail: [D.decimate2(ir[0]), D.decimate2(ir[1])], G: {}, measured: true, meas: meas };
     var comp = D.composeRir(model);
     for (var ch = 0; ch < 2; ch++) D.scaleInPlace(model.tail[ch], 1 / Math.sqrt(D.energy(comp[ch]) || 1));
-    model.rt60 = D.clamp(D.schroederRT(D.composeRir(model)[0], sr) || 0.5, 0.1, 12);
     return model;
   };
-  P.roomModel = function (info, sr, clipData) {
+  // The response's own measures (report.ir): manifest values where every clip has them, else measured on the clips.
+  function irInfo(ids, model) {
+    var ms = ids.map(function (id) { return meta(id) || {}; }), fromMan = ms.every(function (m) { return isFinite(m.drr) && isFinite(m.rt60); });
+    var src = fromMan ? ms : model.meas.map(function (m) { return m || {}; });
+    function mean(f) { var v = src.map(f).filter(function (x) { return x != null && isFinite(x); }); return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : null; }
+    var r3 = function (x) { return x == null ? null : Math.round(x * 1000) / 1000; }, dists = ms.map(function (m) { return m.room && +m.room.dist; });
+    return { ids: ids.slice(), from: fromMan ? 'manifest' : 'response', rt60: r3(mean(function (m) { return m.rt60; })), edt: r3(mean(function (m) { return m.edt; })),
+      drr: r3(mean(function (m) { return m.drr; })), c50: r3(mean(function (m) { return m.c50; })),
+      dist: dists.every(function (d) { return d > 0; }) ? r3(dists.reduce(function (a, b) { return a + b; }, 0) / dists.length) : null,
+      size: (ms[0].room && ms[0].room.size) || null, name: (ms[0].room && ms[0].room.name) || null };
+  }
+  P.roomModel = function (info, sr, clipData, warn) {
     var key = info.key + '|' + sr, hit = null;
+    warn = warn || function () {};
     for (var m = 0; m < modelCache.length; m++) if (modelCache[m].key === key) { hit = modelCache.splice(m, 1)[0]; modelCache.unshift(hit); break; }
     if (!hit) {
       var model = null;
       if (info.ir && clipData) {
-        var have = info.ir.filter(function (id) { return clipData[id]; });
-        if (have.length) model = P.measuredModel(have.map(function (id) { return clipData[id].x; }), sr);
+        var have = info.ir.filter(function (id) { return clipData[id]; }), chs = [];
+        have.forEach(function (id) { var d = clipData[id]; (d.chs && d.chs.length > 1 ? d.chs : [d.x]).forEach(function (x) { chs.push(x); }); });
+        if (chs.length) { model = P.measuredModel(chs.slice(0, 2), sr); model.ir = irInfo(have, model); }
       }
-      if (!model) model = D.roomModel(sr, { rt60: info.rt60, size: info.size, seed: info.seed });
+      if (!model) {
+        if (info.ir) { warn('measured room response unavailable (' + info.ir.join(', ') + '); a synthetic room used'); key += '|synthetic'; }
+        model = D.roomModel(sr, { rt60: info.rt60, size: info.size, seed: info.seed });
+      }
       hit = { key: key, model: model };
-      modelCache.unshift(hit);
-      if (modelCache.length > MODEL_CACHE) modelCache.pop();
+      if (!(info.ir && !model.measured)) { modelCache.unshift(hit); if (modelCache.length > MODEL_CACHE) modelCache.pop(); } // a missing response is not cached
     }
-    if (hit.model.measured && !info.rtGiven) { info.rt60 = hit.model.rt60; info.dc = D.critDist(info.rt60, info.size); }
+    var ir = hit.model.ir;
+    if (ir) {
+      if (info.rtGiven && ir.rt60 && Math.abs(info.rt60 / ir.rt60 - 1) > 0.1) warn('room.rt60 ' + info.rt60 + ' s ignored: the measured response has ' + ir.rt60 + ' s');
+      if (ir.rt60) info.rt60 = D.clamp(ir.rt60, 0.1, 12);
+      var dm = ir.dist != null ? ir.dist : info.dist; // where the response was measured (unknown: where the part is asked to be)
+      if (!info.distGiven) info.dist = dm;
+      info.distM = dm;
+      info.dc = ir.drr != null ? dm * Math.pow(10, ir.drr / 20) : D.critDist(info.rt60, info.size);
+      info.measured = ir;
+    }
     return hit.model;
   };
 
@@ -178,12 +220,12 @@
   function ambience(bed, n, sr, stereo, rng, clipData, warn, info) {
     var id = P.bedClips(bed)[0], d = id && clipData[id];
     if (!d) { warn('ambience clip missing: ' + id + '; pink noise used'); info.kind = 'pink'; var s = D.pink(n, rng, { stereo: stereo }); return stereo ? s : [s]; }
-    var m = d.x.length, off = Math.floor(rng.next() * m), xf = Math.round(0.05 * sr);
+    var m = lenOf(d), off = Math.floor(rng.next() * m), xf = Math.round(0.05 * sr);
     if (typeof bed.offset === 'number' && isFinite(bed.offset)) off = ((Math.round(bed.offset * sr) % m) + m) % m;
     info.id = id; info.offset = Math.round(off / sr * 1000) / 1000;
-    var L = D.loopTo(d.x, n, off, xf);
+    var L = excerpt(d, n, off, xf);
     if (!stereo) return [L];
-    return [L, D.loopTo(d.x, n, (off + (m >> 1)) % m, xf)];
+    return [L, excerpt(d, n, (off + (m >> 1)) % m, xf)];
   }
   /* Modulated noise (plan 1.1 A1): speech-shaped noise (as ssn: bed.ltas, bed.from, the build's LTAS) times
      g(t) = 1 - depth + depth e(t), e with unit RMS. e = the envelope of live babble from bed.clips (rectified, two

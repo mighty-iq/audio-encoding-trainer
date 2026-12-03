@@ -9,22 +9,20 @@
   D.place = function (len, x, at, g) { return D.addInto(new Float32Array(len), x, at | 0, g); };
 
   /* Loop x to n samples, starting at `offset`, with an equal-power crossfade of `xf` samples at every wrap.
-     Used for babble talkers and ambience beds. */
-  D.loopTo = function (x, n, offset, xf) {
-    var m = x.length, y = new Float32Array(n);
+     Used for babble talkers and ambience beds. Reads only the samples it needs (an excerpt of a 60-s bed touches its
+     own n samples, never the whole clip; 1.1), and x may be any typed array: `scale` multiplies every sample (16-bit
+     beds kept by ES.audio.assets pass their step). Same output, bit for bit, as the 1.0 loop for float input. */
+  D.loopTo = function (x, n, offset, xf, scale) {
+    var m = x.length, y = new Float32Array(n), s = scale == null ? 1 : +scale;
     if (!m) return y;
     xf = Math.max(0, Math.min(xf == null ? 0 : xf | 0, m >> 2));
-    var step = m - xf, pos = -((offset | 0) % step), i;
+    var step = m - xf, pos = -((offset | 0) % step), i, i1, o, e1 = m - xf;
     while (pos < n) {
-      for (i = 0; i < m; i++) {
-        var o = pos + i;
-        if (o < 0) continue;
-        if (o >= n) break;
-        var g = 1;
-        if (xf && i < xf) g = Math.sin(0.5 * Math.PI * (i + 0.5) / xf);
-        else if (xf && i >= m - xf) g = Math.cos(0.5 * Math.PI * (i - (m - xf) + 0.5) / xf);
-        y[o] += x[i] * g;
-      }
+      i = pos < 0 ? -pos : 0; i1 = Math.min(m, n - pos);
+      for (; i < i1 && i < xf; i++) { o = pos + i; y[o] += x[i] * s * Math.sin(0.5 * Math.PI * (i + 0.5) / xf); } // fade in
+      if (s === 1) for (; i < i1 && i < e1; i++) y[pos + i] += x[i];
+      else for (; i < i1 && i < e1; i++) y[pos + i] += x[i] * s;
+      for (; i < i1; i++) { o = pos + i; y[o] += x[i] * s * Math.cos(0.5 * Math.PI * (i - e1 + 0.5) / xf); } // fade out
       pos += step;
     }
     return y;

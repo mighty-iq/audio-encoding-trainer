@@ -1,6 +1,9 @@
 // 1.0 compatibility (CONTRACTS-v1.1 §4: "a 1.0 spec renders exactly as before, bit-identical where no new field is
 // set"). The hashes below were taken from the 1.0 audio code (commit 9731331) on these specs and synthetic clips.
 // If a Node/V8 upgrade ever changes Math results, re-run this file against 9731331 (git worktree) before updating them.
+// One deliberate change (brief m23-audio, 2026-12-03): 'measured ir'. A measured room now keeps the response's own
+// rt60 and direct-to-reverberant ratio (plan 1.1 D3; render-prep.js roomModel) instead of the synthetic critical
+// distance of room.size, so that spec sounds different. No 1.0 trial used a measured response (1.0 shipped none).
 // Run: node tests/unit/run.mjs audio-compat
 import { stubAssets, hashBuf } from './audio-helpers.mjs';
 
@@ -31,7 +34,7 @@ const HASHES = {
   "room ear medium": "ecfeeb4a",
   "room ear hall + ssn in room": "94c1bafd",
   "room source": "ffb26f41",
-  "measured ir": "cfe70900",
+  "measured ir": "66bde09c", // 1.0: "cfe70900" (see above)
   "ambience transients": "8acfae1f",
   "ambience in room": "491a30d9",
   "ssn from target + parts": "6b64b5b9",

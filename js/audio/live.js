@@ -32,9 +32,8 @@
       var ids = voices.map(function (v) { return v.spec.clip; });
       if (cfg.bed) ids = ids.concat(P.bedClips(cfg.bed));
       ids = ids.filter(function (x, i, a) { return x && a.indexOf(x) === i; });
-      return Promise.all(ids.map(function (id) {
-        return Promise.all([A.assets.samples(id), A.assets.level(id)]).then(function (r) { return { id: id, x: r[0], lev: r[1] }; });
-      })).then(function (list) { var m = {}; list.forEach(function (d) { m[d.id] = d; }); return m; });
+      return Promise.all(ids.map(function (id) { return P.loadClip(id); }))
+        .then(function (list) { var m = {}; list.forEach(function (d) { m[d.id] = d; }); return m; });
     }
     function build(clipData) {
       var sr = A.assets.sampleRate(), REF = A.ctx.outDb;

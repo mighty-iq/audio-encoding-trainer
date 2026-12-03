@@ -157,3 +157,59 @@ Open (for the lead): index.html needs `node tools/build-index.mjs` after the mer
 run_all.py runs only audio_render.py (new browser checks live there); sw.js precache at release; engine: send
 `live` per part with the same distribution for every voice, read `report.parts[i].words[k].offsetDb` for scored
 words and `report.beds` for A1's bed log.
+
+## 2026-12-03 18:01 UTC — 1.1 m23 (builder m23-audio): memory budget, 16-bit beds, measured rooms, measurements
+What changed (brief docs/dev/briefs/m23-audio.md; plan D1, D3, D4):
+- `assets.js`: the budget is bytes of decoded samples, `limitBytes` 40 MiB on every device (`setLimitBytes`;
+  `setLimit(sec)` kept = seconds of mono float audio at the render rate). Recorded beds (manifest kind 'bed', >= 20 s:
+  the 60-s training beds; the 10-s Lab probe bed stays float, so probes are unchanged) are packed to 16-bit samples
+  scaled to their own peak: 1.92 MB a minute instead of 3.84; the step lies 90 dB under the peak (78 dB under the RMS
+  of the café bed, whose peak is 22.8 dB over its RMS). Beds leave the cache last: least recently used other clips
+  go first; beds only beyond 60 % of the budget (12 beds) or when nothing else is left, so a session decodes each bed
+  once. level(id) of such a bed is its RMS (one pass, no buffers; P.56 for every other clip as before). New
+  `assets.clip(id)` -> {id, sr, len, lev, x, chs, i16, scale, bed} (renderers use it; a 16-bit bed's x is a float
+  copy made only if read); `stats()` adds bytes, beds, decodes, bedDecodes, wav, hits, evictions, decodeMs, syncMs,
+  peakBytes. 16-bit PCM WAV clips are read in JS (sample / 32768, as tools/audio reads them); decodeAudioData
+  remains the fallback for another rate or format.
+- `dsp/mix.js` D.loopTo reads only the excerpt's own samples (1.0 scanned the whole clip per wrap) and takes any
+  typed array with a scale; float output bit-identical to 1.0 (60 random cases against the 1.0 loop; the three
+  ambience compat hashes unchanged). `render-prep.js`: P.loadClip (assets.clip, or samples + level for stand-ins
+  such as the engine's tests); ambience beds read their excerpt from the 16-bit samples.
+- Measured rooms (D3): `dsp/room.js` D.irMeasures with tools/audio/rooms.py's definitions (first arrival, T20, EDT,
+  DRR over -1/+2.5 ms, C50; `cut` for the shipped responses, which rooms.py already cut at their floor).
+  measuredModel cuts the direct sound 2.5 ms after the first arrival (was: after the largest sample). roomModel takes
+  the response's rt60 and DRR from its manifest entry (else measured here) and its measuring distance: dc =
+  dist x 10^(drr/20), a part with no room.dist sits where the microphone was, room.dist moves it (6 dB per doubling);
+  a room.rt60 more than 10 % off is ignored with a warning; a missing response warns and uses a synthetic room; air
+  absorption counts only the distance beyond the measured one. render.js builds the room model before the parts
+  take their distances; `report.ir` = {ids, from: 'manifest'|'response', rt60, edt, drr, c50, dist, size, name};
+  drrDb, dc and rt60 as delivered. Compat: the 'measured ir' hash changed on purpose (reason in the test file; 1.0
+  shipped no measured response); the other 14 hashes are unchanged.
+Tests: `node tests/unit/run.mjs audio` 62/62 (new: audio-rooms 7, audio-cache 6); full unit run 318/319 (the one
+failure is game-m0's voices-milestone test, in game files being edited in the shared tree). Browser
+`tools/with-browser.sh python3 tests/e2e/run_all.py --only=audio` 95/95, which now includes tests/e2e/audio_packs.py
+(13 checks on the real packs: WAV decode in the headless shell 158.0.8127.36 and the full Chromium 153.0.8010.12,
+room.ir, 60-s beds, the budget); audio_packs.py without --quick: all 20 rooms deliver the manifest DRR (worst
+0.000 dB; 0.003 dB at twice the distance). Fixed: audio_render.py's launch_ready closed its third browser when HRTF
+stayed stuck three times and then used it.
+Findings: Chromium's decodeAudioData scales positive 16-bit samples by 1/32767 and negative ones by 1/32768 (156,224
+samples of the 20 responses differ from the JS reader, by at most 2.7e-5). D.irMeasures on the shipped responses vs
+the manifest: DRR within 0.005 dB, T20 within 1.8 % (church 6.6 %: cut at 3 s), EDT within 1.5 %. Firefox and
+WebKit are not installed on this machine; the JS reader keeps the response path off the browser's WAV decoder.
+Measured (task 3; `python3 tests/e2e/audio_packs.py --measure`, Chromium 158 headless shell, 4x CPU throttling,
+2 CPUs, load average 2.2; full JSON in tests/out/audio_measure.json, not committed):
+- One 60-s bed (16-kbps MP3), cold, six beds: decodeAudioData alone 61-94 ms; through assets.clip 84-142 ms, of
+  which 30-47 ms on the main thread (base64, 16-bit packing, RMS); 1.92 MB kept (the decoder's 3.84-MB float buffer
+  is dropped). Packing with Math.round had cost 124-184 ms (load 4.9); rounding by the 16-bit store gives the same
+  values in half the time (best of 8: 22.7 vs 44.5 ms).
+- First session (the engine's own plan for a new player: Far, Crowd, Strange, Far, Crowd; 108 scored trials, 39
+  with-words replays, 20 listen items = 167 renders; 194 clips from the 5 'first' packs, 2 of them beds): 194
+  decodes, 0 evictions, cache 26.9 MB at the end and at its peak (budget 40 MiB); waiting for clips 1.72 s in all;
+  per render median 0.6 ms, 90th percentile 25 ms, maximum 197 ms; the first render with a bed 164 ms; this file's
+  main-thread work 96 ms in all. Memory: JS heap 93.5 MB with every pack loaded, 144.7 MB after the session (after
+  GC), 120.5 MB after clearing the cache; renderer resident memory 203 -> 252 -> 226 MB (the cache's share, about
+  26 MB, matches its own count).
+Open: (1) a bed's first use adds about 110-160 ms (4x) to that trial's start; decoding the session's likely beds on
+the plan screen (`ES.audio.assets.preload(ids)`) would hide it (request to the shell and the engine). (2) The room
+sound of measured rooms is band-limited near 4 kHz like the synthetic late field (half-rate convolution); a full-rate
+path would cost about twice the reverb FFT. (3) Firefox and Safari untested here.

@@ -49,8 +49,7 @@
       new Promise(function (r) { setTimeout(function () { r('late'); }, A.render.hrirWaitMs); })
     ]).then(function (t) { if (t === 'late') { warn('HRTF not ready yet (call ES.audio.warm() at start-up); ITD/ILD head model used'); return null; } return t; }) : null;
     return Promise.all(A.render.clips(a).map(function (id) {
-      return Promise.all([A.assets.samples(id), A.assets.level(id)]).then(function (r) { return { id: id, x: r[0], lev: r[1] }; },
-        function (e) { if (partIds.indexOf(id) >= 0) throw e; warn(String(e && e.message || e)); return null; });
+      return P.loadClip(id).then(null, function (e) { if (partIds.indexOf(id) >= 0) throw e; warn(String(e && e.message || e)); return null; });
     }).concat(hrir ? [hrir] : [])).then(function (list) {
       var clipData = {}, table = hrir ? list.pop() : null;
       list.forEach(function (d) { if (d) clipData[d.id] = d; });
@@ -68,6 +67,9 @@
   function mixdown(a, parts, beds, clipData, c) {
     var sr = c.sr, room = c.room, REF = P.REF, warn = c.warn;
     var labels = P.labels(parts, function (p) { return (p.role || 'target') + ':' + p.clip; });
+    // 0. the room model first: a measured room (room.ir) sets the default distance and the critical distance
+    var useRoom = !!room && (parts.some(function (p) { return p.room; }) || beds.some(function (b) { return b.room; }));
+    var model = useRoom ? P.roomModel(room, sr, clipData, warn) : null;
     // 1. sources: live movement (D9, render-live.js), fx, then scaled to the working level REF (active level)
     var srcs = parts.map(function (p, i) {
       var d = clipData[p.clip], rng = D.fork(c.rng, 'part:' + labels[i]), lv = null, x = d.x, fx = p.fx, lj = p.live ? JSON.stringify(p.live) : '';
@@ -84,8 +86,6 @@
       }
       return s;
     });
-    var useRoom = room && (srcs.some(function (s) { return s.inRoom; }) || beds.some(function (b) { return b.room; }));
-    var model = useRoom ? P.roomModel(room, sr, clipData) : null;
     var contentEnd = 0;
     srcs.forEach(function (s) { contentEnd = Math.max(contentEnd, s.at + s.u.length); });
     var tail = useRoom ? Math.round(Math.min(1.0, 0.5 * room.rt60) * sr) : 0;
@@ -101,7 +101,8 @@
       var dir = s.u, airLoss = 0, distDb = 0;
       if (s.inRoom) {
         distDb = 20 * Math.log10(1 / s.dist);
-        var ac = D.airCoefs(s.dist, sr);
+        // air absorption of the direct path; a measured response already holds its own path up to distM (D3)
+        var ac = D.airCoefs(room.distM != null ? Math.max(0, s.dist - room.distM) : s.dist, sr);
         if (ac) { dir = D.filter(s.u, ac); airLoss = D.p2db(D.energy(s.u)) - D.p2db(D.energy(dir)); }
       }
       var st = { kind: 'dir', src: s, role: s.role, eIn: D.energy(dir), airLoss: airLoss,
@@ -311,7 +312,7 @@
     var bedMs = 0, nb = 0;
     stems.forEach(function (st) { if (st.kind === 'bed' && st.g) { bedMs += D.meanSquareGained(st.ch, lim.gain, tA, tB) * st.g * st.g * G * G; nb++; } });
     var bedDb = nb ? D.p2db(bedMs) : null, t0 = srcs.filter(function (s) { return s.role === 'target' && s.inRoom; })[0];
-    return {
+    var rep = {
       snrDb: tLev != null && bedDb != null ? r2(tLev - bedDb) : null,       // target active level vs beds' RMS
       tmrDb: tLev != null && mMax != null ? r2(tLev - mMax) : null,        // vs the loudest masker
       tmrAllDb: tLev != null && mk.length ? r2(tLev - D.p2db(mSum)) : null, // vs all maskers together
@@ -334,6 +335,11 @@
         return o;
       })
     };
+    // 1.1 D3: a measured room's own measures (render-prep.js roomModel): {ids, from: 'manifest'|'response', rt60, edt,
+    // drr (dB at dist, the distance it was measured at, m; null if unknown), c50, size, name}; drrDb above is the
+    // delivered DRR of the target at its distance
+    if (room && room.measured) rep.ir = JSON.parse(JSON.stringify(room.measured));
+    return rep;
   }
 
   // Stems summed by role at the final scale, limiter included: {target:[L,R], masker:[L,R], bed:[L,R], ...}.
