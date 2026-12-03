@@ -119,6 +119,8 @@
   function chooseFamily(ex, ctx, mode) {
     var lr = lrOf(ctx), rng = rnd(ctx), set = ctx.set || {}, fams = E.dials[ex].filter(function (d) { return d.family; }).map(function (d) { return d.family; });
     var order = FAMILY_ORDER.filter(function (f) { return fams.indexOf(f) >= 0; });
+    // a family that is a live kind (D9's uneven talker) joins once its kind has entered this context (stage.js)
+    if (E.stage) Object.keys(E.stage.FAMILY_KIND).forEach(function (f) { if (fams.indexOf(f) >= 0 && set.sched && E.stage.liveOn(lr, lr.ctxKey(ex, false), E.stage.FAMILY_KIND[f])) order.push(f); });
     if (ctx.family && fams.indexOf(ctx.family) >= 0) return ctx.family;
     var sf = setFamily(ex, set);
     if (sf && fams.indexOf(sf) >= 0) return sf;
@@ -199,15 +201,41 @@
     if (mode === 'focus' && !hasTarget(ctx.lab)) mode = 'edge';
     var set = setView(ctx, lr, ex), meta = E.dialMeta[ex] || {};
     // Path's staged steps run normal sets; a venue set (pins, focus dial or family) keeps its condition at the edge
-    if (mode === 'path' && E.path && E.path.next && !pinnedSet(set)) return E.path.next(ex, ctx);
+    if (mode === 'path' && E.path && E.path.next && !pinnedSet(set)) return label(ex, E.path.next(ex, ctx), set);
     var ck = lr.ctxKey(ex, !!ctx.headphones), zs = lr.zStar(ex, ck), breadth = effBreadth(lr, ex, mode, ctx);
-    var family = meta.families ? chooseFamily(ex, { learner: lr, rng: rng, set: set, breadth: breadth, family: ctx.family, lab: ctx.lab }, mode) : null;
+    var family = meta.families ? runFamily(ex, { learner: lr, rng: rng, set: set, breadth: breadth, family: ctx.family, lab: ctx.lab }, mode) : null;
     var out0 = decide(ex, ctx, lr, rng, md, set, mode, meta, ck, zs, family);
     out0.dials = dlv(ex, out0.dials);      // the plan names what will be played (p was computed for it in pAt)
     out0.breadth = breadth;
     if (out0.anchor) { set.lastAnchor = set.i || 0; set.anchorGap = 3 + (rng.next() < 0.5 ? 0 : 1); }
     if (out0.family) set.lastFamily = out0.family;
-    return out0;
+    return label(ex, out0, set);
+  }
+  // 1.1 (plan B2): every decision names its condition (shown before the trial) and the stage that scheduled it.
+  function label(ex, out, set) {
+    if (!out || !E.stage) return out;
+    if (out.path) {
+      // Path: the condition is the step's place on the path (a venue stage), named as the path names it
+      var pl = String(out.path.srcLabel || out.path.label || '').split(' · ')[0];
+      out.cond = { id: ex + ':path:' + (out.path.src >= 0 ? out.path.src : out.path.i), label: pl, family: 'path', kind: 'confusable' };
+      out.stage = out.path.mix ? 'runs' : 'blocked';
+      return out;
+    }
+    out.cond = E.stage.condOf(ex, out.focus, out.dials ? out.dials[out.focus] : null, out.family);
+    out.stage = set && set.sched ? E.stage.stageFor(set, out.cond) : out.path ? 'blocked' : null;
+    return out;
+  }
+  // Strange in a scheduled set: the family is the run's condition, held for the run (B2); 1.0's choice otherwise.
+  function runFamily(ex, c, mode) {
+    var set = c.set;
+    if (!set || !set.sched) return chooseFamily(ex, c, mode);
+    if (set.run && set.run.left > 0 && set.run.family) return set.run.family;
+    var fk = set.sched.forceKind && E.stage.kindFamily(ex, set.sched.forceKind);
+    if (fk && !set.forcedKind) { set.forcedKind = true; set.newFamilyBlock = 1e9; return fk; }   // a kind that enters gets its first set
+    var f = chooseFamily(ex, c, mode);
+    set.newFamilyBlock = set.block && set.block.family === f ? set.block.left + 1 : 0;
+    if (set.block) set.block.left = 0;
+    return f;
   }
   function decide(ex, ctx, lr, rng, md, set, mode, meta, ck, zs, family) {
     var act = lr.active(ex, { ctxKey: ck, family: family });
@@ -244,8 +272,11 @@
       out.coach = { dial: out.focus, value: trial[out.focus], p: Math.round(r0.p * 100) / 100 };
       return out;
     }
-    var pins = pinsOf(set, act, lr), free = act.filter(function (d) { return pins[d.id] === undefined; });
+    var pins = pinsOf(set, act, lr);
+    liveHold(ex, act, pins, lr, ck, set);
+    var free = act.filter(function (d) { return pins[d.id] === undefined; });
     if (Object.keys(pins).length) out.pinned = pins;
+    if (set.sched && E.stage) return decideRun(ex, ctx, lr, rng, md, set, mode, ck, zs, family, act, pins, free, out);
     if (out.warmup || out.anchor) {
       var tp = out.warmup ? md.warm : md.anchor;
       dials = free.length ? equalShare(lr, ex, ck, free, tp, zs, pins, pinnedF(lr, ex, ck, act, pins, zs)) : {};
@@ -295,6 +326,148 @@
     if (chosen.r.saturated) out.saturated = true;
     out.dials = dials;
     return out;
+  }
+  // Live-voice dials (D9) stay at their first step (the always-on floor only) until their kind has entered this
+  // exercise context (stage.js); pinned dials are never focus candidates. Path and Free mode set them themselves.
+  function liveHold(ex, act, pins, lr, ck, set) {
+    if (!E.stage) return;
+    act.forEach(function (d) {
+      if (!E.stage.isLive(d) || pins[d.id] !== undefined) return;
+      if (!set.sched || !E.stage.liveOn(lr, ck, E.stage.liveId(d))) pins[d.id] = d.kind === 'ord' ? d.min : easiest(d);
+    });
+  }
+  // Candidates for the focus at the comfort setting, each pushed to the target (as 1.0's edge choice).
+  function probeAll(lr, ex, ck, act, cands, comfort, target, rng, zs) {
+    return cands.map(function (d) {
+      var tr = JSON.parse(JSON.stringify(comfort)), r = levelFor(lr, ex, ck, act, d, tr, target, rng, zs);
+      return { d: d, r: r, dials: tr };
+    });
+  }
+  // 1.0's choice of the focus among probed candidates (forced focus, family, Variety, Focus, bandit).
+  function choose(lr, ex, ck, probe, ctx, family, mode, rng, md) {
+    var floored = probe.filter(function (q) { return q.r.floor && q.r.p < md.floor && !q.d.family; });
+    var ok = probe.filter(function (q) { return !(q.r.saturated && q.r.p > md.target + 0.06) && !(q.r.floor && q.r.p < md.floor); });
+    if (floored.length && (!ok.length || rng.next() < 0.12)) ok = floored;
+    if (!ok.length) ok = probe;
+    var forced = ctx.forceFocus ? ok.filter(function (q) { return q.d.id === ctx.forceFocus; })[0] : null;
+    if (forced && rng.next() < 0.7) return forced;
+    if (family) return ok.filter(function (q) { return q.d.family === family; })[0] || ok[0];
+    if (mode === 'variety') return C().pick(rng, ok);
+    if (mode === 'focus' && rng.next() < 0.6) {
+      var trainable = ok.filter(function (q) { return !(q.r.floor && q.r.p < md.floor); });
+      return focusPick(lr, ex, ck, trainable.length ? trainable : ok, ctx.lab);
+    }
+    var bd = bandit(lr, ex, ck, ok.map(function (q) { return q.d; }), rng);
+    return ok.filter(function (q) { return q.d === bd; })[0];
+  }
+  /* 1.1 scheduled sets (plan B2, B3): the focus dial and, where its steps are conditions, its step are chosen at the
+     start of a run and held for the run (blocked: the set; runs: 5–8 trials; random: one trial). Warm-ups and anchors
+     stay inside the run's condition: confusable steps are held and the other dials eased. A new run may be a short
+     review of a mastered level (B3). A switch of condition outside the blocked stage is planned easier by the
+     measured switch cost; a set that widens variety never plans an edge level beyond the one it started with. */
+  function decideRun(ex, ctx, lr, rng, md, set, mode, ck, zs, family, act, pins, free, out) {
+    var S = E.stage, sched = set.sched, comfort = {}, dials;
+    act.forEach(function (d) { comfort[d.id] = pins[d.id] !== undefined ? pins[d.id] : comfortOf(lr, ex, ck, d, zs); });
+    var run = set.run, cands = free.length ? free : act;
+    if (out.warmup) {
+      // warm-ups ease every free dial, as in 1.0 (getting into the task); the run starts with the first trial after them
+      var wd = free.length ? equalShare(lr, ex, ck, free, md.warm, zs, pins, pinnedF(lr, ex, ck, act, pins, zs)) : {};
+      Object.keys(pins).forEach(function (id) { wd[id] = pins[id]; });
+      out.focus = run && run.left > 0 && wd[run.dial] !== undefined ? run.dial : set.focus && wd[set.focus] !== undefined ? set.focus : (free[0] || act[0]).id;
+      if (family) out.focus = act.filter(function (x) { return x.family; })[0].id;
+      out.dials = wd; out.target = md.warm; out.p = pAt(lr, ex, ck, act, wd, zs);
+      if (out.p < md.floor && Object.keys(pins).length) easePins(lr, ex, ck, act, wd, pins, md, zs, out);
+      if (out.p < md.floor) out.floor = true;
+      return out;
+    }
+    var alive = run && run.left > 0 && (!family || run.family === family) && cands.some(function (d) { return d.id === run.dial; });
+    if (!alive) run = set.run = newRun(ex, ctx, lr, rng, md, set, mode, ck, zs, family, act, cands, comfort);
+    run.left--; run.n++;
+    out.focus = run.dial; out.run = { n: run.n, len: Math.min(run.len, 99), review: !!run.review };
+    var d = E.dialDef(ex, run.dial), cnd = S.condOf(ex, run.dial, run.level !== null ? run.level : comfort[run.dial], family);
+    var prev = set.prevCond, stg = S.stageFor(set, cnd), swc = prev && prev.id !== cnd.id && stg !== 'blocked' && cnd.kind === 'confusable' ? swCost(lr, ex, ck, cnd) : 0;
+    if (out.anchor || run.review) {
+      // an easy trial inside the condition: hold the run's step and the other dials' confusable steps, ease the rest
+      var hold = {}, tp = md.anchor;
+      Object.keys(pins).forEach(function (k) { hold[k] = pins[k]; });
+      if (run.level !== null) hold[run.dial] = run.level;
+      act.forEach(function (x) { if (hold[x.id] === undefined && x.id !== run.dial && S.holdsLevel(ex, x.id, comfort[x.id]) && S.kindOfDial(ex, x.id, comfort[x.id]) === 'confusable') hold[x.id] = comfort[x.id]; });
+      var ease = act.filter(function (x) { return hold[x.id] === undefined; });
+      dials = ease.length ? equalShare(lr, ex, ck, ease, tp, zs, hold, pinnedF(lr, ex, ck, act, hold, zs)) : {};
+      Object.keys(hold).forEach(function (k) { dials[k] = hold[k]; });
+      out.dials = dials; out.target = tp; out.p = pAt(lr, ex, ck, act, dials, zs);
+      var heldPins = {}; Object.keys(hold).forEach(function (k) { if (pins[k] === undefined) heldPins[k] = hold[k]; });
+      if (out.p < md.floor && Object.keys(heldPins).length) easePins(lr, ex, ck, act, dials, heldPins, md, zs, out);
+      if (out.p < md.floor && Object.keys(pins).length) easePins(lr, ex, ck, act, dials, pins, md, zs, out);
+      if (out.p < md.floor) out.floor = true;
+      if (run.review) out.review = true;
+      if (run.level !== null && dials[run.dial] !== run.level) run.level = dials[run.dial];
+      return out;
+    }
+    dials = JSON.parse(JSON.stringify(comfort));
+    var target = Math.min(md.anchor, md.target + swc);
+    if (run.level !== null) {
+      dials[run.dial] = run.level;
+      out.p = pAt(lr, ex, ck, act, dials, zs);
+      if (out.p < md.floor) {
+        act.forEach(function (x) { if (x !== d && pins[x.id] === undefined) dials[x.id] = easiest(x); });
+        out.p = pAt(lr, ex, ck, act, dials, zs);
+        while (out.p < md.floor && dials[run.dial] > d.min) { dials[run.dial]--; run.level = dials[run.dial]; out.p = pAt(lr, ex, ck, act, dials, zs); }
+        if (out.p < md.floor) out.floor = true;
+      }
+    } else {
+      var r = levelFor(lr, ex, ck, act, d, dials, target, rng, zs);
+      out.p = r.p;
+      if (r.saturated) out.saturated = true;
+      if (out.p < md.floor) {
+        act.forEach(function (x) { if (x !== d && pins[x.id] === undefined) dials[x.id] = easiest(x); });
+        var r2 = levelFor(lr, ex, ck, act, d, dials, target, rng, zs, true);
+        out.p = r2.p;
+        if (out.p < md.floor && Object.keys(pins).length) { easePins(lr, ex, ck, act, dials, pins, md, zs, out); out.p = levelFor(lr, ex, ck, act, d, dials, target, rng, zs, true).p; }
+        if (out.p < md.floor) { dials[d.id] = easiest(d); out.p = pAt(lr, ex, ck, act, dials, zs); out.floor = true; }
+      }
+    }
+    // difficulty or variety, never both: a set that widened keeps each edge level at most where it started
+    if (set.capLevels) {
+      if (!set.caps) set.caps = {};
+      if (set.caps[d.id] === undefined) set.caps[d.id] = dials[d.id];
+      else if (d.dir * (dials[d.id] - set.caps[d.id]) > 0) { dials[d.id] = set.caps[d.id]; if (run.level !== null) run.level = dials[d.id]; out.p = pAt(lr, ex, ck, act, dials, zs); out.capped = true; }
+    }
+    out.target = md.target;
+    if (swc > 0) out.sw = Math.round(swc * 1000) / 1000;
+    out.dials = dials;
+    return out;
+  }
+  function swCost(lr, ex, ck, cnd) {
+    var fam = cnd.family && cnd.family !== 'focus' && E.stage.liveOn(lr, ck, cnd.family) ? cnd.family : 'focus';
+    var s = E.stage.switchCost(E.stage.record(lr, ex, ck, fam)).s;
+    return Math.max(0, Math.min(0.15, s));
+  }
+  // A new run: a short review of a mastered level (B3), the kind that just entered (D9), else the 1.0 choice.
+  function newRun(ex, ctx, lr, rng, md, set, mode, ck, zs, family, act, cands, comfort) {
+    var S = E.stage, sched = set.sched, run = { family: family, n: 0, review: false, level: null };
+    var stage0 = sched.stage, due = stage0 !== 'blocked' && !set.focus && !family ? S.due(lr, ck).filter(function (x) { return cands.some(function (d) { return d.id === x.dial; }); }) : [];
+    if (due.length && rng.next() < S.GATE.reviewShare) {
+      var rv = due[Math.floor(rng.next() * due.length)];
+      run.dial = rv.dial; run.level = rv.level; run.review = true;
+      run.len = run.left = S.runLength('runs', null, rng);
+      return run;
+    }
+    var pool = cands;
+    if (set.focus && pool.some(function (d) { return d.id === set.focus; })) pool = pool.filter(function (d) { return d.id === set.focus; });
+    else if (sched.forceKind && !set.forcedKind) {
+      var kd = pool.filter(function (d) { return S.liveId(d) === sched.forceKind; });
+      if (kd.length) { pool = kd; set.forcedKind = true; }
+    }
+    var chosen = choose(lr, ex, ck, probeAll(lr, ex, ck, act, pool, comfort, md.target, rng, zs), ctx, family, mode, rng, md);
+    run.dial = chosen.d.id;
+    if (S.holdsLevel(ex, run.dial, chosen.dials[run.dial])) run.level = chosen.dials[run.dial];
+    var cnd = S.condOf(ex, run.dial, run.level !== null ? run.level : chosen.dials[run.dial], family);
+    var stg = set.forcedKind && S.liveId(chosen.d) === sched.forceKind ? 'blocked' : S.stageFor(set, cnd);
+    run.len = Math.max(S.runLength(stg, cnd, rng), set.newFamilyBlock || 0);
+    set.newFamilyBlock = 0;
+    run.left = run.len;
+    return run;
   }
   function pick(act, dials) { var o = {}; act.forEach(function (d) { o[d.id] = dials[d.id]; }); return o; }
   // Pinned dials (venue sets: ctx.set.pin = {dialId: value}), snapped, active dials only.

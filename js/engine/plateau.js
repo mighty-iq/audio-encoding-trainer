@@ -17,6 +17,13 @@
   var ES = root.ES = root.ES || {};
   var E = ES.engine = ES.engine || {};
   var ORDER = ['variety', 'focus', 'anchors', 'strategy', 'sleep', 'switch'];
+  /* 1.1 (plan B4): diagnosis before breakers, in order — dose (the exercise got less than its daily amount on most of
+     its recent training days), schedule stage (random mixing with a measured switch cost, or long blocked stretches),
+     new material (a live-voice kind not yet met), anchors and listen-only blocks, a strategy card, sleep (same-day
+     repetition), rest, then a switch of the focus dial. Only levers that apply are used, none of the last two again,
+     at most one card per session; each text promises only what its lever does. */
+  var ORDER11 = ['dose', 'stage', 'material', 'anchors', 'strategy', 'sleep', 'rest', 'focus'];
+  function v11() { return E.SCHEDULE !== '1.0' && !!E.stage && !!E.dose; }
   var NAMES = { crowd: 'Crowd', far: 'Far', strange: 'Strange voices', repair: 'Repair', echo: 'Echo', seek: 'Seek', voices: 'Voices' };
   var STRATEGY = {
     crowd: 'Lock on to the call sign first, then stay with that voice: its pitch, its pace, where it sits. Let the other words go past.',
@@ -138,6 +145,7 @@
     return n;
   }
 
+  function lastSid(log) { var ss = (log && log.sessions) || []; return ss.length ? String(ss[ss.length - 1].id || ss[ss.length - 1].start || '') : ''; }
   function check(ex, opts) {
     opts = opts || {};
     var lr = E.lrOf(opts.learner), log = opts.log || (ES.core && ES.core.store && ES.core.store.get && ES.core.store.get('log')) || { sessions: [] };
@@ -146,12 +154,15 @@
     if (all.length < win + 1) return null;
     var pl = lr.state.plat[ex] || {};
     if (pl.at !== undefined && all.length - pl.at < 3) return null;
+    // 1.1: at most one plateau card per session, across exercises (B4)
+    if (v11()) { var sid = lastSid(log), plats = lr.state.plat || {}; if (sid && Object.keys(plats).some(function (k) { return plats[k] && plats[k].sid === sid; })) return null; }
     if (all.slice(-(cfg.pbSessions || 4)).some(function (x) { return x.pb; })) return null;
     // the trend must look flat for the window ending now and for the ones ending 1 … persist−1 sessions earlier
     var t = flatAt(ex, all, all.length, win, band, cfg), persist = cfg.persist;
     if (!t || !t.flat) return null;
     for (var pi = 1; pi < persist; pi++) { var tp = flatAt(ex, all, all.length - pi, win, band, cfg); if (!tp || !tp.flat) return null; }
     var lastN = t.win, ys = t.ys;
+    if (v11()) return check11(ex, opts, lr, log, now, cfg, t, all, pl);
     // next applicable breaker
     var k = pl.k === undefined ? 0 : (pl.k + 1) % ORDER.length, today = sameDayCount(log, now), guard = 0, kind;
     var target = focusTarget(opts), vg = varietyGain(ex, lr, modeOf(opts));
@@ -183,6 +194,52 @@
     return { ex: ex, reason: reason, breaker: { kind: kind, dial: kind === 'focus' ? focusDial : undefined, text: text },
       trend: { slope: t.slope, lo: t.lo, hi: t.hi, sessions: win, last: ys[ys.length - 1], slipped: slipped }, chimera: true };
   }
+  // ---- 1.1 diagnosis (B4)
+  function check11(ex, opts, lr, log, now, cfg, t, all, pl) {
+    var D = E.dose, S = E.stage, ck = lr.ctxKey(ex, !!opts.headphones), name = NAMES[ex] || ex, hist = pl.hist || [];
+    var today = sameDayCount(log, now), target = focusTarget(opts), mode = modeOf(opts);
+    // dose: the last four training days of this exercise, against its amount on each day's role
+    var days = D.days(lr, ex).filter(function (r) { return r[1] > 0; }).slice(-4), under = days.filter(function (r) {
+      var a = D.amountOf(ex, r[3], lr); return r[1] < a.scored || r[1] + Math.min(r[2], a.total - a.scored) < a.total; });
+    var rec = S.record(lr, ex, ck, 'focus'), sw = S.switchCost(rec), focusDial = leastFocused(all, lr, ex, opts.headphones);
+    var amt = D.amountOf(ex, 'edge', lr);
+    var unlockable = S.liveKinds(ex).filter(function (k) { return !S.liveOn(lr, ck, k) && !((lr.state.unlock || {})[ck]); });
+    var listen = D.kindOf(ex) !== 'accent';
+    var apply = {
+      dose: days.length >= 2 && under.length * 2 >= days.length,
+      stage: mode !== 'variety' && ((rec.s === 'random' && sw.s > S.GATE.swMax) || (rec.s === 'blocked' && rec.days >= 4)),
+      material: unlockable.length > 0,
+      anchors: true, strategy: !!STRATEGY[ex], sleep: today >= 2,
+      rest: target !== ex,
+      focus: lr.active(ex, { ctxKey: ck }).filter(function (d) { return !d.family && !d.live; }).length >= 2
+    };
+    // in order, the first lever that applies and has not been tried in this stall (a stall: breakers less than 20
+    // sessions apart); when every applicable lever has been tried, start again from the top (never the last one)
+    var episode = pl.at !== undefined && all.length - pl.at < 20 ? (pl.tried || []) : [], kind = null;
+    var open = ORDER11.filter(function (k) { return apply[k] && episode.indexOf(k) < 0; });
+    if (!open.length) { episode = []; open = ORDER11.filter(function (k) { return apply[k] && k !== hist[hist.length - 1]; }); }
+    kind = open[0] || 'strategy';
+    var tried = episode.concat([kind]);
+    var nb = cfg.pbSessions || 4, win = t.win.length, dB = !!(E.dialMeta[ex] && E.dialMeta[ex].primary), slipped = t.hi < 0, band = cfg.band;
+    var reason = name + ' has set no new best in ' + nb + ' sessions, and ' + (slipped ? 'its level has slipped a little over the last ' + win + ' sessions.'
+      : dB ? 'its level moved less than ' + band + ' dB a session over the last ' + win + '.' : 'its level has barely moved over the last ' + win + ' sessions.');
+    var kindName = unlockable.length ? (S.kindFamily(ex, unlockable[0]) ? S.FAMILY[S.kindFamily(ex, unlockable[0])] : S.LIVE[unlockable[0]]) : '';
+    var text = {
+      dose: name + ' got less than its daily amount on ' + under.length + ' of its last ' + days.length + ' training days, and practice spread thinly can stay below what a day needs. ' +
+        'Its next 5 sessions give it the full block (about ' + amt.scored + (amt.total > amt.scored ? ' answered and ' + (amt.total - amt.scored) + ' heard' : ' trials') + ') and bring it up more often.',
+      stage: rec.s === 'random' ? 'Mixing slows down: ' + name + ' keeps each kind of trial for 5 to 8 trials in a row again, so each can settle before they mix.'
+        : name + ' now changes the kind of trial every 5 to 8 trials instead of keeping one for a whole set.',
+      material: 'Something new joins ' + name + ': ' + kindName.toLowerCase() + ', voices that change while they talk. It gets a set of its own first, and the other settings ease to pay for it.',
+      anchors: 'More easy trials go in between the hard ones for the next 40 trials of ' + name + (listen ? ', and its next 3 sets add listen-only blocks: new sentences from the same voices and conditions, played with their words while you rest.' : '.'),
+      strategy: 'Try this: ' + (STRATEGY[ex] || ''),
+      sleep: 'This is your ' + ordinal(today) + ' session today. Same-day repetition wears a skill thin; sleep consolidates practice, so tomorrow is a good time for the next session.',
+      rest: name + ' comes up much less often in your next three sessions, so the plan trains other situations; you can still pick it from Exercises.',
+      focus: 'The next sets push a different dial (' + (focusDial ? E.dialDef(ex, focusDial).label.toLowerCase() : 'another dial') + ') to its edge while the rest sit at comfort.'
+    }[kind];
+    return { ex: ex, reason: reason, breaker: { kind: kind, dial: kind === 'focus' ? focusDial : undefined, kindId: kind === 'material' ? unlockable[0] : undefined, text: text, tried: tried },
+      trend: { slope: t.slope, lo: t.lo, hi: t.hi, sessions: win, last: t.ys[t.ys.length - 1], slipped: slipped }, chimera: true,
+      diagnosis: { underDays: under.length, days: days.length, stage: rec.s, switchCost: sw.s, unlockable: unlockable.length } };
+  }
   function leastFocused(ss, lr, ex, hp) {
     var cnt = {}, ck = lr.ctxKey(ex, !!hp);
     lr.active(ex, { ctxKey: ck }).filter(function (d) { return !d.family; }).forEach(function (d) { cnt[d.id] = 0; });
@@ -197,6 +254,23 @@
     var lr = E.lrOf(opts.learner), st = lr.state, b = res.breaker, pl = st.plat[ex] = st.plat[ex] || {};
     pl.k = ORDER.indexOf(b.kind); pl.at = opts.sessionsCount !== undefined ? opts.sessionsCount : sessionsWith(opts.log, ex).length;
     pl.last = b.kind; pl.n = (pl.n || 0) + 1;
+    if (ORDER11.indexOf(b.kind) >= 0 && ORDER.indexOf(b.kind) < 0 || v11()) {
+      pl.hist = (pl.hist || []).concat([b.kind]).slice(-6);
+      pl.tried = (b.tried || [b.kind]).slice(-8);
+      var sid = lastSid(opts.log || (ES.core && ES.core.store && ES.core.store.peek && ES.core.store.peek('log'))); if (sid) pl.sid = sid;
+      var ck = lr.ctxKey(ex, !!opts.headphones);
+      if (b.kind === 'dose') pl.doseN = 5;
+      if (b.kind === 'stage' && E.stage) {
+        var rec = E.stage.record(lr, ex, ck, 'focus'), today = E.stage.dayKey(lr.clock());
+        if (rec.s === 'random') { rec.s = 'runs'; rec.back = (rec.back || 0) + 1; } else if (rec.s === 'blocked') rec.s = 'runs';
+        rec.since = today; rec.days = 0; rec.sw = { sn: 0, ss: 0, rn: 0, rs: 0 }; rec.at = lr.clock();
+      }
+      if (b.kind === 'material' && E.stage) E.stage.unlock(lr, ex, ck);
+      if (b.kind === 'anchors') { pl.anchorBoost = 40; if (E.dose && E.dose.kindOf(ex) !== 'accent') pl.listenN = 3; }
+      if (b.kind === 'rest') pl.rest = 3;
+      if (b.kind === 'focus' && b.dial) { pl.forceFocus = b.dial; pl.forceN = 30; }
+      return pl;
+    }
     if (b.kind === 'variety') st.breadth[ex] = Math.min(1, Math.round(((typeof st.breadth[ex] === 'number' ? st.breadth[ex] : 0.2) + VARIETY_STEP) * 100) / 100);
     if (b.kind === 'focus' && b.dial) { pl.forceFocus = b.dial; pl.forceN = 30; }
     if (b.kind === 'anchors') pl.anchorBoost = 40;
@@ -204,6 +278,6 @@
     return pl;
   }
 
-  E.plateau = { DEFAULTS: DEFAULTS, check: check, apply: apply, trend: trend, ORDER: ORDER, STRATEGY: STRATEGY, sessionsWith: sessionsWith,
+  E.plateau = { DEFAULTS: DEFAULTS, check: check, apply: apply, trend: trend, ORDER: ORDER, ORDER11: ORDER11, STRATEGY: STRATEGY, sessionsWith: sessionsWith,
     varietyGain: varietyGain, VARIETY_STEP: VARIETY_STEP };
 })(typeof window !== 'undefined' ? window : globalThis);

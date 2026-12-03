@@ -17,13 +17,18 @@ export const tests = [
     }
   } },
   { name: 'learner: p at the threshold with the others at comfort is the target', fn(ES, assert) {
-    const E = ES.engine, lr = E.learner.create(null, () => T0), ck = 'crowd';
-    for (const d of E.dials.crowd.slice(0, 3)) lr.state.dials[ck + '.' + d.id] = { m: d.prior.m, s: 0.01, n: 50, at: T0 };
-    const zs = lr.zStar('crowd', ck), dials = {};
-    for (const d of E.dials.crowd.slice(1, 3)) dials[d.id] = lr.solve('crowd', d, E.model.fc, ck, zs);
-    dials.tmr = E.dials.crowd[0].prior.m;
-    const p = lr.predict('crowd', dials, 0, { ctxKey: ck });
-    assert.ok(Math.abs(p - E.model.target) < 0.01, 'p ' + p);
+    // the threshold's definition (z*) uses the exercise's guess rate; 1.1's B9 floor (other voices' words among the
+    // options) raises Crowd's floor on purpose, so the definition is checked with it off (B9 has its own test)
+    const E = ES.engine, lr = E.learner.create(null, () => T0), ck = 'crowd', b9 = E.B9;
+    E.B9 = false;
+    try {
+      for (const d of E.dials.crowd.slice(0, 3)) lr.state.dials[ck + '.' + d.id] = { m: d.prior.m, s: 0.01, n: 50, at: T0 };
+      const zs = lr.zStar('crowd', ck), dials = {};
+      for (const d of E.dials.crowd.slice(1, 3)) dials[d.id] = lr.solve('crowd', d, E.model.fc, ck, zs);
+      dials.tmr = E.dials.crowd[0].prior.m;
+      const p = lr.predict('crowd', dials, 0, { ctxKey: ck });
+      assert.ok(Math.abs(p - E.model.target) < 0.01, 'p ' + p);
+    } finally { E.B9 = b9; }
   } },
   { name: 'learner: successes at the edge move the threshold harder, errors easier', fn(ES, assert) {
     const E = ES.engine;

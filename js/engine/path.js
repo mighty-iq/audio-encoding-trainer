@@ -3,7 +3,11 @@
    hardest conditions with the previous stage's (similar conditions back to back: R5 §3.1). Mastery: 5 trials in
    a row fully right, or ≥ 80 % over the last 15 (Kelly 2015; PLAN §7). A step predicted below p = 0.65 is eased
    one rung (adaptation floor); after 15 trials under 50 % the path steps back one (consolidate, no penalty).
-   Venue hints are for the game layer's night-out map. */
+   Venue hints are for the game layer's night-out map.
+   1.1: B3 mastery across days — leaving a stage (venue) needs its last step passed on two different days (it held
+   after a night); the stage left behind then returns in about 12 % of trials for 4 training days (Wright, Wilson &
+   Sabin 2010). B2 — a mixed step keeps each of its conditions for runs of 5–8 trials (Zhang 2008), not trial by
+   trial. Live-voice dials stay at 0 in Path. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -74,13 +78,26 @@
     return p;
   }
 
+  function v11() { return E.SCHEDULE !== '1.0' && !!E.stage; }
   function next(ex, ctx) {
     ctx = ctx || {};
     var lr = E.lrOf(ctx.learner), rng = ctx.rng || ES.core.rng('path'), md = E.model, set = ctx.set || {};
     var all = list(ex), ps = state(lr, ex), st = all[Math.min(ps.i, all.length - 1)], ck = lr.ctxKey(ex, !!ctx.headphones);
-    var src = st.mix ? all[st.mix[Math.floor(rng.next() * st.mix.length)]] : st;
+    var src = st.mix ? all[st.mix[Math.floor(rng.next() * st.mix.length)]] : st, review = false;
+    if (st.mix && v11()) {
+      // B2: a mixed step holds each of its conditions for a run of 5–8 trials
+      if (!set.prun || set.prun.left <= 0 || set.prun.step !== ps.i) set.prun = { step: ps.i, src: st.mix[Math.floor(rng.next() * st.mix.length)], left: 5 + Math.floor(rng.next() * 4) };
+      src = all[set.prun.src]; set.prun.left--;
+    }
+    // B3: a stage mastered across days returns in about 12 % of trials on its next 4 training days
+    if (v11() && ps.rv && all[ps.rv.step]) {
+      var today = E.stage.dayKey(lr.clock());
+      if (ps.rv.ld !== today) { ps.rv.ld = today; ps.rv.left--; }
+      if (ps.rv.left < 0) delete ps.rv;
+      else if (rng.next() < E.stage.GATE.reviewShare) { src = all[ps.rv.step]; review = true; }
+    }
     var family = E.dialMeta[ex].families ? E.dials[ex].filter(function (d) { return d.id === src.primary; })[0].family : null;
-    var act = lr.active(ex, { ctxKey: ck, family: family }), zs = lr.zStar(ex, ck), dials = {};
+    var act = lr.active(ex, { ctxKey: ck, family: family, live: [] }), zs = lr.zStar(ex, ck), dials = {};
     act.forEach(function (d) {
       var v = src.dials[d.id];
       dials[d.id] = v !== undefined ? lr.snap(d, v) : E.controller.comfortOf(lr, ex, ck, d, zs);
@@ -96,7 +113,8 @@
     var condN = family ? E.controller.famStats(lr, ex, family).n : E.controller.exposureN(lr, ex, ck);
     if (E.deliver) dials = E.deliver(ex, dials);   // what will be played (p above was computed for it)
     return { ex: ex, ctxKey: ck, family: family, dials: dials, focus: pd.id, anchor: false, warmup: (set.i || 0) < 1 || condN < 3, breadth: st.mix ? 0.6 : 0.25,
-      p: p, target: p, mode: 'path', path: { i: ps.i, of: all.length, label: st.label, venue: st.venue, stage: st.stage, eased: eased } };
+      p: p, target: p, mode: 'path', review: review || undefined,
+      path: { i: ps.i, of: all.length, label: st.label, venue: st.venue, stage: st.stage, eased: eased, src: all.indexOf(src), srcLabel: src.label, mix: !!st.mix } };
   }
   // Called after each Path trial. Returns { advanced, back, i }.
   function record(ex, trial, result, lr) {
@@ -106,7 +124,20 @@
     ps.n++; ps.hist.push(Math.round(prop * 100) / 100); if (ps.hist.length > 15) ps.hist.shift();
     ps.run = prop >= 1 ? ps.run + 1 : 0;
     var mean = ps.hist.reduce(function (a, b) { return a + b; }, 0) / ps.hist.length;
+    if (trial.setting && trial.setting.review) return out;            // a review trial of a mastered stage moves nothing
     if (ps.run >= 5 || (ps.hist.length >= 15 && mean >= 0.8)) {
+      var cur = all[ps.i], nxt = all[ps.i + 1];
+      if (v11() && nxt && nxt.stage !== cur.stage) {
+        // B3: a stage is left only after its last step was passed on two different days
+        var today = E.stage.dayKey(lr.clock());
+        ps.pass = ps.pass || [];
+        if (ps.pass[ps.pass.length - 1] !== today) ps.pass.push(today);
+        if (ps.pass.length < 2) { ps.hist = []; ps.run = 0; ps.n = 0; out.held = true; return out; }
+        ps.pass = [];
+        var lastPlain = all.filter(function (x, j) { return j <= ps.i && x.stage === cur.stage && !x.mix; }).pop();
+        ps.rv = { step: all.indexOf(lastPlain), left: E.stage.GATE.reviewDays, ld: '' };
+        out.mastered = cur.stage;
+      }
       if (ps.i < all.length - 1) { ps.i++; out.advanced = true; }
       ps.hist = []; ps.run = 0; ps.n = 0; ps.best = Math.max(ps.best, ps.i);
     } else if (ps.n >= 15 && mean < 0.5 && ps.i > 0) {

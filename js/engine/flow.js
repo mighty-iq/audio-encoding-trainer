@@ -45,6 +45,15 @@
       synth: opts.synth || null, avgS: {}, avgN: {}, recentVoices: [], lastRoom: null, results: [], voices: {}, startIdx: index(lr, ex, lr.ctxKey(ex, !!opts.headphones)), pending: null,
       learn: opts.learn !== false, k: 0, replaced: 0, bad: {}, voided: [], dec: null, partial: false, ended: null };
     if (sc.kind === 'fresh') sc.fresh = { before: sc.startIdx, daysAway: opts.daysAway || null };
+    // an overnight check of a few trials (planner: check) measures; it is not a training block of the day's amount
+    sc.check = opts.check === true || (sc.kind === 'overnight' && sc.n <= 8);
+    // 1.1: the set's schedule (B2 stages, D9 kinds, difficulty or variety), the day's amount (B1), the arm (B7)
+    if (E.stage && E.SCHEDULE !== '1.0') {
+      if (E.dose && sc.learn) { sc.assign = E.dose.assign(lr); if (opts.role === 'edge') E.dose.role(lr, ex, 'edge'); }
+      E.stage.begin(sc);
+      if (E.dose && sc.learn && opts.listen !== false && sc.mode !== 'free') sc.listenPlan = E.dose.listenPlan(ex, lr);
+      if (sc.listenPlan) { sc.blocks = []; sc.listened = 0; sc.heardN = 0; }
+    }
     return sc;
   }
   // The model's p for the setting the generator delivered (spec.setting.dials), or null when it is the plan's own.
@@ -98,25 +107,70 @@
       var tag = sc.i + (sc.k ? ':' + sc.k : '');
       var setting = { dials: JSON.parse(JSON.stringify(dec.dials || {})), focus: dec.focus, anchor: !!dec.anchor, warmup: !!dec.warmup, seed: sc.seed + ':' + tag, breadth: dec.breadth };
       if (!sc.learn) setting.learn = false;
+      extra11(sc, dec, setting);
       var ctx = { breadth: dec.breadth !== undefined ? dec.breadth : breadthFor(sc), headphones: sc.headphones, set: sc.set, recentVoices: sc.recentVoices, avoidVoices: sc.set.kind === 'overnight' && sc.i < 3 ? sc.avoidVoices : null,
         playerSeed: sc.playerSeed, lastRoom: sc.lastRoom, learner: lr, met: sc.met, family: dec.family };
+      talkerBlock(sc, dec, ctx);
       spec = sc.synth ? sc.synth(ex, setting, ctx, sc) : E.items[ex].make(sc.rng.fork('m' + tag), setting, ctx);
       // after a failed trial, its clips stay out of the set's later draws (when the build allows)
       if (!Object.keys(sc.bad).length || !clipsOf(spec).some(function (c) { return sc.bad[c]; })) break;
       sc.k++;
     }
     if (!sc.learn) spec.setting.learn = false;
+    copy11(spec.setting, setting);
+    if (sc.set.talker && dec.family !== undefined) { var tk = dec.family || '_'; if (!sc.set.talker[tk] && spec.meta.voices && spec.meta.voices[0]) sc.set.talker[tk] = spec.meta.voices[0]; }
     // a condition met for the first time (new accent, room type, task) is a warm-up whatever its level (R2 §1.0)
     var c = lr.state.cond[ex + ':' + spec.meta.cond];
     if (!spec.setting.warmup && (!c || c.n < 3) && sc.mode !== 'free') { spec.setting.warmup = true; spec.setting.warmupReason = 'new condition'; }
     spec.meta.decision = { p: Math.round(dec.p * 1000) / 1000, target: dec.target, mode: dec.mode, path: dec.path || null, overnight: !!dec.overnight,
       floor: !!dec.floor, saturated: !!dec.saturated, coach: dec.coach || null };
+    if (dec.sw) spec.meta.decision.sw = dec.sw;          // planned easier by this switch cost (B2); p is the model's
+    if (dec.run) spec.meta.decision.run = dec.run;
+    if (dec.capped) spec.meta.decision.capped = true;
     // The generator reports what it delivered (relaxations; Crowd never below 0 dB with one other voice: 1.0.1,
     // plan A1 interim). When that differs from the plan, the planned accuracy is the model's p for what was played.
     var pd = deliveredP(lr, ex, dec, spec);
     if (pd !== null) { spec.meta.decision.planned = spec.meta.decision.p; spec.meta.decision.p = Math.round(pd * 1000) / 1000; }
+    // B6: the accuracy the plan expects for this trial (switch cost included)
+    spec.meta.planned = Math.round(Math.max(0, spec.meta.decision.p - (dec.sw || 0)) * 1000) / 1000;
     sc.pending = spec;
     return spec;
+  }
+  // 1.1 setting fields (CONTRACTS-v1.1 §6): cond, stage, live, dose, assign, rotate, review.
+  function extra11(sc, dec, setting) {
+    if (dec.cond) setting.cond = dec.cond;
+    if (dec.stage) setting.stage = dec.stage;
+    if (dec.review) setting.review = true;
+    if (sc.set.rotate === false) setting.rotate = false;
+    var lv = liveOf(sc.ex, dec.dials || {});
+    if (lv) setting.live = lv;
+    if (sc.assign) setting.assign = { schedule: sc.assign.schedule, amount: sc.assign.amount };
+    if (E.dose && sc.learn && E.SCHEDULE !== '1.0') { var td = E.dose.today(sc.ex, { learner: sc.lr }); setting.dose = { scored: td.scored, heard: td.heard, amount: td.amount }; }
+  }
+  // generators may rebuild the setting object: keep the 1.1 fields on the spec
+  function copy11(dst, src) { if (dst && dst !== src) ['cond', 'stage', 'review', 'rotate', 'live', 'assign', 'dose'].forEach(function (k) { if (src[k] !== undefined && dst[k] === undefined) dst[k] = src[k]; }); }
+  // D9: the live-voice movement of a trial, from its live dials (the always-on floor on every training trial).
+  var FLOOR = { db: 1.5, m: 0.1 };
+  function liveOf(ex, dials) {
+    if (!E.stage || E.SCHEDULE === '1.0') return null;
+    var out = { floor: { db: FLOOR.db, m: FLOOR.m } };
+    E.stage.liveDials(ex).forEach(function (d) {
+      var v = dials[d.id]; if (typeof v !== 'number' || v <= d.min) return;
+      var val = d.values ? d.values[Math.round(v)] : v, id = E.stage.liveId(d);
+      if (id === 'swell') out.swell = { range: val }; else if (id === 'pace') out.pace = { m: val }; else out[id] = { step: val };
+    });
+    return out;
+  }
+  // B2: new target voices in Strange voices come one per set at first — the first trial of each family in the set
+  // draws a voice (avoiding the last sets' block voices), later trials ask for the same voice (ctx.voices).
+  function talkerBlock(sc, dec, ctx) {
+    var sch = sc.set.sched;
+    if (!sch || sch.talker !== 'blocked' || dec.family === undefined) return;
+    sc.set.talker = sc.set.talker || {};
+    var k = dec.family || '_', v = sc.set.talker[k];
+    if (v) { ctx.voices = [v]; return; }
+    var recent = ((sc.lr.state.tvoice || {})[sc.ex + '|' + k]) || [];
+    if (recent.length) ctx.avoidVoices = (ctx.avoidVoices || []).concat(recent);
   }
   function answer(sc, spec, response) {
     var lr = sc.lr, ex = sc.ex, res = E.score(spec, response), set = sc.set;
@@ -144,9 +198,61 @@
       sc.avgS[d.id] = (sc.avgS[d.id] || 0) + r.m; sc.avgN[d.id] = (sc.avgN[d.id] || 0) + 1;
     });
     sc.results.push({ prop: res.prop, correct: res.correct, anchor: !!st.anchor, warmup: !!st.warmup, focus: st.focus, p: spec.meta.decision.p,
-      intrusions: res.intrusions, overnight: spec.meta.decision.overnight, dials: st.dials });
+      intrusions: res.intrusions, overnight: spec.meta.decision.overnight, dials: st.dials, cond: st.cond ? st.cond.id : null });
     sc.pending = null;
-    return { result: res, update: upd, path: pr, done: sc.i >= sc.n };
+    // 1.1: the day's amount (B1), the stage machine's counts and switch costs (B2), levels passed (B3)
+    if (sc.learn && E.dose && E.SCHEDULE !== '1.0' && !sc.check) E.dose.note(lr, ex, 's', 1);
+    if (E.stage) E.stage.after(sc, spec, res);
+    if (sc.listenPlan) { sc.blockSpecs = sc.blockSpecs || []; sc.blockSpecs.push(spec); }
+    return { result: res, update: upd, path: pr, done: sc.i >= sc.n, listen: sc.listenPlan ? listenDue(sc) : false };
+  }
+  /* B1 listen-only blocks (accent and talker work; any exercise while the plateau lever runs): after every k scored
+     trials, and after the set's last trial, k new items of the same talkers and conditions, played with their words
+     while the player rests. Nothing to answer; they never touch the learner; each counts toward today's amount
+     (dose.js). The shell asks: const blk = flow.listen(sc) (null when none is due) → play blk.items (audio, text)
+     → flow.heard(sc, blk, played). Items: {text, audio, voice, cond, seed}. */
+  function listenDue(sc) {
+    if (!sc.listenPlan || !sc.learn) return false;
+    var k = sc.listenPlan.k, n = (sc.blockSpecs || []).length;
+    return n >= k || (n > 0 && (sc.i >= sc.n || sc.ended));
+  }
+  function listen(sc) {
+    if (!listenDue(sc)) return null;
+    var specs = sc.blockSpecs.splice(0, sc.listenPlan.k), items = [], seen = {}, gen = E.items[sc.ex];
+    specs.forEach(function (sp) { if (sp.meta && sp.meta.text) seen[String(sp.meta.text).toLowerCase()] = 1; });
+    if (sc.synth) specs.forEach(function (sp) { items.push({ text: '', audio: sp.audio, voice: sp.meta && sp.meta.voices ? sp.meta.voices[0] : null, cond: sp.setting.cond || null, seed: null }); });
+    else specs.forEach(function (sp, j) {
+      var v = sp.meta && sp.meta.voices ? sp.meta.voices[0] : null, best = null;
+      for (var a = 0; a < 8 && gen && !sc.synth; a++) {
+        var tag = 'L' + sc.blocks.length + ':' + j + ':' + a, st = JSON.parse(JSON.stringify(sp.setting || {}));
+        st.learn = false; st.listen = true; st.seed = sc.seed + ':' + tag; st.warmup = false; st.anchor = false;
+        var ctx = { breadth: breadthFor(sc), headphones: sc.headphones, set: { __flow: true }, playerSeed: sc.playerSeed, learner: sc.lr, met: sc.met,
+          family: sp.meta ? sp.meta.family : undefined, voices: v ? [v] : undefined };
+        var it;
+        try { it = gen.make(sc.rng.fork(tag), st, ctx); } catch (e) { it = null; }
+        if (!it || !it.audio) continue;
+        var txt = String((it.meta && it.meta.text) || (it.feedback && it.feedback.text) || '').toLowerCase(), sameV = !v || (it.meta.voices && it.meta.voices[0] === v);
+        if (!best || (sameV && !seen[txt])) best = it;
+        if (sameV && !seen[txt]) break;
+      }
+      if (!best) return;
+      var t = String((best.meta && best.meta.text) || (best.feedback && best.feedback.text) || '');
+      seen[t.toLowerCase()] = 1;
+      items.push({ text: t.replace(/^[“"]|[”"]$/g, ''), audio: best.audio, voice: best.meta.voices ? best.meta.voices[0] : null, cond: sp.setting.cond || null, seed: best.seed || best.setting.seed });
+    });
+    var blk = { id: sc.seed + ':L' + sc.blocks.length, ex: sc.ex, items: items, n: items.length, label: 'Listen only', played: 0 };
+    sc.blocks.push({ id: blk.id, n: blk.n, played: 0 });
+    return blk;
+  }
+  /** Count the listen-only items the player heard (toward today's amount; only on days with scored practice). */
+  function heard(sc, blk, played) {
+    if (!sc || !sc.learn || !blk) return 0;
+    var n = Math.max(0, Math.min(blk.n || 0, played === undefined ? blk.n || 0 : played | 0));
+    var rec = (sc.blocks || []).filter(function (b) { return b.id === blk.id; })[0];
+    if (rec) { n = Math.max(0, n - rec.played); rec.played += n; }
+    if (n && E.dose) E.dose.note(sc.lr, sc.ex, 'h', n);
+    sc.heardN = (sc.heardN || 0) + n;
+    return n;
   }
   // Drop the pending trial unscored and let next() draw a NEW one at the same level (review M6/M7).
   // opts.reason: 'error' (render or decode failure: its clips are avoided for the rest of the set), 'void' (heard
@@ -198,13 +304,35 @@
     if (partial) { out.partial = true; out.planned = sc.n; out.why = sc.ended === 'replacements' ? 'replacements' : 'ended early'; }
     if (sc.replaced) out.replaced = sc.replaced;
     if (!sc.learn) out.learn = false;
+    end11(sc, out, R, idx, ck, partial);
     return out;
+  }
+  // 1.1 record fields (log v2): listen-only items heard, the main condition and stage, difficulty or variety, the
+  // day's amount after this set (B1: "today's amount reached"), the arm (B7). The day's level feeds B2's readiness.
+  function end11(sc, out, R, idx, ck, partial) {
+    out.heard = sc.heardN || 0;
+    if (sc.kind && sc.kind !== 'normal') out.kind = sc.kind;
+    var cc = {}, top = null;
+    R.forEach(function (r) { if (r.cond) { cc[r.cond] = (cc[r.cond] || 0) + 1; if (!top || cc[r.cond] > cc[top]) top = r.cond; } });
+    if (top) { out.cond = top; out.conds = Object.keys(cc).length; }
+    if (sc.set.sched) { out.stage = sc.set.sched.stage; out.push = sc.set.sched.push; if (sc.set.sched.rises.length) out.rises = sc.set.sched.rises.slice(); }
+    if (sc.assign) out.assign = { schedule: sc.assign.schedule, amount: sc.assign.amount };
+    if (!E.dose || E.SCHEDULE === '1.0' || !sc.learn) return;
+    var pl = sc.lr.state.plat[sc.ex];
+    if (sc.listenPlan && pl && pl.listenN > 0 && E.dose.kindOf(sc.ex) !== 'accent') pl.listenN--;   // the plateau lever's sets
+    var td = E.dose.today(sc.ex, { learner: sc.lr });
+    out.dose = { scored: td.scored, heard: td.heard, amount: td.amount, reached: td.reached };
+    if (!partial && R.length && E.stage) E.stage.noteLevel(sc.lr, ck, idx);
+    if (sc.set.talker) {
+      var tv = sc.lr.state.tvoice = sc.lr.state.tvoice || {};
+      Object.keys(sc.set.talker).forEach(function (k) { var key = sc.ex + '|' + k, a = tv[key] = (tv[key] || []).filter(function (v) { return v !== sc.set.talker[k]; }); a.push(sc.set.talker[k]); if (a.length > 3) a.shift(); });
+    }
   }
   // Plain JSON copy of a flow context for the stored session (M11); resume() rebuilds it. The pending trial is not
   // kept: after a reload a new trial is drawn at the same level, not charged against the replacement cap.
   var KEEP = ['ex', 'pin', 'focusDial', 'mode', 'seed', 'i', 'n', 'headphones', 'lab', 'overrides', 'playerSeed', 'met', 'avoidVoices', 'breadth', 'kind',
     'set', 'avgS', 'avgN', 'recentVoices', 'lastRoom', 'lastFocus', 'results', 'voices', 'startIdx', 'fresh', 'learn', 'k', 'replaced', 'bad', 'voided',
-    'dec', 'partial', 'ended'];
+    'dec', 'partial', 'ended', 'assign', 'listenPlan', 'blocks', 'heardN', 'check'];
   function snapshot(sc) {
     var o = { v: 1, pendingId: sc.pending ? sc.pending.id || null : null };
     KEEP.forEach(function (k) { if (sc[k] !== undefined) o[k] = sc[k]; });
@@ -221,6 +349,7 @@
     sc.set.__flow = true;
     if (o.pendingId) { sc.voided.push(o.pendingId); sc.k = (sc.k || 0) + 1; }
     sc.learn = o.learn !== false; sc.replaced = sc.replaced || 0; sc.i = sc.i || 0;
+    if (sc.listenPlan) { if (!Array.isArray(sc.blocks)) sc.blocks = []; sc.heardN = sc.heardN || 0; }
     return sc;
   }
   // Listen-only exposure examples of a condition just trained (between sets; never a repeat-aloud step).
@@ -235,5 +364,6 @@
     return gen.exposure(rng, { dials: dials, focus: act[0] && act[0].id }, { learner: lr, headphones: !!opts.headphones, breadth: 0.5, family: family, playerSeed: opts.playerSeed });
   }
 
-  E.flow = { start: start, next: next, answer: answer, skip: skip, end: end, snapshot: snapshot, resume: resume, exposure: exposure, index: index, clipsOf: clipsOf };
+  E.flow = { start: start, next: next, answer: answer, skip: skip, end: end, snapshot: snapshot, resume: resume, exposure: exposure, index: index, clipsOf: clipsOf,
+    listen: listen, heard: heard, listenDue: listenDue, liveOf: liveOf, supports: { listen: true, cond: true } };
 })(typeof window !== 'undefined' ? window : globalThis);

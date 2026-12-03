@@ -58,7 +58,8 @@
     if (now - prev[prev.length - 1].start > 2 * DAY) return null;
     var sets = [];
     prev.filter(function (s) { return dayKey(s.start) === lastDay; }).forEach(function (s) { (s.sets || []).forEach(function (t) { sets.push(t); }); });
-    sets = sets.filter(function (t) { return t.focus && !t.partial && t.learn !== false && t.end && t.end[t.focus] !== undefined && (opts.available || E.exercises).indexOf(t.ex) >= 0; });
+    // an overnight check is not itself a candidate (else one exercise would be re-checked day after day)
+    sets = sets.filter(function (t) { return t.focus && !t.partial && t.learn !== false && t.kind !== 'overnight' && t.end && t.end[t.focus] !== undefined && (opts.available || E.exercises).indexOf(t.ex) >= 0; });
     if (!sets.length) return null;
     // hardest condition = the focus dial that ended furthest above its prior (in its own SDs)
     var best = null, bz = -Infinity;
@@ -107,6 +108,10 @@
       for (var f = 0; f < nSets; f++) sets.push({ exId: opts.exId, trials: E.dialMeta[opts.exId].setTrials, kind: 'normal', interlude: null });
       return { sets: sets, minutes: minutes, notes: notes };
     }
+    if (E.SCHEDULE !== '1.0' && E.dose && E.stage) {
+      sets = session11(opts, { lr: lr, mode: mode, now: now, rng: rng, avail: avail, notes: notes, minutes: minutes, fresh: fresh, night: night });
+      return { sets: sets, minutes: minutes, notes: notes, mode: chosen, effective: mode };
+    }
     if (fresh) sets.push({ exId: fresh.exId, trials: E.dialMeta[fresh.exId].setTrials, kind: 'fresh', daysAway: fresh.daysAway, text: fresh.text, interlude: null });
     else if (night && mode !== 'path') sets.push({ exId: night.exId, trials: E.dialMeta[night.exId].setTrials, kind: 'overnight', hint: night.hint, avoidVoices: night.avoidVoices, text: night.text, interlude: null });
     var used = {};
@@ -144,5 +149,118 @@
     return { sets: sets, minutes: minutes, notes: notes, mode: chosen, effective: mode };
   }
 
-  E.planner = { session: session, overnight: overnight, freshEars: freshEars, weights: weights, WEIGHTS: W, answered: answered, played: played };
+  /* 1.1 sitting (plan B1): at most three exercises, each given today's amount where the sitting's time allows (the
+     one at its edge ≥ 60 scored items, the others ≥ 40; accent work 80 items with ≥ 40 scored, its listen-only items
+     inside its sets), the rest on other days. Exercises already started today and not yet at their amount come
+     first (the day's amount may span two sittings); then the day's opening set (fresh ears or the overnight check),
+     a new player's first exercises (FRESH-B C1), then a weighted draw that favours exercises not trained lately.
+     Sets of one exercise alternate with another's where possible (A B A B). Time per set: trials × seconds per trial
+     plus about 4.5 s per listen-only item. No exposure interludes: the 1.0 interludes (25 s) were far below any tested
+     dose (R12) and listen-only blocks replace them. */
+  var LISTEN_SEC = 4.5;
+  function setSec(ex, trials, listen) { var m = E.dialMeta[ex] || {}; return trials * (m.secPerTrial || 9) + (listen ? trials * LISTEN_SEC : 0); }
+  function daysSince(lr, ex, now) {
+    var a = (lr.state.days || {})[ex] || [], last = a.length ? a[a.length - 1][0] : null;
+    if (!last) return 7;
+    return Math.max(0, Math.min(14, Math.round((new Date(E.dose.dayKey(now)).getTime() - new Date(last).getTime()) / DAY)));
+  }
+  function session11(opts, ctx) {
+    var lr = ctx.lr, mode = ctx.mode, now = ctx.now, rng = ctx.rng, avail = ctx.avail, notes = ctx.notes, D = E.dose, maxEx = D.DOSE.maxEx;
+    var budget = ctx.minutes * 60, w = weights(mode, { available: avail, learner: lr, lab: opts.lab }), order = [], role = {};
+    var startedToday = D.trainedToday(lr, now).filter(function (ex) { return avail.indexOf(ex) >= 0; }), edgeToday = null;
+    startedToday.forEach(function (ex) { if (D.today(ex, { learner: lr, now: now }).role === 'edge') edgeToday = ex; });
+    function add(ex, r) { if (order.indexOf(ex) >= 0 || order.length >= maxEx) return false; order.push(ex); role[ex] = r || role[ex] || 'other'; return true; }
+    // 1. the day's unfinished exercises (after a new player's first exercises, which come first: FRESH-B C1)
+    var pl = played(opts.log, lr), introPhase = (mode === 'edge' || mode === 'path' || mode === 'variety') && avail.some(function (ex) { return !pl[ex]; });
+    if (!introPhase) startedToday.forEach(function (ex) { if (!D.today(ex, { learner: lr, now: now }).reached) add(ex, ex === edgeToday ? 'edge' : 'other'); });
+    // 2. the opening set: after days away, a gentle start on the exercise trained most lately (it is trained today);
+    // the overnight check of yesterday's hardest condition opens the day as a full set when its exercise is trained
+    // today anyway, else as a short check of 6 trials that is measurement, not a training block (not one of the three)
+    var lead = ctx.fresh ? { exId: ctx.fresh.exId, kind: 'fresh' } : ctx.night && mode !== 'path' ? { exId: ctx.night.exId, kind: 'overnight' } : null;
+    if (lead && lead.kind === 'fresh' && order.length < maxEx) add(lead.exId);
+    // 3. Focus mode: the exercise behind the weakest probe is the day's edge exercise
+    var fex = mode === 'focus' && opts.lab && opts.lab.weakest && E.controller.PROBE_MAP[opts.lab.weakest] ? E.controller.PROBE_MAP[opts.lab.weakest].ex : null;
+    if (fex && avail.indexOf(fex) < 0) fex = null;
+    if (fex) { add(fex, 'edge'); role[fex] = 'edge'; }
+    // 4. a new player's first exercises (up to three not yet played, the owner's priorities first)
+    var intro = [];
+    if (introPhase) {
+      intro = avail.filter(function (ex) { return !pl[ex]; }).sort(function (a, b) { return (W[b] || 0) - (W[a] || 0) || avail.indexOf(a) - avail.indexOf(b); }).slice(0, maxEx);
+      intro.forEach(function (ex) { add(ex); });
+    }
+    // 5. a weighted draw among the rest (exercises not trained lately weigh more; a dose lever doubles; rests cut);
+    // while a new player still meets exercises, no other new one joins (FRESH-B C1)
+    var guard = 0;
+    while (order.length < maxEx && guard++ < 20 && !(order.length >= 2 && planSec(order) >= budget)) {
+      var cand = avail.filter(function (ex) { return order.indexOf(ex) < 0 && (!intro.length || pl[ex]) && !(startedToday.indexOf(ex) >= 0 && D.today(ex, { learner: lr, now: now }).reached); });
+      if (!cand.length) break;
+      var ww = cand.map(function (ex) { var p = lr.state.plat[ex] || {}; return w[ex] * (1 + 0.25 * daysSince(lr, ex, now)) * (p.doseN > 0 ? 2 : 1); });
+      var pick = C().weighted(rng, cand, ww);
+      // another exercise joins only when the sitting can still give each its amount (B1: the rest on other days)
+      if (order.length && planSec(order.concat([pick])) > budget * 1.1) break;
+      add(pick);
+    }
+    // the day's edge exercise: Focus's, else the one already chosen today, else the first new one of the day
+    if (!edgeToday && !fex) { var e0 = order.filter(function (ex) { return startedToday.indexOf(ex) < 0; })[0] || order[0]; if (e0) role[e0] = 'edge'; }
+    order.forEach(function (ex) { var p = lr.state.plat[ex] || {}; if (p.doseN > 0) role[ex] = 'edge'; if (role[ex] === 'edge') D.role(lr, ex, 'edge', now); });
+    // sets per exercise: what is left of today's amount, as long as the sitting's time allows
+    function need(ex) {
+      var td = D.today(ex, { learner: lr, now: now, role: role[ex] }), unit = D.UNIT[ex] || 1, st = E.dialMeta[ex].setTrials || 20;
+      return Math.max(1, Math.ceil(Math.max(td.left.scored, td.reached ? 0 : 1) / unit / st));
+    }
+    function planSec(exs) { return exs.reduce(function (a, ex) { if (!role[ex]) role[ex] = 'other'; return a + need(ex) * setSec(ex, E.dialMeta[ex].setTrials, !!D.listenPlan(ex, lr)); }, 0); }
+    var queue = {}, sets = [], used = 0;
+    order.forEach(function (ex) { queue[ex] = need(ex); });
+    if (lead) {
+      var ls = mkSet(lead.exId, lead.kind), inDay = order.indexOf(lead.exId) >= 0;
+      if (lead.kind === 'fresh') { ls.daysAway = ctx.fresh.daysAway; ls.text = ctx.fresh.text; } else { ls.hint = ctx.night.hint; ls.avoidVoices = ctx.night.avoidVoices; ls.text = ctx.night.text; }
+      if (!inDay) { ls.trials = 6; ls.check = true; ls.role = 'check'; delete ls.listen; }
+      sets.push(ls); used += setSec(lead.exId, ls.trials, !!ls.listen);
+      if (inDay) queue[lead.exId] = Math.max(0, queue[lead.exId] - 1);
+    }
+    // interleave: A B A B …, edge exercise first; stop when the time is used (always at least one set per exercise
+    // planned for the sitting when the time allows it)
+    var turn = order.slice().sort(function (a, b) { return (role[b] === 'edge') - (role[a] === 'edge'); }), last = sets.length ? sets[sets.length - 1].exId : null;
+    while (true) {
+      var open = turn.filter(function (ex) { return queue[ex] > 0; });
+      if (!open.length) break;
+      // the exercise with the most sets still to go (never the same twice in a row when another is open)
+      var alt = open.filter(function (ex) { return ex !== last; }), pool = alt.length ? alt : open;
+      var has = function (ex) { return sets.some(function (x) { return x.exId === ex && !x.check; }) ? 1 : 0; };
+      var nx = pool.slice().sort(function (a, b) { return has(a) - has(b) || queue[b] - queue[a] || turn.indexOf(a) - turn.indexOf(b); })[0], sec = setSec(nx, E.dialMeta[nx].setTrials, !!D.listenPlan(nx, lr));
+      if (sets.length && used + sec > budget * 1.1) break;
+      var s = mkSet(nx, 'normal');
+      if (intro.indexOf(nx) >= 0 && !sets.some(function (x) { return x.exId === nx; })) s.newEx = true;
+      if (fex && nx === fex) s.focusEx = true;
+      sets.push(s); used += sec; queue[nx]--; last = nx;
+    }
+    // time left over: more sets of the sitting's exercises (never a fourth exercise)
+    var k = 0;
+    while (order.length && used + 120 < budget && k++ < 12) {
+      var nx2 = turn.filter(function (ex) { return ex !== last; })[0] || turn[0], sec2 = setSec(nx2, E.dialMeta[nx2].setTrials, !!D.listenPlan(nx2, lr));
+      if (used + sec2 > budget * 1.1) break;
+      var s2 = mkSet(nx2, 'normal'); if (fex && nx2 === fex) s2.focusEx = true;
+      sets.push(s2); used += sec2; last = nx2;
+    }
+    function mkSet(ex, kind) {
+      var s = { exId: ex, trials: E.dialMeta[ex].setTrials, kind: kind, interlude: null, role: role[ex] || 'other' };
+      var lp = D.listenPlan(ex, lr); if (lp) s.listen = lp;
+      return s;
+    }
+    var amounts = order.map(function (ex) { var a = D.amountOf(ex, role[ex], lr); return { ex: ex, role: role[ex], scored: a.scored, total: a.total }; });
+    notes.push({ kind: 'plan', exercises: amounts, text: planText(amounts) });
+    Object.keys(lr.state.plat).forEach(function (ex) { var p = lr.state.plat[ex]; if (p.rest > 0) p.rest--; if (order.indexOf(ex) >= 0 && p.doseN > 0) p.doseN--; });
+    return sets;
+  }
+  var NAMES = { crowd: 'Crowd', far: 'Far', strange: 'Strange voices', repair: 'Repair', echo: 'Echo', seek: 'Seek', voices: 'Voices' };
+  function planText(a) {
+    var parts = a.map(function (x) { return NAMES[x.ex] + ' (' + (x.total > x.scored ? x.scored + ' answered and ' + (x.total - x.scored) + ' heard' : x.scored + ' trials') + ')'; });
+    return 'Today: ' + (parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1]) +
+      '. A full block of a few exercises a day, the others on other days.';
+  }
+  function C() { return E.items.common; }
+  /** Today's amount for an exercise (plan B1): {ex, scored, heard, amount:{scored,total}, reached, left, role}. */
+  function today(exId, opts) { return E.dose ? E.dose.today(exId, opts || {}) : null; }
+
+  E.planner = { session: session, overnight: overnight, freshEars: freshEars, weights: weights, WEIGHTS: W, answered: answered, played: played, today: today };
 })(typeof window !== 'undefined' ? window : globalThis);

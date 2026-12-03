@@ -144,7 +144,10 @@ export const tests = [
   } },
   { name: 'M0.3 variety breaker: never at the widest variety, in Variety or Path mode, or where the rise adds nothing; text and apply() agree', fn(ES0, assert) {
     for (const ES of both(ES0)) {
-      const E = ES.engine, P = E.plateau, need = P.DEFAULTS.window + P.DEFAULTS.persist - 1;
+      // the variety breaker belongs to the 1.0 schedule; 1.1 widens variety by readiness (B2) and diagnoses stalls (B4)
+      const E = ES.engine, P = E.plateau, need = P.DEFAULTS.window + P.DEFAULTS.persist - 1, sched = E.SCHEDULE;
+      E.SCHEDULE = '1.0';
+      try {
       const mk = (b) => { const lr = E.learner.create(null, () => T0); if (b !== undefined) lr.state.breadth.crowd = b; return lr; };
       const lr = mk(0.2), r = P.check('crowd', { learner: lr, log: flatLog('crowd', need, 'tmr'), mode: 'edge' });
       assert.equal(r.breaker.kind, 'variety');
@@ -163,6 +166,7 @@ export const tests = [
       assert.ok(E.items.far.variety(0.2, 0.5).includes('rooms of other sizes'));
       assert.deepEqual(E.items.voices.variety(0.5, 0.8), []);
       for (const ex of E.exercises) assert.equal(typeof E.items[ex].variety, 'function', ex + ' describes its variety');
+      } finally { E.SCHEDULE = sched; }
     }
   } },
   { name: 'M0.3 claims follow the build: cast size, clip length, Repair’s last-word gaps, the Voices bet', fn(ES0, assert) {

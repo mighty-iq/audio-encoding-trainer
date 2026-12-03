@@ -32,16 +32,20 @@
   function isHp(ck) { return ck.indexOf('@hp') > 0; }
   function baseEx(ck) { return ck.split('@')[0]; }
   // Dials active in a context; for family exercises, only the named family (plus shared non-family dials).
+  // Live-voice dials (D9: `d.live`) are active only for kinds listed in opts.live (the kinds that have entered the
+  // context, stage.js); a learner instance passes its own (handshake with dials.js installLive, requests 15:36).
   var ACT = {};
+  function liveKey(opts) { return Array.isArray(opts.live) ? opts.live.slice().sort().join(',') : ''; }
   function active(ex, opts) {
     opts = opts || {};
-    var ak = ex + '|' + (opts.ctxKey || '') + '|' + (opts.headphones ? 1 : 0) + '|' + opts.family + '|' + (opts.allFamilies ? 1 : 0);
+    var ak = ex + '|' + (opts.ctxKey || '') + '|' + (opts.headphones ? 1 : 0) + '|' + opts.family + '|' + (opts.allFamilies ? 1 : 0) + '|' + liveKey(opts);
     if (ACT[ak]) return ACT[ak];
     return (ACT[ak] = activeRaw(ex, opts));
   }
   function activeRaw(ex, opts) {
-    var hp = opts.ctxKey ? isHp(opts.ctxKey) : !!opts.headphones;
+    var hp = opts.ctxKey ? isHp(opts.ctxKey) : !!opts.headphones, lv = Array.isArray(opts.live) ? opts.live : [];
     return dialsOf(ex).filter(function (d) {
+      if (d.live) return lv.indexOf(typeof d.live === 'string' ? d.live : d.id) >= 0 && !(d.family && opts.family !== d.family && !opts.allFamilies);
       if (d.requires === 'headphones' && !(hp && meta(ex).hpContext)) return false;
       if (d.family && opts.family !== undefined && opts.family !== null && d.family !== opts.family) return false;
       if (d.family && (opts.family === undefined || opts.family === null)) return !!opts.allFamilies;
@@ -50,7 +54,7 @@
   }
   function nTyp(ex, ck) {
     if (meta(ex).families) return 1;
-    return Math.max(1, active(ex, { ctxKey: ck }).length);
+    return Math.max(1, active(ex, { ctxKey: ck }).length);   // never live dials: z* (the threshold's meaning) stays 1.0's
   }
   var ZS = {};
   function zStar(ex, ck) {
@@ -74,40 +78,94 @@
     recent: function (a) { return Array.isArray(a) ? a.filter(num).map(function (x) { return Math.max(0, Math.min(1, x)); }).slice(-30) : null; },
     edge: function (a) { return Array.isArray(a) ? a.filter(num).map(function (x) { return Math.max(0, Math.min(1, x)); }).slice(-20) : null; },
     cond: function (c) { return c && typeof c === 'object' && num(c.n) && c.n >= 0 ? { n: Math.floor(c.n), acc: num(c.acc) ? Math.max(0, Math.min(1, c.acc)) : 0.7, at: num(c.at) ? c.at : 0 } : null; },
-    path: function (p) { return p && typeof p === 'object' && num(p.i) && p.i >= 0 ? { i: Math.floor(p.i), hist: Array.isArray(p.hist) ? p.hist.filter(num).slice(-15) : [],
-      run: num(p.run) ? p.run : 0, n: num(p.n) ? p.n : 0, best: num(p.best) ? p.best : 0 } : null; },
+    path: function (p) {
+      if (!(p && typeof p === 'object' && num(p.i) && p.i >= 0)) return null;
+      var o = { i: Math.floor(p.i), hist: Array.isArray(p.hist) ? p.hist.filter(num).slice(-15) : [], run: num(p.run) ? p.run : 0, n: num(p.n) ? p.n : 0, best: num(p.best) ? p.best : 0 };
+      // B3 (v2): days the stage's last step was passed, and a mastered stage under review
+      if (Array.isArray(p.pass)) o.pass = p.pass.filter(function (d) { return typeof d === 'string'; }).slice(-4);
+      if (p.rv && typeof p.rv === 'object' && num(p.rv.step) && num(p.rv.left)) o.rv = { step: Math.floor(p.rv.step), left: p.rv.left, ld: str(p.rv.ld) };
+      return o;
+    },
     best: function (b) { return num(b) ? b : null; },
     plat: function (p) {
       if (!p || typeof p !== 'object') return null;
       var o = {};
-      ['k', 'at', 'n', 'forceN', 'anchorBoost', 'rest'].forEach(function (k) { if (num(p[k])) o[k] = p[k]; });
-      ['last', 'forceFocus'].forEach(function (k) { if (typeof p[k] === 'string') o[k] = p[k]; });
+      ['k', 'at', 'n', 'forceN', 'anchorBoost', 'rest', 'listenN', 'doseN'].forEach(function (k) { if (num(p[k])) o[k] = p[k]; });
+      ['last', 'forceFocus', 'sid'].forEach(function (k) { if (typeof p[k] === 'string') o[k] = p[k]; });
+      if (Array.isArray(p.hist)) o.hist = p.hist.filter(function (k) { return typeof k === 'string'; }).slice(-6);
+      if (Array.isArray(p.tried)) o.tried = p.tried.filter(function (k) { return typeof k === 'string'; }).slice(-8);
       return o;
     },
-    cast: function (c) { return num(c) && c >= 0 ? c : null; }
+    cast: function (c) { return num(c) && c >= 0 ? c : null; },
+    // v2 (1.1): day tallies (B1), stage records and per-set pushes (B2), levels per day, live kinds (D9), mastered
+    // levels (B3), conditions seen, talker-block voices, breadth days, unlocks, 1.0 training days (migration)
+    days: function (a) { return Array.isArray(a) ? a.filter(function (r) { return Array.isArray(r) && typeof r[0] === 'string' && num(r[1]) && num(r[2]); })
+      .map(function (r) { return [r[0], Math.max(0, r[1]), Math.max(0, r[2]), r[3] === 'edge' ? 'edge' : 'other']; }).slice(-40) : null; },
+    stage: function (r) {
+      if (!r || typeof r !== 'object' || ['blocked', 'runs', 'random'].indexOf(r.s) < 0) return null;
+      var w = r.sw && typeof r.sw === 'object' ? r.sw : {};
+      return { s: r.s, since: str(r.since), d: str(r.d), dn: nn(r.dn), days: nn(r.days), n: nn(r.n), back: nn(r.back), at: nn(r.at),
+        sw: { sn: nn(w.sn), ss: num(w.ss) ? w.ss : 0, rn: nn(w.rn), rs: num(w.rs) ? w.rs : 0 } };
+    },
+    sched: function (r) { return r && typeof r === 'object' ? { push: r.push === 'variety' ? 'variety' : 'difficulty', d: str(r.d), at: nn(r.at) } : null; },
+    lvl: function (a) { return Array.isArray(a) ? a.filter(function (r) { return Array.isArray(r) && typeof r[0] === 'string' && num(r[1]); }).slice(-12) : null; },
+    live: function (o) { if (!o || typeof o !== 'object') return null; var x = {}; Object.keys(o).forEach(function (k) { if (typeof o[k] === 'string') x[k] = o[k]; }); return x; },
+    mast: function (r) { return r && typeof r === 'object' && Array.isArray(r.days) ? { days: r.days.filter(function (d) { return typeof d === 'string'; }).slice(-4),
+      done: str(r.done), left: nn(r.left), ld: str(r.ld) } : null; },
+    cseen: function (c) { return num(c) && c >= 0 ? c : null; },
+    tvoice: function (a) { return Array.isArray(a) ? a.filter(function (v) { return typeof v === 'string'; }).slice(-3) : null; },
+    bday: function (d) { return typeof d === 'string' ? d : null; },
+    unlock: function (d) { return typeof d === 'string' ? d : null; },
+    v1days: function (n) { return num(n) && n >= 0 ? n : null; }
   };
+  function str(x) { return typeof x === 'string' ? x : ''; }
+  function nn(x) { return num(x) && x >= 0 ? x : 0; }
+  var VERSION = 2;
   function create(initial, clock) {
     var self = {};
     self.clock = clock || function () { return Date.now(); };
     self.state = fresh();
     if (initial) load(initial);
 
-    function fresh() { return { v: 1, n: 0, dials: {}, breadth: {}, recent: {}, edge: {}, cond: {}, path: {}, best: {}, plat: {}, cast: {} }; }
+    function fresh() { return { v: VERSION, n: 0, dials: {}, breadth: {}, recent: {}, edge: {}, cond: {}, path: {}, best: {}, plat: {}, cast: {},
+      days: {}, stage: {}, sched: {}, lvl: {}, live: {}, mast: {}, cseen: {}, tvoice: {}, bday: {}, unlock: {}, v1days: {} }; }
+    // A 1.0 (v1) record loads without loss: every v1 field is kept as it was, v2 maps start empty (the store's
+    // migration, E.migrate.learner, adds the 1.0 training days from the log); fields a v2 record carries are kept.
     function load(obj) {
       var s = fresh();
-      if (obj && typeof obj === 'object' && (obj.v === 1 || obj.v === undefined)) {
+      // a 1.0 record: add what the 1.0 log tells about past training days (migrate.js), never dropping a field
+      if (obj && typeof obj === 'object' && !(num(obj.v) && obj.v >= VERSION) && E.migrate) {
+        var lg = null;
+        try { lg = ES.core && ES.core.store && ES.core.store.peek ? ES.core.store.peek('log') : null; } catch (e) { lg = null; }
+        obj = E.migrate.learner(obj, lg);
+      }
+      if (obj && typeof obj === 'object' && (obj.v === undefined || (num(obj.v) && obj.v <= VERSION))) {
         Object.keys(CLEAN).forEach(function (k) {
           var src = props(obj[k]);
           Object.keys(src).forEach(function (id) { var v = CLEAN[k](src[id]); if (v !== null && v !== undefined) s[k][id] = v; });
         });
         s.n = num(obj.n) && obj.n >= 0 ? Math.floor(obj.n) : 0;
         if (typeof obj.seed === 'string') s.seed = obj.seed;
+        if (num(obj.first) && obj.first > 0) s.first = obj.first;
+        if (obj.taught && typeof obj.taught.d === 'string' && typeof obj.taught.ex === 'string') s.taught = { d: obj.taught.d, ex: obj.taught.ex };
+        var a = obj.assign;
+        if (a && ['blocked-first', 'serial-first'].indexOf(a.schedule) >= 0 && (a.amount === 40 || a.amount === 80)) s.assign = { schedule: a.schedule, amount: a.amount, at: nn(a.at) };
       }
       self.state = s;
       self._bound = true; // an explicit load wins over the lazy read from the store
       return self;
     }
     function key(ck, id) { return ck + '.' + id; }
+    // The live kinds that have entered this context (stage.js writes state.live[ck] = {kind: day entered}).
+    function withLive(ex, opts) {
+      opts = opts || {};
+      if (opts.live !== undefined) return opts;
+      var ck = opts.ctxKey || ctxKey(ex, opts.headphones), on = (self.state.live || {})[ck];
+      if (!on || !Object.keys(on).length) return opts;
+      var o = {}; Object.keys(opts).forEach(function (k) { o[k] = opts[k]; });
+      o.live = Object.keys(on);
+      return o;
+    }
 
     // Posterior with day-drift applied lazily (not stored until the next update).
     function post(ex, d, ck) {
@@ -154,7 +212,12 @@
       var z = (zs === undefined ? zStar(ex, ck) : zs) - (offsetLogit || 0);
       return p.m + d.dir * (z - k * logit(need)) / b;
     }
-    function gammaOf(ex, dials) { var m = meta(ex); return m.gammaOf ? m.gammaOf(dials || {}) : m.gamma; }
+    function gammaOf(ex, dials) {
+      var m = meta(ex);
+      if (m.gammaOf) return m.gammaOf(dials || {});
+      var b9 = E.B9 !== false && FLOOR[ex] ? FLOOR[ex](dials || {}) : null;
+      return b9 !== null ? b9 : m.gamma;
+    }
     // Item difficulty: on the exercise's primary dB dial when active, else a logit shift on the focus component.
     function offsetFor(ex, d, dials, offsetDb, focus) {
       if (!offsetDb) return 0;
@@ -168,11 +231,38 @@
       if (d.kind === 'ord') return clamp(x, d.min, d.max);
       return clamp(Math.round(x / d.step) * d.step, d.min, d.max);
     }
-    // p (mean per-slot accuracy) for a dial setting; missing active dials are taken at comfort.
+    // Trial features (CONTRACTS-v1.1 §6): {offsetDb (item difficulty), levelRank, tmrDb, offsets (dB per scored
+    // word, from the render report), sw (planned switch cost, accuracy units)} → {db: shift on the primary dial, sw}.
+    function featDb(ex, dials, f) {
+      if (!f) return 0;
+      var db = f.offsetDb || 0;
+      // Crowd with level roving (A1): a target that is not the loudest voice. With one other voice, a quieter target
+      // scored about as at 0 dB whatever the difference (Brungart 2001, R10 §1), so the dial's |ΔL| counts as 0 dB;
+      // with more voices the delivered ratio to the loudest other voice counts when the generator reports it.
+      if (ex === 'crowd' && f.levelRank > 1 && dials && typeof dials.tmr === 'number') {
+        var k = Math.round(dials.talkers || 0);
+        if (k === 0) db += -Math.max(0, dials.tmr);
+        else if (typeof f.tmrDb === 'number') db += f.tmrDb - dials.tmr;
+      }
+      if (Array.isArray(f.offsets) && f.offsets.length) db += f.offsets.reduce(function (a, x) { return a + (num(x) ? x : 0); }, 0) / f.offsets.length;
+      return db;
+    }
+    function featuresOf(trial) {
+      var m = (trial && trial.meta) || {}, f = { offsetDb: m.offsetDb || 0 };
+      if (num(m.levelRank)) f.levelRank = m.levelRank;
+      if (num(m.tmrDb)) f.tmrDb = m.tmrDb;
+      if (Array.isArray(m.offsets)) f.offsets = m.offsets.filter(num);
+      if (m.decision && num(m.decision.sw)) f.sw = m.decision.sw;
+      return f;
+    }
+    // p (mean per-slot accuracy) for a dial setting; missing active dials are taken at comfort. The third argument
+    // is a number (an item's dB offset, 1.0) or the trial's features (1.1).
     function predict(ex, dials, offsetDb, opts) {
       opts = opts || {};
+      var feat = offsetDb && typeof offsetDb === 'object' ? offsetDb : null;
+      if (feat) offsetDb = featDb(ex, dials, feat);
       var ck = opts.ctxKey || ctxKey(ex, opts.headphones), zs = zStar(ex, ck), md = M();
-      var act = active(ex, { ctxKey: ck, family: opts.family !== undefined ? opts.family : familyOf(ex, dials) });
+      var act = active(ex, withLive(ex, { ctxKey: ck, family: opts.family !== undefined ? opts.family : familyOf(ex, dials), live: opts.live }));
       var focus = opts.focus || (act[0] && act[0].id), F = 1;
       // the model at the setting given; callers pass delivered settings (delivery limits, dials.js): the controller's
       // plans, flow's p for what a generator delivered (spec.setting.dials) and the game's venue earshots
@@ -181,7 +271,8 @@
         F *= compE(ex, d, x, ck, zs, offsetFor(ex, d, dials, offsetDb, focus));
       }
       var g = opts.gamma !== undefined ? opts.gamma : gammaOf(ex, dials);
-      return g + (1 - g - md.lapse) * F;
+      var p = g + (1 - g - md.lapse) * F;
+      return feat && feat.sw ? Math.max(g, p - feat.sw) : p;
     }
     function familyOf(ex, dials) {
       if (!meta(ex).families || !dials) return undefined;
@@ -190,6 +281,14 @@
       return undefined;
     }
 
+    // B9: a slot whose options hold k other voices' words has a floor of 1/(1 + k) — in Crowd nearly every error is
+    // another voice's word (Brungart 2001; Darwin 2003: R10 §1–2) — else 1/options (or the slot's own gamma).
+    function slotFloor(sl) {
+      if (sl.gamma !== undefined) return sl.gamma;
+      var n = Math.max(1, (sl.options || []).length), k = 0;
+      if (E.B9 !== false && sl.foils) Object.keys(sl.foils).forEach(function (f) { if (sl.foils[f] === 'masker') k++; });
+      return k > 0 ? 1 / (1 + Math.min(k, n - 1)) : 1 / n;
+    }
     // ---- update ----
     function gridUpdate(d, pr, loglik, w) {
       var span = Math.max(4.5 * pr.s, 2 / d.slope), lo = pr.m - span, hi = pr.m + span;
@@ -230,8 +329,8 @@
       var ck = (trial.meta && trial.meta.ctxKey) || ctxKey(ex, false);
       var prop = result && typeof result.prop === 'number' ? result.prop : 0;
       var slots = (trial.question && trial.question.slots) || [];
-      var k = Math.max(1, slots.length), g = 0;
-      slots.forEach(function (sl) { g += sl.gamma !== undefined ? sl.gamma : 1 / Math.max(1, (sl.options || []).length); });
+      var k = Math.max(1, slots.length), g = 0, gs = slots.map(slotFloor);
+      gs.forEach(function (x) { g += x; });
       g = slots.length ? g / slots.length : gammaOf(ex, set.dials);
       st.n++;
       var rec = st.recent[ex] = st.recent[ex] || [];
@@ -245,7 +344,8 @@
         var er = st.edge[ex] = st.edge[ex] || [];
         er.push(Math.round(prop * 100) / 100);
         if (er.length > 20) er.splice(0, er.length - 20);
-        breadthRule(ex);
+        // 1.1 widens variety by readiness at set starts (stage.js, plan B2); the 1.0 rule ran per trial
+        if (E.SCHEDULE === '1.0' || !E.stage) breadthRule(ex);
       }
       if (ex === 'voices' && trial.meta && trial.meta.voices && trial.meta.voices[0]) {
         var cv = trial.meta.voices[0]; st.cast[cv] = (st.cast[cv] || 0) + 1;
@@ -253,11 +353,14 @@
       var out = { updated: [], warmup: !!set.warmup || newCond };
       if (set.warmup || set.noUpdate || newCond || set.tutorial) return out;
       var dials = set.dials || {}, fam = familyOf(ex, dials);
-      var act = active(ex, { ctxKey: ck, family: fam }).filter(function (d) { return dials[d.id] !== undefined && dials[d.id] !== null; });
+      var act = active(ex, withLive(ex, { ctxKey: ck, family: fam })).filter(function (d) { return dials[d.id] !== undefined && dials[d.id] !== null; });
       if (!act.length) return out;
-      var zs = zStar(ex, ck), offDb = (trial.meta && trial.meta.offsetDb) || 0;
+      var zs = zStar(ex, ck), feat = featuresOf(trial), offDb = featDb(ex, dials, { offsetDb: feat.offsetDb, levelRank: feat.levelRank, tmrDb: feat.tmrDb });
       var posts = act.map(function (d) { return post(ex, d, ck); });
       var comps = act.map(function (d, i) { return compP(d, dials[d.id], posts[i], zs, offsetFor(ex, d, dials, offDb, set.focus)); });
+      // per-slot offsets (the render report's local level of each scored word, A1/D9) and outcomes, when known
+      var rs = result && Array.isArray(result.slots) && result.slots.length === slots.length ? result.slots : null;
+      var wo = feat.offsets && feat.offsets.length === slots.length ? feat.offsets : null, sw = feat.sw || 0;
       // Only the focus dial learns from a trial: its threshold is defined with the others at comfort, and dials held
       // at one level carry no information that could separate their thresholds from the focus dial's (updating them
       // too lets confounded posteriors wander off). Every dial is the focus often enough (bandit + staleness).
@@ -272,9 +375,18 @@
         var dr = d.drift * (M().driftScale || 1);
         pr = { m: pr.m, s: Math.sqrt(pr.s * pr.s + dr * dr), n: pr.n };
         var x = dials[d.id], off = offsetFor(ex, d, dials, offDb, set.focus);
-        var nu = gridUpdate(d, pr, function (th) {
+        var nu = gridUpdate(d, pr, rs && (wo || gs.some(function (v) { return Math.abs(v - g) > 1e-9; })) ? function (th) {
+          // B9 floors and word offsets per slot: the slots' log-likelihoods, discounted for correlation as below
+          var ll = 0;
+          for (var si = 0; si < rs.length; si++) {
+            var o2 = wo ? offsetFor(ex, d, dials, offDb + wo[si], set.focus) : off, F2 = L(zs - d.slope * d.dir * (x - th) - o2) * others;
+            var p2 = Math.min(1 - 1e-6, Math.max(gs[si] + 1e-6, gs[si] + (1 - gs[si] - md.lapse) * F2 - sw));
+            ll += rs[si].correct ? Math.log(p2) : Math.log(1 - p2);
+          }
+          return keff / rs.length * ll;
+        } : function (th) {
           var F = L(zs - d.slope * d.dir * (x - th) - off) * others;
-          var p = g + (1 - g - md.lapse) * F;
+          var p = Math.min(1 - 1e-6, Math.max(g + 1e-6, g + (1 - g - md.lapse) * F - sw));
           return keff * (prop * Math.log(p) + (1 - prop) * Math.log(1 - p));
         }, w);
         var pad = d.kind === 'ord' ? 4 : 12, sMin = 0.25 / d.slope;
@@ -313,7 +425,7 @@
       opts = opts || {};
       sync();
       var ck = opts.ctxKey || ctxKey(ex, opts.headphones);
-      var list = active(ex, { ctxKey: ck, allFamilies: true }).map(function (d) {
+      var list = active(ex, withLive(ex, { ctxKey: ck, allFamilies: true })).map(function (d) {
         var p = post(ex, d, ck), reach = p.m > d.max ? (d.dir > 0 ? 'beyond' : 'floor') : p.m < d.min ? (d.dir > 0 ? 'floor' : 'beyond') : 'in';
         var lvl = d.kind === 'ord' ? clamp(Math.round(p.m), d.min, d.max) : null;
         return { id: d.id, label: d.label, unit: d.unit, kind: d.kind, family: d.family || null, m: p.m, s: p.s, n: p.n,
@@ -337,7 +449,7 @@
     self.save = save;
     self.reset = function () { self.state = fresh(); return self; };
     self.ctxKey = ctxKey;
-    self.active = active;
+    self.active = function (ex, opts) { return active(ex, withLive(ex, opts)); };
     self.zStar = zStar;
     self.post = post;
     self.est = est;
@@ -348,6 +460,9 @@
     self.snap = snapDial;
     self.offsetFor = offsetFor;
     self.gammaOf = gammaOf;
+    self.slotFloor = slotFloor;
+    self.featuresOf = featuresOf;
+    self.featDb = featDb;
     self.predict = predict;
     self.update = update;
     self.summary = summary;
@@ -368,6 +483,16 @@
     return self;
   }
 
+  // B9 per exercise for predictions (the controller's plans): Crowd's slots hold every other voice's word.
+  var FLOOR = {
+    crowd: function (dl) { var d = dialDef('crowd', 'talkers'), i = Math.round(+dl.talkers || 0), k = d && d.values ? d.values[Math.max(0, Math.min(d.values.length - 1, i))] : 1;
+      return 1 / (1 + Math.min(3, k)); }
+  };
+  E.learnerFloor = FLOOR;
+  E.activeDials = active;
+  // the D9 live dials join ES.engine.dials now that active() leaves them out until their kind has entered
+  if (typeof E.installLive === 'function') E.installLive();
+  E.LEARNER_VERSION = VERSION;
   E.learner = create();
   E.learner._default = true;
   // Accept an instance or a stored record; a record means "the app's learner" (synced from the store).
