@@ -265,6 +265,8 @@ export const tests = {
     const log = { sessions: [sess(mon(0)), sess(mon(0) + DAY), sess(mon(0) + 2 * DAY), sess(mon(1)), sess(mon(2)), sess(mon(2) + DAY), sess(mon(2) + 2 * DAY)] };
     let st = R.status(ES.core.store.get('game'), mon(2) + 3 * DAY, log);
     assert.equal(st.set, false); assert.equal(st.n, R.SUGGEST); assert.equal(st.done, 3); assert.equal(st.total, 7);
+    assert.equal(R.giftDue(ES.core.store.get('game'), mon(2), { sessions: log.sessions.slice(0, 4) }), null, 'no plan: one sitting last week is not a missed week');
+    assert.ok(R.giftDue(ES.core.store.get('game'), mon(3), { sessions: log.sessions.slice(0, 3) }), 'no plan: a week with no sitting is');
     ES.game.core.update((r) => R.setPlan(r, 3, mon(0) - DAY));
     st = R.status(ES.core.store.get('game'), mon(2) + 3 * DAY, log);
     assert.equal(st.n, 3); assert.equal(st.left, 0); assert.equal(st.metWeeks, 2, 'weeks with the plan met, in all (never in a row)');

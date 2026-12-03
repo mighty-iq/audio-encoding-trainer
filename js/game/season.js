@@ -138,6 +138,10 @@
     return { due: true, late: days > P.recheckTo, weeks: Math.floor(days / 7), last: last };
   }
 
-  ES.game.season = { P: P, LINK: LINK, current: current, onSet: onSet, pick: pick, close: close, card: card, goalOptions: goalOptions, goalProgress: goalProgress,
+  var WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
+  /** "two sittings a week", from P.keepPerWeek (every number in a text matches the code). */
+  function keepWords() { var n = P.keepPerWeek; return (WORDS[n] || String(n)) + ' sitting' + (n === 1 ? '' : 's') + ' a week'; }
+
+  ES.game.season = { P: P, LINK: LINK, keepWords: keepWords, current: current, onSet: onSet, pick: pick, close: close, card: card, goalOptions: goalOptions, goalProgress: goalProgress,
     shareText: shareText, recheck: recheck, marksSince: marksSince };
 })(typeof window !== 'undefined' ? window : globalThis);

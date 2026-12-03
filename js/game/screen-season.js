@@ -49,11 +49,12 @@
   function keepBox(r, now) {
     var st = G.rhythm.status(r, now), rc = G.season.recheck(r, now);
     return el('section', { class: 'card', 'data-keep': '' }, [el('p', { class: 'eyebrow mono' }, 'Keep it'),
-      el('p', null, 'In the one placebo-controlled game study with transfer, the gain was gone about two months after play stopped (Whitton 2017). After a season, two sittings a week hold what you built, and a Lab check-in 4–6 weeks after your last sitting shows what stayed.'),
+      el('p', null, 'In the one placebo-controlled game study with transfer, the gain was gone about two months after play stopped (Whitton 2017). Our bet for keeping what you built after a season: ' + G.season.keepWords() +
+        '. And a Lab check-in ' + Math.round(G.season.P.recheckFrom / 7) + '–' + Math.round(G.season.P.recheckTo / 7) + ' weeks after your last sitting shows what stayed.'),
       el('p', { class: 'g-note' }, 'Your plan now: ' + st.n + ' sitting' + (st.n === 1 ? '' : 's') + ' a week.'),
-      st.n !== G.season.P.keepPerWeek ? ES.ui.button('Plan two sittings a week', { small: true, attrs: { 'data-keep-plan': '' }, onClick: function (e, b) {
+      st.n !== G.season.P.keepPerWeek ? ES.ui.button('Plan ' + G.season.keepWords(), { small: true, attrs: { 'data-keep-plan': '' }, onClick: function (e, b) {
         K().update(function (g) { G.rhythm.setPlan(g, G.season.P.keepPerWeek, K().now()); });
-        b.disabled = true; ES.ui.toast('Weekly plan: 2 sittings');
+        b.disabled = true; ES.ui.toast('Weekly plan: ' + G.season.keepWords());
       } }) : null,
       rc ? el('p', null, ['A Lab re-check is due now. ', el('a', { href: '#lab', class: 'g-link', 'data-go': 'lab' }, 'Open the Lab')]) : null]);
   }

@@ -3,7 +3,8 @@
      days. Shown as "this week: 2 of 4". Only cumulative counts are kept (sittings in all, weeks with the plan met in
      all); nothing anywhere counts days or weeks in a row, because the harm of streaks comes from a record that shows
      a break (Silverman & Barasch 2023; R8 §1.3).
-   - Welcome back: after a calendar week below the plan, the next visit offers a small real gift (Milkman 2021: a small
+   - Welcome back: after a calendar week below the plan (without a plan: a week with no sitting), the next visit offers a
+     small real gift (Milkman 2021: a small
      bonus for returning after a missed plan raised gym visits by 27 %, R8 §8): a cast voice met early, with its own
      introduction. One gift per return; never a warning before a week runs out.
    - Keep it (B8, season.js): a finished season suggests KEEP sittings a week; the player chooses.
@@ -43,10 +44,11 @@
   function giftDue(r, now, log) {
     r = r || K().rec(); now = now === undefined ? K().now() : now;
     var p = planOf(r);
-    if (!p) return null;
     var pw = perWeek(log), last = prevWeek(now), wk = weekKey(now);
     var before = Object.keys(pw).some(function (w) { return w < last; });
-    if (!before || (pw[last] || 0) >= p.n || (p.at && p.at > now - 7 * DAY)) return null;
+    // below the plan last week (a plan set during that week does not count yet); without a plan, a week with no sitting
+    var missed = p ? (pw[last] || 0) < p.n && !(p.at && p.at > now - 7 * DAY) : !(pw[last] > 0);
+    if (!before || !missed) return null;
     var g = obj(r.gift);
     if (g.week === wk || g.forWeek === last) return null;
     var v = nextVoice(r);

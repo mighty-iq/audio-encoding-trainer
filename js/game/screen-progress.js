@@ -92,7 +92,7 @@
     var ms = G.marks.meters(G.core.rec(), now).filter(function (m) { return m.started; });
     if (!ms.length) return null;
     return el('section', null, [el('h2', { class: 'g-sec' }, 'Skill meters'),
-      el('p', { class: 'g-note' }, 'Each meter starts from your own first week, so every ear can earn marks. The bar fills toward the next step beyond your start, read on the careful side of the estimate (the 90 % bound).'),
+      el('p', { class: 'g-note' }, 'Each meter shows your own start beside today’s level, and its ladders begin low enough for every ear. The bar fills toward your next mark (the next rung of a ladder, or a step beyond your start), read on the careful side of the estimate (the 90 % bound).'),
       el('ul', { class: 'g-meters' }, ms.map(meterRow))]);
   }
   function yardBlock() {

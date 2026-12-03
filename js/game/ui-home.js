@@ -119,11 +119,11 @@
     var st = G.rhythm.status(K().rec(), now);
     var box = card('data-game-season-end', [el('p', { class: 'eyebrow mono' }, 'Season ' + last.i + ' complete'),
       el('p', null, last.marks + ' marks confirmed · Earshot level ' + last.level0 + ' → ' + last.level1 + '. Everything you built carries over.'),
-      el('p', { class: 'hint' }, 'Keep it: in the one placebo-controlled game study with transfer, the gain was gone about two months after play stopped. Two sittings a week hold what you built.'),
+      el('p', { class: 'hint' }, 'Keep it: in the one placebo-controlled game study with transfer, the gain was gone about two months after play stopped. Our bet for keeping what you built: ' + G.season.keepWords() + '.'),
       el('div', { class: 'g-row' }, [link('season', 'Your season card', { i: last.i }),
-        st.n !== G.season.P.keepPerWeek ? ES.ui.button('Plan two sittings a week', { small: true, attrs: { 'data-keep-plan': '' }, onClick: function (e, b) {
+        st.n !== G.season.P.keepPerWeek ? ES.ui.button('Plan ' + G.season.keepWords(), { small: true, attrs: { 'data-keep-plan': '' }, onClick: function (e, b) {
           K().update(function (g) { G.rhythm.setPlan(g, G.season.P.keepPerWeek, K().now()); if (g.keep) g.keep.seen = K().now(); });
-          b.disabled = true; ES.ui.toast('Weekly plan: 2 sittings');
+          b.disabled = true; ES.ui.toast('Weekly plan: ' + G.season.keepWords());
         } }) : null])]);
     // the Chimera invitation at a season's end (never during a set: Home shows no set)
     if (c) { ES.core.chimera.invite('milestone', { title: 'Season ' + c.i + ' complete', detail: c.marks + ' marks confirmed, Earshot level ' + c.level0 + ' → ' + c.level1 }); ES.core.chimera.takeInto(box); }
