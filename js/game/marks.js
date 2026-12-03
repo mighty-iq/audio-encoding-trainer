@@ -26,7 +26,7 @@
   var DAY = 864e5;
   // Parameters in one place (calibration: tests/unit/game-calib.test.mjs, docs/dev/progress/game.md).
   var P = { measureDays: 7, startN: 50, minN: 6, stepDb: 1.5, stepOrd: 0.5, z: 1.28, passes: 2, gapDays: 1, newTrials: 1, windowDays: 21, bandBase: 1, graceDays: 7,
-    pbDb: 2, pbOrd: 1, pbMain: 1 };
+    pbDb: 2, pbOrd: 1, pbMain: 1, venueDb: 3 };
 
   function K() { return ES.game.core; }
   function E() { return ES.engine || {}; }
@@ -99,6 +99,8 @@
 
   // ---- C1/C2 marks
   function markId(ck, dial, k) { return 'd:' + ck + '.' + dial + '#' + k; }
+  /** A start on the careful side (shown beside today's careful value, so the two read on one scale). */
+  function careful(d, b) { return b.m - d.dir * K().Z * b.s; }
   /** Careful gain of a dial over its start: {g (dial units, harder = +), steps, n, claim} or null. */
   function gainOf(ex, d, ck, b, p) {
     p = p || P;
@@ -128,7 +130,7 @@
     var MS = ES.game.milestones;
     if (!MS || typeof MS.check !== 'function') return;
     var today = dayKey(now);
-    MS.check(r, { ex: ex, dialsOnly: true }).forEach(function (m) {
+    MS.check(r, { ex: ex, dialsOnly: true, anyBadge: true }).forEach(function (m) {
       if (m.kind !== 'dial') return;
       var id = 'r:' + m.id, mk = r.marks[id], n = 0;
       if (mk && mk.c) return;
@@ -140,12 +142,47 @@
       if (!hold && mk.p.length >= p.passes) { mk.c = now; r.badges = r.badges || {}; if (!r.badges[m.id]) r.badges[m.id] = now; out.push(describe(id, mk)); }
     });
   }
-  /** Pass and confirm marks after a set of ex (inside a store update). Returns the newly confirmed marks. */
-  function check(r, ex, ck, now, p) {
+  // ---- Seek's Trace (plan D8; the m6-seek request 2026-12-03 18:53): its skill meter is the tracking error, from
+  // ES.ex.seek.meter() (js/ex/seek.js) — {boards, finished, ceil, low, recent, yard:[m], yardFirst, yardNow, yardN}.
+  // Marks: a board finished with the voice at most L dB on its path (the ratchet's ceiling), confirmed on two days; and
+  // the yardstick boards' tracking error (fixed +6 dB, three corners) falling by steps of TRACE_YARD of the first.
+  var TRACE = [6, 3, 0, -3, -6, -9, -12, -15, -18], TRACE_YARD = 0.15;
+  function traceMeter() {
+    var S = ES.ex && ES.ex.seek;
+    try { var m = S && typeof S.meter === 'function' ? S.meter() : null; return m && m.boards > 0 ? m : null; } catch (e) { return null; }
+  }
+  function sdOf(a) { if (a.length < 2) return 0; var mu = a.reduce(function (x, y) { return x + y; }, 0) / a.length; return Math.sqrt(a.reduce(function (s, x) { return s + (x - mu) * (x - mu); }, 0) / (a.length - 1)); }
+  // first = the mean of the first two yardstick boards, now = of the last two; their difference read on the careful side
+  // with the boards' own spread inside each pair (at least 0.1 m: two boards say little about it)
+  function traceYardDrop(m) {
+    var y = m && Array.isArray(m.yard) ? m.yard.filter(function (x) { return typeof x === 'number' && isFinite(x); }) : [];
+    if (y.length < 4) return null;
+    var a = y.slice(0, 2), b = y.slice(-2), first = (a[0] + a[1]) / 2, now = (b[0] + b[1]) / 2;
+    var sd = Math.max(0.1, Math.sqrt((sdOf(a) * sdOf(a) + sdOf(b) * sdOf(b)) / 2));
+    return { first: first, now: now, careful: first - now - K().Z * sd, n: y.length };
+  }
+  function checkTrace(r, now, p, out, hold, results) {
+    var m = traceMeter(), today = dayKey(now), fin = (results || []).filter(function (x) { return x && x.focus === 'ceil' && x.correct && typeof x.level === 'number'; });
+    var low = fin.length ? Math.min.apply(null, fin.map(function (x) { return x.level; })) : null, n = m ? m.finished : fin.length;
+    function one(id, mk) {
+      var mm = r.marks[id];
+      if (mm && mm.c) return;
+      if (!mm) mm = r.marks[id] = mk;
+      pass(mm, mk.kind === 'traceyard' ? (m ? m.yardN : 0) : n, today, p);
+      if (!hold && mm.p.length >= p.passes) { mm.c = now; out.push(describe(id, mm)); }
+    }
+    if (low !== null) TRACE.forEach(function (L) { if (low <= L + 1e-9) one('t:seek@' + L, { kind: 'trace', ex: 'seek', at: now, ceil: L, p: [], n: 0 }); });
+    var yd = traceYardDrop(m);
+    if (yd && yd.first > 0) for (var k = 1; k <= Math.min(5, Math.floor(yd.careful / (TRACE_YARD * yd.first) + 1e-9)); k++) one('ty:seek#' + k, { kind: 'traceyard', ex: 'seek', at: now, k: k, p: [], n: 0 });
+  }
+  /** Pass and confirm marks after a set of ex (inside a store update). o = {results} (the set's answered trials).
+      Returns the newly confirmed marks. */
+  function check(r, ex, ck, now, p, o) {
     p = p || P;
     r.marks = r.marks || {};
     var out = [], today = dayKey(now), hold = measuring(r, ex, now, p).on;
     if (p.rungs !== 0) checkRungs(r, ex, ck, now, p, out, hold);
+    if (ex === 'seek') checkTrace(r, now, p, out, hold, o && o.results);
     if (hold) return out;
     withBase(r, ex, ck).forEach(function (x) {
       var G = gainOf(ex, x.d, ck, x.b, p);
@@ -173,6 +210,10 @@
       var MS = ES.game.milestones, all = MS ? MS.all() : [], rg = all.filter(function (x) { return x.id === m.rung; })[0];
       return { id: id, kind: 'rung', ex: m.ex, dial: m.dial, at: m.c || 0, name: rg ? rg.name : m.rung, text: rg ? rg.text : '' };
     }
+    if (m.kind === 'trace') return { id: id, kind: 'trace', ex: 'seek', at: m.c || 0, name: 'Seek · Trace at ' + K().fmtDb(m.ceil),
+      text: 'Trace: a board finished with the voice at ' + K().fmtDb(m.ceil) + ' on its path' };
+    if (m.kind === 'traceyard') return { id: id, kind: 'traceyard', ex: 'seek', at: m.c || 0, name: 'Seek · Trace yardstick',
+      text: 'Trace yardstick: tracking error ' + Math.round(m.k * TRACE_YARD * 100) + ' % below your first (careful)' };
     var Y = ES.game.yardstick, R = ES.game.recap;
     if (m.kind === 'yard' && Y && Y.describeMark) return Y.describeMark(id, m);
     if ((m.kind === 'venue' || m.kind === 'encore') && R && R.describeMark) return R.describeMark(id, m);
@@ -224,14 +265,52 @@
           if (nx && nx.p && nx.p.length) { pend = true; o.pending++; }
           var frac = G ? Math.max(0, Math.min(1, G.steps - kc)) : 0;
           var cand = { ck: ck, dial: x.d.id, label: x.d.label + (ck.indexOf('@hp') > 0 ? ' (headphones)' : ''), k: kc + 1, frac: pend ? 1 : frac, pending: pend,
-            goal: stepWords(x.d, kc + 1) + ' beyond your start', startText: K().levelText(ex, x.d, x.b.m),
+            goal: stepWords(x.d, kc + 1) + ' beyond your start', startText: K().levelText(ex, x.d, careful(x.d, x.b)),
             nowText: G ? K().levelText(ex, x.d, G.claim.value) : null, n: G ? G.n : 0 };
           if (!best || cand.frac > best.frac + 1e-9 || (Math.abs(cand.frac - best.frac) < 1e-9 && cand.n > best.n)) best = cand;
         });
       });
+      // the next rung of each dial's ladder in real units (C1), measured on the same careful scale
+      var cands = rungCands(r, ex, ms);
+      if (ex === 'seek') { o.trace = traceMeter(); var tc = traceCand(o.trace, ms); if (tc) cands = [tc]; }   // Seek's meter is the Trace (D8)
+      cands.forEach(function (cand) { if (!best || cand.frac > best.frac + 1e-9 || (Math.abs(cand.frac - best.frac) < 1e-9 && cand.n > best.n)) best = cand; });
       o.next = best;
       return o;
     });
+  }
+  /** Seek: the next Trace rung below the lowest ceiling finished, the bar from the last confirmed rung (or +9 dB). */
+  function traceCand(m, ms) {
+    if (!m) return null;
+    var prev = 9, nx = null;
+    for (var i = 0; i < TRACE.length; i++) { var x = ms['t:seek@' + TRACE[i]]; if (x && x.c) prev = TRACE[i]; else { nx = TRACE[i]; break; } }
+    if (nx === null) return null;
+    var pm = ms['t:seek@' + nx], pend = !!(pm && pm.p && pm.p.length), low = typeof m.low === 'number' ? m.low : null;
+    var frac = pend ? 1 : low === null ? 0 : Math.max(0, Math.min(1, (prev - low) / Math.max(1e-6, prev - nx)));
+    return { ck: 'seek', dial: 'ceil', label: 'Trace at ' + K().fmtDb(nx), k: 0, frac: frac, pending: pend, rung: 't:seek@' + nx,
+      goal: 'finish a board with the voice at ' + K().fmtDb(nx) + ' on its path', startText: null, nowText: low === null ? null : K().fmtDb(low) + ' finished', n: m.finished };
+  }
+  /** Next-rung candidates of a family: per dial with a claim, the first rung not confirmed, the bar running from the
+      last confirmed rung (or the dial's start, or its easy end) to it. */
+  function rungCands(r, ex, ms) {
+    var MS = ES.game.milestones, out = [], byDial = {};
+    if (!MS) return out;
+    MS.all().forEach(function (rg) { if (rg.ex === ex) (byDial[rg.dial] = byDial[rg.dial] || []).push(rg); });
+    Object.keys(byDial).forEach(function (id) {
+      var d = K().dialDef(ex, id), c = null;
+      if (!d) return;
+      contexts(ex).forEach(function (ck) { var x = K().claim(ex, d, ck); if (x && x.n >= P.minN && (!c || d.dir * (x.value - c.value) > 0)) { c = x; c.ck = ck; } });
+      if (!c) return;
+      var list = byDial[id], prev = null, nx = null;
+      for (var i = 0; i < list.length; i++) { var m = ms['r:' + list[i].id]; if (m && m.c) prev = list[i]; else { nx = list[i]; break; } }
+      if (!nx) return;
+      var b = obj(r.base)[c.ck + '.' + id], easy = d.dir > 0 ? d.min : d.max;
+      var u0 = prev ? d.dir * prev.at : b ? Math.min(d.dir * b.m, d.dir * nx.at - step(d)) : d.dir * easy, u1 = d.dir * nx.at, uc = d.dir * c.value;
+      var pm = ms['r:' + nx.id], pend = !!(pm && pm.p && pm.p.length);
+      var frac = pend ? 1 : Math.max(0, Math.min(1, (uc - u0) / Math.max(1e-6, u1 - u0)));
+      out.push({ ck: c.ck, dial: id, label: nx.name, k: 0, frac: frac, pending: pend, rung: nx.id, goal: nx.text.replace(/, about 7 times in 10\.?$/, '').replace(/\.$/, ''),
+        startText: b ? K().levelText(ex, d, careful(d, b)) : null, nowText: K().levelText(ex, d, c.value), n: c.n });
+    });
+    return out;
   }
 
   /** C3 personal bests for a finished set (inside a store update): [{dial, m}] on the careful value, or [] in the
@@ -256,7 +335,9 @@
 
   // ---- C2 "how sure were you?" (Long & Aleven 2013: confidence prompts beside skill bars helped weaker learners,
   // R8 §2.2): at most one tap a session (record.js), in about one session in three, compared with the measured result.
-  var GUESS = [['About a quarter', 0.25], ['About half', 0.5], ['About three quarters', 0.75], ['Nearly all', 0.95]];
+  // The tap asks how sure the answers felt during the set (the score is already on the screen), then sets the feeling
+  // beside the measured result. Each answer stands for a chance of being right.
+  var GUESS = [['Mostly guessing', 0.4], ['Unsure', 0.55], ['Fairly sure', 0.75], ['Very sure', 0.9]];
   var sure = {
     GUESS: GUESS,
     due: function (sid) { var h = ES.core && ES.core.hash ? ES.core.hash('sure:' + sid) : 0; return h % 3 === 0; },
@@ -267,12 +348,13 @@
       return sure.say(g, pr);
     },
     say: function (g, pr) {
-      var d = g - pr, pct = Math.round(pr * 100) + ' %';
-      return { diff: d, text: Math.abs(d) <= 0.15 ? 'You got ' + pct + ' right: about what you thought.'
-        : d > 0 ? 'You got ' + pct + ' right: fewer than you thought. In noise a near miss can feel like a hit; the replay with the words shows which.'
-        : 'You got ' + pct + ' right: more than you thought. Your ear is ahead of your confidence.' };
+      var d = g - pr, pct = Math.round(pr * 100) + ' %', lab = (GUESS.filter(function (x) { return x[1] === g; })[0] || ['Unsure'])[0].toLowerCase();
+      var felt = 'You felt ' + lab + ' and got ' + pct + ' right';
+      return { diff: d, text: Math.abs(d) <= 0.15 ? felt + ': your feeling matched your ear.'
+        : d > 0 ? felt + ': less than it felt. In noise a near miss can feel like a hit; the replay with the words shows which.'
+        : felt + ': more than it felt. Your ear is ahead of your confidence.' };
     },
-    /** Over the taps so far: {n, bias} (guess − result, mean). */
+    /** Over the taps so far: {n, bias} (felt − result, mean). */
     summary: function (r) {
       var a = Array.isArray(obj(r).sure) ? r.sure : [];
       if (!a.length) return { n: 0, bias: 0 };
@@ -281,6 +363,7 @@
   };
   ES.game.sure = sure;
 
-  ES.game.marks = { P: P, DAY: DAY, families: families, step: step, stepWords: stepWords, measuring: measuring, noteSet: noteSet, check: check, pass: pass,
+  ES.game.marks = { P: P, DAY: DAY, TRACE: TRACE, families: families, step: step, stepWords: stepWords, measuring: measuring, noteSet: noteSet, check: check, pass: pass,
+    traceMeter: traceMeter, traceYardDrop: traceYardDrop,
     gainOf: gainOf, markId: markId, describe: describe, confirmed: confirmed, level: level, meters: meters, bests: bests, dayKey: dayKey, contexts: contexts };
 })(typeof window !== 'undefined' ? window : globalThis);

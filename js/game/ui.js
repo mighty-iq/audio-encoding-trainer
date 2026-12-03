@@ -128,7 +128,16 @@
       would strand the session (FRESH-B D3), so it says where to look afterwards instead. */
   function newsBlock(n) {
     if (!n) return null;
-    var items = [], live = sessionRunning(), ms = n.milestones || [];
+    var items = [], live = sessionRunning(), ms = n.milestones || [], mk = n.marks || [];
+    // 1.1: the measuring week (C3), marks and the level (C1), yardsticks (C2), the daily minute's race (C6, C8), firsts (C7)
+    if (n.measuring) items.push(['k-measure', n.measuring.text]);
+    if (n.started) items.push(['k-start', n.started.text + (n.started.marks ? ' Marks from week one: ' + n.started.marks + '.' : '')]);
+    mk.slice(0, 3).forEach(function (m) { items.push(['k-mark', 'Mark confirmed: ' + m.name + '. ' + m.text + (/[.!?]$/.test(m.text) ? '' : '.')]); });
+    if (mk.length > 3) items.push(['k-mark', 'And ' + (mk.length - 3) + ' more mark' + (mk.length - 3 === 1 ? '' : 's') + ': see them in Progress.']);
+    if (n.level && n.level.to !== n.level.from) items.push(['k-level', 'Earshot level ' + n.level.from + ' → ' + n.level.to + '.', live ? null : { go: 'progress', params: {}, label: 'Your meters' }]);
+    if (n.yard && n.yard.text) items.push(['k-yard', n.yard.text]);
+    if (n.daily) items.push(['k-daily', (n.daily.practice ? 'Daily minute practice run: ' : 'Daily minute: ') + n.daily.marks.replace(/1/g, '✓').replace(/0/g, '✕') + (n.daily.ghost ? '. ' + n.daily.ghost.text : '.')]);
+    (n.firsts || []).forEach(function (f) { items.push(['k-first', f.text]); });
     (n.returns || []).forEach(function (r) { items.push(['k-ret', r.title + ': ' + r.text]); });
     (n.opened || []).forEach(function (o) {
       items.push(['k-open', o.text + (live ? ' Find it on the map after this session.' : ''), live ? null : { go: 'venue', params: { id: o.id }, label: 'See ' + o.name }]);
@@ -143,12 +152,28 @@
         : 'Weekly Night Out, stop ' + (n.weekly.stop + 1) + ' of 4: ' + mk + (n.weekly.complete ? (live ? '. Your card is ready: it shows on the Weekly page when this session ends.' : '. Your card is ready.') : '.'),
       n.weekly.complete && !live ? { go: 'weekly', params: { week: n.weekly.week }, label: 'See your card' } : null]);
     }
-    if (!items.length) return null;
+    var sure = n.sure ? sureTap(n.sure) : null;
+    if (!items.length && !sure) return null;
     return el('section', { class: 'card g-news', 'data-game-news': '' }, [el('h2', null, 'After this set'),
-      el('ul', null, items.slice(0, 9).map(function (it) {
+      items.length ? el('ul', null, items.slice(0, 10).map(function (it) {
         return el('li', { class: it[0] }, el('span', null, [it[1], it[2] ? ' ' : null,
           it[2] ? el('a', { href: '#' + it[2].go, class: 'g-link', 'data-go': it[2].go, 'data-params': JSON.stringify(it[2].params) }, it[2].label) : null]));
-      }))]);
+      })) : null, sure]);
+  }
+  /** C2 "how sure were you?": one tap, then the measured result beside it (Long & Aleven 2013). */
+  function sureTap(o) {
+    var box = el('div', { class: 'g-sure', 'data-sure': '' }, [el('p', { class: 'g-sure-q' }, 'How sure did your answers feel in that set?')]);
+    var row = el('div', { class: 'g-row' });
+    G.sure.GUESS.forEach(function (g) {
+      row.appendChild(ES.ui.button(g[0], { small: true, attrs: { 'data-sure-guess': g[1] }, onClick: function () {
+        var said = null;
+        G.core.update(function (r) { said = G.sure.record(r, { at: G.core.now(), ex: o.ex, guess: g[1], prop: o.prop }); });
+        U().clear(box);
+        box.appendChild(el('p', { class: 'g-sure-a', role: 'status' }, (said || G.sure.say(g[1], o.prop)).text));
+      } }));
+    });
+    box.appendChild(row);
+    return box;
   }
   /** Back to the running session, the way Home's Resume does it. */
   function resumeSession() {
@@ -182,6 +207,55 @@
     return el('section', { class: 'card g-home', 'data-game-home': '' }, kids);
   }
 
+  /** The packs that hold these clips, loaded through ES.core.loader (plan D1: the cast pack no longer comes with the
+      page). → Promise that never rejects; resolves at once where the loader is absent or every pack is present. */
+  function preload(clipIds) {
+    var L = ES.core && ES.core.loader, M = ES.data && ES.data.manifest && ES.data.manifest.clips, packs = {};
+    (clipIds || []).forEach(function (id) { var c = M && M[id]; if (c && c.pack) packs[c.pack] = 1; });
+    var names = Object.keys(packs);
+    if (!L || typeof L.ensure !== 'function' || !names.length) return Promise.resolve({ ok: [], failed: [] });
+    try { return Promise.resolve(L.ensure(names)).catch(function () { return { ok: [], failed: names }; }); } catch (e) { return Promise.resolve({ ok: [], failed: names }); }
+  }
+  function nickname() { try { return String((ES.core.store.peek('profile') || {}).nickname || '').trim(); } catch (e) { return ''; } }
+  /** A share box (1.1 daily, season and crew cards): the image, an optional nickname the player types (the only name a
+      card carries), Copy text, Share image, Download image; each falls back where the page may not. o = {draw(nick) →
+      Promise<canvas>, text(nick) → string, name (file), alt, attr}. Every text carries the Chimera link. */
+  function shareBox(o) {
+    var box = el('div', { class: 'g-share' }), img = el('img', { class: 'g-shareimg', alt: '' }), canvas = null, nickOn = { v: !!nickname() };
+    if (o.attr) box.setAttribute(o.attr, '');
+    function nick() { return nickOn.v ? nickname() : ''; }
+    function refresh() {
+      o.draw(nick()).then(function (cv) {
+        canvas = cv;
+        try { img.src = cv.toDataURL('image/png'); img.alt = o.alt || 'Your card'; img.hidden = false; } catch (e) { img.hidden = true; }
+      }).catch(function () { img.hidden = true; });
+    }
+    function withBlob(fn) { if (!canvas) return; G.share.toBlob(canvas).then(fn); }
+    var nk = el('input', { type: 'text', maxlength: '40', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Nickname on your card (optional)', placeholder: 'Nickname (optional)' });
+    nk.value = nickname();
+    nk.addEventListener('change', function () {
+      var v = nk.value.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40);
+      ES.core.store.update('profile', function (p) { p.nickname = v; });
+      nickOn.v = !!v; refresh();
+    });
+    box.appendChild(img);
+    box.appendChild(el('div', { class: 'g-nick' }, [nk]));
+    box.appendChild(el('div', { class: 'g-actions' }, [
+      ES.ui.button('Copy text', { kind: 'primary', attrs: { 'data-copy-text': '' }, onClick: function () { ES.ui.copyText(o.text(nick()), { toast: 'Card text copied', title: 'Your card as text' }); } }),
+      ES.ui.button('Share image', { attrs: { 'data-share-image': '' }, onClick: function () {
+        withBlob(function (blob) {
+          G.share.shareSheet(blob, o.text(nick()), o.name).then(function (ok) {
+            if (ok) return;
+            G.share.copyImage(blob).then(function (ok2) { if (ok2) ES.ui.toast('Image copied'); else G.share.showImage(canvas, { label: o.alt }, null, o.text(nick())); });
+          });
+        });
+      } }),
+      ES.ui.button('Download image', { attrs: { 'data-download-image': '' }, onClick: function () { if (canvas) G.share.saveAs(canvas, o.name, o.text(nick()), o.alt); } })
+    ]));
+    refresh();
+    return box;
+  }
+
   /** Start a game session (venue set or weekly) through the shell; false when this build cannot. */
   function startPlan(plan) {
     var S = ES.ui && ES.ui.session;
@@ -206,6 +280,6 @@
   }
 
   G.ui = { levelChart: levelChart, marks: marks, pitchBar: pitchBar, newsBlock: newsBlock, homeCard: homeCard, startPlan: startPlan, dateText: dateText,
-    sessionRunning: sessionRunning, sessionNotice: sessionNotice };
+    sessionRunning: sessionRunning, sessionNotice: sessionNotice, shareBox: shareBox, sureTap: sureTap, nickname: nickname, preload: preload };
   G.homeCard = homeCard;
 })(window.ES, window);

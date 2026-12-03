@@ -1,6 +1,6 @@
 """All of the game layer's browser suites under one browser lock (the lock queue is shared by every builder):
 screens on fresh and long-term profiles, the weekly challenge, and a real session (skipped without real data).
-Run: tools/with-browser.sh python3 tests/e2e/game_all.py --held [screens|weekly|session]
+Run: tools/with-browser.sh python3 tests/e2e/game_all.py --held [screens|weekly|session|v11]
      (--held: the wrapper already holds a browser slot; without it the harness takes one itself)."""
 import contextlib
 import sys
@@ -11,6 +11,7 @@ from harness import Checks, browser_lock, http_server, launch
 import game_screens
 import game_weekly
 import game_session
+import game_v11
 
 
 def main():
@@ -21,7 +22,7 @@ def main():
     with (contextlib.nullcontext() if held else browser_lock(timeout=3600)), sync_playwright() as pw, http_server() as base:
         browser = launch(pw)
         try:
-            for name, mod in (('screens', game_screens), ('weekly', game_weekly), ('session', game_session)):
+            for name, mod in (('screens', game_screens), ('weekly', game_weekly), ('session', game_session), ('v11', game_v11)):
                 if only and name not in only:
                     continue
                 try:

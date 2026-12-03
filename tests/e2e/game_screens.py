@@ -116,6 +116,7 @@ def longterm_suite(c, browser, base):
         if vp[0] == 390:
             # tooltip on a chart point (tap), table view
             ch = p.locator('.g-chart svg').first
+            ch.scroll_into_view_if_needed()                 # 1.1: the level, meters and marks sit above the charts
             box = ch.bounding_box()
             p.mouse.move(box['x'] + box['width'] * 0.6, box['y'] + box['height'] * 0.5)
             p.wait_for_timeout(80)

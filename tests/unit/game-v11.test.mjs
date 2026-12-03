@@ -113,6 +113,34 @@ export const tests = {
     assert.equal(conf[1].text, 'Distance: one level beyond your start'.replace('one level', MK.stepWords(ES.engine.dialDef('far', 'dist'), 2)));
     assert.ok(MK.meters(r, t + 3 * DAY).find((x) => x.ex === 'far').marks >= 2);
   },
+  async 'C2: a meter also aims at the next rung of a ladder in real units, on the careful scale'(ES0, assert, env) {
+    const ES = await spawnGame(env), MK = ES.game.marks, t = Date.now(), r = ES.game.migrate.blank();
+    r.start.crowd = { at: t - 30 * DAY, v1: true, done: 1, last: t };
+    setDial(ES, 'crowd.tmr', 3, 1, 40); heard(ES, 'crowd', 'tmr', [9, 6, 3]);       // careful +4.28 dB: past 6 dB, short of 3 dB
+    ['r:crowd.tmr@9', 'r:crowd.tmr@6'].forEach((id) => { r.marks[id] = { kind: 'rung', ex: 'crowd', dial: 'tmr', rung: id.slice(2), p: [], c: t }; });
+    const m = MK.meters(r, t).find((x) => x.ex === 'crowd');
+    assert.equal(m.next.rung, 'crowd.tmr@3', JSON.stringify(m.next));
+    assert.ok(Math.abs(m.next.frac - (6 - 4.28) / 3) < 0.01, 'from the last confirmed rung (6 dB) to the next (3 dB): ' + m.next.frac);
+    assert.equal(m.next.label, 'Tuning in'); assert.ok(/3 dB apart/.test(m.next.goal), m.next.goal);
+  },
+  async 'D8 + C1/C2: Seek’s meter and marks come from the Trace (tracking error, ceilings finished, yardstick boards)'(ES0, assert, env) {
+    const ES = await spawnGame(env), MK = ES.game.marks, t = Date.now(), r = ES.game.migrate.blank();
+    let meter = { boards: 10, finished: 6, ceil: 1, low: 1, corners: 2, recent: 1.2, recentN: 5, yard: [1.6, 1.5, 1.1, 1.0], yardFirst: 1.55, yardNow: 1.05, yardN: 4 };
+    ES.ex = ES.ex || {}; ES.ex.seek = { meter: () => meter };
+    r.start.seek = { at: t - 30 * DAY, v1: true, done: 1, last: t };
+    const res = [{ focus: 'ceil', level: 3, correct: true }, { focus: 'ceil', level: 1, correct: true }, { focus: 'ceil', level: -1, correct: false }, { focus: 'snr', level: 4, correct: true }];
+    assert.deepEqual(MK.check(r, 'seek', 'seek', t, null, { results: res }), []);
+    meter = Object.assign({}, meter, { finished: 8, yard: [1.6, 1.5, 1.1, 1.0, 1.05], yardN: 5 });
+    const got = MK.check(r, 'seek', 'seek', t + DAY, null, { results: res }).map((m) => m.id);
+    assert.ok(got.includes('t:seek@6') && got.includes('t:seek@3') && !got.includes('t:seek@0'), got.join());
+    assert.ok(got.includes('ty:seek#1'), 'the yardstick boards’ error fell by a careful 15 %: ' + got.join());
+    const d = MK.describe('t:seek@3', r.marks['t:seek@3']);
+    assert.equal(d.text, 'Trace: a board finished with the voice at +3 dB on its path');
+    const m = MK.meters(r, t + DAY).find((x) => x.ex === 'seek');
+    assert.equal(m.trace.recent, 1.2); assert.equal(m.next.rung, 't:seek@0');
+    assert.ok(Math.abs(m.next.frac - (3 - 1) / 3) < 1e-6, 'from the last confirmed ceiling (+3 dB) to the next (0 dB): ' + m.next.frac);
+    delete ES.ex.seek;
+  },
   'C1: the ± band widens with time away from a family and never lowers the level (Glicko-style)'(ES, assert) {
     const MK = ES.game.marks, t = Date.UTC(2026, 10, 20), r = ES.game.migrate.blank();
     for (let k = 1; k <= 8; k++) r.marks['r:crowd.x@' + k] = { kind: 'rung', ex: 'crowd', c: t, p: [] };
@@ -297,9 +325,9 @@ export const tests = {
     let n = 0; for (let i = 0; i < 300; i++) if (S.due('s' + i)) n++;
     assert.ok(n > 70 && n < 130, 'about a third: ' + n);
     const r = ES.game.migrate.blank();
-    assert.ok(/about what you thought/.test(S.record(r, { ex: 'crowd', guess: 0.75, prop: 0.7, at: 1 }).text));
-    assert.ok(/fewer than you thought/.test(S.record(r, { ex: 'crowd', guess: 0.95, prop: 0.5, at: 2 }).text));
-    assert.ok(/more than you thought/.test(S.record(r, { ex: 'crowd', guess: 0.25, prop: 0.8, at: 3 }).text));
+    assert.equal(S.record(r, { ex: 'crowd', guess: 0.75, prop: 0.7, at: 1 }).text, 'You felt fairly sure and got 70 % right: your feeling matched your ear.');
+    assert.ok(/^You felt very sure and got 50 % right: less than it felt/.test(S.record(r, { ex: 'crowd', guess: 0.9, prop: 0.5, at: 2 }).text));
+    assert.ok(/^You felt mostly guessing and got 80 % right: more than it felt/.test(S.record(r, { ex: 'crowd', guess: 0.4, prop: 0.8, at: 3 }).text));
     assert.equal(S.summary(r).n, 3);
   },
   'no counter of days or weeks in a row in any game file (C5; the owner’s rule)'(ES, assert) {

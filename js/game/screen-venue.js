@@ -46,6 +46,15 @@
         el('span', { class: 'g-vval' + (e.status === 'none' || e.status === 'below' ? ' is-none' : '') }, val), play]);
     }))];
   }
+  /** 1.1 C7: a venue mastered at the top of its scale (a mark) opens its encore, with its own mastery mark. */
+  function encoreBlock(s) {
+    var mk = G.core.rec().marks || {}, m = mk['v:' + s.id], e = mk['e:' + s.id], cond = G.recap.encoreCond(s.id);
+    if (!m || !m.c || !cond) return null;
+    var es = G.venues.condEarshot(cond), busy = G.ui.sessionRunning(), sup = G.venues.supports();
+    return el('section', { class: 'card g-encore', 'data-encore': s.id }, [el('p', { class: 'eyebrow mono' }, 'Mastered ' + G.ui.dateText(m.c) + ' · encore'),
+      el('p', null, 'Encore: ' + G.recap.ENCORE[s.id].label + '. Your earshot there: ' + (es.status === 'none' ? 'not measured yet' : es.text) + (e && e.c ? ' · mastered too.' : '.')),
+      sup.start ? ES.ui.button('Play the encore', { small: true, disabled: busy, attrs: { 'data-play-encore': s.id }, onClick: function () { G.ui.startPlan(G.venues.plan(s.id, { cond: cond })); } }) : null]);
+  }
   function regulars(v) {
     var cs = G.cast.cards().filter(function (c) { return c.venue === v.id; });
     if (!cs.length) return null;
@@ -76,6 +85,7 @@
       el('p', { class: 'g-cond' }, G.venues.exName(v.head.ex) + ' · ' + G.venues.describe(v.head)),
       s.open ? earshotBlock(s) : lockBlock(s),
       el('div', { class: 'g-actions' }, playButton(s)),
+      s.open ? encoreBlock(s) : null,
       s.open ? historyChart(s) : null,
       alsoList(v, s.open),
       regulars(v),

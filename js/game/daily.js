@@ -171,7 +171,7 @@
   }
   /** Parse a pasted code (untrusted text): {kind:'daily', day, marks, id} | {kind:'weekly', week, marks, id} | null. */
   function parseCode(s) {
-    s = String(s || '').slice(0, 200);
+    s = String(s || '').slice(0, 4000);
     var m = /ESD-(\d{4})(\d{2})(\d{2})-([01]{4,12})-([0-9a-z]{4})/i.exec(s);
     if (m) return { kind: 'daily', day: m[1] + '-' + m[2] + '-' + m[3], marks: m[4], id: m[5].toLowerCase() };
     var w = /ESW-(\d{4})W(\d{2})-([01.]{4,30})-([0-9a-z]{4})/i.exec(s);

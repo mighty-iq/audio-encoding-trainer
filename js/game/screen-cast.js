@@ -21,7 +21,7 @@
     btn.disabled = true;
     var meta = ES.data.manifest && ES.data.manifest.clips[clip], dur = (meta && meta.dur) || 3;
     var spec = { out: { db: -20 }, dur: Math.round((dur + 0.4) * 100) / 100, spatial: 'mono', parts: [{ clip: clip, at: 0.15, db: 0, role: 'target' }], beds: [], room: null };
-    Promise.resolve().then(function () { return ES.audio.render(spec, { seed: 'cast:' + id }); }).then(function (r) {
+    G.ui.preload([clip]).then(function () { return ES.audio.render(spec, { seed: 'cast:' + id }); }).then(function (r) {
       playing = ES.audio.play(r.buffer);
       return playing.ended;
     }).catch(function () { if (ES.ui.toast) ES.ui.toast('That voice could not play here.'); }).then(function () { btn.disabled = false; playing = null; });
@@ -54,6 +54,8 @@
   function mount(root) {
     var cards = G.cast.cards(), n = G.cast.counts(), body, met = cards.filter(function (c) { return c.state !== 'unmet'; });
     var rest = cards.length - met.length;
+    // plan D1: the introductions live in a pack that no longer comes with the page; load it while the cards are read
+    if (!G.ui.sessionRunning()) G.ui.preload(met.map(function (c) { return introClip(c.id); }).filter(Boolean));
     if (!cards.length) {
       body = el('div', { class: 'g-empty' }, [el('p', null, 'The cast arrives with the voice packs of the audio build.'), el('p', { class: 'g-note' }, 'Nothing to show yet, on purpose.')]);
     } else {

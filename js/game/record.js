@@ -54,16 +54,18 @@
         var pbs = MK.bests(r, entry, ex, ck, now);
         entry.pbs = pbs; entry.pb = pbs.length > 0; news.pbs = pbs;
       }
-      // venue earshots: history, and bests held to the same rule as personal bests (after the measuring week, a whole
-      // step beyond the best so far: 2 dB or one level)
+      // venue earshots: history, and bests held to the rule of personal bests (after the measuring week, a whole step
+      // beyond the best so far: 3 dB or one level). One set moves every venue of its exercise at once, so a venue best is
+      // said only beside a personal best of the set, or after a set played at that venue; otherwise the stored best
+      // follows silently (sim: venue bests on their own added 5–7 % of a non-learner's sessions)
       V.list().forEach(function (v) {
         if (v.head.ex !== ex) return;
         var e = V.earshot(v), sv = r.venues[v.id] = r.venues[v.id] || {};
         if (!e || (e.status !== 'in' && e.status !== 'beyond')) return;
         sv.h = (sv.h || []).concat([[now, e.x]]).slice(-HIST);
-        if (!learns || ms.on || !M.venueBetter(v, e, sv.best, MK.P)) { if (sv.best === undefined || sv.best === null) { sv.best = e.x; sv.bestAt = now; } return; }
-        var first = sv.best === undefined || sv.best === null;
-        if (!first) news.venueBest.push({ id: v.id, text: 'New best at the ' + V.venueName(v) + ': ' + e.text + ' (was ' + K().levelText(v.head.ex, v.head.dial, sv.best) + ')' });
+        if (!learns || ms.on || !M.venueBetter(v, e, sv.best, { pbDb: MK.P.venueDb })) { if (sv.best === undefined || sv.best === null) { sv.best = e.x; sv.bestAt = now; } return; }
+        var first = sv.best === undefined || sv.best === null, say = entry.pb || (kind === 'venue' && plan.venue === v.id);
+        if (!first && say) news.venueBest.push({ id: v.id, text: 'New best at the ' + V.venueName(v) + ': ' + e.text + ' (was ' + K().levelText(v.head.ex, v.head.dial, sv.best) + ')' });
         sv.best = e.x; sv.bestAt = now;
       });
       // openings (never undone)
@@ -106,7 +108,7 @@
         news.marks = news.marks.concat(rc.marks || []);
       }
       // C1: marks (rungs, steps beyond the start), confirmed on two days; never in a fixed-item set
-      if (learns) news.marks = news.marks.concat(MK.check(r, ex, ck, now));
+      if (learns) news.marks = news.marks.concat(MK.check(r, ex, ck, now, null, { results: payload.results || [] }));
       // milestones that are not marks (cast voices known, whole lines of venues open)
       M.check(r, { venues: V.state({ rec: r }) }).forEach(function (m) { if (m.kind === 'dial') return; r.badges[m.id] = now; news.milestones.push(m); });
       var lv1 = MK.level(r, now);

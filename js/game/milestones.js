@@ -165,7 +165,7 @@
     rec = rec || K().rec();
     var have = rec.badges || {}, out = [];
     all().forEach(function (m) {
-      if (have[m.id] || (opts.ex && m.ex !== opts.ex)) return;
+      if ((have[m.id] && !opts.anyBadge) || (opts.ex && m.ex !== opts.ex)) return;   // anyBadge: 1.1 marks re-confirm 1.0 badges
       if (reached(m.ex, m.dial, m.at)) out.push({ id: m.id, kind: 'dial', ex: m.ex, dial: m.dial, name: m.name, text: m.text, value: m.value });
     });
     if (opts.dialsOnly) return out;

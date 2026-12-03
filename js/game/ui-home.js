@@ -1,0 +1,160 @@
+/* ES.game home cards (DOM) — the game's part of Home ("Tonight"), returned by ES.game.homeCard() as one element whose
+   cards join the shell's grid (display: contents), so the shell's single slot holds several (CONTRACTS §11):
+   - Your ear: the Earshot level with its ± band (C1), the season and its goal (C4), this week's plan with cumulative
+     counts only (C5), last week's variety (C7);
+   - the daily minute (C8) and, after a run, its ghost race (C6);
+   - when they apply: a welcome-back gift (C5), a yardstick due (C2), a finished season with keep-it (C4, B8), a Lab
+     re-check (B8), and the 1.0 card (fresh ears or the overnight check, and the Weekly Night Out).
+   Writes to the store only on a tap, or to close a season that has ended (never while a set runs). */
+(function (ES, win) {
+  'use strict';
+  var G = ES.game;
+  function U() { return ES.core.util; }
+  function el(t, a, c) { return U().el(t, a, c); }
+  function K() { return G.core; }
+  function running() { return G.ui && G.ui.sessionRunning && G.ui.sessionRunning(); }
+  function link(go, label, params) { return el('a', { href: '#' + go, class: 'g-link', 'data-go': go, 'data-params': params ? JSON.stringify(params) : null }, label); }
+  function card(attr, kids) { var a = { class: 'card g-home' }; a[attr] = ''; return el('section', a, kids); }
+
+  /** The level in words: "12 ± 2". */
+  function levelText(lv) { return lv.level + (lv.band ? ' ± ' + lv.band : ''); }
+  function earCard(r, now) {
+    var lv = G.marks.level(r, now), se = G.season.current(r, now), st = G.rhythm.status(r, now), kids = [];
+    kids.push(el('p', { class: 'eyebrow mono' }, 'Your ear'));
+    kids.push(el('p', { class: 'g-level', 'data-level': lv.level }, [el('span', { class: 'g-level-lab' }, 'Earshot level'), el('span', { class: 'g-level-num' }, levelText(lv))]));
+    if (!lv.level) kids.push(el('p', { class: 'hint' }, 'Your level counts what you have shown you can hear, each on two different days. The first week of each exercise measures your start.'));
+    else if (lv.band > 1) kids.push(el('p', { class: 'hint', 'data-band': lv.band }, 'The ± is wider after time away from some exercises: we are less sure of today’s ear. The number never drops; a sitting narrows the band again.'));
+    if (se && !se.ended) kids.push(el('p', { class: 'hint', 'data-season': se.i }, 'Season ' + se.i + ' · ' + U().plural(se.daysLeft, 'day') + ' left · ' +
+      (se.progress ? 'goal ' + se.progress.have + ' of ' + se.progress.need + (se.progress.done ? ' (reached)' : '') : 'no goal picked yet')));
+    // the shell's week card counts this week's sessions; the plan line shows once the player has set a plan (C5)
+    if (st.set) kids.push(el('p', { class: 'hint', 'data-plan': st.n }, 'Your plan: ' + st.done + ' of ' + st.n + ' sittings this week' +
+      (st.metWeeks ? ' · weeks with your plan met, in all: ' + st.metWeeks : '')));
+    var rc = G.recap.recap(r, G.rhythm.weekKey(now - 7 * G.marks.DAY));
+    if (rc && rc.text) kids.push(el('p', { class: 'hint', 'data-recap': '' }, 'Last week you heard ' + rc.text + '.'));
+    kids.push(el('div', { class: 'g-row' }, [link('progress', 'Your marks and meters'), ES.ui.button(st.set ? 'Weekly plan' : 'Set a weekly plan', { small: true, attrs: { 'data-plan-edit': '' }, onClick: planSheet }),
+      link('season', se ? 'Season ' + se.i : 'Seasons')]));
+    return card('data-game-ear', kids);
+  }
+  /** Sittings a week, 1–7 (C5). */
+  function planSheet() {
+    var st = G.rhythm.status(), pick = st.n;
+    ES.ui.sheet({ title: 'Your weekly plan', body: function (b) {
+      b.appendChild(el('p', { class: 'hint' }, 'How many sittings a week suit you? Any days count, and a missed week costs nothing: coming back after one brings a small gift.'));
+      var row = el('div', { class: 'g-row g-plan-pick', role: 'radiogroup', 'aria-label': 'Sittings a week' });
+      [1, 2, 3, 4, 5, 6, 7].forEach(function (n) {
+        var bt = el('button', { type: 'button', class: 'btn btn-secondary btn-small' + (n === pick ? ' is-on' : ''), role: 'radio', 'aria-checked': n === pick ? 'true' : 'false', 'data-plan-n': n }, String(n));
+        bt.addEventListener('click', function () { pick = n; Array.prototype.forEach.call(row.children, function (c) { var on = +c.getAttribute('data-plan-n') === n; c.classList.toggle('is-on', on); c.setAttribute('aria-checked', on ? 'true' : 'false'); }); });
+        row.appendChild(bt);
+      });
+      b.appendChild(row);
+    }, actions: [{ label: 'Cancel' }, { label: 'Save', kind: 'primary', attrs: { 'data-plan-save': '' }, onClick: function () {
+      K().update(function (r) { G.rhythm.setPlan(r, pick, K().now()); });
+      ES.ui.toast('Weekly plan: ' + pick + ' sitting' + (pick === 1 ? '' : 's'));
+      refreshHome();
+    } }] });
+  }
+  function refreshHome() { try { var R = ES.core.router; if (R && R.current && R.current() && R.current().name === 'home') R.go('home', {}, { replace: true }); } catch (e) { /* stays */ } }
+
+  function dailyCard(r, now) {
+    var D = G.daily, day = D.dayKey(now), av = D.available(day);
+    if (!av.ok) return null;
+    var res = D.result(day, r), rt = D.route(day), kids = [el('p', { class: 'eyebrow mono' }, 'Daily minute · ' + D.dayLabel(day))];
+    if (res.played) {
+      kids.push(el('p', null, [G.ui.marks(res.marks), ' ', el('span', { class: 'g-mono' }, res.right + '/' + res.n)]));
+      var gh = D.ghost(r, day), race = gh ? D.race(res.marks, gh) : null;
+      if (race) kids.push(el('p', { class: 'hint', 'data-ghost': race.kind }, race.text));
+    } else kids.push(el('p', { class: 'hint' }, rt.exName + ' at the ' + rt.name.toLowerCase() + ': ' + rt.ramp.length + ' trials from easy to hard, the same for everyone today. About a minute.'));
+    kids.push(el('a', { href: '#daily', class: 'btn btn-secondary btn-small', 'data-go': 'daily' }, res.played ? 'Your card and the race' : 'Play today’s minute'));
+    return card('data-game-daily', kids);
+  }
+  function giftCard(r, now) {
+    var gift = G.rhythm.giftDue(r, now);
+    if (!gift) return null;
+    var v = gift.voice;
+    if (v.clip && !running()) G.ui.preload([v.clip.id]);             // the cast pack loads while the card is read (D1)
+    var box = card('data-game-gift', [el('p', { class: 'eyebrow mono' }, 'Welcome back'),
+      el('p', null, 'A small gift for coming back: a new voice for your cast. Meet ' + v.name + (v.blurb ? ', who ' + lowerFirst(v.blurb).replace(/\.$/, '') : '') + '.')]);
+    var bt = ES.ui.button('Meet ' + v.name, { kind: 'primary', small: true, disabled: running(), attrs: { 'data-gift-meet': v.id }, onClick: function () {
+      bt.disabled = true;
+      K().update(function (g) { G.rhythm.give(g, gift, K().now()); });
+      playClip(v.clip).then(function (ok) {
+        U().clear(box);
+        box.appendChild(el('p', { class: 'eyebrow mono' }, 'Welcome back'));
+        box.appendChild(el('p', { 'data-gift-done': '' }, v.name + ' is in your cast now' + (ok ? '.' : ': you meet her or him in your next Voices set.') + ' Hear them again in the Cast.'));
+        box.appendChild(link('cast', 'The cast'));
+      });
+    } });
+    box.appendChild(bt);
+    return box;
+  }
+  function lowerFirst(t) { t = String(t || ''); return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; }
+  /** Play one clip at the app's level (render → play) inside the tap. → Promise<bool> */
+  function playClip(clip) {
+    try {
+      if (!clip || !ES.audio || typeof ES.audio.render !== 'function') return Promise.resolve(false);
+      if (ES.ui.sound && ES.ui.sound.unlock) ES.ui.sound.unlock();
+      var spec = { out: { db: -20 }, spatial: 'mono', parts: [{ clip: clip.id, at: 0, db: 0, role: 'target' }], beds: [], room: null };
+      return G.ui.preload([clip.id]).then(function () { return ES.audio.render(spec, { seed: 'gift:' + clip.id }); }).then(function (o) {
+        var buf = o && o.buffer ? o.buffer : o;
+        if (!buf) return false;
+        ES.audio.play(buf);
+        return true;
+      }).catch(function () { return false; });
+    } catch (e) { return Promise.resolve(false); }
+  }
+  function yardCard(r, now) {
+    var due = G.yardstick.due(r, now)[0];
+    if (!due) return null;
+    return card('data-game-yard', [el('p', { class: 'eyebrow mono' }, 'Yardstick · ' + due.name),
+      el('p', { class: 'hint' }, due.first ? 'A short set at a fixed setting (about two minutes). In two weeks the same setting returns with new items: more right then means a sharper ear there.'
+        : 'The same fixed setting as last time, with new items (about two minutes). It measures growth apart from the sets that follow your edge.'),
+      ES.ui.button('Play the yardstick', { small: true, disabled: running(), attrs: { 'data-yard-play': due.ex }, onClick: function () { G.ui.startPlan(G.yardstick.plan(due.ex)); } })]);
+  }
+  function seasonEndCard(r, now) {
+    var se = G.season.current(r, now), c = null;
+    if (se && se.ended && !running()) K().update(function (g) { c = G.season.close(g, now); });
+    var keep = (K().rec() || {}).keep, fresh = keep && keep.offered && !keep.seen && now - (keep.at || 0) < 14 * G.marks.DAY;
+    var last = c || (fresh && (K().rec().seasons || {})[keep.season]);
+    if (!last) return null;
+    var st = G.rhythm.status(K().rec(), now);
+    var box = card('data-game-season-end', [el('p', { class: 'eyebrow mono' }, 'Season ' + last.i + ' complete'),
+      el('p', null, last.marks + ' marks confirmed · Earshot level ' + last.level0 + ' → ' + last.level1 + '. Everything you built carries over.'),
+      el('p', { class: 'hint' }, 'Keep it: in the one placebo-controlled game study with transfer, the gain was gone about two months after play stopped. Two sittings a week hold what you built.'),
+      el('div', { class: 'g-row' }, [link('season', 'Your season card', { i: last.i }),
+        st.n !== G.season.P.keepPerWeek ? ES.ui.button('Plan two sittings a week', { small: true, attrs: { 'data-keep-plan': '' }, onClick: function (e, b) {
+          K().update(function (g) { G.rhythm.setPlan(g, G.season.P.keepPerWeek, K().now()); if (g.keep) g.keep.seen = K().now(); });
+          b.disabled = true; ES.ui.toast('Weekly plan: 2 sittings');
+        } }) : null])]);
+    // the Chimera invitation at a season's end (never during a set: Home shows no set)
+    if (c) { ES.core.chimera.invite('milestone', { title: 'Season ' + c.i + ' complete', detail: c.marks + ' marks confirmed, Earshot level ' + c.level0 + ' → ' + c.level1 }); ES.core.chimera.takeInto(box); }
+    return box;
+  }
+  function recheckCard(r, now) {
+    var rc = G.season.recheck(r, now);
+    if (!rc) return null;
+    return card('data-game-recheck', [el('p', { class: 'eyebrow mono' }, 'Lab re-check'),
+      el('p', null, 'It has been ' + U().plural(rc.weeks, 'week') + ' since your last sitting. A Lab check-in now shows what stayed with you: in the one placebo-controlled game study with transfer, the gain was gone about two months after play stopped.'),
+      link('lab', 'Open the Lab')]);
+  }
+
+  /** The game's Home cards as one element (display: contents), or null. */
+  function homeCard() {
+    var r = K().rec(), now = K().now(), kids = [];
+    [seasonEndCard, giftCard, recheckCard, earCard, yardCard, dailyCard].forEach(function (fn) {
+      try { var x = fn(r, now); if (x) kids.push(x); r = K().rec(); } catch (e) { if (win.console) console.error('[game home]', e); }
+    });
+    try { var old = G.ui.homeCard(); if (old) kids.push(old); } catch (e) { if (win.console) console.error('[game home]', e); }
+    if (!kids.length) return null;
+    return el('div', { class: 'g-home-group', 'data-game-home-group': '' }, kids);
+  }
+
+  // B8: a Lab run after a due re-check closes it
+  if (ES.hooks && ES.hooks.on) ES.hooks.on('lab:run', function (p) {
+    if (!p || p.practice) return;
+    var rc = G.season.recheck(K().rec(), K().now());
+    if (rc) K().update(function (g) { g.keep = g.keep || {}; g.keep.recheckDone = K().now(); });
+  });
+
+  G.home = { homeCard: homeCard, earCard: earCard, dailyCard: dailyCard, giftCard: giftCard, yardCard: yardCard, planSheet: planSheet, playClip: playClip, levelText: levelText };
+  G.homeCard = homeCard;
+})(window.ES, window);

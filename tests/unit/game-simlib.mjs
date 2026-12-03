@@ -67,6 +67,15 @@ export async function simulate(opts = {}) {
           if (!ns.measuring && vi === 0) out.setsAfterMeasuring++;
           const pbs = M.bests(rec, entry, ex, ck, now, p);
           if (pbs.length) { x.pbThis = true; x.pbs += pbs.length; }
+          // venue bests are shown as bests too ("New best at the café"): the same rule as record.settle
+          if (opts.venues && !ns.measuring) G.venues.list().forEach((v) => {
+            if (v.head.ex !== ex) return;
+            const e = G.venues.earshot(v), sv = rec.venues[v.id] = rec.venues[v.id] || {};
+            if (!e || (e.status !== 'in' && e.status !== 'beyond')) return;
+            if (sv.best === undefined || sv.best === null) { sv.best = e.x; return; }
+            // said only beside a personal best of the set (record.settle), so it never adds a session of its own
+            if (G.milestones.venueBetter(v, e, sv.best, { pbDb: p.venueDb })) { sv.best = e.x; if (pbs.length) { x.pbThis = true; x.venueBests = (x.venueBests || 0) + 1; } }
+          });
           const fresh = M.check(rec, ex, ck, now, p);
           const trueBest = (kex, did) => {        // the true threshold in the hardest context the player trained (rungs use both)
             const dd = E.dialDef(kex, did); let b = null;
@@ -110,7 +119,7 @@ export async function simulate(opts = {}) {
       vs.forEach((x) => { if (x.pbThis) x.pbSessions++; });
     }
     newDay(S, 'end', DAY0 + days * DAY);
-    vs.forEach((x) => { out.v[x.v.name] = { pbSessions: x.pbSessions, pbs: x.pbs, marks: x.marks, over: x.over, aggOver: x.aggOver || 0, level: M.level(x.rec, now), rec: x.rec, truthAtBase: x.truthAtBase }; });
+    vs.forEach((x) => { out.v[x.v.name] = { pbSessions: x.pbSessions, pbs: x.pbs, venueBests: x.venueBests || 0, marks: x.marks, over: x.over, aggOver: x.aggOver || 0, level: M.level(x.rec, now), rec: x.rec, truthAtBase: x.truthAtBase }; });
     runs.push(out);
   }
   G.core.setLearner(null);
