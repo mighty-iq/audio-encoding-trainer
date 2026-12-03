@@ -2,6 +2,7 @@
 // of Far and Echo trials, the record and its counts) and D1 first days (only 'first' packs, packsNeeded). Fixture,
 // and the data as built where packs and beds matter. Run: node tests/unit/run.mjs engine-follow
 import { loadEngine } from '../sim/load.mjs';
+import { buildIndex, checkSpec, randomSetting } from '../sim/solver.mjs';
 
 const T0 = Date.UTC(2026, 0, 5, 17), DAY = 86400000;
 function real() { const ES = loadEngine({ realData: true }); return ES.data.__fixture ? null : ES; }
@@ -110,5 +111,52 @@ export const tests = [
     assert.equal(E.packs.phase(old), null);
     assert.deepEqual(E.packsNeeded(['lab']), ['probe', 'probe-open']);
     assert.ok(E.packsNeeded(['voices'], { phase: null }).includes('cast') && !E.packsNeeded(['voices'], { phase: 'first' }).includes('cast'));
+  } },
+  { name: 'D4/D5 Voices: who-trials play a line every voice on offer says (the words never name the talker); the cast keeps growing past six', fn(ES0, assert) {
+    const ES = real(); if (!ES) return;
+    const E = ES.engine, V = E.items.voices, cast = V.cast(), man = ES.data.manifest.clips, lines = ES.data.vocab.voicesLines;
+    const byText = {};
+    for (let s = 0; s < 300; s++) {
+      const sp = V.make(ES.core.rng('d5:' + s), { dials: { cast: s % 5, similar: s % 3, snr: 30, length: 0 }, focus: 'cast' }, { met: cast.slice(0, 10), task: 'who', playerSeed: 'p', packs: 'all' });
+      const t = man[sp.audio.parts[0].clip].text, line = lines.find((l) => l.id === sp.meta.line);
+      assert.ok(line && line.text === t, 'a shared line: ' + t);
+      const offer = sp.question.slots[0].options.map((n) => cast.find((v) => V.nameOf(v) === n));
+      offer.forEach((v) => assert.ok(line.voices.includes(v), 'every voice on offer says the line'));
+      (byText[t] = byText[t] || new Set()).add(sp.meta.voices[0]);
+    }
+    Object.entries(byText).forEach(([t, vs]) => assert.ok(vs.size >= 6, t + ': said by ' + vs.size + ' targets'));
+    assert.equal(V.maxMet(), cast.length);
+    // rotation: six met voices, each heard ROTATE.heard times → new voices are met (at most one per set)
+    const lr = E.learner.create(null, () => T0); cast.slice(0, 6).forEach((v) => { lr.state.cast[v] = V.ROTATE.heard; });
+    let meets = 0;
+    for (let s = 0; s < 200; s++) { const sp = V.make(ES.core.rng('rot:' + s), { dials: { cast: 4, similar: 0, snr: 30, length: 0 }, focus: 'cast' }, { learner: lr, playerSeed: 'p', packs: 'all' }); if (sp.meta.task === 'meet') { meets++; assert.ok(!cast.slice(0, 6).includes(sp.meta.newVoice)); } }
+    assert.ok(meets > 5 && meets < 45, 'new voices met past six: ' + meets + ' of 200 trials');
+    const lr2 = E.learner.create(null, () => T0); cast.slice(0, 6).forEach((v) => { lr2.state.cast[v] = 5; });
+    const set = { __flow: true };
+    for (let s = 0; s < 100; s++) assert.notEqual(V.make(ES.core.rng('rot2:' + s), { dials: { cast: 4, similar: 0, snr: 30, length: 0 }, focus: 'cast' }, { learner: lr2, set, playerSeed: 'p', packs: 'all' }).meta.task, 'meet', 'no new voice before the known ones are familiar');
+  } },
+  { name: 'D2/D3: natural read sentences as Strange targets (not the accent family) and measured rooms in Far, both through the solver', fn(ES0, assert) {
+    const ES = real(); if (!ES) return;
+    const E = ES.engine, X = buildIndex(ES), man = ES.data.manifest.clips;
+    let nat = 0, meas = 0;
+    for (let s = 0; s < 500; s++) {
+      const fam = ['fast', 'whisper', 'phone', 'muffled', 'vocoded', 'accent'][s % 6];
+      const sp = E.items.strange.make(ES.core.rng('d2:' + s), { dials: { [fam]: s % 7 }, focus: fam }, { breadth: 0.7, playerSeed: 'x', packs: 'all' });
+      if (sp.meta.natural) { nat++; assert.notEqual(fam, 'accent'); assert.equal(ES.data.voices[sp.meta.voices[0]].src, 'librivox'); }
+      assert.deepEqual(checkSpec(ES, X, sp), [], 'strange ' + s);
+      const rng = ES.core.rng('d3:' + s), st = randomSetting(ES, 'far', rng.fork('set'));
+      const fr = E.items.far.make(rng.fork('m'), { dials: st.dials, focus: 'dist' }, { breadth: 0.6, playerSeed: 'x', packs: 'all' });
+      if (fr.audio.room.ir) { meas++; assert.equal(man[fr.audio.room.ir].kind, 'rir'); assert.equal(fr.meta.measured, fr.audio.room.ir); }
+      assert.deepEqual(checkSpec(ES, X, fr), [], 'far ' + s);
+    }
+    assert.ok(nat > 0.2 * 500 * 5 / 6 * 0.6 && nat < 0.2 * 500 * 5 / 6 * 1.5, 'natural targets on about a fifth of non-accent trials: ' + nat);
+    assert.ok(meas > 50, 'measured rooms in Far: ' + meas + ' of 500');
+    // never on the first day (their packs are later)
+    for (let s = 0; s < 100; s++) {
+      const sp = E.items.strange.make(ES.core.rng('d2f:' + s), { dials: { fast: 2 }, focus: 'fast' }, { breadth: 1, playerSeed: 'x', packs: 'first', natural: true });
+      assert.ok(!sp.meta.natural);
+      const fr = E.items.far.make(ES.core.rng('d3f:' + s), { dials: { dist: 3, rt60: 3, noise: 10 }, focus: 'dist' }, { breadth: 1, playerSeed: 'x', packs: 'first' });
+      assert.ok(!fr.audio.room.ir);
+    }
   } }
 ];

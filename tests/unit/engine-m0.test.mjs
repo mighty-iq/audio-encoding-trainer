@@ -187,7 +187,8 @@ export const tests = [
   { name: 'M0.3 claims follow the build: cast size, clip length, Repair’s last-word gaps, the Voices bet', fn(ES0, assert) {
     for (const ES of both(ES0)) {
       const E = ES.engine, V = E.items.voices, real = tag(ES) === 'real';
-      assert.equal(V.maxMet(), Math.min(V.cast().length, 6), 'meeting stops at the cast dial’s largest size');
+      // 1.1 D5 rotates the cast (new voices keep coming once the known ones are familiar), so every cast voice can be met
+      assert.equal(V.maxMet(), V.cast().length, 'every cast voice can be met (D5)');
       if (real) {
         assert.equal(V.lengthTop(), 0, 'no single-word clips in the 1.0 data');
         assert.equal(E.limits.hardAny('voices', 'length'), 0);
@@ -206,7 +207,8 @@ export const tests = [
         assert.ok(E.items.repair.hasLaterWords() && /before and after\.$/.test(ES.ex.repair.card.trains), 'a build with later lost words: ' + ES.ex.repair.card.trains);
       }
       const bet = ES.ex.voices.bet + ' ' + ES.ex.voices.helpData().why;
-      assert.ok(/up to six/.test(bet) && !/meeting many new voices/.test(bet), bet);
+      // 1.0.1's "up to six" ends with D5's rotation (exB words the bet; requests 2026-12-03): no promise of many at once
+      assert.ok(!/meeting many new voices/.test(bet), bet);
     }
   } },
   { name: 'M0.5 every keyword trial replays its own sound with its words first, in the generator and after the views’ prepare', fn(ES0, assert) {

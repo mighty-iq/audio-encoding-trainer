@@ -205,7 +205,16 @@ export function checkSpec(ES, X, spec) {
     const cue = parts.find((p) => p.role === 'cue');
     if (cue) slots.forEach((sl) => sl.options.forEach((o) => { if (norm(o) !== norm(sl.answer) && has(textOf(cue), o)) E('foil ' + o + ' is in the room cue'); }));
     if (ex === 'far') {
-      if (Math.abs(room.rt60 - val(ES, 'far', 'rt60', dset.rt60)) > 1e-9) E('rt60 mismatch');
+      // a measured room (D3): its response is a training rir of that size, and the dial names the step nearest its T20
+      if (room.ir) {
+        const rc = C[room.ir];
+        if (!rc || rc.kind !== 'rir' || rc.set !== 'train') E('measured room is not a training response');
+        else {
+          if (rc.room.size !== room.size || Math.abs(rc.rt60 - room.rt60) > 1e-9) E('measured room size or rt60 not its own');
+          const rv = dialsOf(ES, 'far').find((x) => x.id === 'rt60').values, near = rv.reduce((bi, v, i) => (Math.abs(v - rc.rt60) < Math.abs(rv[bi] - rc.rt60) ? i : bi), 0);
+          if (near !== dset.rt60) E('measured room: the rt60 dial is not its nearest step');
+        }
+      } else if (Math.abs(room.rt60 - val(ES, 'far', 'rt60', dset.rt60)) > 1e-9) E('rt60 mismatch');
       if (Math.abs(room.dist - val(ES, 'far', 'dist', dset.dist)) > 1e-9) E('distance mismatch');
       if (room.dist > 0.8 * ROOM_LEN[room.size] + 1e-9) E('distance ' + room.dist + ' does not fit a ' + room.size + ' room');
       checkMix(spec, -dset.noise, E, true);

@@ -81,6 +81,10 @@
     var hit = X.itemVoice(rng, ok, 'any', pool, C.recentOf(ctx));
     // relaxation: every voice with material, accented ones only for the accent family
     if (!hit) { hit = X.itemVoice(rng, ok, 'any', Object.keys(withMat).filter(function (x) { return d.id !== 'accent' || isAccented(X.voice(x)); }), []); if (hit) relaxed.push('all voices'); }
+    // D2: a natural read sentence (LibriVox reader) through the family's condition, on NATURAL.p of the trials from
+    // variety NATURAL.from (always when ctx.natural asks for one); never for the accent family (its talkers are the point)
+    var nat = d.id !== 'accent' && !fb ? natural(rng, ctx, breadth) : null;
+    if (nat) hit = nat.hit;
     if (!hit) throw new Error('strange: no speech material in this build');
     var cnd = condition(d.id, v), fx = cnd.fx, beds = [], snr = cnd.snr;
     if (snr !== null && snr !== undefined) {
@@ -110,9 +114,11 @@
     var k1 = hit.item.words[hit.item.keys[0]], k2 = hit.item.words[hit.item.keys[1]];
     // foils follow the answers reachable with this voice pool (the answer's own filter; review ST-03)
     var R = relaxed.indexOf('all voices') < 0 ? X.reach(fb ? 'strange:fb' : 'strange', ok, pool) : ok;
-    var dist = [0, 1].map(function (j) { return X.slotDist((fb ? 'strange:fb:' : 'strange:') + j + (R === ok ? ':all' : ''), R, ok, function (it) { return C.norm(it.words[it.keys[j]]); }); });
-    var s1 = C.slot(rng, { label: fb ? 'Word' : 'First word', answer: k1, pool: dist[0].support, draw: dist[0].draw, freq: dist[0].freq, neighbours: X.neighbours, avoid: [k2] });
-    var s2 = C.slot(rng, { label: fb ? 'Number' : 'Second word', answer: k2, pool: dist[1].support, draw: dist[1].draw, freq: dist[1].freq, neighbours: X.neighbours, avoid: [k1], type: fb ? 'number' : undefined });
+    var dist = nat ? nat.dist : [0, 1].map(function (j) { return X.slotDist((fb ? 'strange:fb:' : 'strange:') + j + (R === ok ? ':all' : ''), R, ok, function (it) { return C.norm(it.words[it.keys[j]]); }); });
+    // a natural sentence says more words than its keys: none of them may be a foil (it was heard)
+    var others = function (k) { return nat ? hit.item.words.filter(function (w) { return C.norm(w) !== C.norm(k); }) : []; };
+    var s1 = C.slot(rng, { label: fb ? 'Word' : 'First word', answer: k1, pool: dist[0].support, draw: dist[0].draw, freq: dist[0].freq, neighbours: X.neighbours, avoid: [k2].concat(others(k1)) });
+    var s2 = C.slot(rng, { label: fb ? 'Number' : 'Second word', answer: k2, pool: dist[1].support, draw: dist[1].draw, freq: dist[1].freq, neighbours: X.neighbours, avoid: [k1].concat(others(k2)), type: fb ? 'number' : undefined });
     var slots = [s1, s2].filter(function (sl, j) { return dist[j].support.length >= 3 && sl.options.length >= 2; });
     if (!slots.length) slots = [s1];
     var vo = X.voice(hit.voice), c = meta(hit.clip);
@@ -127,11 +133,39 @@
         replays: [C.withWords(audio)] },
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }] },
       meta: { items: [k1, k2], voices: [hit.voice], family: d.id, levelLabel: d.levels[lvl], probe: false, ctxKey: 'strange', cond: cond,
-        accent: vo.accent, synthetic: vo.src === 'kokoro' || vo.src === 'piper-libritts', offsetDb: (c && c.diff) || 0, text: hit.item.text, relaxed: relaxed,
+        accent: vo.accent, synthetic: vo.src === 'kokoro' || vo.src === 'piper-libritts', natural: !!nat, offsetDb: (c && c.diff) || 0, text: hit.item.text, relaxed: relaxed,
         leadIn: lead, levelRank: null, maskerWords: [], live: liveInfo, stress: stress, bed: X.bedLog(beds), yardstick: C.yardstick(setting, ctx),
         // where each slot's answer is said in the clip (part, word indices), for meta.offsets after the render
         scoredAt: slots.map(function (sl) { var w = C.wordSpan(hit.clip, sl.answer, hit.item.keys[sl.answer === k1 ? 0 : 1]); return w.length ? [[0, w]] : null; }) }
     };
+  }
+  /* D2 natural voices as targets (PLAN-v1.1 D2; docs/dev/STIMULI.md: LibriVox open-set sentences, data/vocab.js `open`):
+     the sentence's content words (its keys) are what can be asked; two of them, in sentence order, with options drawn
+     from every natural sentence's content words (the answer's own distribution, as for the phrases). */
+  var NATURAL = { p: 0.2, from: 0.4, min: 8 };
+  function naturalItems() {
+    var idx = X.idx(); idx.poolCache = idx.poolCache || {};
+    if (idx.poolCache['strange:nat']) return idx.poolCache['strange:nat'];
+    var out = ((ES.data && ES.data.vocab && ES.data.vocab.open) || []).filter(function (it) {
+      var c = idx.man[it.id];
+      return c && c.voice === it.voice && X.kindsOf(it.voice, c.kind).indexOf(it.id) >= 0 && (it.keys || []).length >= 2 && !it.probe;
+    }).map(function (it) { return { id: it.id, text: it.text, words: (it.words || I.adapt.words(it.text)).map(C.norm), keys: it.keys.slice(), voice: it.voice, clip: it.id }; });
+    out = out.filter(function (it) { return it.keys.every(function (k) { return it.words[k] && !X.isProbeWord(it.words[k]); }); });
+    return (idx.poolCache['strange:nat'] = out);
+  }
+  function natural(rng, ctx, breadth) {
+    var items = naturalItems();
+    if (items.length < NATURAL.min) return null;
+    var r = rng.fork('natural');
+    if (!(ctx && ctx.natural === true) && !(breadth >= NATURAL.from && r.next() < NATURAL.p)) return null;
+    // a talker block (ctx.voices, B2) keeps its voice: a natural sentence only when that voice is a reader
+    if (ctx && Array.isArray(ctx.voices) && ctx.voices.length) { items = items.filter(function (it) { return ctx.voices.indexOf(it.voice) >= 0; }); if (!items.length) return null; }
+    var recent = C.recentOf(ctx) || [], fresh = items.filter(function (it) { return recent.indexOf(it.voice) < 0; });
+    var it = C.pick(r, fresh.length ? fresh : items), ks = C.sample(r, it.keys, 2).sort(function (a, b) { return a - b; });
+    var all = [];
+    items.forEach(function (x) { x.keys.forEach(function (k) { all.push(x.words[k]); }); });
+    var d = C.answerDist(all.map(function (w) { return { w: w }; }), function (o) { return o.w; });
+    return { hit: { item: { id: it.id, text: it.text, words: it.words, keys: ks, natural: true }, voice: it.voice, clip: it.clip }, dist: [d, d] };
   }
   // setting.live as delivered: the floor, and the pace when the family is 'uneven'
   function liveOut(L, cnd) { var o = C.liveSetting(L); if (cnd.pace) o.pace = { m: cnd.pace }; return o; }
@@ -158,5 +192,6 @@
     if (Object.keys(tiers).some(function (t) { var k = Object.keys(tiers[t]).length; return nAcc(k, b1) > nAcc(k, b0); })) out.push('voices from more other-language models');
     return out;
   }
-  I.strange = { ready: function () { return I.adapt.ready('strange'); }, make: make, exposure: exposure, variety: variety, families: function () { return E.dials.strange.map(function (d) { return d.id; }); } };
+  I.strange = { ready: function () { return I.adapt.ready('strange'); }, make: make, exposure: exposure, variety: variety, naturalItems: naturalItems, NATURAL: NATURAL,
+    families: function () { return E.dials.strange.map(function (d) { return d.id; }); } };
 })(typeof window !== 'undefined' ? window : globalThis);

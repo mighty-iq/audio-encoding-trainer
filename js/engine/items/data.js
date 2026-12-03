@@ -20,7 +20,7 @@
     if (cache && cache.man === man && cache.vdat === voices && cache.vocab === vocab && cache.ver === (D.manifest && D.manifest.version)) return cache;
     var ids = Object.keys(man);
     var sig = (D.manifest && D.manifest.version) + ':' + ids.length + ':' + Object.keys(voices).length + ':' + key;
-    var X = { sig: sig, ver: D.manifest && D.manifest.version, stage: stage || null, byVK: {}, byKT: {}, byVKT: {}, beds: {}, voices: [], probeWords: {}, man: man, vdat: voices, vocab: vocab };
+    var X = { sig: sig, ver: D.manifest && D.manifest.version, stage: stage || null, byVK: {}, byKT: {}, byVKT: {}, beds: {}, rirs: [], voices: [], probeWords: {}, man: man, vdat: voices, vocab: vocab };
     var inStage = {};
     // probe-only words: the matrix probe vocabulary and story texts, plus any word that only probe clips speak
     var mx = vocab.matrix || {};
@@ -31,6 +31,7 @@
       if (stage === 'first' && packStage(c.pack) !== 'first') return;
       if (c.voice) inStage[c.voice] = 1;
       if (c.kind === 'bed') { (X.beds[c.bed || 'babble'] = X.beds[c.bed || 'babble'] || []).push(id); return; }
+      if (c.kind === 'rir') { if (c.room && +c.rt60 > 0) X.rirs.push(id); return; }     // D3 measured rooms
       if (!c.voice || !voices[c.voice] || voices[c.voice].set !== 'train') return;
       var t = C.norm(c.text);
       if (X.probeWords[t]) return;
@@ -352,7 +353,7 @@
     pool.forEach(function (v) { inPool[v] = 1; });
     (avoidVoices || []).forEach(function (v) { avoid[v] = 1; });
     var order = C.shuffle(rng, items), fallback = null;
-    for (var i = 0; i < order.length && i < 80; i++) {
+    for (var i = 0; i < order.length; i++) {          // every item (D4: pools of 150–300; no fixed cap)
       var it = order[i], ids = kind === 'any' && I.adapt ? I.adapt.clipsOf(it) : (X.byKT[kind + '|' + C.norm(it.text)] || []);
       var vs = ids.filter(function (id) { return inPool[X.man[id].voice]; });
       if (!vs.length) continue;

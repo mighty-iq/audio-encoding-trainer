@@ -85,6 +85,7 @@
     function walk(a) {
       if (!a) return;
       (a.parts || []).forEach(function (p) { if (p.clip) out.push(p.clip); });
+      if (a.room && a.room.ir) [].concat(a.room.ir).forEach(function (id) { out.push(id); });
       (a.beds || []).forEach(function (b) { if (b.bed) out.push(b.bed); (b.clips || []).forEach(function (c) { out.push(c); }); });
       if (a.live) { [a.live.target].concat(a.live.decoys || []).forEach(function (d) { if (d && d.clip) out.push(d.clip); }); if (a.live.bed) walk({ beds: [a.live.bed] }); }
     }

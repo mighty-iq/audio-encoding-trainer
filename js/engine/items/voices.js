@@ -54,14 +54,14 @@
     function wordsOf(v) { return nouns.filter(function (w) { return X.has(v, 'word', w); }); }
     function findable(v) { return phr ? A.callsignBy(v).length > 0 : wordsOf(v).length > 0; }
     var allMet = cast.length > 0 && cast.every(function (v) { return met.indexOf(v) >= 0; });
-    var task = ctx.task || (met.length < Math.max(2, k) && !allMet ? 'meet' : breadth >= 0.4 && C.chance(rng, 0.25) ? 'find' : 'who');
+    var task = ctx.task || (met.length < Math.max(2, k) && !allMet ? 'meet' : rotateDue(rng, ctx, lr, met, allMet, k) ? 'meet' : breadth >= 0.4 && C.chance(rng, 0.25) ? 'find' : 'who');
     // ladder (meta.relaxed): 'who' needs two met voices, else 'find' (all met, one findable) or 'meet'; 'find' needs a
     // met voice that has a phrase, else 'who' (two met) or 'meet'; 'meet' with a one-voice cast uses stand-in names
     var relaxed = [], canWho = met.length >= 2, canFind = met.some(findable);
     if (task === 'who' && !canWho) { task = canFind && allMet ? 'find' : 'meet'; relaxed.push('who → ' + task); }
     if (task === 'find' && !canFind) { task = canWho ? 'who' : 'meet'; relaxed.push('find → ' + task); }
     var parts = [], beds = [], slots, target, prompt, fb, others = [], setOut = { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup };
-    var lim = null, words = '';
+    var lim = null, words = '', line = null;
     if (task === 'meet') {
       var order = C.shuffle(ES.core.rng('cast:' + (ctx.playerSeed || 'p')), cast);
       target = order.filter(function (v) { return met.indexOf(v) < 0; })[0] || C.pick(rng, cast);
@@ -82,7 +82,11 @@
       var ch = choose(rng, target, met, Math.min(k, met.length), lvl);
       others = ch.list; dials.similar = Math.min(lvl, ch.level === 0 && lvl > 0 ? 0 : lvl);
       dials.cast = Math.max(0, Math.min(4, others.length + 1 - 2));
-      var utt = utterance(rng, target, len, nouns), nW = utt.filter(function (id) { var c = meta(id); return c && c.kind === 'word'; }).length;
+      // D4/D5: a sentence-length clip is one of the lines every cast voice says (vocab.voicesLines), so the words never
+      // tell who is talking; only a line that the target and every voice on offer say (else the voice's own clips)
+      line = len === 'sentence' || len === undefined ? sharedLine(rng, [target].concat(others)) : null;
+      if (!line && (len === 'sentence' || len === undefined) && (V.voicesLines || []).length) relaxed.push('no shared line');
+      var utt = line ? [line.clip] : utterance(rng, target, len, nouns), nW = utt.filter(function (id) { var c = meta(id); return c && c.kind === 'word'; }).length;
       // the clip length as delivered (1.0.1, C9): one word clip = 'one word', two = 'a few words', else a sentence or
       // phrase, whatever was asked for (a build without word clips plays sentences at every level)
       var gotLen = nW === utt.length && nW === 1 ? 2 : nW === utt.length && nW === 2 ? 1 : 0;
@@ -150,18 +154,37 @@
       feedback: { text: fb, replays: task === 'meet' ? [] : [C.withWords(audio), alone] },
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: task === 'who' ? '' : nameOf(target) }] },
       meta: { items: [slots[0].answer], voices: [target].concat(others), family: null, probe: false, ctxKey: 'voices', cond: task, task: task,
-        cast: [target].concat(task === 'who' ? others : []), newVoice: task === 'meet' ? target : null, offsetDb: 0, relaxed: relaxed,
+        cast: [target].concat(task === 'who' ? others : []), newVoice: task === 'meet' ? target : null, line: line ? line.id : null, offsetDb: 0, relaxed: relaxed,
         limited: lim, text: words || null, leadIn: lead, live: liveInfo, stress: false, bed: X.bedLog(beds), yardstick: C.yardstick(setting, ctx),
         levelRank: task === 'find' ? 1 + parts.filter(function (p) { return p.role === 'masker' && p.db > 1e-9; }).length : null,
         maskerWords: task === 'find' ? (spoken || []).map(function (w) { return [w]; }) : [], scoredAt: scoredAt }
     };
   }
-  /** The most cast voices a player can meet in this build: new voices are met only while fewer are known than the
-      cast dial's size (make(): met < max(2, k)), so at most the dial's largest size (6) of the cast. The game offers
-      only the "know N voices" milestones up to this number (1.0.1, C9). */
-  function maxMet() {
-    var d = E.dialDef('voices', 'cast'), top = d ? Math.max.apply(null, d.values) : 6;
-    return Math.min(castVoices().length, Math.max(2, top));
+  /** The most cast voices a player can meet in this build: every cast voice, since 1.1 rotates the cast (D5: once
+      every met voice has been heard ROTATE.heard times, a set may introduce one new voice). The game offers only the
+      "know N voices" milestones up to this number (1.0.1, C9). */
+  function maxMet() { return castVoices().length; }
+  /* D5 (PLAN-v1.1: players meet voices beyond the first six): when the player has met at least as many voices as the
+     cast dial shows and every one of them has been heard ROTATE.heard times, a trial meets a new voice with chance
+     ROTATE.p, at most one new voice per set. A familiar voice helps against a competing talker without being named
+     (Holmes 2018), so the cast keeps growing slowly instead of stopping at six. */
+  var ROTATE = { heard: 30, p: 0.1 };
+  function rotateDue(rng, ctx, lr, met, allMet, k) {
+    if (allMet || met.length < Math.max(2, k) || (ctx && (ctx.tutorial || ctx.yardstick))) return false;
+    var m = C.memo(ctx), heard = (lr && lr.state && lr.state.cast) || {};
+    if (m.metNew) return false;
+    if (!met.every(function (v) { return (heard[v] || 0) >= ROTATE.heard; })) return false;
+    if (rng.fork('rotate').next() >= ROTATE.p) return false;
+    m.metNew = true;
+    return true;
+  }
+  /** A shared line (vocab.voicesLines) said by every voice of `voices`, with the first voice's clip, or null. */
+  function sharedLine(rng, voices) {
+    var L = ((ES.data && ES.data.vocab && ES.data.vocab.voicesLines) || []).filter(function (l) {
+      return voices.every(function (v) { return (l.voices || []).indexOf(v) >= 0 && X.clipFor(v, 'sentence', l.text); });
+    });
+    var l = C.pick(rng.fork('line'), L);
+    return l ? { id: l.id, text: l.text, clip: X.clipFor(voices[0], 'sentence', l.text) } : null;
   }
   /** The hardest clip length this build can play (the length dial's level index): 'one word' (2) when cast voices
       have single-word clips, else 0, a sentence or phrase at every level (1.0.1, C9). Read by E.limits. */
@@ -174,5 +197,6 @@
   // the plateau breaker's text (1.0.1, C9).
   function variety(b0, b1) { return b0 < 0.4 && b1 >= 0.4 ? ['trials where you find a voice you know in a crowd'] : []; }
   function partsEnd(parts) { var e = 0.5; parts.forEach(function (p) { var c = X.clip(p.clip); e = Math.max(e, (+p.at || 0) + ((c && c.dur) || 0.6)); }); return e; }
-  I.voices = { make: make, cast: castVoices, nameOf: nameOf, maxMet: maxMet, lengthTop: lengthTop, variety: variety, ready: function () { return I.adapt.ready('voices'); } };
+  I.voices = { make: make, cast: castVoices, nameOf: nameOf, maxMet: maxMet, lengthTop: lengthTop, variety: variety, sharedLine: sharedLine, ROTATE: ROTATE,
+    ready: function () { return I.adapt.ready('voices'); } };
 })(typeof window !== 'undefined' ? window : globalThis);

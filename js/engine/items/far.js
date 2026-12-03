@@ -15,6 +15,25 @@
   var BEDS = { small: ['hum'], medium: ['cafe', 'hum'], large: ['babble', 'station', 'cafe'], hall: ['hall', 'babble', 'station'] };
 
   function val(id, i) { var d = E.dialDef('far', id); return d.values[Math.max(d.min, Math.min(d.max, Math.round(i)))]; }
+  /* D3 measured rooms (PLAN-v1.1 D3; docs/dev/STIMULI.md "Measured rooms": 20 responses of the Aachen database, kind
+     'rir'): next to the synthetic rooms, a room is a measured one when its size holds the distance (≤ 0.8 × its length,
+     CONTRACTS §12 R1) and its reverberation time (T20) sits within one step of the dial's; the dial then reports the
+     step nearest the measured time, and the renderer adds the direct sound at the distance's ratio (room.ir). Several
+     rooms trained reach new rooms (Vlahou 2019). */
+  var MEASURED = { p: 0.2, k: 0.2 };
+  function rtLevel(rt) { var d = E.dialDef('far', 'rt60'), bi = 0; d.values.forEach(function (v, i) { if (Math.abs(v - rt) < Math.abs(d.values[bi] - rt)) bi = i; }); return bi; }
+  function measuredRoom(rng, lvl, distM) {
+    var out = [];
+    (X.idx().rirs || []).forEach(function (id) {
+      var c = X.clip(id), rm = c && c.room;
+      if (!rm || !X.ROOM_LEN[rm.size] || !(+c.rt60 > 0) || distM > 0.8 * X.ROOM_LEN[rm.size]) return;
+      var L = rtLevel(+c.rt60);
+      if (Math.abs(L - lvl) <= 1) out.push({ id: id, c: c, L: L });
+    });
+    if (!out.length) return null;
+    var best = Math.min.apply(null, out.map(function (o) { return Math.abs(o.L - lvl); }));
+    return C.pick(rng, out.filter(function (o) { return Math.abs(o.L - lvl) === best; }));
+  }
 
   function make(rng, setting, ctx) {
     ctx = ctx || {};
@@ -42,9 +61,19 @@
     var size = SIZES[sizeIdx];
     if (breadth >= 0.5 && C.chance(rng, 0.4)) size = SIZES[Math.min(3, Math.max(0, sizeIdx + (C.chance(rng, 0.5) ? 1 : -1)))];
     size = X.fitSize(size, distM);
-    var last = ctx.lastRoom || C.memo(ctx).lastRoom, room;
-    if (last && last.size === size && !C.chance(rng, 0.8 * breadth)) room = { rt60: rt, dist: distM, size: size, seed: last.seed };
-    else room = X.room(rng, rt, distM, size);
+    var last = ctx.lastRoom || C.memo(ctx).lastRoom, room, measured = null;
+    if (last && last.size === size && !C.chance(rng, 0.8 * breadth)) {
+      room = { rt60: rt, dist: distM, size: size, seed: last.seed };
+      // the same measured room again while it holds the distance and its reverberation is the dial's step
+      if (last.ir && distM <= 0.8 * X.ROOM_LEN[last.size] && rtLevel(last.rt60) === Math.round(dials.rt60)) { room.ir = last.ir; room.rt60 = last.rt60; if (last.name) room.name = last.name; measured = { id: last.ir }; }
+    } else {
+      // D3: a new room is a measured one on MEASURED.p + variety × MEASURED.k of the draws, when one fits
+      var mr = rng.fork('measured').next() < MEASURED.p + MEASURED.k * breadth ? measuredRoom(rng.fork('measured-pick'), Math.round(dials.rt60), distM) : null;
+      if (mr) {
+        measured = mr; dials.rt60 = mr.L; rt = Math.round(mr.c.rt60 * 100) / 100;
+        room = { rt60: mr.c.rt60, dist: distM, size: mr.c.room.size, seed: 1 + C.ri(rng.fork('measured-seed'), 9999), ir: mr.id, name: mr.c.room.name };
+      } else room = X.room(rng, rt, distM, size);
+    }
     size = room.size;
     var meta = X.clip, t = 0.35, parts = [];
     if (carrier) {
@@ -92,11 +121,11 @@
       audio: audio,
       question: { prompt: cs ? 'What did the voice say after the first phrase?' : 'Which words did the voice say after the first sentence?', slots: slots },
       // 1.0.1 (plan A5): the with-words replay is the same sound as 1.0's "Again from N m", so it takes its place
-      feedback: { text: '“' + hit.item.text + '”, from ' + distM + ' m in a ' + size + ' room (' + rt + ' s echo).',
+      feedback: { text: '“' + hit.item.text + '”, from ' + distM + ' m in ' + (room.name ? 'a ' + room.name.replace(/ \(.*\)$/, '') + ', a measured room' : 'a ' + size + ' room') + ' (' + rt + ' s echo).',
         replays: [C.withWords(audio), { label: 'Up close', audio: near }] },
       picture: { voices: [{ id: 'v0', role: 'target', az: az, dist: distM, label: '' }], room: { size: size, rt60: rt } },
       meta: { items: slots.map(function (sl) { return sl.answer; }), voices: [hit.voice], family: null, probe: false, ctxKey: 'far', cond: 'room:' + size, relaxed: relaxed,
-        room: room, offsetDb: (c && c.diff) || 0, text: hit.item.text, leadIn: lead, levelRank: null, maskerWords: [], live: liveInfo, stress: L.stress,
+        room: room, measured: measured ? measured.id : null, offsetDb: (c && c.diff) || 0, text: hit.item.text, leadIn: lead, levelRank: null, maskerWords: [], live: liveInfo, stress: L.stress,
         masker: nm.info, bed: nm.info.bed, yardstick: C.yardstick(setting, ctx), limited: L.limited || undefined,
         // where each slot's answer is said in the target clip (part, word indices), for meta.offsets after the render
         scoredAt: slots.map(function (sl) { var w = kw[sl.answer === k1 ? 0 : 1]; return w.length ? [[parts.length - 1, w]] : null; }) }
@@ -116,5 +145,5 @@
     if (b0 < 0.5 && b1 >= 0.5) out.push('rooms of other sizes');
     return out;
   }
-  I.far = { make: make, exposure: exposure, variety: variety, ready: function () { return I.adapt.ready('far'); } };
+  I.far = { make: make, exposure: exposure, variety: variety, measuredRoom: measuredRoom, rtLevel: rtLevel, MEASURED: MEASURED, ready: function () { return I.adapt.ready('far'); } };
 })(typeof window !== 'undefined' ? window : globalThis);
