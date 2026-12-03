@@ -273,3 +273,38 @@ docs/dev/requests.md (17:13, 17:28, 17:29 UTC).
   Other owners' suites run by this builder: ex_a 68 + 76 + 35, ex_b 61 + 99 + 15 + 21 + 12, game 110, all passing.
 - Open: D1 lazy packs (ES.core.loader.pack) are not in this brief (index.html loads every pack); the m1-engine
   finding in requests 17:13 (a blocked set that holds a condition dial never updates tmr).
+
+## 2026-12-03 19:24 UTC — m4-ui: D1 lazy packs and the M4 answers (brief docs/dev/briefs/m4-ui.md)
+Builder m4-ui (shell and js/ex paths, Seek files excepted from 19:00 UTC: m6-seek's). Requests answered in
+docs/dev/requests.md (18:13 proposal, superseded by m4-engine 18:29; replies 19:07 UTC). Version 1.1.0-dev (lead).
+- D1, loading: js/core/loader.js `ES.core.loader.pack(name)` injects audio/pack-<name>.js once as a classic script
+  (Pages, the worker's cache, file:// multi-file) and resolves when ES.packs[name] is in; ensure(names, {onProgress})
+  never rejects; a failure rejects and a later call retries; the single file sets ES_CONFIG.packsInline and never
+  injects. js/ui/packgate.js: before a set's first trial (custom views too) and before a tutorial, the packs the set
+  reads in its planned phase (ES.engine.packsNeeded; set.plan.packs) load behind "Loading sounds…" (shown after 250 ms,
+  MB on a bar; failure: Try again or Skip this set → "passed over"), then the likely beds decode (bedsNeeded →
+  assets.preload); only packs that hold manifest clips are waited for. Results loads the next set's packs between
+  sets. The session passes the planned phase to flow.start.
+- D1, files: tools/build-index.mjs lists only packs staged 'first' (others load on demand) and has --rev REV (a block
+  of committed files only: how index.html is committed now) and --lazy; tools/build-single.mjs inlines every lazy pack;
+  sw.js installs FILES (index.html's files, first packs included), copies LAZY packs an older cache holds, and fetches
+  the rest on {type:'fill'}, which js/core/pwa.js sends after a logged session or 15 s into a later visit of a player
+  who has trained, never in a set; a lazy pack fetched on demand is kept when its bytes match.
+- D1 measured (tests/e2e/shell_packs.py, a server that serves like Pages: gzip, ETag/304, max-age 600, worker on):
+  a new player's first session through three answers and the worker's install: 3.45 MB on the wire (6.55 MB of files
+  before gzip), no later or Lab pack requested; after the session every lazy pack is in the worker cache and loads
+  offline. Single file: every pack at load, no injection.
+- M4: js/ui/answerbox.js (keys, typed lines, Tap instead, Not there, I didn't catch it, rt), trialview.js (state
+  'again', M4 feedback lines, the fast line, answerAt()), session-info.js (m4Out: the fast line once a session; recOf:
+  aside, notThere, again, typed), widgets.js tally/glyph row (set-aside trials out of the counts, a dot), results.js
+  (one tip card from flow.end's tip, never beside a plateau card; the set-aside line), play.js (set intros for Type it
+  rounds and the first six-choice set; profile.cards m4-six-<ex>), settings.js ("Answer by tapping",
+  profile.settings.answerTap, not in the schema so 1.0 profiles read back unchanged), store-merge.js (bedx, fmt, fa,
+  ep newer at; rt the longer list; conf theirs; d0 the earlier day), playtest.js (a Sounds line: packs, decoded MB).
+- Tests: unit 377/377 (core.loader 11, core.m4 3 new); browser shell 1,166/1,168 on the shared tree at 19:20 UTC (the
+  two: shell_m4's typo case, fixed since: no typo is allowed in a 3-letter word; shell_packs' first page load timed
+  out under four browsers, given 90 s since); shell_m4 75/75 and shell_packs 37/37 on their own; pwa 63/63 (now:
+  core at install, a fill, lazy packs across an update, a lazy pack offline). e2e helpers tap 650–1,050 ms after the
+  answers open (harness.wait_open): a faster tap is set aside by the engine (600 ms floor).
+- Open: the Lab's and the game's pack waits (requests to m6-lab and m5-game, 19:07 UTC); disk vs HEAD index: other
+  builders' uncommitted scripts stay out until they commit and rebuild with --rev HEAD.

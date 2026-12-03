@@ -193,3 +193,8 @@ merge rule `trace`; m4-engine: learner CLEAN `trace`, Seek's plateau counting n 
 (m4-ui: the fixture pack gate). A fresh-agent two-minute test of Seek is the lead's M6 check. Decisions for the lead's
 DECISIONS.md: the law (15 dB by 3 m, d0 0.4 m), the ratchet steps, the catch and stall rules, yardstick 3rd and every
 8th, ⌊n/3⌋ earned search scenes, the balanced mix, the 24-s seated bed, a board = one trial of the day's amount.
+
+## 2026-12-03 19:24 UTC — m4-ui: views for M4 (brief docs/dev/briefs/m4-ui.md)
+- Voices: prompts say "type" in typed rounds ("Who is talking? Type the name.", "…and type the word … said").
+- Echo typed rounds use one labelled line per question (question.typeLayout 'each', the shell's answer box).
+- ex_b_common.answer waits until the answers have been open ~650 ms (a faster tap is set aside, M4 A7).

@@ -176,3 +176,11 @@ Next: rerun ex_a_tutorial.py --miss once the shell fix lands; then final report.
   an edge past them reads "(top)"; ES.ex.strategies.add(cards) for other modules' cards (exB 2026-11-26 19:12).
 - Tests: tests/e2e/ex_a_layout.py's Help check passes the exercise to the kit's range. Runs (shared tree after the M3
   merge): ex_a_tutorial 68/68, --miss 76/76, ex_a_layout --quick 35/35; unit exa-views passes.
+
+## 2026-12-03 19:24 UTC — m4-ui: views for M4 (brief docs/dev/briefs/m4-ui.md)
+- Crowd and Far: on a "not there" trial (meta.catch) prepare() keeps the engine's feedback.text ("Nora did not call
+  this time…") and leaves out the alone / up-close replays (no voice to play); question, picture and keys stay as on
+  every trial, so nothing cues it before the answer.
+- Prompts say "type" in typed rounds (ES.ex._kit.verb(trial)): Crowd, Far, Strange voices, Repair.
+- Tests: ex_a_tutorial 68/68 and --miss 76/76, ex_a_layout --quick 35/35 on the shared tree (two-minute start kept;
+  tutorials never type or show the extra keys); ex_a_common.answer waits until the answers have been open ~650 ms.

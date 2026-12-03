@@ -168,8 +168,8 @@ def first_session(h, c, lazy):
         tab = new_tab(h.browser, viewport=(390, 844), real=True, touch=True, config={'pwa': True},
                       init=preset({'profile': {'v': 1, 'welcomeSeen': 1, 'tutorials': TUTORIALS}}))
         pg = tab.page
-        pg.goto(srv.base + '/index.html')
-        wait_ready(pg, 30000)
+        pg.goto(srv.base + '/index.html', wait_until='domcontentloaded', timeout=90000)
+        wait_ready(pg, 60000)
         close_sheets(pg)
         # the real planner; sets of custom views (Seek's scene) are left out, as in shell_real
         pg.evaluate("""() => { const P = ES.engine.planner, orig = P.session; P.session = function () { const p = orig.apply(P, arguments);
@@ -211,8 +211,8 @@ def first_session(h, c, lazy):
         missing = [f for f in lazy.values() if not any(u.endswith('/' + f) for u in cached)]
         c.ok(not missing, 'after the session: every lazy pack is in the worker cache', missing)
         c.ok(srv.paths('').count('audio/pack-repair.js') <= 1, 'after the session: each lazy pack was fetched once', srv.paths('').count('audio/pack-repair.js'))
-        pg.goto(srv.base + '/index.html')
-        wait_ready(pg, 30000)
+        pg.goto(srv.base + '/index.html', wait_until='domcontentloaded', timeout=90000)
+        wait_ready(pg, 60000)
         srv.refuse = set(lazy.values())                         # the network no longer has them: the cache must
         before = len(srv.log)
         res = pg.evaluate("() => ES.core.loader.pack('repair').then(r => ({ ok: true, r }), e => ({ ok: false, e: String(e) }))")
@@ -238,8 +238,8 @@ def returning(h, c, lazy):
         tab = new_tab(h.browser, viewport=(360, 640), real=True, touch=True,
                       init=preset({'profile': {'v': 1, 'welcomeSeen': 1, 'tutorials': TUTORIALS}}))
         pg = tab.page
-        pg.goto(srv.base + '/index.html')
-        wait_ready(pg, 30000)
+        pg.goto(srv.base + '/index.html', wait_until='domcontentloaded', timeout=90000)
+        wait_ready(pg, 60000)
         close_sheets(pg)
         need = pg.evaluate("() => ES.ui.packGate.missing({ exId: 'repair', plan: { packs: 'all' } })")
         c.ok('repair' in need, "returning: Repair's set needs packs that are not loaded", need)
@@ -270,8 +270,8 @@ def returning(h, c, lazy):
         tab = new_tab(h.browser, viewport=(360, 640), real=True, touch=True,
                       init=preset({'profile': {'v': 1, 'welcomeSeen': 1, 'tutorials': TUTORIALS}}))
         pg = tab.page
-        pg.goto(srv.base + '/index.html')
-        wait_ready(pg, 30000)
+        pg.goto(srv.base + '/index.html', wait_until='domcontentloaded', timeout=90000)
+        wait_ready(pg, 60000)
         close_sheets(pg)
         pg.evaluate("() => ES.ui.session.start({ sets: [{ exId: 'echo', trials: 1, packs: 'all' }, { exId: 'echo', trials: 1, packs: 'all' }] })")
         pg.wait_for_selector('[data-pack-gate="failed"]', timeout=15000)
@@ -296,8 +296,8 @@ def returning(h, c, lazy):
         tab = new_tab(h.browser, viewport=(360, 640), real=True, touch=True,
                       init=preset({'profile': {'v': 1, 'welcomeSeen': 1, 'tutorials': {k: v for k, v in TUTORIALS.items() if k != 'echo'}}}))
         pg = tab.page
-        pg.goto(srv.base + '/index.html')
-        wait_ready(pg, 30000)
+        pg.goto(srv.base + '/index.html', wait_until='domcontentloaded', timeout=90000)
+        wait_ready(pg, 60000)
         close_sheets(pg)
         pg.evaluate("() => { ES.engine.learner.state.n = 120; ES.engine.learner.state.d0 = 'Sun Nov 29 2026'; ES.engine.learner.save(); }")
         pg.evaluate("() => ES.ui.session.start({ sets: [{ exId: 'echo', trials: 1, packs: 'all' }] })")
@@ -316,8 +316,8 @@ def files(h, c, lazy):
     """6: file:// multi-file and the single file."""
     tab = new_tab(h.browser, viewport=(390, 844), real=True, init=preset({'profile': {'v': 1, 'welcomeSeen': 1, 'tutorials': TUTORIALS}}))
     pg = tab.page
-    pg.goto(file_url())
-    wait_ready(pg, 30000)
+    pg.goto(file_url(), wait_until='domcontentloaded', timeout=90000)
+    wait_ready(pg, 60000)
     close_sheets(pg)
     res = pg.evaluate("() => ES.core.loader.pack('rooms').then(r => ({ ok: true, r }), e => ({ ok: false, e: String(e) }))")
     c.ok(res.get('ok') and pg.evaluate("() => !!ES.packs.rooms"), 'file:// multi-file: a lazy pack arrives by script tag', res)
