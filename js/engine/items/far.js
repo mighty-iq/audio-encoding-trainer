@@ -22,6 +22,31 @@
      step nearest the measured time, and the renderer adds the direct sound at the distance's ratio (room.ir). Several
      rooms trained reach new rooms (Vlahou 2019). */
   var MEASURED = { p: 0.2, k: 0.2 };
+  /* Delivered acoustics (fix-2 task 3; requests 2026-12-03 18:02 UTC, m23-audio). The renderer's rooms (CONTRACTS §12
+     R1; js/audio/dsp/room.js, js/audio/render-prep.js): a synthetic room's critical distance is 0.057·√(2V/RT60) for its
+     size word's volume; a measured response keeps its own, dc = dist_m·10^(drr/20) from its manifest entry, so a talker
+     at r m hears DRR = 20·log10(dc / r) in both. At the same distance a measured room can be much drier (or wetter)
+     than the synthetic room of its size word, so the distance step the learner and the trial row use is the delivered
+     one (as the delivery limits do: M0.1): the step whose distance gives the delivered DRR in that synthetic room (same
+     size word, same RT60), nearest on a log scale. The talker's real distance stays in the words and the picture. */
+  var VOL = { small: 5 * 4 * 2.7, medium: 10 * 7 * 3.2, large: 22 * 15 * 6, hall: 38 * 24 * 12 };
+  function critDist(rt60, size) { return 0.057 * Math.sqrt(2 * (VOL[size] || VOL.medium) / Math.max(0.05, rt60)); }
+  function r2(x) { return Math.round(x * 100) / 100; }
+  /** {rt60, drrDb, dc, measured, dist (the distance step delivered), eqM (its synthetic distance; measured rooms)}. */
+  function acoustics(room, distM, dLvl) {
+    var c = room && room.ir ? X.clip(room.ir) : null, out = { rt60: r2(+room.rt60), measured: room.ir || null, dist: dLvl };
+    if (c && typeof c.drr === 'number') {
+      var ref = c.room && +c.room.dist > 0 ? +c.room.dist : distM, dc = ref * Math.pow(10, c.drr / 20), d = E.dialDef('far', 'dist');
+      out.rt60 = r2(+c.rt60 > 0 ? +c.rt60 : +room.rt60); out.dc = r2(dc); out.drrDb = r2(20 * Math.log10(dc / distM));
+      var req = critDist(+c.rt60 > 0 ? +c.rt60 : +room.rt60, room.size) * distM / dc, best = 0;
+      d.values.forEach(function (v, i) { if (Math.abs(Math.log(v / req)) < Math.abs(Math.log(d.values[best] / req)) - 1e-12) best = i; });
+      out.dist = best; out.eqM = r2(req);
+    } else {
+      var dcS = critDist(+room.rt60, room.size);
+      out.dc = r2(dcS); out.drrDb = r2(20 * Math.log10(dcS / distM));
+    }
+    return out;
+  }
   function rtLevel(rt) { var d = E.dialDef('far', 'rt60'), bi = 0; d.values.forEach(function (v, i) { if (Math.abs(v - rt) < Math.abs(d.values[bi] - rt)) bi = i; }); return bi; }
   function measuredRoom(rng, lvl, distM) {
     var out = [];
@@ -81,6 +106,10 @@
       } else room = X.room(rng, rt, distM, size);
     }
     size = room.size;
+    // the delivered acoustics; a measured room's distance step is the one it delivers (the planned step stays in meta)
+    var dPlan = Math.round(+dials.dist || 0), ac = acoustics(room, distM, dPlan);
+    ac.planned = dPlan;
+    if (ac.dist !== dPlan) dials.dist = ac.dist;
     var meta = X.clip, t = 0.35, parts = [];
     if (carrier) {
       parts.push({ clip: carrier, at: t, db: 0, role: 'cue', room: true });
@@ -132,7 +161,9 @@
       picture: { voices: [{ id: 'v0', role: 'target', az: az, dist: distM, label: '' }], room: { size: size, rt60: rt } },
       meta: { items: slots.map(function (sl) { return sl.answer; }), voices: [hit.voice], family: null, probe: false, ctxKey: 'far', cond: 'room:' + size, relaxed: relaxed,
         room: room, measured: measured ? measured.id : null, offsetDb: (c && c.diff) || 0, text: hit.item.text, leadIn: lead, levelRank: null, maskerWords: [], live: liveInfo, stress: L.stress,
-        masker: nm.info, bed: nm.info.bed, yardstick: C.yardstick(setting, ctx), limited: L.limited || undefined,
+        masker: nm.info, bed: nm.info.bed, yardstick: C.yardstick(setting, ctx), limited: L.limited || undefined, acoustics: ac,
+        // the trial bar names the real distance where the step learned is another (a measured room)
+        levelText: ac.dist !== dPlan && setting.focus === 'dist' ? 'Distance · ' + distM + ' m, a measured room' : undefined,
         // where each slot's answer is said in the target clip (part, word indices), for meta.offsets after the render
         scoredAt: slots.map(function (sl) { var w = kw[sl.answer === k1 ? 0 : 1]; return w.length ? [[parts.length - 1, w]] : null; }) }
     };
@@ -151,5 +182,6 @@
     if (b0 < 0.5 && b1 >= 0.5) out.push('rooms of other sizes');
     return out;
   }
-  I.far = { make: make, exposure: exposure, variety: variety, measuredRoom: measuredRoom, rtLevel: rtLevel, MEASURED: MEASURED, ready: function () { return I.adapt.ready('far'); } };
+  I.far = { make: make, exposure: exposure, variety: variety, measuredRoom: measuredRoom, rtLevel: rtLevel, acoustics: acoustics, critDist: critDist, MEASURED: MEASURED,
+    ready: function () { return I.adapt.ready('far'); } };
 })(typeof window !== 'undefined' ? window : globalThis);

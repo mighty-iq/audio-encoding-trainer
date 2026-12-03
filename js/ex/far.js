@@ -31,7 +31,8 @@
       return {
         goal: 'Someone in a room says two phrases. The first lets you hear the room; then tap what you heard in the second.',
         dials: {
-          dist: 'How far away the talker stands. Each doubling of distance makes the direct sound 6 dB weaker against the room’s echo.',
+          // fix-2 task 3: a measured room counts at the distance step it delivers (js/engine/items/far.js acoustics)
+          dist: 'How far away the talker stands. Each doubling of distance makes the direct sound 6 dB weaker against the room’s echo. Some rooms are recordings of real rooms, which can be clearer (or murkier) than our simulated room of that size at the same distance: there your level counts the distance that sounds as clear in the simulated room.',
           rt60: 'How long the room rings after a sound: about 0.35 s in an office, 0.6 s in a cafeteria, 2.5 to 3 s in a very echoey hall.',
           // 1.1 plan A1 (js/engine/items/data.js noiseMix): a fresh mix every trial
           noise: 'How loud the voice is against the room’s noise, from a quiet room to noise louder than the voice. The noise is mixed fresh for every trial: a babble of other talkers, a synthetic noise (steady, rippling or speech played backwards) and a stretch of a real room recording at 10 to 30 % of it, its tone tilted a little, so no background repeats exactly.',

@@ -233,7 +233,8 @@ tests.push(
   } },
   { name: 'Trial rows carry the M4 columns (answered, options, "not there", set aside, rt, foil sources, typed kinds); v2 rows from before pad', fn(ES, assert) {
     const E = ES.engine, F = E.features;
-    assert.deepEqual(F.ROW_V2.slice(-7), ['answered', 'options', 'catch', 'aside', 'rt', 'src', 'kinds']);
+    assert.deepEqual(F.ROW_V2.slice(-9, -2), ['answered', 'options', 'catch', 'aside', 'rt', 'src', 'kinds']);
+    assert.deepEqual(F.ROW_V2.slice(-2), ['rt60', 'drr'], 'the delivered room last (fix-2 task 3)');
     const sp = E.items.far.make(ES.core.rng('row'), { dials: { dist: 2, rt60: 2, noise: 10 }, focus: 'dist' }, { breadth: 0.3 });
     sp.question.mode = 'type';
     const res = E.score(sp, { typed: sp.question.slots.map((s) => s.answer).join(' '), mode: 'type' }); res.rt = 2400;
@@ -244,7 +245,7 @@ tests.push(
     const tap = E.score(sp, { picks: sp.question.slots.map((s) => s.options.find((o) => o !== s.answer)) });
     const r2 = F.row(sp, tap, T0);
     assert.ok(r2[F.ROW_V2.indexOf('src')] === null || /pool|neighbour|error|phoneme|masker|context/.test(r2[F.ROW_V2.indexOf('src')]));
-    assert.equal(E.migrate.row(row.slice(0, F.ROW_V2.length - 7)).length, F.ROW_V2.length, 'an earlier v2 row pads');
+    assert.equal(E.migrate.row(row.slice(0, F.ROW_V2.length - 9)).length, F.ROW_V2.length, 'an earlier v2 row pads');
   } }
 );
 // fix-1 (2026-12-03): Seek Trace follow-ups (requests 18:53 and 19:15 UTC, m6-seek) and the typed scorer reading

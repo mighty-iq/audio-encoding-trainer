@@ -219,7 +219,22 @@ export function checkSpec(ES, X, spec) {
           if (near !== dset.rt60) E('measured room: the rt60 dial is not its nearest step');
         }
       } else if (Math.abs(room.rt60 - val(ES, 'far', 'rt60', dset.rt60)) > 1e-9) E('rt60 mismatch');
-      if (Math.abs(room.dist - val(ES, 'far', 'dist', dset.dist)) > 1e-9) E('distance mismatch');
+      // delivered acoustics (fix-2 task 3): the DRR at the talker from the response's manifest entry (dc = dist_m ·
+      // 10^(drr/20)) or the synthetic room's critical distance (0.057·√(2V/RT60)); a measured room's distance step is the
+      // one nearest (log) the distance with that DRR in the synthetic room of its size word and RT60; the talker stays
+      // at the planned step's distance
+      const ac = spec.meta.acoustics || {}, VOLS = { small: 54, medium: 224, large: 1980, hall: 10944 }, dcS = (rt, size) => 0.057 * Math.sqrt(2 * VOLS[size] / Math.max(0.05, rt));
+      const dv = dialsOf(ES, 'far').find((x) => x.id === 'dist').values;
+      if (typeof ac.planned !== 'number' || Math.abs(room.dist - val(ES, 'far', 'dist', ac.planned)) > 1e-9) E('distance mismatch');
+      if (room.ir && C[room.ir] && typeof C[room.ir].drr === 'number') {
+        const rc = C[room.ir], dc = (rc.room.dist > 0 ? rc.room.dist : room.dist) * Math.pow(10, rc.drr / 20), drr = 20 * Math.log10(dc / room.dist);
+        const req = dcS(rc.rt60, room.size) * room.dist / dc, near = dv.reduce((bi, v, i) => (Math.abs(Math.log(v / req)) < Math.abs(Math.log(dv[bi] / req)) - 1e-12 ? i : bi), 0);
+        if (Math.abs(ac.drrDb - drr) > 0.006 || Math.abs(ac.rt60 - rc.rt60) > 0.006) E('measured room: delivered drr ' + ac.drrDb + ' / rt60 ' + ac.rt60);
+        if (dset.dist !== near) E('measured room: distance step ' + dset.dist + ', delivered ' + near);
+      } else {
+        if (dset.dist !== ac.planned) E('synthetic room: the distance step moved');
+        if (Math.abs(ac.drrDb - 20 * Math.log10(dcS(room.rt60, room.size) / room.dist)) > 0.006) E('synthetic room: delivered drr ' + ac.drrDb);
+      }
       if (room.dist > 0.8 * ROOM_LEN[room.size] + 1e-9) E('distance ' + room.dist + ' does not fit a ' + room.size + ' room');
       checkMix(spec, -dset.noise, E, true);
     } else {

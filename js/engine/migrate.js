@@ -7,7 +7,9 @@
    - trial rows: v1 rows are [t, ex, focus, level, correct, prop, intrusions]; v2 rows append the columns of
      ROW_V2 (null where 1.0 did not record them). E.features.row(spec, result, t) builds a v2 row: condition, stage,
      planned accuracy, the target clip (item and voice), maskers and their words, the noise mix, bed id and offset, the
-     target's level rank, the closest voice's pitch gap, the answer mode and the B7 arm, for pooled calibration. */
+     target's level rank, the closest voice's pitch gap, the answer mode and the B7 arm, for pooled calibration; last,
+     the room's delivered reverberation time and direct-to-reverberant ratio at the talker (Far: meta.acoustics; a
+     measured room's own values, fix-2 task 3), null elsewhere. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -17,7 +19,7 @@
   // there" trial, a fast answer set aside, the response time (ms after the keys became active), the sources of the
   // foils picked, the typed scorer's kind per slot
   var ROW_V2 = ROW_V1.concat(['cond', 'stage', 'planned', 'clip', 'voice', 'maskers', 'maskerWords', 'masker', 'bed', 'bedOffset', 'levelRank', 'f0gap',
-    'mode', 'arm', 'sw', 'review', 'answered', 'options', 'catch', 'aside', 'rt', 'src', 'kinds']);
+    'mode', 'arm', 'sw', 'review', 'answered', 'options', 'catch', 'aside', 'rt', 'src', 'kinds', 'rt60', 'drr']);
 
   function copy(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
   function obj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
@@ -99,8 +101,10 @@
       s.cond ? s.cond.id : str(m.cond), s.stage || null, round(typeof m.planned === 'number' ? m.planned : dec.p, 3), target ? target.clip : null,
       m.voices && m.voices[0] ? m.voices[0] : null, maskers.map(function (p) { return p.clip; }).join(' ') || null, mw, mk,
       bed ? str(bed.id) : null, bed ? round(bed.offset, 2) : null, typeof m.levelRank === 'number' ? m.levelRank : null, round(m.f0gap, 2),
-      (spec.question && spec.question.mode) || 'tap', a, round(dec.sw, 3), s.review ? 1 : 0].concat(m4cols(spec, result));
+      (spec.question && spec.question.mode) || 'tap', a, round(dec.sw, 3), s.review ? 1 : 0].concat(m4cols(spec, result), roomCols(m));
   }
+  // the delivered room (Far): reverberation time (s) and direct-to-reverberant ratio at the talker (dB)
+  function roomCols(m) { var ac = obj(m.acoustics) ? m.acoustics : null; return [ac ? round(ac.rt60, 2) : null, ac ? round(ac.drrDb, 2) : null]; }
   function m4cols(spec, result) {
     var q = spec.question || {}, slots = q.slots || [], rs = result.slots || [];
     var n = slots.length && slots[0].options ? slots[0].options.length : null;
