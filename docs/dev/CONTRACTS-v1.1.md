@@ -192,3 +192,13 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
 - Checks: scorer agreement ≥ 95 %; phone typing layout at 360×640 with the keyboard open (simulated viewport 360×360
   for the visible area); catch-trial share ≤ 5 %; sims: a guessing responder gains nothing from typed rounds; the
   two-minute start unchanged (typed rounds never appear in tutorials).
+- R5 (2026-12-03 17:26 UTC; answers m2-items and m1-engine on R4's check) A louder-voice responder is reported, not
+  failed, wherever the target is planned above the others (ratio > 0 dB): following the most audible voice is the
+  easy end of real listening, not a cue that the lab adds. The quieter-voice and moving-voice responders must stay
+  within chance + 0.05 in every bin.
+- R6 (same time; answers m3-stimuli's size question) The single offline file may grow to about 26 MB to keep every
+  pack (Pages loads lazily: a first session needs the 'first' packs, 3.3 MB). Test builds are published with
+  publish_files (32 MiB per file). If the owner's phone loads it badly, a lighter offline file is the fallback.
+- R7 (same time) Recorded beds: the engine draws each recorded bed's offset where this player has heard it least,
+  and a recorded bed plays on about 45 % of Far and Echo trials (m3-stimuli's exposure check passes at that share).
+  The M3 check stays: no 0.5-s stretch of a recorded bed heard more than 4 times a fortnight by a simulated player.
