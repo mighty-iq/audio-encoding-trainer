@@ -57,7 +57,9 @@
     // A1: a fresh mix of room noise, whose powers add up to the noise dial (speech vs all of it)
     var recorded = X.idx().beds, rec = BEDS[size].filter(function (k) { return recorded[k] && recorded[k].length; });
     if (!rec.length) rec = Object.keys(recorded);
-    var nm = X.noiseMix(rng, { db: -snr, avoid: [hit.voice], talkers: X.bedTalkers(rng.fork('talkers'), breadth), rec: rec, room: true }), beds = nm.beds;
+    // R7: a recording on about 45 % of trials, the least-heard stretch for this player (the room's kinds first)
+    var nm = X.noiseMix(rng, { db: -snr, avoid: [hit.voice], talkers: X.bedTalkers(rng.fork('talkers'), breadth), rec: rec, room: true, recP: I.beds ? I.beds.P.SHARE : undefined,
+      any: true, ctx: ctx, secs: end + 1 }), beds = nm.beds;
     // D9 + A1 floor: the voice moves; the swell moves its direct sound only (R13 §7.3); the room cue gets the floor only
     var L = C.liveFor('far', setting, ctx, dials);
     ['swell', 'pace'].forEach(function (k) { if (typeof dials[k] === 'number') dials[k] = L.levels[k] || 0; });

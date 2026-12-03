@@ -169,7 +169,9 @@
     var part = { clip: hit.clip, at: 0.6, db: 0, role: 'target' };
     if (fx) part.fx = fx;
     // A1: a fresh mix of noise each trial whose powers add up to the snr dial
-    var nm = X.noiseMix(rng, { db: -snr, avoid: [hit.voice], talkers: X.bedTalkers(rng.fork('talkers'), breadth), rec: breadth < 0.4 ? ['cafe'] : ['cafe', 'party'] }), beds = nm.beds;
+    // R7: a recording on about 45 % of trials, the least-heard stretch for this player (café, then party, first)
+    var nm = X.noiseMix(rng, { db: -snr, avoid: [hit.voice], talkers: X.bedTalkers(rng.fork('talkers'), breadth), rec: breadth < 0.4 ? ['cafe'] : ['cafe', 'party'],
+      recP: I.beds ? I.beds.P.SHARE : undefined, any: true, ctx: ctx, secs: 0.6 + dur + 1.1 }), beds = nm.beds;
     var audio = { out: { db: -20 }, dur: Math.round((0.6 + dur + 0.8) * 100) / 100, spatial: 'mono', parts: [part], beds: beds, room: null };
     var lead = C.leadIn(audio, rng, ctx);
     C.remember(ctx, hit.voice, null);

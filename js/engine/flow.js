@@ -205,6 +205,9 @@
     sc.pending = null;
     // 1.1: the day's amount (B1), the stage machine's counts and switch costs (B2), levels passed (B3)
     if (sc.learn && E.dose && E.SCHEDULE !== '1.0' && !sc.check) E.dose.note(lr, ex, 's', 1);
+    // R7: the recorded stretches this trial played, once, again in the with-words replay after a miss, and again when
+    // the player asked to hear it once more (items/beds.js keeps each player's least-heard stretches)
+    if (sc.learn && E.items.beds) E.items.beds.note(lr, spec.audio, 1 + (res.correct ? 0 : 1) + (response && response.again ? 1 : 0));
     if (E.stage) E.stage.after(sc, spec, res);
     if (sc.listenPlan) { sc.blockSpecs = sc.blockSpecs || []; sc.blockSpecs.push(spec); }
     return { result: res, update: upd, path: pr, done: sc.i >= sc.n, listen: sc.listenPlan ? listenDue(sc) : false };
@@ -254,6 +257,7 @@
     var rec = (sc.blocks || []).filter(function (b) { return b.id === blk.id; })[0];
     if (rec) { n = Math.max(0, n - rec.played); rec.played += n; }
     if (n && E.dose) E.dose.note(sc.lr, sc.ex, 'h', n);
+    if (n && E.items.beds) (blk.items || []).slice(rec ? rec.played - n : 0, rec ? rec.played : n).forEach(function (it) { E.items.beds.note(sc.lr, it.audio, 1); });
     sc.heardN = (sc.heardN || 0) + n;
     return n;
   }

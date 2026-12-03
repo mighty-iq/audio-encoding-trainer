@@ -86,7 +86,12 @@
     });
     if (decoys.length < nDec) dials.decoys = decoys.length;
     C.remember(ctx, tv, null);
-    var bedLive = X.bedSpec(rng, breadth < 0.4 ? ['babble'] : ['babble', 'party', 'cafe', 'station'], { avoid: [tv].concat(decoys.map(function (d) { return d.voice; })), talkers: X.bedTalkers(rng, breadth), db: 0 }) || { kind: 'pink', db: 0 };
+    // the scene's bed is live (1.1 A1, R7): the scene loops a few seconds of it for the whole search, so a recording
+    // would recur within one trial (Agus 2010: a noise repeated within a trial is learned fastest); babble from talker
+    // clips, and from variety 0.4 reversed babble or speech-like modulated noise drawn per trial
+    var bAvoid = [tv].concat(decoys.map(function (d) { return d.voice; })), bClips = X.babbleClips(rng, bAvoid, X.bedTalkers(rng, breadth));
+    var bKind = breadth < 0.4 ? 'babble' : ['babble', 'rev', 'mod'][Math.min(2, Math.floor(rng.fork('seek-bed').next() * 3))];
+    var bedLive = bClips.length < 3 ? { kind: 'pink', db: 0 } : bKind === 'mod' ? { kind: 'mod', clips: bClips, env: 'babble', depth: 1, db: 0 } : { kind: bKind, clips: bClips, db: 0 };
     var hp = !!ctx.headphones;
     var pv = previewOf(rng, tv, [target.clip].concat(decoys.map(function (d) { return d.clip; })), [tw].concat(decoys.map(function (d) { return d.word; })));
     if (!pv) relaxed.push('no preview'); else if (pv.relaxed) relaxed.push('preview shares a name or number');
@@ -113,12 +118,12 @@
         preview: pv ? pv.clip : null, relaxed: relaxed }
     };
   }
-  // What a rise in variety from b0 to b1 adds (make(): the voice pool; party, café and station beds from 0.4), for
-  // the plateau breaker's text (1.0.1, C9).
+  // What a rise in variety from b0 to b1 adds (make(): the voice pool; reversed babble and modulated noise from 0.4),
+  // for the plateau breaker's text (1.0.1, C9).
   function variety(b0, b1) {
     var A = I.adapt, phrase = A.phraseMode(), out = [];
     if (X.poolGrows(function (vo, v) { return phrase ? A.callsignBy(v).length > 0 : X.kindsOf(v, 'word').length > 0; }, 5, b0, b1)) out.push('more voices');
-    if (b0 < 0.4 && b1 >= 0.4 && X.hasBeds(['party', 'cafe', 'station'])) out.push('backgrounds of party, café and station noise');
+    if (b0 < 0.4 && b1 >= 0.4) out.push('backgrounds of reversed and pulsing babble');
     return out;
   }
   I.seek = { make: make, variety: variety, ready: function () { return I.adapt.ready('seek'); } };

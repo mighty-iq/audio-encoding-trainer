@@ -116,7 +116,14 @@
     tvoice: function (a) { return Array.isArray(a) ? a.filter(function (v) { return typeof v === 'string'; }).slice(-3) : null; },
     bday: function (d) { return typeof d === 'string' ? d : null; },
     unlock: function (d) { return typeof d === 'string' ? d : null; },
-    v1days: function (n) { return num(n) && n >= 0 ? n : null; }
+    v1days: function (n) { return num(n) && n >= 0 ? n : null; },
+    // R7: hearings per half-second of each recorded bed over the last three calendar weeks (items/beds.js)
+    bedx: function (r) {
+      if (!r || typeof r !== 'object' || !num(r.w) || !Array.isArray(r.c)) return null;
+      var c = r.c.slice(0, 3).map(function (x) { return typeof x === 'string' ? x.replace(/[^0-9a-z]/g, '').slice(0, 400) : ''; });
+      while (c.length < 3) c.push('');
+      return { w: Math.floor(r.w), c: c, at: nn(r.at) };
+    }
   };
   function str(x) { return typeof x === 'string' ? x : ''; }
   function nn(x) { return num(x) && x >= 0 ? x : 0; }
@@ -128,7 +135,7 @@
     if (initial) load(initial);
 
     function fresh() { return { v: VERSION, n: 0, dials: {}, breadth: {}, recent: {}, edge: {}, cond: {}, path: {}, best: {}, plat: {}, cast: {},
-      days: {}, stage: {}, sched: {}, lvl: {}, live: {}, mast: {}, cseen: {}, tvoice: {}, bday: {}, unlock: {}, v1days: {} }; }
+      days: {}, stage: {}, sched: {}, lvl: {}, live: {}, mast: {}, cseen: {}, tvoice: {}, bday: {}, unlock: {}, v1days: {}, bedx: {} }; }
     // A 1.0 (v1) record loads without loss: every v1 field is kept as it was, v2 maps start empty (the store's
     // migration, E.migrate.learner, adds the 1.0 training days from the log); fields a v2 record carries are kept.
     function load(obj) {

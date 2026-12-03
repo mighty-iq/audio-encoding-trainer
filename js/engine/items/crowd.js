@@ -168,7 +168,7 @@
     // the bed: with one other voice 10 dB under the quieter of the two (the same scene whichever voice is the target;
     // 1.0's rule when the target is the louder), with more 10 dB under the planned level of the others (as in 1.0)
     var bedDb = tal.length === 1 ? Math.min(0, tal[0].db) - 10 : -tmr - 10, bk = breadth < 0.3 ? ['babble'] : breadth < 0.6 ? ['babble', 'cafe', 'hum'] : ['babble', 'cafe', 'party', 'hum', 'street'];
-    var beds = [X.bedSpec(rng, bk, { avoid: [target].concat(tal.map(function (m) { return m.v; })), talkers: X.bedTalkers(rng, breadth), db: bedDb }) || { kind: 'ssn', db: bedDb }];
+    var beds = [X.bedSpec(rng, bk, { avoid: [target].concat(tal.map(function (m) { return m.v; })), talkers: X.bedTalkers(rng, breadth), db: bedDb, ctx: ctx, secs: end + 1 }) || { kind: 'ssn', db: bedDb }];
     var room = null;
     if (breadth >= 0.6 && C.chance(rng, 0.3)) {
       room = X.room(rng, 0.3 + Math.round(rng.next() * 2) / 10, 1.5);

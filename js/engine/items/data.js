@@ -216,9 +216,18 @@
   function sentenceVoices(avoid) { var X = idx(); return X.voices.filter(function (v) { return (avoid || []).indexOf(v) < 0 && kindsOf(v, 'sentence').length > 0; }); }
   // A recorded ambience at an offset drawn here (s into the recording, from a fork of the trial's stream, so no other
   // draw moves), so the trial log knows which stretch was heard (1.1 A1 and B6: bed id and offset in every trial).
-  function ambienceSpec(rng, id, db) {
+  function ambienceSpec(rng, id, db, offset) {
     var r = rng && typeof rng.fork === 'function' ? rng.fork('bed-offset') : rng, c = idx().man[id] || {};
-    return { kind: 'ambience', bed: id, db: db, offset: Math.round(r.next() * Math.max(0.5, +c.dur || 10) * 1000) / 1000 };
+    return { kind: 'ambience', bed: id, db: db, offset: typeof offset === 'number' ? offset : Math.round(r.next() * Math.max(0.5, +c.dur || 10) * 1000) / 1000 };
+  }
+  /* A recorded ambience through the bed scheduler (items/beds.js, ruling R7): the least-heard stretch for this player
+     among the recordings of `kinds` (those of o.prefer first), or null when every stretch has been heard enough. */
+  function recorded(rng, kinds, o) {
+    o = o || {};
+    var X = idx();
+    if (!I.beds) { var k0 = C.pick(rng, (kinds || []).filter(function (k) { return X.beds[k] && X.beds[k].length; })); return k0 ? ambienceSpec(rng, C.pick(rng, X.beds[k0]), o.db || 0) : null; }
+    var got = I.beds.pick(rng, { ctx: o.ctx, kinds: kinds, prefer: o.prefer, secs: o.secs });
+    return got ? ambienceSpec(rng, got.id, o.db || 0, got.offset) : null;
   }
   function bedSpec(rng, kinds, o) {
     o = o || {};
@@ -226,10 +235,15 @@
     var have = (kinds || []).filter(function (k) { return k === 'babble' ? sentenceVoices(o.avoid).length >= 3 || rec.length > 0 : X.beds[k] && X.beds[k].length; });
     var k = C.pick(rng, have);
     if (!k) return null;
-    if (k !== 'babble') return ambienceSpec(rng, C.pick(rng, X.beds[k]), db);
+    if (k !== 'babble') {
+      // a recorded kind: the least-heard stretch among the trial's recorded kinds, this one first (R7); when all of them
+      // have been heard enough for now, live babble stands in
+      var amb = recorded(rng, have.filter(function (x) { return x !== 'babble'; }), { ctx: o.ctx, prefer: [k], secs: o.secs, db: db });
+      if (amb) return amb;
+    }
     var clips = babbleClips(rng, o.avoid, o.talkers || 6);
     if (clips.length >= 3) return { kind: 'babble', clips: clips, db: db };
-    return rec.length ? ambienceSpec(rng, C.pick(rng, rec), db) : { kind: 'ssn', db: db };
+    return (rec.length && recorded(rng, ['babble'], { ctx: o.ctx, secs: o.secs, db: db })) || { kind: 'ssn', db: db };
   }
   /** {id, offset} of the recorded bed among `beds` (the first ambience), or null: meta.bed (CONTRACTS-v1.1 §6). */
   function bedLog(beds) {
@@ -242,8 +256,10 @@
      speech-like modulated noise ('mod') and reversed-speech babble ('rev'), and a recorded ambience at a lower share
      from an offset drawn here, all with one spectral tilt drawn within ±3 dB per octave. The shares sum to one, so the
      beds' powers add up to `db` exactly (the dial's speech vs noise; the renderer calibrates each bed by measurement).
-     o = { db (total re the target), avoid (voices kept out of babble), talkers, rec: [recorded bed kinds], room
-     (true: babble and synthetic noise sound in the room, coloured by it; the recording stays as it was recorded) }.
+     o = { db (total re the target), avoid (voices kept out of babble), talkers, rec: [recorded bed kinds that fit the
+     scene], recP (share of trials with a recording; R7: 0.45 for Far and Echo), any (true: every recorded kind may
+     stand in, rec's first), ctx and secs (the player and how long the trial plays: items/beds.js), room (true: babble
+     and synthetic noise sound in the room, coloured by it; the recording stays as it was recorded) }.
      Returns { beds, info: { mix: [{kind, share, db, id?, offset?, env?}], tilt, synth, bed: {id, offset} | null } }. */
   function noiseMix(rng, o) {
     o = o || {};
@@ -264,8 +280,13 @@
       comps.push(env === 'babble' ? { kind: 'mod', clips: mc, env: env, depth: 1 } : { kind: 'mod', env: env, depth: 1 });
     }
     if (synth === 'ssn') comps.push({ kind: 'ssn' });
-    var kinds = (o.rec || []).filter(function (k) { return X.beds[k] && X.beds[k].length; }), recK = C.pick(r, kinds);
-    var recB = recK ? ambienceSpec(r, C.pick(r, X.beds[recK]), 0) : null;
+    // the recording (R7): on o.recP of the trials (default: every trial), the least-heard stretch for this player among
+    // the recordings of o.rec, or of every recorded kind with o.any (o.rec's kinds preferred); none when all are heard
+    // enough for now (items/beds.js)
+    var kinds = (o.rec || []).filter(function (k) { return X.beds[k] && X.beds[k].length; }), recB = null;
+    if (kinds.length && (typeof o.recP !== 'number' || r.next() < o.recP)) {
+      recB = recorded(r, o.any ? Object.keys(X.beds) : kinds, { ctx: o.ctx, prefer: kinds, secs: o.secs, db: 0 });
+    }
     // shares: the recording 10–30 % (a lower level, jittered), the rest split 35–65 % between babble and synthetic
     var wL = recB ? 0.1 + 0.2 * r.next() : 0, u = 0.35 + 0.3 * r.next(), live = comps.length;
     comps.forEach(function (c) { c.share = live === 1 ? 1 - wL : (c.kind === 'babble' ? u : 1 - u) * (1 - wL); });
@@ -343,5 +364,5 @@
   I.data = { itemVoice: itemVoice, keyPool: keyPool, idx: idx, clip: clip, textOf: textOf, voice: voice, has: has, clipFor: clipFor, kindsOf: kindsOf, pool: pool,
     isProbeWord: isProbeWord, neighbours: neighbours, semis: semis, voicePool: voicePool, maskers: maskers, twinRatio: twinRatio, f0Of: f0Of, bed: bed,
     babbleClips: babbleClips, bedSpec: bedSpec, bedTalkers: bedTalkers, hasBeds: hasBeds, poolGrows: poolGrows, reach: reach, distOf: distOf, slotDist: slotDist, room: room, fitSize: fitSize, ROOM_LEN: LEN,
-    ambienceSpec: ambienceSpec, bedLog: bedLog, noiseMix: noiseMix, BAND: BAND, bandDist: bandDist, reset: function () { cache = null; } };
+    ambienceSpec: ambienceSpec, recorded: recorded, bedLog: bedLog, noiseMix: noiseMix, BAND: BAND, bandDist: bandDist, reset: function () { cache = null; } };
 })(typeof window !== 'undefined' ? window : globalThis);

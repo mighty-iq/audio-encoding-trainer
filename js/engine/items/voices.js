@@ -126,7 +126,7 @@
       fb = nameOf(target) + ' said “' + tw + '”.';
     }
     if ((task === 'who' || (task === 'find' && !others.length)) && snr < 30) {
-      beds.push(X.bedSpec(rng, ['babble', 'cafe'], { avoid: [target].concat(others), talkers: X.bedTalkers(rng, breadth), db: -snr }) || { kind: 'pink', db: -snr });
+      beds.push(X.bedSpec(rng, ['babble', 'cafe'], { avoid: [target].concat(others), talkers: X.bedTalkers(rng, breadth), db: -snr, ctx: ctx, secs: partsEnd(parts) + 1 }) || { kind: 'pink', db: -snr });
     }
     C.remember(ctx, target, null);
     // A1 floor on every voice (no live dials here); the replays below copy it, so a voice sounds as it did in the trial
@@ -173,5 +173,6 @@
   // What a rise in variety from b0 to b1 adds (make(): "find a voice you know in a crowd" trials join from 0.4), for
   // the plateau breaker's text (1.0.1, C9).
   function variety(b0, b1) { return b0 < 0.4 && b1 >= 0.4 ? ['trials where you find a voice you know in a crowd'] : []; }
+  function partsEnd(parts) { var e = 0.5; parts.forEach(function (p) { var c = X.clip(p.clip); e = Math.max(e, (+p.at || 0) + ((c && c.dur) || 0.6)); }); return e; }
   I.voices = { make: make, cast: castVoices, nameOf: nameOf, maxMet: maxMet, lengthTop: lengthTop, variety: variety, ready: function () { return I.adapt.ready('voices'); } };
 })(typeof window !== 'undefined' ? window : globalThis);

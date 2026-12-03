@@ -103,7 +103,7 @@ export const tests = [
       assert.ok(n > 150 && inBand / n >= 0.97, tag(ES) + ' level-1 voices 2–6 st: ' + inBand + '/' + n);
     }
   } },
-  { name: 'A1 Far and Echo: a fresh mix each trial (babble, ssn|mod|rev, a recording at 10–30 % from an offset), one tilt, powers add up to the dial', fn(ES0, assert) {
+  { name: 'A1 Far and Echo: a fresh mix each trial (babble, ssn|mod|rev, a recording on about 45 % of trials at 10–30 % from an offset: R7), one tilt, powers add up to the dial', fn(ES0, assert) {
     for (const ES of both(ES0)) {
       const C = clips(ES);
       for (const ex of ['far', 'echo']) {
@@ -132,7 +132,8 @@ export const tests = [
           } else assert.equal(sp.meta.bed, null);
           assert.equal(sp.meta.masker.mix.length, b.length); assert.equal(sp.meta.masker.tilt, b[0].tilt);
         }
-        assert.ok(rec > 300, ex + ' recordings ' + rec);
+        // R7: a recording on about 45 % of trials (binomial, 360 trials: 162 ± 4 SD)
+        assert.ok(Math.abs(rec - 0.45 * 360) <= 4 * Math.sqrt(360 * 0.45 * 0.55), ex + ' recordings ' + rec + ' of 360');
         ['ssn', 'mod', 'rev'].forEach((k) => assert.ok((kinds[k] || 0) > 70, tag(ES) + ' ' + ex + ' ' + k + ': ' + JSON.stringify(kinds)));
         // no recording is heard on more than its planned share: the ids of one kind come up about equally often
         Object.values(byKind).forEach((set) => {
