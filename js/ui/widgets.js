@@ -95,12 +95,17 @@
   /** Format a dial value for people: dB with a true minus, metres, ordinal level names. */
   /** The one level formatter (RV P3): an estimate or a level in the dial's own words. Ordinal levels are floored
       (a level fully reached) and clamped; past the hardest level the last level reads "(top)", never a raw number.
-      Continuous values snap to the dial's step and clamp to its range, "(top)" past the hard end. The game reads
-      it as ES.ui.fmt.level for its news and cards. */
+      Continuous values snap to the dial's step and clamp to its range, "(top)" past the hard end, and so does a value
+      past what this build plays (a delivery limit, dials.js). The game reads it as ES.ui.fmt.level for its news and cards. */
   function fmtLevel(exId, id, x) {
     var d = typeof id === 'object' && id ? id : dialDef(exId, id);
     if (typeof x !== 'number' || !isFinite(x)) return '';
     if (!d) return U.fmtNum(x, 1);
+    // past what this build plays (a delivery limit: Crowd never below 0 dB, R4) an estimate reads as that limit, "(top)":
+    // Results showed a 1.0 estimate of −6 dB that 1.1 never plays (fix-2, lead's list C)
+    var lim = null;
+    try { var LM = ES.engine && ES.engine.limits; lim = LM && exId && typeof LM.hardAny === 'function' ? LM.hardAny(exId, d.id) : null; } catch (e) { lim = null; }
+    if (typeof lim === 'number' && isFinite(lim) && d.dir * (x - lim) > 1e-9) { var at = fmtLevel(exId, d, lim); return /\(top\)$/.test(at) ? at : at + ' (top)'; }
     if (d.kind === 'ord') {
       var i = Math.floor(x + 1e-9), top = i > d.max, j = Math.max(d.min, Math.min(d.max, i));
       var lab = d.levels && d.levels[j] != null ? String(d.levels[j]) : String(j);
