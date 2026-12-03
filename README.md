@@ -9,6 +9,12 @@ It runs in the browser, on phones and desktops, offline, and keeps all your data
 - Offline file: `earshot.html` (one self-contained file; open it in any modern browser, phone or desktop).
 - Headphones help but are not required; only the 3D-direction levels need them.
 
+## What's new in 1.0.1
+- The answer buttons appear when the sound has ended, so every answer comes from listening.
+- After a miss, the same sound plays again with the words on screen.
+- Crowd with one other voice stops at an even level: below it, following the quieter voice would win without
+  listening (Brungart 2001). The guide's research notes were corrected against the papers themselves.
+
 ## What you train
 Short, game-like trials adapt on several dials at once — how loud the crowd is, how alike the voices are, how many
 talk at once, how far away and echoey the room is, how unusual the voice — and widen the variety of voices, rooms and

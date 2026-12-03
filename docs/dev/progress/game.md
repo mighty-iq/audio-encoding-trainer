@@ -202,3 +202,12 @@ Notes for whoever resumes:
   with one other voice the earshot stops at 0 dB"; game-claims' uncertainty check uses an edge above 0 dB.
   tests/e2e/game_screens.py accepts the café's "0 dB (top)". Runs: unit game 44/44 (in 241/241);
   `tools/with-browser.sh python3 tests/e2e/run_all.py --only=game` 110/110.
+
+## 2026-12-03 15:49 UTC — 1.0.1 release fix (venue earshots at the one-voice floor)
+- venues.condEarshot skipped the careful 90 % shift whenever the floored model was already past 0 dB (solveU gave
+  +Infinity), so a player whose careful earshot was still above the floor read "0 dB (top)" (the release check's
+  restaurant: 1.0 showed +4 dB). Now the earshot is solved on the dial's own axis (core.predict opts.keep; the
+  pins stay delivered), moved to its careful side, then capped at the venue's top: only a careful earshot at or past
+  0 dB reads "0 dB (top)". Test: game-venues "a player short of the floor sees their careful earshot …" (fails on
+  the previous code: 0 of 10 cases shown short of the top). Calibration (40 learners × 42 days, fixture): bar opens at
+  median day 10 (before the fix day 5, 1.0 day 15), restaurant day 2 as in 1.0. Runs: unit 242/242; --only=game 110/110.

@@ -4,7 +4,7 @@
   "file": "figures/crowd-feedback.png",
   "screen": "play",
   "state": "feedback",
-  "text": "1 m\n2 m\n3 m\nyou\nRuby\n\nListen again…\n\nNot quite\n\n“crab, two” came from another voice; Ruby said “pear, three”. Real words, from the wrong voice: lock on at the call sign.\n\nNot quite“crab, two” came from another voice; Ruby said “pear, three”. Real words, from the wrong voice: lock on at the call sign.\n\nWord\ncrab\n(your answer, wrong)\nhorn\npear\n(the right answer)\nnest\nNumber\nthree\n(the right answer)\n",
+  "text": "1 m\n2 m\n3 m\nyou\nVictor\n\nAgain, with the words…\n\nNot quite\n\n“lock, four” came from another voice; Victor said “rat, eight”. Real words, from the wrong voice: lock on at the call sign.\n\nVictor (red) said “rat, eight”.\n\nNot quite“lock, four” came from another voice; Victor said “rat, eight”. Real words, from the wrong voice: lock on at the call sign.Victor (red) said “rat, eight”.\n\nWord\nrat\n(the righ",
   "trial": {
    "dials": {
     "similar": 1,
@@ -14,8 +14,8 @@
    "ex": "crowd",
    "focus": "tmr",
    "level": null,
-   "prompt": "Follow Ruby: tap its word and number.",
-   "title": "Voice to follow: Ruby; 2 other voices, all from the same place"
+   "prompt": "Follow Victor: tap its word and number.",
+   "title": "Voice to follow: Victor; 2 other voices, all from the same place"
   },
   "viewport": [
    390,

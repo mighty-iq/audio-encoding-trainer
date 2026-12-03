@@ -374,3 +374,80 @@ Brief: docs/dev/briefs/m0-guide.md. Commit 091010b (docs/guide/guide.html, guide
 8. Figure 4 (Crowd feedback) caption names two buttons; re-shoot (tools/shots.py --only crowd) or re-caption.
 9. Re-run --facts (patterns in files the builders changed); add FACTS rows for each 1.0.1 statement and for the
    research numbers (R10/R12 lines); rebuild with the release addresses; look at the changed pages.
+
+## 2026-12-03 15:23 UTC — 1.0.1 (M0.6) task 4: the 1.0.1 passages checked against the release candidate, PDF rebuilt (status: complete)
+Worktree branch release-1.0.1 (the 1.0.1 candidate: shell 1f1c2cb, app 2bc5cf9). App facts from docs/dev/requests.md
+(2026-12-03 14:15 and 14:58 UTC), each checked in the code below.
+- Corrected against the code: ch 3 section 3: after a miss the words appear first and the same sound follows about a
+  second later (Seek's search aside), Next stops it; Strange voices after every answer; Repair plays the whole
+  sentence first; a second key replays another view. Repair and Echo replay lines in that order; Voices: the voice
+  with its words, then the voice you chose. Crowd: near-twin "about a semitone up or down". Plateau item 1: the
+  variety change names what it adds and is skipped when it would add nothing (widest, Variety or Path mode).
+  Voices: bet "across a cast of up to six" (as the app), research line and Table 2 row without "many new voices",
+  clip-length row dropped (Help hides it: no single-word clips). Map legend: "(top)"; the café and restaurant stop
+  at 0 dB (top).
+- Figures re-shot (tools/shots.py --only crowd,map; simulated players): Figure 4 shows 1.0.1's feedback (words on
+  screen, "Again, with the words", "Victor alone"), caption and alt text rewritten; Figure 12 shows the café and
+  restaurant at "0 dB (top)" (1.0 showed the café at −3 dB, impossible now). Other figures show the answer state
+  and still hold.
+- Built with the release addresses: 35 pages, 2,098 KiB, 86 URLs / 122 URI annotations / 198 internal links, only
+  Archivo and JetBrains Mono, metadata in UTC with the Chimera community as author, privacy scan clean, no nearly
+  empty page, FACTS 193/193. Pages 1, 5, 10, 12, 14, 17, 18, 20, 26, 27 and 35 looked at.
+- For the lead (not guide files): js/game/venues.js condEarshot skips the careful 90 % shift when solveU returns
+  +Infinity (the point estimate passes the venue's top), which is now common at the 0 dB limit; for the guide's
+  simulated player the restaurant reads "0 dB (top)" where 1.0's careful reading was +4 dB. If that is fixed,
+  re-shoot the map (tools/shots.py --only map) and rebuild. The Repair card in js/ex/repair.js still says
+  "before and after" (the guide says "what came before").
+
+### New FACTS rows (`python3 tools/build-pdf.py --facts`, 2026-12-03 15:23 UTC; changed rows: app version 1.0.1 at `js/core/ns.js:8`, Voices dials without clip length at `js/engine/dials.js:98-101`)
+| Statement | Where |
+|---|---|
+| options appear only when the sound has ended (Echo: after its pause); replays never hide them | `js/ui/trialview.js:7` |
+| options held out of sight, space kept, until the sound ends | `js/ui/trialview.js:63` |
+| after a miss the with-words replay plays by itself (first unless the exercise orders it); Next stops it | `js/ui/trialview.js:227` |
+| after a miss the words come first, the same sound about a second later | `js/ui/trialview.js:24` |
+| Next stays available and stops the replays | `js/ui/trialview.js:10` |
+| keyword trials: first replay "Again, with the words" = the same mix, words shown | `js/engine/items/common.js:194` |
+| Crowd: keys = again with the words, the voice you follow alone | `js/engine/items/crowd.js:188` |
+| Crowd: after a miss the with-words replay | `js/ex/crowd.js:149` |
+| Far: keys = again with the words, up close | `js/engine/items/far.js:80` |
+| Far: after a miss the with-words replay | `js/ex/far.js:115` |
+| Repair: keys = again with the words, the whole sentence | `js/engine/items/repair.js:92` |
+| Repair: after a miss the whole sentence first, then the broken one with its words | `js/ex/repair.js:142` |
+| Strange: the with-words replay after every answer | `js/ex/strange.js:163` |
+| Echo: after a miss the message again with its words | `js/ex/echo.js:125` |
+| Voices who: after a miss the voice with its words, then the picked voice | `js/ex/voices.js:196` |
+| Crowd: with one other voice never below 0 dB, the delivered value recorded | `js/engine/items/crowd.js:125` |
+| delivery limit crowd.tmr: 0 dB with one other voice, two or more keep the range | `js/engine/dials.js:175` |
+| near-twin: resampled 1.06 (-1.0 st) or 0.94 (+1.1 st), direction drawn per trial | `js/engine/items/data.js:106-107` |
+| near-twin direction: drawn from a fork of the trial seed | `js/engine/items/data.js:113` |
+| venue scale ends at the delivery limit and reads "(top)" | `js/game/venues.js:67` |
+| cafe: Crowd with one other voice | `js/game/data.js:27-29` |
+| restaurant: Crowd with one other voice | `js/game/data.js:35-37` |
+| variety breaker skipped in Variety and Path modes | `js/engine/plateau.js:124` |
+| variety breaker skipped when it adds nothing; its text names what it adds | `js/engine/plateau.js:160` |
+| Repair: every lost word in this build is the last word | `js/engine/items/repair.js:104` |
+| Voices bet: getting quicker across a cast of up to six | `js/ex/voices.js:54` |
+| Voices: a player meets at most the cast dial top (6) of the cast | `js/engine/items/voices.js:152` |
+| Voices: Help hides clip length while the build has no single-word clips | `js/ex/voices.js:39` |
+| Far: a recorded background on every trial | `js/engine/items/far.js:54` |
+| Rooms check-in: speech-shaped noise per run in a hall never trained | `js/lab/probes-more.js:44` |
+| Brungart 2001: same sex about 20, same talker about 40 points below other sex | `docs/research/v1.1/R10-papers-read.md:69` |
+| Brungart 2001: no further fall below 0 dB; listeners followed the quieter voice | `docs/research/v1.1/R10-papers-read.md:40-42` |
+| Whitton 2017: goal 28 h, sittings of 30-60 min, median 35 h | `docs/research/v1.1/R10-papers-read.md:259-260` |
+| Whitton 2017: about 25 % on sentences (+28.5/+21.7 %), about 1.5 dB; placebo n.s. | `docs/research/v1.1/R10-papers-read.md:282-284` |
+| Whitton 2017: gone at the 2-month follow-up; single words did not improve | `docs/research/v1.1/R10-papers-read.md:285-286` |
+| Whitton 2017: side games incl. a search by ear; gain tracked tracing error | `docs/research/v1.1/R10-papers-read.md:266-291` |
+| Whitton 2017 vs Seek: a far smaller dose | `docs/research/v1.1/R10-papers-read.md:311-312` |
+| Wright 2015: 40 written + 40 heard a day = 80 written | `docs/research/v1.1/R12-papers-fetched.md:88-89` |
+| Wright 2010: 360 + 360 matched 900 a day; exposure 4 h later nothing | `docs/research/v1.1/R12-papers-fetched.md:190-199` |
+| Felty 2009: frozen 57.7 % vs fresh 48.0 % (about 10 points), within one sitting | `docs/research/v1.1/R10-papers-read.md:475-498` |
+| Cameron & Dillon 2011: nine children, about 12 weeks, in-game gain about twice the test gain | `docs/research/v1.1/R10-papers-read.md:171-197` |
+| Oberfeld 2016: one talker ahead, two others; attention predicted, memory span n.s. | `docs/research/v1.1/R12-papers-fetched.md:266-281` |
+
+## 2026-12-03 15:55 UTC — after the release fixes (4a7969d) (status: complete)
+- Map re-shot (tools/shots.py --only map, simulated player): Restaurant +4 dB again (careful side, as in 1.0), Café
+  0 dB (top); figures.json unchanged (10 of 12 open). Map legend now says the café's and restaurant's scales stop at
+  0 dB (top). No other guide passage depends on the venue change; the Repair card now matches the guide.
+- New FACTS row: venue earshot careful side first, then capped at the venue top (`js/game/venues.js:68-69`).
+  FACTS 194/194. Built with the release addresses: 35 pages, 2,097 KiB, all checks pass; page 26 looked at.

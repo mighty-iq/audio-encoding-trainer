@@ -33,7 +33,9 @@
     var d = K().dialDef(cond.ex, cond.dial), dials = {};
     Object.keys(pins).forEach(function (k) { dials[k] = pins[k]; });
     dials[cond.dial] = x;
-    return K().predict(cond.ex, dials, { ctxKey: ck, family: d.family || undefined, shift: shift });
+    // the head dial on its own axis (keep), the pins as delivered: the careful shift below then works as in 1.0,
+    // and condEarshot caps the result at the venue's top (1.0.1 one-voice floor)
+    return K().predict(cond.ex, dials, { ctxKey: ck, family: d.family || undefined, shift: shift, keep: cond.dial });
   }
   // The level where the model predicts the target, on a "harder is up" axis u = dir·x that runs a whole scale beyond
   // both ends (the model is defined there): −Infinity when even far below the easiest level misses, +Infinity above.
@@ -62,7 +64,9 @@
     if (e.n < (opts.minN === undefined ? MIN_N : opts.minN) || tested === null) return out;
     var pins = pinsFor(cond, ck), easy = d.dir > 0 ? d.min : d.max, hard = d.dir > 0 ? d.max : d.min;
     // a venue's scale ends where its sets stop: the engine's delivery limits with the venue's pins (Crowd with one
-    // other voice never goes below 0 dB: café and restaurant; 1.0.1, plan A1 interim)
+    // other voice never goes below 0 dB: café and restaurant; 1.0.1, plan A1 interim). The earshot is solved on the
+    // dial's own axis (pAt keeps it) and moved to its careful side first, so a player short of the floor sees their
+    // own level; only a careful earshot at or past the floor reads as the top ("0 dB (top)").
     var lim = E().limits ? E().limits.hardAt(cond.ex, d.id, pins) : null, top = false;
     if (lim !== null && d.dir * (lim - hard) < 0) { hard = lim; top = true; }
     out.top = hard;

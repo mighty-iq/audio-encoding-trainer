@@ -342,10 +342,13 @@ html.in-trial .note-float { display: none; }
 .tb-mid { flex: 1; display: flex; flex-direction: column; gap: 7px; }
 .tb-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; white-space: nowrap; overflow: hidden; }
 .tb-title { flex: 0 1 auto; min-width: 3em; max-width: 55%; font-weight: 700; font-size: var(--fs-2); overflow: hidden; text-overflow: ellipsis; }
-/* The level: the dial's name may shorten, its value never does (FRESH-B C6). */
-.tb-level { flex: 1 1 auto; min-width: 0; display: flex; justify-content: flex-end; font-size: 12px; color: var(--ink-2); }
-.tb-lab { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tb-val { flex: none; color: var(--ink); white-space: nowrap; }
+/* The level: the dial's name shortens first; the value stays whole while the name has room to give (FRESH-B C6).
+   A value longer than the room left (a long level name on a 360 px phone) stays inside its own box and loses its
+   start, never its number ("…accented voice, +10 dB"), so it never runs over the title (1.0.1). */
+.tb-level { flex: 1 1 auto; min-width: 0; display: flex; justify-content: flex-end; overflow: hidden; font-size: 12px; color: var(--ink-2); }
+.tb-lab { flex: 0 100000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }   /* pre: keeps the space after " · " */
+.tb-val { flex: 0 1 auto; min-width: 0; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
+.tb-val > bdi { direction: ltr; unicode-bidi: isolate; }
 .tb-chip { flex: none; }
 /* Test builds: the in-bar Note stays small so titles and the step count keep their room (RV P19). */
 .tb-note { flex: none; padding: 0 8px; min-width: 0; font-size: 12px; }
@@ -519,7 +522,7 @@ html.in-trial .note-float { display: none; }
   'use strict';
   var cfg = root.ES_CONFIG && typeof root.ES_CONFIG === 'object' ? root.ES_CONFIG : {};
   var ES = root.ES && typeof root.ES === 'object' ? root.ES : {};
-  ES.VERSION = '1.0.0';
+  ES.VERSION = '1.0.1';
   ['core', 'audio', 'engine', 'ex', 'lab', 'game', 'ui', 'data', 'packs', 'hooks'].forEach(function (k) {
     if (!ES[k] || typeof ES[k] !== 'object') ES[k] = {};
   });
@@ -5887,6 +5890,38 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     return t.replace(/\{over:([^}]*)\}/, function (m, w) { return over(v, w); }).replace(/\{louder:([^}]*)\}/, function (m, w) { return louder(v, w); })
       .replace('{l}', lvl === null ? signed(v) + (d.unit ? ' ' + d.unit : '') : lvl);
   }
+  /* Delivery limits (1.0.1: plan A1 interim and C9). The hardest value a generator delivers can depend on the
+     other dials or on the build, and every prediction, plan and record uses the delivered value:
+     - Crowd with exactly one other voice (talkers level 0): the target-to-masker ratio never goes below 0 dB. Below
+       0 dB the voice to follow is the quieter one, and "follow the quieter voice" wins: with one same-sex or the same
+       voice, scores stopped falling below 0 dB (Brungart 2001; docs/research/v1.1/R10-papers-read.md §1). Two or
+       more other voices keep the whole range (1.1 roves the level order instead).
+     - Voices' clip length: "a few words" and "one word" need single-word clips of the cast; a build without them
+       plays a sentence or phrase at every level (R0 B2), so the dial stops at its first level there.
+     at(dials) → hardest deliverable value with these other dials, any() → hardest in some setting of this build
+     (null: the dial's own end). */
+  function lengthTop() { var V = ES.engine.items && ES.engine.items.voices; return V && typeof V.lengthTop === 'function' ? V.lengthTop() : null; }
+  var LIMITS = {
+    'crowd.tmr': { at: function (dl) { return Math.round(+((dl && dl.talkers) || 0)) === 0 ? 0 : null; }, any: function () { return null; } },
+    'voices.length': { at: lengthTop, any: lengthTop }
+  };
+  function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+  function hardAt(ex, id, dials) { var L = LIMITS[ex + '.' + id]; return L ? num(L.at(dials || {})) : null; }
+  function hardAny(ex, id) { var L = LIMITS[ex + '.' + id]; return L ? num(L.any()) : null; }
+  /** A copy of `dials` with every delivery limit applied (the input itself when nothing changes). */
+  function deliver(ex, dials) {
+    if (!dials || typeof dials !== 'object') return dials;
+    var out = dials;
+    (D[ex] || []).forEach(function (d) {
+      var x = out[d.id], h = typeof x === 'number' ? hardAt(ex, d.id, out) : null;
+      if (h === null || d.dir * (x - h) <= 1e-9) return;
+      if (out === dials) { out = {}; Object.keys(dials).forEach(function (k) { out[k] = dials[k]; }); }
+      out[d.id] = h;
+    });
+    return out;
+  }
+  ES.engine.limits = { hardAt: hardAt, hardAny: hardAny, deliver: deliver, LIMITS: LIMITS };
+  ES.engine.deliver = deliver;
   ES.engine.dialPhrase = phrase;
   ES.engine.dials = D;
   ES.engine.dialMeta = META;
@@ -6072,6 +6107,8 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       var ck = opts.ctxKey || ctxKey(ex, opts.headphones), zs = zStar(ex, ck), md = M();
       var act = active(ex, { ctxKey: ck, family: opts.family !== undefined ? opts.family : familyOf(ex, dials) });
       var focus = opts.focus || (act[0] && act[0].id), F = 1;
+      // the model at the setting given; callers pass delivered settings (delivery limits, dials.js): the controller's
+      // plans, flow's p for what a generator delivered (spec.setting.dials) and the game's venue earshots
       for (var i = 0; i < act.length; i++) {
         var d = act[i], x = dials && dials[d.id] !== undefined && dials[d.id] !== null ? dials[d.id] : snapDial(d, solve(ex, d, md.fc, ck, zs));
         F *= compE(ex, d, x, ck, zs, offsetFor(ex, d, dials, offsetDb, focus));
@@ -6466,10 +6503,20 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     return ctx && typeof ctx.breadth === 'number' ? ctx.breadth : 0.3;
   }
   function seedOf(rng) { return Math.floor(rng.next() * 4294967296); }
+  // 1.0.1 (plan A5, Davis 2005): every keyword trial's first replay is the trial's own sound (the same object) with
+  // its words (feedback.text) on screen; the shell plays it after every miss. Other replays follow it.
+  var WITH_WORDS = 'Again, with the words';
+  function withWords(audio) { return { label: WITH_WORDS, audio: audio, showText: true }; }
+  /** The first replay of trial t whose label matches re (null when none). */
+  function replayOf(t, re) {
+    var rs = (t && t.feedback && t.feedback.replays) || [];
+    for (var i = 0; i < rs.length; i++) if (rs[i] && re.test(String(rs[i].label || ''))) return rs[i];
+    return null;
+  }
 
   ES.engine.items.common = { ri: ri, pick: pick, shuffle: shuffle, sample: sample, chance: chance, weighted: weighted,
     norm: norm, slug: slug, uniq: uniq, homophones: homophones, isNum: isNum, slot: slot, answerDist: answerDist, memo: memo, remember: remember,
-    recentOf: recentOf, breadthOf: breadthOf, sequence: sequence, seedOf: seedOf };
+    recentOf: recentOf, breadthOf: breadthOf, sequence: sequence, seedOf: seedOf, withWords: withWords, replayOf: replayOf, WITH_WORDS: WITH_WORDS };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -6579,8 +6626,25 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     return list.slice(0, nKeep);
   }
 
+  /* Near-twin (Crowd's top similarity level): the target's own voice resampled by 1.06 (longer and lower, −1.0
+     semitone) or 0.94 (shorter and higher, +1.1 semitones). The first twin's direction is drawn per trial from a fork
+     of the trial's rng, so "follow the higher (or lower) voice" is never a fixed rule (Darwin 2003: with nothing else
+     to go on, listeners lean towards the voice with the shorter vocal tract; R10 §2; 1.0.1, plan B10 interim). A
+     second twin in the same trial takes the other direction. k = how many twins the trial already has. */
+  function twinRatio(rng, k) {
+    var up = (rng && typeof rng.fork === 'function' ? rng.fork('twin') : rng).next() < 0.5;
+    return (k % 2 === 0) === up ? 0.94 : 1.06;
+  }
+  /** Median F0 of voice v (data/voices.js) as played with fx, in Hz (a resample by r divides it by r); null when
+      the voice has none. */
+  function f0Of(v, fx) {
+    var vo = idx().vdat[v], f = vo && typeof vo.f0 === 'number' && vo.f0 > 0 ? vo.f0 : null;
+    (fx || []).forEach(function (e) { if (f && e && e.type === 'resample' && e.ratio > 0) f = f / e.ratio; });
+    return f;
+  }
+
   /* Maskers by similarity level: 0 other sex; 1 same sex, ≥ 2 semitones apart; 2 same sex, closest pitch
-     (< 2 semitones where possible); 3 near-twin (the target's own voice, pitch-shifted ~1 semitone). */
+     (< 2 semitones where possible); 3 near-twin (the target's own voice, pitch-shifted ~1 semitone up or down). */
   function maskers(rng, target, level, count, pool, needs, wide) {
     var X = idx(), tv = X.vdat[target], out = [];
     var cand = pool.filter(function (v) { return v !== target && (!needs || needs(v)); });
@@ -6595,8 +6659,9 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     while (out.length < count) {
       var left = cand.filter(function (v) { return out.indexOf(v) < 0; });
       var pickV = null, fx = null;
-      if (lvl >= 3 && out.filter(function (o) { return o.v === target; }).length < 2) {
-        pickV = target; fx = [{ type: 'resample', ratio: out.length % 2 ? 0.94 : 1.06 }];
+      var twins = out.filter(function (o) { return o.v === target; }).length;
+      if (lvl >= 3 && twins < 2) {
+        pickV = target; fx = [{ type: 'resample', ratio: twinRatio(rng, twins) }];
       } else if (lvl === 0) {
         pickV = C.pick(rng, bySex(false));
       } else if (lvl === 1) {
@@ -6673,6 +6738,12 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   }
   // Talkers in a babble bed: 6, and 4–8 once variety is wide (talker count is one of the masker variations, PLAN §3).
   function bedTalkers(rng, breadth) { return breadth >= 0.6 ? 4 + 2 * Math.floor(rng.next() * 3) : 6; }
+  // For the generators' variety(b0, b1) (what a rise in variety adds, named by the plateau breaker; 1.0.1, C9):
+  // whether bedSpec can make each kind in this build, and whether the variety-limited voice pool grows.
+  function hasBeds(kinds) { var X = idx(); return kinds.every(function (k) { return k === 'babble' || !!(X.beds[k] && X.beds[k].length); }); }
+  function poolGrows(filter, minN, b0, b1) {
+    return voicePool({ filter: filter, breadth: b1, minN: minN }).length > voicePool({ filter: filter, breadth: b0, minN: minN }).length;
+  }
 
   // Synthetic training rooms: seeds 1…9999 only (probes use ≥ 10000 or measured responses). Size words map to fixed
   // lengths in the renderer (CONTRACTS §12 R1); the talker distance must stay ≤ 0.8 × the room length.
@@ -6720,8 +6791,8 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   }
 
   I.data = { itemVoice: itemVoice, keyPool: keyPool, idx: idx, clip: clip, textOf: textOf, voice: voice, has: has, clipFor: clipFor, kindsOf: kindsOf, pool: pool,
-    isProbeWord: isProbeWord, neighbours: neighbours, semis: semis, voicePool: voicePool, maskers: maskers, bed: bed,
-    babbleClips: babbleClips, bedSpec: bedSpec, bedTalkers: bedTalkers, reach: reach, distOf: distOf, slotDist: slotDist, room: room, fitSize: fitSize, ROOM_LEN: LEN, reset: function () { cache = null; } };
+    isProbeWord: isProbeWord, neighbours: neighbours, semis: semis, voicePool: voicePool, maskers: maskers, twinRatio: twinRatio, f0Of: f0Of, bed: bed,
+    babbleClips: babbleClips, bedSpec: bedSpec, bedTalkers: bedTalkers, hasBeds: hasBeds, poolGrows: poolGrows, reach: reach, distOf: distOf, slotDist: slotDist, room: room, fitSize: fitSize, ROOM_LEN: LEN, reset: function () { cache = null; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -6841,11 +6912,16 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       if (phrase) { var tp2 = phraseFor(rng, target, used, askNum); if (tp2) tw0 = { name: tp2.name, word: tp2.word, num: tp2.number, clips: [tp2.clip] }; }
       else { var n2 = wordFor(rng, target, 'name', names, used.n), w2 = wordFor(rng, target, 'word', nouns, used.w), k2 = wordFor(rng, target, 'number', nums, used.k);
         if (n2 && w2 && k2) tw0 = { name: n2, word: w2, num: k2, clips: [X.clipFor(target, 'name', n2), X.clipFor(target, 'word', w2), X.clipFor(target, 'number', k2)] }; }
-      if (tw0) { tw0.v = target; tw0.fx = [{ type: 'resample', ratio: 1.06 }]; tal.push(tw0); dials.similar = 3; relaxed.push('near-twin (one voice)'); }
+      if (tw0) { tw0.v = target; tw0.fx = [{ type: 'resample', ratio: X.twinRatio(rng, 0) }]; tal.push(tw0); dials.similar = 3; relaxed.push('near-twin (one voice)'); }
       else relaxed.push('no other talker');
     }
     if (tal.length && tal.length < nMask) { dials.talkers = Math.max(0, tal.length - 1); relaxed.push('fewer talkers'); }
     if (!askNum) relaxed.push('number not asked');
+    // 1.0.1 (plan A1 interim): with exactly one other voice the ratio never goes below 0 dB, else the voice to follow
+    // would always be the quieter one (Brungart 2001; R10 §1). The dials report the delivered value, so the learner
+    // and every prediction use it; meta.limited keeps the planned value.
+    var limited = null;
+    if (tal.length === 1 && tmr < 0) { limited = { tmr: tmr }; tmr = 0; dials.tmr = 0; }
     var sep = hp ? dialVal('space', dials.space) : 0, cue = 'callsign';
     if (breadth >= 0.5 && C.chance(rng, 0.2)) cue = 'preview';
     if (hp && sep >= 15 && breadth >= 0.4 && C.chance(rng, 0.15)) cue = 'location';
@@ -6890,28 +6966,53 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     var offsetDb = Math.round((offs.reduce(function (a, x) { return a + x; }, 0) / Math.max(1, offs.length)) * 100) / 100;
     C.remember(ctx, target, null);
     var ctxKey = E.lrOf(ctx.learner).ctxKey('crowd', hp);
+    // pitch gap of every other voice to the target, in semitones (+ = higher), from the voices' median F0 and any
+    // near-twin shift; meta.f0gap = the closest one (1.0.1, plan B10 interim: R10 §2 asks for it in every trial)
+    var f0t = X.f0Of(target, null), raw = tal.map(function (m) {
+      var f = X.f0Of(m.v, m.fx);
+      return f0t && f ? 12 * Math.log(f / f0t) / Math.LN2 : null;
+    }), f0gap = null;
+    raw.forEach(function (g) { if (g !== null && (f0gap === null || Math.abs(g) < Math.abs(f0gap))) f0gap = g; });
+    var r2 = function (g) { return g === null ? null : Math.round(g * 100) / 100; }, gaps = raw.map(r2);
+    f0gap = r2(f0gap);
+    var alone = { out: audio.out, dur: audio.dur, spatial: audio.spatial, parts: targetParts, beds: [], room: room };
     return {
       id: 'crowd-' + C.seedOf(rng).toString(36), ex: 'crowd', seed: setting.seed || null,
       setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup, noUpdate: !tal.length || undefined },
       audio: audio,
       question: { prompt: prompt, slots: askNum ? [s1, s2] : [s1] },
+      // after a miss the shell replays the same mix with these words on screen (1.0.1, plan A5); 1.0's "The mix
+      // again" was that same sound, so the with-words replay takes its place
       feedback: { text: (cue === 'callsign' ? CS : 'The voice you followed') + ' said “' + T.word + ', ' + T.num + '”. ' + (others ? 'The others said ' + others + '.' : ''),
-        replays: [{ label: 'The voice you follow, alone', audio: { out: audio.out, dur: audio.dur, spatial: audio.spatial, parts: targetParts, beds: [], room: room } },
-          { label: 'The mix again', audio: audio }] },
+        replays: [C.withWords(audio), { label: 'The voice you follow, alone', audio: alone }] },
       picture: { voices: [{ id: 'v0', role: 'target', az: tAz, dist: 1, label: cue === 'callsign' ? CS : '' }].concat(tal.map(function (m, i) {
         return { id: 'v' + (i + 1), role: 'other', az: hp ? m.az : 0, dist: 1, label: '' }; })), reveal: cue === 'location' },
       meta: { items: [T.name, T.word, T.num], voices: [target].concat(tal.map(function (m) { return m.v; })), family: null, probe: false,
         cue: cue, ctxKey: ctxKey, cond: hp ? 'hp' : 'base', offsetDb: offsetDb, text: T.text, callSign: CS, said: said, phrase: phrase, relaxed: relaxed,
-        maskers: tal.map(function (m) { return { voice: m.v, name: m.name, word: m.word, num: m.num, near: !!m.fx }; }) }
+        limited: limited, f0gap: f0gap,
+        maskers: tal.map(function (m, i) { return { voice: m.v, name: m.name, word: m.word, num: m.num, near: !!m.fx, f0gap: gaps[i] }; }) }
     };
   }
 
   // Listen-only exposure (between sets): the target alone, then in the mix, with its words on screen.
   function exposure(rng, setting, ctx) {
-    var t = make(rng, setting, ctx);
-    return [{ text: t.feedback.text, audio: t.feedback.replays[0].audio }, { text: t.feedback.text, audio: t.audio }];
+    var t = make(rng, setting, ctx), alone = C.replayOf(t, /alone/i);
+    return [{ text: t.feedback.text, audio: alone ? alone.audio : t.audio }, { text: t.feedback.text, audio: t.audio }];
   }
-  I.crowd = { make: make, exposure: exposure, ready: function () { return I.adapt.ready('crowd'); } };
+  // What a rise in variety from b0 to b1 adds here, in words, from the thresholds in make() (the voice pool; café
+  // and hum beds from 0.3; the voice-preview cue from 0.5; party and street beds and rooms from 0.6). The plateau
+  // breaker names these and is not used when the list is empty (1.0.1, C9).
+  function variety(b0, b1) {
+    var A = I.adapt, phrase = A.phraseMode(), out = [], up = function (t) { return b0 < t && b1 >= t; };
+    var has3 = function (vo, v) { return phrase ? A.callsignBy(v).length > 0 : !!(X.kindsOf(v, 'name').length && X.kindsOf(v, 'word').length && X.kindsOf(v, 'number').length); };
+    if (X.poolGrows(has3, phrase ? 4 : 6, b0, b1)) out.push('more voices');
+    if (up(0.3) && X.hasBeds(['cafe', 'hum'])) out.push('backgrounds of café noise and hum');
+    if (up(0.5)) out.push('a preview of the voice in place of its call sign in some trials');
+    if (up(0.6) && X.hasBeds(['party', 'street'])) out.push('backgrounds of party and street noise');
+    if (up(0.6)) out.push('an echoing room in some trials');
+    return out;
+  }
+  I.crowd = { make: make, exposure: exposure, variety: variety, ready: function () { return I.adapt.ready('crowd'); } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -6993,18 +7094,29 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup },
       audio: audio,
       question: { prompt: cs ? 'What did the voice say after the first phrase?' : 'Which words did the voice say after the first sentence?', slots: slots },
+      // 1.0.1 (plan A5): the with-words replay is the same sound as 1.0's "Again from N m", so it takes its place
       feedback: { text: '“' + hit.item.text + '”, from ' + distM + ' m in a ' + size + ' room (' + rt + ' s echo).',
-        replays: [{ label: 'Up close', audio: near }, { label: 'Again from ' + distM + ' m', audio: audio }] },
+        replays: [C.withWords(audio), { label: 'Up close', audio: near }] },
       picture: { voices: [{ id: 'v0', role: 'target', az: az, dist: distM, label: '' }], room: { size: size, rt60: rt } },
       meta: { items: slots.map(function (sl) { return sl.answer; }), voices: [hit.voice], family: null, probe: false, ctxKey: 'far', cond: 'room:' + size, relaxed: relaxed,
         room: room, offsetDb: (c && c.diff) || 0, text: hit.item.text }
     };
   }
   function exposure(rng, setting, ctx) {
-    var t = make(rng, setting, ctx);
-    return [{ text: t.meta.text, audio: t.feedback.replays[0].audio }, { text: t.meta.text, audio: t.audio }];
+    var t = make(rng, setting, ctx), near = C.replayOf(t, /close/i);
+    return [{ text: t.meta.text, audio: near ? near.audio : t.audio }, { text: t.meta.text, audio: t.audio }];
   }
-  I.far = { make: make, exposure: exposure, ready: function () { return I.adapt.ready('far'); } };
+  // What a rise in variety from b0 to b1 adds (make(): the voice pool; a new room more often, chance 0.8 × variety;
+  // rooms of a neighbouring size from 0.5), for the plateau breaker's text (1.0.1, C9).
+  function variety(b0, b1) {
+    var A = I.adapt, withMat = {}, out = [];
+    A.voicesWith(A.farItems()).forEach(function (v) { withMat[v] = 1; });
+    if (X.poolGrows(function (vo, v) { return withMat[v]; }, 4, b0, b1)) out.push('more voices');
+    if (b1 > b0) out.push('a new room more often');
+    if (b0 < 0.5 && b1 >= 0.5) out.push('rooms of other sizes');
+    return out;
+  }
+  I.far = { make: make, exposure: exposure, variety: variety, ready: function () { return I.adapt.ready('far'); } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -7109,7 +7221,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       audio: audio,
       question: { prompt: 'Which words did you hear?', slots: slots },
       feedback: { text: '“' + hit.item.text + '”', popout: true, levelLabel: d.levels[lvl],
-        replays: [{ label: 'Again, with the words', audio: audio, showText: true }] },
+        replays: [C.withWords(audio)] },
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }] },
       meta: { items: [k1, k2], voices: [hit.voice], family: d.id, levelLabel: d.levels[lvl], probe: false, ctxKey: 'strange', cond: cond,
         accent: vo.accent, synthetic: vo.src === 'kokoro' || vo.src === 'piper-libritts', offsetDb: (c && c.diff) || 0, text: hit.item.text, relaxed: relaxed }
@@ -7121,7 +7233,24 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     for (var i = 0; i < 3; i++) { var t = make(rng.fork('x' + i), setting, ctx); out.push({ text: t.meta.text, textFirst: true, audio: t.audio }); }
     return out;
   }
-  I.strange = { ready: function () { return I.adapt.ready('strange'); }, make: make, exposure: exposure, families: function () { return E.dials.strange.map(function (d) { return d.id; }); } };
+  // What a rise in variety from b0 to b1 adds (make(): more voices for the non-accent families, more accents per tier
+  // for the accent family), for the plateau breaker's text (1.0.1, C9).
+  function variety(b0, b1) {
+    var A = I.adapt, items = A.susItems(), withMat = {}, out = [];
+    if (!A.voicesWith(items).length) items = A.fallbackItems();
+    A.voicesWith(items).forEach(function (v) { withMat[v] = 1; });
+    var plain = X.voicePool({ filter: function (vo, v) { return withMat[v] && !isAccented(vo); } }).length;
+    var nKeep = function (b) { return Math.min(plain, Math.max(3, Math.round(3 + b * (plain - 3)))); };
+    if (nKeep(b1) > nKeep(b0)) out.push('more voices');
+    var tiers = {};
+    X.voicePool({ filter: function (vo, v) { return withMat[v] && isAccented(vo); } }).forEach(function (v) {
+      var vo = X.voice(v), t = vo.tier || 2; (tiers[t] = tiers[t] || {})[vo.accent] = 1;
+    });
+    var nAcc = function (k, b) { return Math.max(1, Math.round(1 + b * (k - 1))); };
+    if (Object.keys(tiers).some(function (t) { var k = Object.keys(tiers[t]).length; return nAcc(k, b1) > nAcc(k, b0); })) out.push('voices from more other-language models');
+    return out;
+  }
+  I.strange = { ready: function () { return I.adapt.ready('strange'); }, make: make, exposure: exposure, variety: variety, families: function () { return E.dials.strange.map(function (d) { return d.id; }); } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -7129,9 +7258,11 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
 /* Earshot engine — Repair: a sentence in which one word is lost under a noise burst or a gap, while the rest of
    the sentence may be broken up by periodic gating; choose the lost word. Dials: gap (share of the word lost),
    context (sentence predictability), gate (how much of the sentence survives), fill (noise-filled gaps help
-   restoration; silence is hardest: Benard & Başkent 2013). Variety: early or late lost words (context after or
-   before the gap). Feedback: the whole sentence, then the broken one again with its words.
-   Bet: a general strategy (hold the sentence, then repair it) plus dip listening (R3 §4, §6). */
+   restoration; silence is hardest: Benard & Başkent 2013). Variety: more voices. The lost word is the last word
+   of every item in the 1.0 material (R0 C4), so every clue comes before the gap; the position filter below only
+   matters once items with words after the gap exist (hasLaterWords(): none in this build).
+   Feedback: the broken sentence again with its words (first replay, after every miss: 1.0.1, plan A5), and the
+   whole sentence. Bet: a general strategy (hold the sentence, then repair it) plus dip listening (R3 §4, §6). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -7174,7 +7305,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     var want = PRED.indexOf(pred), cand = [];
     for (var off = 0; off < 3 && !cand.length; off++) {
       cand = all.filter(function (it) { return Math.abs(PRED.indexOf(it.pred) - want) === off; });
-      // low variety: lost word near the end (context before it); later both positions
+      // low variety: lost word near the end (context before it); later both positions, where the build has both
       if (breadth < 0.4) { var late = cand.filter(function (it) { return it.key >= it.words.length / 2; }); if (late.length) cand = late; }
     }
     var withTimes = cand.filter(function (it) { return true; });
@@ -7214,7 +7345,8 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup },
       audio: audio,
       question: { prompt: 'Which word was lost?', slots: [s1] },
-      feedback: { text: shown, replays: [{ label: 'The whole sentence', audio: clear }, { label: 'Again with the gap', audio: audio, showText: true }] },
+      // 1.0.1 (plan A5): 1.0's "Again with the gap" was this same sound with its words, so it is the first replay now
+      feedback: { text: shown, replays: [C.withWords(audio), { label: 'The whole sentence', audio: clear }] },
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }] },
       meta: { items: [key], voices: [hit.voice], family: null, probe: false, ctxKey: 'repair', cond: 'base', pred: hit.item.pred, key: hit.item.key, relaxed: relaxed,
         ctx: hit.item.key >= hit.item.words.length / 2 ? 'before' : 'after',
@@ -7222,10 +7354,29 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     };
   }
   function exposure(rng, setting, ctx) {
-    var t = make(rng, setting, ctx);
-    return [{ text: t.meta.text, audio: t.feedback.replays[0].audio }, { text: t.meta.text, audio: t.audio }];
+    var t = make(rng, setting, ctx), whole = C.replayOf(t, /whole/i);
+    return [{ text: t.meta.text, audio: whole ? whole.audio : t.audio }, { text: t.meta.text, audio: t.audio }];
   }
-  I.repair = { make: make, exposure: exposure, ready: function () { return I.adapt.ready('repair'); } };
+  /** Whether this build has Repair items whose lost word has words after it (a clue after the gap). False for the
+      1.0 material, where every lost word is the last one; texts about clues after the gap follow this (M0.3). */
+  function hasLaterWords() {
+    var cache = X.idx().poolCache = X.idx().poolCache || {};
+    if (cache['repair:later'] === undefined) {
+      var A = I.adapt;
+      cache['repair:later'] = A.repairItems().some(function (it) { return it.key >= 0 && it.words && it.key < it.words.length - 1 && A.voicesWith([it]).length > 0; });
+    }
+    return cache['repair:later'];
+  }
+  // What a rise in variety from b0 to b1 adds (make(): the voice pool; lost words with a clue after them from 0.4,
+  // only where the build has such items), for the plateau breaker's text (1.0.1, C9).
+  function variety(b0, b1) {
+    var A = I.adapt, all = A.repairItems().filter(function (it) { return it.key >= 0 && it.words && it.words[it.key]; }), withMat = {}, out = [];
+    A.voicesWith(all.length ? all : A.fallbackItems()).forEach(function (v) { withMat[v] = 1; });
+    if (X.poolGrows(function (vo, v) { return withMat[v]; }, 4, b0, b1)) out.push('more voices');
+    if (b0 < 0.4 && b1 >= 0.4 && hasLaterWords()) out.push('lost words with the clue after them');
+    return out;
+  }
+  I.repair = { make: make, exposure: exposure, variety: variety, hasLaterWords: hasLaterWords, ready: function () { return I.adapt.ready('repair'); } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -7414,13 +7565,17 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup },
       audio: audio,
       question: { prompt: 'Questions about the message', delayMs: Math.round(delay * 1000), slots: slots },
-      feedback: { text: '“' + it.text + '”', replays: [{ label: 'Hear it again', audio: audio, showText: true }] },
+      // 1.0.1 (plan A5): 1.0's "Hear it again" was this same sound with its words, so it is the with-words replay now
+      feedback: { text: '“' + it.text + '”', replays: [C.withWords(audio)] },
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }] },
       meta: { items: facts.map(function (f) { return f.value; }), voices: [hit.voice], family: null, probe: false, ctxKey: 'echo', cond: 'base', relaxed: relaxed,
         offsetDb: c.diff || 0, text: it.text, facts: it.facts }
     };
   }
-  I.echo = { make: make, ready: function () { return I.adapt.ready('echo'); },
+  // What a rise in variety from b0 to b1 adds: every voice plays at every variety here, so only the backgrounds
+  // (party and crowd beds from 0.4) change, for the plateau breaker's text (1.0.1, C9).
+  function variety(b0, b1) { return b0 < 0.4 && b1 >= 0.4 ? [X.hasBeds(['party']) ? 'backgrounds of party and crowd noise' : 'backgrounds of crowd noise'] : []; }
+  I.echo = { make: make, variety: variety, ready: function () { return I.adapt.ready('echo'); },
     askable: function (it) { return askable(it, catPools((ES.data && ES.data.vocab) || {})); }, hasProbe: hasProbe };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -7539,7 +7694,15 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
         preview: pv ? pv.clip : null, relaxed: relaxed }
     };
   }
-  I.seek = { make: make, ready: function () { return I.adapt.ready('seek'); } };
+  // What a rise in variety from b0 to b1 adds (make(): the voice pool; party, café and station beds from 0.4), for
+  // the plateau breaker's text (1.0.1, C9).
+  function variety(b0, b1) {
+    var A = I.adapt, phrase = A.phraseMode(), out = [];
+    if (X.poolGrows(function (vo, v) { return phrase ? A.callsignBy(v).length > 0 : X.kindsOf(v, 'word').length > 0; }, 5, b0, b1)) out.push('more voices');
+    if (b0 < 0.4 && b1 >= 0.4 && X.hasBeds(['party', 'cafe', 'station'])) out.push('backgrounds of party, café and station noise');
+    return out;
+  }
+  I.seek = { make: make, variety: variety, ready: function () { return I.adapt.ready('seek'); } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -7605,6 +7768,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     if (task === 'who' && !canWho) { task = canFind && allMet ? 'find' : 'meet'; relaxed.push('who → ' + task); }
     if (task === 'find' && !canFind) { task = canWho ? 'who' : 'meet'; relaxed.push('find → ' + task); }
     var parts = [], beds = [], slots, target, prompt, fb, others = [], setOut = { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup };
+    var lim = null, words = '';
     if (task === 'meet') {
       var order = C.shuffle(ES.core.rng('cast:' + (ctx.playerSeed || 'p')), cast);
       target = order.filter(function (v) { return met.indexOf(v) < 0; })[0] || C.pick(rng, cast);
@@ -7625,14 +7789,20 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       var ch = choose(rng, target, met, Math.min(k, met.length), lvl);
       others = ch.list; dials.similar = Math.min(lvl, ch.level === 0 && lvl > 0 ? 0 : lvl);
       dials.cast = Math.max(0, Math.min(4, others.length + 1 - 2));
-      var seq = C.sequence(utterance(rng, target, len, nouns), meta, 0.35, 0.15, { db: 0, role: 'target' });
+      var utt = utterance(rng, target, len, nouns), nW = utt.filter(function (id) { var c = meta(id); return c && c.kind === 'word'; }).length;
+      // the clip length as delivered (1.0.1, C9): one word clip = 'one word', two = 'a few words', else a sentence or
+      // phrase, whatever was asked for (a build without word clips plays sentences at every level)
+      var gotLen = nW === utt.length && nW === 1 ? 2 : nW === utt.length && nW === 2 ? 1 : 0;
+      if (typeof dials.length === 'number' && Math.round(dials.length) !== gotLen) { lim = { length: dials.length }; dials.length = gotLen; }
+      words = utt.map(function (id) { return (meta(id) && meta(id).text) || ''; }).filter(Boolean).join(' ');
+      var seq = C.sequence(utt, meta, 0.35, 0.15, { db: 0, role: 'target' });
       parts = seq.parts;
       var opts = [target].concat(others), foils = {};
       // 'similar': a voice close to the talker's (same sex, < 2 semitones apart), not a sound-alike word
       others.forEach(function (v) { foils[nameOf(v)] = similarTo(target, v) ? 'similar' : 'random'; });
       slots = [{ label: 'Who is talking?', options: C.shuffle(rng, opts.map(nameOf)), answer: nameOf(target), foils: foils }];
       prompt = 'Who is talking?';
-      fb = 'That was ' + nameOf(target) + '.';
+      fb = words ? nameOf(target) + ' said “' + words + '”' : 'That was ' + nameOf(target) + '.';
     } else {
       target = C.pick(rng, met.filter(findable));
       var nOther = Math.max(1, Math.min(3, k - 1)), used = [];
@@ -7670,17 +7840,37 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     parts.forEach(function (p) { end = Math.max(end, p.at + ((meta(p.clip) && meta(p.clip).dur) || 0.6)); });
     var audio = { out: { db: -20 }, dur: Math.round((end + 0.5) * 100) / 100, spatial: 'mono', parts: parts, beds: beds, room: null };
     var tparts = parts.filter(function (p) { return p.role === 'target'; });
+    var alone = { label: nameOf(target) + ' alone', audio: { out: audio.out, dur: audio.dur, spatial: 'mono', parts: tparts, beds: [], room: null } };
     return {
       id: 'voices-' + C.seedOf(rng).toString(36), ex: 'voices', seed: setting.seed || null,
       setting: setOut, audio: audio,
       question: { prompt: prompt, slots: slots },
-      feedback: { text: fb, replays: task === 'meet' ? [] : [{ label: nameOf(target) + ' alone', audio: { out: audio.out, dur: audio.dur, spatial: 'mono', parts: tparts, beds: [], room: null } }] },
+      // scored tasks replay the same sound with the words after a miss (1.0.1, plan A5); a meet has nothing to miss
+      feedback: { text: fb, replays: task === 'meet' ? [] : [C.withWords(audio), alone] },
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: task === 'who' ? '' : nameOf(target) }] },
       meta: { items: [slots[0].answer], voices: [target].concat(others), family: null, probe: false, ctxKey: 'voices', cond: task, task: task,
-        cast: [target].concat(task === 'who' ? others : []), newVoice: task === 'meet' ? target : null, offsetDb: 0, relaxed: relaxed }
+        cast: [target].concat(task === 'who' ? others : []), newVoice: task === 'meet' ? target : null, offsetDb: 0, relaxed: relaxed,
+        limited: lim, text: words || null }
     };
   }
-  I.voices = { make: make, cast: castVoices, nameOf: nameOf, ready: function () { return I.adapt.ready('voices'); } };
+  /** The most cast voices a player can meet in this build: new voices are met only while fewer are known than the
+      cast dial's size (make(): met < max(2, k)), so at most the dial's largest size (6) of the cast. The game offers
+      only the "know N voices" milestones up to this number (1.0.1, C9). */
+  function maxMet() {
+    var d = E.dialDef('voices', 'cast'), top = d ? Math.max.apply(null, d.values) : 6;
+    return Math.min(castVoices().length, Math.max(2, top));
+  }
+  /** The hardest clip length this build can play (the length dial's level index): 'one word' (2) when cast voices
+      have single-word clips, else 0, a sentence or phrase at every level (1.0.1, C9). Read by E.limits. */
+  function lengthTop() {
+    var cache = X.idx().poolCache = X.idx().poolCache || {};
+    if (cache['voices:lengthTop'] === undefined) cache['voices:lengthTop'] = castVoices().some(function (v) { return X.kindsOf(v, 'word').length > 0; }) ? 2 : 0;
+    return cache['voices:lengthTop'];
+  }
+  // What a rise in variety from b0 to b1 adds (make(): "find a voice you know in a crowd" trials join from 0.4), for
+  // the plateau breaker's text (1.0.1, C9).
+  function variety(b0, b1) { return b0 < 0.4 && b1 >= 0.4 ? ['trials where you find a voice you know in a crowd'] : []; }
+  I.voices = { make: make, cast: castVoices, nameOf: nameOf, maxMet: maxMet, lengthTop: lengthTop, variety: variety, ready: function () { return I.adapt.ready('voices'); } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -7901,15 +8091,24 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   var PC = null;
   function comp(lr, ex, d, x, ck, zs) { return PC ? lr.compP(d, x, PC.get(d), zs, 0) : lr.compE(ex, d, x, ck, zs, 0); }
   function solv(lr, ex, d, need, ck, zs) { return PC ? lr.solveP(d, need, PC.get(d), zs, 0) : lr.solve(ex, d, need, ck, zs, 0); }
+  // p at the setting the generator will deliver (delivery limits, dials.js: e.g. Crowd with one other voice never
+  // below 0 dB), so plans and predictions never count on a level that is not played (1.0.1, plan A1 interim)
+  function dlv(ex, dials) { return E.deliver ? E.deliver(ex, dials) : dials; }
   function pAt(lr, ex, ck, act, dials, zs) {
-    var F = 1;
-    for (var i = 0; i < act.length; i++) F *= comp(lr, ex, act[i], dials[act[i].id], ck, zs);
-    var g = lr.gammaOf(ex, dials);
+    var dl = dlv(ex, dials), F = 1;
+    for (var i = 0; i < act.length; i++) F *= comp(lr, ex, act[i], dl[act[i].id], ck, zs);
+    var g = lr.gammaOf(ex, dl);
     return g + (1 - g - M().lapse) * F;
   }
   function needF(lr, ex, dials, p) { var g = lr.gammaOf(ex, dials); return (p - g) / (1 - g - M().lapse); }
   function easiest(d) { return d.kind === 'ord' ? d.min : d.dir > 0 ? d.min : d.max; }
   function hardest(d) { return d.kind === 'ord' ? d.max : d.dir > 0 ? d.max : d.min; }
+  // The hardest value of d that is delivered with the other dials in `dials` (its own end without a limit).
+  function hardOf(ex, d, dials) {
+    var h = E.limits ? E.limits.hardAt(ex, d.id, dials) : null, end = hardest(d);
+    if (h === null) return end;
+    return d.dir > 0 ? Math.max(easiest(d), Math.min(end, h)) : Math.min(easiest(d), Math.max(end, h));
+  }
   function towardEasy(d, x) {
     if (d.kind === 'ord') return Math.max(d.min, Math.min(d.max, Math.floor(x + 1e-9)));
     var s = d.step, v = d.dir > 0 ? Math.floor(x / s + 1e-9) * s : Math.ceil(x / s - 1e-9) * s;
@@ -7920,11 +8119,11 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   function levelFor(lr, ex, ck, act, d, dials, target, rng, zs, safe) {
     var res = { saturated: false, floor: false };
     if (d.kind === 'ord') {
-      var ps = [];
-      for (var i = d.min; i <= d.max; i++) { dials[d.id] = i; ps.push(pAt(lr, ex, ck, act, dials, zs)); }
+      var ps = [], top = hardOf(ex, d, dials);   // ladders stop at their hardest delivered level
+      for (var i = d.min; i <= top; i++) { dials[d.id] = i; ps.push(pAt(lr, ex, ck, act, dials, zs)); }
       var x;
       if (ps[0] < target) { x = d.min; res.floor = true; }
-      else if (ps[ps.length - 1] >= target) { x = d.max; res.saturated = true; }
+      else if (ps[ps.length - 1] >= target) { x = top; res.saturated = true; }
       else {
         for (var j = 0; j < ps.length - 1; j++) {
           if (ps[j] >= target && ps[j + 1] < target) { var fr = (ps[j] - target) / Math.max(1e-6, ps[j] - ps[j + 1]); x = d.min + j + (!safe && rng.next() < fr ? 1 : 0); break; }
@@ -7932,15 +8131,16 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       }
       dials[d.id] = x;
     } else {
-      var others = 1;
-      for (var k = 0; k < act.length; k++) if (act[k] !== d) others *= comp(lr, ex, act[k], dials[act[k].id], ck, zs);
-      var need = needF(lr, ex, dials, target) / Math.max(1e-6, others);
+      var others = 1, dl = dlv(ex, dials), hard = hardOf(ex, d, dials);
+      for (var k = 0; k < act.length; k++) if (act[k] !== d) others *= comp(lr, ex, act[k], dl[act[k].id], ck, zs);
+      var need = needF(lr, ex, dl, target) / Math.max(1e-6, others);
       var xc;
       if (need >= 0.999) { xc = easiest(d); res.floor = true; }
-      else if (need <= 0.001) { xc = hardest(d); res.saturated = true; }
+      else if (need <= 0.001) { xc = hard; res.saturated = true; }
       else xc = solv(lr, ex, d, need, ck, zs);
       var snapped = safe ? towardEasy(d, xc) : lr.snap(d, xc);
-      if (snapped === hardest(d) && (d.dir > 0 ? xc > hardest(d) : xc < hardest(d))) res.saturated = true;
+      if (d.dir * (snapped - hard) > 0) snapped = hard;        // a delivery limit (e.g. 0 dB with one other voice)
+      if (snapped === hard && (d.dir > 0 ? xc > hard : xc < hard)) res.saturated = true;
       if (snapped === easiest(d) && (d.dir > 0 ? xc < easiest(d) : xc > easiest(d))) res.floor = true;
       dials[d.id] = snapped;
     }
@@ -8064,6 +8264,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     var ck = lr.ctxKey(ex, !!ctx.headphones), zs = lr.zStar(ex, ck), breadth = effBreadth(lr, ex, mode, ctx);
     var family = meta.families ? chooseFamily(ex, { learner: lr, rng: rng, set: set, breadth: breadth, family: ctx.family, lab: ctx.lab }, mode) : null;
     var out0 = decide(ex, ctx, lr, rng, md, set, mode, meta, ck, zs, family);
+    out0.dials = dlv(ex, out0.dials);      // the plan names what will be played (p was computed for it in pAt)
     out0.breadth = breadth;
     if (out0.anchor) { set.lastAnchor = set.i || 0; set.anchorGap = 3 + (rng.next() < 0.5 ? 0 : 1); }
     if (out0.family) set.lastFamily = out0.family;
@@ -8184,7 +8385,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   }
 
   E.controller = { supports: { pin: true }, exposureN: exposureN, famStats: famStats, next: next, levelFor: levelFor, pAt: pAt, equalShare: equalShare, comfortOf: comfortOf, chooseFamily: chooseFamily,
-    bandit: bandit, PROBE_MAP: PROBE_MAP, FAMILY_ORDER: FAMILY_ORDER, hasTarget: hasTarget };
+    bandit: bandit, PROBE_MAP: PROBE_MAP, FAMILY_ORDER: FAMILY_ORDER, hasTarget: hasTarget, hardOf: hardOf };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -8200,10 +8401,11 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   var ES = root.ES = root.ES || {};
   var E = ES.engine = ES.engine || {};
 
-  // stage: [venue, label, fixed dials, primary dial, ladder values]
+  // stage: [venue, label, fixed dials, primary dial, ladder values]. With one other voice the ratio stops at 0 dB
+  // (delivery limits, dials.js; 1.0.1, plan A1 interim), so the one-voice ladders end there (same step count as 1.0).
   var STAGES = {
     crowd: [['cafe', 'Café: one other voice', { talkers: 0, similar: 0, space: 0 }, 'tmr', [9, 6, 3, 0]],
-      ['restaurant', 'Restaurant: a voice like yours', { talkers: 0, similar: 1, space: 1 }, 'tmr', [6, 3, 0, -3]],
+      ['restaurant', 'Restaurant: a voice like yours', { talkers: 0, similar: 1, space: 1 }, 'tmr', [6, 4, 2, 0]],
       ['bar', 'Bar: two other voices', { talkers: 1, similar: 1, space: 3 }, 'tmr', [6, 3, 0, -3]],
       ['party', 'House party: three voices', { talkers: 2, similar: 1, space: 4 }, 'tmr', [3, 0, -3]],
       ['club', 'Club: similar voices', { talkers: 2, similar: 2, space: 5 }, 'tmr', [3, 0, -3, -6]],
@@ -8232,7 +8434,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     voices: [['cafe', 'Two voices', { cast: 0, similar: 0, length: 0 }, 'snr', [30, 15, 9]],
       ['restaurant', 'Three voices', { cast: 1, similar: 0, length: 0 }, 'snr', [24, 12, 6]],
       ['bar', 'Four similar voices', { cast: 2, similar: 1, length: 1 }, 'snr', [24, 12, 6]],
-      ['party', 'Five voices, short clips', { cast: 3, similar: 1, length: 2 }, 'snr', [18, 9, 3]],
+      ['party', 'Five voices', { cast: 3, similar: 1, length: 2 }, 'snr', [18, 9, 3]],
       ['club', 'Six close voices', { cast: 4, similar: 2, length: 2 }, 'snr', [12, 6, 0]]]
   };
 
@@ -8284,6 +8486,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       p = E.controller.pAt(lr, ex, ck, act, dials, zs);
     }
     var condN = family ? E.controller.famStats(lr, ex, family).n : E.controller.exposureN(lr, ex, ck);
+    if (E.deliver) dials = E.deliver(ex, dials);   // what will be played (p above was computed for it)
     return { ex: ex, ctxKey: ck, family: family, dials: dials, focus: pd.id, anchor: false, warmup: (set.i || 0) < 1 || condN < 3, breadth: st.mix ? 0.6 : 0.25,
       p: p, target: p, mode: 'path', path: { i: ps.i, of: all.length, label: st.label, venue: st.venue, stage: st.stage, eased: eased } };
   }
@@ -8317,7 +8520,8 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
    windows in a row (so the earliest call comes at the 13th session with the exercise; later for Seek, whose short
    sets need more sessions to fill a window). Operating point and its
    simulated error rates in docs/dev/progress/engine.md. Breakers, in order, each with a player-facing reason:
-   widen variety; switch the focus dial; more anchors; a strategy card; sleep after same-day runs; a rest (the
+   widen variety (only when the rise adds something this exercise varies, named in the text: varietyGain);
+   switch the focus dial; more anchors; a strategy card; sleep after same-day runs; a rest (the
    exercise's draw weight is a fifth for the next three planned sessions; never for the current Focus target).
    check() has no side effects; the caller applies the breaker with apply(ex, result, {learner, log}) right after
    check() returns one (the session does: review H1), else the same breaker repeats and nothing changes; at most
@@ -8409,17 +8613,39 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     t.win = w; t.ys = ys;
     return t;
   }
+  // The progression mode: opts.mode when the caller passes it, else the app's settings (undefined without either).
+  function modeOf(opts) {
+    var mode = opts.mode;
+    try { if (mode === undefined && ES.core && ES.core.store && ES.core.store.peek) mode = ((ES.core.store.peek('profile') || {}).settings || {}).mode; }
+    catch (e) { /* no app context (simulations, tests) */ }
+    return mode;
+  }
   // The exercise behind the current Focus target: opts.mode and opts.lab when the caller passes them, else the
   // app's settings and Lab context; null outside Focus mode or without a target.
   function focusTarget(opts) {
-    var mode = opts.mode, lab = opts.lab;
+    var mode = modeOf(opts), lab = opts.lab;
     try {
-      if (mode === undefined && ES.core && ES.core.store && ES.core.store.peek) mode = ((ES.core.store.peek('profile') || {}).settings || {}).mode;
       if (lab === undefined && ES.lab) lab = typeof ES.lab.context === 'function' ? ES.lab.context() : typeof ES.lab.forPlanner === 'function' ? ES.lab.forPlanner() : null;
     } catch (e) { /* no app context (simulations, tests) */ }
     var tm = mode === 'focus' && E.controller && E.controller.hasTarget(lab) ? E.controller.PROBE_MAP[lab.weakest] : null;
     return tm ? tm.ex : null;
   }
+  // What the variety breaker would add now (1.0.1, plan C9: in 1.0 two thirds of its firings changed nothing, R0 A4):
+  // {from, to, adds:[phrases from the generator's variety(b0, b1)]}, or null when it can add nothing: Variety mode
+  // (always at the widest), Path mode (its steps set their own variety), variety already at the widest, or a rise
+  // that crosses nothing the generator widens. The breaker is then skipped, so its text never promises more.
+  var VARIETY_STEP = 0.3;
+  function varietyGain(ex, lr, mode) {
+    if (mode === 'variety' || mode === 'path') return null;
+    var b0 = lr.state.breadth[ex];
+    if (typeof b0 !== 'number') b0 = 0.2;
+    var b1 = Math.min(1, Math.round((b0 + VARIETY_STEP) * 100) / 100), gen = E.items && E.items[ex], adds = [];
+    if (!(b1 > b0) || !gen || typeof gen.variety !== 'function') return null;
+    try { adds = gen.variety(b0, b1) || []; } catch (e) { adds = []; }
+    return adds.length ? { from: b0, to: b1, adds: adds } : null;
+  }
+  function pct(x) { return Math.round(x * 100) + ' %'; }
+  function listText(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   function sameDayCount(log, now) {
     var day = new Date(now).toDateString(), n = 0;
     // sessions with at least one answered trial (FRESH-A #6); the current one is in the log
@@ -8443,9 +8669,10 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     var lastN = t.win, ys = t.ys;
     // next applicable breaker
     var k = pl.k === undefined ? 0 : (pl.k + 1) % ORDER.length, today = sameDayCount(log, now), guard = 0, kind;
-    var target = focusTarget(opts);
+    var target = focusTarget(opts), vg = varietyGain(ex, lr, modeOf(opts));
     while (guard++ < ORDER.length) {
       kind = ORDER[k];
+      if (kind === 'variety' && !vg) { k = (k + 1) % ORDER.length; continue; }   // nothing to widen (1.0.1, C9)
       if (kind === 'sleep' && today < 2) { k = (k + 1) % ORDER.length; continue; } // today counts the current session
       // the current Focus target is never rested: the plan keeps its share (FINAL-CHECK FC-01)
       if (kind === 'switch' && target === ex) { k = (k + 1) % ORDER.length; continue; }
@@ -8460,7 +8687,8 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     var reason = name + ' has set no new best in ' + nb + ' sessions, and ' + (slipped ? 'its level has slipped a little over the last ' + win + ' sessions.'
       : dB ? 'its level moved less than ' + band + ' dB a session over the last ' + win + '.' : 'its level has barely moved over the last ' + win + ' sessions.');
     var text = {
-      variety: 'Next sets bring in more voices, rooms and noises. Wider variety makes a skill more general, and a fresh mix gives the skill something new to work on.',
+      variety: vg ? 'The next ' + name + ' sets widen their variety from ' + pct(vg.from) + ' to ' + pct(vg.to) + ': ' + listText(vg.adds) +
+        '. Wider variety makes a skill more general, and a fresh mix gives the skill something new to work on.' : '',
       focus: 'The next sets push a different dial (' + (focusDial ? E.dialDef(ex, focusDial).label.toLowerCase() : 'another dial') + ') to its edge while the rest sit at comfort.',
       anchors: 'More easy trials go in between the hard ones for a while, so the hard trials have something to build on.',
       strategy: 'Try this: ' + (STRATEGY[ex] || ''),
@@ -8484,14 +8712,15 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     var lr = E.lrOf(opts.learner), st = lr.state, b = res.breaker, pl = st.plat[ex] = st.plat[ex] || {};
     pl.k = ORDER.indexOf(b.kind); pl.at = opts.sessionsCount !== undefined ? opts.sessionsCount : sessionsWith(opts.log, ex).length;
     pl.last = b.kind; pl.n = (pl.n || 0) + 1;
-    if (b.kind === 'variety') st.breadth[ex] = Math.min(1, (st.breadth[ex] === undefined ? 0.2 : st.breadth[ex]) + 0.3);
+    if (b.kind === 'variety') st.breadth[ex] = Math.min(1, Math.round(((typeof st.breadth[ex] === 'number' ? st.breadth[ex] : 0.2) + VARIETY_STEP) * 100) / 100);
     if (b.kind === 'focus' && b.dial) { pl.forceFocus = b.dial; pl.forceN = 30; }
     if (b.kind === 'anchors') pl.anchorBoost = 40;
     if (b.kind === 'switch') pl.rest = 3;
     return pl;
   }
 
-  E.plateau = { DEFAULTS: DEFAULTS, check: check, apply: apply, trend: trend, ORDER: ORDER, STRATEGY: STRATEGY, sessionsWith: sessionsWith };
+  E.plateau = { DEFAULTS: DEFAULTS, check: check, apply: apply, trend: trend, ORDER: ORDER, STRATEGY: STRATEGY, sessionsWith: sessionsWith,
+    varietyGain: varietyGain, VARIETY_STEP: VARIETY_STEP };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -8696,6 +8925,19 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     if (sc.kind === 'fresh') sc.fresh = { before: sc.startIdx, daysAway: opts.daysAway || null };
     return sc;
   }
+  // The model's p for the setting the generator delivered (spec.setting.dials), or null when it is the plan's own.
+  function deliveredP(lr, ex, dec, spec) {
+    var plan = dec && dec.dials, got = spec && spec.setting && spec.setting.dials, dl = {}, diff = false;
+    if (!plan || !got || typeof lr.predict !== 'function') return null;
+    Object.keys(plan).forEach(function (k) {
+      var v = typeof got[k] === 'number' ? got[k] : plan[k];
+      if (typeof v === 'number' && typeof plan[k] === 'number' && Math.abs(v - plan[k]) > 1e-9) diff = true;
+      dl[k] = v;
+    });
+    if (!diff) return null;
+    var p = lr.predict(ex, dl, 0, { ctxKey: dec.ctxKey || (spec.meta && spec.meta.ctxKey), family: dec.family, focus: dec.focus });
+    return typeof p === 'number' && isFinite(p) ? p : null;
+  }
   function breadthFor(sc) {
     if (sc.breadth !== undefined) return sc.breadth;
     if (sc.mode === 'variety') return 1;
@@ -8747,6 +8989,10 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     if (!spec.setting.warmup && (!c || c.n < 3) && sc.mode !== 'free') { spec.setting.warmup = true; spec.setting.warmupReason = 'new condition'; }
     spec.meta.decision = { p: Math.round(dec.p * 1000) / 1000, target: dec.target, mode: dec.mode, path: dec.path || null, overnight: !!dec.overnight,
       floor: !!dec.floor, saturated: !!dec.saturated, coach: dec.coach || null };
+    // The generator reports what it delivered (relaxations; Crowd never below 0 dB with one other voice: 1.0.1,
+    // plan A1 interim). When that differs from the plan, the planned accuracy is the model's p for what was played.
+    var pd = deliveredP(lr, ex, dec, spec);
+    if (pd !== null) { spec.meta.decision.planned = spec.meta.decision.p; spec.meta.decision.p = Math.round(pd * 1000) / 1000; }
     sc.pending = spec;
     return spec;
   }
@@ -11731,7 +11977,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       also: [{ ex: 'strange', pin: {}, dial: 'muffled', label: 'Through the wall' },
         { ex: 'repair', pin: { context: 1, gate: 2, fill: 2 }, dial: 'gap', label: 'Broken-up sentences' },
         { ex: 'echo', pin: { details: 3, rate: 2, delay: 2 }, dial: 'snr', label: 'Five details' },
-        { ex: 'voices', pin: { cast: 3, similar: 1, length: 2 }, dial: 'snr', label: 'Five voices, short clips' }],
+        { ex: 'voices', pin: { cast: 3, similar: 1, length: 2 }, dial: 'snr', label: 'Five voices to tell apart' }],   // 1.0.1: no "short clips" without word clips (C9)
       opens: { from: 'bar', at: 3 } },
     { id: 'club', name: 'Club', line: 'crowd', step: 4,
       flavour: 'Two voices pitched close to the one you follow.',
@@ -11801,8 +12047,9 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
    - est(ex, dialId): the player's threshold estimate {m, s, n} for the dial in the current context, read from the
      learner's record WITHOUT the engine's day-drift: time away never shrinks a level on any game screen; only
      trials move it (the engine keeps its drift for planning).
-   - predict(ex, dials, opts): the engine's accuracy model at a full dial setting, with those same estimates;
-     opts.shift = {dialId: k} reads that dial k SDs toward easy (venues.condEarshot moves one dial at a time).
+   - predict(ex, dials, opts): the engine's accuracy model at a full dial setting as delivered (engine delivery
+     limits), with those same estimates; opts.shift = {dialId: k} reads that dial k SDs toward easy (venues.condEarshot
+     moves one dial at a time); opts.keep = dialId leaves that dial on its own axis (the dial an earshot is solved on).
    - claim(ex, dial): what the game may say a player reaches — the careful side of the estimate, m − Z·SD in the
      dial's harder direction with Z = 1.28 (the one-sided 90 % bound: 1 SD left Far at 12–14 % overclaimed in the
      calibration, docs/dev/progress/game.md), never beyond the hardest level of that dial the player has actually
@@ -11860,15 +12107,27 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     if (!L || typeof L.active !== 'function') return null;
     var ck = opts.ctxKey || ctxKey(ex), zs = L.zStar(ex, ck);
     var fam = opts.family !== undefined ? opts.family : (typeof L.familyOf === 'function' ? L.familyOf(ex, dials) : undefined);
-    var act = L.active(ex, { ctxKey: ck, family: fam }), F = 1;
-    for (var i = 0; i < act.length; i++) {
-      var d = act[i], p = est(ex, d, ck), b = d.slope, k = 1 / Math.sqrt(1 + LN2PI8 * b * b * p.s * p.s);
-      var sh = opts.shift && opts.shift[d.id];
+    var act = L.active(ex, { ctxKey: ck, family: fam }), F = 1, ps = [], full = {};
+    Object.keys(dials || {}).forEach(function (k0) { full[k0] = dials[k0]; });
+    act.forEach(function (d, i) {
+      var p = est(ex, d, ck), sh = opts.shift && opts.shift[d.id];
       if (sh) p = { m: p.m - d.dir * sh * p.s, s: p.s, n: p.n };
-      var x = dials && dials[d.id] !== undefined && dials[d.id] !== null ? dials[d.id] : comfortLevel(d, p, zs);
-      F *= L01(k * (zs - b * d.dir * (x - p.m)));
+      ps[i] = p;
+      if (full[d.id] === undefined || full[d.id] === null) full[d.id] = comfortLevel(d, p, zs);
+    });
+    // the setting as the generator delivers it (engine delivery limits: Crowd with one other voice stops at 0 dB;
+    // 1.0.1, plan A1 interim), so a venue's earshot never names a level its sets cannot play. opts.keep: a dial left on
+    // its own axis (the dial a venue's earshot is solved on; venues.condEarshot caps it at the limit afterwards)
+    if (E().deliver) {
+      var held = opts.keep ? full[opts.keep] : undefined;
+      full = E().deliver(ex, full);                    // `full` is this function's own copy, so it may be changed
+      if (opts.keep && held !== undefined) full[opts.keep] = held;
     }
-    var g = typeof L.gammaOf === 'function' ? L.gammaOf(ex, dials) : 0.25;
+    for (var i = 0; i < act.length; i++) {
+      var d = act[i], p = ps[i], b = d.slope, k = 1 / Math.sqrt(1 + LN2PI8 * b * b * p.s * p.s);
+      F *= L01(k * (zs - b * d.dir * (full[d.id] - p.m)));
+    }
+    var g = typeof L.gammaOf === 'function' ? L.gammaOf(ex, full) : 0.25;
     return g + (1 - g - md.lapse) * F;
   }
   // The level where a dial's own component reaches the engine's comfort share (fc), snapped toward easy.
@@ -12017,7 +12276,9 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     var d = K().dialDef(cond.ex, cond.dial), dials = {};
     Object.keys(pins).forEach(function (k) { dials[k] = pins[k]; });
     dials[cond.dial] = x;
-    return K().predict(cond.ex, dials, { ctxKey: ck, family: d.family || undefined, shift: shift });
+    // the head dial on its own axis (keep), the pins as delivered: the careful shift below then works as in 1.0,
+    // and condEarshot caps the result at the venue's top (1.0.1 one-voice floor)
+    return K().predict(cond.ex, dials, { ctxKey: ck, family: d.family || undefined, shift: shift, keep: cond.dial });
   }
   // The level where the model predicts the target, on a "harder is up" axis u = dir·x that runs a whole scale beyond
   // both ends (the model is defined there): −Infinity when even far below the easiest level misses, +Infinity above.
@@ -12045,6 +12306,13 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     var tested = K().testedMax(cond.ex, cond.dial);
     if (e.n < (opts.minN === undefined ? MIN_N : opts.minN) || tested === null) return out;
     var pins = pinsFor(cond, ck), easy = d.dir > 0 ? d.min : d.max, hard = d.dir > 0 ? d.max : d.min;
+    // a venue's scale ends where its sets stop: the engine's delivery limits with the venue's pins (Crowd with one
+    // other voice never goes below 0 dB: café and restaurant; 1.0.1, plan A1 interim). The earshot is solved on the
+    // dial's own axis (pAt keeps it) and moved to its careful side first, so a player short of the floor sees their
+    // own level; only a careful earshot at or past the floor reads as the top ("0 dB (top)").
+    var lim = E().limits ? E().limits.hardAt(cond.ex, d.id, pins) : null, top = false;
+    if (lim !== null && d.dir * (lim - hard) < 0) { hard = lim; top = true; }
+    out.top = hard;
     var u0 = solveU(cond, ck, pins, d, null);
     if (u0 === null) return out;
     var uc = u0;
@@ -12060,7 +12328,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     }
     out.u0 = u0;
     if (!(uc >= d.dir * easy - 1e-9)) { out.status = 'below'; out.x = easy; out.text = outOfReach(cond.ex, d, easy); return out; }
-    if (uc >= d.dir * hard) { out.status = 'beyond'; out.x = hard; out.text = topOfScale(cond.ex, d, hard); return cap(out, cond, d, tested); }
+    if (uc >= d.dir * hard) { out.status = 'beyond'; out.x = hard; out.text = top ? K().levelText(cond.ex, d, hard) + ' (top)' : topOfScale(cond.ex, d, hard); return cap(out, cond, d, tested); }
     var x = d.dir * uc;
     if (d.kind !== 'ord') x = d.dir * Math.floor(uc * 2 + 1e-9) / 2;  // half-dB display steps, never past the careful edge
     out.status = 'in';
@@ -12424,6 +12692,17 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   function K() { return ES.game.core; }
   function idOf(ex, dial, at) { return ex + '.' + dial + '@' + at; }
   function exName(ex) { return ES.game.venues ? ES.game.venues.exName(ex) : ex; }
+  // What this build can deliver (1.0.1, plan C9: no milestone the player cannot reach here). reachOf: the hardest
+  // level of a dial in some setting (engine delivery limits; null = the dial's own end), so "A voice from one word"
+  // waits for single-word clips. castTop: how many cast voices a player can meet (engine: Voices meets new voices
+  // only up to the cast dial's largest size, 6), so "You know 10 / 20 voices" wait for a bigger rotation.
+  function reachOf(ex, id) { var L = ES.engine && ES.engine.limits; try { return L ? L.hardAny(ex, id) : null; } catch (e) { return null; } }
+  function castTop() {
+    var V = ES.engine && ES.engine.items && ES.engine.items.voices;
+    try { var n = V && typeof V.maxMet === 'function' ? V.maxMet() : null; return typeof n === 'number' ? n : null; } catch (e) { return null; }
+  }
+  /** The "know N voices" counts this build can reach. */
+  function castCounts() { var top = castTop(); return CAST.filter(function (n) { return top === null || n <= top; }); }
 
   /** All dial milestones that exist for the current dial definitions: [{id, ex, dial, at, name, text}]. */
   function all() {
@@ -12431,9 +12710,11 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     LADDERS.forEach(function (row) {
       var d = K().dialDef(row[0], row[1]);
       if (!d) return;
+      var reach = reachOf(row[0], row[1]);
       row[2].forEach(function (at) {
         if (d.kind === 'ord' && (at < d.min || at > d.max)) return;
         if (d.kind === 'cont' && (at < d.min || at > d.max)) return;
+        if (reach !== null && d.dir * (at - reach) > 1e-9) return;      // beyond what this build plays
         var val = K().levelText(row[0], d, at), nf = NAME[row[0] + '.' + row[1]];
         var name = row[3][String(at)] || (nf ? nf(val, at) : d.label + ': ' + val);
         out.push({ id: idOf(row[0], row[1], at), ex: row[0], dial: row[1], at: at, name: name, text: lineFor(row[0], d, at, val), value: val });
@@ -12526,7 +12807,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     });
     if (ES.game.cast) {
       var known = ES.game.cast.counts(rec).known;
-      CAST.forEach(function (n) {
+      castCounts().forEach(function (n) {
         var id = 'cast.known@' + n;
         if (!have[id] && known >= n) out.push({ id: id, kind: 'cast', name: 'You know ' + n + ' voices', text: 'You picked out each of ' + n + ' cast voices at least ' + ES.game.cast.KNOWN_AT + ' times in “Who is talking?”.' });
       });
@@ -12644,7 +12925,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     return b;
   }
 
-  ES.game.milestones = { MIN_N: MIN_N, LADDERS: LADDERS, all: all, reached: reached, check: check, reachedList: reachedList, nextUp: nextUp,
+  ES.game.milestones = { MIN_N: MIN_N, LADDERS: LADDERS, CAST: CAST, castCounts: castCounts, all: all, reached: reached, check: check, reachedList: reachedList, nextUp: nextUp,
     snapshot: snapshot, levelUps: levelUps, venueBetter: venueBetter, series: series, endValues: endValues, bestOf: bestOf };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -12669,9 +12950,10 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   var VERSION = 'w1', LINK = 'https://discord.gg/chmr', ORDER = ['crowd', 'far', 'strange', 'repair'];
   // Candidate stops per exercise: [venue, ramp (dial units: dB, or level indices)]; Strange names its family dial.
   // Ramps span what simulated learners reach in their first sessions (first rungs) to their sixth week (last
-  // rungs), from tests/unit/game-calibrate.mjs; see docs/dev/progress/game.md.
+  // rungs), from tests/unit/game-calibrate.mjs; see docs/dev/progress/game.md. The café and the restaurant have one
+  // other voice, which never plays below 0 dB (engine delivery limits; 1.0.1, plan A1 interim): their ramps end there.
   var STOPS = {
-    crowd: [['cafe', [9, 5, 1, -3, -6, -9]], ['restaurant', [9, 5, 2, -2, -5, -8]], ['bar', [10, 6, 3, 0, -3, -6]]],
+    crowd: [['cafe', [12, 9, 6, 4, 2, 0]], ['restaurant', [9, 7, 5, 3, 1.5, 0]], ['bar', [10, 6, 3, 0, -3, -6]]],
     far: [['lecture', [1, 3, 4, 5, 6, 7]], ['park', [0, 2, 3, 4, 5, 6]], ['station', [0, 1, 2, 3, 4, 5]]],
     strange: [['cafe', [0, 1, 3, 4, 5, 6], 'accent'], ['station', [0, 2, 3, 4, 5, 6], 'fast'], ['phone', [0, 1, 2, 3, 4, 5], 'phone'],
       ['party', [0, 1, 2, 3, 4, 5], 'muffled'], ['lecture', [0, 1, 2, 3, 4, 5], 'whisper'], ['concert', [0, 1, 2, 3, 4, 5], 'vocoded']],
@@ -14012,8 +14294,9 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
    bed and tap its word and number. The shell's Play screen runs it from the engine's TrialSpecs
    (js/engine/items/crowd.js); this module supplies the copy (Home, map, Help), the two-minute tutorial, the
    strategy cards and the presentation hooks: prepare(trial) → prompt, picture (who stands where), replays;
-   review(trial, result) → which voice a picked word came from (the intrusion message), with "the voice you follow alone"
-   then "the crowd again" replayed after a miss. Shared helpers: ES.ex._kit (js/ex/strategies.js), used inside
+   review(trial, result) → which voice a picked word came from (the intrusion message), with the crowd replayed
+   after a miss with the words on screen (1.0.1, plan A5; "the voice you follow alone" stays a button). With one other
+   voice the level never goes below 0 dB (engine; Help says so). Shared helpers: ES.ex._kit (js/ex/strategies.js), used inside
    functions only, so the load order among js/ex/* does not matter. */
 (function (root) {
   'use strict';
@@ -14032,14 +14315,16 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     strategies: ['crowd.lock-on', 'crowd.borrowed', 'crowd.space'],
     tips: [
       'The call sign comes first. Lock on to that voice, its pitch and pace (with headphones, its place too), and let it lead you to the words.',
-      'A wrong word that another voice said is a real word from the wrong talker. In a classic study, reported in a review, most errors against one same-sex voice were of this kind.',
-      'The closer two voices are in pitch, size and place, the harder it gets; pitch and size differences together help more than either alone. With headphones, even 10 to 15° between voices helps a lot.'
+      // Brungart 2001 and Darwin 2003, read in full (docs/research/v1.1/R10-papers-read.md §1, §2; 1.0.1, C9)
+      'A wrong word that another voice said is a real word from the wrong talker. In a study of two voices talking at once, most wrong answers were the other voice’s words, far more often than chance would give.',
+      'The closer two voices are, the harder it gets: in that study, when the other voice was louder, a voice of the same sex cost about 20 points and the same voice about 40, against a voice of the other sex. Pitch and size differences together help more than either alone. With headphones, even 10 to 15° between voices helps a lot.'
     ],
     helpData: function () {
       return {
         goal: 'One voice says a call sign, then a word and a number. Follow it through the crowd and tap what it said. The other voices say words and numbers too.',
         dials: {
-          tmr: 'How loud the voice you follow is against each other voice. Above 0 dB it is louder; below 0 dB the others are louder.',
+          // 1.0.1 (plan A1 interim): the one-voice floor, where the dial's range is shown (engine delivery limits)
+          tmr: 'How loud the voice you follow is against each other voice. Above 0 dB it is louder; below 0 dB the others are louder. With only one other voice it stops at 0 dB, because below that the voice to follow would always be the quieter one.',
           talkers: 'How many other voices talk at the same time.',
           similar: 'How alike the other voices sound, from the other sex to a near-twin of the voice you follow.',
           space: 'How far apart the voices stand around you. Unlocks with headphones (the check, or the switch in Settings).'
@@ -14126,15 +14411,13 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     t.feedback = t.feedback || {};
     var said = k.slotsOf(t).map(function (s) { return s.answer; }).join(', ');
     if (said) t.feedback.text = (cs ? cs + ' (red)' : 'The red voice') + ' said ' + k.q(said) + '.';   // shown with the worked example
-    var alone = k.findReplay(t, /alone/i), again = k.findReplay(t, /again|mix|crowd/i);
-    t.feedback.replays = [
-      { label: (cs || 'The voice you follow') + ' alone', audio: alone ? alone.audio : k.audioAlone(t.audio) },
-      { label: 'The crowd again', audio: again ? again.audio : t.audio }
-    ];
+    // 1.0.1 (plan A5): the crowd again, with the words on screen, first (1.0's "The crowd again" was that sound)
+    var alone = k.findReplay(t, /alone/i);
+    t.feedback.replays = k.withWords(t, [{ label: (cs || 'The voice you follow') + ' alone', audio: alone ? alone.audio : k.audioAlone(t.audio) }]);
     return t;
   };
   /** Feedback after scoring: the intrusion message when a picked word came from another voice; after a miss the
-      voice alone, then the crowd again (auto). Returns {text, words, auto}. */
+      crowd again with the words on screen (auto; the voice alone stays a button). Returns {text, words, auto}. */
   M.review = function (t, result) {
     var k = K();
     if (!k || !result || !result.slots) return null;
@@ -14155,7 +14438,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     lines = lines.concat(other);
     if (borrowed.length) lines.push(cueOf(t) === 'callsign' ? 'Real words, from the wrong voice: lock on at the call sign.' : 'Real words, from the wrong voice: stay with the voice you follow from its first word.');
     if (result.correct) lines.push(k.cap(who) + ' said ' + k.q(result.slots.map(function (r) { return r.answer; }).join(', ')) + '.');
-    return { text: lines.join(' '), words: null, auto: result.correct ? [] : [0, 1] };
+    return { text: lines.join(' '), words: null, auto: result.correct ? [] : [0] };
   };
   M.helpBody = function (el) { return K().helpBody(M, el); };
   M.openHelp = function (opts) { return K().openHelp(M, opts); };
@@ -14176,7 +14459,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     { kind: 'practice', force: { dials: { tmr: 6, talkers: 0, similar: 1 }, answerAt: [3, 1] },
       text: 'Now a voice of the same sex talks over it.' },
     { kind: 'caption', minMs: 3500, then: 'tap',
-      text: 'From here the crowd adapts to you: louder, more alike, more voices, always near your edge. After each answer you can hear the voice you follow alone, then the crowd again.' }
+      text: 'From here the crowd adapts to you: louder, more alike, more voices, always near your edge. After a miss the crowd plays again with the words on screen; you can also hear the voice you follow alone.' }
   ] };
 
   // Night out venues that use this exercise: read from the game's map (ES.game.venues), else this list.
@@ -14275,11 +14558,9 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     }
     t.picture = picture(t);
     t.feedback = t.feedback || {};
-    var again = k ? k.findReplay(t, /again|hear/i) : null;
-    t.feedback.replays = [
-      { label: 'Again, in the noise', audio: again ? again.audio : t.audio },
-      { label: 'The voice alone', audio: k ? k.audioAlone(t.audio) : t.audio }
-    ];
+    // 1.0.1 (plan A5): "Again, in the noise" is now the with-words replay (the same sound, the message on screen)
+    var alone = { label: 'The voice alone', audio: k ? k.audioAlone(t.audio) : t.audio };
+    t.feedback.replays = k ? k.withWords(t, [alone]) : [{ label: 'Again, with the words', audio: t.audio, showText: true }, alone];
     return t;
   };
   /** Names read as names: when the answer is capitalised, so are the other options (scoring ignores case). */
@@ -14396,9 +14677,10 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
    (rt60) and room noise adapt; rooms change as accuracy holds (multi-room practice carried to untrained rooms
    while one room did not: Vlahou 2019, R3 §10). The engine builds the trials (js/engine/items/far.js); this
    module supplies the copy, tutorial, strategy cards and hooks: prepare(trial) → prompt, picture (the room as an
-   outline drawn from the ruled room sizes, CONTRACTS §12, the talker at its labelled distance), replays (up
-   close, then from the real distance); review(trial, result) → the phrase, what the distance did (direct sound
-   −6 dB per doubling against the room's echo), and after a miss both replays (auto). Helpers: ES.ex._kit. */
+   outline drawn from the ruled room sizes, CONTRACTS §12, the talker at its labelled distance), replays (the phrase
+   again from the real distance with its words, first: 1.0.1 plan A5; then up close); review(trial, result) → the
+   phrase, what the distance did (direct sound −6 dB per doubling against the room's echo), and after a miss the
+   with-words replay (auto; up close stays a button). Helpers: ES.ex._kit. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -14483,19 +14765,16 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     var k = K();
     if (!t || !k || t._exA || t.ex !== 'far') return t;
     t._exA = true;
-    var dist = distOf(t);
     if (t.question) t.question.prompt = hasCue(t) ? 'Listen to the room, then tap ' + asked(t) + ' from the second phrase.' : 'Tap ' + asked(t) + ' from the phrase.';
     t.picture = picture(t);
     t.feedback = t.feedback || {};
-    var near = k.findReplay(t, /close|near|1 m/i), again = k.findReplay(t, /again|from/i);
-    t.feedback.replays = [
-      { label: 'Up close', audio: near ? near.audio : k.audioNear(t.audio) },
-      { label: 'Again from ' + fmtM(dist), audio: again ? again.audio : t.audio }
-    ];
+    // 1.0.1 (plan A5): the with-words replay is 1.0's "Again from N m" (the same sound), now with the words on screen
+    var near = k.findReplay(t, /close|near|1 m/i);
+    t.feedback.replays = k.withWords(t, [{ label: 'Up close', audio: near ? near.audio : k.audioNear(t.audio) }]);
     return t;
   };
   /** Feedback: the phrase (shown before any replay), a line per wrong word, what the distance did, and after a
-      miss "up close" then "again from N m" (auto). Returns {text, words, auto}. */
+      miss the phrase again from where it was said, with its words (auto). Returns {text, words, auto}. */
   M.review = function (t, result) {
     var k = K();
     if (!k || !result || !result.slots) return null;
@@ -14507,7 +14786,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     }
     if (result.correct) lines.push('Heard from ' + fmtM(dist) + ' in ' + (SIZE_WORD[r.size] || 'a room') + (r.rt60 ? ', ' + r.rt60 + ' s of echo.' : '.'));
     var words = (t.meta && t.meta.text) || null;
-    return { text: lines.map(k.cap).join(' '), words: words, auto: result.correct ? [] : [0, 1] };
+    return { text: lines.map(k.cap).join(' '), words: words, auto: result.correct ? [] : [0] };
   };
   M.helpBody = function (el) { return K().helpBody(M, el); };
   M.openHelp = function (opts) { return K().openHelp(M, opts); };
@@ -14532,7 +14811,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       { kind: 'practice', force: { dials: { dist: 5, rt60: 3, noise: 20 }, answerAt: [0, 2] },
         text: 'Now ' + lv('dist', 5, '6 m') + ' away, ' + lv('rt60', 3, '0.8 s') + ' of echo and some room noise.' },
       { kind: 'caption', minMs: 3500, then: 'tap',
-        text: 'From here distance, echo and noise adapt to you, and the rooms keep changing so the skill travels. After each answer you can hear the phrase up close, then from where it was said.' }
+        text: 'From here distance, echo and noise adapt to you, and the rooms keep changing so the skill travels. After a miss the phrase plays again from where it was said, with its words on screen; you can also hear it up close.' }
     ];
   }
   M.tutorial = {};
@@ -14808,11 +15087,13 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
    (sentence predictability), gate (how much of the sentence survives), fill (noise-filled gaps let hearing
    restore the word, ~9 points in Benard & Başkent 2013; silence is hardest: R3 §6). The engine builds the trials
    (js/engine/items/repair.js); this module supplies the copy, tutorial, strategy cards and hooks:
-   prepare(trial) → prompt, picture, replays (the whole sentence, then broken again); review(trial, result) →
-   the sentence with the lost word marked, why a foil was tempting (fits the sentence / sounds alike), a note
-   when the clue came after the gap (context after the gap helped more: Tinnemore 2025, R3 §6), and after a
-   miss the whole sentence then the broken one again (auto; the feedback that trained listeners in Benard &
-   Başkent 2013). Helpers: ES.ex._kit (js/ex/strategies.js). */
+   prepare(trial) → prompt, picture, replays (the broken sentence again with its words, first: the shell plays it
+   after every miss, 1.0.1 plan A5; then the whole sentence); review(trial, result) → the sentence with the lost
+   word marked, why a foil was tempting (fits the sentence / sounds alike), a note when the clue came after the gap
+   (context after the gap helped more: Tinnemore 2025, R3 §6; only for items with words after the gap, none in the
+   1.0 material, where every lost word is the last: texts about later clues follow hasLaterWords(), C9), and after a
+   miss the whole sentence then the broken one again with its words (auto; the feedback that trained listeners in
+   Benard & Başkent 2013). Helpers: ES.ex._kit (js/ex/strategies.js). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -14822,8 +15103,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   var M = {
     id: 'repair', name: 'Repair',
     short: 'Rebuild words lost under bursts of noise.',
-    card: { trains: 'Words vanish under bursts of noise. Rebuild them from what came before and after.',
-      bet: 'a general strategy: hold the sentence, then repair it' },
+    card: { bet: 'a general strategy: hold the sentence, then repair it' },   // trains: below (follows the build)
     betNew: false,
     view: 'keyword', feedback: 'standard',
     strategies: ['repair.wait', 'repair.fill', 'repair.glimpse'],
@@ -14860,10 +15140,23 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       'When noise fills a gap, your hearing tends to fill in the missing sound. Trust what the sound ' + (sentences() ? 'and the sentence suggest together.' : 'suggests.'),
       'Chopped-up speech keeps its rhythm. Follow its beat through the cuts.'
     ];
-    if (sentences()) t.unshift('Wait for the end: the words after a gap can repair it, sometimes better than the words before it.');
+    if (sentences() && later()) t.unshift('Wait for the end: the words after a gap can repair it, sometimes better than the words before it.');
+    else if (sentences()) t.unshift('Hold the sentence in mind: the words before the gap can point to the word that was lost.');
     return t;
   } });
   M.hasSentences = sentences;
+  /** True when the build has lost words with words after them (a clue after the gap); false for the 1.0 material,
+      where the lost word is always the sentence's last (R0 C4). Texts about later clues appear only then (C9). */
+  function later() {
+    var G = ES.engine && ES.engine.items && ES.engine.items.repair;
+    try { return !!(G && typeof G.hasLaterWords === 'function' && G.hasLaterWords()); } catch (e) { return false; }
+  }
+  M.hasLaterWords = later;
+  // Home and map card (1.0.1, C9): in the 1.0 material the lost word is always the last one, so the clue comes before
+  // it; "before and after" only once the build has lost words with words after them.
+  Object.defineProperty(M.card, 'trains', { enumerable: true, get: function () {
+    return 'Words vanish under bursts of noise. Rebuild them from what came before' + (later() ? ' and after.' : '.');   // as the guide's card
+  } });
 
   function lostWord(t) { var m = t.meta || {}; return m.items && m.items[0] ? String(m.items[0]) : null; }
   /** "she poured the milk into a [cup]": the generator's version when it gives one, else built from meta.text. */
@@ -14920,11 +15213,9 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     t.picture = { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }], maxDist: 2.4, compact: false,
       title: 'One voice ahead of you; one of its words is lost' };
     t.feedback = t.feedback || {};
-    var whole = k.findReplay(t, /whole|clear/i), again = k.findReplay(t, /again|gap|broken/i);
-    t.feedback.replays = [
-      { label: hasContext(t) ? 'The whole sentence' : 'The whole phrase', audio: whole ? whole.audio : k.audioClean(t.audio) },
-      { label: 'Again with the gap', audio: again ? again.audio : t.audio, showText: true }
-    ];
+    var whole = k.findReplay(t, /whole|clear/i);
+    // 1.0.1 (plan A5): 1.0's "Again with the gap" is the with-words replay (the same sound, the words on screen)
+    t.feedback.replays = k.withWords(t, [{ label: hasContext(t) ? 'The whole sentence' : 'The whole phrase', audio: whole ? whole.audio : k.audioClean(t.audio) }]);
     return t;
   };
   M.review = function (t, result) {
@@ -14934,7 +15225,9 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     result.slots.forEach(function (x, i) { if (x && !x.correct) lines.push(k.missLine(t, i, x, null)); });
     if (!result.correct && clueAfter(t)) lines.push('The clue came after the gap: wait for the end before you choose.');
     if (result.correct) lines.push(levelLine(t));
-    return { text: lines.map(k.cap).join(' '), words: marked(t), auto: result.correct ? [] : [0, 1] };
+    // after a miss: the whole sentence (replay 1), then the broken one with its words (replay 0), as in Benard &
+    // Başkent 2013; the with-words replay is in the list, so the shell need not add it
+    return { text: lines.map(k.cap).join(' '), words: marked(t), auto: result.correct ? [] : [1, 0] };
   };
   M.helpBody = function (el) { return K().helpBody(M, el); };
   M.openHelp = function (opts) { return K().openHelp(M, opts); };
@@ -14951,9 +15244,9 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     var A = ES.engine && ES.engine.items && ES.engine.items.adapt, has = {};
     try { A.repairItems().forEach(function (it) { if (A.voicesWith([it]).length) has[it.pred] = 1; }); } catch (e) { has.lo = 1; }
     if (has.lo) return { kind: 'practice', force: { dials: { gap: 1, context: 2, gate: 0, fill: 0 }, answerAt: [0] },
-      text: 'Now the sentence gives little away: listen for the word itself, and wait for the end before you choose.' };
+      text: 'Now the sentence gives little away: listen for the word itself.' };
     if (has.mid) return { kind: 'practice', force: { dials: { gap: 1, context: 1, gate: 0, fill: 0 }, answerAt: [0] },
-      text: 'The clue is weaker now. Wait for the end of the sentence before you choose.' };
+      text: 'The clue is weaker now: listen closely for the word itself.' };
     return { kind: 'practice', force: { dials: { gap: 3, context: 0, gate: 0, fill: 0 }, answerAt: [0] },
       text: 'Now ' + lv('gap', 3, '75 %') + ' of the word is lost.' };
   }
@@ -15713,8 +16006,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     if (t.question) t.question.prompt = kindText(t) + ': tap the ' + (K().slotsOf(t).length > 1 ? 'words' : 'word') + ' you heard.';
     t.picture = picture(t);
     t.feedback = t.feedback || {};
-    var again = k.findReplay(t, /again|words/i);
-    t.feedback.replays = [{ label: 'Again, with the words', audio: again ? again.audio : t.audio, showText: true }];
+    t.feedback.replays = k.withWords(t, []);   // the pop-out replay: the same sound, the words on screen (plan A5)
     if (isAid(t) && words(t)) t.prime = { text: words(t), ms: 1500 };
     return t;
   };
@@ -15906,6 +16198,14 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     for (var i = 0; i < rs.length; i++) if (rs[i] && rs[i].audio && re.test(String(rs[i].label || ''))) return rs[i];
     return null;
   }
+  /** A keyword trial's replays (1.0.1, plan A5): first the trial's own sound with its words (feedback.text) on screen,
+      which the shell plays after every miss, then `rest` (the voice alone, up close, the whole sentence…). A replay
+      of the trial's own sound without words is left out: the with-words replay is that sound. */
+  var WITH_WORDS = 'Again, with the words';
+  function withWords(trial, rest) {
+    var a = trial && trial.audio;
+    return [{ label: WITH_WORDS, audio: a, showText: true }].concat((rest || []).filter(function (r) { return r && r.audio && r.audio !== a; }));
+  }
   /** The target (and its cue) alone: no other voices, no beds. */
   function audioAlone(a) {
     var b = clone(a) || {};
@@ -16014,11 +16314,12 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   hide('_kit', { clone: clone, clamp: clamp, round: round, report: report, q: q, cap: cap,
     venuesOf: venuesOf, nb2: nb2, dialsOf: dialsOf, dialOf: dialOf, easyEnd: easyEnd, hardEnd: hardEnd, fmt: fmt, range: range, edge: edge, value: value,
     helpBody: helpBody, openHelp: openHelp, slotsOf: slotsOf, answerIndex: answerIndex, placeAnswers: placeAnswers,
-    missLine: missLine, findReplay: findReplay, audioAlone: audioAlone, audioNear: audioNear, audioClean: audioClean,
+    missLine: missLine, findReplay: findReplay, withWords: withWords, WITH_WORDS: WITH_WORDS, audioAlone: audioAlone, audioNear: audioNear, audioClean: audioClean,
     ROOM_M: ROOM_M, roomBox: roomBox, clusterSamePlace: clusterSamePlace, tutorialTrial: tutorialTrial });
 
   /* ---- strategy cards (plateau breaker): one change to try, each from the notes ----
-     Sources: crowd R3 §1 (most same-sex errors are the other voice's words), §3 (10–15° releases much
+     Sources: crowd v1.1/R10 §1 (Brungart 2001, full text: most wrong answers were the other voice's words, 66–75 %
+     against 14–33 % by chance with the same talker at +9 dB; 1.0 cited it through a review), R3 §3 (10–15° releases much
      informational masking), §5 (knowing where to listen worth 10–40 points; attention builds while a voice stays
      put); far R3 §10 (room adaptation in ~0.5–3 s; final consonants 88 % → 56–62 % in very echoey halls; direct
      sound −6 dB per doubling of distance against a constant reverberant field); strange R2 §3.3 (degraded–words–
@@ -16031,7 +16332,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       text: 'The call sign is your anchor. From the call sign on, stay with that voice: its pitch and its pace. In lab studies attention kept building while the voice to follow stayed the same, and recall fell by about 10 points when it moved.',
       tryIt: 'Next set: listen only for the call sign at first, then follow that one voice and let the others go.' },
     { id: 'crowd.borrowed', ex: 'crowd', dial: 'similar', title: 'Wrong voice, not wrong ears',
-      text: 'Many crowd mistakes are borrowed words: a real word from the wrong talker. In a classic study, reported in a review, most errors against one same-sex voice were that voice’s words. When feedback says a word came from another voice, the slip was in which voice you followed.',
+      text: 'Many crowd mistakes are borrowed words: a real word from the wrong talker. In a study of two voices talking at once, most wrong answers were the other voice’s words, far more often than chance would give. When feedback says a word came from another voice, the slip was in which voice you followed.',
       tryIt: 'Next set: after a miss, play the voice you follow alone, then the mix, and listen for the moment the two voices cross.' },
     { id: 'crowd.space', ex: 'crowd', dial: 'space', requires: 'headphones', title: 'Listen toward the red dot',
       text: 'With headphones, where a voice stands is one of the strongest cues. In lab studies, knowing where the voice would be was worth 10 to 40 points over knowing only its call sign, and even 10 to 15 degrees between voices released much of the confusion.',
@@ -16054,7 +16355,8 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     { id: 'strange.noise', ex: 'strange', dial: 'accent', needs: 'accent', title: 'Unfamiliar voices show up in noise',
       text: 'In quiet most accents are easy; in noise the differences open up. In one study English listeners in noise scored about 80 % with their own accent and 46 to 58 % with others. That is why the voices from other-language models play in babble here.',
       tryIt: 'Next set: give each new voice from another-language model a few phrases before you judge it; listeners adjust to a new accent within about a dozen sentences.' },
-    { id: 'repair.wait', ex: 'repair', dial: 'context', needs: 'sentences', title: 'Wait for the end of the sentence',
+    // needs 'later': shown only when the build has lost words with words after them (none in 1.0's material; C9)
+    { id: 'repair.wait', ex: 'repair', dial: 'context', needs: 'later', title: 'Wait for the end of the sentence',
       text: 'The words after a gap can repair it. In one study context helped even more when it came after the unclear word than before it. Hold the whole sentence, then choose.',
       tryIt: 'Next set: do not decide at the gap; run the end of the sentence back in your head first.' },
     { id: 'repair.fill', ex: 'repair', dial: 'fill', title: 'Let the noise do the filling',
@@ -16066,11 +16368,13 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   ];
   function card(id) { for (var i = 0; i < CARDS.length; i++) if (CARDS[i].id === id) return clone(CARDS[i]); return null; }
   function forEx(ex) { return CARDS.filter(function (c) { return c.ex === ex && playable(c); }).map(clone); }
-  /** Whether this build can play what a card talks about (accented voices; Repair sentences with context). */
+  /** Whether this build can play what a card talks about (accented voices; Repair sentences with context; Repair
+      lost words with words after them). */
   function playable(c) {
     var M = ES.ex[c.ex];
     if (c.needs === 'accent') return !(M && typeof M.families === 'function') || M.families().indexOf('accent') >= 0;
     if (c.needs === 'sentences') return !(M && typeof M.hasSentences === 'function') || M.hasSentences();
+    if (c.needs === 'later') return !!(M && typeof M.hasLaterWords === 'function' && M.hasLaterWords());
     return true;
   }
   /** The card to show at a plateau: one for the stalled dial if there is one, else the first not yet seen. */
@@ -16515,8 +16819,9 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
    meet, who), strategy cards and the presentation hooks:
    - meet: the name and what the voice does on screen, up to three clips of the voice (more listening, more
      familiarity: R3 §7), "tap the name"; the trial never moves a threshold (engine: setting.noUpdate).
-   - who: after a miss, a pitch comparison from the stimulus data and the two voices one after the other (every
-     option's voice is a replay; the first two are buttons, review() picks the auto ones).
+   - who: after a miss, a pitch comparison from the stimulus data and the two voices one after the other (the first
+     replay is the trial's own sound with its words, 1.0.1 plan A5; every other option's voice is a replay; the first
+     two are buttons, review() picks the auto ones).
    - find: the crowd drawn around the voice you know; a word from another voice is named as such.
    Voices from the player's life live in js/ex/voices-own.js (screen 'voices-own'). Helpers: ES.ex._kit. */
 (function (root) {
@@ -16530,7 +16835,6 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     id: 'voices', name: 'Voices',
     short: 'Get to know a cast of voices, then pick one out by ear.',
     card: { trains: 'Get to know a cast of voices, then pick your friend out of a crowd.', bet: 'fast voice familiarity, trained on voices from your own life' },
-    bet: 'Fast voice familiarity: getting to know new voices quickly, and getting quicker at it, practised on a cast and on voices from your own life.',
     betNew: true,
     view: 'keyword', feedback: 'standard',
     strategies: ['voices.cues', 'voices.ten', 'voices.follow'],
@@ -16546,12 +16850,24 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
           cast: 'How many voices you choose from.',
           similar: 'How alike those voices are, from mixed to the same sex with a similar pitch.',
           snr: 'How loud the voice is against the noise around it. 30 dB is close to quiet.',
-          length: 'How much of the voice you hear: a sentence, a few words or one word.'
+          // shown only when this build has single-word clips (else every clip is a sentence or phrase; C9)
+          length: lengthVaries() ? 'How much of the voice you hear: a sentence, a few words or one word.' : false
         },
-        why: 'Familiar voices are easier to follow: in one study a familiar voice raised scores by about 10 points against a competing talker, and in another a voice heard for about ten minutes of a who-is-talking task was already easier to follow. Voices bets that meeting many new voices also makes you quicker at learning the next one. That bet is untested as far as we found.'
+        why: 'Familiar voices are easier to follow: in one study a familiar voice raised scores by about 10 points against a competing talker, and in another a voice heard for about ten minutes of a who-is-talking task was already easier to follow. Voices bets that each new voice takes less listening to learn than the one before, across the cast of up to ' + castWord() + ' voices you meet here. That bet is untested as far as we found.'
       };
     }
   };
+  /* What this build delivers (1.0.1, plan C9; R0 B2): a player meets up to the cast dial's largest size of voices
+     (engine: items/voices.js maxMet(), 6), and clip length varies only with single-word clips (lengthTop()). */
+  function engineVoices() { return ES.engine && ES.engine.items && ES.engine.items.voices; }
+  function castMax() { var G = engineVoices(); try { var n = G && typeof G.maxMet === 'function' ? G.maxMet() : 6; return n > 0 ? n : 6; } catch (e) { return 6; } }
+  function castWord() { var n = castMax(); return ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n); }
+  function lengthVaries() { var G = engineVoices(); try { return !G || typeof G.lengthTop !== 'function' || G.lengthTop() > 0; } catch (e) { return true; } }
+  M.castMax = castMax;
+  M.lengthVaries = lengthVaries;
+  Object.defineProperty(M, 'bet', { enumerable: true, get: function () {
+    return 'Fast voice familiarity: getting to know new voices quickly, and getting quicker at it across a cast of up to ' + castWord() + ', practised on the cast and on voices from your own life.';
+  } });
 
   // RV-claims C37: the card offers recording only when the own-voices screen is in this build (js/ex/voices-own.js)
   Object.defineProperty(M.card, 'trains', { enumerable: true, get: function () {
@@ -16630,7 +16946,10 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     t.picture = { voices: vs, maxDist: 2.8, labels: false, title: 'Someone you have met is talking' + (noisy ? ', in noise' : '') };
     var first = t.audio && t.audio.parts && t.audio.parts[0] && t.audio.parts[0].clip, r = rngOf(t, 'who');
     var alone = K() ? K().findReplay(t, /alone/i) : null;
-    var reps = [{ label: name + (noisy ? ' alone' : ' again'), audio: alone ? alone.audio : t.audio, voice: v }];
+    // 1.0.1 (plan A5): first the trial's own sound with its words (the shell plays it after every miss); in quiet
+    // that is the voice again, so only a noisy trial adds the voice alone
+    var reps = [{ label: 'Again, with the words', audio: t.audio, showText: true, voice: v }];
+    if (noisy) reps.push({ label: name + ' alone', audio: alone ? alone.audio : (K() ? K().audioAlone(t.audio) : t.audio), voice: v });
     // every other option's voice, closest in pitch first (the second button), for the side-by-side after a miss
     var f = f0Of(v) || 0, others = (m.cast || []).filter(function (o) { return o !== v; });
     others.sort(function (a, b) { return Math.abs((f0Of(a) || 0) - f) - Math.abs((f0Of(b) || 0) - f); });
@@ -16638,7 +16957,6 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       var c = clipBy(o, first, [], r);
       if (c) { var s = solo(t, c, 'Compare: ' + nameOf(o)); s.voice = o; reps.push(s); }
     });
-    if (reps.length < 2) reps.push({ label: 'Again', audio: t.audio, voice: null });
     t.feedback = t.feedback || {};
     t.feedback.replays = reps;
   }
@@ -16650,9 +16968,10 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     for (var i = 0; i < others; i++) vs.push({ id: 'v' + (i + 1), role: 'other', az: 0, dist: 1.5, label: '' });
     if (k) k.clusterSamePlace(vs, 1.5);
     t.picture = { voices: vs, maxDist: 2.6, labels: false, title: name + ' and ' + others + (others === 1 ? ' other voice' : ' other voices') + ', all from the same place' };
-    var alone = k ? k.findReplay(t, /alone/i) : null;
+    var alone = k ? k.findReplay(t, /alone/i) : null, solo = { label: name + ' alone', audio: alone ? alone.audio : (k ? k.audioAlone(t.audio) : t.audio) };
     t.feedback = t.feedback || {};
-    t.feedback.replays = [{ label: name + ' alone', audio: alone ? alone.audio : (k ? k.audioAlone(t.audio) : t.audio) }, { label: 'The crowd again', audio: t.audio }];
+    // 1.0.1 (plan A5): "The crowd again" is now the with-words replay (first), then the voice alone
+    t.feedback.replays = k ? k.withWords(t, [solo]) : [{ label: 'Again, with the words', audio: t.audio, showText: true }, solo];
   }
   M.prepare = function (t) {
     if (!t || t._exB || t.ex !== 'voices' || !t.question) return t;
@@ -16681,7 +17000,8 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     if (task === 'find') {
       if (r.correct) return { text: name + ' said ' + k.q(r.answer) + '. You found the voice you know.', words: null, auto: [] };
       var line = r.foil === 'masker' ? k.q(r.picked) + ' came from another voice; ' + name + ' said ' + k.q(r.answer) + '.' : k.missLine(t, 0, r, name);
-      return { text: line + ' Hear ' + name + ' alone, then the crowd again.', words: null, auto: [0, 1] };
+      // replay 1 = the voice alone, replay 0 = the crowd again with the words (1.0.1, plan A5)
+      return { text: line + ' Hear ' + name + ' alone, then the crowd again with the words.', words: null, auto: [1, 0] };
     }
     if (r.correct) return { text: 'That was ' + name + '.', words: null, auto: [] };
     var reps = (t.feedback && t.feedback.replays) || [], picked = null, pi = -1;
@@ -16746,18 +17066,19 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       { kind: 'practice', force: { task: 'who', dials: { cast: 0, similar: 0, snr: 30, length: 0 }, answerAt: [1] },
         text: 'Now one of them talks. Who is it? Go by pitch, pace and voice quality.' },
       { kind: 'caption', minMs: 3500, then: 'tap',
-        text: 'From here the cast grows, the voices get more alike, the clips shorter and the room noisier, always near your edge. Later you find a voice you know in a crowd. Help shows how to add voices from your own life.' }
+        text: 'From here the cast grows to ' + castWord() + ' voices, the voices get more alike' + (lengthVaries() ? ', the clips shorter' : '') + ' and the room noisier, always near your edge. Later you find a voice you know in a crowd. Help shows how to add voices from your own life.' }
     ];
   }
   M.tutorial = {};
   Object.defineProperty(M.tutorial, 'steps', { get: steps, enumerable: true });
 
-  /* ---- strategy cards (plateau breaker), from the notes: R3 §2 (pitch and vocal-tract size together separate
-     voices more than the sum of each: Darwin 2003, [secondary]), §7 (~10 min of talker identification gave a
-     benefit, Holmes 2021; a familiar target +9.5 points, no release from a familiar masker, Domingo 2020). ---- */
+  /* ---- strategy cards (plateau breaker), from the notes: v1.1/R10 §2 (Darwin 2003, full text: pitch and
+     vocal-tract size changes together beat the sum of each in 11 of 12 conditions; 1.0 cited it through a review),
+     R3 §7 (~10 min of talker identification gave a benefit, Holmes 2021; a familiar target +9.5 points, no release
+     from a familiar masker, Domingo 2020). ---- */
   var CARDS = [
     { id: 'voices.cues', ex: 'voices', dial: 'similar', title: 'Pitch and size together',
-      text: 'Voices differ in pitch and in the size of the voice. In one study, reported in a review, pitch and size differences together separated two talkers more than either alone, so listen for both: high or low, big or small.',
+      text: 'Voices differ in pitch and in the size of the voice. In one study, pitch and size differences together separated two talkers more than either alone, so listen for both: high or low, big or small.',
       tryIt: 'Next set: for each voice, decide first whether it sits high or low, then whether it sounds big or small.' },
     { id: 'voices.ten', ex: 'voices', dial: 'cast', title: 'Ten minutes makes a voice familiar',
       text: 'In one study a voice heard for only about ten minutes of a who-is-talking task was already easier to follow against another talker, and twenty minutes did no better than ten. Familiarity builds fast.',
@@ -16926,7 +17247,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     ] },
     tips: ['The red dot in the picture is the voice to follow; blue dots are the others.',
       'The two voices have different pitches. Lock on to the red one’s pitch from its first beep.',
-      'After an answer you can hear the red voice alone, then the mix again.']
+      'After a miss the mix plays again with the answer on screen; you can also hear the red voice alone.']
   };
 
   /** make(rng, {dials:{tmr}, twoSlots, anchor, warmup}) → a TrialSpec-shaped demo trial. */
@@ -16956,9 +17277,10 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       setting: { dials: { tmr: tmr }, focus: 'tmr', anchor: !!opts.anchor, warmup: !!opts.warmup },
       audio: { demo: { ft: ft, fm: fm, tOn: tOn, mOn: mOn, beep: beep, dur: dur, tmr: tmr, azT: azT, azM: azM } },
       question: { prompt: 'Follow the red voice. How many times did it beep?', slots: slots },
+      // the mix again is the with-words replay (plan A5): after a miss it plays by itself with this text on screen
       feedback: {
         text: 'Red beeped ' + U.plural(count, 'time') + '; blue beeped ' + U.plural(mcount, 'time') + '.',
-        replays: [{ label: 'Red alone', audio: { only: 'target' } }, { label: 'Again', audio: { only: null } }]
+        replays: [{ label: 'Red alone', audio: { only: 'target' } }, { label: 'Again, with the words', audio: { only: null }, showText: true }]
       },
       picture: { voices: [{ id: 'red', role: 'target', az: azT, dist: 1.6, label: 'Red' }, { id: 'blue', role: 'masker', az: azM, dist: 2.4, label: 'Blue' }] },
       meta: { demo: true, probe: false, items: [String(count)], voices: ['red', 'blue'] }
@@ -17137,26 +17459,18 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
 })(window.ES, window);
 
 </script>
-<script>/* js/ui/trialview.js */
-/* ES.ui.trialView.run(host, cfg) — one closed-set trial (PLAN §6 trial anatomy):
-   field picture → the sound, rendered first and played once → answer panel → feedback (✓/✕ with words, which
-   voice a wrong pick came from) → replays (target alone, then the mix) → Next. A right answer moves on by
-   itself after cfg.autoMs; a wrong one waits for Next. Nothing on screen changes while sound plays: the status
-   line is set before playback, toasts wait (ES.ui.quiet) and store writes wait (store.hold).
-   cfg = { trial, mode:'set'|'practice'|'demo', score(trial, resp)→result, onResult?(result, resp), autoNext,
-           autoMs, nextLabel, nextLabelFor?(result), answerNote, foilWords?, autoReplays?(result)→[idx] }
-   → { done: Promise<{result, response, trial}|{skipped}|{aborted}>, pause(), resume(), abort(), state() }
-   Optional exercise hooks (requests from exA; all guarded): ES.ex[id].prepare(trial) → trial at the start;
-   trial.prime = {text, ms} shows the words for ≥ 1 s before playback (static during it); ES.ex[id].review(trial,
-   result) → {text, words, auto:[replay index]} replaces the generic lines and plays those replays in order. */
+<script>/* js/ui/trialaudio.js */
+/* ES.ui.trialAudio — the trial view's sound helpers (split out of js/ui/trialview.js on 2026-12-03, 1.0.1):
+   render(trial, which) → Promise<buffer>: the stimulus (which = null) or replay `which`, always with the trial's own
+   seed; play(buf) → { stop(), ended: Promise<{silent?, stopped?, reason?}> } plays it once; withTimeout(p, ms) and
+   renderMs() end a render that hangs (RV L7). Demo trials (meta.demo) are tone mixes made by ES.ui.demo. */
 (function (ES, win) {
   'use strict';
-  var U = ES.core.util;
-  var FOIL_WORDS = { masker: 'said by another voice', neighbour: 'sounds alike', context: 'fits the context', random: 'not in the sound' };
 
   function isDemo(trial) { return !!(trial && trial.meta && trial.meta.demo); }
-  function replaySpec(trial, i) { var r = trial.feedback && trial.feedback.replays && trial.feedback.replays[i]; return r ? r.audio : null; }
-  function renderAudio(trial, which) {
+  function replay(trial, i) { var r = trial && trial.feedback && trial.feedback.replays && trial.feedback.replays[i]; return r || null; }
+  function replaySpec(trial, i) { var r = replay(trial, i); return r ? r.audio : null; }
+  function render(trial, which) {
     if (isDemo(trial)) return ES.ui.demo.render(trial, which == null ? null : (replaySpec(trial, which) || {}).only);
     var spec = which == null ? trial.audio : replaySpec(trial, which);
     // The trial's own seed for every replay: "again" is the identical sound, and "target alone" processes the
@@ -17179,7 +17493,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   }
   /** Play once. ended resolves {silent:true} when no sound came out (no or suspended context, ok:false, a throw):
       such a play is not a heard trial (RV H2). */
-  function playAudio(buf) {
+  function play(buf) {
     var real = !!(buf && typeof buf.getChannelData === 'function' && ES.audio && typeof ES.audio.play === 'function');
     var stopped = false, inner = null;
     var ended = audioReady(real).then(function (ok) {
@@ -17201,6 +17515,38 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
     });
   }
+
+  ES.ui.trialAudio = { isDemo: isDemo, replay: replay, replaySpec: replaySpec, render: render, play: play, renderMs: renderMs, withTimeout: withTimeout };
+})(window.ES, window);
+
+</script>
+<script>/* js/ui/trialview.js */
+/* ES.ui.trialView.run(host, cfg) — one closed-set trial (PLAN §6 trial anatomy):
+   field picture → the sound, rendered first and played once → answer panel → feedback (✓/✕ with words, which
+   voice a wrong pick came from) → replays (target alone, then the mix) → Next. A right answer moves on by
+   itself after cfg.autoMs; a wrong one waits for Next. Nothing on screen changes while sound plays: the status
+   line is set before playback, toasts wait (ES.ui.quiet) and store writes wait (store.hold).
+   1.0.1, plan A2 core (M0.4): hear first, then choose. The answer options stay out of sight, their space kept,
+   until the trial's sound has ended (and for Echo's question.delayMs after it); replays never hide them again.
+   1.0.1, plan A5 (M0.5): after every miss the first replay marked showText (the same mix) plays by itself while the
+   words are on screen (the review's words line, else feedback.text on a line of its own), the words first by
+   WORDS_LEAD_MS; Next stays available and stops it. A trial without such a replay keeps the 1.0 behaviour.
+   cfg = { trial, mode:'set'|'practice'|'demo', score(trial, resp)→result, onResult?(result, resp), autoNext,
+           autoMs, nextLabel, nextLabelFor?(result), answerNote, foilWords?, autoReplays?(result)→[idx] }
+   → { done: Promise<{result, response, trial}|{skipped}|{aborted}>, pause(), resume(), abort(), state() }
+   Optional exercise hooks (requests from exA; all guarded): ES.ex[id].prepare(trial) → trial at the start;
+   trial.prime = {text, ms} shows the words for ≥ 1 s before playback (static during it); ES.ex[id].review(trial,
+   result) → {text, words, auto:[replay index]} replaces the generic lines and plays those replays in order.
+   Sound helpers (render with the trial's seed, play once, time-outs): js/ui/trialaudio.js. */
+(function (ES, win) {
+  'use strict';
+  var U = ES.core.util, TA = ES.ui.trialAudio;
+  var FOIL_WORDS = { masker: 'said by another voice', neighbour: 'sounds alike', context: 'fits the context', random: 'not in the sound' };
+  // Words first, then the same mix: a written word came about 1 s before each degraded word in Sohoglu & Davis
+  // (2016), and text any time before word onset helped equally (Sohoglu et al. 2014; docs/research R2 §3.3).
+  var WORDS_LEAD_MS = 1000;
+  var isDemo = TA.isDemo, replaySpec = TA.replaySpec;
+
   function hold() { if (ES.core.store && ES.core.store.hold) ES.core.store.hold(); }
   function release() { if (ES.core.store && ES.core.store.release) ES.core.store.release(); }
   function report(e) {
@@ -17213,11 +17559,11 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     if (X && typeof X.prepare === 'function') { try { trial = X.prepare(trial) || trial; } catch (e) { report(e); } }
     var mode = cfg.mode || 'set', q = trial.question || { slots: [] }, words = Object.assign({}, FOIL_WORDS, cfg.foilWords || {});
     var primed = false, primeT = null, holdT = null, needsHold = false, listenPauses = 0, replayTok = 0, voided = false;
-    // Echo: question.delayMs keeps the options out of sight while the sound plays and for the delay after it
-    // (seeing them would cue what to listen for); the status stays a neutral "Hold it in mind…".
-    var delayMs = Math.max(0, Math.min(15000, +(q.delayMs) || 0));
+    // Echo: question.delayMs keeps the options out of sight for a delay after the sound too (seeing them would cue
+    // what to listen for); the status stays a neutral "Hold it in mind…". A demo example shows them at once.
+    var delayMs = Math.max(0, Math.min(15000, +(q.delayMs) || 0)), delayLeft = delayMs > 0 && mode !== 'demo';
     var state = 'loading', player = null, playTok = 0, panel, result = null, resp = null, autoT = null, aborted = false;
-    var needsReplay = false, cache = {}, t0 = 0, resolveDone, nextBtn = null, keyBound = false;
+    var needsReplay = false, cache = {}, t0 = 0, resolveDone, nextBtn = null, keyBound = false, wordsEl = null;
     var done = new Promise(function (r) { resolveDone = r; });
 
     U.clear(host);
@@ -17236,13 +17582,15 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     host.appendChild(body);
     panel = ES.ui.answerPanel(q.slots, onAnswer, { enabled: false });
     answerBox.appendChild(panel.el);
-    if (delayMs && mode !== 'demo') answerBox.classList.add('is-held');
+    // Hear first, then choose (M0.4): hidden (visibility), not removed, so nothing moves when the options appear.
+    answerBox.classList.add('is-held');
 
     function setState(s, text) { state = s; body.setAttribute('data-state', s); if (text != null) status.textContent = text; }
+    function showOptions() { answerBox.classList.remove('is-held'); }
     function get(which) {
       if (which != null && !isDemo(trial) && replaySpec(trial, which) === trial.audio) which = null;  // replaying the stimulus itself
       var k = which == null ? 'main' : 'r' + which;
-      if (!cache[k]) cache[k] = withTimeout(renderAudio(trial, which), renderMs());
+      if (!cache[k]) cache[k] = TA.withTimeout(TA.render(trial, which), TA.renderMs());
       return cache[k];
     }
     function playBuf(buf, onEnd) {
@@ -17254,7 +17602,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
         ES.ui.quiet(false); release();
         if (tok === playTok) { player = null; onEnd(r || {}); }
       }
-      try { player = playAudio(buf); } catch (e) { report(e); end({ silent: true }); return; }
+      try { player = TA.play(buf); } catch (e) { report(e); end({ silent: true }); return; }
       player._end = end;
       player.ended.then(end, function () { end({ silent: true }); });
     }
@@ -17292,7 +17640,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
         if (r.silent) { noSound(buf); return; }
         showCaption();
         if (mode === 'demo') { showExample(r); return; }
-        if (delayMs && answerBox.classList.contains('is-held')) { holdAnswer(r); return; }
+        if (delayLeft) { holdAnswer(r); return; }
         openAnswer(r);
       });
     }
@@ -17327,12 +17675,13 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     }
     function holdAnswer(r) {
       setState('hold', 'Hold it in mind…');
-      holdT = setTimeout(function () { holdT = null; if (aborted || state !== 'hold') return; answerBox.classList.remove('is-held'); openAnswer(r); }, delayMs);
+      holdT = setTimeout(function () { holdT = null; if (aborted || state !== 'hold') return; delayLeft = false; openAnswer(r); }, delayMs);
     }
     function openAnswer(r) {
       r = r || {};
       setState('answer', q.slots.length > 1 ? 'Your answers:' : 'Your answer:');
       live.textContent = (q.prompt ? q.prompt + ' ' : '') + (q.slots.length > 1 ? 'Answer now: ' + q.slots.length + ' answers.' : 'Answer now.');
+      showOptions();
       panel.enable();
       t0 = Date.now();
       panel.focusFirst();
@@ -17362,45 +17711,71 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       var lead = q.slots.length > 1 ? (/[?]$/.test(s.label) ? s.label + ' You picked ' : s.label + ': you picked ') : 'you picked ';
       return lead + picked + why + ', it was “' + r.answer + '”.';
     }
+    function fbText() { return trial.feedback && trial.feedback.text ? String(trial.feedback.text) : ''; }
+    /** M0.5: the first replay marked showText — the same mix, heard again with its words on screen. */
+    function withWordsIdx() {
+      var reps = trial.feedback && trial.feedback.replays || [];
+      for (var i = 0; i < reps.length; i++) if (reps[i] && reps[i].showText && reps[i].audio) return i;
+      return -1;
+    }
+    /** The words on screen for a replay marked showText (static, set before that replay starts): the review's words
+        line, else feedback.text on a line of its own, unless the feedback text already says it word for word. */
+    function showWords() {
+      var said = fbText(), line = fb.querySelector('.fb-text');
+      if (wordsEl || !said) return;
+      wordsEl = line && line.textContent.indexOf(said) >= 0 ? line : fb.appendChild(U.el('p', { class: 'fb-words' }, said));
+      wordsEl.setAttribute('data-words', '');
+    }
     function showFeedback() {
       setState('feedback', '');
       U.clear(fb);
+      wordsEl = null;
       var ok = !!result.correct, partly = !ok && result.prop > 0;
       fb.appendChild(U.el('p', { class: 'fb-head ' + (ok ? 'is-right' : 'is-wrong') }, [
         ES.ui.glyph(ok ? 'right' : 'wrong'), U.el('strong', null, ok ? 'Right' : partly ? 'Partly right' : 'Not quite')]));
       var rv = null;
       if (X && typeof X.review === 'function') { try { rv = X.review(trial, result); } catch (e) { report(e); } }
-      var lines = [];
+      // A miss with a with-words replay: the words get a line of their own, so the generic text leaves them out.
+      var ww = ok ? -1 : withWordsIdx(), said = fbText(), apart = ww >= 0 && !(rv && rv.words), lines = [];
       q.slots.forEach(function (s, i) { var l = slotLine(s, result.slots[i] || {}); if (l) lines.push(l); });
-      var detail = rv && rv.text ? String(rv.text) : lines.join(' ') + (trial.feedback && trial.feedback.text ? (lines.length ? ' ' : '') + trial.feedback.text : '');
+      var detail = rv && rv.text ? String(rv.text) : lines.join(' ') + (said && !apart ? (lines.length ? ' ' : '') + said : '');
       if (detail) fb.appendChild(U.el('p', { class: 'fb-text' }, detail.charAt(0).toUpperCase() + detail.slice(1)));
-      if (rv && rv.words) fb.appendChild(U.el('p', { class: 'fb-words' }, String(rv.words)));
+      if (rv && rv.words) { wordsEl = fb.appendChild(U.el('p', { class: 'fb-words' }, String(rv.words))); wordsEl.setAttribute('data-words', ''); }
+      if (ww >= 0) showWords();
       live.textContent = fb.textContent;                   // the verdict and the feedback, read out (RV A2)
       buildActions(result);
       bindKeys();
       var auto = [].concat(rv && rv.auto || [], typeof cfg.autoReplays === 'function' ? cfg.autoReplays(result) || [] : [])
         .filter(function (x, i, a) { return typeof x === 'number' && replaySpec(trial, x) && a.indexOf(x) === i; });
-      playSeq(auto, rv && rv.words ? 'Again, with the words…' : 'Listen again…', function () {
+      if (ww >= 0 && auto.indexOf(ww) < 0) auto.unshift(ww);     // the exercise's own order stays when it lists it
+      playSeq(auto, ww >= 0 ? null : rv && rv.words ? 'Again, with the words…' : 'Listen again…', function () {
         if (ok && mode === 'set' && cfg.autoNext !== false) autoT = setTimeout(next, cfg.autoMs || 1200);
         else if (nextBtn) U.focus(nextBtn);
       });
     }
-    /** Play replays in order after feedback; Next stays enabled and stops them. */
+    /** Play replays in order after feedback; Next stays enabled and stops them. text: one status for the run (1.0
+        trials), or null: each replay's label, and a with-words replay that comes first waits WORDS_LEAD_MS. */
     function playSeq(list, text, then) {
       if (!list.length) { then(); return; }
       var i = 0;
-      status.textContent = text;
       setReplays(false);
       body.setAttribute('data-playing', 'auto');
       (function step() {
         if (aborted || state !== 'feedback') return;
         if (i >= list.length) { body.removeAttribute('data-playing'); status.textContent = ''; setReplays(true); then(); return; }
-        var idx = list[i++], tok = replayTok;
-        get(idx).then(function (buf) { if (!aborted && state === 'feedback' && tok === replayTok) playBuf(buf, step); }, function (e) { report(e); step(); });
+        var first = i === 0, idx = list[i++], tok = replayTok, r = TA.replay(trial, idx) || {};
+        if (r.showText) showWords();
+        status.textContent = text || (r.label ? r.label + '…' : 'Listen again…');
+        function go() {
+          if (aborted || state !== 'feedback' || tok !== replayTok) return;
+          get(idx).then(function (buf) { if (!aborted && state === 'feedback' && tok === replayTok) playBuf(buf, step); }, function (e) { report(e); step(); });
+        }
+        if (text == null && first && r.showText && wordsEl) setTimeout(go, WORDS_LEAD_MS); else go();
       })();
     }
     function showExample(r) {
       setState('example', '');
+      showOptions();
       var res = { slots: q.slots.map(function (s) { return { picked: null, answer: String(s.answer), correct: false }; }) };
       panel.mark(res);
       panel.annotate(q.slots.map(function (s) {
@@ -17410,15 +17785,19 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
         return n;
       }));
       U.clear(fb);
+      wordsEl = null;
       fb.appendChild(U.el('p', { class: 'fb-head is-right' }, [ES.ui.glyph('right'), U.el('strong', null, 'The marked key is the answer')]));
       if (trial.feedback && trial.feedback.text) fb.appendChild(U.el('p', { class: 'fb-text' }, trial.feedback.text));
       buildActions();
       bindKeys();
     }
+    /** Replay keys: the first two replays, and the with-words one in place of the second when it comes later. */
     function buildActions(res) {
       U.clear(actions);
-      (trial.feedback && trial.feedback.replays || []).slice(0, 2).forEach(function (r, i) {
-        actions.appendChild(ES.ui.button(r.label, { kind: 'secondary', cls: 'replay', attrs: { 'data-replay': String(i) }, onClick: function () { replay(i); } }));
+      var reps = trial.feedback && trial.feedback.replays || [], ww = withWordsIdx();
+      (ww >= 2 ? [0, ww] : [0, 1]).forEach(function (i) {
+        var r = reps[i];
+        if (r) actions.appendChild(ES.ui.button(r.label, { kind: 'secondary', cls: 'replay', attrs: { 'data-replay': String(i) }, onClick: function () { replay(i); } }));
       });
       var label = typeof cfg.nextLabelFor === 'function' && res ? cfg.nextLabelFor(res) : cfg.nextLabel || 'Next';
       nextBtn = ES.ui.button(label || 'Next', { kind: 'primary', cls: 'next', attrs: { 'data-next': '' }, onClick: next });
@@ -17428,6 +17807,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     function replay(i) {
       if (state !== 'feedback' && state !== 'example') return;
       cancelAuto();
+      if ((TA.replay(trial, i) || {}).showText) showWords();   // a tapped with-words replay shows the words too
       setReplays(false);
       body.setAttribute('data-playing', 'replay');
       var tok = replayTok;
@@ -17511,7 +17891,8 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     return handle;
   }
 
-  ES.ui.trialView = { run: run, renderAudio: renderAudio, FOIL_WORDS: FOIL_WORDS, supports: { delay: true, prime: true, review: true } };
+  ES.ui.trialView = { run: run, renderAudio: TA.render, FOIL_WORDS: FOIL_WORDS, WORDS_LEAD_MS: WORDS_LEAD_MS,
+    supports: { delay: true, prime: true, review: true, afterSound: true, withWords: true } };
 })(window.ES, window);
 
 </script>
@@ -18263,7 +18644,8 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       attempt = attempt || 1;
       U.clear(host);
       var cap = U.el('p', { class: 'tut-caption', 'data-step': st.kind }, [st.text || '', ' ', U.el('span', { class: 'tut-next-inline' },
-        st.kind === 'demo' ? 'Next: listen; the answer is marked after the sound.' : 'Next: listen, then tap your answer.')]);
+        // 1.0.1 (plan A2): the options appear only when the sound has ended, and the hint says so
+        st.kind === 'demo' ? 'Next: listen; when the sound ends, the answer is marked.' : 'Next: listen; when the sound ends, tap your answer.')]);
       var slot = U.el('div', { class: 'tut-trial' });
       host.appendChild(cap);
       host.appendChild(slot);
@@ -18448,7 +18830,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       U.el('h1', { class: 'h-mid' }, 'About Earshot'),
       U.el('p', { class: 'lead' }, 'Earshot is a free listening trainer for the places where speech gets hard: loud rooms full of other voices, talkers across a room or a hall, and voices that sound unfamiliar.'),
       U.el('h2', { class: 'h-small' }, 'How it works'),
-      U.el('p', null, 'Short closed-set trials push one dial at a time to the edge of what you can hear while tracking all of them: how loud the other voices are, how alike they sound, how far away and how echoey. Feedback after every trial lets you hear the clear version, then the hard one again. Untrained check-ins in the Lab measure what carries over to new voices, rooms and formats.'),
+      U.el('p', null, 'Short closed-set trials push one dial at a time to the edge of what you can hear while tracking all of them: how loud the other voices are, how alike they sound, how far away and how echoey. You listen first: the answer keys appear when the sound has ended. After a miss, most exercises play the same sound again with its words on screen. Untrained check-ins in the Lab measure what carries over to new voices, rooms and formats.'),
       U.el('h2', { class: 'h-small' }, 'What it is not'),
       U.el('p', null, 'Not a hearing test and not a medical device. Its numbers are training levels, not clinical measures. If you notice hearing loss, ringing or pain, see an audiologist or a doctor.'),
       U.el('h2', { class: 'h-small' }, 'Licences and credits'),
@@ -18780,14 +19162,16 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     if (n > 30) { ol.appendChild(U.el('li', { class: 'dots-count mono' }, Math.min(done + 1, n) + '/' + n)); return; }
     for (var i = 0; i < n; i++) ol.appendChild(U.el('li', { class: i < done ? 'is-done' : i === done ? 'is-now' : '' }));
   }
-  /** The level in the bar: the dial's name may shorten, its value never does (FRESH-B C6). */
+  /** The level in the bar: the dial's name shortens first, its value only when it alone is too long for the bar,
+      and then from its start (FRESH-B C6; css/screens.css .tb-val). The value sits in a <bdi> so its own
+      left-to-right order holds inside the right-to-left box that puts the cut at the start. */
   function setLevel(el, text) {
     U.clear(el);
     text = String(text || '');
     var i = text.lastIndexOf(' · ');
-    if (i < 0) { el.appendChild(U.el('span', { class: 'tb-val' }, text)); return; }
+    if (i < 0) { el.appendChild(U.el('span', { class: 'tb-val' }, U.el('bdi', null, text))); return; }
     el.appendChild(U.el('span', { class: 'tb-lab' }, text.slice(0, i + 3)));
-    el.appendChild(U.el('span', { class: 'tb-val' }, text.slice(i + 3)));
+    el.appendChild(U.el('span', { class: 'tb-val' }, U.el('bdi', null, text.slice(i + 3))));
   }
   function savedChip() {
     var st = ES.core.store.status();
