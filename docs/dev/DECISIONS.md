@@ -96,3 +96,4 @@
 - 2026-12-03 20:00 UTC — (fix-1) The learner keeps state.trace (Seek Trace) on reload; before items/seek.js has loaded it keeps a v1 record as stored. Reason: a record is never dropped because of script order.
 - 2026-12-03 20:00 UTC — (fix-1, A2/A4) Real-data unit tests and sims load data/phon.js like index.html; the solver counts its phoneme neighbours (answer → foil) as sound-alikes; the typed scorer reads phon.js by its published names (real, hom). Reason: the generators' six-option foils come from it in the app; typed agreement on the 309 cases is 99.7 % with it (95.5 % without).
 - 2026-12-03 20:01 UTC — R10: yardstick sets have no live movement at all (not even the floor); §9 corrected to match §6.
+- 2026-12-03 20:31 UTC — R11: lilt gate's recogniser bar replaced by 'not below a matched no-change control' (93.0 / 92.3 vs 92.3 %); only clips flagged in both conditions are eligible; the owner's blind check still decides.

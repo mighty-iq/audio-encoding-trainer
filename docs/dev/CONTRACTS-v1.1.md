@@ -260,3 +260,8 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
 - R10 (2026-12-03 20:01 UTC; answers m5-game's conflict between §6 and §9) Yardstick sets play with no live movement,
   not even the always-on floor, as §6 says: a yardstick is a fixed measurement and should be the cleanest repeatable
   sound; PLAN D9's "stay at the floor" meant "no live dials".
+- R11 (2026-12-03 20:31 UTC; answers m6-stimuli's lilt-gate result) The recogniser part of the lilt gate compares
+  processed clips with a matched no-change control under the same test noise: ×1.5 passed 93.0 %, ×0.25 92.3 %, the
+  control 92.3 %, so the processing costs nothing measurable there; the 98 % bar assumed clean audio and is replaced by
+  "not below the matched control", with per-clip flags (1,579 clips pass both conditions and only those are eligible).
+  The owner's blind check (20 clips, ≤ 1 marked broken among the processed ones) stays; liltOk stays false until then.
