@@ -184,8 +184,8 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
   absent; the view offers "Not there"; scoring and the learner treat them apart (no threshold update; a false alarm
   rate per player). Occasional uncertainty about where or who the target is (Crowd: the call sign comes 0.5–1 s late
   in 10 % of trials once runs are random).
-- A7 strategy spotting: answers faster than the player's own guessing threshold (5th percentile of their response
-  time on correct trials over the last 200, floor 600 ms after the sound ends) are set aside, not scored, with a gentle
+- A7 strategy spotting: answers faster than the player's own guessing threshold (1st percentile of their response
+  time on correct trials over the last 200, floor 600 ms after the sound ends; ruling R8) are set aside, not scored, with a gentle
   "That was fast — did you hear it?" line once a session; error profiles (intrusions, sound-alikes, wrong voice) feed
   one tip between sets and the plateau reasons. "I didn't catch it" key in Crowd and Far: replays the same mix once
   at +3 dB target level and records a miss without a guess (the learner counts it as wrong at the original level).
@@ -252,3 +252,8 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
   device only); E4 headphone spatial-release check (co-located vs ±90°, difference score); E5 probe items never repeat
   for a player, sentence probes count from the third run and digits from the second; Lab and diary side by side.
   Existing probes keep their forms so 1.0 baselines stay comparable.
+- R8 (2026-12-03 19:03 UTC; answers m4-engine) The fast-answer threshold uses the 1st percentile of the player's own
+  correct response times (floor 600 ms after the sound), not the 5th, which by definition set aside 5 % of genuine
+  correct taps. Options already appear only after the sound, so this rule only catches reflex taps.
+- R9 (same time) AudioMNIST digits stay out of training: training on them would turn the Lab's digits check from a
+  mid-distance probe into a near one.

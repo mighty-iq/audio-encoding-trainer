@@ -15,7 +15,7 @@
    - "I didn't catch it" (A7): Crowd and Far trials carry question.again, the same mix with the voice 3 dB louder; asking
      for it is a miss without a guess, learned as wrong at the planned level.
    - Fast answers (A7; R9 §6: rapid-guess thresholds, Soland 2021): a tap faster than the player's own threshold — the
-     5th percentile of their response times on correct trials over the last 200 (all of them, set aside or not), and
+     1st percentile of their response times on correct trials over the last 200 (all of them, set aside or not), and
      never under 600 ms after the sound ends — is set aside: not scored, no learner update; the set goes on.
    - Error profiles (A7): misses by kind (another voice's word, a sound-alike, a detail of the wrong question, a
      number, a false "not there"…) per exercise, a tip between sets when one kind dominates the set's misses, and the
@@ -29,7 +29,7 @@
   var P = {
     catchP: 0.035, catchEx: { crowd: 1, far: 1 }, catchMax: 1, catchFrom: 3,
     lateP: 0.1, lateMin: 0.5, lateMax: 1.0,
-    typeItEvery: 4, againDb: 3, fastFloor: 600, fastPct: 0.05, fastKeep: 200, fastMin: 40,
+    typeItEvery: 4, againDb: 3, fastFloor: 600, fastPct: 0.01, fastKeep: 200, fastMin: 40,
     firstWeekDays: 7, heldDays: 2, dayTrials: 40,
     zPrior: { six: 0.15, type: 0.5 }, zMax: 2.5, eta: 0.08, typedGamma: 0.02,
     tipMin: 5, tipShare: 0.5, profKeep: 0.98, confKeep: 6

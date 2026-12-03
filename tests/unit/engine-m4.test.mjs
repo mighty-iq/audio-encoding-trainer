@@ -122,11 +122,11 @@ export const tests = [
     assert.equal(r.rec.again, 6);
     assert.ok(r.specs.some(({ ans }) => ans.update && ans.update.updated.length), 'learned as wrong');
   } },
-  { name: 'A7 fast answers: below max(600 ms, the 5th percentile of correct response times) a tap is set aside, unscored; the line once a set', fn(ES0, assert) {
+  { name: 'A7 fast answers: below max(600 ms, the 1st percentile of correct response times) a tap is set aside, unscored; the line once a set', fn(ES0, assert) {
     const ES = real() || ES0, E = ES.engine, A = E.answers, now = { t: T0 }, lr = seasoned(E, now);
     assert.equal(A.threshold(lr, 'crowd'), 600, 'floor before 40 correct times');
     lr.state.rt.crowd = Array.from({ length: 200 }, (_, i) => 700 + 10 * i);
-    assert.equal(A.threshold(lr, 'crowd'), 790, 'p5 of the last 200 correct times');
+    assert.equal(A.threshold(lr, 'crowd'), 710, 'p1 of the last 200 correct times');
     let k = 0;
     const r = playSet(E, lr, 'crowd', now, { trials: 10, tag: 'fast' }, (spec) => { k++; return { picks: spec.question.slots.map((s) => s.answer), rt: k % 2 ? 300 : 1500 }; });
     const aside = r.specs.filter(({ ans }) => ans.aside);
