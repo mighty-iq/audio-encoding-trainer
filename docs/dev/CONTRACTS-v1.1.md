@@ -70,3 +70,37 @@ docs/dev/briefs/m0-*.md.
   learner takes trial features (level rank, live offsets) in `predict`.
 - Store v2 records with migration from v1: learner stages and mastery days; game level, marks, seasons, weekly plan,
   ghost runs; log listen counts; compact trials with condition and answer mode.
+
+## 4. M2 audio (builder m2-audio, worktree branch, merged into `build` after 1.0.1 is cut)
+Owner paths: audio's (§1). Brief: docs/dev/briefs/m2-audio.md. Everything below is additive: a 1.0 spec renders
+exactly as before (bit-identical where no new field is set).
+- A1 beds. New bed kinds: `'mod'` (speech-shaped noise multiplied by a speech-like envelope drawn per trial: either
+  the envelope of live babble or 2–8 Hz random modulation; `bed.depth` 0–1) and `'rev'` (live babble from reversed
+  training clips; `bed.clips` as for babble). New bed fields for every kind: `tilt` (dB per octave, applied after
+  generation, ±6), `offset` (s into a recorded ambience; `'random'` draws one from the trial rng), `jitterDb` (random
+  level jitter ± this, drawn per trial). `report.beds[i]` gives `{kind, id, offset, db, tilt}` as delivered.
+- D9 live voices on parts: `part.live = { swell?:{range, shape:'drift'|'trail'|'dip'|'lean', at?}, pace?:{m, hz,
+  phase}, floor?:{db, m} }`. Order: pace (WSOLA with a time-varying analysis hop; output duration within ±3 % of the
+  input; returns a time map) → swell and floor gain curve (raised-cosine segments; slope ≤ 6 dB per 150 ms; `at` is
+  the time in s, in the original clip's time, of the word a `dip`/`lean` targets; mean level kept) → existing fx →
+  calibration to `part.db` (the part's mean active level stays the planned level within 0.5 dB). Word times from the
+  manifest (`wt`) are remapped through the time map. `report.parts[i].words` = `[{w, t0, t1, offsetDb}]` with each
+  word's local level offset re the part's planned level (within 0.5 dB of measured), and `report.parts[i].dur`.
+  Every random draw comes from the trial seed (ES.core.rng fork per part).
+- `part.live.lilt` (pitch contour ×k, TD-PSOLA with build-free pitch tracking) is implemented in
+  `js/audio/dsp/psola.js` behind `ES.audio.native.liltOk` (false by default) and is not used by the engine until M6's
+  quality gate passes. A prototype exists outside the repository (the lead will paste it into the brief's folder as
+  a starting point); port, test and improve it.
+- Budget: added render time for swell + pace ≤ 30 ms per 3-s trial on a desktop CPU × 4 (measured in unit tests and
+  reported), no allocation per sample in inner loops.
+- D1 lazy packs, audio side: `ES.audio.assets.buffer(id)` waits for the clip's pack when it is not loaded yet, by
+  calling `ES.core.loader.pack(name)→Promise` (shell provides it in M2; until then the function may be absent and
+  every pack is present, as in 1.0).
+
+## 5. M3 stimuli (builder m3-stimuli, worktree branch, merged into `build` after 1.0.1 is cut)
+Owner paths: stimuli's (§1). Brief: docs/dev/briefs/m3-stimuli.md. Raw corpora stay in the container's corpora folder
+(never committed). Plan items D2 (natural voices), D3 (measured rooms), D4 (bigger pools, recorded beds ≥ 60 s), the
+F0-movement column for every training voice, the licence ledger, and a pack layout for D1 (which packs a first
+session needs; sizes). Formats stay those of CONTRACTS.md §6, extended additively (new fields get documented in
+STIMULI.md): e.g. `kind:'rir'` clips with `rt60`, `drr`, `room` metadata; `voices[id].f0sd` (semitones);
+`manifest.clips[id].wt` for every speech clip.
