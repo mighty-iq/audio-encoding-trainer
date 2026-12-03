@@ -1,5 +1,5 @@
-// Earshot 1.0.1 (contract M0, docs/dev/CONTRACTS-v1.1.md §2): the engine and exercise-view side of M0.1 (Crowd with one
-// other voice never below 0 dB, delivered values everywhere, the quieter-voice responder), M0.2 (near-twin direction,
+// Earshot 1.0.1 (contract M0, docs/dev/CONTRACTS-v1.1.md §2): the engine and exercise-view side of M0.1 (delivered
+// values everywhere; the one-voice 0 dB floor and its quieter-voice check are rewritten for 1.1's A1 and ruling R4), M0.2 (near-twin direction,
 // meta.f0gap), M0.3 (claims the code keeps) and M0.5 (the with-words replay). Fixture and, when present, the data as
 // built. Run: node tests/unit/run.mjs engine-m0
 import { loadEngine, ENGINE_FILES } from '../sim/load.mjs';
@@ -32,21 +32,32 @@ function flatLog(ex, k, dial) {
 }
 
 export const tests = [
-  { name: 'M0.1 Crowd: one other voice is never louder than the target; the planned level stays in meta.limited; two or more keep the range', fn(ES0, assert) {
+  // 1.1 (PLAN-v1.1 A1, ruling R4, CONTRACTS-v1.1 §7) retires 1.0.1's one-voice floor rule: with one other voice the
+  // dial is the size of the level difference and the louder voice is drawn per trial; for any number of other voices
+  // the ratio stops at 0 dB (meta.limited keeps the plan), two or three others spread ±4 dB around it.
+  { name: '1.1 Crowd levels (A1, R4): one other voice ±|ΔL| with the louder voice drawn per trial; never below 0 dB for any count; the bed under the quieter voice', fn(ES0, assert) {
     for (const ES of both(ES0)) {
-      let floored = 0, wide = 0;
-      for (let s = 0; s < 500; s++) {
+      let floored = 0, wide = 0, up = 0, down = 0;
+      for (let s = 0; s < 600; s++) {
         const tmr = -15 + (s % 28), talkers = s % 3;
         const spec = crowd(ES, 'm01:' + s, { tmr, talkers, similar: s % 4 }, { breadth: (s % 5) / 4, player: 'p' + (s % 7) });
-        const g = maskerGroups(ES, spec), d = spec.setting.dials;
+        const g = maskerGroups(ES, spec), d = spec.setting.dials, m = spec.meta;
+        assert.ok(d.tmr >= 0, tag(ES) + ' delivered ' + d.tmr + ' dB');
+        if (tmr < 0) { floored++; assert.equal(d.tmr, 0); assert.equal(m.limited && m.limited.tmr, tmr, 'meta.limited keeps the plan'); }
         if (g.length === 1) {
-          assert.ok(d.tmr >= 0, tag(ES) + ' one voice at ' + d.tmr + ' dB');
-          g[0].forEach((p) => assert.ok(p.db <= 1e-9, 'masker above the target: ' + p.db));
-          if (tmr < 0) { floored++; assert.equal(d.tmr, 0); assert.deepEqual(spec.meta.limited, { tmr }); }
-          assert.ok(Math.abs(spec.audio.beds[0].db - (-d.tmr - 10)) < 1e-9, 'the bed follows the delivered level');
-        } else if (g.length >= 2 && tmr < 0) { wide++; assert.equal(d.tmr, tmr, 'two or more other voices keep negative levels'); assert.equal(spec.meta.limited, null); }
+          const db = g[0][0].db;
+          assert.ok(Math.abs(Math.abs(db) - d.tmr) < 1e-9, 'one other voice at ± the dial: ' + db + ' vs ' + d.tmr);
+          assert.equal(m.levelSign, d.tmr > 0 ? (db < 0 ? 1 : -1) : 0, 'levelSign: +1 when the target is the louder');
+          if (d.tmr > 0) { if (db < 0) up++; else down++; }
+          assert.equal(m.levelRank, db > 1e-9 ? 2 : 1);
+          assert.ok(Math.abs(spec.audio.beds[0].db - (Math.min(0, db) - 10)) < 1e-9, 'the bed sits 10 dB under the quieter voice');
+        } else if (g.length >= 2) {
+          wide++;
+          g.forEach((a) => a.forEach((p) => assert.ok(Math.abs(p.db + d.tmr) <= 4 + 1e-9, 'other voices within ±4 dB of −tmr: ' + p.db + ' at ' + d.tmr)));
+        }
       }
       assert.ok(floored > 30 && wide > 30, tag(ES) + ': floored ' + floored + ', wide ' + wide);
+      assert.ok(up > 25 && down > 25 && Math.abs(up - down) <= 4 * Math.sqrt(up + down), tag(ES) + ' louder voice drawn per trial: target louder ' + up + ', quieter ' + down);
     }
   } },
   { name: 'M0.1 controller and path: no plan below 0 dB with one other voice, and p is the model’s p for the planned setting', fn(ES, assert) {
@@ -93,26 +104,30 @@ export const tests = [
     assert.ok(changed >= 4, 'decisions whose delivered setting differed: ' + changed);
     assert.ok(seen.length === 8 && seen.every((d) => d.tmr === 0 && d.talkers === 0), JSON.stringify(seen.slice(0, 2)));
   } },
-  { name: 'M0.1 quieter-voice responder: within chance + 0.05 in every bin of one-voice Crowd trials; it wins when the target is quieter', fn(ES0, assert) {
+  { name: '1.1 quieter-voice responder (R4, R5): at the B9 floor (within + 0.05) in every bin of Crowd, though the target is often the quieter voice; a fixed quieter target would be caught', fn(ES0, assert) {
     for (const ES of both(ES0)) {
       const st = makeShortcutState(), ctl = makeShortcutState(), rr = ES.core.rng('qv');
+      let quieterOne = 0, one = 0;
       for (let s = 0; s < 1200; s++) {
         const rng = ES.core.rng('qv:' + s), set = randomSetting(ES, 'crowd', rng.fork('set'));
-        if (s % 2 === 0) { set.dials.talkers = 0; set.dials.tmr = -15 + (s % 16); }     // half ask for one voice at −15…0 dB
+        if (s % 2 === 0) { set.dials.talkers = 0; set.dials.tmr = -15 + (s % 28); }     // half ask for one voice at −15…+12 dB
         const spec = ES.engine.items.crowd.make(rng.fork('make'), { dials: set.dials, focus: 'tmr' }, { breadth: set.breadth, headphones: set.hp, playerSeed: 'q' + (s % 11), learner: ES.engine.learner });
         scoreSpec(ES, st, spec, binsOf(ES, spec), rr);
-        if (quieterVoice(ES, spec)) {                     // negative control: the other voice 6 dB above the target
+        const q = quieterVoice(ES, spec);
+        if (q) {
+          one++; if (q.quieter) quieterOne++;
+          // negative control: the other voice always 6 dB above the target (the 1.0 pattern below 0 dB)
           const c = JSON.parse(JSON.stringify(spec));
           c.audio.parts.forEach((p) => { if (p.role === 'masker') p.db = 6; });
           scoreSpec(ES, ctl, c, binsOf(ES, c), rr);
         }
       }
       const sum = summarise(st).crowd, bins = Object.entries(sum).filter(([, B]) => B.dev.quiet);
-      assert.ok(bins.length >= 8 && sum.all.dev.quiet.n > 400, tag(ES) + ' one-voice trials: ' + JSON.stringify(sum.all.dev.quiet));
+      assert.ok(bins.length >= 8 && sum.all.dev.quiet.n > 400, tag(ES) + ' Crowd trials: ' + JSON.stringify(sum.all.dev.quiet));
       bins.forEach(([b, B]) => assert.ok(B.dev.quiet.excess <= 0.05, tag(ES) + ' ' + b + ': ' + JSON.stringify(B.dev.quiet)));
-      assert.equal(sum.all.dev.quiet.quieter, 0, 'the target is never the quieter of two voices');
+      assert.ok(one > 300 && quieterOne > 0.15 * one, tag(ES) + ' the target is the quieter of two voices in ' + quieterOne + ' of ' + one + ' one-voice trials');
       const c = summarise(ctl).crowd.all.dev.quiet;
-      assert.ok(c.excess > 0.5 && summarise(ctl).crowd.all.flag.includes('quiet'), 'the responder catches a quieter target: ' + JSON.stringify(c));
+      assert.ok(c.excess > 0.4 && summarise(ctl).crowd.all.flag.includes('quiet'), 'the responder catches a fixed quieter target: ' + JSON.stringify(c));
     }
   } },
   { name: 'M0.2 near-twin: direction drawn per trial (seeded), two twins go opposite ways, meta.f0gap from median F0 and the shift', fn(ES0, assert) {

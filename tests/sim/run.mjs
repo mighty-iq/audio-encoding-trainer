@@ -35,8 +35,11 @@ function quietSummary(bins) {
   for (const r of ['quiet', 'loud', 'moving']) {
     const qs = Object.entries(bins || {}).filter(([, v]) => v.dev && v.dev[r]).map(([bin, v]) => ({ bin, ...v.dev[r] }));
     const all = qs.find((q) => q.bin === 'all');
+    // ruling R5: the louder-voice responder fails only where the target is not planned above the others (excess0)
+    const ex = (q) => (r === 'loud' ? (q.excess0 === null || q.excess0 === undefined ? -1 : q.excess0) : q.excess);
     out[r] = { bins: qs.length, slots: all ? all.n : 0, acc: all ? all.acc : null, floor: all ? all.chance : null, targetQuieter: all && all.quieter !== undefined ? all.quieter : undefined,
-      worstExcess: qs.length ? Math.max(...qs.map((q) => q.excess)) : null, over005: qs.filter((q) => q.excess > 0.05).map((q) => q.bin) };
+      worstExcess: qs.length ? Math.max(...qs.map(ex)) : null, over005: qs.filter((q) => ex(q) > 0.05).map((q) => q.bin) };
+    if (r === 'loud') out[r].reported = { acc: all ? all.acc : null, excessAll: all ? all.excess : null, note: 'R5: reported where the target is planned above the others' };
   }
   return out;
 }

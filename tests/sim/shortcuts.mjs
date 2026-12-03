@@ -79,7 +79,10 @@ export function voicesHeard(ES, spec) {
   const tDb = Math.max(...target.map((p) => p.db || 0)), groups = [...g.values()], mDbs = groups.map((a) => Math.max(...a.map((p) => p.db || 0)));
   const lv = [tDb].concat(mDbs), lo = Math.min(...lv), hi = Math.max(...lv), k = groups.length, eq = (a, b) => Math.abs(a - b) < 1e-9;
   const mv = [target.some(moves)].concat(groups.map((a) => a.some(moves))), nMove = mv.filter(Boolean).length;
-  return { k, tDb, mDbs, floor: 1 / (1 + k),
+  // planned above the others (ruling R5): two or three others at a ratio > 0 dB; one other voice drawn quieter
+  const dl = (spec.setting && spec.setting.dials) || {}, m = spec.meta || {};
+  const above = k > 1 ? +dl.tmr > 1e-9 : (m.levelSign !== undefined && m.levelSign !== null ? m.levelSign > 0 : tDb > Math.max(...mDbs) + 1e-9);
+  return { k, tDb, mDbs, floor: 1 / (1 + k), above,
     quiet: eq(tDb, lo) ? 1 / lv.filter((x) => eq(x, lo)).length : 0,
     loud: eq(tDb, hi) ? 1 / lv.filter((x) => eq(x, hi)).length : 0,
     moving: nMove === 1 ? (mv[0] ? 1 : 0) : 1 / (1 + k) };
@@ -121,10 +124,14 @@ export function scoreSpec(ES, st, spec, bins, rng) {
     const chance = 1 / n, heardChance = heardOpts.length >= 2 ? 1 / heardOpts.length : null;
     for (const b of ['all', ...bins]) {
       const B = (st.bins[ex + '|' + b] = st.bins[ex + '|' + b] || { n: 0, chance: 0, hn: 0, hchance: 0, hits: Object.fromEntries(RESP.map((r) => [r, 0])), pos: {},
-        vn: 0, vfloor: 0, vq: 0, vl: 0, vm: 0, vquieter: 0, mn: 0, mhits: 0, mchance: 0, mseen: 0 });
+        vn: 0, vfloor: 0, vq: 0, vl: 0, vm: 0, vquieter: 0, vn0: 0, vfloor0: 0, vl0: 0, mn: 0, mhits: 0, mchance: 0, mseen: 0 });
       B.n++; B.chance += chance;
       // responders that hear the mix (expected accuracy) against the B9 floor of the slot
-      if (hv) { B.vn++; B.vfloor += hv.floor; B.vq += hv.quiet; B.vl += hv.loud; B.vm += hv.moving; if (hv.tDb < Math.min(...hv.mDbs) - 1e-9) B.vquieter++; }
+      if (hv) {
+        B.vn++; B.vfloor += hv.floor; B.vq += hv.quiet; B.vl += hv.loud; B.vm += hv.moving; if (hv.tDb < Math.min(...hv.mDbs) - 1e-9) B.vquieter++;
+        // R5: the louder-voice responder is judged only where the target is not planned above the others
+        if (!hv.above) { B.vn0++; B.vfloor0 += hv.floor; B.vl0 += hv.loud; }
+      }
       if (M && item) { B.mn++; B.mchance += chance; if (seenItem && seenItem[si] !== undefined) { B.mseen++; B.mhits += norm(seenItem[si]) === ans ? 1 : 0; } else B.mhits += chance; }
       const P = (B.pos[n] = B.pos[n] || new Array(n).fill(0)); P[opts.findIndex((o) => norm(o) === ans)]++;
       for (const r of RESP) {
@@ -169,13 +176,23 @@ export function summarise(st) {
       P.forEach((x) => { const z = Math.abs(x / m - u) / Math.sqrt(u * (1 - u) / m); if (z > posZ) posZ = z; });
     }
     if (posZ > 4) flag.push('position');
-    // responders that hear the mix (Crowd): flagged above the B9 floor + 0.05 (plan M1; R13 §7.6-6)
+    // responders that hear the mix (Crowd): flagged above the B9 floor + 0.05 (plan M1; R13 §7.6-6); the louder-voice
+    // responder only on trials where the target is not planned above the others (ruling R5)
     if (B.vn) {
       const fl = B.vfloor / B.vn;
       [['quiet', B.vq], ['loud', B.vl], ['moving', B.vm]].forEach(([r, h]) => {
         const a = h / B.vn;
         dev[r] = { acc: +a.toFixed(3), chance: +fl.toFixed(3), n: B.vn, excess: +(a - fl).toFixed(3) };
         if (r === 'quiet') dev[r].quieter = B.vquieter;
+        if (r === 'loud') {
+          // ruling R5: following the most audible voice where the target is planned above the others is the easy end of
+          // real listening, so it is reported; it fails only on trials where the target is not planned above them
+          const a0 = B.vn0 ? B.vl0 / B.vn0 : null, f0 = B.vn0 ? B.vfloor0 / B.vn0 : null;
+          dev.loud.n0 = B.vn0; dev.loud.acc0 = a0 === null ? null : +a0.toFixed(3); dev.loud.chance0 = f0 === null ? null : +f0.toFixed(3);
+          dev.loud.excess0 = a0 === null ? null : +(a0 - f0).toFixed(3);
+          if (a0 !== null && a0 - f0 > 0.05) flag.push('loud');
+          return;
+        }
         if (a - fl > 0.05) flag.push(r);
       });
     }
