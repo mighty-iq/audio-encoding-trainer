@@ -14,8 +14,10 @@ function load(env) {
 }
 
 export const tests = {
-  'the app version is 1.0.1'(ES, assert) {
-    assert.equal(ES.VERSION, '1.0.1');
+  // 1.1 test builds say '1.1.0-dev' (lead, 2026-12-03), so their playtest reports are told apart from 1.0.1; the
+  // release sets 1.1.0. Saves written by 1.0.0 and 1.0.1 still load (below and core.v2.test.mjs).
+  'the app version is 1.1.0-dev'(ES, assert) {
+    assert.equal(ES.VERSION, '1.1.0-dev');
   },
   'the 1.0.0 fixture: profile and game are current; learner, log and trials step up to store v2'(ES, assert) {
     for (const k of KEYS) {
@@ -48,7 +50,7 @@ export const tests = {
     assert.deepEqual(JSON.parse(st.getItem('earshot.v1.profile')).rec, want);
     for (const k of KEYS.filter((x) => x !== 'profile')) assert.equal(st.getItem('earshot.v1.' + k), SAVE_100['earshot.v1.' + k], k + ' untouched');
   },
-  async 'a 1.0.0 backup imports whole; a 1.0.1 export says 1.0.1'(ES0, assert, env) {
+  async 'a 1.0.0 backup imports whole; an export from this build says 1.1.0-dev'(ES0, assert, env) {
     const { ES } = env.spawn({ storage: env.makeStorage() });
     await ES.core.store.init();
     const res = ES.core.store.importAll(JSON.stringify(BACKUP_100));
@@ -60,6 +62,6 @@ export const tests = {
     const out = ES.core.store.exportAll();
     assert.equal(out.format, 'earshot-backup');
     assert.equal(out.fv, 1);
-    assert.equal(out.appVersion, '1.0.1');
+    assert.equal(out.appVersion, '1.1.0-dev');
   }
 };

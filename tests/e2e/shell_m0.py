@@ -76,16 +76,18 @@ def errors(c, tab, tag):
 
 
 def version(h, c):
+    # 1.1 test builds say 1.1.0-dev (lead, 2026-12-03) so their playtest reports are told apart from 1.0.1
+    want = '1.1.0-dev'
     tab, pg = page(h, (390, 844), config={'testBuild': True})
-    c.eq(pg.evaluate('ES.VERSION'), '1.0.1', 'version: ES.VERSION is 1.0.1')
+    c.eq(pg.evaluate('ES.VERSION'), want, f'version: ES.VERSION is {want}')
     pg.evaluate("ES.core.router.go('about', {}, { reset: true })")
     pg.wait_for_selector('.about')
     txt = pg.inner_text('.about')
-    c.ok('Version 1.0.1' in txt, 'version: About shows Version 1.0.1', txt[-80:])
+    c.ok(f'Version {want}' in txt, f'version: About shows Version {want}', txt[-80:])
     c.ok('the answer keys appear when the sound has ended' in txt and 'with its words on screen' in txt,
-         'About says how 1.0.1 plays: answers after the sound, the words after a miss')
-    c.eq(pg.evaluate('ES.core.store.exportAll().appVersion'), '1.0.1', 'version: the backup file says 1.0.1')
-    c.ok('v1.0.1' in pg.evaluate("ES.core.playtest.reportText().split('\\n')[0]"), 'version: the playtest report says v1.0.1')
+         'About says how the app plays: answers after the sound, the words after a miss')
+    c.eq(pg.evaluate('ES.core.store.exportAll().appVersion'), want, f'version: the backup file says {want}')
+    c.ok('v' + want in pg.evaluate("ES.core.playtest.reportText().split('\\n')[0]"), f'version: the playtest report says v{want}')
     errors(c, tab, 'version')
     pg.context.close()
 
