@@ -10,6 +10,10 @@
 - `voicesLines`: the shared Voices lines with the voices that say each one (`voices`), for "who is talking?".
 - `open` / `openProbe`: natural read sentences (LibriVox) with their content-word indices `keys`, training and
   Lab (held-out readers) respectively; `id` is the clip id.
+- `conversations` (M6, plan D7): the Conversation exchanges whose every turn was voiced and recognised, with their
+  voicing (render_conversation.py) and each turn's clip id.
+- `twovoicesWeekly` (M6, plan E2): the Lab's weekly Two-voices sentences, one held-out voice each, in the shape of
+  `openProbe`.
 """
 import lexicon
 from common import norm_words
@@ -101,3 +105,34 @@ def open_lists(man):
             else:
                 tr.append(it)
     return tr, pr
+
+
+def conversations(man):
+    """vocab.conversations (1.1 D7): [{id, topic, talkers, pair, f0gap, voices, sexes, turns: [{role, text, words,
+    clip}], questions: [{id, q, answer, keys, foils, turn, role}]}] for every exchange whose turns all ship."""
+    import content_conversation as CC
+    from common import Results
+    convs = Results('convs')
+    clips = {(e.get('item'), e.get('turn'), e['voice']): cid for cid, e in man['clips'].items()
+             if e['kind'] == 'turn' and e.get('asr', {}).get('ok', True)}
+    out = []
+    for c in CC.items():
+        r = convs.get(c['id'])
+        if not r or not r.get('ok'):
+            continue
+        turns = [dict(t, clip=clips.get((c['id'], i, r['voices'][t['role']]))) for i, t in enumerate(c['turns'])]
+        if not all(t['clip'] for t in turns):
+            continue
+        out.append({'id': c['id'], 'topic': c['topic'], 'talkers': c['talkers'], 'pair': r['cls'], 'f0gap': r['f0gap'],
+                    'voices': r['voices'], 'sexes': r['sexes'], 'turns': turns, 'questions': c['questions']})
+    return out
+
+
+def twovoices_weekly(man):
+    """vocab.twovoicesWeekly (1.1 E2): [{id (clip id), text, words, keys, voice, probe: true}]."""
+    out = []
+    for cid, e in sorted(man['clips'].items()):
+        if e['kind'] == 'sentence' and e['set'] == 'probe' and 'weekly' in (e.get('tags') or []):
+            out.append({'id': cid, 'text': e['text'], 'words': e['words'], 'keys': e.get('keys', []),
+                        'voice': e['voice'], 'probe': True})
+    return out

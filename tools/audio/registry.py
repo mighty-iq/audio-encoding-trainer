@@ -84,6 +84,9 @@ def voice_meta():
                                'label': f'a voice from {article(acc)} {acc} model reading English'}
     for v, d in getattr(P, 'PIPER_VOICES', {}).items():
         meta[f'piper-libritts.{v}'] = {'sex': d['sex'], 'accent': 'North American English (synthetic)'}
+    import content_twovoices as CT                  # held-out Piper voices of the Lab's weekly Two voices (1.1 E2)
+    for v, d in CT.VOICES.items():
+        meta[f'piper-libritts.{v}'] = {'sex': d['sex'], 'accent': 'North American English (synthetic)'}
     import re
     for v, d in getattr(P, 'NATURAL_VOICES', {}).items():
         meta[v] = dict(d)
@@ -225,10 +228,14 @@ def build_vocab(log, man=None):
         voc['repairNeighbours'] = vocab11.repair_neighbours(pool)
         voc['voicesLines'] = vocab11.voices_lines(man)
         voc['open'], voc['openProbe'] = vocab11.open_lists(man)
+        voc['conversations'] = vocab11.conversations(man)          # M6: plan D7
+        voc['twovoicesWeekly'] = vocab11.twovoices_weekly(man)     # M6: plan E2 (Lab)
     write_js(STAGE / 'data' / 'vocab.js', 'window.ES = window.ES || {}; ES.data = ES.data || {}; ES.data.vocab', voc)
     log(f"vocab: {len(voc['nouns'])} nouns, {len(voc['sus'])} sus, {len(voc['phrases'])} phrases, "
         f"{len(voc['repair'])} repair, {len(voc['echo'])} echo, {len(voc['stories'])} stories, "
-        f"{len(voc.get('open', []))} open + {len(voc.get('openProbe', []))} open probe sentences")
+        f"{len(voc.get('open', []))} open + {len(voc.get('openProbe', []))} open probe sentences, "
+        f"{len(voc.get('conversations', []))} conversations, {len(voc.get('twovoicesWeekly', []))} weekly Two-voices "
+        f"sentences")
     return voc
 
 

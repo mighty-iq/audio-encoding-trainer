@@ -81,3 +81,31 @@
 - Open (other owners; listed in STIMULI.md): index.html script block for the new packs (build-index), loader by
   stage, engine pools and babble from loaded packs, Voices 'who' on voicesLines, assets.js 60-s cache vs 60-s
   beds, bed-recurrence policy (pooled least-heard offsets, a recorded bed on about 45 % of Far/Echo trials).
+
+## 2026-12-03 20:28 UTC — 1.1 M6 (brief docs/dev/briefs/m6-stimuli.md; the lead's E2 request)
+- Task 1 (M4 data): data/phon.js from tools/audio/phon.py (CMUdict + SCOWL hunspell en_US 2020.12.07 + wordfreq):
+  1,400 keys (1,388 with pron), sound-alike options for 675 of 777 closed-set words (521 with >= 5; call-sign nouns
+  and Far keys 123/125 with >= 4), homophones 221, forms 932, real words 6,982, typo {len [6, 9], max [1, 2, 3]};
+  156 kB. Licences: SCOWL and WordNet 1.6 notices in LICENSES-ASSETS.md and in the file's first line; credits.js
+  gains scowl and wordfreq. validate.py checks the options (never the word's sound, a form, a probe or blocked word).
+- Task 2 (D7): 69 original exchanges (40 two-talker, 29 three-talker; 277 turns, 587 s; 147 questions with typed
+  key and 3-4 hand-picked sound-alike foils) voiced by 22 cast Kokoro English voices and the 20 Piper LibriTTS voices
+  in five talker classes (mixed 14, same 13, similar 13, mixed3 15, same3 14); kind 'turn', pack conversation
+  (later), word times on every turn (Kokoro durations; Piper via fix_wt), recogniser pass on every turn's MP3
+  (247/277 first render, 9 roles voiced again). vocab.conversations. asr.CONTRACTIONS widened (both sides expanded).
+- E2 (lead, 2026-12-03): 100 original sentences, each by one of 8 held-out Piper speakers (4 f, 4 m); 98 passed;
+  60 ship (layout.WEEKLY_SHIP) in pack probe-weekly (stage lab) as vocab.twovoicesWeekly (openProbe shape).
+- Task 3 (D9): lilt_gate.py + lilt.mjs ran js/audio/dsp/psola.js over 1,780 training speech clips: recognised
+  x1.5 93.0 %, x0.25 92.3 % (bar 98 %: not met); F0 SD x1.45 / x0.26. Control (300 clips, +30 dB SNR white noise):
+  92.3 %. Manifest lilt {ok15, ok025} on every clip (1,579 both). Blind set: 20 clips (10 + 10) and key.json in the
+  container folder checkin/lilt-blind (outside the repository).
+- Task 4 (budget): single file 29.79 -> 27.98 MB: beds ABR 12 kbps (2.41 -> 1.76 MB MP3), babble talkers 16 kbps
+  (0.37 -> 0.24 MB, recogniser 40/43), unused AudioMNIST training digits out (0.34 MB), 60 of 98 weekly sentences.
+  Audio 18.20 MB (pack.BUDGET 19.5 MB). Details and band levels in docs/dev/STIMULI.md "1.1 (M6)".
+- Checks: validate 0 errors, 0 warnings, recogniser 100 % of kept speech clips; unit 405/408: three failures from
+  other owners' expectations on the new data (requests 2026-12-03): engine-follow packsNeeded(['lab']) lists no
+  probe-weekly; engine-realdata 'one voice per sex' now picks kokoro.af_alloy + kokoro.am_echo (the AudioMNIST
+  training talkers it used are out) and Crowd's tutorial throws when a subset has no 'first'-stage voice; lab-realdata
+  expects twovoices-1 ("no weekly sentences ship yet"), now twovoices-2.
+- Resume: python3 tools/audio/build_all.py conversation twovoices fixwt pack (pack = pack, lilt, pack2, registry,
+  validate, exposure, report).

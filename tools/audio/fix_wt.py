@@ -12,7 +12,7 @@ import asr  # noqa: E402
 from common import SR, Log, Results, env_db, load_audio, norm_words, speech_bounds, wav_path  # noqa: E402
 from natural import shipped  # noqa: E402
 
-KINDS = ('phrase', 'sentence', 'intro')
+KINDS = ('phrase', 'sentence', 'intro', 'turn')        # 'turn': Conversation (1.1 D7)
 
 
 def refine_onsets(x, starts):

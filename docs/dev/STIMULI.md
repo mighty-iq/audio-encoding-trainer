@@ -7,7 +7,8 @@ espeak-ng and the recognisers run at build time only; the app gets MP3 clips and
 
 ## Outputs (generated; never edit by hand)
 - `audio/pack-<name>.js` — `ES.packs['<name>'] = {clipId: base64 MP3}` (16 kHz mono, CBR 24 kbps, LAME Info frame;
-  1.1: training beds at 16 kbps, measured room responses as base64 16-bit PCM WAV).
+  1.1: measured room responses as base64 16-bit PCM WAV; M6: training beds at an average 12 kbps (ABR, was 16 CBR)
+  and the background talkers of pack babble at 16 kbps; packs conversation (stage later) and probe-weekly (lab)).
 - `data/manifest.js` — `ES.data.manifest = {version, sr, kbps, built, clips}`; per clip `pack, voice, kind, text,
   words, dur, adb, set, asr:{ok}` plus `wt` (word [start, end] s, phrases and sentences), `tags`, `item` (vocab id),
   `rate` (synthesis speed), `bed` (bed category), `diff` (dB, matrix words). 1.1 adds: `kbps` (16 on training beds;
@@ -16,6 +17,22 @@ espeak-ng and the recognisers run at build time only; the app gets MP3 clips and
   `room` {type, name, size ('small'|'medium'|'large'|'hall', lead ruling R1), dist (m, measured from the direct
   sound's delay), head, az, ear, delayMs}; beds carry a `scene:<DEMAND code>` tag.
 - `data/packs.js` — 1.1 adds `stage` per pack: 'first' (what a first session needs), 'later', 'lab'.
+- 1.1 M6 additions (additive): kind `'turn'` (a Conversation turn; manifest `item` = exchange id, `turn` = index,
+  `role` = talker index, `wt`); manifest `lilt: {ok15, ok025}` on every training speech clip (recognised after the
+  contour change x1.5 / x0.25, D9 gate); vocab `conversations` [{id, topic, talkers, pair ('mixed' | 'same' |
+  'similar' | 'mixed3' | 'same3'), f0gap (st, closest two talkers), voices (per role), sexes, turns [{role, text,
+  words, clip}], questions [{id, q, answer, keys, foils, turn, role}]}] and `twovoicesWeekly` [{id (clip id), text,
+  words, keys, voice, probe}] (the shape of openProbe); `data/phon.js` (below).
+- `data/phon.js` (M6; tools/audio/phon.py) — `ES.data.phon = {v, built, typo: {len: [6, 9], max: [1, 2, 3]}, pron,
+  nb, hom, forms, real, num}` for every word the app can ask for: CMUdict pronunciation; up to 8 sound-alike options
+  (one or two phoneme substitutions, vowel for vowel and consonant for consonant, so phoneme count, syllables and
+  stress stay; two only in words of 4+ phonemes with the stressed vowel kept; ranked by a confusability cost in
+  which place of articulation is the cheapest change, then manner, voicing and nasality, vowels dearest (Miller &
+  Nicely 1955), commoner words first on ties; never a homophone of the word or of another option, another form of
+  the word, a Lab matrix word or Two-voices label, a name, a function or offensive word; Zipf >= 3.2); homophones
+  (first CMUdict pronunciations match both ways); plural / -s forms (SCOWL's S flag, irregular plurals); the real
+  words (CMUdict and SCOWL lower-case, Zipf >= 2.5, plus rarer real sound-alikes) within `typo` edits of some key, so
+  a scorer can tell a real word ("waiter") from a typo ("watre").
 - `data/voices.js` — per voice `src, sex, accent, set, licence, f0` (median Hz), `f0sd` (1.1: within-utterance F0
   movement, SD in semitones re each clip's median, median over the voice's clips; table below), `clips`, and where it applies
   `tier`, `cast {name, venue, blurb}`, `ageBand`, `label`, `noise:true` (pseudo-voices of beds). `accent` is the
@@ -74,6 +91,10 @@ espeak-ng and the recognisers run at build time only; the app gets MP3 clips and
    kept), `content_voices.py` (four shared lines) and `jobs.py` job `voices`; `noise.py` 60-s beds; `rooms.py`
    measured rooms; `natural_open.py` open-set LibriVox readers and AudioMNIST training digits; `vocab11.py` (vocab
    additions above); `layout.py` (D1 packs); `bed_exposure.py` (the M3 recurrence check); `pitch.py` (F0 movement).
+6c. 1.1 (M6): `phon.py` (data/phon.js, run by registry.py); `content_conversation.py` + `render_conversation.py`
+   (Conversation; voicing in the 'convs' database); `content_twovoices.py` + job `twovoices` (the Lab's weekly Two
+   voices); `lilt_gate.py` + `lilt.mjs` (D9 gate on the staged MP3s; then pack.py again writes the flags);
+   `fix_wt.py` also refines the word times of Piper turns.
 7. Packing (`pack.py --asr`): every clip is scaled to -24 dBFS active level (beds: RMS; peak at most -1 dBFS) so
    quiet recordings (AudioMNIST at about -50 dBFS) are not thinned by the encoder's hearing-threshold model,
    then MP3 encode (cached by WAV hash), decode, re-measure `dur`/`adb` on the decoded audio,
@@ -223,60 +244,110 @@ Requests to other owners (not done here):
 - lead (licence texts): the AIR responses come under Apache-2.0, like Kokoro: the in-app credits link the
   licence; js/ui/licence-texts.js carries only the OFL, CMU and AudioMNIST notices.
 
+## 1.1 (M6): Conversation, weekly Two voices, data/phon.js, lilt gate, budget
+
+Conversation (plan D7):
+- 69 original exchanges (content_conversation.py: four one-sentence turns of 3-10 words (one exchange has five), 40 with
+  two talkers and 29 with three, 2-3 questions each; no name, no Lab matrix word, no call-sign or cast name; the
+  checker also refuses foils that are said in the exchange, are another form of the answer or are not within two
+  phonemes of it with the same syllable count). Answers are single words of one turn (the typed keyword); foils are
+  hand-picked sound-alikes (3-4; phon.py's `nb` gives the engine more).
+- "Cast and natural voices": recorded natural voices cannot say new scripts, so the talkers are the cast's English
+  Kokoro voices and the 20 Piper LibriTTS voices (each modelled on a natural LibriVox reader); natural recordings
+  stay in the noise (babble) and the Lab. Accented voices are left out so that the exercise's difficulty comes from
+  its own dials. Talker classes rotate (render_conversation.py): two talkers 'mixed' (woman and man), 'same' (same
+  sex, median F0 >= 3 st apart) and 'similar' (same sex, same synthesiser and accent, <= 2 st); three talkers
+  'mixed3' and 'same3' (every same-sex pair >= 2 st apart). Voices are drawn least-used first (42 voices, 2-5 roles
+  each after the re-voicings).
+- A talker keeps one voice through an exchange: when a turn fails the recogniser at x1, x0.95 and x1.05, the whole
+  role is voiced again by the closest voice that fits the class (9 roles in 9 exchanges), and its earlier clips are
+  set aside.
+- Turns are kind 'turn' (not 'sentence'), so no existing generator (babble draws any 'sentence') picks them up.
+
+Weekly Two voices (Lab E2, the lead's request of 2026-12-03 and m6-lab's 17:43 line):
+- 100 original short sentences (content_twovoices.py: 6-9 words, >= 3 keywords, >= 2 keywords no other sentence
+  uses, none repeating a training, Conversation or CREMA-D text), each said by ONE of 8 held-out Piper speakers (4 f,
+  4 m, clear in scan_piper's scan, not in training, not a LibriVox reader of the build), so a sentence heard as a
+  target never returns in another voice. 98 passed the recogniser (alternatives: the other voices of the same sex);
+  the build ships the first 60 (layout.WEEKLY_SHIP, 10 weeks of six), 6-9 per voice, 1.4-2.5 s; the rest stay
+  rendered.
+
+Lilt gate (D9), build-time part: every training speech clip (1,780), decoded from its shipped MP3, through the app's
+own js/audio/dsp/psola.js (D.lilt at 16 kHz, run in Node by lilt.mjs) at x1.5 and x0.25, then the recogniser with
+the rule every clip passes. The contour moved as asked (F0 SD x1.45 and x0.26, medians), but word-for-word
+recognition fell to 93.0 % and 92.3 %, short of the 98 % bar. A control on 300 of the same clips (white noise at +30
+dB SNR, no pitch change) fell to 92.3 %: every clip was kept because it passed on its own audio, so any small change
+shows the ~7 % that sit at the edge of the strict rule; the contour change is not worse than that noise. Each clip
+carries `lilt: {ok15, ok025}` (1,579 pass both). 20 random processed clips (10 per condition, from clips that passed,
+20 different voices, unlabelled) and a private key are outside the repository for the owner's blind check.
+
+Budget (R6 and the brief: single offline file <= 28 MB). With the new content the file measured 29.79 MB. In
+order: (1) training beds 16 kbps CBR -> 12 kbps ABR (MPEG-2 at 16 kHz has no CBR between 8 and 16; 8 kbps removes
+everything above ~3 kHz): 2.41 -> 1.76 MB of MP3; on 8 of the 20 beds the band levels against the original stay
+within 0.5 dB up to 2 kHz and fall by 1.0-7.4 dB at 3.15 kHz, 2.4-12 dB at 4 kHz and 2.1-17 dB at 5 kHz (CBR 16:
+<= 0.6, 0.7-2.3 and 1.3-6.3 dB), nothing above 6.3 kHz either way (the traffic and station beds lose most); in
+the 1.1 noise mixes a recording is 10-30 % of the noise power beside live babble and synthetic noise; (2) the background talkers of pack babble (masker only) 24 -> 16 kbps: 0.37 -> 0.24 MB, recogniser pass 40 of
+43 (3 dropped); (3) the AudioMNIST training digits, which no generator reads, stay out (0.34 MB; renders kept;
+layout.SHIP_TRAINING_DIGITS); (4) 60 of the 98 weekly sentences ship. Result: 18.20 MB of audio, single file 27.98
+MB with the code as of this build. Further levers if the code grows: WEEKLY_SHIP 48 (-0.10 MB), Echo 161 -> 150
+messages (-0.24 MB), church responses cut at 2 s (-0.17 MB).
+
 ## Numbers (last build)
 <!-- stats:start -->
-_Generated by tools/audio/report.py at 2026-12-03 17:16 UTC._
+_Generated by tools/audio/report.py at 2026-12-03 20:27 UTC._
 
-Total: 2030 clips, 138 voices, 17.06 MB of audio (MP3, and WAV for room responses; budget 17.5 MB); recogniser pass on the decoded MP3 of kept speech clips: 100.0%; clips sent back after MP3 coding in the last pack: 0.
+Total: 2220 clips, 129 voices, 18.20 MB of audio (MP3, and WAV for room responses; budget 19.5 MB); recogniser pass on the decoded MP3 of kept speech clips: 100.0%; clips sent back after MP3 coding in the last pack: 0.
 
 | Pack | Stage | Clips | Seconds | Audio MB | JS MB | Exercises |
 |---|---|---|---|---|---|---|
-| babble | first | 43 | 118 | 0.373 | 0.500 | crowd, echo, repair, far, seek, strange |
-| beds-a | first | 3 | 180 | 0.361 | 0.482 | crowd, echo, far, seek, repair, strange, voices |
+| babble | first | 40 | 110 | 0.235 | 0.316 | crowd, echo, repair, far, seek, strange |
+| beds-a | first | 3 | 180 | 0.265 | 0.354 | crowd, echo, far, seek, repair, strange, voices |
 | far-a | first | 47 | 104 | 0.334 | 0.447 | far |
 | starter | first | 239 | 342 | 1.134 | 1.523 | crowd, far, seek, voices |
 | strange-a | first | 49 | 75 | 0.246 | 0.329 | strange |
-| beds | later | 17 | 1022 | 2.050 | 2.734 | crowd, echo, far, seek, repair, strange, voices |
+| beds | later | 17 | 1022 | 1.491 | 1.988 | crowd, echo, far, seek, repair, strange, voices |
 | cast | later | 190 | 411 | 1.318 | 1.764 | voices, game |
+| conversation | later | 277 | 587 | 1.886 | 2.526 | conversation |
 | echo | later | 161 | 890 | 2.741 | 3.662 | echo |
 | far | later | 116 | 247 | 0.794 | 1.064 | far |
-| natural | later | 186 | 221 | 0.746 | 1.000 | strange, crowd, voices, echo, repair |
+| natural | later | 42 | 130 | 0.410 | 0.548 | strange, crowd, voices, echo, repair |
 | repair | later | 318 | 634 | 2.045 | 2.743 | repair |
 | rooms | later | 20 | 21 | 0.676 | 0.902 | far |
 | strange | later | 99 | 155 | 0.511 | 0.685 | strange |
 | words2 | later | 202 | 287 | 0.951 | 1.277 | crowd, far, seek, voices, strange |
 | probe | lab | 272 | 676 | 2.152 | 2.877 | lab |
 | probe-open | lab | 68 | 200 | 0.631 | 0.844 | lab |
+| probe-weekly | lab | 60 | 119 | 0.384 | 0.515 | lab |
 
-By stage: first 2.45 MB audio, 3.28 MB JS; later 11.83 MB audio, 15.83 MB JS; lab 2.78 MB audio, 3.72 MB JS; all packs 17.06 MB audio, 22.83 MB JS.
+By stage: first 2.21 MB audio, 2.97 MB JS; later 12.82 MB audio, 17.16 MB JS; lab 3.17 MB audio, 4.24 MB JS; all packs 18.20 MB audio, 24.36 MB JS.
 
 | Kind | Set | Clips |
 |---|---|---|
 | bed | probe | 1 |
 | bed | train | 20 |
 | digit | probe | 80 |
-| digit | train | 144 |
 | intro | train | 38 |
 | phrase | train | 589 |
 | rir | train | 20 |
-| sentence | probe | 149 |
-| sentence | train | 879 |
+| sentence | probe | 209 |
+| sentence | train | 876 |
 | story | probe | 10 |
+| turn | train | 277 |
 | word | probe | 100 |
 
 | Source | Set | Voices | Clips |
 |---|---|---|---|
 | air | train | 1 | 20 |
 | audiomnist | probe | 8 | 80 |
-| audiomnist | train | 16 | 144 |
 | cremad | probe | 8 | 81 |
 | kokoro | probe | 2 | 110 |
-| kokoro | train | 37 | 649 |
+| kokoro | train | 37 | 794 |
 | librivox | probe | 8 | 68 |
-| librivox | train | 34 | 52 |
+| librivox | train | 33 | 51 |
 | ms-snsd | probe | 1 | 1 |
 | ms-snsd | train | 2 | 19 |
-| piper-libritts | train | 20 | 805 |
+| piper-libritts | probe | 8 | 60 |
+| piper-libritts | train | 20 | 935 |
 | synth | train | 1 | 1 |
 
 Render jobs (render_phrases.py): items, kept, kept on the first render (main wording and voice at the base speed), kept with an alternative voice or wording, recogniser misses logged along the way.
@@ -287,7 +358,7 @@ Render jobs (render_phrases.py): items, kept, kept on the first render (main wor
 | babble1 | 16 | 16 | 16 (100%) | 0 | 0 |
 | wave2 | 80 | 79 | 52 (65%) | 21 | 90 |
 | piper_cs | 100 | 88 | 31 (31%) | 42 | 336 |
-| babble2 | 20 | 17 | 16 (80%) | 0 | 8 |
+| babble2 | 20 | 15 | 14 (70%) | 0 | 8 |
 | intros | 78 | 73 | 42 (54%) | 27 | 156 |
 | sus | 150 | 148 | 121 (81%) | 11 | 66 |
 | repair | 324 | 318 | 248 (77%) | 7 | 152 |
@@ -296,12 +367,13 @@ Render jobs (render_phrases.py): items, kept, kept on the first render (main wor
 | stories | 10 | 10 | 10 (100%) | 0 | 0 |
 | far | 170 | 163 | 110 (65%) | 10 | 141 |
 | voices | 152 | 152 | 147 (97%) | 0 | 16 |
+| twovoices | 100 | 98 | 74 (74%) | 9 | 82 |
 
-natural: 438 kept of 596 rows; not kept: {'not recognised': 2, 'actor not chosen': 72, 'ST-14: announcement, replaced by a body sentence': 4, 'reader not used (None, None, 0 sentences)': 35, 'fragment: starts in lower case (a stop in the wrong place)': 17, 'held-out reader without a clear sex label: moved to training': 15, 'reader not used (f, probe, 7 sentences)': 1, 'reader not used (f, probe, 2 sentences)': 1, 'reader not used (m, train, 0 sentences)': 2, 'reader not used (m, None, 0 sentences)': 9}.
+natural: 437 kept of 596 rows; not kept: {'not recognised': 2, 'actor not chosen': 72, 'ST-14: announcement, replaced by a body sentence': 4, 'mp3-asr': 1, 'reader not used (None, None, 0 sentences)': 35, 'fragment: starts in lower case (a stop in the wrong place)': 17, 'held-out reader without a clear sex label: moved to training': 15, 'reader not used (f, probe, 7 sentences)': 1, 'reader not used (f, probe, 2 sentences)': 1, 'reader not used (m, train, 0 sentences)': 2, 'reader not used (m, None, 0 sentences)': 9}.
 
 words: 201 kept of 206 rows; not kept: {'not recognised': 5}.
 
-Variants that failed and were replaced or dropped (sentences db): 507; the logs in ../stimwork/logs list each miss with what the recogniser heard.
+Variants that failed and were replaced or dropped (sentences db): 543; the logs in ../stimwork/logs list each miss with what the recogniser heard.
 
 ### Measured rooms (kind rir; tools/audio/rooms.py)
 
@@ -346,30 +418,39 @@ A simulated player trains every day for 14 days; the most-heard half-second of a
 
 Shared Voices lines: 4 lines; 38 of 38 cast voices say all of them; line-1: 38; line-2: 38; line-3: 38; line-4: 38.
 
+### Conversation (plan D7; content_conversation.py, render_conversation.py)
+
+69 exchanges (29 with three talkers), 277 turns (587 s; 145 Kokoro, 132 Piper), 147 questions, 42 voices. Talker classes: mixed 14, mixed3 15, same 13, same3 14, similar 13. Every turn recognised word for word on its MP3; 247 of 277 on the first render (voice and speed as planned), the rest after a speed retry or with the role voiced again (3 clips set aside).
+
+### Weekly Two-voices sentences (Lab E2; content_twovoices.py, job twovoices)
+
+60 sentences ship (layout.WEEKLY_SHIP), each said by one of 8 held-out Piper voices (p249 7, p2787 7, p3379 8, p5622 8, p7384 8, p7434 6, p7909 9, p8225 7); 1.37-2.53 s; pack probe-weekly (stage lab).
+
+### data/phon.js (plan A2/A4; phon.py)
+
+1400 keys (1388 with a CMUdict pronunciation); sound-alike options for 675 of 777 closed-set words (521 with at least five); 221 with homophones, 932 with plural or -s forms; 6982 real words within a typo of some key.
+
+### Lilt gate, build-time part (plan D9; lilt_gate.py, lilt.mjs)
+
+1780 training speech clips through js/audio/dsp/psola.js and the recogniser: x1.5 93.0% recognised (1656), x0.25 92.3% (1643); F0 SD reached x1.445 (IQR 1.306-1.494) and x0.262 (IQR 0.248-0.305) of the original.
+
+| Kind | Clips | x1.5 recognised | x0.25 recognised |
+|---|---|---|---|
+| intro | 38 | 92.1% | 86.8% |
+| phrase | 589 | 90.3% | 91.9% |
+| sentence | 876 | 94.2% | 91.4% |
+| turn | 277 | 95.3% | 96.8% |
+
+Control on 300 random clips of the same set: white noise at +30 dB SNR (no pitch change) left 92.3% recognised word for word, against 94.0% (x1.5) and 93.7% (x0.25) for those clips.
+
 ### F0 movement of the training voices
 
 Within-utterance F0 SD in semitones (tools/audio/pitch.py: YIN-type track, 10-ms frames, SD of the voiced frames re each clip's median F0, frames more than 0.7 octave off dropped), median over a voice's clips: utterances of four or more words when the voice has at least three (material "sentences"), else all its utterances ("short": call-sign phrases or digits). Natural reading moves about 2.5-2.9 st (0.8 st when asked to be flat, 3.3 st when lively; Calandruccio et al. 2019 via docs/research/v1.1/R13 §3).
 
-107 training voices. Measured on sentences or phrases (91 voices): median 2.69 st, range 1.02-4.77 st, 8 below 2.0 st. Only short items (single digits or call signs; 16 voices, movement inside one word): median 0.91 st.
+90 training voices. Measured on sentences or phrases (90 voices): median 2.71 st, range 1.02-4.77 st, 8 below 2.0 st.
 
 | Voice | Sex | F0 Hz (median) | F0 SD st | IQR st | Clips | Material |
 |---|---|---|---|---|---|---|
-| audiomnist.s28 | f |  | 0.35 | 0.24-0.42 | 8 | short |
-| audiomnist.s14 | m |  | 0.38 | 0.38-0.38 | 1 | short |
-| audiomnist.s58 | f |  | 0.47 | 0.37-0.77 | 9 | short |
-| audiomnist.s36 | f |  | 0.58 | 0.27-1.23 | 8 | short |
-| audiomnist.s60 | f |  | 0.66 | 0.49-0.88 | 8 | short |
-| audiomnist.s57 | f |  | 0.71 | 0.54-1.03 | 6 | short |
-| audiomnist.s47 | f |  | 0.74 | 0.66-0.85 | 4 | short |
-| audiomnist.s41 | m |  | 0.78 | 0.78-1.74 | 3 | short |
-| audiomnist.s15 | m |  | 1.03 | 1.00-1.16 | 4 | short |
-| audiomnist.s12 | f |  | 1.21 | 0.95-1.73 | 7 | short |
-| audiomnist.s25 | m |  | 1.29 | 0.81-1.88 | 8 | short |
-| audiomnist.s26 | f |  | 1.32 | 1.15-1.45 | 4 | short |
-| audiomnist.s42 | m |  | 1.34 | 1.19-1.83 | 8 | short |
-| audiomnist.s09 | m |  | 1.42 | 1.35-1.46 | 6 | short |
-| audiomnist.s24 | m |  | 1.77 | 1.45-1.84 | 5 | short |
-| audiomnist.s27 | m |  | 1.88 | 1.45-2.18 | 3 | short |
 | kokoro.af_nicole | f | 140.0 | 1.29 | 1.26-1.33 | 5 | sentences |
 | kokoro.bf_emma | f | 179.3 | 2.02 | 2.00-2.13 | 5 | sentences |
 | kokoro.af_bella | f | 195.8 | 2.14 | 2.03-2.35 | 5 | sentences |
@@ -422,7 +503,6 @@ Within-utterance F0 SD in semitones (tools/audio/pitch.py: YIN-type track, 10-ms
 | librivox.r06592 | f | 169.1 | 2.44 | 2.27-2.61 | 2 | sentences |
 | librivox.r05897 | m | 114.9 | 2.50 | 2.50-2.50 | 1 | sentences |
 | librivox.r08858 | m | 96.9 | 2.60 | 2.33-2.87 | 2 | sentences |
-| librivox.r05734 | f | 217.1 | 2.65 | 2.65-2.65 | 1 | sentences |
 | librivox.r11917 | m | 115.9 | 2.67 | 2.43-2.91 | 2 | sentences |
 | librivox.r05366 | f | 202.9 | 2.72 | 2.72-2.72 | 1 | sentences |
 | librivox.r04612 | f | 214.2 | 2.83 | 2.71-2.94 | 2 | sentences |
@@ -449,12 +529,12 @@ Within-utterance F0 SD in semitones (tools/audio/pitch.py: YIN-type track, 10-ms
 | piper-libritts.p93 | f | 218.0 | 2.07 | 1.77-2.34 | 35 | sentences |
 | piper-libritts.p708 | m | 102.1 | 2.15 | 1.78-2.67 | 36 | sentences |
 | piper-libritts.p5123 | f | 166.4 | 2.20 | 1.88-2.42 | 34 | sentences |
-| piper-libritts.p3187 | m | 124.6 | 2.23 | 1.88-2.60 | 37 | sentences |
+| piper-libritts.p3187 | m | 124.6 | 2.22 | 1.87-2.60 | 36 | sentences |
 | piper-libritts.p4434 | f | 185.1 | 2.24 | 1.86-2.53 | 34 | sentences |
 | piper-libritts.p2592 | f | 212.8 | 2.27 | 1.96-2.68 | 35 | sentences |
 | piper-libritts.p7383 | f | 184.7 | 2.29 | 2.05-2.68 | 37 | sentences |
 | piper-libritts.p8684 | f | 187.4 | 2.33 | 2.03-2.81 | 36 | sentences |
-| piper-libritts.p8725 | m | 104.5 | 2.37 | 2.19-2.73 | 33 | sentences |
+| piper-libritts.p8725 | m | 104.5 | 2.36 | 2.18-2.75 | 32 | sentences |
 | piper-libritts.p2628 | m | 100.4 | 2.46 | 1.98-2.88 | 37 | sentences |
 | piper-libritts.p2577 | f | 251.7 | 2.51 | 2.03-2.83 | 36 | sentences |
 | piper-libritts.p7484 | m | 144.7 | 2.53 | 2.07-2.83 | 35 | sentences |

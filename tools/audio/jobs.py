@@ -7,6 +7,7 @@ import content_phrases as CF
 import content_probe as CP
 import content_repair as CR
 import content_sus as CS
+import content_twovoices as CT
 import content_voices as CV
 import plan as P
 
@@ -196,8 +197,26 @@ def job_voices():
     return out
 
 
+def job_twovoices():
+    """Lab E2 (1.1): the weekly Two-voices sentences, each said by ONE held-out Piper voice, sexes alternating and
+    voices in rotation; alternatives are the other held-out voices of the same sex (a sentence is never in two)."""
+    out = []
+    by_sex = {s: [v for v, d in CT.VOICES.items() if d['sex'] == s] for s in 'fm'}
+    for i, it in enumerate(CT.items()):
+        vs = by_sex['fm'[i % 2]]
+        k = (i // 2) % len(vs)
+        order = vs[k:] + vs[:k]
+        out.append({'id': f'piper-libritts.{order[0]}.sentence.{it["id"]}', 'src': 'piper-libritts', 'voice': order[0],
+                    'kind': 'sentence', 'text': it['text'], 'words': it['words'], 'keys': it['keys'],
+                    'pack': 'probe-weekly', 'set': 'probe', 'item': it['id'], 'tags': ['twovoices', 'weekly'],
+                    'alts': [{'id': f'piper-libritts.{v}.sentence.{it["id"]}', 'src': 'piper-libritts', 'voice': v}
+                             for v in order[1:]]})
+    return out
+
+
 JOBS = {
     'starter': job_starter, 'babble1': job_babble1, 'wave2': job_wave2, 'piper_cs': job_piper_cs,
     'babble2': job_babble2, 'intros': job_intros, 'sus': job_sus, 'repair': job_repair, 'echo': job_echo,
     'matrix': job_matrix, 'stories': job_stories, 'far': job_far, 'voices': job_voices,
+    'twovoices': job_twovoices,
 }

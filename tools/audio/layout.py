@@ -20,7 +20,11 @@ import pathlib
 import plan as P
 
 FIRST = ['starter', 'babble', 'far-a', 'strange-a', 'beds-a']
-LAB = ['probe', 'probe-open']
+# M6 budget (single offline file <= 28 MB): the AudioMNIST training digits stay out until a generator reads them, and
+# the Lab ships this many weekly Two-voices sentences (ids in order; the rest stay rendered for a later build)
+SHIP_TRAINING_DIGITS = False
+WEEKLY_SHIP = 60
+LAB = ['probe', 'probe-open', 'probe-weekly']   # probe-weekly: Lab E2 weekly Two-voices sentences (1.1)
 BEDS_A = {'ms-snsd.demand.bed.living-1', 'ms-snsd.demand.bed.cafe-1', 'ms-snsd.freesound.bed.babble-1'}
 
 

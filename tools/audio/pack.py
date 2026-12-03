@@ -3,6 +3,9 @@ and write audio/pack-<name>.js, data/manifest.js and data/packs.js.
 1.1: training beds are coded at 16 kbps (BED_KBPS; manifest `kbps`), measured room responses (kind 'rir') ship
 as 16-bit PCM WAV (manifest `fmt: 'wav'`; MP3 coding changed their DRR and decay), and the pack of every clip
 comes from layout.pack_of (plan D1: what a first session needs vs later material).
+1.1 M6 (budget R6, single offline file <= 28 MB): training beds at an average 12 kbps (ABR) and the background
+talkers that are only ever maskers (tag 'babble') at 16 kbps; the training digits, which no generator reads, and the
+weekly Two-voices sentences beyond layout.WEEKLY_SHIP stay out of the build (their renders are kept).
 
 Every row of the render databases (../stimwork/db/*.jsonl) with ok=True becomes one clip. A row carries
 its pack and set, or they follow from its voice (word tokens). MP3 bytes are cached by WAV content hash.
@@ -23,8 +26,9 @@ from common import (MP3_VERSION, SR, STAGE, WORK, Log, Results, active_level_db,
 
 DBS = ['words', 'sentences', 'natural', 'beds', 'rooms']
 MANIFEST_VERSION = 1
-BUDGET = 17.5e6      # 1.1 proposal (docs/dev/STIMULI.md, "Budget"); 1.0 was 8.5 MB
-BED_KBPS = 16
+BUDGET = 19.5e6      # 1.1 M6: with the single offline file <= 28 MB (R6 / brief m6-stimuli); 1.0 was 8.5 MB
+BED_KBPS = 12        # training beds, ABR (M6; was 16 kbps CBR in M3)
+BABBLE_KBPS = 16     # masker-only background talkers (M6; was 24)
 
 # which exercises read which pack (for data/packs.js; the app decides what to load)
 PACK_EXERCISES = {
@@ -41,6 +45,8 @@ PACK_EXERCISES = {
     'far': ['far'], 'far-a': ['far'],
     'rooms': ['far'],
     'probe': ['lab'], 'probe-open': ['lab'],
+    'conversation': ['conversation'],                 # 1.1 D7
+    'probe-weekly': ['lab'],                          # 1.1 E2
 }
 
 
@@ -71,6 +77,11 @@ def rows():
                         r.setdefault('pack', word_pack(r))
                         r.setdefault('set', 'probe' if r['voice'] in P.PROBE_ALL else 'train')
                     out.append(r)
+    if not layout.SHIP_TRAINING_DIGITS:                 # M6: no generator reads them (budget R6); renders kept
+        out = [r for r in out if not (r['kind'] == 'digit' and r.get('set') == 'train')]
+    weekly = sorted((r for r in out if 'weekly' in (r.get('tags') or [])), key=lambda r: r.get('item', ''))
+    drop = {r['id'] for r in weekly[layout.WEEKLY_SHIP:]}
+    out = [r for r in out if r['id'] not in drop]
     if (WORK / 'db' / 'intel.jsonl').exists():          # difficulty offsets from intel.py (matrix words)
         intel = Results('intel')
         for r in out:
@@ -91,11 +102,17 @@ def judge(r, heard):
 
 
 def kbps_of(r):
-    return BED_KBPS if (r['kind'] == 'bed' and r.get('set') == 'train') else 24
+    """(kbps, abr) of a clip: training beds ABR 12, masker-only babble talkers 16, everything else 24 (CBR)."""
+    if r['kind'] == 'bed' and r.get('set') == 'train':
+        return BED_KBPS, True
+    if r.get('set') == 'train' and r.get('pack') == 'babble':     # the background talkers (open-set sentences that
+        return BABBLE_KBPS, False                                  # also serve as babble are targets: 24 kbps)
+    return 24, False
 
 
-def wav_hash(cid, kbps=24):
-    return MP3_VERSION + ('' if kbps == 24 else f'k{kbps}') + hashlib.sha256(wav_path(cid).read_bytes()).hexdigest()[:14]
+def wav_hash(cid, kbps=24, abr=False):
+    return (MP3_VERSION + ('' if kbps == 24 else f'k{kbps}') + ('a' if abr else '') +
+            hashlib.sha256(wav_path(cid).read_bytes()).hexdigest()[:14])
 
 
 def wav16(x):
@@ -108,10 +125,10 @@ def wav16(x):
     return b.getvalue()
 
 
-def encode(cid, cache, kind='speech', kbps=24):
+def encode(cid, cache, kind='speech', kbps=24, abr=False):
     """(bytes, decoded float audio or None, cached measurement or None) for a clip. MP3 is cached under
     ../stimwork/mp3 by WAV hash; 'rir' clips become 16-bit WAV (decoded = the 16-bit samples)."""
-    h = wav_hash(cid, kbps)
+    h = wav_hash(cid, kbps, abr)
     key = f'{cid}.{h}'
     if kind == 'rir':
         import io
@@ -127,7 +144,7 @@ def encode(cid, cache, kind='speech', kbps=24):
         mp.parent.mkdir(parents=True, exist_ok=True)
         for old in mp.parent.glob(f'{cid}.*.mp3'):
             old.unlink()
-        data = mp3_encode(code_level(load_audio(wav_path(cid)), kind), kbps)
+        data = mp3_encode(code_level(load_audio(wav_path(cid)), kind), kbps, abr)
         mp.write_bytes(data)
     if key in cache:
         return data, None, cache[key]
@@ -142,11 +159,12 @@ def main(argv):
     cache = {r['id']: r for r in meas.values()}
     rec = None
     packs, manifest, stats, rejects = {}, {}, {}, []
+    lilt = Results('lilt') if (WORK / 'db' / 'lilt.jsonl').exists() else None   # D9 gate (lilt_gate.py)
     for r in rows():
         cid = r['id']
-        kind, kbps = r['kind'] if r['kind'] in ('bed', 'rir') else 'speech', kbps_of(r)
-        data, y, m = encode(cid, cache, kind, kbps)
-        key = f'{cid}.{wav_hash(cid, kbps)}'
+        kind, (kbps, abr) = r['kind'] if r['kind'] in ('bed', 'rir') else 'speech', kbps_of(r)
+        data, y, m = encode(cid, cache, kind, kbps, abr)
+        key = f'{cid}.{wav_hash(cid, kbps, abr)}'
         if m is None or (check_asr and 'heard' not in m and kind == 'speech'):
             if y is None:
                 y = mp3_decode(data)
@@ -168,9 +186,13 @@ def main(argv):
         e = {'pack': pk, 'voice': f"{r['src']}.{r['voice']}", 'kind': r['kind'], 'text': r['text'],
              'words': [] if kind != 'speech' else (r.get('words') or norm_words(r['text'])), 'dur': m['dur'],
              'adb': m['adb'], 'set': r.get('set', 'train'), 'asr': {'ok': bool(m.get('asr', r.get('ok')))}}
-        for opt in ('item', 'wt', 'rate', 'diff', 'tags', 'bed', 'lose', 'keys', 'rt60', 'edt', 'drr', 'c50', 'room'):
+        for opt in ('item', 'wt', 'rate', 'diff', 'tags', 'bed', 'lose', 'keys', 'rt60', 'edt', 'drr', 'c50', 'room',
+                    'turn', 'role'):
             if r.get(opt) is not None:
                 e[opt] = r[opt]
+        lt = lilt.get(cid) if lilt else None
+        if lt and lt.get('h') == hashlib.sha1(data).hexdigest()[:12] and 'ok15' in lt and 'ok025' in lt:
+            e['lilt'] = {'ok15': lt['ok15'], 'ok025': lt['ok025']}     # recognised after the contour x1.5 / x0.25
         if kind == 'rir':
             e['fmt'] = 'wav'
         elif kbps != 24:

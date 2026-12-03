@@ -11,7 +11,7 @@ or speech recogniser ships with the app.
 | Source | Licence | What we used | Attribution |
 |---|---|---|---|
 | Kokoro-82M v1.0 (hexgrad), ONNX int8 export from the kokoro-onnx releases | Apache License 2.0 (model weights) | English voices (US and UK) and voices of other languages reading English, rendered as phrases and sentences | "Speech synthesised with Kokoro-82M by hexgrad, Apache License 2.0." |
-| Piper voice en_US-libritts-high (Rhasspy Piper project; sherpa-onnx mirror) | Voice trained from scratch on LibriTTS train-clean-360, CC BY 4.0 | A spread of speakers chosen by pitch and clarity | "Voices synthesised with the Piper voice en_US-libritts-high, trained on LibriTTS (Zen et al., 2019; CC BY 4.0), which derives from LibriSpeech and LibriVox recordings." |
+| Piper voice en_US-libritts-high (Rhasspy Piper project; sherpa-onnx mirror) | Voice trained from scratch on LibriTTS train-clean-360, CC BY 4.0 | A spread of speakers chosen by pitch and clarity; from 1.1 also eight other speakers, held out from training, for the Lab's weekly Two-voices sentences | "Voices synthesised with the Piper voice en_US-libritts-high, trained on LibriTTS (Zen et al., 2019; CC BY 4.0), which derives from LibriSpeech and LibriVox recordings." |
 
 Provenance note on Kokoro: its model card says the training data were permissive or public-domain audio plus
 synthetic audio produced with closed commercial speech synthesisers. The weights are Apache-2.0; we state this
@@ -21,7 +21,7 @@ so players know where the synthetic voices come from.
 
 | Source | Licence | What we used | Attribution |
 |---|---|---|---|
-| AudioMNIST (Becker et al.), github.com/soerenab/AudioMNIST | MIT ("Copyright (c) 2018 soerenab"; the repository holds code and data) | Isolated spoken digits: 8 talkers held out for the digits probe (never used in training) and, from 1.1, the digits one to nine by 16 other talkers of many first languages for training; trimmed and level-measured | Becker, S., Vielhaben, J., Ackermann, M., Müller, K.-R., Lapuschkin, S., & Samek, W. (2023). AudioMNIST: Exploring explainable artificial intelligence for audio analysis on a simple benchmark. Journal of the Franklin Institute. https://doi.org/10.1016/j.jfranklin.2023.11.038. MIT licence notice kept below. |
+| AudioMNIST (Becker et al.), github.com/soerenab/AudioMNIST | MIT ("Copyright (c) 2018 soerenab"; the repository holds code and data) | Isolated spoken digits: 8 talkers held out for the digits probe (never used in training); trimmed and level-measured. (The digits one to nine by 16 other talkers were prepared for training in 1.1 but do not ship while no exercise uses them.) | Becker, S., Vielhaben, J., Ackermann, M., Müller, K.-R., Lapuschkin, S., & Samek, W. (2023). AudioMNIST: Exploring explainable artificial intelligence for audio analysis on a simple benchmark. Journal of the Franklin Institute. https://doi.org/10.1016/j.jfranklin.2023.11.038. MIT licence notice kept below. |
 | CREMA-D (Cao et al.), github.com/CheyneyComputerScience/CREMA-D | Open Database License 1.0 (database) and Database Contents License 1.0 (contents) | Neutral readings of the 12 sentences by 8 actors, probe only (two-talker probe) | "Contains information from CREMA-D, which is made available under the Open Database License (ODbL 1.0); its contents under the Database Contents License (DbCL 1.0)." Cao, H., Cooper, D. G., Keutmann, M. K., Gur, R. C., Nenkova, A., & Verma, R. (2014). CREMA-D: Crowd-sourced emotional multimodal actors dataset. IEEE Transactions on Affective Computing, 5(4), 377–390. The CREMA-D subset we ship (clips in `audio/pack-probe.js` with ids `cremad.*` and their manifest entries) is offered under the same ODbL 1.0 / DbCL 1.0 terms. |
 | LibriVox recordings via the Microsoft DNS-Challenge 2020 data (github.com/microsoft/DNS-Challenge, branch interspeech2020/master, datasets/clean; its README lists LibriVox under LibriVox's public-domain terms) | Public domain (LibriVox) | Single read sentences from volunteer readers, kept only where two recognisers agreed word for word: background talkers (1.0), and from 1.1 open-set sentences and talkers for training plus sentences by held-out readers for the Lab's open-set check | "Read speech from LibriVox volunteers (public domain), via the Microsoft DNS Challenge dataset." |
 
@@ -78,21 +78,21 @@ The table below is generated from `data/manifest.js` by `tools/audio/report.py` 
 current build ships; a source that is not listed there is not in the build.
 
 <!-- ships:start -->
-_What ships in this build (generated 2026-12-03 17:16 UTC)._
+_What ships in this build (generated 2026-12-03 20:27 UTC)._
 
 | Source | Licence | Clips | Seconds | Packs | Use |
 |---|---|---|---|---|---|
-| Kokoro-82M v1.0 by hexgrad | Apache-2.0 | 759 | 1631 | babble, cast, echo, probe, starter, strange, strange-a, words2 | Lab probes and training |
-| Piper voice en_US-libritts-high, trained on LibriTTS | CC BY 4.0 (training data) | 805 | 2011 | babble, cast, echo, far, far-a, repair, strange, strange-a, words2 | training |
-| AudioMNIST (Becker et al.) | MIT | 224 | 142 | natural, probe | Lab probes and training |
+| Kokoro-82M v1.0 by hexgrad | Apache-2.0 | 904 | 1951 | babble, cast, conversation, echo, probe, starter, strange, strange-a, words2 | Lab probes and training |
+| Piper voice en_US-libritts-high, trained on LibriTTS | CC BY 4.0 (training data) | 995 | 2393 | babble, cast, conversation, echo, far, far-a, probe-weekly, repair, strange, strange-a, words2 | Lab probes and training |
+| AudioMNIST (Becker et al.) | MIT | 80 | 51 | probe | Lab probes |
 | CREMA-D (Cao et al., 2014) | ODbL 1.0 / DbCL 1.0 | 81 | 202 | probe | Lab probes |
-| LibriVox recordings via the Microsoft DNS Challenge data | Public domain | 120 | 365 | babble, natural, probe-open | Lab probes and training |
+| LibriVox recordings via the Microsoft DNS Challenge data | Public domain | 119 | 362 | babble, natural, probe-open | Lab probes and training |
 | DEMAND noise database via Microsoft MS-SNSD | CC BY-SA 3.0 | 17 | 970 | beds, beds-a, probe | Lab probes and training |
 | Freesound clips via Microsoft MS-SNSD | CC0 1.0 | 3 | 180 | beds, beds-a | training |
 | Aachen Impulse Response (AIR) database, RWTH Aachen University, via OpenSLR 28 | Apache-2.0 (OpenSLR 28 package; AIR itself: MIT) | 20 | 21 | rooms | training |
 | generated by tools/audio/noise.py | MIT | 1 | 62 | beds | training |
 
-Also shipped: `data/vocab.js` (rhymes and sound-alike lists computed with the CMU Pronouncing Dictionary) and the fonts Archivo and JetBrains Mono (SIL OFL 1.1).
+Also shipped: `data/vocab.js` (rhymes and sound-alike lists computed with the CMU Pronouncing Dictionary), `data/phon.js` (pronunciations, sound-alike options, homophones, plural forms and the real-word list for typed answers, from the CMU Pronouncing Dictionary and SCOWL, common words chosen with wordfreq; CC BY-SA 4.0 with the notices below) and the fonts Archivo and JetBrains Mono (SIL OFL 1.1).
 <!-- ships:end -->
 
 ## Notices

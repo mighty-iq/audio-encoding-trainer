@@ -32,6 +32,8 @@ STEPS = [
     ('echo', py('render_phrases.py', 'echo')),
     ('far', py('render_phrases.py', 'far')),
     ('voiceslines', py('render_phrases.py', 'voices')),        # 1.1: shared Voices lines (plan D4)
+    ('conversation', py('render_conversation.py', 'render')),  # 1.1 M6: Conversation exchanges (plan D7)
+    ('twovoices', py('render_phrases.py', 'twovoices')),       # 1.1 M6: the Lab's weekly Two voices (plan E2)
     ('lab', py('render_phrases.py', 'matrix', 'stories')),
     ('audiomnist', py('natural.py', 'audiomnist')),
     ('cremad', py('natural.py', 'cremad')),
@@ -42,12 +44,14 @@ STEPS = [
     ('beds', py('noise.py')),
     ('rooms', py('rooms.py')),                                 # 1.1: measured rooms (plan D3)
     ('pack', py('pack.py', '--asr')),
+    ('lilt', py('lilt_gate.py', 'all')),                       # 1.1 M6: D9 gate on the staged MP3s, then pack again
+    ('pack2', py('pack.py', '--asr')),                         # (cached) to write the lilt flags into the manifest
     ('registry', py('registry.py')),
     ('validate', py('validate.py', '--publish')),
     ('exposure', py('bed_exposure.py')),                       # 1.1: M3 bed-recurrence check
     ('report', py('report.py')),
 ]
-GROUPS = {'pack': ['pack', 'registry', 'validate', 'exposure', 'report']}
+GROUPS = {'pack': ['pack', 'lilt', 'pack2', 'registry', 'validate', 'exposure', 'report']}
 
 
 def main(argv):
@@ -60,7 +64,7 @@ def main(argv):
         print(f'== {name}', flush=True)
         r = subprocess.run(cmd, cwd=str(REPO))
         print(f'== {name}: exit {r.returncode} in {time.time() - t0:.0f} s', flush=True)
-        if r.returncode != 0 and name in ('content', 'validate', 'pack'):
+        if r.returncode != 0 and name in ('content', 'validate', 'pack', 'pack2'):
             return r.returncode
     return 0
 

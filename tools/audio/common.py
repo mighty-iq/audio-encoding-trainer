@@ -246,16 +246,17 @@ def code_level(x, kind='speech'):
     return (x * g).astype(np.float32)
 
 
-def mp3_encode(x, kbps=MP3_KBPS):
+def mp3_encode(x, kbps=MP3_KBPS, abr=False):
     """16 kHz mono CBR MP3 with an Info frame carrying the LAME gapless fields (encoder delay and padding),
     so decoders return exactly the original samples; no ID3 tags, no metadata. ffmpeg can write the Info
-    frame only to a seekable file, hence the temporary files."""
+    frame only to a seekable file, hence the temporary files. abr=True: average bitrate (1.1 beds at 12 kbps,
+    between the 8 and 16 kbps frames MPEG-2 allows at 16 kHz)."""
     import tempfile
     with tempfile.TemporaryDirectory() as td:
         src, dst = pathlib.Path(td) / 'x.f32', pathlib.Path(td) / 'x.mp3'
         src.write_bytes(np.asarray(x, dtype='<f4').tobytes())
         cmd = ['ffmpeg', '-y', '-hide_banner', '-loglevel', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1',
-               '-i', str(src), '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', '-ar', str(SR), '-ac', '1',
+               '-i', str(src), '-c:a', 'libmp3lame', *(['-abr', '1'] if abr else []), '-b:a', f'{kbps}k', '-ar', str(SR), '-ac', '1',
                '-map_metadata', '-1', '-id3v2_version', '0', '-write_id3v1', '0', '-write_xing', '1', str(dst)]
         subprocess.run(cmd, capture_output=True, check=True)
         return dst.read_bytes()

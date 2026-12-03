@@ -47,7 +47,17 @@ class Recogniser:
 CONTRACTIONS = {"i'm": ['i', 'am'], "it's": ['it', 'is'], "don't": ['do', 'not'], "we'll": ['we', 'will'],
                 "i've": ['i', 'have'], "that's": ['that', 'is'], "you're": ['you', 'are'], "he's": ['he', 'is'],
                 "she's": ['she', 'is'], "can't": ['can', 'not'], "won't": ['will', 'not'], "i'll": ['i', 'will'],
-                "there's": ['there', 'is'], "what's": ['what', 'is'], "let's": ['let', 'us']}
+                "there's": ['there', 'is'], "what's": ['what', 'is'], "let's": ['let', 'us'],
+                # 1.1 (Conversation turns): both sides are expanded, so adding forms only lets more matches through
+                "they're": ['they', 'are'], "we're": ['we', 'are'], "we've": ['we', 'have'], "you've": ['you', 'have'],
+                "they've": ['they', 'have'], "isn't": ['is', 'not'], "aren't": ['are', 'not'], "wasn't": ['was', 'not'],
+                "weren't": ['were', 'not'], "didn't": ['did', 'not'], "doesn't": ['does', 'not'],
+                "haven't": ['have', 'not'], "hasn't": ['has', 'not'], "couldn't": ['could', 'not'],
+                "wouldn't": ['would', 'not'], "shouldn't": ['should', 'not'], "i'd": ['i', 'would'],
+                "you'd": ['you', 'would'], "they'd": ['they', 'would'], "we'd": ['we', 'would'],
+                "she'd": ['she', 'would'], "he'd": ['he', 'would'], "you'll": ['you', 'will'],
+                "they'll": ['they', 'will'], "she'll": ['she', 'will'], "he'll": ['he', 'will'], "it'll": ['it', 'will'],
+                "how's": ['how', 'is'], "who's": ['who', 'is'], "where's": ['where', 'is'], "here's": ['here', 'is']}
 
 
 def expand(words):

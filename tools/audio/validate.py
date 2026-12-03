@@ -17,7 +17,7 @@ import shutil  # noqa: E402
 
 from common import REPO, STAGE, WORK, Log  # noqa: E402
 
-KINDS = {'word', 'name', 'number', 'phrase', 'sentence', 'digit', 'intro', 'story', 'bed', 'rir'}
+KINDS = {'word', 'name', 'number', 'phrase', 'sentence', 'digit', 'intro', 'story', 'bed', 'rir', 'turn'}
 SRCS = {'kokoro', 'piper-libritts', 'librivox', 'audiomnist', 'cremad', 'speechocean', 'ms-snsd', 'synth', 'air'}
 ID_RE = re.compile(r'^[a-z0-9-]+\.[a-z0-9_-]+\.[a-z]+\.[a-z0-9-]+(\.[0-9]+)?$')
 from pack import BUDGET  # noqa: E402
@@ -76,6 +76,41 @@ def minimums(clips, vocab, reg, errs, warn, voices=None):
         miss = sorted({v for v, d in (voices or {}).items() if d.get('cast')} - set(ln.get('voices', [])))
         if miss:
             warn.append(f"Voices line {ln['id']} missing for {len(miss)} cast voices: {miss[:6]}")
+    # M6: Conversation (D7) and the Lab's weekly Two voices (E2)
+    convs = vocab.get('conversations', [])
+    if len(convs) < 60:
+        errs.append(f'vocab.conversations: {len(convs)} exchanges (plan D7 needs 60)')
+    for c in convs:
+        for i, t in enumerate(c['turns']):
+            e = clips.get(t['clip'])
+            if not e or e['kind'] != 'turn' or e['set'] != 'train' or e['pack'] != 'conversation' or not e.get('wt'):
+                errs.append(f"{c['id']} turn {i}: clip {t['clip']} missing, not a training turn or without word times")
+            elif e['voice'] != c['voices'][t['role']] or e['words'] != t['words']:
+                errs.append(f"{c['id']} turn {i}: voice or words differ from the clip")
+        if not 2 <= len(c['questions']) <= 3 or not 3 <= len(c['turns']) <= 5 or c['talkers'] not in (2, 3):
+            errs.append(f"{c['id']}: shape")
+        for q in c['questions']:
+            if q['answer'] not in c['turns'][q['turn']]['words'] or len(q['foils']) < 3:
+                errs.append(f"{q['id']}: answer not in its turn or fewer than 3 foils")
+    weekly = vocab.get('twovoicesWeekly', [])
+    if weekly:
+        if len(weekly) < 48:
+            errs.append(f'vocab.twovoicesWeekly: {len(weekly)} sentences (E2 needs 48)')
+        sexes = {}
+        for it in weekly:
+            e = clips.get(it['id'])
+            if not e or e['set'] != 'probe' or not (voices or {}).get(it['voice'], {}).get('set') == 'probe':
+                errs.append(f"weekly {it['id']}: not a probe clip of a probe voice")
+            else:
+                sexes.setdefault(voices[it['voice']]['sex'], set()).add(it['voice'])
+        if min(len(sexes.get('f', ())), len(sexes.get('m', ()))) < 3:
+            errs.append(f'weekly Two voices: fewer than 3 voices of a sex ({ {k: len(v) for k, v in sexes.items()} })')
+        texts = [' '.join(it['words']) for it in weekly]
+        if len(set(texts)) != len(texts):
+            errs.append('weekly Two voices: a sentence is said by two voices')
+        train_texts = {' '.join(e['words']) for e in clips.values() if e['set'] == 'train'}
+        if set(texts) & train_texts:
+            errs.append(f'weekly Two voices: training clips say {sorted(set(texts) & train_texts)[:3]}')
     first = sum(p['fileBytes'] for p in reg.values() if p.get('stage') == 'first')
     if first > FIRST_JS:
         errs.append(f'first-session packs: {first / 1e6:.2f} MB of JS (plan D1: <= {FIRST_JS / 1e6:.1f} MB)')

@@ -84,6 +84,7 @@ def main():
     out += ['', f'Variants that failed and were replaced or dropped (sentences db): {len(dropped)}; the logs in '
             '../stimwork/logs list each miss with what the recogniser heard.']
     out += rooms_table(man) + exposure_table() + lines_table(man)
+    out += m6_tables(man)
     out += f0_table(man)
     out.append(END)
     p = REPO / 'docs' / 'dev' / 'STIMULI.md'
@@ -96,6 +97,65 @@ def main():
     p.write_text(t)
     ships(man)
     print('report written')
+
+
+def m6_tables(man):
+    """1.1 M6: Conversation (D7), the Lab's weekly Two voices (E2), data/phon.js (A2/A4) and the lilt gate (D9)."""
+    out = []
+    vocab = None
+    p = STAGE / 'data' / 'vocab.js'
+    if p.exists():
+        line = p.read_text().split('\n', 2)[1]
+        vocab = json.loads(line[line.index('= {', line.rindex('||', 0, 200)) + 2:].rstrip().rstrip(';'))
+    convs = (vocab or {}).get('conversations', [])
+    if convs:
+        turns = [e for e in man.values() if e['kind'] == 'turn']
+        cls = collections.Counter(c['pair'] for c in convs)
+        srcs = collections.Counter(e['voice'].split('.')[0] for e in turns)
+        rows = [r for r in Results('sentences').values() if r.get('kind') == 'turn']
+        first = sum(1 for r in rows if r.get('ok') and r.get('pack') == 'conversation' and r.get('rate') == 1.0)
+        voices = {v for c in convs for v in c['voices']}
+        out += ['', '### Conversation (plan D7; content_conversation.py, render_conversation.py)', '',
+                f"{len(convs)} exchanges ({sum(1 for c in convs if c['talkers'] == 3)} with three talkers), "
+                f"{len(turns)} turns ({sum(e['dur'] for e in turns):.0f} s; {srcs.get('kokoro', 0)} Kokoro, "
+                f"{srcs.get('piper-libritts', 0)} Piper), {sum(len(c['questions']) for c in convs)} questions, "
+                f"{len(voices)} voices. Talker classes: " + ', '.join(f'{k} {v}' for k, v in sorted(cls.items())) +
+                f". Every turn recognised word for word on its MP3; {first} of {len(turns)} on the first render (voice "
+                f"and speed as planned), the rest after a speed retry or with the role voiced again "
+                f"({sum(1 for r in rows if r.get('pack') == 'none')} clips set aside)."]
+    weekly = (vocab or {}).get('twovoicesWeekly', [])
+    if weekly:
+        per = collections.Counter(it['voice'] for it in weekly)
+        durs = [man[it['id']]['dur'] for it in weekly if it['id'] in man]
+        out += ['', '### Weekly Two-voices sentences (Lab E2; content_twovoices.py, job twovoices)', '',
+                f"{len(weekly)} sentences ship (layout.WEEKLY_SHIP), each said by one of {len(per)} held-out Piper "
+                f"voices ({', '.join(f'{v.split(chr(46))[1]} {n}' for v, n in sorted(per.items()))}); "
+                f"{min(durs):.2f}-{max(durs):.2f} s; pack probe-weekly (stage lab)."]
+    ph = WORK / 'phon-stats.json'
+    if ph.exists():
+        d = json.load(open(ph))
+        out += ['', '### data/phon.js (plan A2/A4; phon.py)', '',
+                f"{d['keys']} keys ({d['pron']} with a CMUdict pronunciation); sound-alike options for {d['nb']} of "
+                f"{d['closed']} closed-set words ({d['nb_ge5']} with at least five); {d['hom']} with homophones, "
+                f"{d['forms']} with plural or -s forms; {d['real']} real words within a typo of some key."]
+    lt = WORK / 'lilt-stats.json'
+    if lt.exists():
+        d = json.load(open(lt))
+        out += ['', '### Lilt gate, build-time part (plan D9; lilt_gate.py, lilt.mjs)', '',
+                f"{d['judged']} training speech clips through js/audio/dsp/psola.js and the recogniser: x1.5 "
+                f"{d['pass15']:.1%} recognised ({d['n_ok15']}), x0.25 {d['pass025']:.1%} ({d['n_ok025']}); F0 SD "
+                f"reached x{d['sdRatio15']} (IQR {d['sdRatio15IQR'][0]}-{d['sdRatio15IQR'][1]}) and x{d['sdRatio025']} "
+                f"(IQR {d['sdRatio025IQR'][0]}-{d['sdRatio025IQR'][1]}) of the original.", '',
+                '| Kind | Clips | x1.5 recognised | x0.25 recognised |', '|---|---|---|---|']
+        for k, v in sorted(d['kinds'].items()):
+            out.append(f"| {k} | {v['n']} | {v['ok15'] / v['n']:.1%} | {v['ok025'] / v['n']:.1%} |")
+        ctl = WORK / 'lilt-control.json'
+        if ctl.exists():
+            c = json.load(open(ctl))
+            out += ['', f"Control on {c['n']} random clips of the same set: white noise at +30 dB SNR (no pitch change) "
+                        f"left {c['control_pass']:.1%} recognised word for word, against {c['lilt15_pass_same_clips']:.1%} "
+                        f"(x1.5) and {c['lilt025_pass_same_clips']:.1%} (x0.25) for those clips."]
+    return out
 
 
 def rooms_table(man):
