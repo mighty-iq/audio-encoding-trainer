@@ -14,7 +14,7 @@ export const ENGINE_FILES = [
   'js/engine/score.js', 'js/engine/controller.js', 'js/engine/path.js', 'js/engine/plateau.js',
   'js/engine/planner.js', 'js/engine/flow.js',
   // 1.1 core files (build-index appends them after flow.js; nothing in the files above uses them at load time)
-  'js/engine/dose.js', 'js/engine/stage.js', 'js/engine/migrate.js'
+  'js/engine/dose.js', 'js/engine/stage.js', 'js/engine/migrate.js', 'js/engine/packs.js'
 ];
 
 function exists(rel) { return fs.existsSync(path.join(ROOT, rel)); }
@@ -31,7 +31,7 @@ export function loadEngine(opts = {}) {
   if (exists('js/core/ns.js') && opts.realCore !== false) run('js/core/ns.js');
   if (exists('js/core/rng.js') && opts.realCore !== false) run('js/core/rng.js');
   run('tests/fixtures/rng.js'); // no-op when the real rng is present
-  if (useRealData) { for (const f of ['data/voices.js', 'data/vocab.js', 'data/manifest.js']) run(f); }
+  if (useRealData) { for (const f of ['data/voices.js', 'data/vocab.js', 'data/manifest.js', 'data/packs.js']) if (exists(f)) run(f); }
   else run('tests/fixtures/data-fixture.js');
   for (const f of opts.files || ENGINE_FILES) if (exists(f)) run(f);
   return ctx.ES;

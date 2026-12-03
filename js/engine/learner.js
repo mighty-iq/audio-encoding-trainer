@@ -154,6 +154,7 @@
         s.n = num(obj.n) && obj.n >= 0 ? Math.floor(obj.n) : 0;
         if (typeof obj.seed === 'string') s.seed = obj.seed;
         if (num(obj.first) && obj.first > 0) s.first = obj.first;
+        if (typeof obj.d0 === 'string' && obj.d0) s.d0 = obj.d0;           // D1: the day a new 1.1 player began (packs.js)
         if (obj.taught && typeof obj.taught.d === 'string' && typeof obj.taught.ex === 'string') s.taught = { d: obj.taught.d, ex: obj.taught.ex };
         var a = obj.assign;
         if (a && ['blocked-first', 'serial-first'].indexOf(a.schedule) >= 0 && (a.amount === 40 || a.amount === 80)) s.assign = { schedule: a.schedule, amount: a.amount, at: nn(a.at) };

@@ -98,6 +98,9 @@
     var minutes = opts.minutes || opts.sessionMin || 15, nSets = Math.max(1, Math.round(minutes / 3)), avail = (opts.available || E.exercises).filter(function (ex) {
       var g = E.items[ex]; if (!g) return false; try { return !g.ready || g.ready(); } catch (e) { return false; } });
     if (!avail.length) return { sets: [], minutes: minutes, notes: [{ kind: 'nodata', text: 'No exercise has its sounds installed yet.' }], mode: chosen, effective: mode };
+    // D1: on a new player's first day only exercises with their own material in the 'first' packs are planned (packs.js)
+    var phase = E.packs ? E.packs.phase(lr, now) : null;
+    if (phase === 'first') { var fa = E.packs.runnable(avail, 'first'); if (fa.length) avail = fa; }
     var sets = [], notes = [], w = weights(mode, { available: avail, learner: lr, lab: opts.lab }), C = E.items.common;
     // sessions already logged today (this one is not in the log yet): the note opens the fourth and later sessions
     var today = sessions(opts.log).filter(function (s) { return dayKey(s.start) === dayKey(now) && s.start <= now; }).length;
@@ -110,7 +113,7 @@
     }
     if (E.SCHEDULE !== '1.0' && E.dose && E.stage) {
       sets = session11(opts, { lr: lr, mode: mode, now: now, rng: rng, avail: avail, notes: notes, minutes: minutes, fresh: fresh, night: night });
-      return { sets: sets, minutes: minutes, notes: notes, mode: chosen, effective: mode };
+      return withPacks({ sets: sets, minutes: minutes, notes: notes, mode: chosen, effective: mode }, phase);
     }
     if (fresh) sets.push({ exId: fresh.exId, trials: E.dialMeta[fresh.exId].setTrials, kind: 'fresh', daysAway: fresh.daysAway, text: fresh.text, interlude: null });
     else if (night && mode !== 'path') sets.push({ exId: night.exId, trials: E.dialMeta[night.exId].setTrials, kind: 'overnight', hint: night.hint, avoidVoices: night.avoidVoices, text: night.text, interlude: null });
@@ -146,7 +149,15 @@
       if (INTERLUDE[s.exId] && i < sets.length - 1 && nInter < 2) { s.interlude = { kind: 'exposure', ex: s.exId, seconds: 25 }; nInter++; }
     });
     Object.keys(lr.state.plat).forEach(function (ex) { var pl = lr.state.plat[ex]; if (pl.rest > 0) pl.rest--; });
-    return { sets: sets, minutes: minutes, notes: notes, mode: chosen, effective: mode };
+    return withPacks({ sets: sets, minutes: minutes, notes: notes, mode: chosen, effective: mode }, phase);
+  }
+  // D1: the plan names its pack phase and the packs its sets read (ES.engine.packsNeeded), for the shell's loader
+  function withPacks(plan, phase) {
+    if (!E.packs) return plan;
+    plan.phase = phase || 'all';
+    plan.packs = E.packs.packsNeeded(plan, { phase: phase });
+    plan.sets.forEach(function (s) { s.packs = plan.phase; });
+    return plan;
   }
 
   /* 1.1 sitting (plan B1): at most three exercises, each given today's amount where the sitting's time allows (the

@@ -46,6 +46,8 @@
       synth: opts.synth || null, avgS: {}, avgN: {}, recentVoices: [], lastRoom: null, results: [], voices: {}, startIdx: index(lr, ex, lr.ctxKey(ex, !!opts.headphones)), pending: null,
       learn: opts.learn !== false, k: 0, replaced: 0, bad: {}, voided: [], dec: null, partial: false, ended: null };
     if (sc.kind === 'fresh') sc.fresh = { before: sc.startIdx, daysAway: opts.daysAway || null };
+    // D1: a new player's first day draws only from the 'first' packs (packs.js); opts.packs ('first' | 'all') overrides
+    if (E.packs) { if (sc.learn) E.packs.stamp(lr); sc.packs = opts.packs === 'first' || opts.packs === 'all' ? opts.packs : (E.packs.phase(lr) === 'first' ? 'first' : 'all'); }
     // an overnight check of a few trials (planner: check) measures; it is not a training block of the day's amount
     sc.check = opts.check === true || (sc.kind === 'overnight' && sc.n <= 8);
     // 1.1: the set's schedule (B2 stages, D9 kinds, difficulty or variety), the day's amount (B1), the arm (B7)
@@ -110,7 +112,7 @@
       if (!sc.learn) setting.learn = false;
       extra11(sc, dec, setting);
       var ctx = { breadth: dec.breadth !== undefined ? dec.breadth : breadthFor(sc), headphones: sc.headphones, set: sc.set, recentVoices: sc.recentVoices, avoidVoices: sc.set.kind === 'overnight' && sc.i < 3 ? sc.avoidVoices : null,
-        playerSeed: sc.playerSeed, lastRoom: sc.lastRoom, learner: lr, met: sc.met, family: dec.family };
+        playerSeed: sc.playerSeed, lastRoom: sc.lastRoom, learner: lr, met: sc.met, family: dec.family, packs: sc.packs || 'all' };
       talkerBlock(sc, dec, ctx);
       spec = sc.synth ? sc.synth(ex, setting, ctx, sc) : E.items[ex].make(sc.rng.fork('m' + tag), setting, ctx);
       // after a failed trial, its clips stay out of the set's later draws (when the build allows)
@@ -233,7 +235,7 @@
         var tag = 'L' + sc.blocks.length + ':' + j + ':' + a, st = JSON.parse(JSON.stringify(sp.setting || {}));
         st.learn = false; st.listen = true; st.seed = sc.seed + ':' + tag; st.warmup = false; st.anchor = false;
         var ctx = { breadth: breadthFor(sc), headphones: sc.headphones, set: { __flow: true }, playerSeed: sc.playerSeed, learner: sc.lr, met: sc.met,
-          family: sp.meta ? sp.meta.family : undefined, voices: v ? [v] : undefined };
+          family: sp.meta ? sp.meta.family : undefined, voices: v ? [v] : undefined, packs: sc.packs || 'all' };
         var it;
         try { it = gen.make(sc.rng.fork(tag), st, ctx); } catch (e) { it = null; }
         if (!it || !it.audio) continue;
@@ -339,7 +341,7 @@
   // kept: after a reload a new trial is drawn at the same level, not charged against the replacement cap.
   var KEEP = ['ex', 'pin', 'focusDial', 'mode', 'seed', 'i', 'n', 'headphones', 'lab', 'overrides', 'playerSeed', 'met', 'avoidVoices', 'breadth', 'kind',
     'set', 'avgS', 'avgN', 'recentVoices', 'lastRoom', 'lastFocus', 'results', 'voices', 'startIdx', 'fresh', 'learn', 'k', 'replaced', 'bad', 'voided',
-    'dec', 'partial', 'ended', 'assign', 'listenPlan', 'blocks', 'heardN', 'check'];
+    'dec', 'partial', 'ended', 'assign', 'listenPlan', 'blocks', 'heardN', 'check', 'packs'];
   function snapshot(sc) {
     var o = { v: 1, pendingId: sc.pending ? sc.pending.id || null : null };
     KEEP.forEach(function (k) { if (sc[k] !== undefined) o[k] = sc[k]; });
@@ -368,7 +370,8 @@
     var family = E.dialMeta[ex].families ? (opts.family || E.controller.chooseFamily(ex, { learner: lr, rng: rng, set: {} }, 'edge')) : null;
     var act = lr.active(ex, { ctxKey: ck, family: family }), zs = lr.zStar(ex, ck), dials = {};
     act.forEach(function (d) { dials[d.id] = E.controller.comfortOf(lr, ex, ck, d, zs); });
-    return gen.exposure(rng, { dials: dials, focus: act[0] && act[0].id }, { learner: lr, headphones: !!opts.headphones, breadth: 0.5, family: family, playerSeed: opts.playerSeed });
+    return gen.exposure(rng, { dials: dials, focus: act[0] && act[0].id }, { learner: lr, headphones: !!opts.headphones, breadth: 0.5, family: family, playerSeed: opts.playerSeed,
+      packs: E.packs && E.packs.phase(lr) === 'first' ? 'first' : 'all' });
   }
 
   E.flow = { start: start, next: next, answer: answer, skip: skip, end: end, snapshot: snapshot, resume: resume, exposure: exposure, index: index, clipsOf: clipsOf,

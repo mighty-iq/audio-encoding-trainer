@@ -1,0 +1,92 @@
+/* Earshot engine — sound packs and the first day (PLAN-v1.1 D1; docs/dev/STIMULI.md 1.1 packs). On Pages the app
+   loads the packs staged 'first' in data/packs.js (about 3.3 MB) before a new player's first session and the rest
+   later. So a new player's first day draws voices, items, beds and rooms only from 'first' packs (Far, Crowd and
+   Strange voices have their own material there; Seek and Voices play the starter call signs), and exercises whose
+   own material is all in later packs (Repair, Echo) wait for the second day. From the second day every pack is in
+   play: a clip whose pack has not arrived yet is waited for by ES.audio.assets (ES.core.loader.pack).
+   - phase(learner, now) → 'first' | null: 'first' for a player with no answered trial yet, or whose first answered
+     trial was today (state.d0, stamped by flow.start for a new player); never for a 1.0 player (trials before d0).
+   - packsNeeded(plan, opts) → pack names the plan's exercises read in this phase (plan: the planner's result, a list
+     of exercise ids or one id; 'lab' asks for the Lab's packs), for the shell's loader.
+   - Every generator call (make, exposure) runs in the phase its ctx names (ctx.packs: 'first' | 'all'); a tutorial
+     without one takes the app learner's phase. flow and the planner pass it. */
+(function (root) {
+  'use strict';
+  var ES = root.ES = root.ES || {};
+  var E = ES.engine = ES.engine || {}, I = E.items;
+  function X() { return I.data; }
+  function dayKey(t) { return new Date(t).toDateString(); }
+  function lrOf(x) { return x && x.state ? x : (E.learner && E.learner.state ? E.learner : null); }
+
+  function phase(learner, now) {
+    var lr = lrOf(learner);
+    if (!lr || !X().firstStaged()) return null;
+    var st = lr.state, t = now || (typeof lr.clock === 'function' ? lr.clock() : Date.now());
+    if (!st.n) return 'first';
+    return st.d0 && st.d0 === dayKey(t) ? 'first' : null;
+  }
+  /** flow.start: a new player's first set stamps the day their training began. */
+  function stamp(lr, now) {
+    if (!lr || !lr.state || lr.state.n || lr.state.d0) return;
+    lr.state.d0 = dayKey(now || lr.clock());
+  }
+  /** Whether an exercise can run on its own material (not the call-sign fallback) in the current pack phase. */
+  function ownReady(ex) {
+    var A = I.adapt;
+    if (!A) return false;
+    if (ex === 'far') return A.farItems().some(function (it) { return it.kind === 'sentence'; });
+    if (ex === 'strange') return A.susItems().length > 0;
+    if (ex === 'repair') return A.repairItems().length > 0;
+    if (ex === 'echo') return A.echoItems().length > 0;
+    return A.ready(ex);
+  }
+  /** The exercises of `list` that can run in this phase ('first': on their own first-day material). */
+  function runnable(list, ph) {
+    if (ph !== 'first') return list;
+    return X().using('first', function () { return list.filter(ownReady); });
+  }
+  function exercisesOf(plan) {
+    if (!plan) return [];
+    if (typeof plan === 'string') return [plan];
+    if (Array.isArray(plan)) return plan.map(function (x) { return typeof x === 'string' ? x : x && x.exId; }).filter(Boolean);
+    return (plan.sets || []).map(function (s) { return s && s.exId; }).filter(Boolean);
+  }
+  function packsNeeded(plan, opts) {
+    opts = opts || {};
+    var P = (ES.data && ES.data.packs) || {}, exs = exercisesOf(plan), want = {}, lab = exs.indexOf('lab') >= 0;
+    exs.forEach(function (ex) { want[ex] = 1; });
+    var ph = opts.phase !== undefined ? opts.phase : phase(opts.learner, opts.now);
+    return Object.keys(P).filter(function (name) {
+      var p = P[name] || {}, st = p.stage || 'later', uses = (p.exercises || []).some(function (ex) { return want[ex]; });
+      if (st === 'lab') return lab;
+      if (!uses) return false;
+      return ph !== 'first' || st === 'first';
+    }).sort();
+  }
+  // The phase a generator call runs in: ctx.packs when named; a tutorial without one takes the app learner's phase;
+  // else the phase in force (a call from inside flow keeps flow's).
+  function stageFor(ctx) {
+    if (ctx && (ctx.packs === 'first' || ctx.packs === 'all')) return ctx.packs === 'first' ? 'first' : null;
+    if (ctx && ctx.tutorial) return phase(E.learner);
+    return undefined;
+  }
+  function wrap() {
+    (E.exercises || []).forEach(function (ex) {
+      var g = I[ex];
+      if (!g || g.__packs) return;
+      ['make', 'exposure'].forEach(function (fn) {
+        var f = g[fn];
+        if (typeof f !== 'function') return;
+        g[fn] = function (rng, setting, ctx) {
+          var st = stageFor(ctx);
+          return st === undefined ? f.call(g, rng, setting, ctx) : X().using(st, function () { return f.call(g, rng, setting, ctx); });
+        };
+      });
+      try { Object.defineProperty(g, '__packs', { value: true, enumerable: false }); } catch (e) { g.__packs = true; }
+    });
+  }
+  wrap();
+
+  E.packs = { phase: phase, stamp: stamp, ownReady: ownReady, runnable: runnable, packsNeeded: packsNeeded, exercisesOf: exercisesOf, wrap: wrap };
+  E.packsNeeded = packsNeeded;
+})(typeof window !== 'undefined' ? window : globalThis);

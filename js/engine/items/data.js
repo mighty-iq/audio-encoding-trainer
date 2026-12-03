@@ -6,20 +6,30 @@
   ES.engine = ES.engine || {};
   var I = ES.engine.items = ES.engine.items || {};
   var C = I.common;
-  var cache = null;
+  /* 1.1 D1 (lazy packs): an index per pack phase. 'first' holds only clips of packs staged 'first' in data/packs.js (what
+     a new player's first day needs: packs.js decides when that is); null (all) holds every training clip, and a clip
+     whose pack is not loaded yet is waited for by ES.audio.assets. A build whose packs carry no stage has one index. */
+  var caches = {}, cur = null;
+  function firstStaged() { var P = ES.data && ES.data.packs; return !!P && Object.keys(P).some(function (k) { return P[k] && P[k].stage === 'first'; }); }
+  function packStage(name) { var P = ES.data && ES.data.packs; return P && P[name] ? P[name].stage || null : null; }
 
-  function build() {
+  function build(stage) {
     var D = ES.data || {}, man = (D.manifest && D.manifest.clips) || {}, voices = D.voices || {}, vocab = D.vocab || {};
+    if (stage === 'first' && !firstStaged()) stage = null;
+    var key = stage || 'all', cache = caches[key];
     if (cache && cache.man === man && cache.vdat === voices && cache.vocab === vocab && cache.ver === (D.manifest && D.manifest.version)) return cache;
     var ids = Object.keys(man);
-    var sig = (D.manifest && D.manifest.version) + ':' + ids.length + ':' + Object.keys(voices).length;
-    var X = { sig: sig, ver: D.manifest && D.manifest.version, byVK: {}, byKT: {}, byVKT: {}, beds: {}, voices: [], probeWords: {}, man: man, vdat: voices, vocab: vocab };
+    var sig = (D.manifest && D.manifest.version) + ':' + ids.length + ':' + Object.keys(voices).length + ':' + key;
+    var X = { sig: sig, ver: D.manifest && D.manifest.version, stage: stage || null, byVK: {}, byKT: {}, byVKT: {}, beds: {}, voices: [], probeWords: {}, man: man, vdat: voices, vocab: vocab };
+    var inStage = {};
     // probe-only words: the matrix probe vocabulary and story texts, plus any word that only probe clips speak
     var mx = vocab.matrix || {};
     Object.keys(mx).forEach(function (k) { (mx[k] || []).forEach(function (w) { X.probeWords[C.norm(w)] = 1; }); });
     ids.forEach(function (id) {
       var c = man[id];
       if (!c || c.set !== 'train' || (c.asr && c.asr.ok === false)) return;
+      if (stage === 'first' && packStage(c.pack) !== 'first') return;
+      if (c.voice) inStage[c.voice] = 1;
       if (c.kind === 'bed') { (X.beds[c.bed || 'babble'] = X.beds[c.bed || 'babble'] || []).push(id); return; }
       if (!c.voice || !voices[c.voice] || voices[c.voice].set !== 'train') return;
       var t = C.norm(c.text);
@@ -30,12 +40,18 @@
       var key = vk + '|' + t;
       if (!X.byVKT[key]) X.byVKT[key] = id;
     });
-    X.voices = Object.keys(voices).filter(function (v) { return voices[v].set === 'train'; }).sort();
-    cache = X;
+    X.voices = Object.keys(voices).filter(function (v) { return voices[v].set === 'train' && (stage !== 'first' || inStage[v]); }).sort();
+    caches[key] = X;
     return X;
   }
 
-  function idx() { return build(); }
+  function idx() { return build(cur); }
+  /** Run fn with the generators drawing from one pack phase ('first' or null = all); the previous phase comes back. */
+  function using(stage, fn) {
+    var prev = cur;
+    cur = stage === 'first' ? 'first' : null;
+    try { return fn(); } finally { cur = prev; }
+  }
   function clip(id) { return idx().man[id]; }
   function textOf(id) { var c = clip(id); return c ? c.text : ''; }
   function voice(v) { return idx().vdat[v]; }
@@ -364,5 +380,6 @@
   I.data = { itemVoice: itemVoice, keyPool: keyPool, idx: idx, clip: clip, textOf: textOf, voice: voice, has: has, clipFor: clipFor, kindsOf: kindsOf, pool: pool,
     isProbeWord: isProbeWord, neighbours: neighbours, semis: semis, voicePool: voicePool, maskers: maskers, twinRatio: twinRatio, f0Of: f0Of, bed: bed,
     babbleClips: babbleClips, bedSpec: bedSpec, bedTalkers: bedTalkers, hasBeds: hasBeds, poolGrows: poolGrows, reach: reach, distOf: distOf, slotDist: slotDist, room: room, fitSize: fitSize, ROOM_LEN: LEN,
-    ambienceSpec: ambienceSpec, recorded: recorded, bedLog: bedLog, noiseMix: noiseMix, BAND: BAND, bandDist: bandDist, reset: function () { cache = null; } };
+    ambienceSpec: ambienceSpec, recorded: recorded, bedLog: bedLog, noiseMix: noiseMix, BAND: BAND, bandDist: bandDist, using: using, stage: function () { return cur; },
+    firstStaged: firstStaged, packStage: packStage, reset: function () { caches = {}; } };
 })(typeof window !== 'undefined' ? window : globalThis);
