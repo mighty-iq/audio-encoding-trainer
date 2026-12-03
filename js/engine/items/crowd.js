@@ -132,8 +132,9 @@
     // rose with the size of the difference, so "follow the quieter voice" wins nothing): one other voice is louder or
     // quieter by tmr at 50/50; two or three sit each within ±4 dB of −tmr, drawn per trial. The target's rank among the
     // voices (1 = loudest; ties count as not louder) goes to the model as a trial feature.
+    // Tutorials keep the voice to follow the louder one (their captions say the other voice is quieter: js/ex/crowd.js).
     var lvr = rng.fork('level'), levelSign = null;
-    if (tal.length === 1) { levelSign = tmr > 0 ? (lvr.next() < 0.5 ? 1 : -1) : 0; tal[0].db = levelSign ? -levelSign * tmr : 0; }
+    if (tal.length === 1) { levelSign = tmr > 0 ? (ctx.tutorial || lvr.next() < 0.5 ? 1 : -1) : 0; tal[0].db = levelSign ? -levelSign * tmr : 0; }
     else tal.forEach(function (m) { m.db = Math.round((-tmr + (lvr.next() * 8 - 4)) * 10) / 10; });
     var levelRank = 1 + tal.filter(function (m) { return m.db > 1e-9; }).length;
     var sep = hp ? dialVal('space', dials.space) : 0, cue = 'callsign';

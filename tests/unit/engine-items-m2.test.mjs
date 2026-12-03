@@ -46,6 +46,11 @@ export const tests = [
       assert.ok(n > 1200 && floored > 100, tag(ES) + ' one-voice trials ' + n + ', floored ' + floored);
       // a follow-the-quieter (or louder) responder is right only when the target is that voice: at the B9 floor 0.5
       Object.entries(bins).forEach(([b, B]) => assert.ok(Math.abs(B.q / B.n - 0.5) <= 0.1, tag(ES) + ' tmr ' + b + ': target quieter in ' + B.q + '/' + B.n));
+      // tutorials keep the voice to follow the louder one (js/ex/crowd.js captions: the other voice talks quietly)
+      for (let s = 0; s < 60; s++) {
+        const sp = make(ES, 'crowd', 'tut:' + s, { tmr: [12, 3, 6][s % 3], talkers: 0, similar: s % 2 }, { tutorial: true, breadth: 0 });
+        groups(ES, sp).forEach((g) => g.forEach((p) => assert.ok(p.db < 0, 'tutorial: the other voice is quieter')));
+      }
     }
   } },
   { name: 'A1 Crowd, two or three other voices: each within ±4 dB of −tmr, drawn per voice; levelRank = 1 + louder others', fn(ES0, assert) {
@@ -311,10 +316,13 @@ export const tests = [
     }
     assert.ok(turned > 40, 'rotation otherwise: ' + turned);
   } },
-  { name: 'installLive(): the live dials join the exercises once, with margins; the 1.0 learner never sees them before', fn(ES0, assert) {
+  { name: 'installLive(): the live dials join the exercises once, with margins, only when a learner asks for them', fn(ES0, assert) {
+    const D0 = loadEngine({ files: ['js/engine/dials.js'] }).engine;
+    assert.ok(!D0.dials.crowd.some((d) => d.live) && D0.live.installed() === false, 'dials.js alone installs nothing');
+    D0.installLive(); D0.installLive();
+    assert.deepEqual(D0.dials.crowd.filter((d) => d.live).map((d) => d.id), ['swell', 'pace']);
     const ES = loadEngine({}), E = ES.engine;
-    assert.ok(!E.dials.crowd.some((d) => d.live) && E.live.installed() === false, 'not installed at load');
-    E.installLive(); E.installLive();
+    E.installLive(); E.installLive();   // the learner may have called it already (handshake, requests 2026-12-03 15:36)
     assert.deepEqual(E.dials.crowd.filter((d) => d.live).map((d) => d.id), ['swell', 'pace']);
     assert.deepEqual(E.dials.far.filter((d) => d.live).map((d) => d.id), ['swell']);
     assert.deepEqual(E.dials.echo.filter((d) => d.live).map((d) => [d.id, d.max]), [['swell', 5], ['pace', 2]]);
