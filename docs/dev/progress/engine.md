@@ -410,3 +410,15 @@ Repair blocks for these rules (handed over by m1-engine for this task, handed ba
   difference, Repair levels 5–6 say "one word is lost", new Strange steps); engine-m0.test.mjs's two M0.1 floor tests
   (lead names who rewrites them); Voices 'find' keeps the friend louder than the crowd at snr > 0 (a level cue; not in
   this task); a recorded bed's 0.5-s stretches still recur more than 4 times a fortnight until D4's longer beds.
+- 16:48 UTC, lead ruling R4 (CONTRACTS-v1.1 §7) in 249ec98: Crowd's ratio stops at 0 dB for any number of other voices
+  (dials.js LIMITS crowd.tmr at() = any() = 0; crowd.js floors the plan, meta.limited.tmr keeps it), the others stay
+  ±4 dB around −tmr, one other voice unchanged; dialPhrase: "the voices about level" at 0 dB, "the voice you follow
+  about N dB louder than the others" above it. Generator-side responders (real data, 1,050 multi-voice trials,
+  expected accuracy vs the B9 floor): quietest-voice 0.27 / 0.09 at 0 dB (2 / 3 others; floor 0.33 / 0.25), ≤ 0.07
+  above it; loudest-voice 0.25 / 0.12 at 0 dB but 0.58 / 0.33 at +1.5 dB and 0.82 / 0.58 at +3 dB outside the trials
+  where the target leads by ≥ 4 dB (the target is the loudest with probability ((4 + tmr)/8)^k): R4's check as worded
+  fails for that responder above 0 dB (asked the lead, requests 16:48). Solver after R4: 0 failures on 10,000 seeds for
+  Crowd, Strange and Repair, fixture and data as built. Option-only flags that showed up after m1-engine's responder
+  rewrite (783f77b: fixture Repair 'hub' below chance in 5 bins) vanish with the previous shortcuts.mjs on the same
+  generators; fixture Strange vocoded=8 'shortest' and fast=5 'longest' at 10,000 seeds were noise (within tolerance
+  at 30,000 seeds).
