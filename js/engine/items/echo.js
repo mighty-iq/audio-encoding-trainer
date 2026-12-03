@@ -171,6 +171,7 @@
     // A1: a fresh mix of noise each trial whose powers add up to the snr dial
     var nm = X.noiseMix(rng, { db: -snr, avoid: [hit.voice], talkers: X.bedTalkers(rng.fork('talkers'), breadth), rec: breadth < 0.4 ? ['cafe'] : ['cafe', 'party'] }), beds = nm.beds;
     var audio = { out: { db: -20 }, dur: Math.round((0.6 + dur + 0.8) * 100) / 100, spatial: 'mono', parts: [part], beds: beds, room: null };
+    var lead = C.leadIn(audio, rng, ctx);
     C.remember(ctx, hit.voice, null);
     var facts = C.shuffle(rng, drawn.facts);
     // where each asked detail is said in the message (word indices), for meta.offsets after the render and for the
@@ -202,7 +203,7 @@
       feedback: { text: '“' + it.text + '”', replays: [C.withWords(audio)] },
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }] },
       meta: { items: facts.map(function (f) { return f.value; }), voices: [hit.voice], family: null, probe: false, ctxKey: 'echo', cond: 'base', relaxed: relaxed,
-        offsetDb: c.diff || 0, text: it.text, facts: it.facts, levelRank: null, maskerWords: [], live: liveInfo, stress: L.stress, masker: nm.info,
+        offsetDb: c.diff || 0, text: it.text, facts: it.facts, leadIn: lead, levelRank: null, maskerWords: [], live: liveInfo, stress: L.stress, masker: nm.info,
         bed: nm.info.bed, yardstick: C.yardstick(setting, ctx), limited: L.limited || undefined,
         scoredAt: spans.map(function (w) { return w.length ? [[0, w]] : null; }) }
     };

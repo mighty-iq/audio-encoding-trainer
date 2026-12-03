@@ -139,6 +139,7 @@
     var end = 0.5;
     parts.forEach(function (p) { end = Math.max(end, p.at + ((meta(p.clip) && meta(p.clip).dur) || 0.6)); });
     var audio = { out: { db: -20 }, dur: Math.round((end + 0.5) * 100) / 100, spatial: 'mono', parts: parts, beds: beds, room: null };
+    var lead = C.leadIn(audio, rng, ctx);
     var tparts = parts.filter(function (p) { return p.role === 'target'; });
     var alone = { label: nameOf(target) + ' alone', audio: { out: audio.out, dur: audio.dur, spatial: 'mono', parts: tparts, beds: [], room: null } };
     return {
@@ -150,7 +151,7 @@
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: task === 'who' ? '' : nameOf(target) }] },
       meta: { items: [slots[0].answer], voices: [target].concat(others), family: null, probe: false, ctxKey: 'voices', cond: task, task: task,
         cast: [target].concat(task === 'who' ? others : []), newVoice: task === 'meet' ? target : null, offsetDb: 0, relaxed: relaxed,
-        limited: lim, text: words || null, live: liveInfo, stress: false, bed: X.bedLog(beds), yardstick: C.yardstick(setting, ctx),
+        limited: lim, text: words || null, leadIn: lead, live: liveInfo, stress: false, bed: X.bedLog(beds), yardstick: C.yardstick(setting, ctx),
         levelRank: task === 'find' ? 1 + parts.filter(function (p) { return p.role === 'masker' && p.db > 1e-9; }).length : null,
         maskerWords: task === 'find' ? (spoken || []).map(function (w) { return [w]; }) : [], scoredAt: scoredAt }
     };

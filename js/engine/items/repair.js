@@ -98,6 +98,7 @@
     var beds = [];
     if (typeof fill.snr === 'number') beds.push(X.bedSpec(rng.fork('bed'), ['babble'], { avoid: [hit.voice], talkers: 6, db: -fill.snr }) || { kind: 'ssn', db: -fill.snr });
     var audio = { out: { db: -20 }, dur: Math.round((0.35 + (c.dur || 2) + 0.5) * 100) / 100, spatial: 'mono', parts: [part], beds: beds, room: null };
+    var lead = C.leadIn(audio, rng, ctx);
     // A1 floor; D9 "the word fades out": the voice trails off into the gap (a dip when words follow the lost one)
     var L = C.liveFor('repair', setting, ctx, dials), liveInfo = C.applyLive(audio.parts, L, rng, {});
     var keyMid = Math.round((w0 + w1) / 2 * 1000) / 1000, last = hit.item.key === hit.item.words.length - 1;
@@ -132,7 +133,7 @@
       meta: { items: [key], voices: [hit.voice], family: null, probe: false, ctxKey: 'repair', cond: 'base', pred: hit.item.pred, key: hit.item.key, relaxed: relaxed,
         ctx: hit.item.key >= hit.item.words.length / 2 ? 'before' : 'after',
         keyPos: hit.item.key / Math.max(1, hit.item.words.length - 1), offsetDb: c.diff || 0, text: hit.item.text,
-        lost2: lost2, levelRank: null, maskerWords: [], live: liveInfo, stress: false, bed: X.bedLog(beds), yardstick: C.yardstick(setting, ctx),
+        lost2: lost2, leadIn: lead, levelRank: null, maskerWords: [], live: liveInfo, stress: false, bed: X.bedLog(beds), yardstick: C.yardstick(setting, ctx),
         scoredAt: [span.length ? [[0, span]] : null] }
     };
   }

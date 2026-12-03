@@ -179,6 +179,7 @@
     var liveInfo = C.applyLive(parts, L, rng, { keys: keys });
     var targetParts = tIdx.map(function (i) { return JSON.parse(JSON.stringify(parts[i])); });
     var audio = { out: { db: -20 }, dur: Math.round((end + 0.6) * 100) / 100, spatial: hp ? 'hrtf' : 'mono', parts: parts, beds: beds, room: room };
+    var lead = C.leadIn(audio, rng, ctx);
     var side = tAz < -10 ? 'on your left' : tAz > 10 ? 'on your right' : 'in front of you', CS = cap(T.name);
     var prompt = cue === 'preview' ? 'What did the voice you heard first say next?' : cue === 'location' ? 'What did the voice ' + side + ' say?' : 'What did ' + CS + ' say?';
     // foils uniform over the reachable words and numbers, as the answer word is (no frequency weighting)
@@ -221,7 +222,7 @@
         return { id: 'v' + (i + 1), role: 'other', az: hp ? m.az : 0, dist: 1, label: '' }; })), reveal: cue === 'location' },
       meta: { items: [T.name, T.word, T.num], voices: [target].concat(tal.map(function (m) { return m.v; })), family: null, probe: false,
         cue: cue, ctxKey: ctxKey, cond: hp ? 'hp' : 'base', offsetDb: offsetDb, text: T.text, callSign: CS, said: said, phrase: phrase, relaxed: relaxed,
-        limited: limited, f0gap: f0gap, levelRank: levelRank, levelSign: levelSign, scoredAt: scoredAt, live: liveInfo, stress: L.stress,
+        limited: limited, f0gap: f0gap, leadIn: lead, levelRank: levelRank, levelSign: levelSign, scoredAt: scoredAt, live: liveInfo, stress: L.stress,
         bed: X.bedLog(beds), maskerWords: tal.map(function (m) { return [m.name, m.word, m.num]; }), yardstick: C.yardstick(setting, ctx),
         maskers: tal.map(function (m, i) { return { voice: m.v, name: m.name, word: m.word, num: m.num, near: !!m.fx, f0gap: gaps[i], db: m.db }; }) }
     };

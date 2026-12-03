@@ -306,6 +306,18 @@ export const tests = [
       }
     }
   } },
+  { name: 'A1 lead-ins vary: 0–0.3 s more before the voices, every part moved together; tutorials keep their timing', fn(ES, assert) {
+    const seen = new Set();
+    for (const ex of ['crowd', 'far', 'strange', 'repair', 'echo', 'voices']) for (let s = 0; s < 20; s++) {
+      const r = randomSetting(ES, ex, ES.core.rng('li:' + ex + s)), ctx = { breadth: r.breadth, task: ex === 'voices' ? 'who' : undefined };
+      const sp = make(ES, ex, 'li:' + ex + s, r.dials, ctx), L = sp.meta.leadIn;
+      assert.ok(L >= 0 && L <= 0.3, ex + ' lead-in ' + L); seen.add(L);
+      const t = make(ES, ex, 'li:' + ex + s, r.dials, Object.assign({ tutorial: true }, ctx));
+      assert.equal(t.meta.leadIn, 0);
+      sp.audio.parts.forEach((p, i) => assert.ok(Math.abs(p.at - L - t.audio.parts[i].at) < 1e-6 || ex === 'voices', ex + ' part ' + i + ' moved by the lead-in'));
+    }
+    assert.ok(seen.size > 15, 'lead-ins drawn per trial: ' + seen.size);
+  } },
   { name: 'Crowd with headphones: setting.rotate === false keeps the scene unrotated', fn(ES, assert) {
     let turned = 0;
     for (let s = 0; s < 80; s++) {

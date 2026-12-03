@@ -279,6 +279,17 @@
     var w = wt[keys[Math.min(keys.length - 1, Math.floor(r.next() * keys.length))]];
     return w ? Math.round((+w[0] + +w[1]) / 2 * 1000) / 1000 : null;
   }
+  /* A1 "lead-ins vary" (PLAN-v1.1 A1): the sound before the first voice lasts up to 0.3 s longer, drawn per trial from
+     a fork of the trial's stream (no other draw moves), so the moment the voices start is never the same twice; every
+     part moves together and the trial grows by as much. Tutorials keep their timing. Returns the lead-in (s). */
+  function leadIn(audio, rng, ctx) {
+    if (!audio || (ctx && ctx.tutorial)) return 0;
+    var L = Math.round(rng.fork('lead-in').next() * 0.3 * 100) / 100;
+    if (!L) return 0;
+    (audio.parts || []).forEach(function (p) { p.at = Math.round(((+p.at || 0) + L) * 1000) / 1000; });
+    if (typeof audio.dur === 'number') audio.dur = Math.round((audio.dur + L) * 100) / 100;
+    return L;
+  }
   /** setting.live as delivered (CONTRACTS-v1.1 §6 shared shape): the floor, and swell and pace when they moved. */
   function liveSetting(L) {
     if (!L || L.off) return { floor: null };
@@ -337,6 +348,6 @@
   ES.engine.items.common = { ri: ri, pick: pick, shuffle: shuffle, sample: sample, chance: chance, weighted: weighted,
     norm: norm, slug: slug, uniq: uniq, homophones: homophones, isNum: isNum, slot: slot, answerDist: answerDist, memo: memo, remember: remember,
     recentOf: recentOf, breadthOf: breadthOf, sequence: sequence, seedOf: seedOf, withWords: withWords, replayOf: replayOf, WITH_WORDS: WITH_WORDS,
-    narrow: narrow, liveFor: liveFor, applyLive: applyLive, liveCopy: liveCopy, liveSetting: liveSetting, yardstick: yardstick, clipWords: clipWords, wordSpan: wordSpan, annotate: annotate };
+    narrow: narrow, liveFor: liveFor, applyLive: applyLive, liveCopy: liveCopy, liveSetting: liveSetting, yardstick: yardstick, leadIn: leadIn, clipWords: clipWords, wordSpan: wordSpan, annotate: annotate };
   ES.engine.items.annotate = annotate;
 })(typeof window !== 'undefined' ? window : globalThis);

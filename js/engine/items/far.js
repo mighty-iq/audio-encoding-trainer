@@ -66,6 +66,7 @@
     var kw = [k1, k2].map(function (w, j) { return C.wordSpan(hit.clip, w, hit.item.keys[j]); });
     var liveInfo = C.applyLive(parts, L, rng, { direct: true, keys: function (p) { return p.role === 'target' ? kw[0].concat(kw[1]) : null; } });
     var audio = { out: { db: -20 }, dur: Math.round((end + 0.7) * 100) / 100, spatial: hp ? 'hrtf' : 'mono', parts: parts, beds: beds, room: room };
+    var lead = C.leadIn(audio, rng, ctx);
     var carrierWords = carrier ? (meta(carrier).words || []) : [];
     var avoid1 = [k2].concat(carrierWords), avoid2 = [k1].concat(carrierWords);
     // foils follow the answers reachable with this voice pool (the answer's own filter; review ST-03)
@@ -93,7 +94,7 @@
         replays: [C.withWords(audio), { label: 'Up close', audio: near }] },
       picture: { voices: [{ id: 'v0', role: 'target', az: az, dist: distM, label: '' }], room: { size: size, rt60: rt } },
       meta: { items: slots.map(function (sl) { return sl.answer; }), voices: [hit.voice], family: null, probe: false, ctxKey: 'far', cond: 'room:' + size, relaxed: relaxed,
-        room: room, offsetDb: (c && c.diff) || 0, text: hit.item.text, levelRank: null, maskerWords: [], live: liveInfo, stress: L.stress,
+        room: room, offsetDb: (c && c.diff) || 0, text: hit.item.text, leadIn: lead, levelRank: null, maskerWords: [], live: liveInfo, stress: L.stress,
         masker: nm.info, bed: nm.info.bed, yardstick: C.yardstick(setting, ctx), limited: L.limited || undefined,
         // where each slot's answer is said in the target clip (part, word indices), for meta.offsets after the render
         scoredAt: slots.map(function (sl) { var w = kw[sl.answer === k1 ? 0 : 1]; return w.length ? [[parts.length - 1, w]] : null; }) }

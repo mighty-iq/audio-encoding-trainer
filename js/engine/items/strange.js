@@ -97,6 +97,7 @@
     var room = null;
     if (cnd.room) { room = X.room(rng.fork('room'), cnd.room, 2, 'medium'); part.room = true; beds.forEach(function (b) { b.room = true; }); }
     var audio = { out: { db: -20 }, dur: Math.round((0.35 + dur + (room ? 0.8 : 0.5)) * 100) / 100, spatial: 'mono', parts: [part], beds: beds, room: room };
+    var lead = C.leadIn(audio, rng, ctx);
     // A1 floor on the voice; D9's 'uneven' family: the voice's own pace moves (one curve: the larger of floor and pace)
     var L = C.liveFor('strange', setting, ctx, dials), liveInfo = C.applyLive(audio.parts, L, rng, {});
     var stress = false;
@@ -127,7 +128,7 @@
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }] },
       meta: { items: [k1, k2], voices: [hit.voice], family: d.id, levelLabel: d.levels[lvl], probe: false, ctxKey: 'strange', cond: cond,
         accent: vo.accent, synthetic: vo.src === 'kokoro' || vo.src === 'piper-libritts', offsetDb: (c && c.diff) || 0, text: hit.item.text, relaxed: relaxed,
-        levelRank: null, maskerWords: [], live: liveInfo, stress: stress, bed: X.bedLog(beds), yardstick: C.yardstick(setting, ctx),
+        leadIn: lead, levelRank: null, maskerWords: [], live: liveInfo, stress: stress, bed: X.bedLog(beds), yardstick: C.yardstick(setting, ctx),
         // where each slot's answer is said in the clip (part, word indices), for meta.offsets after the render
         scoredAt: slots.map(function (sl) { var w = C.wordSpan(hit.clip, sl.answer, hit.item.keys[sl.answer === k1 ? 0 : 1]); return w.length ? [[0, w]] : null; }) }
     };
