@@ -232,7 +232,8 @@
       return clamp(Math.round(x / d.step) * d.step, d.min, d.max);
     }
     // Trial features (CONTRACTS-v1.1 §6): {offsetDb (item difficulty), levelRank, tmrDb, offsets (dB per scored
-    // word, from the render report), sw (planned switch cost, accuracy units)} → {db: shift on the primary dial, sw}.
+    // word, from the render report), sw (planned switch cost, accuracy units)} → a difficulty offset in dB on the
+    // primary dial (positive = harder, like an item's offsetDb).
     function featDb(ex, dials, f) {
       if (!f) return 0;
       var db = f.offsetDb || 0;
@@ -241,10 +242,11 @@
       // with more voices the delivered ratio to the loudest other voice counts when the generator reports it.
       if (ex === 'crowd' && f.levelRank > 1 && dials && typeof dials.tmr === 'number') {
         var k = Math.round(dials.talkers || 0);
-        if (k === 0) db += -Math.max(0, dials.tmr);
-        else if (typeof f.tmrDb === 'number') db += f.tmrDb - dials.tmr;
+        if (k === 0) db += Math.max(0, dials.tmr);
+        else if (typeof f.tmrDb === 'number') db += dials.tmr - f.tmrDb;
       }
-      if (Array.isArray(f.offsets) && f.offsets.length) db += f.offsets.reduce(function (a, x) { return a + (num(x) ? x : 0); }, 0) / f.offsets.length;
+      // scored words quieter than the planned level (live voices, the always-on floor) are harder
+      if (Array.isArray(f.offsets) && f.offsets.length) db -= f.offsets.reduce(function (a, x) { return a + (num(x) ? x : 0); }, 0) / f.offsets.length;
       return db;
     }
     function featuresOf(trial) {
@@ -379,7 +381,7 @@
           // B9 floors and word offsets per slot: the slots' log-likelihoods, discounted for correlation as below
           var ll = 0;
           for (var si = 0; si < rs.length; si++) {
-            var o2 = wo ? offsetFor(ex, d, dials, offDb + wo[si], set.focus) : off, F2 = L(zs - d.slope * d.dir * (x - th) - o2) * others;
+            var o2 = wo ? offsetFor(ex, d, dials, offDb - wo[si], set.focus) : off, F2 = L(zs - d.slope * d.dir * (x - th) - o2) * others;
             var p2 = Math.min(1 - 1e-6, Math.max(gs[si] + 1e-6, gs[si] + (1 - gs[si] - md.lapse) * F2 - sw));
             ll += rs[si].correct ? Math.log(p2) : Math.log(1 - p2);
           }
