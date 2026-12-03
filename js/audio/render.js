@@ -68,15 +68,21 @@
   function mixdown(a, parts, beds, clipData, c) {
     var sr = c.sr, room = c.room, REF = P.REF, warn = c.warn;
     var labels = P.labels(parts, function (p) { return (p.role || 'target') + ':' + p.clip; });
-    // 1. sources: fx, then scaled to the working level REF (active level)
+    // 1. sources: live movement (D9, render-live.js), fx, then scaled to the working level REF (active level)
     var srcs = parts.map(function (p, i) {
-      var d = clipData[p.clip], rng = D.fork(c.rng, 'part:' + labels[i]);
-      var key = p.fx && p.fx.length ? c.seed + '|' + labels[i] + '|' + JSON.stringify(p.fx) : null;
-      var y = P.applyFx(d.x, sr, p.fx, rng, warn, key), lev = key ? D.activeDb(y, sr, TAIL) : d.lev;
+      var d = clipData[p.clip], rng = D.fork(c.rng, 'part:' + labels[i]), lv = null, x = d.x, fx = p.fx, lj = p.live ? JSON.stringify(p.live) : '';
+      if (p.live) { lv = P.live(d, p, sr, D.fork(rng, 'live'), warn, c.seed + '|' + labels[i] + '|' + lj); x = lv.y; fx = P.remapFx(p.fx, lv.map, sr); }
+      var key = fx && fx.length ? c.seed + '|' + labels[i] + '|' + JSON.stringify(fx) + (lv ? '|' + lj : '') : null;
+      var y = P.applyFx(x, sr, fx, rng, warn, key), lev = key ? D.activeDb(y, sr, TAIL) : lv ? lv.lev : d.lev;
       if (!(lev > D.FLOOR_DB + 1)) { warn('silent part ' + p.clip); lev = REF; }
       var inRoom = !!(room && p.room), dist = inRoom ? (p.dist != null ? Math.max(0.1, +p.dist) : room.dist) : null;
-      return { p: p, i: i, role: p.role || 'target', u: D.scale(y, D.db2g(REF - lev)), at: Math.max(0, Math.round((+p.at || 0) * sr)),
-        inRoom: inRoom, dist: dist, db: +p.db || 0 };
+      var s = { p: p, i: i, role: p.role || 'target', u: D.scale(y, D.db2g(REF - lev)), at: Math.max(0, Math.round((+p.at || 0) * sr)),
+        inRoom: inRoom, dist: dist, db: +p.db || 0, lv: lv, x0: d.x };
+      if (lv && lv.yRoom && inRoom) { // swell.direct: the room sound takes the voice without the swell
+        var yr = P.applyFx(lv.yRoom, sr, fx, rng, warn, key && key + '|room');
+        s.uRoom = D.scale(yr, D.db2g(REF - D.activeDb(yr, sr, TAIL)));
+      }
+      return s;
     });
     var useRoom = room && (srcs.some(function (s) { return s.inRoom; }) || beds.some(function (b) { return b.room; }));
     var model = useRoom ? P.roomModel(room, sr, clipData) : null;
@@ -104,7 +110,7 @@
       stems.push(st); s.dirStem = st;
       if (s.inRoom) { // room sound of this part: reverberated below with every other room source in one batch
         var rv = { kind: 'rev', src: s, role: s.role, dir: st, ch: null };
-        roomIn.push({ x: s.u, max: len - s.at, done: function (w) { var rL = D.place(len, w[0], s.at); rv.ch = [rL, c.spatial === 'mono' ? rL : D.place(len, w[1], s.at)]; } });
+        roomIn.push({ x: s.uRoom || s.u, max: len - s.at, done: function (w) { var rL = D.place(len, w[0], s.at); rv.ch = [rL, c.spatial === 'mono' ? rL : D.place(len, w[1], s.at)]; } });
         stems.push(rv); s.revStem = rv;
       }
     });
@@ -131,15 +137,17 @@
     }
     var bedLabels = P.labels(beds, function (b) { return 'bed:' + (b.kind || 'ssn'); });
     beds.forEach(function (b, j) {
-      var inRoom = !!(room && b.room), kind = b.kind || 'ssn', st = { kind: 'bed', role: 'bed', bed: b, want: targetDb + (+b.db || 0) };
-      if (inRoom && kind !== 'ssn' && kind !== 'pink') { // babble, ambience: reverberate the dry (mono) bed
-        var dry = P.makeBed(b, len, sr, false, D.fork(c.rng, bedLabels[j]), clipData, extra, warn, null)[0];
+      var inRoom = !!(room && b.room), kind = b.kind || 'ssn', br = D.fork(c.rng, bedLabels[j]);
+      var jit = b.jitterDb ? (2 * D.fork(br, 'jitter').next() - 1) * Math.abs(+b.jitterDb || 0) : 0; // A1: level jitter
+      var st = { kind: 'bed', role: 'bed', bed: b, want: targetDb + (+b.db || 0) + jit, info: { jitter: Math.round(jit * 100) / 100 } };
+      if (inRoom && kind !== 'ssn' && kind !== 'pink') { // babble, ambience, mod, rev: reverberate the dry (mono) bed
+        var dry = P.makeBed(b, len, sr, false, br, clipData, extra, warn, null, st.info)[0];
         roomIn.push({ x: dry, max: len, done: function (w) {
           var fd = Math.round(0.05 * sr), l = D.fade(w[0].slice(0, len), 0, fd), r = c.spatial === 'mono' ? l : D.fade(w[1].slice(0, len), 0, fd);
           st.ch = [l, r];
         } });
       } else { // ssn and pink in a room are coloured by the room's spectrum inside makeBed
-        var ch = P.makeBed(b, len, sr, stereo, D.fork(c.rng, bedLabels[j]), clipData, extra, warn, inRoom ? model : null);
+        var ch = P.makeBed(b, len, sr, stereo, br, clipData, extra, warn, inRoom ? model : null, st.info);
         st.ch = ch.length === 1 ? [ch[0], ch[0]] : ch;
       }
       stems.push(st);
@@ -312,7 +320,19 @@
       drrDb: t0 ? r2(20 * Math.log10(room.dc / t0.dist)) : null, dc: room ? r2(room.dc) : null,
       rt60: room ? r2(room.rt60) : null, levels: room ? room.levels : null,
       dur: r2(len / sr), span: [tA / sr, tB / sr], sr: sr, spatial: c.spatial, seed: c.seed,
-      parts: parts.map(function (p) { return { role: p.role, clip: p.clip, db: p.db, dist: p.dist, drrDb: p.drrDb, airDb: p.airDb }; })
+      // 1.1 (CONTRACTS-v1.1 §4): each part's start and length (s), its words (trial time, level offset from live
+      // movement) and what its live movement drew; each bed as delivered (db re the target, measured)
+      parts: parts.map(function (p, k) {
+        var s = srcs[k];
+        return { role: p.role, clip: p.clip, db: p.db, dist: p.dist, drrDb: p.drrDb, airDb: p.airDb, at: r2(s.at / sr), dur: r2(s.u.length / sr),
+          words: P.partWords(s.p, s.x0, sr, s.lv, s.at / sr), live: s.lv ? s.lv.info : undefined };
+      }),
+      beds: stems.filter(function (st) { return st.kind === 'bed'; }).map(function (st) {
+        var ms = st.g ? D.meanSquareGained(st.ch, lim.gain, tA, tB) * st.g * st.g * G * G : 0, o = { kind: st.bed.kind || 'ssn', id: null, offset: null, tilt: 0 };
+        for (var key in st.info) o[key] = st.info[key];
+        o.db = tLev != null && ms > 0 ? r2(D.p2db(ms) - tLev) : null;
+        return o;
+      })
     };
   }
 

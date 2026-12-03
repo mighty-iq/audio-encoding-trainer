@@ -7,6 +7,8 @@
   var ES = root.ES = root.ES || {};
   var A = ES.audio = ES.audio || {};
   var N = A.native = A.native || {};
+  // Plan 1.1 D9: pitch contour changes (part.live.lilt, dsp/psola.js) stay off until M6's quality gate passes.
+  if (N.liltOk == null) N.liltOk = false;
 
   function OAC() { return root.OfflineAudioContext || root.webkitOfflineAudioContext || null; }
   N.supported = function () { return !!OAC(); };

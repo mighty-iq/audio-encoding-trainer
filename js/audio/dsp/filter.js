@@ -100,4 +100,47 @@
     if (!dbPerOct) return D.copy(x);
     return D.fftFilter(x, sr, function (f) { return D.tiltGain(f, dbPerOct, pivot); }, null, 1024);
   };
+
+  /* Broadband spectral slope for beds (plan 1.1 A1 "spectral tilt jittered"): about s dB per octave around 1 kHz,
+     made of five one-octave first-order shelf steps of s dB each (centres 177 Hz to 2.8 kHz; bilinear with
+     pre-warping), 0 dB at 1 kHz: within about 0.5 dB per octave of s from 250 Hz to 2 kHz, easing off beyond.
+     D.slope(chs, sr, s) filters recorded and assembled beds (chs: [x] or [L, R]; new arrays); D.slopeGain(f, s, sr)
+     is the same response, folded into synthetic noise spectra, so every kind gets the same tilt. */
+  var slopeCache = {}, slopeKeys = [];
+  function slopeSecs(s, sr) {
+    var key = s + '|' + sr;
+    if (slopeCache[key]) return slopeCache[key];
+    if (slopeKeys.push(key) > 16) delete slopeCache[slopeKeys.shift()]; // tilts are drawn per trial: keep a few
+    var r = Math.pow(10, Math.abs(s) / 40), T2 = 2 * sr, secs = [];
+    for (var k = 0; k < 5; k++) { // s < 0: low boost (zero above the pole); s > 0: the inverse
+      var fc = 125 * Math.SQRT2 * Math.pow(2, k), z = s < 0 ? fc * r : fc / r, p = s < 0 ? fc / r : fc * r;
+      var wz = T2 * Math.tan(Math.PI * z / sr), wp = T2 * Math.tan(Math.PI * p / sr), a0 = T2 + wp;
+      secs.push({ b0: (T2 + wz) / a0, b1: (wz - T2) / a0, a1: (wp - T2) / a0 });
+    }
+    var g = 1 / D.slopeResp(secs, 1000, sr);
+    secs[0] = { b0: secs[0].b0 * g, b1: secs[0].b1 * g, a1: secs[0].a1 };
+    return (slopeCache[key] = secs);
+  }
+  D.slopeGain = function (f, s, sr) { return s ? D.slopeResp(slopeSecs(s, sr || 16000), f, sr || 16000) : 1; };
+  D.slope = function (chs, sr, s) {
+    if (!s) return chs.map(function (x) { return D.copy(x); });
+    var secs = slopeSecs(s, sr), i, c;
+    return chs.map(function (x) {
+      var y = D.copy(x);
+      for (c = 0; c < secs.length; c++) {
+        var q = secs[c], b0 = q.b0, b1 = q.b1, a1 = q.a1, x1 = 0, y1 = 0;
+        for (i = 0; i < y.length; i++) { var xi = y[i], yi = b0 * xi + b1 * x1 - a1 * y1; x1 = xi; y1 = yi; y[i] = yi; }
+      }
+      return y;
+    });
+  };
+  // Magnitude (linear) of first-order sections {b0, b1, a1} at f.
+  D.slopeResp = function (secs, f, sr) {
+    var w = 2 * Math.PI * f / sr, cw = Math.cos(w), sw = Math.sin(w), m = 1;
+    secs.forEach(function (q) {
+      var nr = q.b0 + q.b1 * cw, ni = -q.b1 * sw, dr = 1 + q.a1 * cw, di = -q.a1 * sw;
+      m *= Math.sqrt((nr * nr + ni * ni) / (dr * dr + di * di));
+    });
+    return m;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

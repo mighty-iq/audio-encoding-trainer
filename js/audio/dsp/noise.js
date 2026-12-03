@@ -76,10 +76,16 @@
   };
   D.ssn = function (n, sr, ltas, rng, opts) {
     rng = rng || D.rng('ssn');
-    var N = D.nextPow2(Math.max(2, n));
-    return D.shapedNoise(n, sr, D.ltasMag(ltas, N, sr), rng, opts);
+    var N = D.nextPow2(Math.max(2, n)), mag = D.ltasMag(ltas, N, sr);
+    return D.shapedNoise(n, sr, opts && opts.tilt ? tilted(mag, N, sr, opts.tilt) : mag, rng, opts);
   };
-  // Pink noise (power falls 3 dB per octave; unit RMS). sr only scales the axis, so it is optional.
+  // opts.tilt (dB per octave, plan 1.1 A1): D.slopeGain (the response of D.slope) folded into a copy of the magnitudes.
+  function tilted(mag, N, sr, s) {
+    var out = new Float64Array(mag.length);
+    for (var k = 0; k < mag.length; k++) out[k] = mag[k] * D.slopeGain(k * sr / N, s, sr);
+    return out;
+  }
+  // Pink noise (power falls 3 dB per octave; unit RMS). sr only scales the axis (opts.sr, for opts.tilt).
   var pinkMag = {};
   D.pink = function (n, rng, opts) {
     rng = rng || D.rng('pink');
@@ -88,6 +94,7 @@
       mag = pinkMag[N] = new Float64Array((N >> 1) + 1);
       for (var k = 1; k <= N >> 1; k++) mag[k] = 1 / Math.sqrt(k);
     }
+    if (opts && opts.tilt) mag = tilted(mag, N, opts.sr || 16000, opts.tilt);
     return D.shapedNoise(n, 16000, mag, rng, opts);
   };
 

@@ -106,48 +106,66 @@
   // ---- beds ----
   /* clipData: {id: {x: Float32Array, lev: dB}}; extra: {targetLtas, partsLtas}; model: a room model when the bed is in
      the room. Returns channels ([m] or [L, R]). In a room, stationary noise (ssn, pink) is the same noise coloured
-     by the room's long-term spectrum (no convolution needed); babble and ambience are reverberated (mono in). */
-  P.makeBed = function (bed, n, sr, stereo, rng, clipData, extra, warn, model) {
-    var kind = bed.kind || 'ssn', ch;
+     by the room's long-term spectrum (no convolution needed); babble, ambience, mod and rev are reverberated (mono in).
+     Kinds (1.1 A1 adds mod and rev): ssn, pink, babble (bed.clips), ambience (bed.bed), mod (speech-shaped noise
+     times a speech-like envelope: of live babble from bed.clips or a random 2-8 Hz modulation; bed.env, bed.depth),
+     rev (babble of time-reversed bed.clips). Every kind takes bed.tilt (dB per octave around 1 kHz, +-6, after
+     generation) and ambience takes bed.offset (s into the recording; 'random' or absent = drawn). info (optional)
+     receives what was delivered: {kind, id, offset, clips, offsets, env, depth, tilt}. */
+  P.makeBed = function (bed, n, sr, stereo, rng, clipData, extra, warn, model, info) {
+    var kind = bed.kind || 'ssn', ch, tilt = bed.tilt ? D.clamp(+bed.tilt || 0, -6, 6) : 0;
+    info = info || {};
+    info.kind = kind; info.tilt = tilt;
+    if (tilt !== (+bed.tilt || 0)) warn('bed tilt ' + bed.tilt + ' outside +-6 dB per octave; clamped');
     if (kind === 'ssn' || kind === 'pink') {
-      var ltas = kind === 'pink' ? D.LTAS_PINK : bed.ltas || (bed.from === 'target' && extra.targetLtas) ||
-        (bed.from === 'parts' && extra.partsLtas) || (ES.data && ES.data.ltas) || null;
+      var ltas = kind === 'pink' ? D.LTAS_PINK : bedLtas(bed, extra);
       if (model) ltas = D.ltasSum(ltas || D.LTAS_DEFAULT, D.roomColour(model));
-      ch = kind === 'pink' && !model ? D.pink(n, rng, { stereo: stereo }) : D.ssn(n, sr, ltas, rng, { stereo: stereo });
+      ch = kind === 'pink' && !model ? D.pink(n, rng, tilt ? { stereo: stereo, tilt: tilt, sr: sr } : { stereo: stereo })
+        : D.ssn(n, sr, ltas, rng, tilt ? { stereo: stereo, tilt: tilt } : { stereo: stereo });
       if (!stereo) ch = [ch];
     } else if (model) {
-      var dry = P.makeBed(bed, n, sr, false, rng, clipData, extra, warn, null)[0], w = D.reverb(dry, model);
+      var dry = P.makeBed(bed, n, sr, false, rng, clipData, extra, warn, null, info)[0], w = D.reverb(dry, model);
       ch = stereo ? [w[0].subarray(0, n).slice(), w[1].subarray(0, n).slice()] : [w[0].subarray(0, n).slice()];
-    } else if (kind === 'babble') {
-      ch = babble(bed, n, sr, stereo, rng, clipData, warn);
+    } else if (kind === 'babble' || kind === 'rev') {
+      ch = babble(bed, n, sr, stereo, rng, clipData, warn, info, kind === 'rev');
+      if (tilt) ch = D.slope(ch, sr, tilt);
     } else if (kind === 'ambience') {
-      ch = ambience(bed, n, sr, stereo, rng, clipData, warn);
+      ch = ambience(bed, n, sr, stereo, rng, clipData, warn, info);
+      if (tilt) ch = D.slope(ch, sr, tilt);
+    } else if (kind === 'mod') {
+      ch = modBed(bed, n, sr, stereo, rng, clipData, extra, warn, info, tilt);
     } else {
       warn('unknown bed kind ' + kind + '; speech-shaped noise used');
+      info.kind = 'ssn';
       ch = D.ssn(n, sr, null, rng, { stereo: stereo }); if (!stereo) ch = [ch];
     }
     var fade = Math.round((bed.fadeMs == null ? 50 : bed.fadeMs) * sr / 1000);
     for (var c = 0; c < ch.length; c++) D.fade(ch[c], fade, fade);
     return ch;
   };
+  function bedLtas(bed, extra) {
+    return bed.ltas || (bed.from === 'target' && extra.targetLtas) || (bed.from === 'parts' && extra.partsLtas) || (ES.data && ES.data.ltas) || null;
+  }
   P.bedClips = function (bed) {
-    if (bed.kind === 'babble') return (bed.clips || []).slice();
+    if (bed.kind === 'babble' || bed.kind === 'rev' || bed.kind === 'mod') return (bed.clips || []).slice();
     if (bed.kind === 'ambience') return [bed.bed || (bed.clips && bed.clips[0])].filter(Boolean);
     return [];
   };
   /* Babble: N talkers, each at equal active level, looped from a random offset to the bed's length (20 ms crossfades).
      Stereo: each talker gets an azimuth spread around the listener (seeded), as an integer-sample ITD and a broadband
-     ILD up to 4 dB, which makes a diffuse crowd at almost no cost. */
-  function babble(bed, n, sr, stereo, rng, clipData, warn) {
+     ILD up to 4 dB, which makes a diffuse crowd at almost no cost. reversed: each clip played backwards (kind rev). */
+  function babble(bed, n, sr, stereo, rng, clipData, warn, info, reversed) {
     var ids = P.bedClips(bed).filter(function (id) { if (clipData[id]) return true; warn('babble clip missing: ' + id); return false; });
     var L = new Float32Array(n), R = stereo ? new Float32Array(n) : null, N = ids.length;
-    if (!N) { warn('babble bed without clips; speech-shaped noise used'); var s = D.ssn(n, sr, null, rng, { stereo: stereo }); return stereo ? s : [s]; }
+    if (!N) { warn('babble bed without clips; speech-shaped noise used'); info.kind = 'ssn'; var s = D.ssn(n, sr, null, rng, { stereo: stereo }); return stereo ? s : [s]; }
     var azs = [];
     for (var k = 0; k < N; k++) azs.push(-180 + 360 * (k + 0.5) / N + (rng.next() - 0.5) * 20);
     rng.shuffle ? rng.shuffle(azs) : null;
+    info.clips = ids; info.offsets = [];
     for (k = 0; k < N; k++) {
       var d = clipData[ids[k]], g = D.db2g(-d.lev), off = Math.floor(rng.next() * d.x.length);
-      var y = D.loopTo(d.x, n, off, Math.round(0.02 * sr));
+      info.offsets.push(Math.round(off / sr * 1000) / 1000);
+      var y = D.loopTo(reversed ? D.copy(d.x).reverse() : d.x, n, off, Math.round(0.02 * sr));
       if (!stereo) { D.addInto(L, y, 0, g); continue; }
       var az = azs[k], itd = Math.round(D.itd(az) * sr), ild = D.db2g(4 * Math.sin(az * Math.PI / 180));
       D.addInto(R, y, Math.max(0, -itd), g * ild);
@@ -155,15 +173,50 @@
     }
     return stereo ? [L, R] : [L];
   }
-  // Ambience: a named bed clip looped from a random offset (50 ms crossfades); stereo uses a second offset half a
-  // clip away for the right ear (decorrelated).
-  function ambience(bed, n, sr, stereo, rng, clipData, warn) {
+  // Ambience: a named bed clip looped from an offset (random unless bed.offset is a number of seconds; 50 ms
+  // crossfades); stereo uses a second offset half a clip away for the right ear (decorrelated).
+  function ambience(bed, n, sr, stereo, rng, clipData, warn, info) {
     var id = P.bedClips(bed)[0], d = id && clipData[id];
-    if (!d) { warn('ambience clip missing: ' + id + '; pink noise used'); var s = D.pink(n, rng, { stereo: stereo }); return stereo ? s : [s]; }
+    if (!d) { warn('ambience clip missing: ' + id + '; pink noise used'); info.kind = 'pink'; var s = D.pink(n, rng, { stereo: stereo }); return stereo ? s : [s]; }
     var m = d.x.length, off = Math.floor(rng.next() * m), xf = Math.round(0.05 * sr);
+    if (typeof bed.offset === 'number' && isFinite(bed.offset)) off = ((Math.round(bed.offset * sr) % m) + m) % m;
+    info.id = id; info.offset = Math.round(off / sr * 1000) / 1000;
     var L = D.loopTo(d.x, n, off, xf);
     if (!stereo) return [L];
     return [L, D.loopTo(d.x, n, (off + (m >> 1)) % m, xf)];
+  }
+  /* Modulated noise (plan 1.1 A1): speech-shaped noise (as ssn: bed.ltas, bed.from, the build's LTAS) times
+     g(t) = 1 - depth + depth e(t), e with unit RMS. e = the envelope of live babble from bed.clips (rectified, two
+     one-pole smoothers of 16 ms, about 10 Hz) or exp(0.9 s(t)) with s a sum of five sinusoids at 2-8 Hz (unit SD)
+     ('random'). bed.env picks one; without it, babble half of the time when clips exist. Both ears share e. */
+  function modBed(bed, n, sr, stereo, rng, clipData, extra, warn, info, tilt) {
+    var er = D.fork(rng, 'env'), ids = P.bedClips(bed).filter(function (id) { return clipData[id]; });
+    var pickB = er.next() < 0.5, env = bed.env === 'babble' || bed.env === 'random' ? bed.env : ids.length && pickB ? 'babble' : 'random';
+    if (env === 'babble' && !ids.length) { warn('mod bed without babble clips; random modulation used'); env = 'random'; }
+    var depth = bed.depth == null ? 1 : D.clamp(+bed.depth || 0, 0, 1), e = new Float32Array(n), i;
+    if (env === 'babble') {
+      var bab = babble({ kind: 'babble', clips: ids }, n, sr, false, D.fork(rng, 'talkers'), clipData, warn, info, false)[0];
+      var a = Math.exp(-1 / (0.016 * sr)), q = 0, p = 0;
+      for (i = 0; i < n; i++) { var v = bab[i] < 0 ? -bab[i] : bab[i]; q = a * q + (1 - a) * v; p = a * p + (1 - a) * q; e[i] = p; }
+    } else {
+      var F = [], PH = [], K = 5, step = Math.max(1, Math.round(0.001 * sr)), sdv = Math.sqrt(K / 2);
+      for (var k = 0; k < K; k++) { F.push(2 * Math.PI * (2 + 6 * er.next()) / sr); PH.push(2 * Math.PI * er.next()); }
+      var prev = 0;
+      for (i = 0; i <= n; i += step) { // control rate 1 ms, linear in between
+        var s = 0; for (k = 0; k < K; k++) s += Math.sin(F[k] * i + PH[k]);
+        var cur = Math.exp(0.9 * s / sdv);
+        if (i === 0) prev = cur;
+        for (var j = Math.max(0, i - step); j < Math.min(n, i); j++) e[j] = prev + (cur - prev) * (j - (i - step)) / step;
+        prev = cur;
+      }
+      for (j = Math.max(0, i - step); j < n; j++) e[j] = prev;
+    }
+    var g = 1 / Math.sqrt(D.meanSquare(e) || 1);
+    var ch = D.ssn(n, sr, bedLtas(bed, extra), D.fork(rng, 'noise'), tilt ? { stereo: stereo, tilt: tilt } : { stereo: stereo });
+    if (!stereo) ch = [ch];
+    for (var c = 0; c < ch.length; c++) { var x = ch[c]; for (i = 0; i < n; i++) x[i] *= 1 - depth + depth * g * e[i]; }
+    info.env = env; info.depth = depth;
+    return ch;
   }
 
   // Mono version of a channel list (mean).
