@@ -11,8 +11,8 @@
    dropped; (2) masker similarity one level easier at a time (items/data.js maskers); (3) fewer other talkers;
    (4) the number is not asked; (5) one voice only: the other talker is the target's own voice pitch-shifted;
    (6) no other talker at all: the target in babble only, a trial that does not move thresholds.
-   1.1 (PLAN-v1.1, CONTRACTS-v1.1 §6): A1 level-rank roving (meta.levelRank, 1 = loudest; meta.levelSign with one
-   other voice), the always-on floor and D9 swell/pace on every voice of the mix (the cue: floor only), ctx.voices for
+   1.1 (PLAN-v1.1, CONTRACTS-v1.1 §6, §7 R4): A1 level-rank roving (meta.levelRank, 1 = loudest; meta.levelSign with one
+   other voice; the ratio never below 0 dB, the others ±4 dB around it), the always-on floor and D9 swell/pace on every voice of the mix (the cue: floor only), ctx.voices for
    the target, setting.rotate === false keeps the scene unrotated (B2 headphone days), meta.maskerWords, meta.bed. */
 (function (root) {
   'use strict';
@@ -125,11 +125,12 @@
     }
     if (tal.length && tal.length < nMask) { dials.talkers = Math.max(0, tal.length - 1); relaxed.push('fewer talkers'); }
     if (!askNum) relaxed.push('number not asked');
-    // With exactly one other voice the dial is the size of the level difference, never below 0 dB (1.0.1 floored the
-    // ratio there; 1.1 A1 draws which voice is louder, below). The dials report the delivered value, so the learner
-    // and every prediction use it; meta.limited keeps the planned value.
+    // Never below 0 dB, for any number of other voices: with one the dial is the size of the level difference (1.1 A1
+    // draws which voice is louder, below); with two or three the ratio stops at 0 dB and the others spread ±4 dB around
+    // it (lead ruling R4, CONTRACTS-v1.1 §7). The dials report the delivered value, so the learner and every
+    // prediction use it; meta.limited keeps the planned value.
     var limited = null;
-    if (tal.length === 1 && tmr < 0) { limited = { tmr: tmr }; tmr = 0; dials.tmr = 0; }
+    if (tmr < 0) { limited = { tmr: tmr }; tmr = 0; dials.tmr = 0; }
     // 1.1 A1 level roving (PLAN-v1.1 A1; Brungart 2001 Fig. 7, R10 §1: with the louder voice drawn at random, accuracy
     // rose with the size of the difference, so "follow the quieter voice" wins nothing): one other voice is louder or
     // quieter by tmr at 50/50; two or three sit each within ±4 dB of −tmr, drawn per trial. The target's rank among the

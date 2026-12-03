@@ -158,6 +158,7 @@ export function checkSpec(ES, X, spec) {
       if (spec.meta.levelSign !== sign) E('meta.levelSign ' + spec.meta.levelSign + ' vs ' + sign);
       if (spec.meta.cue !== undefined && (spec.meta.relaxed || []).length === 0 && spec.audio.beds.length && Math.abs(spec.audio.beds[0].db - (Math.min(0, db) - 10)) > 1e-9) E('bed ' + spec.audio.beds[0].db + ' not 10 dB under the quieter voice');
     } else if (groups.length >= 2) {
+      if (dset.tmr < -1e-9) E('ratio ' + dset.tmr + ' below 0 dB with ' + groups.length + ' other voices (R4)');
       groups.forEach((g) => { const o = g[0].db + dset.tmr; if (o < -4 - 1e-9 || o > 4 + 1e-9) E('other voice ' + o + ' dB off −tmr (±4 allowed)'); });
       if (spec.audio.beds.length && Math.abs(spec.audio.beds[0].db - (-dset.tmr - 10)) > 1e-9) E('bed not 10 dB under −tmr');
     }
@@ -170,7 +171,7 @@ export function checkSpec(ES, X, spec) {
     if (dset.similar === 3 && !maskers.some((p) => C[p.clip].voice === tv && p.fx)) E('near-twin level without a shifted copy of the target voice');
     // with one other voice the dial is the level difference, never below 0 dB (the planned value in meta.limited)
     if (groups.length === 1 && dset.tmr < -1e-9) E('one other voice with a negative level difference ' + dset.tmr);
-    if (spec.meta.limited && spec.meta.limited.tmr !== undefined && !(spec.meta.limited.tmr < 0 && dset.tmr === 0 && groups.length === 1)) E('meta.limited.tmr without a floored one-voice trial');
+    if (spec.meta.limited && spec.meta.limited.tmr !== undefined && !(spec.meta.limited.tmr < 0 && dset.tmr === 0)) E('meta.limited.tmr without a ratio floored at 0 dB');
     // M0.2: near-twins are the target resampled by 0.94 or 1.06; two twins go opposite ways; meta.f0gap is the pitch
     // gap (semitones, + = higher) of the closest other voice from the voices' median F0 and the resample ratio
     const twins = groups.filter((g) => C[g[0].clip].voice === tv && g[0].fx);
@@ -218,7 +219,9 @@ export function checkSpec(ES, X, spec) {
       const second = o && ((f === 'fast' && o.lo && !fx.some((x) => x.type === 'band' && x.lo === o.lo && x.hi === o.hi)) || (f === 'phone' && o.rate && !fx.some((x) => x.type === 'wsola' && x.rate === o.rate)));
       if (second) E('combined step ' + f + ' lacks its second condition');
       const snr = f === 'whisper' ? (o ? o.snr : v) : o && o.snr !== undefined ? o.snr : null;
-      if (snr !== null && snr !== undefined && f !== 'accent' && !(spec.audio.beds[0] && Math.abs(spec.audio.beds[0].db + snr) < 1e-9 && spec.audio.beds[0].kind === (f === 'phone' ? 'pink' : 'babble'))) E('family ' + f + ' noise level mismatch');
+      // babble, or what bedSpec stands in with when the build has fewer than three talkers (the recording, ssn)
+      const bk = spec.audio.beds[0] && spec.audio.beds[0].kind, kindOk = f === 'phone' ? bk === 'pink' : ['babble', 'ambience', 'ssn'].includes(bk);
+      if (snr !== null && snr !== undefined && f !== 'accent' && !(kindOk && Math.abs(spec.audio.beds[0].db + snr) < 1e-9)) E('family ' + f + ' noise level mismatch');
       if (o && o.room && !(spec.audio.room && spec.audio.room.rt60 === o.room && t.room)) E('family ' + f + ' without its room');
       if (f === 'uneven' && !(t.live && t.live.pace && t.live.pace.m === v.m)) E('uneven talker without its pace');
       if ((spec.meta.stress === true) !== (f === 'uneven' && v.m >= 0.5)) E('meta.stress ' + spec.meta.stress);
@@ -250,7 +253,7 @@ export function checkSpec(ES, X, spec) {
       if (masks.length !== 2 || hit2.length !== 1 || norm(hit2[0]) === norm(slots[0].answer)) E('second lost word: ' + masks.length + ' masks, covering ' + hit2.length);
       else if (slots[0].options.some((o) => norm(o) === norm(hit2[0]))) E('the second lost word is an option');
     } else if (masks.length !== 1) E(masks.length + ' masks below the second-word step');
-    if (fv.snr !== undefined ? !(spec.audio.beds.length === 1 && spec.audio.beds[0].kind === 'babble' && spec.audio.beds[0].db === -fv.snr) : spec.audio.beds.length) E('fill ' + dset.fill + ' babble mismatch');
+    if (fv.snr !== undefined ? !(spec.audio.beds.length === 1 && ['babble', 'ambience', 'ssn'].includes(spec.audio.beds[0].kind) && spec.audio.beds[0].db === -fv.snr) : spec.audio.beds.length) E('fill ' + dset.fill + ' babble mismatch');
     labelCheck(slots[0], 0, { context: (kk) => !!item && (item.alts || []).map(norm).includes(kk) });
   }
   if (ex === 'echo') {

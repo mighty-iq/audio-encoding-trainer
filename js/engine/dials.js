@@ -10,8 +10,9 @@
    1.1 (docs/dev/PLAN-v1.1.md, CONTRACTS-v1.1 §6):
    - A1 Crowd's `tmr` with exactly one other voice is the SIZE of the level difference, 12 → 0 dB, and which voice is
      louder is drawn at random each trial (items/crowd.js; Brungart 2001 Fig. 7, R10 §1); with two or three other
-     voices it stays the target-to-masker ratio, each other voice spread ±4 dB around it. The limit below (one other
-     voice: never under 0 dB) keeps that dial's range.
+     voices it stays the target-to-masker ratio, each other voice spread ±4 dB around it. The limit below stops the
+     dial at 0 dB for any number of other voices (lead ruling R4, CONTRACTS-v1.1 §7: below 0 dB the spread cannot hide
+     that the target is the quietest voice).
    - D9 live dials (`live: 'swell' | 'pace'`, R13 §7.3): level 0 = the always-on floor only. They sit in
      ES.engine.liveDials and join ES.engine.dials when the learner calls ES.engine.installLive() (handshake with
      m1-engine, docs/dev/requests.md 2026-12-03 15:36), so a learner that does not know them never sees them.
@@ -41,7 +42,8 @@
 
   var D = {};
   D.crowd = [
-    // one other voice: |level difference| 12 → 0 dB, louder voice drawn per trial (A1); more: the ratio, ±4 dB spread
+    // one other voice: |level difference| 12 → 0 dB, louder voice drawn per trial (A1); more: the ratio down to 0 dB
+    // (R4), the others spread ±4 dB around it
     cont('tmr', 'The voice you follow vs the others', 'dB', -15, 12, 0.5, -1, { start: 8, slope: 0.18, prior: { m: -3, s: 5 } }),
     ord('talkers', 'Other voices', 'voices', [1, 2, 3], ['1 other voice', '2 other voices', '3 other voices'],
       { slope: 0.7, prior: { m: 2, s: 1 } }),
@@ -234,15 +236,19 @@
     if (ex === 'crowd' && id === 'tmr' && dials && Math.round(+dials.talkers || 0) === 0) {
       return mag(v) === 0 ? 'the two voices equally loud' : 'the two voices ' + mag(Math.max(0, v)) + ' dB apart, either one louder';
     }
+    // two or three others sit ±4 dB around the planned level (A1, R4), so the words say "about"
+    if (ex === 'crowd' && id === 'tmr' && v >= -0.25) return mag(v) === 0 ? 'the voices about level' : 'the voice you follow about ' + mag(v) + ' dB louder than the others';
     var t = PHRASE[ex + '.' + id] || (d.label.toLowerCase() + ': {l}');
     return t.replace(/\{over:([^}]*)\}/, function (m, w) { return over(v, w); }).replace(/\{louder:([^}]*)\}/, function (m, w) { return louder(v, w); })
       .replace('{l}', lvl === null ? signed(v) + (d.unit ? ' ' + d.unit : '') : lvl);
   }
   /* Delivery limits (1.0.1: plan A1 interim and C9). The hardest value a generator delivers can depend on the
      other dials or on the build, and every prediction, plan and record uses the delivered value:
-     - Crowd with exactly one other voice (talkers level 0): the dial is the size of the level difference, so it
-       never goes below 0 dB (1.1 A1: which voice is louder is drawn per trial; 1.0.1 floored the ratio at 0 dB
-       because below it the voice to follow was always the quieter one: Brungart 2001, R10 §1).
+     - Crowd: never below 0 dB, for any number of other voices. With one other voice the dial is the size of the level
+       difference (1.1 A1: which voice is louder is drawn per trial; 1.0.1 floored the ratio at 0 dB because below it
+       the voice to follow was always the quieter one: Brungart 2001, R10 §1); with two or three others the ratio stops
+       at 0 dB too and the others spread ±4 dB around it (lead ruling R4, CONTRACTS-v1.1 §7: below 0 dB the target was
+       the quietest voice in 86–100 % of trials, whatever the spread).
      - Voices' clip length: "a few words" and "one word" need single-word clips of the cast; a build without them
        plays a sentence or phrase at every level (R0 B2), so the dial stops at its first level there.
      - Echo's live dials while its rate dial is above normal: swell up to 6 dB, pace up to ±20 % (R13 §7.7: change
@@ -252,7 +258,7 @@
   function lengthTop() { var V = ES.engine.items && ES.engine.items.voices; return V && typeof V.lengthTop === 'function' ? V.lengthTop() : null; }
   function fastEcho(dl) { return Math.round(+((dl && dl.rate) || 0)) > 0; }
   var LIMITS = {
-    'crowd.tmr': { at: function (dl) { return Math.round(+((dl && dl.talkers) || 0)) === 0 ? 0 : null; }, any: function () { return null; } },
+    'crowd.tmr': { at: function () { return 0; }, any: function () { return 0; } },
     'voices.length': { at: lengthTop, any: lengthTop },
     'echo.swell': { at: function (dl) { return fastEcho(dl) ? 2 : null; }, any: function () { return null; } },
     'echo.pace': { at: function (dl) { return fastEcho(dl) ? 1 : null; }, any: function () { return null; } }

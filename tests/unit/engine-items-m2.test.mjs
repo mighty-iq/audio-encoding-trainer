@@ -52,25 +52,38 @@ export const tests = [
       }
     }
   } },
-  { name: 'A1 Crowd, two or three other voices: each within ±4 dB of −tmr, drawn per voice; levelRank = 1 + louder others', fn(ES0, assert) {
+  { name: 'A1 + R4 Crowd, two or three other voices: the ratio stops at 0 dB, each other voice within ±4 dB of −tmr, levelRank; level responders', fn(ES0, assert) {
     for (const ES of both(ES0)) {
-      const offs = [];
-      let ranks = { 1: 0, 2: 0, 3: 0, 4: 0 };
-      for (let s = 0; s < 500; s++) {
-        const tmr = [-6, -2, 0, 2, 6][s % 5], sp = make(ES, 'crowd', 'a1many:' + s, { tmr, talkers: 1 + (s % 2), similar: s % 3 }, { breadth: 0.4 });
+      const offs = [], R = {}, ranks = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      for (let s = 0; s < 1050; s++) {
+        const tmr = [-9, -3, 0, 0, 1.5, 3, 6][s % 7], sp = make(ES, 'crowd', 'a1many:' + s, { tmr, talkers: 1 + (s % 2), similar: s % 3 }, { breadth: 0.4 });
         const g = groups(ES, sp);
         if (g.length < 2) continue;
         const d = sp.setting.dials.tmr;
+        assert.ok(d >= 0, tag(ES) + ' ratio below 0 dB with ' + g.length + ' other voices: ' + d);
+        if (tmr < 0) { assert.equal(d, 0); assert.deepEqual(sp.meta.limited, { tmr }); }
         g.forEach((x) => { const o = x[0].db + d; assert.ok(o >= -4 - 1e-9 && o <= 4 + 1e-9, tag(ES) + ' spread ' + o); offs.push(o); });
         assert.equal(sp.meta.levelRank, 1 + g.filter((x) => x[0].db > 1e-9).length);
         assert.equal(sp.meta.levelSign, null);
         ranks[sp.meta.levelRank]++;
         assert.ok(Math.abs(sp.audio.beds[0].db - (-d - 10)) < 1e-9, 'bed under the planned level of the others');
         assert.deepEqual(sp.meta.maskerWords, sp.meta.maskers.map((m) => [m.name, m.word, m.num]));
+        // level responders (expected accuracy): follow the quietest / the loudest voice, right only when the target is
+        // that voice, against the B9 floor 1/(1 + k); trials where the target leads every other voice by ≥ 4 dB are
+        // the audible easy end (R4: reported, not failed)
+        const dbs = g.map((x) => x[0].db), k = g.length, key = (dbs.every((x) => x <= -4 + 1e-9) ? 'lead≥4' : 'tmr ' + d) + ', ' + k + ' others';
+        const B = (R[key] = R[key] || { n: 0, q: 0, l: 0, floor: 1 / (1 + k) });
+        B.n++; if (dbs.every((x) => x > 1e-9)) B.q++; if (dbs.every((x) => x < -1e-9)) B.l++;
       }
       const mean = offs.reduce((a, x) => a + x, 0) / offs.length;
-      assert.ok(offs.length > 600 && Math.abs(mean) < 0.35 && offs.some((o) => o < -3) && offs.some((o) => o > 3), tag(ES) + ' spread mean ' + mean);
+      assert.ok(offs.length > 1200 && Math.abs(mean) < 0.35 && offs.some((o) => o < -3) && offs.some((o) => o > 3), tag(ES) + ' spread mean ' + mean);
       assert.ok(ranks[1] > 30 && ranks[2] > 30 && ranks[3] > 30, JSON.stringify(ranks));
+      // the quietest-voice responder (the shortcut R4 closes) sits at or under the floor in every bin
+      Object.entries(R).forEach(([b, r]) => assert.ok(r.q / r.n <= r.floor + 0.05, tag(ES) + ' ' + b + ': quietest-voice responder ' + (r.q / r.n).toFixed(3) + ' vs ' + r.floor.toFixed(3)));
+      // at the planned level (0 dB) the loudest-voice responder is at the floor too; above it the target is the louder
+      // voice by design (reported below)
+      Object.entries(R).filter(([b]) => b.startsWith('tmr 0,')).forEach(([b, r]) => assert.ok(r.l / r.n <= r.floor + 0.05, tag(ES) + ' ' + b + ': loudest-voice responder ' + (r.l / r.n).toFixed(3)));
+      if (tag(ES) === 'real') console.log('    R4 level responders (real data; quietest / loudest vs floor, n): ' + Object.entries(R).sort().map(([b, r]) => b + ' ' + (r.q / r.n).toFixed(2) + '/' + (r.l / r.n).toFixed(2) + ' vs ' + r.floor.toFixed(2) + ' (' + r.n + ')').join('; '));
     }
   } },
   { name: 'B10 similarity level 1: a same-sex voice 2–6 semitones from the target when the build has one', fn(ES0, assert) {
@@ -252,6 +265,10 @@ export const tests = [
     assert.equal(P('crowd', 'tmr', 6, { talkers: 0 }), 'the two voices 6 dB apart, either one louder');
     assert.equal(P('crowd', 'tmr', 0, { talkers: 0 }), 'the two voices equally loud');
     assert.equal(P('crowd', 'tmr', -2, { talkers: 1 }), 'the voice you follow 2 dB quieter than the others');
+    assert.equal(P('crowd', 'tmr', 0, { talkers: 1 }), 'the voices about level');
+    assert.equal(P('crowd', 'tmr', 6, { talkers: 2 }), 'the voice you follow about 6 dB louder than the others');
+    assert.deepEqual(ES.engine.deliver('crowd', { tmr: -5, talkers: 2, similar: 0 }), { tmr: 0, talkers: 2, similar: 0 });
+    assert.equal(ES.engine.limits.hardAny('crowd', 'tmr'), 0);
     assert.equal(P('crowd', 'swell', 3), 'loudness moving by 9 dB'); assert.equal(P('crowd', 'pace', 0), 'a steady pace');
     assert.equal(P('repair', 'fill', 5), 'the lost word fading out and a second word lost');
     assert.equal(P('strange', 'uneven', 2), 'an uneven talker, +10 dB'); assert.equal(P('strange', 'fast', 9), 'speech at 3× speed on a thin phone line');
