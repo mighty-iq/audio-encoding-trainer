@@ -210,7 +210,7 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
   number; never from time or trials played. Marks per exercise family on the player's own scale (C2).
 - C2 Skill meters per family with a "next mark" bar measured against the player's own first-week level (everyone can
   earn marks); an occasional "how sure were you?" tap after a set (at most one a session). Yardstick sets every
-  ~14 days per exercise: fixed settings, fresh items, the always-on floor only, `meta.yardstick = true` (engine
+  ~14 days per exercise: fixed settings, fresh items, no live movement at all (ruling R10), `meta.yardstick = true` (engine
   supplies them through the planner; request it); their results feed the marks; in-game dB and Lab results never
   merged on one chart.
 - C3 Honest start: the first week of each exercise reads "measuring your start"; personal bests and milestones only
@@ -257,3 +257,6 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
   correct taps. Options already appear only after the sound, so this rule only catches reflex taps.
 - R9 (same time) AudioMNIST digits stay out of training: training on them would turn the Lab's digits check from a
   mid-distance probe into a near one.
+- R10 (2026-12-03 20:01 UTC; answers m5-game's conflict between §6 and §9) Yardstick sets play with no live movement,
+  not even the always-on floor, as §6 says: a yardstick is a fixed measurement and should be the cleanest repeatable
+  sound; PLAN D9's "stay at the floor" meant "no live dials".
