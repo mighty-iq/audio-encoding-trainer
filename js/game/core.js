@@ -170,27 +170,33 @@
   /** Ability in logits (higher = better), the engine's own scale for personal bests. */
   function ability(d, m) { return d.dir * d.slope * m; }
 
-  // ---- the game record
+  // ---- the game record (v2: js/game/migrate.js). rec() never copies: read it, never change it outside update().
+  var memRec = null;                                     // no store (Node tools): one record in memory
+  function MG() { return ES.game.migrate; }
   function rec() {
     var s = store();
     var r = null;
     try { r = s && s.peek ? s.peek('game') : null; } catch (e) { r = null; }
-    return r && typeof r === 'object' ? r : { v: 1, venues: {}, cast: {}, badges: {}, pbs: {}, weekly: {} };
+    if (r && typeof r === 'object') return r;            // readers treat a missing field as empty (never mutate it here)
+    if (!s || !s.peek) return memRec || (memRec = MG() ? MG().blank() : { v: 1, venues: {}, cast: {}, badges: {}, pbs: {}, weekly: {} });
+    return MG() ? MG().blank() : { v: 1, venues: {}, cast: {}, badges: {}, pbs: {}, weekly: {} };
   }
   function update(fn) {
     var s = store();
     if (!s || typeof s.update !== 'function') { fn(rec()); return false; }
     try {
       return s.update('game', function (r) {
-        ['venues', 'cast', 'badges', 'pbs', 'weekly'].forEach(function (k) { if (!r[k] || typeof r[k] !== 'object') r[k] = {}; });
+        if (MG()) MG().ensure(r);
+        else ['venues', 'cast', 'badges', 'pbs', 'weekly'].forEach(function (k) { if (!r[k] || typeof r[k] !== 'object') r[k] = {}; });
         fn(r);
       });
     } catch (e) { return false; }
   }
+  function setRec(r) { memRec = r || null; }
   function now() { return Date.now(); }
 
   ES.game.core = { learner: learner, setLearner: setLearner, settings: settings, headphones: headphones, dialDef: dialDef,
     ctxKey: ctxKey, model: model, est: est, predict: predict, comfortLevel: comfortLevel, levelText: levelText, fmtDb: fmtDb,
     claim: claim, testedMax: testedMax, setTested: setTested, Z: Z, phrase: phrase,
-    fmtM: fmtM, num: num, harder: harder, ability: ability, rec: rec, update: update, now: now, MINUS: MINUS };
+    fmtM: fmtM, num: num, harder: harder, ability: ability, rec: rec, update: update, setRec: setRec, now: now, MINUS: MINUS };
 })(typeof window !== 'undefined' ? window : globalThis);

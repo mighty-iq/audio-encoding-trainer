@@ -144,7 +144,16 @@ export const tests = {
     for (let k = 2; k < 6; k++) ES.game.record.settle(runSet(ES, 'crowd', () => true, { tag: k, flow: TMR }), { plan: {} });
     const rec2 = ES.core.store.get('game');
     assert.ok(rec2.venues.restaurant && rec2.venues.restaurant.open, 'a run of right answers opens the restaurant');
-    assert.ok(Object.keys(rec2.badges).length >= 1, 'milestones reached: ' + Object.keys(rec2.badges).join());
+    // 1.1 (C1, C3): a rung of a dial's ladder is a mark confirmed on two days; the first week only measures
+    const passed = Object.keys(rec2.marks).filter((id) => /^r:crowd\./.test(id));
+    assert.ok(passed.length >= 1 && passed.every((id) => !rec2.marks[id].c && rec2.marks[id].p.length === 1), 'one day of passes, nothing confirmed: ' + passed.join());
+    assert.equal(Object.keys(rec2.badges).filter((id) => /^crowd\./.test(id)).length, 0, 'no dial milestone from one day');
+    const later = Date.now() + 8 * DAY;
+    const n6 = ES.game.record.settle(runSet(ES, 'crowd', () => true, { tag: 6, flow: TMR }), { plan: {}, now: later });
+    const rec3 = ES.core.store.get('game');
+    assert.ok(n6.marks.some((m) => m.kind === 'rung') && n6.marks.every((m) => m.kind === 'rung' || m.kind === 'venue'), 'after the measuring week a second day confirms: ' + JSON.stringify(n6.marks));
+    assert.ok(Object.keys(rec3.badges).some((id) => /^crowd\./.test(id)), 'a confirmed rung is a milestone too: ' + Object.keys(rec3.badges).join());
+    assert.ok(n6.level && n6.level.to === ES.game.marks.level(rec3, later).level);
     assert.ok(writes >= 1);
   },
   async 'settle: an overnight set reports its re-test trials as a plain count (FC-04)'(ES0, assert, env) {

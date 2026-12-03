@@ -28,22 +28,21 @@ export const tests = {
     const sum = { sessions: [{ id: 'x', start: t0, end: t0 + 1, sets: [{ ex: 'far', end: { ex: 'far', dials: [{ id: 'dist', m: 4.2, s: 0.5, n: 9 }, { id: 'rt60', m: 3, s: 1, n: 0 }] } }] }] };
     assert.deepEqual(ES.game.milestones.series(sum).far.far, { dist: [{ t: t0 + 1, y: 4.2, s: 0.5 }] }, 'summary-shaped entries too');
   },
-  async 'set:done → one milestone invitation at most, and a venue best invites only without the engine’s pb'(ES0, assert, env) {
-    const ES = await spawnGame(env), got = [];
+  async 'set:done → one invitation at most (a confirmed mark, else a milestone); the game never raises pb for a venue (1.1 C3)'(ES0, assert, env) {
+    const ES = await spawnGame(env), got = [], t0 = Date.now() - 20 * DAY;
     ['milestone', 'pb'].forEach((k) => ES.hooks.on(k, (p) => got.push([k, p])));
+    // a 1.0 player: the measuring week is long over (migrate.js marks the start v1)
+    ES.game.core.update((r) => { r.start = { crowd: { at: t0, day: '2026-01-01', v1: true, last: t0 } }; r.venues.cafe = { open: 1, best: 9 }; });
     trainDial(ES, 'crowd', 'tmr', { tmr: 2, talkers: 0, similar: 0 }, Array(30).fill(1));
-    ES.game.core.update((r) => { r.venues.cafe = { open: 1, best: 9 }; });
-    const entry = { ex: 'crowd', n: 20, correct: 15, pb: false, ctxKey: 'crowd' };
-    ES.game.record.onSet({ set: entry, index: 0, session: 's', results: [], demo: false });
-    assert.ok(got.filter((g) => g[0] === 'milestone').length <= 1);
-    const ms = got.find((g) => g[0] === 'milestone');
-    assert.ok(ms && /^Milestone: /.test(ms[1].title) && ms[1].text.length > 10, JSON.stringify(got));
-    const pb = got.find((g) => g[0] === 'pb');
-    assert.ok(pb && /New best at the café/.test(pb[1].text), 'venue best invitation: ' + JSON.stringify(pb));
-    got.length = 0;
-    trainDial(ES, 'crowd', 'tmr', { tmr: -2, talkers: 0, similar: 0 }, Array(30).fill(1));
-    ES.game.record.onSet({ set: Object.assign({}, entry, { pb: true }), index: 1, session: 's', results: [], demo: false });
-    assert.equal(got.filter((g) => g[0] === 'pb').length, 0, 'the engine’s own pb already invited');
+    const entry = { ex: 'crowd', n: 20, correct: 15, pb: false, ctxKey: 'crowd', focus: 'tmr', foci: { tmr: 20 } };
+    ES.game.record.settle({ set: Object.assign({}, entry), index: 0, session: 's', results: [], demo: false }, { plan: {}, now: Date.now() - DAY });
+    assert.equal(got.length, 0, 'settle alone emits nothing');
+    trainDial(ES, 'crowd', 'tmr', { tmr: 2, talkers: 0, similar: 0 }, Array(10).fill(1));
+    ES.game.record.onSet({ set: Object.assign({}, entry), index: 1, session: 's', results: [], demo: false });
+    const inv = got.filter((g) => g[0] === 'milestone');
+    assert.equal(inv.length, 1, JSON.stringify(got));
+    assert.ok(/^Mark confirmed: /.test(inv[0][1].title) && /Earshot level \d+/.test(inv[0][1].text), JSON.stringify(inv[0][1]));
+    assert.equal(got.filter((g) => g[0] === 'pb').length, 0, 'bests reach the invitation through the shell’s pb hook (entry.pb), never from the game');
   },
   'no streak, lives or absence-warning wording in any player-facing string'(ES, assert) {
     const dir = path.join(ROOT, 'js', 'game'), bad = /\bstreaks?\b|\blives\b|\blife left|you missed|don.t break|keep (it|your) going|lose your|come back or|days? in a row|chain/i;

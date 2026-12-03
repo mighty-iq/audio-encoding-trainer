@@ -1,0 +1,94 @@
+/* ES.game.rhythm — the weekly plan the player sets and the welcome-back gift (plan C5). Pure; loads in Node.
+   - The plan: sittings a week (1–7), set by the player, editable any time; counted inside each calendar week, on any
+     days. Shown as "this week: 2 of 4". Only cumulative counts are kept (sittings in all, weeks with the plan met in
+     all); nothing anywhere counts days or weeks in a row, because the harm of streaks comes from a record that shows
+     a break (Silverman & Barasch 2023; R8 §1.3).
+   - Welcome back: after a calendar week below the plan, the next visit offers a small real gift (Milkman 2021: a small
+     bonus for returning after a missed plan raised gym visits by 27 %, R8 §8): a cast voice met early, with its own
+     introduction. One gift per return; never a warning before a week runs out.
+   - Keep it (B8, season.js): a finished season suggests KEEP sittings a week; the player chooses.
+   Record: game.plan = {n, at}; game.gift = {week, voice, at, given}. Sittings come from the session log. */
+(function (root) {
+  'use strict';
+  var ES = root.ES = root.ES || {};
+  ES.game = ES.game || {};
+  var DAY = 864e5, SUGGEST = 4;
+
+  function K() { return ES.game.core; }
+  function obj(x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; }
+  function weekKey(t) { var U = ES.core && ES.core.util; return U && U.weekKey ? U.weekKey(t) : ES.game.weekly.weekKey(t); }
+  function logRec(log) { if (log) return log; try { return ES.core.store.peek('log') || { sessions: [] }; } catch (e) { return { sessions: [] }; } }
+  /** Sittings (logged sessions with answers) per calendar week: {week: n}. */
+  function perWeek(log) {
+    var out = {};
+    (logRec(log).sessions || []).forEach(function (s) {
+      if (!s || s.demo || !s.start || !(s.answered > 0 || (s.sets || []).some(function (t) { return t && t.n > 0; }))) return;
+      var w = weekKey(s.start); out[w] = (out[w] || 0) + 1;
+    });
+    return out;
+  }
+  function planOf(r) { var p = obj(obj(r).plan); return typeof p.n === 'number' && p.n >= 1 && p.n <= 7 ? p : null; }
+  /** {n, set, week, done, left, total, metWeeks}: the plan and this week's count, cumulative counts. */
+  function status(r, now, log) {
+    r = r || K().rec(); now = now === undefined ? K().now() : now;
+    var p = planOf(r), pw = perWeek(log), wk = weekKey(now), n = p ? p.n : SUGGEST, done = pw[wk] || 0, total = 0, met = 0;
+    Object.keys(pw).forEach(function (w) { total += pw[w]; if (p && w !== wk && pw[w] >= p.n && (!p.at || w >= weekKey(p.at))) met++; });
+    if (p && done >= p.n) met++;
+    return { n: n, set: !!p, week: wk, done: done, left: Math.max(0, n - done), total: total, metWeeks: met };
+  }
+  function setPlan(r, n, now) { n = Math.max(1, Math.min(7, Math.round(+n || SUGGEST))); r.plan = { n: n, at: now }; return n; }
+  function prevWeek(now) { return weekKey(now - 7 * DAY); }
+  /** Is a welcome-back gift due: the last calendar week was below the plan, the player trained before it, and no gift
+      for this return yet? → {week, voice} or null. */
+  function giftDue(r, now, log) {
+    r = r || K().rec(); now = now === undefined ? K().now() : now;
+    var p = planOf(r);
+    if (!p) return null;
+    var pw = perWeek(log), last = prevWeek(now), wk = weekKey(now);
+    var before = Object.keys(pw).some(function (w) { return w < last; });
+    if (!before || (pw[last] || 0) >= p.n || (p.at && p.at > now - 7 * DAY)) return null;
+    var g = obj(r.gift);
+    if (g.week === wk || g.forWeek === last) return null;
+    var v = nextVoice(r);
+    return v ? { week: wk, forWeek: last, voice: v } : null;
+  }
+  /** The next cast voice not met yet (in the cast's own order), with an introduction clip when the build has one. */
+  function nextVoice(r) {
+    var C = ES.game.cast, L = K().learner(), met = {};
+    if (L && L.state && L.state.cast) Object.keys(L.state.cast).forEach(function (v) { met[v] = 1; });
+    Object.keys(obj(obj(r).cast)).forEach(function (v) { if (r.cast[v] && r.cast[v].met) met[v] = 1; });
+    var list = C && typeof C.list === 'function' ? C.list() : [];
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i], id = c.id || c.voice;
+      if (!id || met[id]) continue;
+      return { id: id, name: c.name, blurb: c.blurb || '', clip: introClip(id) };
+    }
+    return null;
+  }
+  function introClip(voice) {
+    var M = ES.data && ES.data.manifest && ES.data.manifest.clips;
+    if (!M) return null;
+    var best = null;
+    Object.keys(M).forEach(function (id) {
+      var c = M[id];
+      if (!c || c.voice !== voice || c.set !== 'train' || (c.asr && c.asr.ok === false)) return;
+      var rank = c.kind === 'intro' ? 0 : c.kind === 'sentence' ? 1 : 9;
+      if (rank < 9 && (!best || rank < best.rank)) best = { id: id, rank: rank, text: c.text };
+    });
+    return best ? { id: best.id, text: best.text } : null;
+  }
+  /** Give the gift (inside a store update): the voice counts as met (the engine's learner.noteMet, the game's cast). */
+  function give(r, gift, now) {
+    if (!gift || !gift.voice) return false;
+    r.gift = { week: gift.week, forWeek: gift.forWeek, voice: gift.voice.id, at: now, given: true };
+    r.cast = r.cast || {};
+    var c = r.cast[gift.voice.id] = r.cast[gift.voice.id] || {};
+    if (!c.met) c.met = now;
+    c.gift = now;
+    var L = K().learner();
+    try { if (L && typeof L.noteMet === 'function') L.noteMet(gift.voice.id); } catch (e) { /* the cast record still has it */ }
+    return true;
+  }
+
+  ES.game.rhythm = { SUGGEST: SUGGEST, perWeek: perWeek, status: status, setPlan: setPlan, giftDue: giftDue, nextVoice: nextVoice, introClip: introClip, give: give, weekKey: weekKey };
+})(typeof window !== 'undefined' ? window : globalThis);

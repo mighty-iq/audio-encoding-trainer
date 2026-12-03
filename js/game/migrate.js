@@ -1,0 +1,172 @@
+/* ES.game.migrate — the game record v2 (Earshot 1.1, CONTRACTS-v1.1 §9 "Store"): fields, merge rules and the v1 → v2
+   step. Pure; loads in Node. Installed into ES.core.storeSchema when this file loads; the store reads and migrates
+   records at init(), which app.js calls after every script has loaded, so a v2 record is never mistaken for a newer
+   schema. A 1.0 or 1.0.1 game record loads without loss: venues, cast, badges, pbs, weekly and last stay as they were.
+   New fields (each with the plan item that writes it):
+   - start {ex: {at, day}}            C3 the first scored set of each exercise: its measuring week starts there.
+   - base {'ck.dial': {m, s, n, at}}  C2 each dial's start (its estimate when the measuring week is over).
+   - marks {id: {p:[days], n, c, at}} C1 passes on distinct days, the dial's trial count at the last pass, confirmed at.
+   - pbs {'ck.dial': value}           C3 the best careful value so far, in logits of ability (v1 field, unused in 1.0).
+   - yard {ex: {tier, runs:[…]}}      C2 yardstick sets per exercise.
+   - season, seasons                  C4 the current chapter and the cards of finished ones.
+   - plan, gift                       C5 the weekly plan the player set; the last welcome-back gift.
+   - daily {day: {…}}, crew           C8 the daily minute per UTC day; C6 friends' codes.
+   - sure [[at, ex, guess, prop]]     C2 "how sure were you?" taps.
+   - firsts {'ex.dial': u}, variety   C7 the hardest level answered right (u = dir·level); weekly variety tallies.
+   - keep                             B8 the lighter rhythm offered at a season's end and the Lab re-check.
+   Merge (two tabs): starts and dial starts keep the earliest; marks join their pass days and stay confirmed; runs,
+   taps and codes join by time; seasons keep the later chapter; plans and gifts the newer write. */
+(function (root) {
+  'use strict';
+  var ES = root.ES = root.ES || {};
+  ES.game = ES.game || {};
+  var V = 2;
+  var FIELDS_V1 = ['venues', 'cast', 'badges', 'pbs', 'weekly'];
+  var MAPS_V2 = ['start', 'base', 'marks', 'yard', 'seasons', 'daily', 'firsts', 'variety', 'last'];
+
+  function isObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
+  function num(x) { return typeof x === 'number' && isFinite(x); }
+  function bad(k) { return k === '__proto__' || k === 'constructor' || k === 'prototype'; }
+  function copy(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
+  function dayKey(t) {
+    var d = new Date(t);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  /** The empty v2 fields (a fresh record, or what a v1 record gains). */
+  function blank() {
+    var r = { v: V };
+    FIELDS_V1.concat(MAPS_V2).forEach(function (k) { r[k] = {}; });
+    r.sure = [];
+    return r;
+  }
+  /** Ensure every container field exists on r (in place); returns r. */
+  function ensure(r) {
+    FIELDS_V1.concat(MAPS_V2).forEach(function (k) { if (!isObj(r[k])) r[k] = {}; });
+    if (!Array.isArray(r.sure)) r.sure = [];
+    return r;
+  }
+
+  /** v1 → v2: every v1 field kept; `start` from the log (the first set of each exercise), so a 1.0 player's measuring
+      week is already over and each dial's start is taken at their first 1.1 set (their marks count from there). */
+  function fromV1(rec, log) {
+    var r = isObj(rec) ? copy(rec) : {};
+    ensure(r);
+    var first = {};
+    ((isObj(log) && Array.isArray(log.sessions)) ? log.sessions : []).forEach(function (s) {
+      if (!isObj(s) || s.demo || !num(s.start)) return;
+      (Array.isArray(s.sets) ? s.sets : []).forEach(function (t) {
+        if (!isObj(t) || typeof t.ex !== 'string' || t.ex === 'demo' || bad(t.ex) || t.learn === false || !(t.n > 0)) return;
+        if (!num(first[t.ex]) || s.start < first[t.ex]) first[t.ex] = s.start;
+      });
+    });
+    Object.keys(first).forEach(function (ex) { if (!isObj(r.start[ex])) r.start[ex] = { at: first[ex], day: dayKey(first[ex]), v1: true }; });
+    r.v = V;
+    return r;
+  }
+
+  // ---- merge rules (two-way: the three-way merge calls them when both sides changed a value)
+  function earliest(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    return num(a.at) && (!num(b.at) || a.at <= b.at) ? a : b;
+  }
+  function mergeStart(a, b) {                                            // the earliest start, the latest set
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    var o = copy(earliest(a, b)), l = [a.last, b.last].filter(num);
+    if (l.length) o.last = Math.max.apply(null, l);
+    return o;
+  }
+  function mergeMark(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    var days = {};
+    (Array.isArray(a.p) ? a.p : []).concat(Array.isArray(b.p) ? b.p : []).forEach(function (d) { if (typeof d === 'string') days[d] = 1; });
+    var o = { p: Object.keys(days).sort().slice(-6), n: Math.max(num(a.n) ? a.n : 0, num(b.n) ? b.n : 0) };
+    var c = [a.c, b.c].filter(num);
+    if (c.length) o.c = Math.min.apply(null, c);
+    var at = [a.at, b.at].filter(num);
+    if (at.length) o.at = Math.min.apply(null, at);
+    ['k', 'kind', 'ex', 'ck', 'dial', 'step', 'tier', 'venue'].forEach(function (k) { if (a[k] !== undefined) o[k] = a[k]; else if (b[k] !== undefined) o[k] = b[k]; });
+    return o;
+  }
+  function byAt(list) {
+    var seen = {}, out = [];
+    list.forEach(function (x) {
+      var at = Array.isArray(x) ? x[0] : isObj(x) ? x.at : null;
+      if (!num(at)) return;
+      var k = String(at) + '|' + (Array.isArray(x) ? x[1] : x.code || x.k || '');
+      if (seen[k]) return;
+      seen[k] = 1; out.push(x);
+    });
+    return out.sort(function (p, q) { return (Array.isArray(p) ? p[0] : p.at) - (Array.isArray(q) ? q[0] : q.at); });
+  }
+  function joinRows(cap) {
+    return function (a, b) { var out = byAt((Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : [])); return out.length > cap ? out.slice(out.length - cap) : out; };
+  }
+  function mergeYard(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    var o = copy(a.at >= b.at ? a : b);
+    o.runs = joinRows(40)(a.runs, b.runs);
+    o.tier = Math.max(num(a.tier) ? a.tier : 0, num(b.tier) ? b.tier : 0);
+    return o;
+  }
+  function mergeSeason(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    if ((a.i | 0) !== (b.i | 0)) return (a.i | 0) > (b.i | 0) ? a : b;
+    var o = copy(num(a.at) && num(b.at) && b.at > a.at ? b : a);
+    if (!o.goal) o.goal = a.goal || b.goal;                              // a goal picked in either tab stays picked
+    return o;
+  }
+  function mergeDaily(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    var o = copy(num(a.at) && (!num(b.at) || a.at <= b.at) ? a : b);    // the first run of the day is its card
+    o.practice = joinRows(20)(a.practice, b.practice);
+    return o;
+  }
+  function mergeSet(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    var o = {};
+    ['v', 'r', 'n', 'c'].forEach(function (k) {
+      var s = {};
+      (Array.isArray(a[k]) ? a[k] : []).concat(Array.isArray(b[k]) ? b[k] : []).forEach(function (x) { if (typeof x === 'string') s[x] = 1; });
+      o[k] = Object.keys(s).slice(0, 200);
+    });
+    o.t = Math.max(num(a.t) ? a.t : 0, num(b.t) ? b.t : 0);
+    return o;
+  }
+  function mergeCrew(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    var o = copy(num(a.at) && num(b.at) && b.at > a.at ? b : a);
+    o.codes = joinRows(12)(a.codes, b.codes);
+    return o;
+  }
+
+  /** Install the v2 schema into the store (idempotent). Returns true when installed. */
+  function install(SC) {
+    SC = SC || (ES.core && ES.core.storeSchema);
+    if (!SC || !SC.SCHEMAS || !SC.SCHEMAS.game || !SC.T) return false;
+    var T = SC.T, F = SC.SCHEMAS.game.desc.fields;
+    SC.SCHEMAS.game.v = V;
+    SC.MIGRATIONS.game = { 1: function (rec, ctx) { return fromV1(rec, ctx && typeof ctx.log === 'function' ? ctx.log() : null); } };
+    var FN = function (fn, def) { return T.any(def === undefined ? null : def, { merge: 'fn', fn: fn }); };
+    F.start = T.map(FN(mergeStart));
+    F.base = T.map(FN(earliest));
+    F.marks = T.map(FN(mergeMark));
+    F.yard = T.map(FN(mergeYard));
+    F.season = FN(mergeSeason);
+    F.seasons = T.map(T.any(null, { merge: 'newest', by: 'at' }));
+    F.plan = T.any(null, { merge: 'newest', by: 'at' });
+    F.gift = T.any(null, { merge: 'newest', by: 'at' });
+    F.daily = T.map(FN(mergeDaily));
+    F.crew = FN(mergeCrew);
+    F.sure = FN(joinRows(60), []);
+    F.firsts = T.map(T.num(0, { merge: 'max' }));
+    F.variety = T.map(FN(mergeSet));
+    F.keep = T.any(null, { merge: 'newest', by: 'at' });
+    F.last = T.map(T.any(null));
+    return true;
+  }
+
+  ES.game.migrate = { V: V, blank: blank, ensure: ensure, fromV1: fromV1, install: install, dayKey: dayKey,
+    rules: { earliest: earliest, start: mergeStart, mark: mergeMark, yard: mergeYard, season: mergeSeason, daily: mergeDaily, set: mergeSet, crew: mergeCrew, rows: joinRows } };
+  install();
+})(typeof window !== 'undefined' ? window : globalThis);

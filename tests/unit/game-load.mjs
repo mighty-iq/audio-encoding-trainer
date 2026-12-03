@@ -6,10 +6,10 @@ import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const CORE = ['js/core/ns.js', 'js/core/util.js', 'js/core/rng.js', 'js/core/store-schema.js', 'js/core/store.js', 'js/core/clock.js', 'js/core/router.js'];
+const CORE = ['js/core/ns.js', 'js/core/util.js', 'js/core/rng.js', 'js/core/store-schema.js', 'js/core/store-merge.js', 'js/core/store.js', 'js/core/clock.js', 'js/core/router.js'];
 // DOM modules of the game layer (never loaded in Node)
-export const GAME_DOM = new Set(['js/game/style.js', 'js/game/ui.js', 'js/game/share.js', 'js/game/screen-map.js', 'js/game/screen-venue.js',
-  'js/game/screen-cast.js', 'js/game/screen-weekly.js', 'js/game/screen-progress.js']);
+export const GAME_DOM = new Set(['js/game/style.js', 'js/game/ui.js', 'js/game/ui-home.js', 'js/game/share.js', 'js/game/screen-map.js', 'js/game/screen-venue.js',
+  'js/game/screen-cast.js', 'js/game/screen-weekly.js', 'js/game/screen-progress.js', 'js/game/screen-daily.js', 'js/game/screen-season.js']);
 
 export async function scriptList() {
   const { scriptList: list } = await import(pathToFileURL(path.join(ROOT, 'tools', 'build-index.mjs')).href);

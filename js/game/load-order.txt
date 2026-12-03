@@ -1,19 +1,29 @@
 # Load order of the game layer (tools/build-index.mjs reads this). Pure files first: they load in Node.
 data.js
+migrate.js
 core.js
 venues.js
 cast.js
 milestones.js
+marks.js
 weekly.js
+daily.js
+yardstick.js
+season.js
+rhythm.js
+recap.js
 returns.js
 record.js
 # DOM: styles, shared pieces, share card, screens
 style.js
 ui.js
+ui-home.js
 share.js
 screen-map.js
 screen-venue.js
 screen-cast.js
 screen-weekly.js
 screen-progress.js
+screen-daily.js
+screen-season.js
 *

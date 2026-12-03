@@ -159,11 +159,19 @@
       lines.push(s.name + ' ' + glyphs(s.marks) + (s.furthest ? '  (to ' + s.furthest + ')' : ''));
     });
     lines.push(res.right + '/' + (res.n || 24) + (res.complete ? '' : ' so far') + ' · ' + (res.identity || identity()));
+    var c = code(res);
+    if (c) lines.push('Crew card: paste ' + c + ' in Earshot › Daily minute');
     lines.push('Built by the Chimera community: ' + LINK);
     return lines.join('\n');
   }
+  /** A code friends can paste for the crew card (1.1 C6): "ESW-2026W49-<marks per stop, dots for a stop not played>-<build>". */
+  function code(res) {
+    if (!res || !res.stops || !res.stops.some(function (s) { return s.marks; })) return '';
+    var D = ES.game.daily, id = D ? D.idHash(res.identity) : '0000';
+    return 'ESW-' + res.week.replace('-', '') + '-' + res.stops.map(function (s) { return s.marks || '......'; }).join('') + '-' + id;
+  }
 
   ES.game.weekly = { VERSION: VERSION, LINK: LINK, STOPS: STOPS, weekKey: weekKey, weekLabel: weekLabel, validWeek: validWeek, identity: identity,
-    route: route, trials: trials, available: available, result: result, recordStop: recordStop, marksOf: marksOf, plan: plan, shareText: shareText,
+    route: route, trials: trials, available: available, result: result, recordStop: recordStop, marksOf: marksOf, plan: plan, shareText: shareText, code: code,
     glyphs: glyphs, _clear: function () { cache = {}; } };
 })(typeof window !== 'undefined' ? window : globalThis);

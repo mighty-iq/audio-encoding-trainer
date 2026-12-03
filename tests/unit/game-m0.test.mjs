@@ -14,15 +14,16 @@ function weeksWith(ES, pred, max = 160) {
 }
 
 export const tests = {
-  async 'M0.3 "You know 10 / 20 voices" are not offered while a player can meet at most six cast voices'(ES0, assert, env) {
+  async 'M0.3 / 1.1 D5: "You know N voices" is offered only for counts a player can meet (the engine’s maxMet)'(ES0, assert, env) {
     for (const realData of [false, true]) {
-      const ES = await spawnGame(env, { realData }), M = ES.game.milestones;
-      assert.equal(ES.engine.items.voices.maxMet(), 6, 'meeting stops at the cast dial’s largest size');
-      assert.deepEqual(M.castCounts(), [5]);
-      // even a record that knows every cast voice gets only the count this build can reach
+      const ES = await spawnGame(env, { realData }), M = ES.game.milestones, top = ES.engine.items.voices.maxMet();
+      assert.ok(top >= 6, 'D5: the cast grows past six (maxMet ' + top + ')');
+      assert.deepEqual(M.castCounts(), M.CAST.filter((n) => n <= top));
+      // even a record that knows every cast voice gets only the counts this build can reach
       ES.game.core.update((r) => { r.cast = {}; ES.game.cast.list().forEach((c) => { r.cast[c.id] = { met: 1, n: 12, id: 5, at: 1 }; }); });
-      assert.ok(ES.game.cast.counts().known >= 20, 'fixture record knows ' + ES.game.cast.counts().known);
-      assert.deepEqual(M.check().filter((m) => m.kind === 'cast').map((m) => m.id), ['cast.known@5']);
+      const known = ES.game.cast.counts().known;
+      assert.ok(known >= 20, 'fixture record knows ' + known);
+      assert.deepEqual(M.check().filter((m) => m.kind === 'cast').map((m) => m.id), M.CAST.filter((n) => n <= top && n <= known).map((n) => 'cast.known@' + n));
     }
   },
   async 'M0.3 "A voice from one word" waits for single-word clips (none in the 1.0 data)'(ES0, assert, env) {

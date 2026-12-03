@@ -30,7 +30,7 @@ export const tests = {
     assert.equal(ES2.game.milestones.reached('crowd', 'tmr', -3), false, 'never beyond the hardest level heard (FRESH-B C3)');
     setDial(ES2, 'far.dist', 8, 0.6, 30);
     heard(ES2, 'far', 'dist', [1, 2, 3]);
-    assert.deepEqual(ES2.game.milestones.check().filter((m) => m.dial === 'dist').map((m) => m.id), ['far.dist@3'], 'Far: only “Across the table” after trials up to 3 m');
+    assert.deepEqual(ES2.game.milestones.check().filter((m) => m.dial === 'dist').map((m) => m.id), ['far.dist@2', 'far.dist@3'], 'Far: only up to “Across the table” after trials up to 3 m (1.1 adds the 2 m rung)');
   },
   async 'venue earshots: careful, never beyond the hardest level heard, and say so'(ES0, assert, env) {
     const ES = await spawnGame(env), V = ES.game.venues;

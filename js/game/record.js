@@ -1,15 +1,18 @@
 /* ES.game.record — the game layer listens to the shell's hooks (CONTRACTS §2, §11) and keeps the `game` record.
-   trial:done → cast notes in memory (nothing is written during a set). set:done (between sets) → one store write:
-   level-ups, venue earshots and bests, venue openings, milestones, the weekly stop, fresh-ears and overnight
-   results, met and known voices; then news lines for the screen after the set. Milestones go to the Chimera
-   invitation through the `milestone` hook (at most one per set, shown between sets by the shell); personal bests
-   already reach it through the shell's own `pb` hook (the engine's flow decides them), so they are not repeated.
+   trial:done → cast notes and the week's variety tally in memory (nothing is written during a set). set:done (between
+   sets, before the shell logs the set) → one store write: the measuring week and dial starts (plan C3), personal bests
+   on the careful value (C3: they replace the engine's on the set's entry, which the shell then logs, shows and passes
+   to the Chimera invitation and the plateau check), marks and the Earshot level (C1, C2), level-up lines after the
+   measuring week, venue earshots, bests and openings, milestones (cast, lines), the weekly stop, the daily minute, a
+   yardstick set, venue masteries and surprise firsts (C7), fresh-ears and overnight results, met and known voices;
+   then news lines for the screen after the set. Confirmed marks and milestones reach the Chimera invitation through
+   the `milestone` hook (one a set, shown between sets by the shell); bests through the shell's own `pb` hook.
    Pure except for the hooks; settle(payload) is callable directly (tests, other runners). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
   ES.game = ES.game || {};
-  var NEWS = {}, MAX_LINES = 6, HIST = 80;
+  var NEWS = {}, MAX_LINES = 6, HIST = 80, ASKED = {};
 
   function G() { return ES.game; }
   function K() { return ES.game.core; }
@@ -18,38 +21,53 @@
     var set = S && S.sets && S.sets[index];
     return { sid: S ? S.id : 'x', plan: set ? set.plan || {} : {} };
   }
+  function fixedKind(k) { return k === 'weekly' || k === 'daily' || k === 'yardstick'; }
+  function dateWords(t) {
+    try { return new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) { return new Date(t).toISOString().slice(0, 10); }
+  }
 
   /** Apply one finished set to the game record. payload = set:done's {set: entry, index, session, results, demo};
-      opts.plan = the planner's set (weekly stop, venue) when not running inside the shell. Returns the news. */
+      opts.plan = the planner's set (weekly stop, venue, daily, yardstick) when not running inside the shell. Returns
+      the news. Changes entry.pb / entry.pbs in place (C3). */
   function settle(payload, opts) {
     opts = opts || {};
-    var entry = payload && payload.set, news = { lines: [], opened: [], milestones: [], returns: [], weekly: null, venueBest: [] };
-    if (!entry || payload.demo || entry.ex === 'demo') { if (G().cast) G().cast._reset(); return news; }
+    var entry = payload && payload.set, news = { lines: [], opened: [], milestones: [], marks: [], returns: [], weekly: null, daily: null, yard: null,
+      venueBest: [], measuring: null, started: null, level: null, pbs: [], firsts: [], sure: null };
+    if (!entry || payload.demo || entry.ex === 'demo') { if (G().cast) G().cast._reset(); if (G().recap) G().recap._reset(); return news; }
     var ex = entry.ex, now = opts.now || K().now(), ck = entry.ctxKey || K().ctxKey(ex), plan = opts.plan || sessionPlan(payload.index).plan || {};
-    var M = G().milestones, V = G().venues, after = M.snapshot(ex, ck);
+    var kind = plan.kind || entry.kind, learns = !entry.partial && entry.learn !== false && !fixedKind(kind);
+    var M = G().milestones, V = G().venues, MK = G().marks, after = M.snapshot(ex, ck);
+    entry.pb = false; entry.pbs = [];
     K().update(function (r) {
+      var lv0 = MK.level(r, now).level, ms = MK.measuring(r, ex, now);
+      // C3: the measuring week, dial starts and the bar for bests
+      var ns = learns ? MK.noteSet(r, ex, ck, now) : null;
+      if (ns && ns.measuring) news.measuring = { ex: ex, until: ns.until, text: 'Measuring your start in ' + G().venues.exName(ex) + ' until ' + dateWords(ns.until) +
+        ': your marks for growth and your personal bests count from then.' };
+      // level-up lines: the posterior mean, after the measuring week only
       r.last = r.last || {};
-      var ups = M.levelUps(ex, r.last[ck] || null, after);
+      var ups = ms.on ? [] : M.levelUps(ex, r.last[ck] || null, after);
       r.last[ck] = after;
       ups.slice(0, 3).forEach(function (u) { news.lines.push({ kind: 'up', text: u.text }); });
-      // venue earshots: history and bests for venues whose headline uses this exercise
+      // C3 personal bests on the careful value; the shell reads entry.pb/pbs after this hook
+      if (learns) {
+        var pbs = MK.bests(r, entry, ex, ck, now);
+        entry.pbs = pbs; entry.pb = pbs.length > 0; news.pbs = pbs;
+      }
+      // venue earshots: history, and bests held to the same rule as personal bests (after the measuring week, a whole
+      // step beyond the best so far: 2 dB or one level)
       V.list().forEach(function (v) {
         if (v.head.ex !== ex) return;
         var e = V.earshot(v), sv = r.venues[v.id] = r.venues[v.id] || {};
         if (!e || (e.status !== 'in' && e.status !== 'beyond')) return;
         sv.h = (sv.h || []).concat([[now, e.x]]).slice(-HIST);
-        if (M.venueBetter(v, e, sv.best)) {
-          var first = sv.best === undefined || sv.best === null;
-          if (!first || sv.open || !v.opens) {
-            news.venueBest.push({ id: v.id, text: (first ? 'First earshot at the ' : 'New best at the ') + V.venueName(v) + ': ' + e.text +
-              (first ? '' : ' (was ' + K().levelText(v.head.ex, v.head.dial, sv.best) + ')') });
-          }
-          sv.best = e.x; sv.bestAt = now;
-        }
+        if (!learns || ms.on || !M.venueBetter(v, e, sv.best, MK.P)) { if (sv.best === undefined || sv.best === null) { sv.best = e.x; sv.bestAt = now; } return; }
+        var first = sv.best === undefined || sv.best === null;
+        if (!first) news.venueBest.push({ id: v.id, text: 'New best at the ' + V.venueName(v) + ': ' + e.text + ' (was ' + K().levelText(v.head.ex, v.head.dial, sv.best) + ')' });
+        sv.best = e.x; sv.bestAt = now;
       });
       // openings (never undone)
-      var st = V.state({ rec: r });
-      st.forEach(function (s) {
+      V.state({ rec: r }).forEach(function (s) {
         if (!s.open) return;
         var sv = r.venues[s.id] = r.venues[s.id] || {};
         if (!sv.open && (s.newly || !s.venue.opens)) {
@@ -57,13 +75,18 @@
           if (s.newly) news.opened.push({ id: s.id, name: s.name, text: s.name + ' is open: ' + V.describe(s.venue.head) + '. Your earshot there: ' + s.earshot.text + '.' });
         }
       });
-      // weekly stop
-      if (plan.kind === 'weekly' || entry.kind === 'weekly') {
+      // fixed-item sets: the weekly stop, the daily minute (C8), a yardstick (C2)
+      if (kind === 'weekly') {
         var wk = plan.week, k = plan.stop;
         if (G().weekly.validWeek(wk) && typeof k === 'number') {
           var marks = G().weekly.marksOf(payload.results), w = G().weekly.recordStop(r, wk, k, marks, now);
           news.weekly = { week: wk, stop: k, marks: marks, practice: w.practice, complete: w.complete };
         }
+      }
+      if (kind === 'daily' && G().daily) news.daily = G().daily.onSet(r, plan, payload.results, now);
+      if (kind === 'yardstick' && G().yardstick) {
+        news.yard = G().yardstick.onSet(r, plan, payload.results, now);
+        if (news.yard && news.yard.marks) news.marks = news.marks.concat(news.yard.marks);
       }
       // cast: met and known voices from this set's trials
       var before = G().cast.storedCounts(r), metNow = Object.keys(pendingMet);
@@ -76,10 +99,30 @@
       // "known" = picked out by ear often enough (cast.js KNOWN_AT), not merely met (exB 2026-11-27 00:14)
       if (c2.known > before.known) news.lines.push({ kind: 'cast', text: 'You can now pick out ' + c2.known + ' cast voice' + (c2.known === 1 ? '' : 's') + ' by ear.' });
       pendingMet = {};
-      // milestones
-      M.check(r, { venues: V.state({ rec: r }) }).forEach(function (m) { r.badges[m.id] = now; news.milestones.push(m); });
+      // C7: the week's variety, surprise firsts, venue masteries and encores
+      if (G().recap) {
+        var rc = G().recap.onSet(r, { ex: ex, ck: ck, learns: learns, measuring: ms.on, now: now, sid: sessionPlan(payload.index).sid, results: payload.results || [] });
+        news.firsts = rc.firsts || [];
+        news.marks = news.marks.concat(rc.marks || []);
+      }
+      // C1: marks (rungs, steps beyond the start), confirmed on two days; never in a fixed-item set
+      if (learns) news.marks = news.marks.concat(MK.check(r, ex, ck, now));
+      // milestones that are not marks (cast voices known, whole lines of venues open)
+      M.check(r, { venues: V.state({ rec: r }) }).forEach(function (m) { if (m.kind === 'dial') return; r.badges[m.id] = now; news.milestones.push(m); });
+      var lv1 = MK.level(r, now);
+      if (news.marks.length) news.level = { from: lv0, to: lv1.level, band: lv1.band };
+      if (ns && ns.startDone) news.started = { ex: ex, marks: news.marks.filter(function (m) { return m.kind === 'rung'; }).length,
+        text: 'Your start in ' + G().venues.exName(ex) + ' is measured. From now on your marks also count steps beyond it, and personal bests count.' };
+      // C4 seasons and C5 the weekly plan follow every learning set
+      if (G().season && learns) { var sn = G().season.onSet(r, { ex: ex, now: now, marks: news.marks }); if (sn && sn.line) news.lines.push(sn.line); }
     });
     news.returns = G().returns.afterSet(entry, { results: payload.results });
+    // C2 "how sure were you?": at most one a session, in about one session in three, after a learning set of ≥ 8 trials
+    var sid = sessionPlan(payload.index).sid;
+    if (learns && !ASKED[sid] && (entry.n | 0) >= 8 && G().sure && G().sure.due(sid, now)) {
+      ASKED[sid] = 1;
+      news.sure = { ex: ex, n: entry.n, right: entry.correct | 0, prop: typeof entry.acc === 'number' ? entry.acc : (entry.correct | 0) / Math.max(1, entry.n) };
+    }
     news.lines = news.lines.slice(0, MAX_LINES);
     return news;
   }
@@ -91,17 +134,19 @@
     if (!p || p.demo || !p.trial) return;
     var out = G().cast.noteTrial(p.trial, p.result);
     out.met.forEach(function (id) { pendingMet[id] = 1; });
+    if (G().recap) G().recap.noteTrial(p.trial, p.result);
   }
   function onSet(p) {
     var sp = sessionPlan(p && p.index), news = settle(p, { plan: sp.plan });
     NEWS[sp.sid + ':' + (p && p.index)] = news;
-    if (news.milestones.length) {
-      var m = news.milestones[news.milestones.length - 1], more = news.milestones.length - 1;
-      ES.hooks.emit('milestone', { title: 'Milestone: ' + m.name, text: m.text + (more > 0 ? ' (and ' + more + ' more)' : '') });
+    // the Chimera invitation between sets: a confirmed mark, else a milestone (one a set; bests come through `pb`)
+    var mk = news.marks[news.marks.length - 1], more = news.marks.length - 1;
+    if (mk) ES.hooks.emit('milestone', { title: 'Mark confirmed: ' + mk.name, text: mk.text + (more > 0 ? ' (and ' + more + ' more)' : '') +
+      (news.level ? '. Earshot level ' + news.level.to + '.' : '') });
+    else if (news.milestones.length) {
+      var m = news.milestones[news.milestones.length - 1], mm = news.milestones.length - 1;
+      ES.hooks.emit('milestone', { title: 'Milestone: ' + m.name, text: m.text + (mm > 0 ? ' (and ' + mm + ' more)' : '') });
     }
-    // a new best at a venue reaches the Chimera invitation too, unless the engine's own best already did (shell `pb`)
-    var vb = news.venueBest.filter(function (b) { return b.text.indexOf('New best') === 0; })[0];
-    if (vb && p && p.set && !p.set.pb) ES.hooks.emit('pb', { title: 'New personal best', text: vb.text, venue: vb.id });
     return news;
   }
   function newsFor(index, sid) {
@@ -115,5 +160,5 @@
     ES.hooks.on('cast:met', function (p) { if (p && p.voice && G().cast.noteMet(p.voice)) pendingMet[p.voice] = 1; });
   }
 
-  ES.game.record = { settle: settle, onTrial: onTrial, onSet: onSet, newsFor: newsFor, _news: NEWS, _lowerFirst: lowerFirst };
+  ES.game.record = { settle: settle, onTrial: onTrial, onSet: onSet, newsFor: newsFor, _news: NEWS, _asked: ASKED, _lowerFirst: lowerFirst, dateWords: dateWords };
 })(typeof window !== 'undefined' ? window : globalThis);

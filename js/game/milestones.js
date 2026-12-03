@@ -14,27 +14,30 @@
   var MIN_N = 6;
 
   // [ex, dial, levels (dial units: dB or level index), names for some levels]
+  // 1.1: the rungs are also marks of the Earshot level (marks.js, plan C1: confirmed on two days); the lowest rungs
+  // (added in 1.1) are within reach of players who start with weaker hearing, so everyone can earn marks (C2).
   var LADDERS = [
-    ['crowd', 'tmr', [6, 3, 0, -3, -6, -9, -12], { 6: 'Picking a voice out', 3: 'Tuning in', 0: 'Equal footing', '-3': 'Under the chatter',
+    ['crowd', 'tmr', [9, 6, 3, 0, -3, -6, -9, -12], { 9: 'A voice in the mix', 6: 'Picking a voice out', 3: 'Tuning in', 0: 'Equal footing', '-3': 'Under the chatter',
       '-6': 'Through the crowd', '-9': 'Deep in the crowd', '-12': 'Needle in the noise' }],
     ['crowd', 'talkers', [1, 2], { 1: 'Two at once', 2: 'Three at once' }],
     ['crowd', 'similar', [1, 2, 3], { 1: 'Same-sex voices', 2: 'Close in pitch', 3: 'Near-twins' }],
     ['crowd', 'space', [3, 5, 7], {}],
-    ['far', 'dist', [3, 5, 7, 9], { 3: 'Across the table', 5: 'Across the room', 7: 'Across the hall', 9: 'Across the square' }],
-    ['far', 'rt60', [3, 5, 7, 8], {}],
-    ['far', 'noise', [12, 6, 0], {}],
-    ['strange', 'accent', [3, 5, 7], { 3: 'Accent ear' }],
-    ['strange', 'fast', [2, 4, 6, 7], { 4: 'Twice as fast', 7: 'Three times as fast' }],
-    ['strange', 'whisper', [2, 4, 5], {}],
-    ['strange', 'phone', [2, 4, 5], {}],
-    ['strange', 'muffled', [2, 4, 6], {}],
-    ['strange', 'vocoded', [3, 5, 6], {}],
-    ['repair', 'gap', [2, 4, 5], { 5: 'A whole word, repaired' }],
-    ['repair', 'context', [2], {}],
-    ['repair', 'gate', [2, 4], {}],
+    ['far', 'dist', [2, 3, 5, 7, 9], { 2: 'Arm’s length and more', 3: 'Across the table', 5: 'Across the room', 7: 'Across the hall', 9: 'Across the square' }],
+    ['far', 'rt60', [2, 3, 5, 7, 8], {}],
+    ['far', 'noise', [18, 12, 6, 0], {}],
+    ['strange', 'accent', [1, 3, 5, 7], { 3: 'Accent ear' }],
+    ['strange', 'fast', [1, 2, 4, 6, 7], { 4: 'Twice as fast', 7: 'Three times as fast' }],
+    ['strange', 'whisper', [1, 2, 4, 5], {}],
+    ['strange', 'phone', [1, 2, 4, 5], {}],
+    ['strange', 'muffled', [1, 2, 4, 6], {}],
+    ['strange', 'vocoded', [1, 3, 5, 6], {}],
+    ['strange', 'uneven', [1, 3, 5], {}],
+    ['repair', 'gap', [1, 2, 4, 5], { 5: 'A whole word, repaired' }],
+    ['repair', 'context', [1, 2], {}],
+    ['repair', 'gate', [1, 2, 4], {}],
     ['repair', 'fill', [3], { 3: 'Silent gaps' }],
-    ['echo', 'snr', [10, 5, 0, -5], {}],
-    ['echo', 'details', [2, 3], {}],
+    ['echo', 'snr', [15, 10, 5, 0, -5], {}],
+    ['echo', 'details', [1, 2, 3], {}],
     ['echo', 'rate', [2, 4], {}],
     ['echo', 'delay', [2, 3], {}],
     ['seek', 'snr', [6, 0, -6], {}],
@@ -43,7 +46,7 @@
     ['seek', 'gap', [2, 4], {}],
     ['voices', 'cast', [2, 4], {}],
     ['voices', 'similar', [2], {}],
-    ['voices', 'snr', [12, 6, 0], {}],
+    ['voices', 'snr', [18, 12, 6, 0], {}],
     ['voices', 'length', [2], { 2: 'A voice from one word' }]
   ];
   var CAST = [5, 10, 20];
@@ -94,6 +97,7 @@
     'strange.phone': function (v) { return 'You catch the words over ' + K().phrase(v); },
     'strange.muffled': function (v) { return 'You catch speech muffled down to ' + v; },
     'strange.vocoded': function (v) { return 'You catch robot-voiced speech with only ' + v; },
+    'strange.uneven': function (v) { var i = String(v).indexOf(','); return 'You catch ' + K().phrase(v) + (i > 0 ? ' (' + String(v).slice(i + 1).trim() + ')' : ''); },
     'repair.gap': function (v) { return 'You repair a word when ' + v + ' of it is lost'; },
     'repair.context': function (v) { return 'You repair lost words with ' + v; },
     'repair.gate': function (v) { return 'You repair broken-up sentences with ' + v; },
@@ -124,7 +128,7 @@
     'far.noise': function (v, at) { return at > 0 ? 'Room noise ' + K().num(at, 1) + ' dB below speech' : at === 0 ? 'Noise as loud as speech' : 'Noise above speech'; },
     'strange.accent': function (v) { return cap(v); }, 'strange.whisper': function (v) { return cap(v); }, 'strange.phone': function (v) { return cap(v); },
     'strange.fast': function (v) { return 'Speech at ' + v; }, 'strange.muffled': function (v) { return 'Muffled to ' + v; },
-    'strange.vocoded': function (v) { return 'Robot voice, ' + v; },
+    'strange.vocoded': function (v) { return 'Robot voice, ' + v; }, 'strange.uneven': function (v) { return cap(v); },
     'repair.gap': function (v) { return v + ' of a word lost'; }, 'repair.context': function (v) { return cap(v); },
     'repair.gate': function (v) { return 'Broken up, ' + v; },
     'echo.snr': function (v) { return 'A message at ' + v; }, 'echo.details': function (v) { return cap(v) + ' held'; },
@@ -164,6 +168,7 @@
       if (have[m.id] || (opts.ex && m.ex !== opts.ex)) return;
       if (reached(m.ex, m.dial, m.at)) out.push({ id: m.id, kind: 'dial', ex: m.ex, dial: m.dial, name: m.name, text: m.text, value: m.value });
     });
+    if (opts.dialsOnly) return out;
     if (ES.game.cast) {
       var known = ES.game.cast.counts(rec).known;
       castCounts().forEach(function (n) {
@@ -241,12 +246,13 @@
     });
     return out;
   }
-  /** Is venue earshot e better than the stored best by a step (1 dB, or one level)? */
-  function venueBetter(v, e, best) {
+  /** Is venue earshot e better than the stored best by a step (p.pbDb dB, default 1, or one whole level)? 1.1 (C3)
+      passes the personal-best margins (marks.P: 2 dB). */
+  function venueBetter(v, e, best, p) {
     if (!e || (e.status !== 'in' && e.status !== 'beyond') || e.x === null) return false;
     if (best === undefined || best === null) return true;
-    var d = K().dialDef(v.head.ex, v.head.dial);
-    return d.kind === 'ord' ? d.dir * (Math.floor(e.x + 1e-9) - Math.floor(best + 1e-9)) >= 1 : d.dir * (e.x - best) >= 1 - 1e-9;
+    var d = K().dialDef(v.head.ex, v.head.dial), db = p && p.pbDb ? p.pbDb : 1;
+    return d.kind === 'ord' ? d.dir * (Math.floor(e.x + 1e-9) - Math.floor(best + 1e-9)) >= 1 : d.dir * (e.x - best) >= db - 1e-9;
   }
 
   // ---- levels over time (Progress): one point per session and dial, from the session's last set of the exercise.

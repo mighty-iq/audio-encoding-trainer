@@ -231,3 +231,32 @@ Notes for whoever resumes:
   their focus: a fresh player's first 1.1 Crowd set may hold another dial for the whole set, and only the focus dial
   learns; finding sent to m1-engine). tests/e2e/game_screens.py's sample news uses 1.1 wording. Runs: unit game
   45/45; `--only=game` game_all 110/110 (shared tree after the M3 merge).
+
+## 2026-12-03 18:18 UTC — M5 game 1.1 (builder m5-game; brief docs/dev/briefs/m5-game.md) — intent, written before the code
+Plan items C1–C8, B8 (CONTRACTS-v1.1 §9). New pure files (Node-testable), each named with its plan item in comments:
+- `migrate.js`: game record v2 (`v:2`), v1 → v2 without loss (venues, cast, badges, pbs, weekly, last kept), field
+  merge rules, installed into ES.core.storeSchema at load (the store migrates at init, after every script loads).
+- `marks.js` (C1–C3): families = exercises; the first scored set of an exercise starts its measuring week (7 days,
+  "measuring your start"); after it, each dial's start = its estimate then (n ≥ 12). A mark = k steps (3 dB, or one
+  level) of careful gain over the start (gain − 1.28·√(s² + s0²), capped at the hardest level heard); passed at a set's
+  end with new trials of that dial; confirmed when passed on two different days; never lost. Earshot level = confirmed
+  marks (dial, yardstick, encore). Band ± = Glicko-style: √(1 + Σ_f share_f·weeks away_f), capped at the level; never
+  lowers the number. Personal bests on the careful value only (beats the best careful value so far), none in the
+  measuring week; the game sets entry.pb/pbs in its set:done handler (the shell reads them after the hook).
+- `yardstick.js` (C2): fixed tiers per keyword exercise, fresh items, learn:false, setting.yardstick; due ~14 days after
+  the measuring week; results per tier feed yardstick marks (careful accuracy gain ≥ k·10 points, two yardsticks).
+  Home card offers a due yardstick (plan.make); planner support requested from the engine.
+- `daily.js` (C8 + C6): daily minute seeded by the UTC date, identical for everyone, learn:false; share code; ghost =
+  own best run of the same exercise one rung further, or a friend's pasted code; race shown after the set only; crew
+  card adds friends' codes, no ranking.
+- `season.js` (C4, B8): six-week chapters, goal picked from three, season card (nickname only), nothing resets; at a
+  season's end the lighter rhythm (two sittings a week) and a Lab re-check 4–6 weeks after the last sitting.
+- `rhythm.js` (C5): weekly plan (sittings per week), cumulative counts only, welcome-back gift after a week below the
+  plan (meet the next cast voice: its intro clip, real content).
+- `recap.js` (C7): weekly variety recap from the trials (voices, rooms, noise types, conditions), surprise firsts
+  (first right answer at a new hardest level, after the measuring week, ≤ 1 a session), encore marks (venue mastered at
+  its top on two days → an encore variant with its own mastery mark).
+Screens/cards: Progress gains the level, meters and yardsticks; new screens `daily` and `season`; the home card(s)
+(level, plan, daily, gift, yardstick, season); news after a set (marks, careful PBs, firsts, "how sure were you?"
+once a session). Calibration sims in tests/unit/game-calib*.mjs (non-learner PBs ≤ 10 % of sessions; level
+overclaims ≤ 5 % of players).
