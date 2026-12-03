@@ -99,8 +99,9 @@
     /* -- texts and buttons per state -- */
     var limitText = board.limitS + ' s';
     function ready(note) {
-      var lvl = U().fmtDb(board.ceil, 1) + ' on the path · ' + (board.corners ? board.corners + (board.corners === 1 ? ' corner' : ' corners') : 'a straight line');
-      phase('ready', note || (board.yard ? 'Yardstick board, always ' + lvl + ', to measure your tracking. Up to ' + limitText + '.' : lvl + ' · up to ' + limitText + '.'));
+      var lvl = 'Voice ' + U().fmtDb(board.ceil, 1) + ' over the crowd on the path · ' + (board.corners ? board.corners + (board.corners === 1 ? ' corner' : ' corners') : 'a straight line');
+      phase('ready', note || (cfg.practice ? 'A straight line · up to ' + limitText + '.' : board.yard ? 'Yardstick board, always the same: ' + lvl.charAt(0).toLowerCase() + lvl.slice(1) +
+        '. Up to ' + limitText + '.' : lvl + ' · up to ' + limitText + '.'));
       prompt.textContent = cfg.practice ? 'Practice: put your finger on the ring and slide. The voice is clearest along a hidden straight line. Keep it clear until the board ends.'
         : 'Put your finger on the ring and slide. The voice is clearest along a hidden path: follow it to its end.';
       buttons([['Hear the voice', 'secondary', 'tr-hear', hear]]);
