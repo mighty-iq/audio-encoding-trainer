@@ -10,7 +10,7 @@ sys.path.insert(0, __import__('os').path.dirname(__file__))
 import content_words as cw  # noqa: E402
 import lexicon  # noqa: E402
 import plan as P  # noqa: E402
-from common import REPO, SR, STAGE, WORK, Log, load_audio, wav_path, write_js  # noqa: E402
+from common import REPO, SR, STAGE, WORK, Log, Results, load_audio, wav_path, write_js  # noqa: E402
 
 LIC = {
     'kokoro': P.KOKORO_LICENCE, 'piper-libritts': P.PIPER_LICENCE,
@@ -93,11 +93,44 @@ def voice_meta():
     return meta
 
 
+SPEECH_KINDS = ('word', 'name', 'number', 'phrase', 'sentence', 'intro', 'digit')
+
+
+def f0_movement(by_voice, log):
+    """Within-utterance F0 SD per voice (semitones; pitch.voice_f0sd), cached per clip in the 'f0sd' db by WAV
+    hash. Returns {voice_id: {f0sd, n, iqr, material}} and writes ../stimwork/f0sd.json for report.py."""
+    import hashlib
+
+    import pitch
+    cache = Results('f0sd')
+    out = {}
+    for vid, clips in sorted(by_voice.items()):
+        speech = [(c, len(e.get('words') or [])) for c, e in clips if e['kind'] in SPEECH_KINDS]
+        if not speech:
+            continue
+
+        def measure(cid):
+            h = hashlib.sha256(wav_path(cid).read_bytes()).hexdigest()[:14]
+            r = cache.get(cid)
+            if not r or r.get('h') != h:
+                sd, med, n = pitch.f0_sd_semitones(load_audio(wav_path(cid)))
+                r = {'id': cid, 'h': h, 'sd': sd, 'f0': med, 'frames': n}
+                cache.put(r)
+            return r['sd'], r['f0'], r['frames']
+        v = pitch.voice_f0sd(speech, measure)
+        if v:
+            out[vid] = v
+    json.dump(out, open(WORK / 'f0sd.json', 'w'), indent=1, sort_keys=True)
+    log(f'f0sd: {len(out)} voices measured')
+    return out
+
+
 def build_voices(man, log):
     meta = voice_meta()
     by_voice = {}
     for cid, e in man['clips'].items():
         by_voice.setdefault(e['voice'], []).append((cid, e))
+    mov = f0_movement(by_voice, log)
     cast = {k: {'name': v['name'], 'venue': v['venue'], 'blurb': v['blurb']} for k, v in P.cast().items()}
     tf = REPO / 'tools' / 'audio' / 'voice_tiers.json'
     tiers = json.load(open(tf)) if tf.exists() else {}
@@ -114,6 +147,8 @@ def build_voices(man, log):
         f0 = f0_median(sample) if sample is not None else None
         v = {'src': src, 'sex': m.get('sex', 'u'), 'accent': m.get('accent', ''), 'set': sets.pop(),
              'licence': LIC_VOICE.get(vid, LIC.get(src, '')), 'f0': f0, 'clips': len(clips)}
+        if vid in mov:            # plan D9 / R13 §4: within-utterance F0 movement, semitones (median over clips)
+            v['f0sd'] = mov[vid]['f0sd']
         if m.get('noise'):
             v['noise'] = True
         if m.get('label'):

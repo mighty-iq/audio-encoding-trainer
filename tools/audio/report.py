@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, __import__('os').path.dirname(__file__))
 import jobs as J  # noqa: E402
-from common import REPO, WORK, Results, utc_now  # noqa: E402
+from common import REPO, STAGE, WORK, Results, utc_now  # noqa: E402
 
 START, END = '<!-- stats:start -->', '<!-- stats:end -->'
 
@@ -71,7 +71,9 @@ def main():
             out.append(f'\n{db}: {ok} kept of {len(rs)} rows; not kept: {dict(notes) or "none"}.')
     dropped = [r['id'] for r in Results('sentences').values() if not r.get('ok')]
     out += ['', f'Variants that failed and were replaced or dropped (sentences db): {len(dropped)}; the logs in '
-            '../stimwork/logs list each miss with what the recogniser heard.', END]
+            '../stimwork/logs list each miss with what the recogniser heard.']
+    out += f0_table(man)
+    out.append(END)
     p = REPO / 'docs' / 'dev' / 'STIMULI.md'
     t = p.read_text()
     block = '\n'.join(out)
@@ -82,6 +84,40 @@ def main():
     p.write_text(t)
     ships(man)
     print('report written')
+
+
+def f0_table(man):
+    """Within-utterance F0 movement of every training voice (data/voices.js `f0sd`; plan D9, R13 §3-§4)."""
+    p = WORK / 'f0sd.json'
+    if not p.exists():
+        return []
+    mov = json.load(open(p))
+    vs = {}
+    for e in man.values():
+        vs.setdefault(e['voice'], set()).add(e['set'])
+    rows = sorted((v for v in mov if 'train' in vs.get(v, ())), key=lambda v: (v.split('.')[0], mov[v]['f0sd']))
+    vals = [mov[v]['f0sd'] for v in rows]
+    out = ['', '### F0 movement of the training voices', '',
+           'Within-utterance F0 SD in semitones (tools/audio/pitch.py: YIN-type track, 10-ms frames, SD of the voiced '
+           'frames re each clip\'s median F0, frames more than 0.7 octave off dropped), median over a voice\'s clips: '
+           'utterances of four or more words when the voice has at least three (material "sentences"), else all its '
+           'utterances ("short": call-sign phrases or digits). Natural reading moves about 2.5-2.9 st (0.8 st when '
+           'asked to be flat, 3.3 st when lively; Calandruccio et al. 2019 via docs/research/v1.1/R13 §3).', '']
+    if vals:
+        import statistics
+        lo = sum(1 for x in vals if x < 2.0)
+        out += [f'{len(rows)} training voices: median {statistics.median(vals):.2f} st, range {min(vals):.2f}-'
+                f'{max(vals):.2f} st; {lo} below 2.0 st.', '']
+    out += ['| Voice | Sex | F0 Hz (median) | F0 SD st | IQR st | Clips | Material |', '|---|---|---|---|---|---|---|']
+    f0 = {}
+    from validate import js_obj
+    if (STAGE / 'data' / 'voices.js').exists():
+        f0 = js_obj(STAGE / 'data' / 'voices.js')
+    for v in rows:
+        m, vo = mov[v], f0.get(v, {})
+        out.append(f"| {v} | {vo.get('sex', '')} | {vo.get('f0') or ''} | {m['f0sd']:.2f} | {m['iqr'][0]:.2f}-"
+                   f"{m['iqr'][1]:.2f} | {m['n']} | {m['material']} |")
+    return out
 
 
 def ships(man):
