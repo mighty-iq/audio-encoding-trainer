@@ -242,7 +242,7 @@
     }[kind];
     return { ex: ex, reason: reason, breaker: { kind: kind, dial: kind === 'focus' ? focusDial : undefined, kindId: kind === 'material' ? unlockable[0] : undefined, text: text, tried: tried },
       trend: { slope: t.slope, lo: t.lo, hi: t.hi, sessions: win, last: t.ys[t.ys.length - 1], slipped: slipped }, chimera: true,
-      diagnosis: { underDays: under.length, days: days.length, stage: rec.s, switchCost: sw.s, unlockable: unlockable.length } };
+      ck: ck, diagnosis: { underDays: under.length, days: days.length, stage: rec.s, switchCost: sw.s, unlockable: unlockable.length } };
   }
   function leastFocused(ss, lr, ex, hp) {
     var cnt = {}, ck = lr.ctxKey(ex, !!hp);
@@ -262,7 +262,7 @@
       pl.hist = (pl.hist || []).concat([b.kind]).slice(-6);
       pl.tried = (b.tried || [b.kind]).slice(-8);
       var sid = lastSid(opts.log || (ES.core && ES.core.store && ES.core.store.peek && ES.core.store.peek('log'))); if (sid) pl.sid = sid;
-      var ck = lr.ctxKey(ex, !!opts.headphones);
+      var ck = res.ck || lr.ctxKey(ex, !!opts.headphones);       // the context the check diagnosed (headphones)
       if (b.kind === 'dose') pl.doseN = 5;
       if (b.kind === 'stage' && E.stage) {
         var rec = E.stage.record(lr, ex, ck, 'focus'), today = E.stage.dayKey(lr.clock());

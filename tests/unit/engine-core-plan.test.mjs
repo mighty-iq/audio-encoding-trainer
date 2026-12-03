@@ -115,15 +115,18 @@ export const tests = [
       while ((t = E.flow.next(sc))) { if (!t.setting.anchor && !t.setting.warmup) { n++; if (t.setting.focus === 'dist') d++; } E.flow.answer(sc, t, { picks: t.question.slots.map((x) => x.answer) }); } return d / n; };
     assert.ok(share('focus') > share('edge') + 0.2, 'focus ' + share('focus') + ' edge ' + share('edge'));
   } },
-  { name: 'planner: Focus mode makes the weakest probe\'s exercise the day\'s main exercise (about 60 % of sets)', fn(ES, assert) {
-    const E = ES.engine; let far = 0, n = 0;
-    for (let i = 0; i < 100; i++) {
-      const lr = E.learner.create(null, () => T0); lr.state.assign = { schedule: 'blocked-first', amount: 40, at: 0 };
-      const p = E.planner.session({ learner: lr, log: all(E), mode: 'focus', lab: { weakest: 'rooms' }, rng: ES.core.rng('f' + i), now: T0 });
+  { name: 'planner: Focus mode makes the weakest probe\'s exercise the day\'s main exercise about every other day (≈ 60 % of sets)', fn(ES, assert) {
+    const E = ES.engine; let days = 0, far = 0, n = 0;
+    for (let i = 0; i < 200; i++) {
+      const lr = E.learner.create(null, () => T0 + i * DAY); lr.state.assign = { schedule: 'blocked-first', amount: i % 2 ? 40 : 80, at: 0 }; lr.state.seed = 'f';
+      const yday = { sessions: [{ id: 'y', start: T0 + (i - 1) * DAY, end: T0 + (i - 1) * DAY + 600000, answered: 70, sets: E.exercises.map((ex) => ({ ex, n: 10 })) }] };
+      const p = E.planner.session({ learner: lr, log: yday, mode: 'focus', lab: { weakest: 'rooms' }, rng: ES.core.rng('f' + i), now: T0 + i * DAY });
+      const main = p.sets.some((s) => s.exId === 'far' && s.focusEx);
+      if (main) { days++; assert.ok(p.sets.filter((s) => s.exId === 'far').every((s) => s.role === 'edge' && s.focusEx)); }
       n += p.sets.length; far += p.sets.filter((s) => s.exId === 'far').length;
-      assert.ok(p.sets.filter((s) => s.exId === 'far').every((s) => s.role === 'edge' && s.focusEx));
     }
-    assert.ok(far / n >= 0.5 && far / n <= 0.75, 'share ' + far / n);
+    assert.ok(days / 200 > 0.4 && days / 200 < 0.6, 'focus days ' + days / 200);
+    assert.ok(far / n >= 0.45 && far / n <= 0.7, 'share of sets ' + far / n);
   } },
   { name: 'plateau: the current Focus target is never rested (FC-01)', fn(ES, assert) {
     const E = ES.engine, C = E.plateau.config(), need = C.window + C.persist - 1;

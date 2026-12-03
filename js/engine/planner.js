@@ -178,9 +178,11 @@
     // today anyway, else as a short check of 6 trials that is measurement, not a training block (not one of the three)
     var lead = ctx.fresh ? { exId: ctx.fresh.exId, kind: 'fresh' } : ctx.night && mode !== 'path' ? { exId: ctx.night.exId, kind: 'overnight' } : null;
     if (lead && lead.kind === 'fresh' && order.length < maxEx) add(lead.exId);
-    // 3. Focus mode: the exercise behind the weakest probe is the day's edge exercise
+    // 3. Focus mode: the exercise behind the weakest probe is the day's main exercise on about every other day (stable
+    // through a day; drawn by day), so the others still get their days: about 60 % of all sets go to it, as in 1.0
     var fex = mode === 'focus' && opts.lab && opts.lab.weakest && E.controller.PROBE_MAP[opts.lab.weakest] ? E.controller.PROBE_MAP[opts.lab.weakest].ex : null;
     if (fex && avail.indexOf(fex) < 0) fex = null;
+    if (fex && ES.core.hash(D.dayKey(now) + ':focus:' + (lr.state.seed || '')) % 2 && order.indexOf(fex) < 0) fex = null;
     if (fex) { add(fex, 'edge'); role[fex] = 'edge'; }
     // 4. a new player's first exercises (up to three not yet played, the owner's priorities first)
     var intro = [];
@@ -237,7 +239,9 @@
     // time left over: more sets of the sitting's exercises (never a fourth exercise)
     var k = 0;
     while (order.length && used + 120 < budget && k++ < 12) {
-      var nx2 = turn.filter(function (ex) { return ex !== last; })[0] || turn[0], sec2 = setSec(nx2, E.dialMeta[nx2].setTrials, !!D.listenPlan(nx2, lr));
+      // (Focus mode: the other exercise first, so the target keeps about its 1.0 share)
+      var lt = fex ? turn.filter(function (ex) { return ex !== fex; }).concat([fex]) : turn;
+      var nx2 = lt.filter(function (ex) { return ex !== last; })[0] || lt[0], sec2 = setSec(nx2, E.dialMeta[nx2].setTrials, !!D.listenPlan(nx2, lr));
       if (used + sec2 > budget * 1.1) break;
       var s2 = mkSet(nx2, 'normal'); if (fex && nx2 === fex) s2.focusEx = true;
       sets.push(s2); used += sec2; last = nx2;

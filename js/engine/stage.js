@@ -190,7 +190,8 @@
         st.breadth[ex] = Math.min(1, Math.round((b + GATE.breadthStep) * 100) / 100); w[ck] = today; rises.push('breadth');
       }
     }
-    var entered = !variety && mayWiden && !rises.length ? enter(lr, ex, ck, today, t) : null;
+    // a kind enters by readiness (not in Variety mode, which mixes what is there), or when the plateau lever unlocked it
+    var entered = mayWiden && !rises.length && (!variety || ((st.unlock || {})[ck])) ? enter(lr, ex, ck, today, t) : null;
     if (entered) { rises.push('live:' + entered); kinds[entered] = record(lr, ex, ck, entered).s; }
     var stage = variety ? 'random' : rec.s, taught = st.taught && st.taught.d === today && st.taught.ex === ex;
     if (taught && stage === 'random') stage = 'runs';                 // no random mix after a day taught a condition

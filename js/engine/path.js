@@ -84,17 +84,17 @@
     var lr = E.lrOf(ctx.learner), rng = ctx.rng || ES.core.rng('path'), md = E.model, set = ctx.set || {};
     var all = list(ex), ps = state(lr, ex), st = all[Math.min(ps.i, all.length - 1)], ck = lr.ctxKey(ex, !!ctx.headphones);
     var src = st.mix ? all[st.mix[Math.floor(rng.next() * st.mix.length)]] : st, review = false;
-    if (st.mix && v11()) {
-      // B2: a mixed step holds each of its conditions for a run of 5–8 trials
-      if (!set.prun || set.prun.left <= 0 || set.prun.step !== ps.i) set.prun = { step: ps.i, src: st.mix[Math.floor(rng.next() * st.mix.length)], left: 5 + Math.floor(rng.next() * 4) };
-      src = all[set.prun.src]; set.prun.left--;
-    }
-    // B3: a stage mastered across days returns in about 12 % of trials on its next 4 training days
-    if (v11() && ps.rv && all[ps.rv.step]) {
+    if (v11()) {
+      // B3: a stage mastered across days returns on its next 4 training days; B2: conditions come in runs of 5–8 (a
+      // mixed step's conditions, and a review), so a new run may be a review (about 12 % of runs)
       var today = E.stage.dayKey(lr.clock());
-      if (ps.rv.ld !== today) { ps.rv.ld = today; ps.rv.left--; }
-      if (ps.rv.left < 0) delete ps.rv;
-      else if (rng.next() < E.stage.GATE.reviewShare) { src = all[ps.rv.step]; review = true; }
+      if (ps.rv && ps.rv.ld !== today) { ps.rv.ld = today; ps.rv.left--; }
+      if (ps.rv && (ps.rv.left < 0 || !all[ps.rv.step])) delete ps.rv;
+      if (!set.prun || set.prun.left <= 0 || set.prun.step !== ps.i) {
+        var rv = ps.rv && rng.next() < E.stage.GATE.reviewShare;
+        set.prun = { step: ps.i, src: rv ? ps.rv.step : st.mix ? st.mix[Math.floor(rng.next() * st.mix.length)] : ps.i, left: 5 + Math.floor(rng.next() * 4), review: !!rv };
+      }
+      src = all[set.prun.src]; review = !!set.prun.review; set.prun.left--;
     }
     var family = E.dialMeta[ex].families ? E.dials[ex].filter(function (d) { return d.id === src.primary; })[0].family : null;
     var act = lr.active(ex, { ctxKey: ck, family: family, live: [] }), zs = lr.zStar(ex, ck), dials = {};
