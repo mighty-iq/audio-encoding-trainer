@@ -10,6 +10,9 @@
     ['cast', 'Cast', 'The voices you have met'],
     ['missions', 'Missions', 'One real-world listening task a week'],
     ['progress', 'Progress', 'Your levels over time, in dB and metres'],
+    // game 1.1 (C8, C4; requests 2026-12-03 19:19 UTC): shown when the game registers the screen
+    ['daily', 'Daily minute', 'One minute, the same for everyone today', 'game'],
+    ['season', 'Seasons', 'Six-week chapters with a goal you pick', 'game'],
     ['settings', 'Settings', 'Mode, session length, sound, data'],
     ['about', 'About', 'What Earshot is, licences and credits']
   ];
@@ -62,12 +65,18 @@
     catch (e) { if (win.console) console.error('[home today]', e); return null; }
   }
   /** Cards other modules offer for Tonight (element or null each): the Lab's check-in, the game's welcome-back,
-      overnight check or weekly challenge, this week's mission. They never block Start. */
+      overnight check or weekly challenge, this week's mission, Seek weeks (plan D8: this week's Seek and a Seek sitting,
+      only for players who opted in). They never block Start. */
   function moduleCards() {
-    var out = [];
-    [ES.lab && ES.lab.homeCard, ES.game && ES.game.homeCard, ES.ex.missions && ES.ex.missions.homeCard].forEach(function (fn) {
+    var out = [], G = ES.game;
+    // the game may offer several cards as an array (homeCards); else one element, which may be a group of cards
+    var game = G && typeof G.homeCards === 'function' ? G.homeCards : G && G.homeCard;
+    [ES.lab && ES.lab.homeCard, game, ES.ex.missions && ES.ex.missions.homeCard, ES.ex.seek && ES.ex.seek.homeCard].forEach(function (fn) {
       if (typeof fn !== 'function') return;
-      try { var el = fn(); if (el && el.nodeType === 1) out.push(el); } catch (e) { if (win.console) console.error('[home card]', e); }
+      try {
+        var el = fn();
+        (Array.isArray(el) ? el : [el]).forEach(function (x) { if (x && x.nodeType === 1) out.push(x); });
+      } catch (e) { if (win.console) console.error('[home card]', e); }
     });
     return out;
   }
@@ -90,7 +99,7 @@
           { id: 'c', role: 'masker', az: 140, dist: 2.6 }, { id: 'd', role: 'masker', az: 95, dist: 3.6 }] }))
       ]),
       U.el('div', { class: 'home-cards' }, [todayCard(), w.weekCard()].concat(moduleCards(), [venueTeaser()])),
-      U.el('nav', { class: 'index', 'aria-label': 'Sections' }, U.el('ul', null, INDEX.map(function (it) {
+      U.el('nav', { class: 'index', 'aria-label': 'Sections' }, U.el('ul', null, INDEX.filter(function (it) { return it[3] !== 'game' || !!ES.ui.screens[it[0]]; }).map(function (it) {
         var later = !ES.ui.screens[it[0]] && ES.ui.placeholders[it[0]];
         return U.el('li', null, U.el('a', { href: '#' + it[0], class: 'index-row', 'data-index-link': it[0] }, [
           U.el('span', { class: 'index-name' }, it[1]), U.el('span', { class: 'index-desc' }, it[2]),

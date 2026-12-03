@@ -308,3 +308,20 @@ docs/dev/requests.md (18:13 proposal, superseded by m4-engine 18:29; replies 19:
   answers open (harness.wait_open): a faster tap is set aside by the engine (600 ms floor).
 - Open: the Lab's and the game's pack waits (requests to m6-lab and m5-game, 19:07 UTC); disk vs HEAD index: other
   builders' uncommitted scripts stay out until they commit and rebuild with --rev HEAD.
+
+## 2026-12-03 20:25 UTC — fix-1 (brief docs/dev/briefs/fix-1.md; shell paths for this task)
+- Store: js/core/store-merge.js learner `trace` (Seek Trace, D8) merges per game by the newer `at` (two-way V2 map and
+  the field rule for the three-way merge); compacted log entries keep a Seek set's `trace: {b}` (Trace boards are not
+  Search trials, for the plateau check).
+- Home (js/ui/screens/home.js): ES.ex.seek.homeCard beside the other module cards (Seek weeks, opted-in players only);
+  ES.game.homeCards() (an array) used when the game offers it, else homeCard (an element or a group); index rows
+  "Daily minute" and "Seasons" when the game registers those screens (requests 18:53 and 19:19 UTC).
+- Week card (js/ui/widgets.js): the player's own plan from the game (ES.game.rhythm.status(), only once set): "Your
+  plan: 3 sessions …", the ring has max(5, plan + 1) segments with the plan's first; without a plan, 4–5 as before.
+- index.html: the committed block now loads the game's committed files (ui-home, screen-daily, screen-season), built
+  with `node tools/build-index.mjs --rev HEAD` (unchanged otherwise). sw.js still needs its release rebuild (lead).
+- Tests: tests/e2e/run_all.py runs ex_b_trace.py with --only=ex_b; harness.wait_open taps 500–900 ms after the answers
+  open (R8 floor 400 ms); tests/e2e/shell_fix1.py (new, 9 checks: the trace record across a reload, the Seek weeks
+  card, the index rows, the week card with a plan, 360 px). Note: a reload within a few ms of a store write could miss
+  it in headless Chromium on file:// (seen only in this suite, never with a pause); the suite waits 0.8 s.
+  tests/unit/core.m4.test.mjs +1 (trace merges, compacted trace.b). Unit 408/408.

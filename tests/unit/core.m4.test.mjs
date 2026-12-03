@@ -38,6 +38,20 @@ export const tests = {
     assert.equal(r.fa.crowd.at, 30, 'fa: the newer write');
     assert.equal(r.d0, 'Tue Dec 01 2026', 'd0: the earlier day');
   },
+  'learner trace (Seek Trace, D8): the newer record per game wins in both merges; compacted log entries keep the board count'(ES, assert) {
+    const SC = ES.core.storeSchema;
+    const a = { v: 1, at: 500, ceil: 3, n: 9 }, b = { v: 1, at: 400, ceil: 5, n: 8 };
+    assert.deepEqual(SC.mergeLearner({ v: 2, n: 1, trace: { seek: a } }, { v: 2, n: 1, trace: { seek: b } }).trace.seek, a, 'two-way: the newer at');
+    assert.deepEqual(SC.mergeLearner({ v: 2, n: 1, trace: { seek: b } }, { v: 2, n: 1 }).trace.seek, b, 'kept when the save lacks it');
+    const r = SC.mergeRecord('learner', { v: 2, trace: { seek: { v: 1, at: 100 } } }, { v: 2, trace: { seek: b } }, { v: 2, trace: { seek: a } }, { oursNewer: true });
+    assert.deepEqual(r.trace.seek, a, 'three-way: the newer at, though ours is newer as a write');
+    const sessions = Array.from({ length: SC.KEEP_FULL + 1 }, (_, i) => ({ id: 's' + i, start: i + 1, end: i + 2, activeMs: 1, mode: 'edge',
+      sets: [{ ex: 'seek', n: 6, correct: 4, idx: 0, focus: 'snr', end: { snr: 2 }, trace: { b: 4, f: 3, err: 1.2, st: { v: 1, at: 9 } } }] }));
+    const c = SC.compactLog(sessions);
+    assert.equal(c[0].c, 1, 'the oldest session is compacted');
+    assert.deepEqual(c[0].sets[0].trace, { b: 4 }, 'a compacted Seek set keeps how many of its trials were Trace boards');
+    assert.equal(c[c.length - 1].sets[0].trace.err, 1.2, 'a recent session keeps the whole entry');
+  },
   'profile.settings.answerTap: absent in older profiles (read as off), kept as set, and an old profile reads back unchanged'(ES, assert) {
     const SC = ES.core.storeSchema;
     const def = SC.sanitizeRecord('profile', { v: 1, settings: { theme: 'dark' } });

@@ -1,5 +1,6 @@
-/* ES.ui.w — small shared pieces for the shell's screens: the weekly ring (4–5 sessions a week, PLAN's dose; a new week
-   simply starts a new ring, and nothing is ever lost or warned about), the after-set glyph row, the page
+/* ES.ui.w — small shared pieces for the shell's screens: the weekly ring (4–5 sessions a week, PLAN's dose, or the
+   player's own weekly plan once set in the game, 1.1 C5; a new week simply starts a new ring, and nothing is ever lost
+   or warned about), the after-set glyph row, the page
    header and footer with the permanent Chimera link, and dial-value formatting. */
 (function (ES, win) {
   'use strict';
@@ -21,27 +22,40 @@
     var log = ES.core.store.peek('log'), d = U.dayKey(), real = ES.ui.session.realAvailable();
     return (log.sessions || []).filter(function (s) { return U.dayKey(s.start) === d && (!s.demo || !real) && counts(s); }).length;
   }
-  /** The weekly ring: five segments; the first four are the "good rhythm" goal, the fifth is extra. */
-  function weekRing(count) {
-    var r = 34, c = 2 * Math.PI * r, gap = 4, seg = c / RING_SEGMENTS - gap;
+  /** The player's own weekly plan when they set one in the game (plan C5: ES.game.rhythm.status() → {n, set}), so the
+      card and the game never disagree (requests 2026-12-03 19:19 UTC); null without one (the 4–5 rhythm). */
+  function weekPlan() {
+    var R = ES.game && ES.game.rhythm;
+    try { var s = R && typeof R.status === 'function' ? R.status() : null; return s && s.set && s.n >= 1 && s.n <= 7 ? s.n : null; }
+    catch (e) { return null; }
+  }
+  /** The weekly ring: five segments (or the plan's sittings and one more); the first four (the plan's) are the goal,
+      the rest extra. */
+  function weekRing(count, plan) {
+    var goal = plan || GOOD_RHYTHM[0], segs = Math.max(RING_SEGMENTS, goal + 1);
+    var r = 34, c = 2 * Math.PI * r, gap = 4, seg = c / segs - gap;
     var svg = U.svg('svg', { class: 'week-ring', viewBox: '0 0 88 88', role: 'img',
-      'aria-label': U.plural(count, 'session') + ' this week; ' + GOOD_RHYTHM[0] + ' to ' + GOOD_RHYTHM[1] + ' is a good rhythm' });
-    for (var i = 0; i < RING_SEGMENTS; i++) {
+      'aria-label': U.plural(count, 'session') + ' this week; ' + (plan ? 'your plan is ' + plan : GOOD_RHYTHM[0] + ' to ' + GOOD_RHYTHM[1] + ' is a good rhythm') });
+    for (var i = 0; i < segs; i++) {
       var on = i < count;
-      svg.appendChild(U.svg('circle', { class: 'wr-seg' + (on ? ' is-on' : '') + (i >= GOOD_RHYTHM[0] ? ' is-extra' : ''), cx: 44, cy: 44, r: r,
+      svg.appendChild(U.svg('circle', { class: 'wr-seg' + (on ? ' is-on' : '') + (i >= goal ? ' is-extra' : ''), cx: 44, cy: 44, r: r,
         'stroke-dasharray': U.round(seg, 2) + ' ' + U.round(c - seg, 2), 'stroke-dashoffset': U.round(-(i * (seg + gap)) + c / 4, 2) }));
     }
-    svg.appendChild(U.svg('text', { class: 'wr-num', x: 44, y: 50 }, count > RING_SEGMENTS ? RING_SEGMENTS + '+' : String(count)));
+    svg.appendChild(U.svg('text', { class: 'wr-num', x: 44, y: 50 }, count > segs ? segs + '+' : String(count)));
     return svg;
   }
   function weekCard() {
-    var n = sessionsThisWeek();
-    var text = n === 0 ? 'A new week. Four or five sessions make a good rhythm; any day works.'
+    var n = sessionsThisWeek(), p = weekPlan();
+    var text = p ? (n === 0 ? 'A new week. Your plan: ' + U.plural(p, 'session') + '; any day works.'
+      : n < p ? 'Your plan: ' + U.plural(p, 'session') + ' this week. Missed days cost nothing.'
+      : n <= p + 1 ? 'Your plan for this week is met. Extra sessions are welcome, never needed.'
+      : 'Beyond your plan this week. Rest days help learning settle.')
+      : n === 0 ? 'A new week. Four or five sessions make a good rhythm; any day works.'
       : n < GOOD_RHYTHM[0] ? 'Four or five sessions a week make a good rhythm. Missed days cost nothing.'
       : n <= GOOD_RHYTHM[1] ? 'You are in the good rhythm for this week. Extra sessions are welcome, never needed.'
       : 'Beyond the good rhythm this week. Rest days help learning settle.';
-    return U.el('section', { class: 'card week', 'aria-label': 'This week' }, [
-      weekRing(n),
+    return U.el('section', { class: 'card week', 'aria-label': 'This week', 'data-week-plan': p ? String(p) : '' }, [
+      weekRing(n, p),
       U.el('div', { class: 'week-text' }, [U.el('h2', { class: 'h-small' }, 'This week · ' + U.plural(n, 'session')), U.el('p', { class: 'hint' }, text)])
     ]);
   }

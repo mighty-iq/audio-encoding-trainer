@@ -28,7 +28,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 STANDALONE = [
     ['audio_render.py', '--quick'],
     ['ex_a_tutorial.py'], ['ex_a_tutorial.py', '--miss'], ['ex_a_layout.py', '--quick'],
-    ['ex_b_tutorial.py'], ['ex_b_layout.py', '--quick'], ['ex_b_map.py'], ['ex_b_own.py'], ['ex_b_sound.py'],
+    ['ex_b_tutorial.py'], ['ex_b_layout.py', '--quick'], ['ex_b_map.py'], ['ex_b_own.py'], ['ex_b_sound.py'], ['ex_b_trace.py'],
     ['lab_e2e.py'],
     ['game_all.py', '--held'],
     ['pwa.py', '--held'],
