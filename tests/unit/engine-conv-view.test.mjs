@@ -25,12 +25,13 @@ export const tests = [
   } },
   { name: 'prepare: the prompt names no question before the sound; a typed round gets one line per question', fn(ES, assert) {
     const M = ES.ex.conversation, t = M.prepare(trial(ES, 'p1'));
-    assert.equal(t.question.prompt, 'Listen to the whole conversation, then answer.');
+    assert.equal(t.question.prompt, 'Listen to the whole conversation.');
+    assert.equal(t.feedback.text.split('\n').length, t.meta.turns.length, 'the words one turn a line');
     t.question.slots.forEach((s) => assert.ok(t.question.prompt.indexOf(s.label) < 0));
     const ty = trial(ES, 'p2', { answer: { mode: 'type', n: null, step: 'type' } });
     ty.question.mode = 'type'; ty.question.typeLayout = 'one';           // as js/engine/flow.js sets it
     M.prepare(ty);
-    assert.equal(ty.question.typeLayout, 'each'); assert.ok(/type the answers/.test(ty.question.prompt));
+    assert.equal(ty.question.typeLayout, 'each'); assert.equal(ty.question.prompt, 'Listen, then type both answers.');
     assert.equal(M.prepare(ty), ty, 'idempotent');
   } },
   { name: 'review: what a wrong pick was, the words one turn a line, the conversation again after a miss', fn(ES, assert) {
@@ -40,7 +41,7 @@ export const tests = [
       const t = M.prepare(trial(ES, 'r' + i)), [g, w] = t.question.slots;
       const ctxFoil = Object.keys(g.foils).find((f) => g.foils[f] === 'context');
       const right = ES.engine.score(t, { picks: [g.answer, w.answer] }), rv = M.review(t, right);
-      assert.equal(rv.text, 'Right: ' + w.answer + ' said “' + g.answer + '”.'); found.right++;
+      assert.equal(rv.text, w.answer + ' said “' + g.answer + '”.'); found.right++;
       assert.deepEqual(rv.auto, []);
       const lines = rv.words.split('\n');
       assert.equal(lines.length, t.meta.turns.length); assert.ok(lines[0].indexOf('Voice 1: ') === 0, lines[0]);

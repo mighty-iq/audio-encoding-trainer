@@ -700,3 +700,51 @@ Open
   "crowd: no voice material" in tutorials; the full build is ready in 'first' for every exercise (Repair and Echo
   through the call-sign fallback), so nothing changes there. engine-follow's D1 test now expects every pack staged
   'lab' (probe-weekly joined). ES.audio.native.liltOk untouched (false). Unit 409/409 with the new data.
+
+## 2026-12-03 21:44 UTC — m6-conv: Conversation generator (brief docs/dev/briefs/m6-conv.md; CONTRACTS-v1.1 §10 D7)
+Files (new): js/engine/items/conversation.js; tests/unit/engine-conv.test.mjs, engine-conv-solver.mjs, engine-conv-view.test.mjs.
+- Registered at load, js/engine/dials.js untouched: ES.engine.dials.conversation = snr (cont, −10 … 25 dB, start 15, slope
+  0.25, prior 2 ± 5), talkers (2 | 3), overlap (six steps of the gap from a turn's last word to the next turn's first,
+  drawn per change: [0.5, 0.9], [0.25, 0.5], [0.05, 0.25], [−0.15, 0.1], [−0.3, 0], [−0.5, −0.15] s; our steps), similar
+  (women and men; same sex; same sex, similar pitch = the stimuli's pair classes); live swell (0–15 dB) and pace (to
+  ±35 %, as Echo) through ES.engine.liveDials + installLive; dialMeta {gamma 0.33, gammaOf (1/4 + 1/k)/2, slots 2,
+  primary snr, setTrials 10, secPerTrial 20}; delivery limit 'conversation.similar' (similar pitch with two talkers only);
+  ES.engine.dialPhrase wrapped for 'conversation' only; margins computed as dials.js does.
+- A trial: one exchange of the class the dials name; turns placed by the overlap step; a fresh party mix (items/data.js
+  noiseMix: live babble, a synthetic noise, a party or café recording on 45 % of trials, one tilt) at −snr; a room on 25 %
+  of trials from variety 0.6; talkers placed ±25–45° with headphones (else drawn together, one place); the always-on floor
+  and the live dials on every talker (a dip or lean on the asked word); lead-in. Questions: the gist question (4
+  options) and "Who said it?" (Voice 1 … k in the order they speak in what is played); at the typed top step
+  (setting.answer.mode 'type') two gist questions. meta per §6 (items, voices with the asked talker first, cond = the
+  class, levelRank 1, f0gap from the content, bed, masker = the mix, scoredAt, live, stress, yardstick) plus exchange,
+  question(s), skip, speakers, turns with their times, gaps.
+- A3 least-heard-first: per player and class a fresh order each pass (pass = learner.state.cond['conversation:<class>'].n
+  over the class size), no exchange back within six trials of the class, none twice in a set (memo on the flow's set);
+  a returning exchange repeats its last question in 0.28 of returns.
+- Voices balanced (the scripts give one voice 0.58–0.62 of the asked words with two talkers): two-talker classes play a
+  share overheard from the second turn (mixed 0.22, same 0.37, similar 0.27; the other talker then speaks first, and
+  first-turn questions are asked more often in the full version, so every answer word keeps its share); three-talker
+  classes scale each question by its talker's factor (fitted). Every voice is the answer 1/k ± 0.002 in every class.
+- Options (house rule; Repair's ST-02): only answers of the same class, drawn as often as they are asked (a word that
+  answers two questions, 'work' and 'bridge', counts once); one context foil = a said word that answers no question
+  asked here, drawn by how often it is asked; said words that nearly sound like the answer (data/phon.js phonemes,
+  distance ≤ 0.75, or listed sound-alikes) are no context foils (in mixed3 they made the answer the phonetic centre);
+  words of the question, homophones and forms of the answer never; a second sound-alike of the answer → redraw.
+- Tutorials: the 12 shortest woman-and-man exchanges, heard from the start; the step's voice; the example takes a
+  question whose answer and another said word have same-length sound-alikes (all three option kinds), practice other
+  exchanges; the last four tutorial exchanges avoided; no recording, no lead-in.
+- Tests (all pass): unit engine-conv 12 + engine-conv-view 4; full unit suite 425/425. Solver (independent, own index):
+  0 failures on 10,000 seeds over every dial level, typed and tapped, headphones, yardsticks. House shortcut responders
+  (tests/sim/shortcuts.mjs, the gist label keyed as one word list = a vocabulary responder): all-bin accuracy vs chance
+  both 0.325–0.345 vs 0.333, gist 0.231–0.264 vs 0.250, who 0.406–0.426 vs 0.416; every bin within chance + 0.05 (+2.5
+  SE in small bins). Reported, not failed: a responder that hears which voice talked longest picks the asked word's
+  speaker 0.472 vs 0.416 (two-talker classes 0.66–0.69 vs 0.50; three-talker at chance); guard +0.10.
+Decisions for the lead to log (DECISIONS.md is lead-owned)
+- Who said it: options = the voices in the order they speak in what was played; a share of two-talker trials overheard
+  from the second turn and talker factors for three talkers keep every voice the answer equally often.
+- Options from the class's answers only (Repair's ST-02 rule): the authored sound-alike foils appear only where they are
+  answers of the class; the typed top step carries the precision.
+- Typed top step = two gist questions, no who-question (the answer box cannot mix a typed and a tapped question).
+- Overlap steps and the 25 % room share from variety 0.6 are our choices (no study sets them).
+Open: requests 2026-12-03 21:28 UTC (fix-1: index, planner, condition table, answers STEPS, typeLayout, packs, shell;
+stimuli: packs lists, content size; lead: the talk-time responder, A3 with 69 exchanges, file length 457 lines).

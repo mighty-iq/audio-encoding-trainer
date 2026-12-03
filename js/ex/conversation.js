@@ -54,7 +54,10 @@
     var st = doc.createElement('style');
     st.id = 'es-conv-css';
     var B = '.trial-body:has(.f-voice[data-id^="conv-"])', FB = B + '[data-state="feedback"]';
-    st.textContent = B + ' .fb-words { white-space: pre-line; } ' +
+    // typing with a phone keyboard open: each line carries its question, so the "Your answers:" status and the empty
+    // actions row step aside, and the shell's text row (which shrinks when the window is short) keeps the condition and
+    // the prompt clear of the first line
+    st.textContent = B + ' .fb-words, ' + B + ' .fb-text { white-space: pre-line; } .trial-body.is-typing:has(.f-voice[data-id^="conv-"]) .trial-status, .trial-body.is-typing:has(.f-voice[data-id^="conv-"]) .trial-actions:empty { display: none; } ' +
       '@media (max-height: 760px) and (orientation: portrait) { ' + FB + ' .trial-field { display: none; } ' + FB + ' .trial-text { align-self: end; } } ' +
       '@media (max-height: 720px) { ' + B + ' .answer { gap: 6px; } ' + B + ' .key { min-height: 44px; padding-top: 4px; padding-bottom: 4px; } }';
     doc.head.appendChild(st);
@@ -65,10 +68,13 @@
     if (!t || t._conv || t.ex !== 'conversation') return t;
     t._conv = true;
     css();
-    var qq = t.question || (t.question = {}), typed = qq.mode === 'type';
+    var qq = t.question || (t.question = {}), typed = qq.mode === 'type', two = (qq.slots || []).length > 1;
     // typed: one line per question, labelled with it (as Echo); scoring reads typeLayout too (ES.engine.score)
-    if (typed && (qq.slots || []).length > 1) qq.typeLayout = 'each';
-    qq.prompt = typed ? 'Listen to the whole conversation, then type the answers.' : 'Listen to the whole conversation, then answer.';
+    if (typed && two) qq.typeLayout = 'each';
+    // one line at 360 px, so a phone keyboard leaves the prompt clear of the first typed line
+    qq.prompt = typed ? (two ? 'Listen, then type both answers.' : 'Listen, then type the answer.') : 'Listen to the whole conversation.';
+    // the words one turn a line wherever they show (the example's text, the with-words replay)
+    if (t.feedback && t.feedback.text) t.feedback.text = wordsOf(t);
     return t;
   };
   /** The conversation's words, one turn a line ("Voice 1: …"). */
@@ -87,7 +93,7 @@
       else if (r.foil === 'context') lines.push(q(r.picked) + ' was said too, but it does not answer “' + s.label + '”.');
       else if (r.foil === 'neighbour') lines.push(q(r.picked) + ' sounds like ' + q(r.answer) + '.');
     });
-    if (result.correct) lines.push(who ? 'Right: ' + who + ' said ' + q(gist.answer) + '.' : 'Both answers right.');
+    if (result.correct) lines.push(who ? who + ' said ' + q(gist.answer) + '.' : slots.length > 1 ? 'You caught both.' : 'You caught it.');
     else if (!lines.length) lines.push(typed ? 'The answers were ' + slots.map(function (s) { return q(s.answer); }).join(' and ') + '.' : 'The right answers are marked.');
     return { text: lines.join(' '), words: wordsOf(t), auto: result.correct ? [] : [0] };
   };

@@ -420,7 +420,7 @@
       id: 'conversation-' + C().seedOf(rng).toString(36), ex: EX, seed: setting.seed || null,
       setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup, live: C().liveSetting(L), answer: setting.answer || undefined },
       audio: audio,
-      question: { prompt: typed ? 'Listen to the whole conversation, then type the answers.' : 'Listen to the whole conversation.', slots: slots },
+      question: { prompt: typed ? (slots.length > 1 ? 'Listen, then type both answers.' : 'Listen, then type the answer.') : 'Listen to the whole conversation.', slots: slots },
       // after a miss the shell replays the same mix with the words on screen (A5)
       feedback: { text: text, replays: [C().withWords(audio), { label: 'The voices alone', audio: alone }] },
       picture: { voices: vs, maxDist: 3.2, labels: false, title: 'A conversation of ' + e.talkers + ' voices at a party, numbered in the order they speak' +

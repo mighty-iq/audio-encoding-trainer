@@ -189,3 +189,25 @@ Next: rerun ex_a_tutorial.py --miss once the shell fix lands; then final report.
 - tests/e2e/ex_a_common.py: the fixture world's packs count as loaded (requests 19:12 UTC: without it the D1 gate
   stopped every fixture-world test at "Some sounds could not be loaded"); answer() waits ~500 ms after the answers
   open (R8 floor 400 ms, lead's amendment). Runs: ex_a_tutorial 68/68, --miss and layout --quick pass.
+
+## 2026-12-03 21:44 UTC — m6-conv: Conversation view (js/ex/conversation.js; brief docs/dev/briefs/m6-conv.md)
+- A 'keyword' exercise: copy (short, card, the bet marked new and untested as training, from R3 §5 Lin & Carlile 2015:
+  about 10 points of words and 7–9 of comprehension when the voice to follow moved between turns), Help per dial (ranges
+  from the engine's dials), tips, three strategy cards (conversation.switch, .tag, .thread; ES.ex.strategies.add),
+  venues fallback (party, bar, restaurant).
+- prepare(): a one-line prompt while the sound plays (the questions come with the options, after the sound: A2); typed
+  rounds get one line per question (typeLayout 'each'; flow sets 'one' for all but Echo, request to fix-1); the words
+  one turn a line. review(): a said-but-wrong word, a sound-alike, the other voice; the words per turn; after a miss
+  the conversation again with its words (A5). CSS (injected, scoped to Conversation trials): words keep their lines;
+  feedback hides the field on portrait screens ≤ 760 px high; keys 44 px under 720 px; while typing, the "Your answers:"
+  status and the empty actions row step aside (the shell's text row shrinks in a 360×360 window and the prompt ran
+  under the first typed line).
+- Tutorial: caption, example (all option kinds annotated), two practice conversations (Voice 2's word, then Voice 1's,
+  the right answer in keys 3 and 1), caption; the runner adds the Chimera link.
+- Browser test tests/e2e/ex_conv.py (+ ex_conv_common.py; real data over the harness's HTTP server, the page adds my
+  two scripts until index.html lists them): `tools/with-browser.sh python3 tests/e2e/ex_conv.py` 41/41 at 360×640 —
+  fresh player: tutorial 38.9 s of simulated play, Chimera link, the answers out of sight while a conversation plays,
+  every trial fits while answering and in feedback, right answers accepted, a miss replays with its words one turn a
+  line; returning player: typed round, one labelled line per question, line and Done in view with the keyboard open,
+  prompt clear of the first line; no page errors.
+- Open (requests 21:28 UTC): ORDER/NAMES/Home tile/run_all, the typed intro's "in any order" for Conversation (shell).
