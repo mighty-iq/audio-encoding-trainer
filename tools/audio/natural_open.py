@@ -28,10 +28,13 @@ import plan as P  # noqa: E402
 from common import (CORPORA, SR, Log, Results, active_level_db, load_audio, norm_words, save_clip, trim,  # noqa: E402
                     wav_path)
 from natural import AM_ACCENT, DIGITS, age_band, fetch, load_meta, save_meta, shipped  # noqa: E402
-from natural_librivox import ANNOUNCE, AUTHOR, BASE, cut, sentences  # noqa: E402
+from natural_librivox import AUTHOR, BASE, cut, sentences  # noqa: E402
 
-QUOTA = {'train': {'f': 11, 'm': 11, 'per': 2, 'files': 4}, 'probe': {'f': 4, 'm': 4, 'per': 10, 'files': 8}}
-MIN_S, MAX_S, MIN_W, MAX_W, MIN_ZIPF = 2.0, 5.5, 5, 14, 3.0
+QUOTA = {'train': {'f': 11, 'm': 11, 'per': 2, 'files': 10}, 'probe': {'f': 4, 'm': 4, 'per': 10, 'files': 40}}
+MIN_S, MAX_S, MIN_W, MAX_W, MIN_ZIPF = 2.0, 6.0, 5, 16, 3.0
+# narrower than natural_librivox.ANNOUNCE (whose "this is a" and "end of" also caught ordinary sentences)
+ANNOUNCE_11 = re.compile(r'librivox|chapter|section|recording|public domain|read by|dot org|www|volunteer|'
+                         r'for more information', re.I)
 ARCHAIC = {'thee', 'thou', 'thy', 'thine', 'ye', 'hath', 'doth', 'shalt', 'wilt', 'twas', 'tis', 'ere', 'whence',
            'thence', 'whither', 'hither', 'unto', 'nay', 'aye', 'o', 'oft', 'betwixt', 'amongst', 'whilst', 'thereof'}
 STOP = set('a an the and or but if so of to in on at by for with from as is are was were be been am do does did '
@@ -83,7 +86,8 @@ def librivox(log, res, meta):
     used = {k.split('.')[1][1:] for k in res.rows if k.startswith('librivox.')}      # 1.0 readers and earlier tries
     piper = {v[1:] for v in P.PIPER_VOICES}
     rng = random.Random('earshot-librivox-1.1')
-    pool = [r for r in sorted(readers) if r not in used and r.lstrip('0') not in {p.lstrip('0') for p in piper}]
+    pool = [r for r in sorted(readers) if r not in used and len(readers[r]) >= 15     # enough files for 10 sentences
+            and r.lstrip('0') not in {p.lstrip('0') for p in piper}]
     rng.shuffle(pool)
     have = {'train': {'f': 0, 'm': 0}, 'probe': {'f': 0, 'm': 0}}
     for vid, d in meta.items():                       # readers this step kept before (resume)
@@ -97,8 +101,10 @@ def librivox(log, res, meta):
         if tried > 400:
             break
         tried += 1
-        vid, kept, sex, set_ = f'r{rd}', [], None, None
-        for f in sorted(readers[rd])[:max(q['files'] for q in QUOTA.values())]:
+        vid, kept, sex, set_, dead = f'r{rd}', [], None, None, False
+        for fi, f in enumerate(sorted(readers[rd])):
+            if dead or fi >= QUOTA[set_ or 'train']['files'] or (set_ and len(kept) >= QUOTA[set_]['per']):
+                break
             local = CORPORA / 'dns-librivox' / 'wav' / f.split('/')[-1]
             if not fetch(BASE + f, local):
                 log('fetch failed', f)
@@ -106,17 +112,16 @@ def librivox(log, res, meta):
             x = load_audio(local)
             for (a, b, text) in sentences(x, p_rec):
                 words = norm_words(text)
-                if not (MIN_S <= b - a <= MAX_S) or not (MIN_W <= len(words) <= MAX_W) or ANNOUNCE.search(text) \
+                if not (MIN_S <= b - a <= MAX_S) or not (MIN_W <= len(words) <= MAX_W) or ANNOUNCE_11.search(text) \
                         or AUTHOR.search(text) or not common_enough(words, text):
                     continue
                 y = trim(cut(x, a, b))
                 if sex is None:                       # decide the reader's set from its voice before more work
                     f0 = f0_median(y)
                     sex = 'f' if f0 and f0 >= 165 else ('m' if f0 and f0 <= 150 else None)
-                    if sex is None:
-                        break
-                    set_ = next((s for s in ('probe', 'train') if have[s][sex] < QUOTA[s][sex]), None)
+                    set_ = next((s for s in ('probe', 'train') if sex and have[s][sex] < QUOTA[s][sex]), None)
                     if set_ is None:
+                        dead = True
                         break
                 ys = shipped(y)
                 p_txt, _ = p_rec.run(ys)
@@ -138,8 +143,6 @@ def librivox(log, res, meta):
                 kept.append(row)
                 if len(kept) >= QUOTA[set_]['per']:
                     break
-            if sex is None or set_ is None or len(kept) >= QUOTA[set_]['per']:
-                break
         need = QUOTA[set_]['per'] if set_ else 0
         if set_ and len(kept) >= (need if set_ == 'probe' else 1):
             for r in kept:

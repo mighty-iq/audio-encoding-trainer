@@ -4,8 +4,9 @@
   content word (not a function word, at least 3 letters, not a Lab matrix word) that lasts at least MIN_WORD_S in
   every clip of the item; a low-context sentence loses only its keyword (its frame words recur across items and
   would be known by heart). The keyword is always losable when its clips have its word time.
-- `repairNeighbours`: for every losable word, the other losable words that sound alike (CMU dictionary: at most two
-  phonemes apart and the same stressed vowel, else at most one phoneme apart), closest first, up to 6.
+- `repairNeighbours`: for every losable word, the other losable words that sound alike (CMU dictionary: one phoneme
+  apart, or two apart with the same stressed vowel and syllable count in words of four or more phonemes), closest
+  first, up to 6.
 - `voicesLines`: the shared Voices lines with the voices that say each one (`voices`), for "who is talking?".
 - `open` / `openProbe`: natural read sentences (LibriVox) with their content-word indices `keys`, training and
   Lab (held-out readers) respectively; `id` is the clip id.
@@ -57,11 +58,17 @@ def repair_lose(items, man):
 
 
 def sound_alike(a, b):
+    """One phoneme apart, or two apart with the same stressed vowel and syllable count in words of four or more
+    phonemes (so "add" and "bath" are not offered as sound-alikes)."""
     def stressed(w):
         p = lexicon.prons(w, stress=True)
         return next((ph[:-1] for ph in p[0] if ph.endswith('1')), None) if p else None
     d = lexicon.phon_distance(a, b)
-    return d <= 1 or (d <= 2 and stressed(a) is not None and stressed(a) == stressed(b))
+    if d <= 1:
+        return True
+    pa, pb = lexicon.prons(a), lexicon.prons(b)
+    return (d == 2 and pa and pb and min(len(pa[0]), len(pb[0])) >= 4 and stressed(a) is not None
+            and stressed(a) == stressed(b) and lexicon.syllables(a) == lexicon.syllables(b))
 
 
 def repair_neighbours(pool, n=6):

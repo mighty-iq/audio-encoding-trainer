@@ -9,7 +9,12 @@ espeak-ng and the recognisers run at build time only; the app gets MP3 clips and
 - `audio/pack-<name>.js` — `ES.packs['<name>'] = {clipId: base64 MP3}` (16 kHz mono, CBR 24 kbps, LAME Info frame).
 - `data/manifest.js` — `ES.data.manifest = {version, sr, kbps, built, clips}`; per clip `pack, voice, kind, text,
   words, dur, adb, set, asr:{ok}` plus `wt` (word [start, end] s, phrases and sentences), `tags`, `item` (vocab id),
-  `rate` (synthesis speed), `bed` (bed category), `diff` (dB, matrix words).
+  `rate` (synthesis speed), `bed` (bed category), `diff` (dB, matrix words). 1.1 adds: `kbps` (16 on training beds;
+  absent = the manifest's 24), `keys` (content-word indices of natural open-set sentences), and for `kind:'rir'`
+  (measured rooms) `fmt:'wav'` (16-bit PCM WAV, not MP3), `rt60` (s, T20), `edt` (s), `drr` (dB), `c50` (dB) and
+  `room` {type, name, size ('small'|'medium'|'large'|'hall', lead ruling R1), dist (m, measured from the direct
+  sound's delay), head, az, ear, delayMs}; beds carry a `scene:<DEMAND code>` tag.
+- `data/packs.js` — 1.1 adds `stage` per pack: 'first' (what a first session needs), 'later', 'lab'.
 - `data/voices.js` — per voice `src, sex, accent, set, licence, f0` (median Hz), `f0sd` (1.1: within-utterance F0
   movement, SD in semitones re each clip's median, median over the voice's clips; table below), `clips`, and where it applies
   `tier`, `cast {name, venue, blurb}`, `ageBand`, `label`, `noise:true` (pseudo-voices of beds). `accent` is the
@@ -20,8 +25,12 @@ espeak-ng and the recognisers run at build time only; the app gets MP3 clips and
   recogniser accuracy at 0 dB SNR (1 = easiest), not a measure of accent strength.
 - `data/vocab.js` — names, numbers, nouns, rhymes, family, neighbours (nouns, numbers, names), sus, susPools,
   phrases (Far), repair (one item per sentence), echo (+ echoValues), intros {voiceId: text}, stories, matrix
-  {name, verb, num, adj, obj, slots}, twovoices.
-- `data/packs.js` — per pack `bytes` (MP3), `file`, `fileBytes`, `clips`, `dur`, `exercises`.
+  {name, verb, num, adj, obj, slots}, twovoices. 1.1 adds (additive, CONTRACTS-v1.1 §5): `repair[i].lose` (word
+  indices that may be the lost word: any content word of a high-context sentence that lasts >= 0.12 s in its
+  clips, only the keyword in a low-context one), `repairNeighbours` {word: [losable words that sound alike]},
+  `voicesLines` [{id, text, words, voices}] (the shared Voices lines and who says each), `open` and `openProbe`
+  [{id (clip id), text, words, keys, voice, probe?}] (natural open-set sentences, training and Lab).
+- `data/packs.js` — per pack `bytes` (audio), `file`, `fileBytes`, `clips`, `dur`, `exercises`, `stage` (1.1).
 - `data/ltas.js` — long-term average spectrum of the training speech: `mag` (257 bins of a 512-point FFT at
   16 kHz, dB re the maximum) and `third` (1/3-octave bands 100 Hz-8 kHz), for speech-shaped noise.
 
@@ -58,6 +67,11 @@ espeak-ng and the recognisers run at build time only; the app gets MP3 clips and
    `intel.py` adds `diff` (recogniser accuracy at 0, +3, +6 dB SNR in speech-shaped noise, 10 %/dB, capped ±3 dB;
    the recogniser needs about 10 dB more SNR than people, so lower SNRs left it at the floor) and voice `tier`.
 6. Beds (`noise.py`): 10-s seamless loops (tail cross-faded into the head), -24 dBFS RMS; `adb` of a bed = RMS.
+6b. 1.1 (M3): `content_phrases.py` (Far 170: 30 new carriers), `content_echo.py` (Echo 185: echo-101..200 and a
+   buffer echo-201..225, values least-used-first across all messages), `content_repair.py` (159 pairs; 1.0 order
+   kept), `content_voices.py` (four shared lines) and `jobs.py` job `voices`; `noise.py` 60-s beds; `rooms.py`
+   measured rooms; `natural_open.py` open-set LibriVox readers and AudioMNIST training digits; `vocab11.py` (vocab
+   additions above); `layout.py` (D1 packs); `bed_exposure.py` (the M3 recurrence check); `pitch.py` (F0 movement).
 7. Packing (`pack.py --asr`): every clip is scaled to -24 dBFS active level (beds: RMS; peak at most -1 dBFS) so
    quiet recordings (AudioMNIST at about -50 dBFS) are not thinned by the encoder's hearing-threshold model,
    then MP3 encode (cached by WAV hash), decode, re-measure `dur`/`adb` on the decoded audio,
@@ -108,6 +122,74 @@ espeak-ng and the recognisers run at build time only; the app gets MP3 clips and
   every one of the 12 texts keeps at least 4 actors for Two voices.
 - LibriVox (ST-14): 4 of the first 6 readers' clips were title or section announcements; they were dropped and the
   reader pass now looks further into each reader's files for a body sentence.
+
+## 1.1 (M3): decisions, findings and requests to other owners
+
+Sources and licences (each read in the source repository itself; raw files stay in the corpora folder outside the
+repository, `../corpora/<name>/`):
+- MS-SNSD (`ms-snsd/`): README "Dataset licenses": Freesound clips "Only files with CC0 licenses", DEMAND CC BY-SA
+  3.0. 1.1 fetched 14 more files (bus, kitchen, living room, office, hallway scenes; babble clips 4-12 and the test
+  set's babble 1-8).
+- LibriVox via DNS-Challenge 2020 (`dns-librivox/`; licence files in `dns-librivox/docs/`): README "Dataset
+  licenses" lists LibriVox under its public-domain terms; repository docs CC BY 4.0, code MIT.
+- AudioMNIST (`audiomnist/repo/LICENSE`): MIT.
+- Measured rooms (`air/`): the Aachen Impulse Response database as packaged in OpenSLR 28 inside the DNS-Challenge
+  branch interspeech2021/adddata (`dns2021/files.txt` is the branch's file list; no audio besides AIR). The folder's
+  LICENSE is Apache-2.0 and its README names AIR, RWCP and REVERB 2014 as the sources of the real responses; only
+  the AIR files are used (RWCP and REVERB terms unverified). AIR's own MIT notice is on the RWTH site, which this
+  machine cannot reach; we follow the package's Apache-2.0 terms and credit AIR.
+- Not used: the HybridReverb2 database (`hybridreverb2/`, CC BY-SA 4.0): its preset notes say the responses "were
+  generated with tinyAVE, the auralization software", i.e. simulated rooms, so they do not meet D3 (R6 had them as
+  measured). The dataset index `rir-index/` (RoyJames/room-impulse-responses) lists the other measured sets; those
+  with allowed licences (BUT, OpenAIR, MeshRIR, dEchorate, Arni, Motus, MP-RIR) are hosted off GitHub.
+- Build time only: wordfreq 3.1.1 from PyPI (code Apache-2.0, data CC BY-SA 4.0) filters open-set sentences to
+  common words; no frequency data ships.
+
+Formats and coding:
+- Training beds at 16 kbps (2.0 kB/s): measured on four beds, the 16-kbps band levels match the original within
+  0.7 dB up to 3.2 kHz, -0.9 to -2.6 dB at 4 kHz and -3.3 to -6.9 dB at 5 kHz, nothing from 6.3 kHz; at 24 kbps
+  (the speech rate) the 6.3 kHz band is already -10.6 to -16 dB and nothing passes 7 kHz, so the beds lose the
+  4-6 kHz region that the speech itself keeps only partly. 8 kbps cut everything above 3 kHz (rejected). The
+  probe bed stays at 24 kbps (Lab comparability).
+- Room responses ship as 16-bit PCM WAV (decodeAudioData reads WAV everywhere): MP3 coding at 24-48 kbps moved
+  their DRR by up to 3.2 dB, halved the booth's T20 (0.30 -> 0.15-0.18 s) and spread energy before the direct
+  sound (pre-echo); WAV costs about 32 kB per second of response, so the church responses are cut at 3 s (their
+  decay is about -36 dB there).
+- Distances of the measured responses come from the direct sound's delay (343 m/s): the AIR files have the
+  system latency removed (booth: 0.56, 1.07, 1.54 m for positions 1-3).
+
+Content rules (1.1):
+- Repair's lost word may be any content word of a high-context sentence (vocab `lose`); low-context sentences
+  lose only their keyword, because their 40 frames recur across items and would be known by heart.
+- Echo values are assigned least-used-first across all messages (1.0 ones counted), so each answer of a question
+  recurs about equally (the engine's 'frequent' and 'seen' cues of 2026-11-26); no 1.1 value holds a matrix word;
+  messages per detail count: see the vocab numbers below.
+- The Voices lines are said by every cast voice; a voice that misses a line after the speed retries lacks it
+  (`voicesLines[i].voices` lists who says it), so the engine should offer a line only when every candidate has it.
+- Open-set LibriVox sentences: 2.0-5.5 s, 5-14 words, every word in CMUdict, Zipf >= 3.0 and not archaic, no
+  capitalised word after the first, both recognisers agree on the shipped MP3; sex from F0 (no metadata);
+  readers whose id is a Piper voice are skipped (that voice imitates the reader); 8 held-out readers (4 f, 4 m)
+  with 10 sentences each for E1, training readers with up to 2.
+
+Requests to other owners (not done here):
+- engine and audio (D1): the first-session packs only help if the first session draws from them: voice pools at
+  low variety, Far's same-voice room cue (carrier), live babble (`babbleClips` picks any sentence of any voice)
+  and beds should prefer clips whose pack is loaded (`ES.data.packs[name].stage`).
+- shell: new pack files (far-a, strange-a, beds-a, natural, rooms, probe-open) need `node tools/build-index.mjs`
+  for index.html, and the loader can fetch packs by `stage`. The single offline file grows with the total (see the
+  budget below); a file over 16 MiB no longer fits the artifact viewer's single-page publish (publish_files
+  takes up to 32 MiB per file).
+- audio: js/audio/assets.js keeps at most 60 s of decoded audio (LIMIT_SEC); one 60-s bed fills it, so beds need
+  their own allowance or pinning. Measured rooms are WAV clips of kind 'rir' with the room metadata above; the
+  renderer does not use them yet (D3 says next to the synthetic rooms).
+- engine (A1, M3 check): with 1.0's uniform random offsets a daily player hears a half-second of a café bed far
+  more than 4 times a fortnight (table below). The check passes at the 1.1 dose only when the offset is the one
+  the player has heard least, pooled over all beds a trial may use, and a recorded bed plays on at most about 45 %
+  of Far and Echo trials (the rest live babble and synthetic noise); Echo's early café-only draw is the main
+  pressure. The other route is more recorded seconds: the 1.1 dose hears about 8,400 s of beds a fortnight, so
+  every trial with a bed needs about 2,100 s of recordings (about 4.2 MB at 16 kbps).
+- lead (licence texts): the AIR responses come under Apache-2.0, like Kokoro: the in-app credits link the
+  licence; js/ui/licence-texts.js carries only the OFL, CMU and AudioMNIST notices.
 
 ## Numbers (last build)
 <!-- stats:start -->

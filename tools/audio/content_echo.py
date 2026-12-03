@@ -153,9 +153,41 @@ def new_items(old):
     return out
 
 
+# a second 1.1 batch (echo-201..225), kept apart so the first batch stays identical: a buffer against recogniser
+# misses (each message must be heard word for word), without t16, whose "booked table" was often heard as "book"
+NEW_PLAN_2 = [('t9', 5), ('t11', 5), ('t12', 5), ('t15', 5), ('t10', 5)]
+NEW_FIRST_2 = 201
+
+
+def new_items_2(prev):
+    import common
+    rng = random.Random('earshot-echo-1.1-b')
+    use = {}
+    for it in prev:
+        for f in it['facts']:
+            use[(f['slot'], f['value'])] = use.get((f['slot'], f['value']), 0) + 1
+    seq = [tid for tid, n in NEW_PLAN_2 for _ in range(n)]
+    rng.shuffle(seq)
+    out = []
+    for j, tid in enumerate(seq):
+        tpl, slots = ALL_TEMPLATES[tid]
+        vals = {}
+        for sl in slots:
+            pool = NEW_POOLS[sl]
+            lo = min(use.get((sl, v), 0) for v in pool)
+            vals[sl] = rng.choice([v for v in pool if use.get((sl, v), 0) == lo])
+            use[(sl, vals[sl])] = use.get((sl, vals[sl]), 0) + 1
+        text = tpl.format(**vals)
+        facts = [{'cat': QUESTIONS[sl][0], 'value': vals[sl], 'q': QUESTIONS[sl][1], 'slot': sl} for sl in slots]
+        out.append({'id': f'echo-{NEW_FIRST_2 + j:03d}', 'template': tid, 'text': text,
+                    'words': common.norm_words(text), 'facts': facts})
+    return out
+
+
 def all_items():
     old = items()
-    return old + new_items(old)
+    a = old + new_items(old)
+    return a + new_items_2(a)
 
 
 def check():
