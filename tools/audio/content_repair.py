@@ -190,7 +190,34 @@ NEW_HI = [
     ('microscope', 'The scientist looked at the cells under a microscope.'),
     ('stove', 'She heated the pan on the stove.'),
     ('radio', 'In the car we listened to music on the radio.'),
+    # replacements for the keywords below that are also Strange (SUS) words
+    ('toothbrush', 'Every night she cleans her teeth with her toothbrush.'),
+    ('notebook', 'During the lecture she wrote notes in her notebook.'),
+    ('bandage', 'The nurse covered the cut on his finger with a bandage.'),
+    ('stapler', 'To keep the pages together, she used a stapler.'),
+    ('tablecloth', 'Before dinner they spread out a clean tablecloth.'),
+    ('sponge', 'She scrubbed the dirty pan with a sponge.'),
+    ('wardrobe', 'She hung her dresses in the wardrobe.'),
+    ('chimney', 'Smoke rose from the top of the chimney.'),
+    ('pancakes', 'On Sunday mornings they pour syrup on their pancakes.'),
+    ('scarf', 'Around his neck he wore a woolly scarf.'),
+    ('kitten', 'The mother cat licked her tiny kitten.'),
+    ('cupboard', 'The plates are kept in the kitchen cupboard.'),
+    ('drawer', 'She keeps her socks in the top drawer.'),
+    ('sandwich', 'For lunch he packed a ham sandwich.'),
+    ('helicopter', 'The injured climber was rescued by a helicopter.'),
+    ('thermometer', 'To check her fever, he used a thermometer.'),
+    ('binoculars', 'To watch the distant birds, he used binoculars.'),
+    ('apron', 'Before cooking, the chef put on his apron.'),
+    ('pebble', 'Across the pond he skimmed a flat pebble.'),
+    ('bonfire', 'On the beach they sat around a bonfire.'),
+    ('teapot', 'She poured the tea from a china teapot.'),
+    ('postcard', 'From her holiday she sent us a postcard.'),
 ]
+# 1.1 keywords that turned out to be Strange (SUS) words too: their pairs stay in the list (indices, ids and voices
+# of later items unchanged) but never ship; the real-data solver saw their sound-alikes as neighbours in Strange
+EXCLUDED = {'blanket', 'candle', 'castle', 'garden', 'hammer', 'kettle', 'ladder', 'lemon', 'magnet', 'mirror', 'onion',
+            'pencil', 'pillow', 'puzzle', 'saddle', 'ticket', 'tunnel', 'wallet', 'whistle'}
 N_OLD = 100                      # HI entries of 1.0 (index i -> repair-<i+1>; frames LO_FRAMES[i % 20])
 
 
@@ -205,15 +232,19 @@ DROPPED = {'saw', 'tide', 'vote', 'nets', 'leash', 'receipt', 'mustard', 'chalk'
            'mittens', 'shampoo', 'seatbelt', 'doorbell', 'fuel', 'wool', 'mail', 'ink', 'ice'}
 
 
-def pairs():
+def pairs(include_excluded=False):
+    """Pairs in render order (1.0 pairs, the ones 1.0 held back, the 1.1 ones). With include_excluded the
+    EXCLUDED pairs stay in place, so render jobs keep every other pair's voice."""
     import lexicon
     allhi = HI + NEW_HI
     order = [i for i, (k, _) in enumerate(HI) if k not in DROPPED] + \
         [i for i, (k, _) in enumerate(HI) if k in DROPPED] + list(range(len(HI), len(allhi)))
-    pool = [k for k, _ in allhi]
+    pool = [k for k, _ in allhi if k not in EXCLUDED]
     out = []
     for i in order:
         kw, hi = allhi[i]
+        if kw in EXCLUDED and not include_excluded:
+            continue
         assert hi.rstrip('.').split()[-1].lower().strip("'") == kw, (kw, hi)
         near = sorted((lexicon.phon_distance(kw, o), o) for o in pool if o != kw)
         out.append({'id': f'repair-{i + 1:03d}', 'keyword': kw, 'hi': hi, 'lo': lo_text(i, kw),
@@ -226,19 +257,22 @@ def check():
     import content_probe
     import content_words as CW
     mx = {w for k, v in content_probe.vocab('matrix').items() if k != 'slots' for w in v}
+    import content_sus as CS
+    sus = {w for v in CS.pools().values() for w in v}
     kws = [k for k, _ in HI + NEW_HI]
     probs = [f'duplicate keyword {k}' for k in set(kws) if kws.count(k) > 1]
     probs += [f'keyword is a closed-set noun: {k}' for k in kws if k in CW.NOUNS]
     probs += [f'keyword is a matrix word: {k}' for k in kws if k in mx]
+    probs += [f'keyword is also a Strange word: {k}' for k in kws if k in sus and k not in EXCLUDED]
     return probs
 
 
-def sentences():
+def sentences(include_excluded=False):
     """The engine's shape: one item per sentence, key = index of the keyword in words, pred 'hi' | 'lo',
     alts = keywords of other items (closed set), foils = nearest-sounding keywords."""
     import random
     from common import norm_words
-    ps = pairs()
+    ps = pairs(include_excluded)
     kws = [p['keyword'] for p in ps]
     rng = random.Random('earshot-repair')
     out = []

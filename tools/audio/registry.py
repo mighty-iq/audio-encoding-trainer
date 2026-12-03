@@ -214,7 +214,7 @@ def build_vocab(log, man=None):
            'sus': with_audio(CS.items(), texts), 'susPools': CS.pools(),
            'phrases': with_audio(CF.items(), texts),
            'repair': with_audio(CR.sentences(), texts),
-           'echo': with_audio(CE.all_items(), texts), 'echoValues': CE.values(),
+           'echo': with_audio(CE.usable_items(), texts), 'echoValues': CE.values(),
            'intros': {e['voice']: e['text'] for e in sorted((man or {}).get('clips', {}).values(),
                                                               key=lambda e: e['text']) if e['kind'] == 'intro'},
            'stories': with_audio(CP.vocab('stories'), texts), 'matrix': CP.vocab('matrix'),

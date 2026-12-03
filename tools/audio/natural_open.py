@@ -4,16 +4,18 @@ held out for the Lab's open-set check (E1), and AudioMNIST digits from talkers o
 LibriVox (public domain) comes from the Microsoft DNS-Challenge 2020 data (branch interspeech2020/master,
 datasets/clean; its README lists LibriVox under LibriVox's public-domain terms). Each reader's 31-s clips are cut
 into sentences at the recogniser's sentence ends (natural_librivox.sentences/cut); a sentence is kept when
-- it lasts 2.0-5.5 s and has 5-14 words, none of them a title, chapter or recording announcement;
+- it lasts 2.0-6.0 s and has 5-16 words, starts with a capital (else it is a fragment after a misplaced full
+  stop), and is no title, chapter or recording announcement;
 - every word is in the CMU dictionary, common in today's English (Zipf frequency >= 3.0 in the build-time wordfreq
   list) and not an archaic form, and no word other than the first is capitalised (no names);
 - Parakeet and Whisper agree word for word on the clip as it ships (MP3 round trip); the agreed words are the text.
 Word times (`wt`) are the recogniser's onsets moved to the quietest 5 ms nearby (fix_wt.refine_onsets); `keys` are
-the content words (the words an open-set answer is scored on). Sex is estimated from F0 (>= 165 Hz f, <= 150 Hz m),
-so the quotas below keep both sets balanced; readers whose LibriVox id is also a Piper voice are skipped (that
+the content words (the words an open-set answer is scored on). Sex is estimated from F0 (>= 165 Hz f, <= 150 Hz m,
+else 'u'): the first passing sentence decides which quota a reader may fill, the median over all its kept
+sentences gives the label (one sentence misled it once: 05722, 124.9 Hz over ten sentences); readers whose LibriVox id is also a Piper voice are skipped (that
 voice imitates the reader). Training readers: pack 'natural', tags natural/open; probe readers: set 'probe',
 pack 'probe-open' (never in training).
-Usage: python3 -I tools/audio/natural_open.py librivox|audiomnist
+Usage: python3 -I tools/audio/natural_open.py librivox|audiomnist|settle
 """
 import random
 import re
@@ -45,6 +47,10 @@ AM_TRAIN = ['26', '47', '60', '12', '28', '36', '57', '58',          # female: C
 #                                                                       South African, Korean, Spanish, South Indian
 
 
+def sex_of(f0):
+    return 'f' if f0 and f0 >= 165 else ('m' if f0 and f0 <= 150 else 'u')
+
+
 def common_enough(words, text):
     from wordfreq import zipf_frequency
     caps = [w for w in re.findall(r"[A-Za-z']+", text)[1:] if w[0].isupper() and w != 'I' and not w.startswith("I'")]
@@ -62,9 +68,10 @@ def keys_of(words):
     return [i for i, w in enumerate(words) if w not in STOP and len(w) > 1]
 
 
-def word_times(x, rec, words):
+def word_times(x, rec, words, hw=None):
     import fix_wt
-    _, hw = rec.run(shipped(x))
+    if hw is None:
+        _, hw = rec.run(shipped(x))
     raw = [max(0.0, t) for _, t in hw] if len(hw) == len(words) else fix_wt.aligned_starts(words, hw, len(x) / SR)
     if raw is None:
         return None
@@ -91,8 +98,10 @@ def librivox(log, res, meta):
     rng.shuffle(pool)
     have = {'train': {'f': 0, 'm': 0}, 'probe': {'f': 0, 'm': 0}}
     for vid, d in meta.items():                       # readers this step kept before (resume)
-        if vid.startswith('librivox.') and d.get('set11') in have and d.get('sex') in ('f', 'm'):
-            have[d['set11']][d['sex']] += 1
+        if vid.startswith('librivox.') and d.get('set11') in have:
+            d['sex'] = sex_of(d.get('f0'))
+            if d['sex'] in ('f', 'm'):
+                have[d['set11']][d['sex']] += 1
     p_rec, w_rec = asr.recogniser('parakeet'), asr.recogniser('whisper')
     tried = 0
     for rd in pool:
@@ -105,6 +114,8 @@ def librivox(log, res, meta):
         for fi, f in enumerate(sorted(readers[rd])):
             if dead or fi >= QUOTA[set_ or 'train']['files'] or (set_ and len(kept) >= QUOTA[set_]['per']):
                 break
+            if set_ == 'probe' and fi >= 15 and len(kept) < 5:
+                break                                 # too few usable sentences for a held-out reader
             local = CORPORA / 'dns-librivox' / 'wav' / f.split('/')[-1]
             if not fetch(BASE + f, local):
                 log('fetch failed', f)
@@ -113,23 +124,23 @@ def librivox(log, res, meta):
             for (a, b, text) in sentences(x, p_rec):
                 words = norm_words(text)
                 if not (MIN_S <= b - a <= MAX_S) or not (MIN_W <= len(words) <= MAX_W) or ANNOUNCE_11.search(text) \
-                        or AUTHOR.search(text) or not common_enough(words, text):
-                    continue
+                        or AUTHOR.search(text) or not text[:1].isupper() or not common_enough(words, text):
+                    continue                          # (a lower-case start: a fragment after a misplaced stop)
                 y = trim(cut(x, a, b))
                 if sex is None:                       # decide the reader's set from its voice before more work
-                    f0 = f0_median(y)
-                    sex = 'f' if f0 and f0 >= 165 else ('m' if f0 and f0 <= 150 else None)
+                    sex = sex_of(f0_median(y))
+                    sex = None if sex == 'u' else sex
                     set_ = next((s for s in ('probe', 'train') if sex and have[s][sex] < QUOTA[s][sex]), None)
                     if set_ is None:
                         dead = True
                         break
                 ys = shipped(y)
-                p_txt, _ = p_rec.run(ys)
+                p_txt, p_hw = p_rec.run(ys)
                 w_txt, _ = w_rec.run(ys)
                 d, errs = asr.align(norm_words(p_txt), norm_words(w_txt))
                 if d != 0 or norm_words(p_txt) != words:
                     continue
-                wt = word_times(y, p_rec, words)
+                wt = word_times(y, p_rec, words, p_hw)
                 if not wt:
                     continue
                 n = len(kept) + 1
@@ -143,19 +154,26 @@ def librivox(log, res, meta):
                 kept.append(row)
                 if len(kept) >= QUOTA[set_]['per']:
                     break
+        if set_ == 'probe' and len(kept) < QUOTA['probe']['per'] and kept and have['train'][sex] < QUOTA['train'][sex]:
+            set_, kept = 'train', kept[:QUOTA['train']['per']]     # a short held-out candidate trains instead
+            for r in kept:
+                r.update({'pack': 'natural', 'set': 'train', 'tags': ['natural', 'open', 'babble']})
         need = QUOTA[set_]['per'] if set_ else 0
         if set_ and len(kept) >= (need if set_ == 'probe' else 1):
             for r in kept:
                 res.put(r)
             f0 = f0_median(np.concatenate([load_audio(wav_path(r['id'])) for r in kept]))
-            meta[f'librivox.{vid}'] = {'sex': sex, 'accent': 'English (volunteer reader)', 'f0': f0, 'set11': set_}
-            have[set_][sex] += 1
+            sex2 = sex_of(f0)                          # the label comes from all kept sentences, not the first
+            meta[f'librivox.{vid}'] = {'sex': sex2, 'accent': 'English (volunteer reader)', 'f0': f0, 'set11': set_}
+            if sex2 in ('f', 'm'):
+                have[set_][sex2] += 1
             save_meta(meta)
-            log(f'reader {rd}: {set_} {sex}, {len(kept)} sentences, f0 {f0}; now {have}')
+            log(f'reader {rd}: {set_} {sex2} (first sentence: {sex}), {len(kept)} sentences, f0 {f0}; now {have}')
         else:
             res.put({'id': f'librivox.{vid}.sentence.open-0', 'src': 'librivox', 'voice': vid, 'kind': 'sentence',
                      'text': '', 'ok': False, 'note': f'reader not used ({sex}, {set_}, {len(kept)} sentences)'})
     log(f'librivox 1.1 done: {have} after {tried} readers tried')
+    settle(log, res, meta)
 
 
 def audiomnist(log, res, meta, rec):
@@ -196,6 +214,30 @@ def audiomnist(log, res, meta, rec):
         save_meta(meta)
 
 
+def settle(log, res, meta):
+    """Fragments leave the build: a kept sentence that starts in lower case began after a full stop the recogniser
+    put in the wrong place ("under the control of human operators."). Held-out readers must have a clear sex label
+    (the Lab balances by it): a held-out reader whose median F0 is 150-165 Hz ('u') moves to training with its
+    first two sentences; its other sentences leave the build."""
+    for k, r in list(res.rows.items()):
+        if k.startswith('librivox.') and '.sentence.open-' in k and r.get('ok') and not r['text'][:1].isupper():
+            res.put(dict(r, ok=False, note='fragment: starts in lower case (a stop in the wrong place)'))
+            log(f'{k}: fragment dropped ({r["text"][:40]})')
+    for vid, d in sorted(meta.items()):
+        if not (vid.startswith('librivox.') and d.get('set11') == 'probe' and sex_of(d.get('f0')) == 'u'):
+            continue
+        rows = sorted((r for k, r in res.rows.items() if k.startswith(vid + '.sentence.open-') and r.get('ok')),
+                      key=lambda r: int(r['id'].rsplit('-', 1)[1]))
+        for i, r in enumerate(rows):
+            if i < QUOTA['train']['per']:
+                res.put(dict(r, pack='natural', set='train', tags=['natural', 'open', 'babble']))
+            else:
+                res.put(dict(r, ok=False, note='held-out reader without a clear sex label: moved to training'))
+        d.update({'sex': 'u', 'set11': 'train'})
+        log(f'{vid}: held out with F0 {d.get("f0")} Hz (no clear sex label) -> training, 2 sentences')
+    save_meta(meta)
+
+
 def main(argv):
     what = argv[1]
     log = Log(f'natural11-{what}')
@@ -205,6 +247,8 @@ def main(argv):
         librivox(log, res, meta)
     elif what == 'audiomnist':
         audiomnist(log, res, meta, asr.recogniser('parakeet'))
+    elif what == 'settle':
+        settle(log, res, meta)
     save_meta(meta)
 
 

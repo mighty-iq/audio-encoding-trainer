@@ -164,9 +164,57 @@
   "f0": 167.0,
   "sex": "f"
  },
+ "librivox.r01116": {
+  "accent": "English (volunteer reader)",
+  "f0": 151.0,
+  "set11": "train",
+  "sex": "u"
+ },
+ "librivox.r01328": {
+  "accent": "English (volunteer reader)",
+  "f0": 99.6,
+  "set11": "probe",
+  "sex": "m"
+ },
  "librivox.r01463": {
   "accent": "English (volunteer reader)",
   "f0": 84.6,
+  "sex": "m"
+ },
+ "librivox.r01491": {
+  "accent": "English (volunteer reader)",
+  "f0": 102.2,
+  "set11": "train",
+  "sex": "m"
+ },
+ "librivox.r01712": {
+  "accent": "English (volunteer reader)",
+  "f0": 251.5,
+  "set11": "train",
+  "sex": "f"
+ },
+ "librivox.r01717": {
+  "accent": "English (volunteer reader)",
+  "f0": 181.1,
+  "set11": "train",
+  "sex": "f"
+ },
+ "librivox.r01963": {
+  "accent": "English (volunteer reader)",
+  "f0": 199.4,
+  "set11": "probe",
+  "sex": "f"
+ },
+ "librivox.r02555": {
+  "accent": "English (volunteer reader)",
+  "f0": 174.2,
+  "set11": "probe",
+  "sex": "f"
+ },
+ "librivox.r02601": {
+  "accent": "English (volunteer reader)",
+  "f0": 107.2,
+  "set11": "train",
   "sex": "m"
  },
  "librivox.r02767": {
@@ -179,9 +227,33 @@
   "f0": 105.4,
   "sex": "m"
  },
+ "librivox.r03323": {
+  "accent": "English (volunteer reader)",
+  "f0": 87.6,
+  "set11": "train",
+  "sex": "m"
+ },
+ "librivox.r03900": {
+  "accent": "English (volunteer reader)",
+  "f0": 119.6,
+  "set11": "probe",
+  "sex": "m"
+ },
  "librivox.r04055": {
   "accent": "English (volunteer reader)",
   "f0": 222.2,
+  "sex": "f"
+ },
+ "librivox.r04609": {
+  "accent": "English (volunteer reader)",
+  "f0": 140.1,
+  "set11": "train",
+  "sex": "m"
+ },
+ "librivox.r04612": {
+  "accent": "English (volunteer reader)",
+  "f0": 214.2,
+  "set11": "train",
   "sex": "f"
  },
  "librivox.r05362": {
@@ -189,9 +261,39 @@
   "f0": 192.8,
   "sex": "f"
  },
+ "librivox.r05366": {
+  "accent": "English (volunteer reader)",
+  "f0": 214.6,
+  "set11": "train",
+  "sex": "f"
+ },
+ "librivox.r05490": {
+  "accent": "English (volunteer reader)",
+  "f0": 226.1,
+  "set11": "train",
+  "sex": "f"
+ },
+ "librivox.r05722": {
+  "accent": "English (volunteer reader)",
+  "f0": 124.9,
+  "set11": "probe",
+  "sex": "m"
+ },
  "librivox.r05734": {
   "accent": "English (volunteer reader)",
   "f0": 222.2,
+  "sex": "f"
+ },
+ "librivox.r05749": {
+  "accent": "English (volunteer reader)",
+  "f0": 174.3,
+  "set11": "train",
+  "sex": "f"
+ },
+ "librivox.r05782": {
+  "accent": "English (volunteer reader)",
+  "f0": 186.4,
+  "set11": "probe",
   "sex": "f"
  },
  "librivox.r05897": {
@@ -199,15 +301,93 @@
   "f0": 114.9,
   "sex": "m"
  },
+ "librivox.r06592": {
+  "accent": "English (volunteer reader)",
+  "f0": 169.1,
+  "set11": "train",
+  "sex": "f"
+ },
+ "librivox.r06621": {
+  "accent": "English (volunteer reader)",
+  "f0": 126.3,
+  "set11": "train",
+  "sex": "m"
+ },
  "librivox.r06709": {
   "accent": "English (volunteer reader)",
   "f0": 257.4,
   "sex": "f"
  },
+ "librivox.r06922": {
+  "accent": "English (volunteer reader)",
+  "f0": 203.3,
+  "set11": "probe",
+  "sex": "f"
+ },
+ "librivox.r06943": {
+  "accent": "English (volunteer reader)",
+  "f0": 148.8,
+  "set11": "probe",
+  "sex": "m"
+ },
  "librivox.r07339": {
   "accent": "English (volunteer reader)",
   "f0": 148.5,
   "sex": "m"
+ },
+ "librivox.r07707": {
+  "accent": "English (volunteer reader)",
+  "f0": 178.8,
+  "set11": "train",
+  "sex": "f"
+ },
+ "librivox.r07840": {
+  "accent": "English (volunteer reader)",
+  "f0": 226.5,
+  "set11": "train",
+  "sex": "f"
+ },
+ "librivox.r08101": {
+  "accent": "English (volunteer reader)",
+  "f0": 119.0,
+  "set11": "train",
+  "sex": "m"
+ },
+ "librivox.r08431": {
+  "accent": "English (volunteer reader)",
+  "f0": 123.8,
+  "set11": "train",
+  "sex": "m"
+ },
+ "librivox.r08692": {
+  "accent": "English (volunteer reader)",
+  "f0": 106.8,
+  "set11": "train",
+  "sex": "m"
+ },
+ "librivox.r08858": {
+  "accent": "English (volunteer reader)",
+  "f0": 96.9,
+  "set11": "train",
+  "sex": "m"
+ },
+ "librivox.r10051": {
+  "accent": "English (volunteer reader)",
+  "f0": 156.2,
+  "set11": "train",
+  "sex": "u"
+ },
+ "librivox.r10485": {
+  "accent": "English (volunteer reader)",
+  "f0": 208.8,
+  "set11": "train",
+  "sex": "f"
+ },
+ "librivox.r10676": {
+  "accent": "English (volunteer reader)",
+  "f0": 172.9,
+  "set11": "train",
+  "sex": "f"
  },
  "librivox.r10715": {
   "accent": "English (volunteer reader)",
@@ -223,5 +403,23 @@
   "accent": "English (volunteer reader)",
   "f0": 170.9,
   "sex": "f"
+ },
+ "librivox.r11352": {
+  "accent": "English (volunteer reader)",
+  "f0": 156.2,
+  "set11": "train",
+  "sex": "u"
+ },
+ "librivox.r11459": {
+  "accent": "English (volunteer reader)",
+  "f0": 123.9,
+  "set11": "train",
+  "sex": "m"
+ },
+ "librivox.r11917": {
+  "accent": "English (volunteer reader)",
+  "f0": 115.9,
+  "set11": "train",
+  "sex": "m"
  }
 }

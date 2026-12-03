@@ -23,7 +23,7 @@ from common import (MP3_VERSION, SR, STAGE, WORK, Log, Results, active_level_db,
 
 DBS = ['words', 'sentences', 'natural', 'beds', 'rooms']
 MANIFEST_VERSION = 1
-BUDGET = 17.0e6      # 1.1 proposal (docs/dev/STIMULI.md, 'Budget'); 1.0 was 8.5 MB
+BUDGET = 17.5e6      # 1.1 proposal (docs/dev/STIMULI.md, "Budget"); 1.0 was 8.5 MB
 BED_KBPS = 16
 
 # which exercises read which pack (for data/packs.js; the app decides what to load)
@@ -51,12 +51,21 @@ def word_pack(row):
     return 'starter' if (row['src'] == 'kokoro' and v in P.STARTER) else 'words2'
 
 
+def excluded_items():
+    """Item ids the content modules keep out of the build (rendered before a rule excluded them)."""
+    import content_echo as CE
+    import content_repair as CR
+    out = {it['id'] for it in CR.sentences(include_excluded=True) if it['keyword'] in CR.EXCLUDED}
+    return out | {m['id'] for m in CE.all_items() if m.get('template') in CE.EXCLUDED_TEMPLATES}
+
+
 def rows():
     out = []
+    skip = excluded_items()
     for name in DBS:
         if (WORK / 'db' / f'{name}.jsonl').exists():
             for r in Results(name).values():
-                if r.get('ok') and r.get('pack') != 'none' and wav_path(r['id']).exists():
+                if r.get('ok') and r.get('pack') != 'none' and wav_path(r['id']).exists() and r.get('item') not in skip:
                     r = dict(r, _db=name)
                     if name == 'words':
                         r.setdefault('pack', word_pack(r))

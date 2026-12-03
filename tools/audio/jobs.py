@@ -131,8 +131,10 @@ def job_sus():
 def job_repair():
     vs = piper(P.PIPER_TRAIN)
     out = []
-    for i, it in enumerate(CR.sentences()):
+    for i, it in enumerate(CR.sentences(include_excluded=True)):   # rotation over the full list (stable voices)
         j = i // 2                     # both versions of a pair by the same voice (alternatives follow on)
+        if it['keyword'] in CR.EXCLUDED:
+            continue
         rv = vs[j % len(vs):] + vs[:j % len(vs)]
         out += text_items('sentence', [(it['id'], it['text'], {'keywords': [it['keyword']]})], rv, 'repair',
                           tags=['repair', it['pred']])
@@ -147,8 +149,11 @@ def job_far():
 
 def job_echo():
     vs = piper(P.PIPER_TRAIN) + kokoro(P.STARTER[::3])     # mostly Piper, a few featured Kokoro voices
-    pairs = [(m['id'], m['text'], {'words': m['words']}) for m in CE.all_items()]
-    return text_items('sentence', pairs, vs, 'echo', tags=['echo'], stride=5)
+    msgs = CE.all_items()                                    # rotation over the full list (stable voices)
+    pairs = [(m['id'], m['text'], {'words': m['words']}) for m in msgs]
+    out = text_items('sentence', pairs, vs, 'echo', tags=['echo'], stride=5)
+    skip = {m['id'] for m in msgs if m.get('template') in CE.EXCLUDED_TEMPLATES}
+    return [it for it in out if it['item'] not in skip]
 
 
 MATRIX_VOICES = ['af_kore', 'bm_lewis', 'af_river', 'af_jessica']   # Lab: Matrix + Rooms; New voice

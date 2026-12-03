@@ -165,9 +165,16 @@ def f0_table(man):
            'asked to be flat, 3.3 st when lively; Calandruccio et al. 2019 via docs/research/v1.1/R13 §3).', '']
     if vals:
         import statistics
-        lo = sum(1 for x in vals if x < 2.0)
-        out += [f'{len(rows)} training voices: median {statistics.median(vals):.2f} st, range {min(vals):.2f}-'
-                f'{max(vals):.2f} st; {lo} below 2.0 st.', '']
+        sent = [mov[v]['f0sd'] for v in rows if mov[v]['material'] != 'short']
+        short = [mov[v]['f0sd'] for v in rows if mov[v]['material'] == 'short']
+        line = f'{len(rows)} training voices.'
+        if sent:
+            line += (f' Measured on sentences or phrases ({len(sent)} voices): median {statistics.median(sent):.2f} st, '
+                     f'range {min(sent):.2f}-{max(sent):.2f} st, {sum(1 for x in sent if x < 2.0)} below 2.0 st.')
+        if short:
+            line += (f' Only short items (single digits or call signs; {len(short)} voices, movement inside one word): '
+                     f'median {statistics.median(short):.2f} st.')
+        out += [line, '']
     out += ['| Voice | Sex | F0 Hz (median) | F0 SD st | IQR st | Clips | Material |', '|---|---|---|---|---|---|---|']
     f0 = {}
     from validate import js_obj

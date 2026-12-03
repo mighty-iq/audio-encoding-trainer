@@ -190,6 +190,16 @@ def all_items():
     return a + new_items_2(a)
 
 
+# t13 ("Room {room} is booked for {people} people") holds two number facts, against the one-value-per-category
+# rule the engine's questions rely on; its messages stay in the render list (voices of the others unchanged) but
+# never ship
+EXCLUDED_TEMPLATES = {'t13'}
+
+
+def usable_items():
+    return [it for it in all_items() if it.get('template') not in EXCLUDED_TEMPLATES]
+
+
 def check():
     """No 1.1 value holds a Lab matrix word; every 1.1 message has 3-5 details."""
     import common
@@ -200,9 +210,12 @@ def check():
             bad = [w for w in common.norm_words(v) if w in mx]
             if bad:
                 probs.append(f'matrix word in Echo value {v!r} ({sl}): {bad}')
-    for it in new_items(items()):
+    for it in usable_items()[N_ITEMS:]:
         if not 3 <= len(it['facts']) <= 5:
             probs.append(f"{it['id']}: {len(it['facts'])} details")
+        cats = [f['cat'] for f in it['facts']]
+        if len(set(cats)) != len(cats):
+            probs.append(f"{it['id']}: two facts of one kind ({it['template']})")
     return probs
 
 
@@ -216,7 +229,7 @@ def values():
 
 def vocab(key):
     if key == 'echo':
-        return all_items()
+        return usable_items()
     if key == 'echoValues':
         return values()
     raise KeyError(key)
