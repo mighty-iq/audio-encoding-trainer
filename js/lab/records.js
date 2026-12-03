@@ -144,7 +144,7 @@
   /** Finished runs of the probe's current procedure (practice counting uses these). */
   R.countOf = function (id) { return id === 'diary' ? R.runsOf([], 'diary', diaryRec()).length : R.runsOf(R.all(), id).length; };
   /** What make() needs for E5: sentences heard (ids → count), when, and the codes of generated items heard. */
-  R.history = function (id) { var all = R.all(), G = L.ledger; return { seen: G.seen(all), lastHeard: G.lastHeard(all), avoid: G.avoid(all, id) }; };
+  R.history = function (id) { var all = R.all(), G = L.ledger; return G ? { seen: G.seen(all), lastHeard: G.lastHeard(all), avoid: G.avoid(all, id) } : {}; };
   R.rtTrend = function (id) { return R.rtTrendOf(R.runsOf(R.all(), id), id); };
 
   /** For the engine's Focus mode (PROBE_MAP ids). Safe to call any time. */

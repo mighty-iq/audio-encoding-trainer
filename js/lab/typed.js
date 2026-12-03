@@ -2,7 +2,8 @@
    typed sentence against its keywords: each typed word can match at most one keyword, order does not matter.
    scoreKeys(text, keys, ctx) uses the engine's scorer when it exists (ES.engine.score.typedKeys(text, keys) or, per
    keyword, ES.engine.score.typed(text, {answer, words, keys}) → {correct, matched, kind}; CONTRACTS-v1.1 §8) and
-   falls back to the rules below when it does not, or when its answer has the wrong shape.
+   falls back to the rules below when it does not, or when its answer has the wrong shape; the sentence form
+   ES.engine.typed.scoreLine (js/engine/typed.js) comes first.
    Fallback rules (after Bosker 2021's fuzzy matching, docs/research/v1.1/R9): exact word; number words and digits are
    the same ("5" = five, "1945" = nineteen forty five); singular and plural forms; a small list of homophones; a
    non-word within 1 edit of a 4–6-letter keyword or 2 edits of a longer one (a swap of two letters counts as 1);
@@ -91,7 +92,10 @@
     var man = D.manifest && D.manifest.clips;
     if (man) Object.keys(man).forEach(function (id) { var c = man[id]; if (c && typeof c.text === 'string' && c.kind !== 'story') addWords(set, c.text); });
     var P = D.phon;
-    if (P) { if (Array.isArray(P.words)) addWords(set, P.words); else if (P.words && typeof P.words === 'object') Object.keys(P.words).forEach(function (w) { set[T.norm(w).replace(/'/g, '')] = 1; }); }
+    if (P) {
+      [P.real, P.words].forEach(function (x) { if (Array.isArray(x)) addWords(set, x); else if (x && typeof x === 'object') Object.keys(x).forEach(function (w) { set[T.norm(w).replace(/'/g, '')] = 1; }); });
+      [P.hom, P.homo, P.pron, P.forms].forEach(function (m) { if (m && typeof m === 'object' && !Array.isArray(m)) Object.keys(m).forEach(function (w) { set[T.norm(w).replace(/'/g, '')] = 1; addWords(set, m[w]); }); });
+    }
     ONES.concat(TENS, Object.keys(HOMO_OF), ['hundred', 'thousand', 'million', 'billion']).forEach(function (w) { if (w) set[w.replace(/'/g, '')] = 1; });
     lex = set; lexSrc = src;
     return lex;
@@ -115,7 +119,19 @@
     }
     return d[a.length][b.length];
   };
-  T.allowed = function (key) { var n = key.length; return n <= 3 ? 0 : n <= 6 ? 1 : 2; };
+  /** Edits a non-word slip may have: data/phon.js's rule when it ships (typo {len, max}: up to len[0] letters max[0],
+      up to len[1] max[1], longer max[2]), else 1 for 4–6 letters and 2 for longer; words of 1–3 letters must be exact. */
+  T.allowed = function (key) {
+    var n = key.length, P = ES.data && ES.data.phon && ES.data.phon.typo;
+    if (n <= 3) return 0;
+    if (P && Array.isArray(P.len) && Array.isArray(P.max) && P.len.length >= 2 && P.max.length >= 3) return n <= P.len[0] ? P.max[0] : n <= P.len[1] ? P.max[1] : P.max[2];
+    return n <= 6 ? 1 : 2;
+  };
+  /** Homophones of a keyword: the built-in groups, and data/phon.js's when it ships (hom or homo: word → spellings). */
+  function homOf(key) {
+    var g = HOMO_OF[key] || [], P = ES.data && ES.data.phon, m = P && (P.hom || P.homo);
+    return m && Array.isArray(m[key]) ? g.concat(m[key].map(function (w) { return String(w).toLowerCase(); })) : g;
+  }
   function stem(w) { return w.length > 4 && /ies$/.test(w) ? w.slice(0, -3) + 'y' : w.length > 3 && /(s|x|z|ch|sh)es$/.test(w) ? w.slice(0, -2) : w.length > 3 && /s$/.test(w) && !/ss$/.test(w) ? w.slice(0, -1) : w; }
 
   /** How a typed token matches a keyword: 'exact' | 'number' | 'plural' | 'homophone' | 'typo' | null (with the
@@ -124,8 +140,8 @@
     if (tok.w === key) return tok.num ? ['number', 1] : ['exact', 0];
     if (ORD[tok.w] === key || ORD[key] === tok.w) return ['number', 1];
     if (stem(tok.w) === stem(key)) return ['plural', 2];
-    var g = HOMO_OF[key];
-    if (g && (g.indexOf(tok.w) >= 0 || g.indexOf(tok.raw) >= 0)) return ['homophone', 3];
+    var g = homOf(key);
+    if (g.length && (g.indexOf(tok.w) >= 0 || g.indexOf(tok.raw) >= 0)) return ['homophone', 3];
     var max = T.allowed(key);
     if (max && !tok.num && !known[tok.w] && T.dist(tok.w, key, max) <= max) return ['typo', 4];
     return null;
@@ -145,11 +161,18 @@
     return { items: res, k: res.filter(function (r) { return r.ok; }).length, n: res.length, scorer: 'lab' };
   };
 
-  /** Score with the engine's scorer when it exists and answers in the expected shape; else the fallback. */
+  /** Score with the engine's scorer when it exists and answers in the expected shape; else the fallback. The
+      engine's sentence form is ES.engine.typed.scoreLine(line, slots, {sentence}) (js/engine/typed.js: one typed word
+      per keyword, strict matches first, and a line read only a few content words past the sentence's length, so a
+      list of guesses gains nothing). */
   T.scoreKeys = function (text, keys, ctx) {
-    var S = ES.engine && ES.engine.score, s = String(text == null ? '' : text);
+    var S = ES.engine && ES.engine.score, ET = ES.engine && ES.engine.typed, s = String(text == null ? '' : text);
     keys = (keys || []).map(String);
     try {
+      if (ET && typeof ET.scoreLine === 'function') {
+        var line = ET.scoreLine(s, keys.map(function (k) { return { answer: k }; }), { sentence: ctx && ctx.words ? ctx.words.join(' ') : undefined });
+        if (Array.isArray(line) && line.length === keys.length && line.every(function (x) { return x && typeof x.correct === 'boolean'; })) return fromEngine(keys, line);
+      }
       if (S && typeof S.typedKeys === 'function') {
         var a = S.typedKeys(s, keys.slice(), ctx || {});
         if (Array.isArray(a) && a.length === keys.length && a.every(function (x) { return x && typeof x.correct === 'boolean'; })) return fromEngine(keys, a);

@@ -2,7 +2,7 @@
 // never repeat), the headphone spatial-release check (difference score), the E5 ledger and practice rules, response
 // times on one device (E3), the drift allowance of the verdict, and the 1.1 pooled export (B6 rows, B7 arm, devices).
 import { labScripts } from './lab-scripts.mjs';
-export const scripts = labScripts(['js/lab/schedule.js', 'js/lab/records.js', 'js/lab/export.js', 'js/engine/migrate.js']);
+export const scripts = labScripts(['js/lab/schedule.js', 'js/lab/records.js', 'js/lab/export.js', 'js/engine/migrate.js', 'js/engine/typed.js']);
 
 const DAY = 864e5, T0 = Date.UTC(2026, 10, 2, 18, 0);
 function drive(ES, id, form, opts, resp) {
@@ -37,8 +37,15 @@ export const tests = {
   },
   'typed scoring: the engine scorer is used when it exists and answers in shape; otherwise the fallback'(ES, assert) {
     const T = ES.lab.typed, E = ES.engine = ES.engine || {};
-    const save = E.score;
+    const save = E.score, saveT = E.typed;
     try {
+      // the engine's sentence form (js/engine/typed.js scoreLine) comes first
+      let s0 = T.scoreKeys('the HOUSE was drak', ['house', 'dark', 'door']);
+      assert.equal(s0.scorer, 'engine'); assert.equal(s0.k, 2);
+      assert.deepEqual(s0.items.map((x) => x.ok), [true, true, false]);
+      const guess = T.scoreKeys('house dark door hat cat mat rat bat sat pat vat', ['house'], { words: ['the', 'house'] });
+      assert.equal(guess.scorer, 'engine'); assert.equal(guess.k, 1);
+      E.typed = undefined;
       E.score = { typedKeys: (text, keys) => keys.map((k) => ({ correct: text.indexOf(k) >= 0, matched: k, kind: 'exact' })) };
       let r = T.scoreKeys('a dark house', ['house', 'door']);
       assert.equal(r.scorer, 'engine'); assert.equal(r.k, 1);
@@ -50,7 +57,17 @@ export const tests = {
       assert.equal(r.scorer, 'lab', 'a wrong shape falls back'); assert.equal(r.k, 1);
       E.score = { typedKeys: () => { throw new Error('boom'); } };
       assert.equal(T.scoreKeys('house', ['house']).scorer, 'lab', 'an error falls back');
-    } finally { E.score = save; }
+    } finally { E.score = save; E.typed = saveT; }
+  },
+  'E1 with the engine scorer: a list of guesses gains nothing; a sentence typed in full catches every keyword'(ES, assert) {
+    const run = ES.lab.probes.open.make(0, ES.core.rng('eng'), {});
+    const t = run.next();
+    const all = run.record(t, { text: t.meta.text });
+    assert.equal(all.k, t.answer.length);
+    const t2 = run.next(), spray = ES.data.vocab.openProbe.map((x) => x.text).join(' ');
+    const r2 = run.record(t2, { text: spray });
+    assert.ok(r2.k < t2.answer.length, 'typing every sentence does not catch every keyword: ' + r2.k + ' of ' + t2.answer.length);
+    assert.equal(run.finish().extra.engineScorer, 1);
   },
   'E1 open sentences: four other talkers whose levels rove; together they sit at −SNR; the reader starts 0.6–0.9 s in'(ES, assert) {
     const L = ES.lab, X = L.materials.idx(), P = L.probes.open;

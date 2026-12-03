@@ -187,3 +187,110 @@ at most the first 8 check-ins (schedule.js DOUBLE_WEEKS; due card says ≈ 11–
   round trip re-run, green. Unit spacing follows the shell's pending no-break-space change in util.js either way.
 - Status: 37 unit tests pass (`node tests/unit/run.mjs lab`); `tools/with-browser.sh python3 tests/e2e/run_all.py
   --only=lab` 119 checks, 0 failed.
+
+## 2026-12-03 17:44 UTC — 1.1 M6 (m6-lab): plan (intent, written before the code)
+Brief docs/dev/briefs/m6-lab.md; CONTRACTS-v1.1 §10 (E1–E5). Files: js/lab/** (new: typed.js fallback scorer, probes-11.js
+for E1/E4 and the E2 weekly form, ledger.js for E5 items and E3 response times), tests/unit/lab-*, tests/e2e/lab_*.py,
+tests/fixtures/lab-*.js. Existing probes keep proc ids and items (1.0 baselines stay comparable).
+- E1 'open' (proc open-1): a sentence of one of the 8 held-out LibriVox readers (pack probe-open), never heard before by
+  this player, read into four-talker babble of held-out CREMA-D actors (2 of the target's sex, 2 of the other; each
+  talker's level drawn ±4 dB every trial, so the target's level rank roves from the first trial; levelRank logged);
+  the reader starts 0.6–0.9 s after the babble; the player types the sentence; keywords (vocab keys) scored one to one
+  by ES.engine.score.typed when present, else js/lab/typed.js; Bayesian track on the SNR re the whole babble; 10
+  sentences a run. 68 sentences: 2 practice runs + about 4 measured runs; then it says new sentences come later.
+- E2 Two voices weekly form (proc twovoices-2): built, tested on fixtures, switches on when ≥ 48 sentences exist in
+  vocab.twovoicesWeekly (requested from stimuli); until then Two voices keeps twovoices-1. Trends use one proc.
+- E3 response time: first-input time after the answer panel opens, per trial in the run's rows; per run the median on
+  fully correct trials adjusted to the player's baseline level (50 ms per dB, R4 §4c), with a coarse device code; the
+  report shows the trend on the latest run's device only, beside the score, never merged.
+- E4 'space' (proc space-1, headphones): matrix sentences, the same voice three times, the target's name shown
+  first (call sign), distracters at 0° or ±90° (HRTF), interleaved tracks, result = co-located − separated SRT.
+- E5: practiceRuns per probe (Matrix, Two voices, Open 2; Digits, Rooms, New voice, Story, Space 1); open-set items
+  never repeat (ledger from run.items); matrix/digit combinations not repeated (codes in trial rows); a clear verdict
+  must exceed a procedural drift allowance; baseline blocks rebuilt; new probes reach 1.0 players through the rotation.
+- Lab and diary side by side on the overview and the diary screen. Pooled export: new probes, run RT summaries
+  (device as d1, d2 …), trial rows by ROW_V2 names with relative days, the B7 arm.
+
+## 2026-12-03 18:23 UTC — 1.1 M6 (m6-lab): E1–E5 built (commit e769d5f + this note)
+What changed (js/lab; plan items named in the code comments):
+- E1 Open sentences (`open`, proc open-1; js/lab/probes-11.js): a sentence of one of the 8 held-out LibriVox readers
+  (pack probe-open, 68 sentences), read 0.6–0.9 s after four held-out CREMA-D actors start talking (two of the reader's
+  sex, two of the other, clips chained to cover the sentence); each talker's level drawn ±6 dB every trial and the
+  four normalised so their power sum is −SNR, so the reader's level rank roves from the first trial (unit test: near
+  threshold the reader is sometimes the loudest voice and sometimes not); typed answers (js/lab/widgets.js W.typed: no
+  autocorrect or spellcheck, 16 px, Enter sends, empty allowed) scored one keyword per typed word by
+  ES.engine.score.typedKeys/typed when present, else js/lab/typed.js (exact, digits = number words incl. years,
+  plurals, 52 homophone groups, non-word slips within 1 edit for 4–6 letters and 2 for 7+, a known word of the app's
+  vocabulary is never a slip); Bayesian track on the SNR (tempered 0.6), 10 sentences, ≈ 3 min; rows keep RT, item,
+  level rank and a keyword bit mask. Simulated run SD 0.9–1.6 dB (sentence spread 1–2.5 dB), reported 1.6–1.7 dB
+  (conservative); the report's "working estimate" is 1.5 dB.
+- E4 Space (`space`, proc space-1, headphones; probes-11.js): Matrix sentences, one voice three times at once; the
+  target's name is the call sign (shown ≥ 0.9 s before the sound, static during it); distracters differ in every
+  slot, at 0° or ±90° (spatial 'hrtf', the renderer's head model as fallback, saved per run); 14 + 14 trials in
+  balanced pairs; result = co-located minus separated SRT (dB, higher is better); intrusions counted. Simulated run
+  SD 1.4 dB, reported 2.4; report's working estimate 2.5 dB (PART's limits of agreement, R4). Without headphones the
+  card says "headphones" and the report offers the headphone check.
+- E2 Two voices weekly form (proc twovoices-2; probes-11.js): one held-out reader per run, that week's six sentences
+  never heard before (labels = a keyword unique in the set) plus the other voices' sentences as options (intrusions),
+  preview from the set. Switches on when vocab.twovoicesWeekly has ≥ 48 sentences (fixture test
+  lab-v11-weekly.test.mjs); until then Two voices stays twovoices-1 (request to stimuli). Trends use one procedure;
+  older-procedure runs stay in the record and exports and are counted apart (records.js R.olderOf).
+- E5: practiceRuns per probe (Matrix, Two voices, Open 2; Digits, Rooms, New voice, Story, Space 1; Diary 0); the
+  practice flag is re-derived by ordinal on read, so a 1.0 Matrix run 2 is practice in 1.1; sentences heard as
+  targets are kept in run.items and never given again (ledger.js seen; pool used up → oldest first, counted as
+  reused); matrix sentences and digit triplets carry a code in their rows and are not repeated across Matrix, Rooms,
+  New voice and Space (one family) or Digits; drift allowance in stats.trend (a clear or likely gain must exceed
+  drift × measured check-in days after the baseline: Matrix and Rooms 0.05, Two voices and Open 0.1, others 0).
+  Baseline: 6 blocks (≤ 9.5 min); New voice and Story measure at their first rotation turn; rotation = the probe that
+  waited longest, a started probe without a measured run keeps the slot; a player who finished the 1.0 baseline or
+  reached a weekly check-in is past the baseline and meets Open sentences in the rotation (practice, practice,
+  measured). Lab and diary side by side on the overview and the diary screen (W.sideBySide, Oberfeld 2016 text).
+- E3 (ledger.js, records.js R.rtTrendOf, report "Answer speed, this device"): RT1 = first tap or key after the answer
+  keys open (document capture listeners), RT_DONE = answer; a pause voids the trial's RT; per run the median RT1 of
+  fully right trials adjusted to the first measured run's level at 50 ms per dB (R4 §4c: ≈ 150 ms per 3 dB), only runs
+  with the latest run's device code (coarse facts hashed; same code across browser updates and rotation); trend in
+  seconds (sigmaX 0.08 s, practice sd 0.2 s, slope sd 0.5 s/week: working assumptions).
+- Pooled export: procedures by L.procOf; per run rt {med, n}, dev as d1, d2 … (codes never exported), spatial, items
+  (shipped clip ids only), new numeric extras; trainingCols/trainingTrials = every `trials` row by
+  ES.engine.features.ROW_V2 (t → days from the start; voices-own rows, own clips and ids the app does not ship left
+  out; strings capped at 200); assign {schedule, amount} from the learner (B7). CSV runs gain rt_median_ms, rt_n,
+  device, sentences, spatial.
+- Fixes found on the way: run edges were the grid's word ('lo'/'hi'), so a Matrix run at the poor end read "the true
+  value may be better still"; runs now say 'top' (may be better still) or 'bottom' (approximate), older runs converted
+  on read. Chart: the "baseline" label steps aside when the latest value's label sits on it. The overview's "Baseline
+  n of m runs" line shows only during the baseline.
+- Split: js/lab/runner-parts.js holds the Story and Diary stages and the test aid (runner.js 376 lines).
+Tests: unit `node tests/unit/run.mjs lab` 54 passed (new: lab-v11 13, lab-v11-weekly 2, realdata +1, plan +1);
+browser `tools/with-browser.sh python3 tests/e2e/run_all.py --only=lab`: see the line below. Screenshots
+tests/out/lab/v11-*.png (typed field at 360×640 and 360×360, Space at 360×640, the pair light/dark, answer speed).
+Simulation (1.1 schedule: Matrix and Two voices practise twice, drift allowance on; `node tests/unit/lab-simreport.mjs
+300`; 1.0 values in brackets):
+| probe | true gain | ever clear by check-in 4 | likely or clear at 4 | 90 % covers | run SD true / reported |
+|---|---|---|---|---|---|
+| matrix, default (twice until clear) | 1.5 dB ramp / exp / step | 72 / 76 / 76 % (79 / 80 / 76) | 89 / 85 / 68 % | 92 / 91 / 90 % | 0.49–0.51 / 0.53 dB |
+| matrix, default | 0 | 3 % (2) | 4 % | 93 % | 0.51 / 0.53 dB |
+| matrix, default | 0 + listener drift 0.1 dB a day (twice the allowance) | 15 % | 34 % | 67 % | 0.50 / 0.53 dB |
+| matrix, one run per check-in | 1.5 dB ramp | 49 % (56) | 76 % | 94 % | 0.50 / 0.53 dB |
+| digits | 1.5 dB ramp / 0 | 40 % / 5 % | 67 / 12 % | 93 / 92 % | 0.79 / 0.80 dB |
+| two voices | 1.5 dB ramp / 0 | 0 / 0 % | 4 / 0 % | 99 / 100 % | 1.93 / 2.72 dB |
+Copy updated with these numbers: "about 7 in 10 times by the fourth check-in, against 5 in 10 with one run"
+(schedule note, Matrix report).
+
+Decisions for the lead to log (DECISIONS.md; all cheap to change, numbers in js/lab/probes-11.js):
+- E1 talkers = held-out CREMA-D actors (four, 2 + 2 by sex), jitter ±6 dB, reader leads 0.6–0.9 s, 10 sentences, open
+  practice ×2; maskers never draw on the 68 sentences (they are E1's only material). ±4 dB left the reader the
+  loudest voice in 22 of 24 trials near −2 dB; ±6 dB roves the rank between about −12 and 0 dB.
+- E4 same-voice call-sign design (CRM-like, matrix names), ±90° vs 0°, jitter ±2 dB, practiceRuns 1 (difference
+  scores cancel practice: 0.1 dB mean retest change, R10 §3), not in the baseline blocks (headphones), in the rotation.
+- E5 practice runs: Rooms, New voice, Space keep one (the Matrix's practice teaches their sentence task); drift
+  allowance values above; baseline 6 blocks; rotation by longest wait; a finished 1.0 baseline counts as done.
+- E3 RT1 (first input, not the answer), fully right trials, 50 ms per dB adjustment for every dB probe (assumption),
+  device code from coarse facts; never merged with the score.
+- E2 waits for material (CREMA-D has 12 texts; E1 needs the 68 sentences); edges 'top'/'bottom'.
+Open: stimuli — ≥ 48 weekly Two-voices sentences (E2), more openProbe sentences (68 last 2 practice + 4–5 measured
+runs); m4-engine — typed scorer interface, ROW_V2 additions, PROBE_MAP for open/space; shell — node
+tools/build-index.mjs for the four new files (until then Story and Diary inside a check-in say "reload"); guide (M7) —
+the Lab section's baseline (6 blocks, two practice runs), rotation, 7 in 10 / 5 in 10, Open sentences, Space, the pair
+and answer speed.
+- 2026-12-03 18:28 UTC — browser: `tools/with-browser.sh python3 tests/e2e/run_all.py --only=lab` 164 checks, 0 failed (119 before 1.1; new suites v11-open, v11-space, v11-side, v11-speed in tests/e2e/lab_v11.py), no page errors from js/lab.
+- 2026-12-03 18:32 UTC — scorer: the Lab now scores typed sentences with the engine's ES.engine.typed.scoreLine (js/engine/typed.js, 267f266: one typed word per keyword, a guess list read only a few words past the sentence) whenever it loads, and its own fallback otherwise, which reads data/phon.js when present (real words, homophones, the typo rule {len:[6, 9], max:[1, 2, 3]}; words of 1–3 letters exact). This answers my 17:43 question to m4-engine. Unit `node tests/unit/run.mjs lab` 55 passed; browser v11-open + probes 27 checks, 0 failed after the change.
