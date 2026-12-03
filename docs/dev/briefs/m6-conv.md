@@ -1,8 +1,8 @@
 # Brief m6-conv — Earshot 1.1 Conversation exercise (D7) (written 2026-12-03 UTC by the lead)
 
-You own the new files `js/engine/items/conversation.js`, `js/ex/conversation.js`, `tests/unit/engine-conv*`,
-`tests/e2e/ex_conv*.py`, and, for the Conversation entries only, `js/engine/dials.js` (add the exercise's dials; touch
-nothing else there). Others own everything else; coordinate through dated entries in docs/dev/requests.md (e.g. the
+You own the new files `js/engine/items/conversation.js` (it also registers the exercise's dials into
+ES.engine.dials at load, so you never edit js/engine/dials.js, which another builder may be editing), `js/ex/conversation.js`,
+`tests/unit/engine-conv*`, `tests/e2e/ex_conv*.py`. Others own everything else; coordinate through dated entries in docs/dev/requests.md (e.g. the
 planner and condition table entries from the engine owner, the script index, a Home tile from the shell owner).
 Read first: CLAUDE.md, CONTRACTS.md §5 and §11 (TrialSpec, exercise modules, tutorials), CONTRACTS-v1.1.md (§0, §6
 shared shapes, §8 M4 typed answers, §10 D7), PLAN-v1.1.md D7 and A1–A7, docs/dev/STIMULI.md (the conversation pack
