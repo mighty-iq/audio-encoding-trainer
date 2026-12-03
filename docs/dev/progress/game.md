@@ -260,3 +260,62 @@ Screens/cards: Progress gains the level, meters and yardsticks; new screens `dai
 (level, plan, daily, gift, yardstick, season); news after a set (marks, careful PBs, firsts, "how sure were you?"
 once a session). Calibration sims in tests/unit/game-calib*.mjs (non-learner PBs ≤ 10 % of sessions; level
 overclaims ≤ 5 % of players).
+
+## 2026-12-03 19:52 UTC — M5 game 1.1 built (builder m5-game; commits 14a9c98, a4dd2db, 705a393, 5297623 + this note)
+What changed (plan items; files in js/game unless named):
+- Record v2 (migrate.js): `v:2`, every 1.0 field kept; `start` per exercise from the 1.0 log (a 1.0 player's measuring
+  week is over; their dial starts are taken at their first 1.1 sets); merge rules for two tabs (earliest starts, joined
+  pass days, the first daily run, the later season, the newer plan). Installed into ES.core.storeSchema at load (app.js
+  calls store.init() after every script); export/import round-trip tested.
+- C1/C2/C3 (marks.js, record.js, milestones.js): the Earshot level = confirmed marks of five kinds: rungs of the dial
+  ladders in real units (milestones.js LADDERS, lower rungs added so every ear can earn some), steps beyond each dial's
+  start (1.5 dB or half a level of careful gain, z = 1.28 on √(s² + s0²)), yardstick gains (10 points), venue masteries
+  and encores, Seek's Trace ceilings and yardstick boards. A mark needs passes on two different days within 21 days, the
+  second with new trials of that dial; nothing is confirmed in an exercise's measuring week (7 days from its first
+  scored set); the first set after it confirms what week one showed ("Your start is measured"). Marks are never lost.
+  The ± band: √(1 + Σ share × weeks away beyond a grace week), at most the level. Dial starts need ≥ 50 updates (with 12
+  the estimate was still converging and read as false gains). Personal bests: careful value only, the set's main dial,
+  ≥ 2 dB or a whole level beyond the best careful value so far, only after the dial's start; the game writes entry.pb/pbs
+  in set:done (the shell logs and shows them, the plateau check reads them). Venue bests: 3 dB or a level, said only
+  beside a best of the set or after a set at that venue (alone they added 5–7 % of a non-learner's sessions).
+  Meters (Progress): per exercise, its start (careful) beside today's careful level, a bar to the nearer of the next
+  rung and the next step; "measuring your start until …" in week one. "How sure did your answers feel?" after a set in
+  about one session in three, set beside the score (sure in marks.js, the tap in ui.js).
+- Calibration (tests/unit/game-simlib.mjs; full runs 100 learners × 84 days, seeds full and full2): the level overclaims
+  (confirmed marks above the level the learner's true abilities earn under the same rules) for 0 % of players; strict
+  per-mark shortfalls 3.4–3.6 % of marks, mostly marginal (a rung just above the true threshold, still about 7 in 10);
+  sessions with a best: stalled 6.5–6.6 % (40 stalled × 42 days: 5.0 %), improvers 15 %, early 19–21 %, weak 4–5 %.
+  Level medians: improvers day 14 11, day 28 23, day 42 30, day 84 41; stalled 12, 22, 28, 33; weak 4, 7, 9, 9. Honest
+  reading: early levels mostly show what a player can already hear (rungs); growth shows as further rungs and in the
+  meters; steps beyond the start are rare in 12 weeks (median 0–1), because the engine's estimates move about as much
+  as six weeks of true gain. tests/unit/game-calib.test.mjs checks both contract numbers on smaller runs (≈ 70 s).
+- C2 yardsticks (yardstick.js): three fixed tiers per keyword exercise (Crowd ≥ 0 dB, Strange on the phone line), the
+  hardest tier where the model expects ≥ 55 % right, two runs ≥ 85 % move one tier up; ~2 minutes, setting.yardstick
+  (no live movement), learn:false; due once the measuring week is over and then 13–14 days after the last run, for
+  exercises trained in the last two weeks; a Home card starts it (planner support requested from the engine/fix-1).
+- C4/B8 (season.js, screen-season.js): 42-day chapters from the first scored set; goals from three (grow the family you
+  train most, open the next venue or bring up the family with fewest marks, a mark in four exercises); the card
+  (nickname only, Chimera link, image); the Chimera invitation on Home at a season's end; keep it: "Our bet: two
+  sittings a week" (P.keepPerWeek) and the Lab re-check 28–42 days after the last sitting, closed by a `lab:run`.
+- C5 (rhythm.js, ui-home.js): the weekly plan (1–7, a sheet), "Your plan: x of n sittings this week", weeks with the
+  plan met in all; the welcome-back gift after a week below the plan (no plan: a week with no sitting): meet the next
+  cast voice (its intro clip, through ES.core.loader first: D1), counted as met for the engine (learner.noteMet).
+- C6/C8 (daily.js, screen-daily.js): the daily minute seeded by the UTC date (one exercise and venue, 7–8 rungs,
+  learn:false), first run = the day's card, codes ESD-/ESW-, the ghost (own best run of the exercise, first miss turned
+  into a hit; or a friend's pasted code as it is), shown after the run only; the crew card (no ranking).
+- C7 (recap.js): the week's variety from trial:done (voices, rooms, kinds of noise, named conditions; on Home as "Last
+  week you heard …"); surprise firsts (≤ 1 a session, after the measuring week, a mark step beyond the start); venue
+  masteries (careful earshot at its top on two days) open encores (closer voices, harsher rooms) with their own marks.
+- Weekly w3: Crowd rungs add closer and more voices past 0 dB (a level-only ramp stayed at 80–84 % right for simulated
+  players); tests/unit/game-ramps.mjs reads every rung's chance from simulated learners (bar 71 → 41 % in week one).
+- Lead items 19:2x: Seek's meter and marks come from ES.ex.seek.meter() (Trace); cast audio loads its pack first.
+Tests: unit game- 72/72 (all owners 404/404 at 19:45); browser `--only=game` 201/201 at 19:46 (game_v11.py: Home cards,
+plan sheet, Progress meters on a migrated 1.0 profile, daily card, code, ghost and crew, season goal and card, news
+block and the tap, no scroll at 360 px, no counter in a row; real sessions of a daily minute and a yardstick).
+Open: requests.md 19:19 and 19:35 (fix-1: planner yardsticks, index.html, Home rows, the week card reading the plan,
+homeCards; Lab FYI). Contract note: §9 says yardsticks keep "the always-on floor only", §6 says no floor on yardstick
+sets; the engine follows §6 (no live movement at all), which keeps the settings fixed.
+For the guide: the level counts marks confirmed on two days (five kinds above), never lost; the ± widens after time away
+(√(1 + weeks)); week one measures the start; bests need 2 dB or a level on the careful side; yardsticks every ~2 weeks
+at a fixed setting; seasons of six weeks; daily minute changes at midnight UTC; the gift after a missed week; "our bet:
+two sittings a week" after a season and a Lab re-check after 4–6 weeks (Whitton 2017: transfer gone at ~2 months).

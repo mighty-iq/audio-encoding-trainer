@@ -51,10 +51,10 @@
   function goalProgress(r, s, now) {
     var g = s && s.goal;
     if (!g) return null;
-    var have = 0;
-    if (g.kind === 'grow') have = marksSince(r, s.start, g.ex).length;
-    else if (g.kind === 'wide') { var f = {}; marksSince(r, s.start).forEach(function (m) { if (m.ex) f[m.ex] = 1; }); have = Object.keys(f).length; }
-    else if (g.kind === 'venue') have = obj(obj(r).venues)[g.venue] && obj(r.venues)[g.venue].open >= s.start ? 1 : 0;
+    var have = 0, end = s.start + P.days * DAY, inSeason = function (m) { var x = obj(r.marks)[m.id]; return x && x.c < end; };
+    if (g.kind === 'grow') have = marksSince(r, s.start, g.ex).filter(inSeason).length;
+    else if (g.kind === 'wide') { var f = {}; marksSince(r, s.start).filter(inSeason).forEach(function (m) { if (m.ex) f[m.ex] = 1; }); have = Object.keys(f).length; }
+    else if (g.kind === 'venue') { var vo = obj(obj(r).venues)[g.venue]; have = vo && vo.open >= s.start && vo.open < end ? 1 : 0; }
     var need = g.n || 1;
     return { done: have >= need, have: Math.min(have, need), need: need, text: g.text };
   }

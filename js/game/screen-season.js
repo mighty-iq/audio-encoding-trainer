@@ -9,8 +9,9 @@
   function el(t, a, c) { return U().el(t, a, c); }
   function K() { return G.core; }
 
-  function current(se) {
-    if (!se) return el('section', { class: 'card', 'data-season-none': '' }, [el('p', null, 'Your first season starts with your first set: about six weeks, with a goal you pick.')]);
+  function current(se, past) {
+    if (!se) return el('section', { class: 'card', 'data-season-none': '' }, [el('p', null, (past ? 'Your next season starts with your next set' : 'Your first season starts with your first set') +
+      ': about six weeks, with a goal you pick.')]);
     var kids = [el('p', { class: 'eyebrow mono' }, 'Season ' + se.i + ' · ' + U().plural(se.daysLeft, 'day') + ' left')];
     if (se.goal) {
       kids.push(el('p', { 'data-season-goal': se.goal.id }, ['Goal: ', el('strong', null, se.goal.text)]));
@@ -69,7 +70,7 @@
       el('p', { class: 'eyebrow mono' }, 'Seasons'),
       el('h1', { class: 'h-mid' }, se ? 'Season ' + se.i : past.length ? 'Between seasons' : 'Seasons'),
       el('p', { class: 'g-sub' }, 'A season is a chapter of about six weeks with a goal you pick. Nothing resets and nothing expires.'),
-      current(se),
+      current(se, past.length),
       past.length ? keepBox(r, now) : null,
       past.length ? el('h2', { class: 'g-sec' }, 'Your season cards') : null,
       past.map(function (i) { return cardOf(r.seasons[i]); }),

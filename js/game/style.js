@@ -152,7 +152,7 @@
     '.g-crew-card{border-top:1px solid var(--rule);margin-top:10px;padding-top:8px}',
     '.g-goals{display:grid;gap:8px;margin:8px 0}', '.g-goals .btn{text-align:left;white-space:normal;height:auto;min-height:var(--tap);padding:8px 12px;line-height:1.35}',
     '.g-plan-pick .btn{min-width:var(--tap)}', '.g-plan-pick .btn.is-on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}',
-    '.g-encore{margin:10px 0}',
+    '.g-encore{margin:10px 0}', '.g-daily .card,.g-season .card{margin:12px 0}',
     '.g-home .btn-small,.g-crew .btn-small,.g-encore .btn-small,[data-keep] .btn-small,.g-plan-pick .btn,.g-race .btn-small{min-height:var(--tap)}',
     '.g-home .g-row{gap:6px 14px}', '.g-home .g-link{font-size:var(--fs-1)}',
     '@media (max-width:380px){.g-marks i{width:14px;height:15px;font-size:10px}}',
