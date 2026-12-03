@@ -260,6 +260,11 @@
     function mkSet(ex, kind) {
       var s = { exId: ex, trials: E.dialMeta[ex].setTrials, kind: kind, interlude: null, role: role[ex] || 'other' };
       var lp = D.listenPlan(ex, lr); if (lp) s.listen = lp;
+      // M4: the answer format flow.start will give this set (a preview: "Type it" rounds, six options, typed top step)
+      if (E.answers && kind === 'normal' && ['edge', 'focus', 'variety'].indexOf(mode) >= 0) {
+        var before = sets.filter(function (x) { return x.exId === ex && x.kind === 'normal'; }).length;
+        s.answer = E.answers.setFormat(lr, ex, { now: now, headphones: !!opts.headphones, eligible: true, kAdd: before }, false);
+      }
       return s;
     }
     var amounts = order.map(function (ex) { var a = D.amountOf(ex, role[ex], lr); return { ex: ex, role: role[ex], scored: a.scored, total: a.total }; });

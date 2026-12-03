@@ -33,13 +33,22 @@
   // p at the setting the generator will deliver (delivery limits, dials.js: e.g. Crowd with one other voice never
   // below 0 dB), so plans and predictions never count on a level that is not played (1.0.1, plan A1 interim)
   function dlv(ex, dials) { return E.deliver ? E.deliver(ex, dials) : dials; }
+  // M4 answer formats (answers.js): a set with 6 options or typed answers plans with its floor (g) and its learned
+  // offset on the hearing term (z, logits), so the edge stays at the target in every format (ctx.fmt = {z, g})
+  var FMT = null;
+  function gOf(lr, ex, dl) { return FMT && typeof FMT.g === 'number' ? FMT.g : lr.gammaOf(ex, dl); }
   function pAt(lr, ex, ck, act, dials, zs) {
     var dl = dlv(ex, dials), F = 1;
     for (var i = 0; i < act.length; i++) F *= comp(lr, ex, act[i], dl[act[i].id], ck, zs);
-    var g = lr.gammaOf(ex, dl);
+    if (FMT && FMT.z) F = E.math.L(E.math.logit(F) - FMT.z);
+    var g = gOf(lr, ex, dl);
     return g + (1 - g - M().lapse) * F;
   }
-  function needF(lr, ex, dials, p) { var g = lr.gammaOf(ex, dials); return (p - g) / (1 - g - M().lapse); }
+  function needF(lr, ex, dials, p) {
+    var g = gOf(lr, ex, dials), f = (p - g) / (1 - g - M().lapse);
+    if (FMT && FMT.z) f = E.math.L(E.math.logit(Math.max(1e-6, Math.min(1 - 1e-6, f))) + FMT.z);
+    return f;
+  }
   function easiest(d) { return d.kind === 'ord' ? d.min : d.dir > 0 ? d.min : d.max; }
   function hardest(d) { return d.kind === 'ord' ? d.max : d.dir > 0 ? d.max : d.min; }
   // The hardest value of d that is delivered with the other dials in `dials` (its own end without a limit).
@@ -168,9 +177,10 @@
 
   function next(ex, ctx) {
     ctx = ctx || {};
-    var lr0 = lrOf(ctx), prev = PC;
+    var lr0 = lrOf(ctx), prev = PC, prevF = FMT;
     PC = cached(lr0, ex, lr0.ctxKey(ex, !!ctx.headphones));
-    try { return nextRaw(ex, ctx); } finally { PC = prev; }
+    FMT = ctx.fmt && (ctx.fmt.z || typeof ctx.fmt.g === 'number') ? ctx.fmt : null;
+    try { return nextRaw(ex, ctx); } finally { PC = prev; FMT = prevF; }
   }
   // Set counters: the flow runner keeps them itself (ctx.set.__flow); other callers pass the planner's set plus
   // ctx.index and ctx.prev (last results), and the counters live in a hidden memo on that set object.

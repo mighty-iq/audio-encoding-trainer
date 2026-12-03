@@ -98,8 +98,10 @@
         var f = g[fn];
         if (typeof f !== 'function') return;
         g[fn] = function (rng, setting, ctx) {
-          var st = stageFor(ctx);
-          return st === undefined ? f.call(g, rng, setting, ctx) : X().using(st, function () { return f.call(g, rng, setting, ctx); });
+          var st = stageFor(ctx), C = I.common;
+          // the generation in progress, for the option builder (answer format, the player's confusions: A2)
+          var run = function () { return C && C.using ? C.using({ ex: ex, setting: setting || {}, ctx: ctx || {} }, function () { return f.call(g, rng, setting, ctx); }) : f.call(g, rng, setting, ctx); };
+          return st === undefined ? run() : X().using(st, run);
         };
       });
       try { Object.defineProperty(g, '__packs', { value: true, enumerable: false }); } catch (e) { g.__packs = true; }

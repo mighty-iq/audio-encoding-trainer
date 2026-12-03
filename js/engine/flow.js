@@ -57,7 +57,22 @@
       if (E.dose && sc.learn && opts.listen !== false && sc.mode !== 'free') sc.listenPlan = E.dose.listenPlan(ex, lr);
       if (sc.listenPlan) { sc.blocks = []; sc.listened = 0; sc.heardN = 0; }
     }
+    // M4 (answers.js): the set's answer format, decided once — 4 or 6 options, a "Type it" round, the typed top step
+    if (E.answers) {
+      sc.answer = opts.answer && opts.answer.force ? { mode: opts.answer.mode === 'type' ? 'type' : 'tap', n: opts.answer.n || null, step: opts.answer.step || (opts.answer.mode === 'type' ? 'type' : 'tap'), why: opts.answer.why || 'forced' }
+        : E.answers.setFormat(lr, ex, { headphones: sc.headphones, eligible: E.answers.eligible(sc) }, true);
+      sc.catchN = 0; sc.aside = 0; sc.fastSaid = false;
+    }
     return sc;
+  }
+  // The format a decision plans with (controller ctx.fmt): typed answers and six options carry their learned offset
+  function fmtCtx(sc) {
+    var a = sc.answer, A = E.answers;
+    if (!a || !A) return null;
+    var ck = sc.lr.ctxKey(sc.ex, sc.headphones);
+    if (a.mode === 'type') return { z: A.fmtZ(sc.lr, ck, 'type'), g: A.P.typedGamma, fmt: 'type' };
+    if (a.n === 6) return { z: A.fmtZ(sc.lr, ck, 'six'), g: sc.ex === 'crowd' ? null : 1 / 6, fmt: 'six' };
+    return null;
   }
   // The model's p for the setting the generator delivered (spec.setting.dials), or null when it is the plan's own.
   function deliveredP(lr, ex, dec, spec) {
@@ -103,7 +118,7 @@
     if (!dec) {
       if (plat.anchorBoost > 0) sc.set.anchorGap = Math.min(sc.set.anchorGap, 2);
       dec = E.controller.next(ex, { mode: sc.mode, rng: sc.rng.fork('c' + sc.i), learner: lr, headphones: sc.headphones, set: sc.set,
-        breadth: sc.mode === 'variety' ? 1 : undefined, lab: sc.lab, overrides: sc.overrides, lastFocus: sc.lastFocus, forceFocus: plat.forceN > 0 ? plat.forceFocus : null });
+        breadth: sc.mode === 'variety' ? 1 : undefined, lab: sc.lab, overrides: sc.overrides, lastFocus: sc.lastFocus, forceFocus: plat.forceN > 0 ? plat.forceFocus : null, fmt: fmtCtx(sc) });
       sc.dec = { i: sc.i, d: dec };
     }
     var spec = null;
@@ -111,6 +126,7 @@
       var tag = sc.i + (sc.k ? ':' + sc.k : '');
       var setting = { dials: JSON.parse(JSON.stringify(dec.dials || {})), focus: dec.focus, anchor: !!dec.anchor, warmup: !!dec.warmup, seed: sc.seed + ':' + tag, breadth: dec.breadth };
       if (!sc.learn) setting.learn = false;
+      if (sc.answer) setting.answer = { mode: sc.answer.mode, n: sc.answer.n || null, step: sc.answer.step, why: sc.answer.why || null };
       extra11(sc, dec, setting);
       var ctx = { breadth: dec.breadth !== undefined ? dec.breadth : breadthFor(sc), headphones: sc.headphones, set: sc.set, recentVoices: sc.recentVoices, avoidVoices: sc.set.kind === 'overnight' && sc.i < 3 ? sc.avoidVoices : null,
         playerSeed: sc.playerSeed, lastRoom: sc.lastRoom, learner: lr, met: sc.met, family: dec.family, packs: sc.packs || 'all' };
@@ -122,6 +138,7 @@
     }
     if (!sc.learn) spec.setting.learn = false;
     copy11(spec.setting, setting);
+    answer11(sc, dec, spec);
     if (sc.set.talker && dec.family !== undefined) { var tk = dec.family || '_'; if (!sc.set.talker[tk] && spec.meta.voices && spec.meta.voices[0]) sc.set.talker[tk] = spec.meta.voices[0]; }
     // a condition met for the first time (new accent, room type, task) is a warm-up whatever its level (R2 §1.0)
     var c = lr.state.cond[ex + ':' + spec.meta.cond];
@@ -153,7 +170,22 @@
     if (E.dose && sc.learn && E.SCHEDULE !== '1.0') { var td = E.dose.today(sc.ex, { learner: sc.lr }); setting.dose = { scored: td.scored, heard: td.heard, amount: td.amount }; }
   }
   // generators may rebuild the setting object: keep the 1.1 fields on the spec
-  function copy11(dst, src) { if (dst && dst !== src) ['cond', 'stage', 'review', 'rotate', 'live', 'assign', 'dose'].forEach(function (k) { if (src[k] !== undefined && dst[k] === undefined) dst[k] = src[k]; }); }
+  function copy11(dst, src) { if (dst && dst !== src) ['cond', 'stage', 'review', 'rotate', 'live', 'assign', 'dose', 'answer'].forEach(function (k) { if (src[k] !== undefined && dst[k] === undefined) dst[k] = src[k]; }); }
+  /* M4 question fields (CONTRACTS-v1.1 §8; answers.js): question.mode 'type' | 'tap' (typed sets: typeLayout 'one' =
+     one line for the whole question, 'each' = one line per question, Echo); question.notThere = the "Not there" key
+     (Crowd and Far, on every trial once "not there" trials can come); question.again = "I didn't catch it" (Crowd and
+     Far: the same mix with the voice 3 dB louder, played once; the trial is then a miss without a guess). A "not
+     there" trial leaves the voice out (meta.catch). */
+  function answer11(sc, dec, spec) {
+    var A = E.answers, q = spec.question || (spec.question = {});
+    if (!A) return;
+    var locate = (q.slots || []).some(function (sl) { return sl.kind === 'locate'; });
+    q.mode = sc.answer && sc.answer.mode === 'type' && !locate ? 'type' : 'tap';
+    if (q.mode === 'type') q.typeLayout = sc.ex === 'echo' ? 'each' : 'one';
+    if (A.P.catchEx[sc.ex] && A.eligible(sc) && A.firstWeekOver(sc.lr, sc.lr.clock())) q.notThere = true;
+    if (A.P.catchEx[sc.ex]) q.again = { label: 'I didn’t catch it', audio: A.againAudio(spec), db: A.P.againDb };
+    if (q.notThere && A.catchDue(sc, dec, sc.rng.fork('catch' + sc.i)) && A.makeCatch(spec)) sc.catchN = (sc.catchN || 0) + 1;
+  }
   // D9: the live-voice movement of a trial, from its live dials (the always-on floor on every training trial).
   var FLOOR = { db: 1.5, m: 0.1 };
   function liveOf(ex, dials) {
@@ -180,11 +212,36 @@
     if (recent.length) { ctx.avoidVoices = (ctx.avoidVoices || []).concat(recent); ctx.recentVoices = (ctx.recentVoices || []).concat(recent); }
   }
   function answer(sc, spec, response) {
-    var lr = sc.lr, ex = sc.ex, res = E.score(spec, response), set = sc.set;
+    var lr = sc.lr, ex = sc.ex, res = E.score(spec, response), set = sc.set, A = E.answers;
     // a trial that was skipped or voided is never counted (a late answer after a skip changes nothing)
     if (spec && (sc.voided.indexOf(spec.id) >= 0 || (sc.pending && spec !== sc.pending && spec.id !== sc.pending.id))) return { result: res, update: null, path: null, done: sc.i >= sc.n, stale: true };
+    spec.question = spec.question || {};
+    spec.question.answered = res.mode;              // how it was answered (typed, or tapped: "Tap instead"), for the learner
+    var isCatch = !!(spec.meta && spec.meta.catch), extra = {};
+    // A7: a tap faster than this player's own guessing threshold is set aside (not scored; the set goes on)
+    if (A && sc.learn && res.mode === 'tap' && !res.again && !res.notThere && !isCatch) {
+      var rt = A.rtOf(response), thr = rt === null ? null : A.threshold(lr, ex);
+      if (rt !== null && res.correct) A.noteRT(lr, ex, rt);
+      if (rt !== null && rt < thr) {
+        sc.aside = (sc.aside || 0) + 1;
+        var say = !sc.fastSaid; sc.fastSaid = true;
+        if (E.items.beds) E.items.beds.note(lr, spec.audio, 1 + (res.correct ? 0 : 1));
+        set.i++; sc.i++; sc.k = 0; sc.dec = null; sc.pending = null;
+        sc.results.push({ prop: res.prop, correct: res.correct, aside: true, rt: rt, foils: [], anchor: !!spec.setting.anchor, warmup: !!spec.setting.warmup, focus: spec.setting.focus, p: spec.meta.decision.p, dials: spec.setting.dials });
+        return { result: res, update: null, path: null, done: sc.i >= sc.n, aside: { why: 'fast', rt: rt, threshold: thr, say: say }, listen: sc.listenPlan ? listenDue(sc) : false };
+      }
+    }
     var upd = sc.learn ? lr.update(spec, res) : { updated: [], warmup: false, skipped: 'learn:false' }, pr = null;
-    if (sc.mode === 'path' && sc.learn) pr = E.path.record(ex, spec, res, lr);
+    if (A && sc.learn) {
+      if (isCatch) { A.noteCatch(lr, ex, !res.correct && !res.again); extra.catch = { correct: res.correct }; }
+      else {
+        A.noteErrors(lr, ex, spec, res);
+        // the format's offset learns from trials answered in it (typed, or six options tapped)
+        var a = spec.setting.answer, fm = res.again ? null : res.mode === 'type' && a && a.mode === 'type' ? 'type' : res.mode === 'tap' && a && a.n === 6 ? 'six' : null;
+        if (fm && !spec.setting.warmup) A.learnFmt(lr, spec.meta.ctxKey || lr.ctxKey(ex, sc.headphones), fm, spec.meta.decision.p, res.prop);
+      }
+    }
+    if (sc.mode === 'path' && sc.learn && !isCatch) pr = E.path.record(ex, spec, res, lr);
     var st = spec.setting, plat = lr.state.plat[ex];
     if (sc.learn && plat && plat.forceN > 0) plat.forceN--;
     if (sc.learn && plat && plat.anchorBoost > 0) plat.anchorBoost--;
@@ -205,16 +262,19 @@
       sc.avgS[d.id] = (sc.avgS[d.id] || 0) + r.m; sc.avgN[d.id] = (sc.avgN[d.id] || 0) + 1;
     });
     sc.results.push({ prop: res.prop, correct: res.correct, anchor: !!st.anchor, warmup: !!st.warmup, focus: st.focus, p: spec.meta.decision.p,
-      intrusions: res.intrusions, overnight: spec.meta.decision.overnight, dials: st.dials, cond: st.cond ? st.cond.id : null });
+      intrusions: res.intrusions, overnight: spec.meta.decision.overnight, dials: st.dials, cond: st.cond ? st.cond.id : null,
+      catch: isCatch || undefined, again: res.again || undefined, mode: res.mode, foils: (res.slots || []).map(function (x) { return x.correct ? null : x.foil; }) });
     sc.pending = null;
     // 1.1: the day's amount (B1), the stage machine's counts and switch costs (B2), levels passed (B3)
     if (sc.learn && E.dose && E.SCHEDULE !== '1.0' && !sc.check) E.dose.note(lr, ex, 's', 1);
     // R7: the recorded stretches this trial played, once, again in the with-words replay after a miss, and again when
     // the player asked to hear it once more (items/beds.js keeps each player's least-heard stretches)
     if (sc.learn && E.items.beds) E.items.beds.note(lr, spec.audio, 1 + (res.correct ? 0 : 1) + (response && response.again ? 1 : 0));
-    if (E.stage) E.stage.after(sc, spec, res);
+    if (E.stage && !isCatch) E.stage.after(sc, spec, res);
     if (sc.listenPlan) { sc.blockSpecs = sc.blockSpecs || []; sc.blockSpecs.push(spec); }
-    return { result: res, update: upd, path: pr, done: sc.i >= sc.n, listen: sc.listenPlan ? listenDue(sc) : false };
+    var ret = { result: res, update: upd, path: pr, done: sc.i >= sc.n, listen: sc.listenPlan ? listenDue(sc) : false };
+    if (extra.catch) ret.catch = extra.catch;
+    return ret;
   }
   /* B1 listen-only blocks (accent and talker work; any exercise while the plateau lever runs): after every k scored
      trials, and after the set's last trial, k new items of the same talkers and conditions, played with their words
@@ -290,7 +350,9 @@
       var p = lr.post(ex, d, ck); if (!p.n) return;
       endV[d.id] = Math.round(p.m * 100) / 100; sd[d.id] = Math.round(p.s * 100) / 100;
     });
-    R.forEach(function (r) { if (r.correct) nOk++; sum += r.prop; if (r.anchor) anchors++; if (r.warmup) warm++; if (!r.anchor && !r.warmup) focus[r.focus] = (focus[r.focus] || 0) + 1; });
+    // set-aside fast answers and "not there" trials are not scored (M4): out of accuracy and the focus counts
+    var scored = R.filter(function (r) { return !r.aside && !r.catch; });
+    scored.forEach(function (r) { if (r.correct) nOk++; sum += r.prop; if (r.anchor) anchors++; if (r.warmup) warm++; if (!r.anchor && !r.warmup) focus[r.focus] = (focus[r.focus] || 0) + 1; });
     var mainFocus = Object.keys(focus).sort(function (a, b) { return focus[b] - focus[a]; })[0] || null;
     var idx = index(lr, ex, ck);
     // personal bests per dial, in real units: a focus-trained dial beyond its best by ≥ 0.1 logit
@@ -303,7 +365,7 @@
     });
     var avg = {};
     Object.keys(sc.avgS).forEach(function (k) { avg[k] = Math.round(sc.avgS[k] / sc.avgN[k] * 100) / 100; });
-    var out = { ex: ex, n: n, correct: nOk, acc: n ? Math.round(sum / n * 1000) / 1000 : 0, focus: mainFocus, foci: focus, end: endV, avg: avg, sd: sd, pb: pbs.length > 0, pbs: pbs,
+    var out = { ex: ex, n: n, correct: nOk, acc: scored.length ? Math.round(sum / scored.length * 1000) / 1000 : 0, focus: mainFocus, foci: focus, end: endV, avg: avg, sd: sd, pb: pbs.length > 0, pbs: pbs,
       idx: idx, startIdx: sc.startIdx, mode: sc.mode, ctxKey: ck, anchors: anchors, warmups: warm, breadth: breadthFor(sc), voices: Object.keys(sc.voices) };
     if (sc.kind === 'overnight') {
       var on = R.filter(function (r) { return r.overnight; });
@@ -316,7 +378,23 @@
     if (sc.replaced) out.replaced = sc.replaced;
     if (!sc.learn) out.learn = false;
     end11(sc, out, R, idx, ck, partial);
+    endM4(sc, out, R, scored);
     return out;
+  }
+  // M4 record fields: the set's answer format, fast answers set aside, "not there" trials, typed answers, one tip
+  function endM4(sc, out, R, scored) {
+    if (!E.answers || !sc.answer) return;
+    out.answer = { mode: sc.answer.mode, n: sc.answer.n || null, step: sc.answer.step, why: sc.answer.why || null };
+    if (scored.length !== R.length) out.scored = scored.length;
+    var aside = R.filter(function (r) { return r.aside; }).length, ct = R.filter(function (r) { return r.catch; });
+    if (aside) out.aside = aside;
+    if (ct.length) out.catch = { n: ct.length, fa: ct.filter(function (r) { return !r.correct && !r.again; }).length };
+    var ty = R.filter(function (r) { return r.mode === 'type' && !r.catch && !r.aside; });
+    if (ty.length) out.typed = { n: ty.length, correct: ty.filter(function (r) { return r.correct; }).length, prop: Math.round(ty.reduce(function (a, r) { return a + r.prop; }, 0) / ty.length * 1000) / 1000 };
+    var again = R.filter(function (r) { return r.again; }).length;
+    if (again) out.again = again;
+    var tip = sc.learn ? E.answers.tipFor(R) : null;
+    if (tip) out.tip = tip;
   }
   // 1.1 record fields (log v2): listen-only items heard, the main condition and stage, difficulty or variety, the
   // day's amount after this set (B1: "today's amount reached"), the arm (B7). The day's level feeds B2's readiness.
@@ -343,7 +421,7 @@
   // kept: after a reload a new trial is drawn at the same level, not charged against the replacement cap.
   var KEEP = ['ex', 'pin', 'focusDial', 'mode', 'seed', 'i', 'n', 'headphones', 'lab', 'overrides', 'playerSeed', 'met', 'avoidVoices', 'breadth', 'kind',
     'set', 'avgS', 'avgN', 'recentVoices', 'lastRoom', 'lastFocus', 'results', 'voices', 'startIdx', 'fresh', 'learn', 'k', 'replaced', 'bad', 'voided',
-    'dec', 'partial', 'ended', 'assign', 'listenPlan', 'blocks', 'heardN', 'check', 'packs'];
+    'dec', 'partial', 'ended', 'assign', 'listenPlan', 'blocks', 'heardN', 'check', 'packs', 'answer', 'catchN', 'aside', 'fastSaid'];
   function snapshot(sc) {
     var o = { v: 1, pendingId: sc.pending ? sc.pending.id || null : null };
     KEEP.forEach(function (k) { if (sc[k] !== undefined) o[k] = sc[k]; });
@@ -377,5 +455,5 @@
   }
 
   E.flow = { start: start, next: next, answer: answer, skip: skip, end: end, snapshot: snapshot, resume: resume, exposure: exposure, index: index, clipsOf: clipsOf,
-    listen: listen, heard: heard, listenDue: listenDue, liveOf: liveOf, supports: { listen: true, cond: true } };
+    listen: listen, heard: heard, listenDue: listenDue, liveOf: liveOf, supports: { listen: true, cond: true, answers: true } };
 })(typeof window !== 'undefined' ? window : globalThis);

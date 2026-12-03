@@ -191,7 +191,7 @@
         '. Wider variety makes a skill more general, and a fresh mix gives the skill something new to work on.' : '',
       focus: 'The next sets push a different dial (' + (focusDial ? E.dialDef(ex, focusDial).label.toLowerCase() : 'another dial') + ') to its edge while the rest sit at comfort.',
       anchors: 'More easy trials go in between the hard ones for a while, so the hard trials have something to build on.',
-      strategy: 'Try this: ' + (STRATEGY[ex] || ''),
+      strategy: (E.answers && E.answers.profileText(lr, ex) ? E.answers.profileText(lr, ex) + ' ' : '') + 'Try this: ' + (STRATEGY[ex] || ''),
       sleep: 'This is your ' + ordinal(today) + ' session today. Same-day repetition wears a skill thin; sleep consolidates practice, so tomorrow is a good time for the next session.',
       switch: name + ' comes up much less often in your next three sessions, so the plan trains other situations; you can still pick it from Exercises.'
     }[kind];
@@ -235,14 +235,15 @@
         : name + ' now changes the kind of trial every 5 to 8 trials instead of keeping one for a whole set.',
       material: 'Something new joins ' + name + ': ' + kindName.toLowerCase() + ', voices that change while they talk. It gets a set of its own first, and the other settings ease to pay for it.',
       anchors: 'More easy trials go in between the hard ones for the next 40 trials of ' + name + (listen ? ', and its next 3 sets add listen-only blocks: new sentences from the same voices and conditions, played with their words while you rest.' : '.'),
-      strategy: 'Try this: ' + (STRATEGY[ex] || ''),
+      strategy: (E.answers && E.answers.profileText(lr, ex) ? E.answers.profileText(lr, ex) + ' ' : '') + 'Try this: ' + (STRATEGY[ex] || ''),
       sleep: 'This is your ' + ordinal(today) + ' session today. Same-day repetition wears a skill thin; sleep consolidates practice, so tomorrow is a good time for the next session.',
       rest: name + ' comes up much less often in your next three sessions, so the plan trains other situations; you can still pick it from Exercises.',
       focus: 'The next sets push a different dial (' + (focusDial ? E.dialDef(ex, focusDial).label.toLowerCase() : 'another dial') + ') to its edge while the rest sit at comfort.'
     }[kind];
     return { ex: ex, reason: reason, breaker: { kind: kind, dial: kind === 'focus' ? focusDial : undefined, kindId: kind === 'material' ? unlockable[0] : undefined, text: text, tried: tried },
       trend: { slope: t.slope, lo: t.lo, hi: t.hi, sessions: win, last: t.ys[t.ys.length - 1], slipped: slipped }, chimera: true,
-      ck: ck, diagnosis: { underDays: under.length, days: days.length, stage: rec.s, switchCost: sw.s, unlockable: unlockable.length } };
+      ck: ck, diagnosis: { underDays: under.length, days: days.length, stage: rec.s, switchCost: sw.s, unlockable: unlockable.length,
+        errors: E.answers ? E.answers.profile(lr, ex) : null } };
   }
   function leastFocused(ss, lr, ex, hp) {
     var cnt = {}, ck = lr.ctxKey(ex, !!hp);

@@ -62,9 +62,23 @@
            type:'number' (a number slot; also inferred when the answer and every foil are numbers) }
      Returns { label, options, answer, foils:{option:type} }. */
   function slot(rng, o) {
-    var n = o.n || 4, T = o.answer, used = {}, out = [T];
+    var n = o.n || curN() || 4, T = o.answer, used = {}, out = [T], src = {};
     var inPool = o.pool ? normSet(o.pool) : null;
-    var nbT = (o.neighbours ? o.neighbours(T) : []) || [];
+    // A2 (PLAN-v1.1; Clopper 2006, R11 §4): a word's sound-alike partners come from real confusions first — this
+    // player's own (answer heard as that word), then phoneme neighbours (data/phon.js), then the vocabulary's
+    // neighbours; only words that can be answers here (the pool)
+    var NB = {};
+    function nbList(w) {
+      var k = norm(w);
+      if (NB[k]) return NB[k];
+      var seen = {}, list = [];
+      function put(x, s) { var y = norm(x); if (!y || y === k || seen[y] || (inPool && !inPool[y])) return; seen[y] = 1; list.push({ x: x, s: s }); }
+      confOf(w).forEach(function (x) { put(x, 0); });
+      phonOf(w).forEach(function (x) { put(x, 1); });
+      ((o.neighbours ? o.neighbours(w) : []) || []).forEach(function (x) { put(x, 2); });
+      return (NB[k] = list);
+    }
+    var nbT = nbList(T).map(function (e) { return e.x; });
     var nbTset = {}; nbT.forEach(function (w) { nbTset[norm(w)] = 1; });
     var avoid = {}; (o.avoid || []).forEach(function (w) { avoid[norm(w)] = 1; });
     used[norm(T)] = 1;
@@ -75,15 +89,20 @@
       for (var i = 0; i < out.length; i++) if (homophones(out[i], w)) return false;
       return true;
     }
-    function add(w) { if (w !== undefined && out.length < n && ok(w)) { out.push(w); used[norm(w)] = 1; return true; } return false; }
+    function add(w, how) { if (w !== undefined && out.length < n && ok(w)) { out.push(w); used[norm(w)] = 1; if (how) src[norm(w)] = how; return true; } return false; }
     // neighbours closest in length first (a pair of options never gives away its member by length), then in a
     // random order weighted by how often each is an answer for this slot (o.freq), so a neighbour foil is not
     // systematically a rarer answer than the target
+    // (same length first, as before; among those the player's confusions, then phoneme neighbours, then the rest)
     function nbOf(w) {
-      var a = ((o.neighbours ? o.neighbours(w) : []) || []).filter(ok), L = norm(w).length;
-      var keyed = a.map(function (x) { return { x: x, d: Math.min(2, Math.abs(norm(x).length - L)), k: o.freq ? Math.pow(rng.next(), 1 / Math.max(0.01, o.freq[norm(x)] || 0.01)) : rng.next() }; });
-      keyed.sort(function (p, q) { return p.d - q.d || q.k - p.k; });
+      var a = nbList(w).filter(function (e) { return ok(e.x); }), L = norm(w).length;
+      var keyed = a.map(function (e) { return { x: e.x, s: e.s, d: Math.min(2, Math.abs(norm(e.x).length - L)), k: o.freq ? Math.pow(rng.next(), 1 / Math.max(0.01, o.freq[norm(e.x)] || 0.01)) : rng.next() }; });
+      keyed.sort(function (p, q) { return (p.d ? 1 : 0) - (q.d ? 1 : 0) || p.s - q.s || p.d - q.d || q.k - p.k; });
       return keyed.map(function (e) { return e.x; });
+    }
+    function howOf(w, partnerOf) {
+      var e = nbList(partnerOf).filter(function (x) { return norm(x.x) === norm(w); })[0];
+      return e ? ['error', 'phoneme', 'neighbour'][e.s] : 'pool';
     }
     function randomOne(f) {
       // foils follow the answer distribution of this slot (item-sampled), so no option is more often "an answer";
@@ -97,7 +116,7 @@
     }
     // a sound-alike of w with exactly its length (pairs then say nothing by length); undefined when none
     function twin(w) { var L = norm(w).length; return nbOf(w).filter(function (x) { return norm(x).length === L; })[0]; }
-    function nbOfAny(w) { var k = norm(w); return out.some(function (x) { return ((o.neighbours ? o.neighbours(x) : []) || []).some(function (y) { return norm(y) === k; }); }); }
+    function nbOfAny(w) { var k = norm(w); return out.some(function (x) { return nbList(x).some(function (y) { return norm(y.x) === k; }); }); }
     (o.prefer || []).forEach(function (w) { add(w); });
     var spoken = uniq((o.spoken || []).filter(function (w) { return norm(w) !== norm(T); }));
     var ctx = uniq(o.context || []);
@@ -107,32 +126,43 @@
     // option length). Unpaired fillers come from the answer's class (with or without a twin in the pool).
     function snapshot() { var u2 = {}; Object.keys(used).forEach(function (k) { u2[k] = used[k]; }); return { o: out.slice(), u: u2 }; }
     function restore(sn) { out.length = 0; sn.o.forEach(function (w) { out.push(w); }); Object.keys(used).forEach(function (k) { delete used[k]; }); Object.keys(sn.u).forEach(function (k) { used[k] = sn.u[k]; }); }
-    function pairUp(A) {
+    function pairUp(A, how) {
       var sn = snapshot(), tT = twin(T);
-      if (tT === undefined || !add(tT)) { restore(sn); return false; }
+      if (tT === undefined || !add(tT, howOf(tT, T))) { restore(sn); return false; }
       var a = A !== undefined ? A : randomOne(function (w) { return twin(w) !== undefined; });
-      if (a === undefined || !add(a)) { restore(sn); return false; }
+      if (a === undefined || !add(a, how || 'pool')) { restore(sn); return false; }
       var tA = twin(a);
-      if (tA === undefined || !add(tA)) { restore(sn); return false; }
+      if (tA === undefined || !add(tA, howOf(tA, a))) { restore(sn); return false; }
+      return true;
+    }
+    // a further pair (B, B') for six options: a pool word with a same-length partner, and that partner
+    function pairMore() {
+      var sn = snapshot(), b = randomOne(function (w) { return twin(w) !== undefined && !nbOfAny(w); });
+      if (b === undefined || !add(b, 'pool')) { restore(sn); return false; }
+      var tB = twin(b);
+      if (tB === undefined || !add(tB, howOf(tB, b))) { restore(sn); return false; }
       return true;
     }
     var tClass = twin(T) !== undefined, unpaired = false;
     var loose = function (w) { return (twin(w) !== undefined) === tClass && !nbOfAny(w); };
+    var addM = function (w) { return add(w, 'masker'); };
     if (spoken.length >= n - 1) {
-      spoken.slice(0, n - 1).forEach(add);
-    } else if (spoken.length === 2) {
-      spoken.forEach(add); add(randomOne(function (w) { return !nbOfAny(w); }));
+      spoken.slice(0, n - 1).forEach(addM);
+    } else if (spoken.length >= 2) {
+      spoken.forEach(addM); while (out.length < n) { if (!add(randomOne(function (w) { return !nbOfAny(w); }), 'pool')) break; }
     } else if (spoken.length === 1) {
-      if (!pairUp(spoken[0])) { add(spoken[0]); unpaired = true; }
+      if (!pairUp(spoken[0], 'masker')) { addM(spoken[0]); unpaired = true; }
     } else if (ctx.length) {
       var Cw = shuffle(rng, ctx.filter(ok))[0];
-      if (Cw === undefined || !pairUp(Cw)) { if (Cw !== undefined) add(Cw); unpaired = true; }
+      if (Cw === undefined || !pairUp(Cw, 'context')) { if (Cw !== undefined) add(Cw, 'context'); unpaired = true; }
     } else if (!pairUp()) unpaired = true;
-    if (unpaired) while (out.length < n) { if (!add(randomOne(loose))) break; }
+    // six options: a third pair when the first two are pairs (every option keeps exactly one sound-alike partner)
+    if (!unpaired && out.length + 2 <= n && spoken.length < 2 && !pairMore()) unpaired = out.length < n;
+    if (unpaired) while (out.length < n) { if (!add(randomOne(loose), 'pool')) break; }
     var guard = 0;
     while (out.length < n && guard++ < 50) {
       var fw = unpaired ? randomOne(function (w) { return !nbOfAny(w); }) : randomOne();
-      if (!add(fw)) { var any = shuffle(rng, (o.pool || []).filter(ok))[0]; if (!add(any)) break; }
+      if (!add(fw, 'pool')) { var any = shuffle(rng, (o.pool || []).filter(ok))[0]; if (!add(any, 'pool')) break; }
     }
     var spokenSet = {}; spoken.forEach(function (w) { spokenSet[norm(w)] = 1; });
     var ctxSet = {}; ctx.forEach(function (w) { ctxSet[norm(w)] = 1; });
@@ -141,8 +171,19 @@
       var k = norm(w);
       foils[w] = spokenSet[k] ? 'masker' : numSlot ? (ctxSet[k] ? 'context' : 'number') : nbTset[k] ? 'neighbour' : ctxSet[k] ? 'context' : 'random';
     });
-    return { label: o.label || '', options: shuffle(rng, out), answer: T, foils: foils };
+    var srcOut = {};
+    out.slice(1).forEach(function (w) { srcOut[w] = src[norm(w)] || 'pool'; });
+    return { label: o.label || '', options: shuffle(rng, out), answer: T, foils: foils, src: srcOut };
   }
+  /* The generation in progress (packs.js sets it around every generator call): the set's answer format decides the
+     option count (6 at the hardest closed step of Crowd, Far, Strange and Repair; A2), and the player's learner gives
+     their own confusions. */
+  var CUR = null;
+  function using(cur, fn) { var prev = CUR; CUR = cur; try { return fn(); } finally { CUR = prev; } }
+  var SIX = { crowd: 1, far: 1, strange: 1, repair: 1 };
+  function curN() { var a = CUR && CUR.setting && CUR.setting.answer; return a && a.n && SIX[CUR.ex] ? a.n : null; }
+  function confOf(w) { var lr = CUR && CUR.ctx && CUR.ctx.learner; return lr && lr.state && ES.engine.answers ? ES.engine.answers.confusions(lr, w) : []; }
+  function phonOf(w) { var P = ES.data && ES.data.phon; return P && P.nb ? (P.nb[norm(w)] || []) : []; }
 
   // Normalised membership set of a (cached) pool array, memoised on the array itself.
   function normSet(a) {
@@ -346,7 +387,7 @@
   }
 
   ES.engine.items.common = { ri: ri, pick: pick, shuffle: shuffle, sample: sample, chance: chance, weighted: weighted,
-    norm: norm, slug: slug, uniq: uniq, homophones: homophones, HOMO: HOMO, isNum: isNum, slot: slot, answerDist: answerDist, memo: memo, remember: remember,
+    norm: norm, slug: slug, uniq: uniq, homophones: homophones, HOMO: HOMO, isNum: isNum, slot: slot, using: using, current: function () { return CUR; }, answerDist: answerDist, memo: memo, remember: remember,
     recentOf: recentOf, breadthOf: breadthOf, sequence: sequence, seedOf: seedOf, withWords: withWords, replayOf: replayOf, WITH_WORDS: WITH_WORDS,
     narrow: narrow, liveFor: liveFor, applyLive: applyLive, liveCopy: liveCopy, liveSetting: liveSetting, yardstick: yardstick, leadIn: leadIn, clipWords: clipWords, wordSpan: wordSpan, annotate: annotate };
   ES.engine.items.annotate = annotate;

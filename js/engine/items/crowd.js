@@ -155,7 +155,11 @@
     }
     // B2 headphone days: setting.rotate === false keeps the scene unrotated (requests 2026-12-03 15:31)
     var rot = hp && breadth >= 0.5 && setting.rotate !== false ? Math.round(rng.next() * 60 - 30) : 0, tAz = hp ? rot : 0;
-    var seqT = C.sequence(T.clips, meta, t0, gap, { db: 0, role: 'target' }), tIdx = [];
+    // A6 uncertainty (PLAN-v1.1 A6; Kidd 2005, R9 §2.3: not knowing when costs points): once Crowd's runs are random, the
+    // call sign comes 0.5–1 s late in 10 % of trials (answers.js P), so the first voice is not always the one to follow
+    var AP = E.answers && E.answers.P, lateR = rng.fork('late');
+    var late = AP && setting.stage === 'random' && !ctx.tutorial && lateR.next() < AP.lateP ? Math.round((AP.lateMin + (AP.lateMax - AP.lateMin) * lateR.next()) * 100) / 100 : 0;
+    var seqT = C.sequence(T.clips, meta, t0 + late, gap, { db: 0, role: 'target' }), tIdx = [];
     seqT.parts.forEach(function (p) { if (hp) p.az = tAz; tIdx.push(parts.length); parts.push(p); });
     var end = seqT.end, jit = Math.min(0.25, 0.25 * breadth);
     tal.forEach(function (m, i) {
@@ -225,7 +229,7 @@
         return { id: 'v' + (i + 1), role: 'other', az: hp ? m.az : 0, dist: 1, label: '' }; })), reveal: cue === 'location' },
       meta: { items: [T.name, T.word, T.num], voices: [target].concat(tal.map(function (m) { return m.v; })), family: null, probe: false,
         cue: cue, ctxKey: ctxKey, cond: hp ? 'hp' : 'base', offsetDb: offsetDb, text: T.text, callSign: CS, said: said, phrase: phrase, relaxed: relaxed,
-        limited: limited, f0gap: f0gap, leadIn: lead, levelRank: levelRank, levelSign: levelSign, scoredAt: scoredAt, live: liveInfo, stress: L.stress,
+        limited: limited, f0gap: f0gap, leadIn: lead, late: late || undefined, levelRank: levelRank, levelSign: levelSign, scoredAt: scoredAt, live: liveInfo, stress: L.stress,
         bed: X.bedLog(beds), maskerWords: tal.map(function (m) { return [m.name, m.word, m.num]; }), yardstick: C.yardstick(setting, ctx),
         maskers: tal.map(function (m, i) { return { voice: m.v, name: m.name, word: m.word, num: m.num, near: !!m.fx, f0gap: gaps[i], db: m.db }; }) }
     };

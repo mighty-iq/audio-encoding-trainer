@@ -118,6 +118,18 @@
     bday: function (d) { return typeof d === 'string' ? d : null; },
     unlock: function (d) { return typeof d === 'string' ? d : null; },
     v1days: function (n) { return num(n) && n >= 0 ? n : null; },
+    // M4 (answers.js): answer formats per context, correct response times, "not there" counts, error profiles, the
+    // player's own confusions (answer → words picked for it)
+    fmt: function (r) {
+      if (!r || typeof r !== 'object') return null;
+      var o = { s: Math.max(0, Math.min(3, Math.floor(nn(r.s)))), d: str(r.d), k: Math.floor(nn(r.k)), n6: nn(r.n6), nt: nn(r.nt), at: nn(r.at) };
+      if (num(r.z6)) o.z6 = Math.max(0, Math.min(3, r.z6)); if (num(r.zt)) o.zt = Math.max(0, Math.min(3, r.zt));
+      return o;
+    },
+    rt: function (a) { return Array.isArray(a) ? a.filter(function (x) { return num(x) && x >= 0 && x < 600000; }).slice(-200) : null; },
+    fa: function (r) { return r && typeof r === 'object' && num(r.n) ? { n: Math.floor(nn(r.n)), fa: Math.min(Math.floor(nn(r.fa)), Math.floor(nn(r.n))), at: nn(r.at) } : null; },
+    ep: function (r) { if (!r || typeof r !== 'object') return null; var o = {}; Object.keys(r).forEach(function (k) { if (num(r[k]) && r[k] >= 0 && /^[a-z]{1,12}$/.test(k)) o[k] = r[k]; }); return o; },
+    conf: function (a) { return Array.isArray(a) ? a.filter(function (w) { return typeof w === 'string' && w.length < 40; }).slice(-6) : null; },
     // R7: hearings per half-second of each recorded bed over the last three calendar weeks (items/beds.js)
     bedx: function (r) {
       if (!r || typeof r !== 'object' || !num(r.w) || !Array.isArray(r.c)) return null;
@@ -136,7 +148,8 @@
     if (initial) load(initial);
 
     function fresh() { return { v: VERSION, n: 0, dials: {}, breadth: {}, recent: {}, edge: {}, cond: {}, path: {}, best: {}, plat: {}, cast: {},
-      days: {}, stage: {}, sched: {}, lvl: {}, live: {}, mast: {}, cseen: {}, tvoice: {}, bday: {}, unlock: {}, v1days: {}, bedx: {} }; }
+      days: {}, stage: {}, sched: {}, lvl: {}, live: {}, mast: {}, cseen: {}, tvoice: {}, bday: {}, unlock: {}, v1days: {}, bedx: {},
+      fmt: {}, rt: {}, fa: {}, ep: {}, conf: {} }; }
     // A 1.0 (v1) record loads without loss: every v1 field is kept as it was, v2 maps start empty (the store's
     // migration, E.migrate.learner, adds the 1.0 training days from the log); fields a v2 record carries are kept.
     function load(obj) {
@@ -264,7 +277,16 @@
       if (num(m.tmrDb)) f.tmrDb = m.tmrDb;
       if (Array.isArray(m.offsets)) f.offsets = m.offsets.filter(num);
       if (m.decision && num(m.decision.sw)) f.sw = m.decision.sw;
+      // M4: how the trial was answered (typed, or six options) and that format's learned offset (answers.js)
+      var fm = fmtOf(trial);
+      if (fm) { f.fmt = fm; f.fmtZ = E.answers ? E.answers.fmtZ(self, m.ctxKey || ctxKey(trial.ex, false), fm) : 0; }
       return f;
+    }
+    function fmtOf(trial) {
+      var q = (trial && trial.question) || {}, a = trial && trial.setting && trial.setting.answer;
+      if (q.answered === 'type') return 'type';
+      if (a && a.n === 6 && q.answered !== 'type') return 'six';
+      return null;
     }
     // p (mean per-slot accuracy) for a dial setting; missing active dials are taken at comfort. The third argument
     // is a number (an item's dB offset, 1.0) or the trial's features (1.1).
@@ -281,7 +303,9 @@
         var d = act[i], x = dials && dials[d.id] !== undefined && dials[d.id] !== null ? dials[d.id] : snapDial(d, solve(ex, d, md.fc, ck, zs));
         F *= compE(ex, d, x, ck, zs, offsetFor(ex, d, dials, offsetDb, focus));
       }
-      var g = opts.gamma !== undefined ? opts.gamma : gammaOf(ex, dials);
+      var zf = opts.fmtZ !== undefined ? opts.fmtZ : feat && feat.fmtZ ? feat.fmtZ : 0;
+      if (zf) F = L(logit(F) - zf);
+      var g = opts.gamma !== undefined ? opts.gamma : feat && feat.fmt === 'type' && E.answers ? E.answers.P.typedGamma : gammaOf(ex, dials);
       var p = g + (1 - g - md.lapse) * F;
       return feat && feat.sw ? Math.max(g, p - feat.sw) : p;
     }
@@ -336,11 +360,14 @@
     function updateRaw(trial, result) {
       // learn:false (Weekly Night Out, review M8): nothing in the record changes, on any path
       if (trial && trial.setting && trial.setting.learn === false) return { updated: [], warmup: false, skipped: 'learn:false' };
+      // A6: a "not there" trial never moves a threshold or the accuracy records (flow keeps its false-alarm count)
+      if (trial && trial.meta && trial.meta.catch) return { updated: [], warmup: false, skipped: 'catch' };
       var st = self.state, ex = trial.ex, set = trial.setting || {}, md = M();
       var ck = (trial.meta && trial.meta.ctxKey) || ctxKey(ex, false);
       var prop = result && typeof result.prop === 'number' ? result.prop : 0;
       var slots = (trial.question && trial.question.slots) || [];
-      var k = Math.max(1, slots.length), g = 0, gs = slots.map(slotFloor);
+      var typedIn = fmtOf(trial) === 'type' && E.answers;
+      var k = Math.max(1, slots.length), g = 0, gs = slots.map(function (sl) { return typedIn ? E.answers.P.typedGamma : slotFloor(sl); });
       gs.forEach(function (x) { g += x; });
       g = slots.length ? g / slots.length : gammaOf(ex, set.dials);
       st.n++;
@@ -366,7 +393,7 @@
       var dials = set.dials || {}, fam = familyOf(ex, dials);
       var act = active(ex, withLive(ex, { ctxKey: ck, family: fam })).filter(function (d) { return dials[d.id] !== undefined && dials[d.id] !== null; });
       if (!act.length) return out;
-      var zs = zStar(ex, ck), feat = featuresOf(trial), offDb = featDb(ex, dials, { offsetDb: feat.offsetDb, levelRank: feat.levelRank, tmrDb: feat.tmrDb });
+      var zs = zStar(ex, ck), feat = featuresOf(trial), offDb = featDb(ex, dials, { offsetDb: feat.offsetDb, levelRank: feat.levelRank, tmrDb: feat.tmrDb }), zf = feat.fmtZ || 0;
       var posts = act.map(function (d) { return post(ex, d, ck); });
       var comps = act.map(function (d, i) { return compP(d, dials[d.id], posts[i], zs, offsetFor(ex, d, dials, offDb, set.focus)); });
       // per-slot offsets (the render report's local level of each scored word, A1/D9) and outcomes, when known
@@ -403,12 +430,14 @@
           var ll = 0;
           for (var si = 0; si < rs.length; si++) {
             var o2 = wo ? offsetFor(ex, d, dials, offDb - wo[si], set.focus) : off, F2 = L(zs - d.slope * d.dir * (x - th) - o2) * others;
+            if (zf) F2 = L(logit(F2) - zf);
             var p2 = Math.min(1 - 1e-6, Math.max(gs[si] + 1e-6, gs[si] + (1 - gs[si] - md.lapse) * F2 - sw));
             ll += rs[si].correct ? Math.log(p2) : Math.log(1 - p2);
           }
           return keff / rs.length * ll;
         } : function (th) {
           var F = L(zs - d.slope * d.dir * (x - th) - off) * others;
+          if (zf) F = L(logit(F) - zf);
           var p = Math.min(1 - 1e-6, Math.max(g + 1e-6, g + (1 - g - md.lapse) * F - sw));
           return keff * (prop * Math.log(p) + (1 - prop) * Math.log(1 - p));
         }, w);
