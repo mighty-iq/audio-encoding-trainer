@@ -11,6 +11,7 @@ A. Phone 360×640, playtest on: the first Trace ever is a practice line (0 corne
    Seek weeks switch on and show the week's minutes.
 B. Desktop 1366×768, keys only: "Show the path" ends a board unfinished (the level holds); the next board is traced
    with the arrow keys to its end.
+C. A sideways phone (640×360), dark: the board, tracing and the reveal fit; the reveal stays beside the words.
 Run: tools/with-browser.sh python3 tests/e2e/ex_b_trace.py   Outputs: tests/out/exb/trace-*.png, ex_b_trace.json. MIT."""
 import json
 import math
@@ -358,6 +359,32 @@ def desktop_run(rep, b, url):
     ctx.close()
 
 
+def sideways_run(rep, b, url):
+    """C. A sideways phone (640×360), dark: the board, tracing and the reveal fit without scrolling."""
+    ctx, page = C.new_page(b, 'landscape', scheme='dark')
+    C.boot(page, url)
+    page.evaluate(PREP, False)
+    page.evaluate(SKIP_PRACTICE)
+    C.start_set(page, 'seek', 1, {'board': 'trace'})
+    pk = wait(page, lambda p: p.get('board') and p['phase'] == 'ready', 15)
+    fits(rep, page, 'C: sideways, ready,')
+    m = Mouse(page)
+    pk = press_start(page, m, pk)
+    trace_points(page, m, walk(pk['board']['pts'], 0.25)[:12])
+    fits(rep, page, 'C: sideways, tracing,')
+    C.shot(page, 'trace-sideways-dark-tracing')
+    m.up()
+    wait(page, lambda p: p['phase'] == 'lifted', 3)
+    page.locator('.tr-give').first.click()
+    wait(page, lambda p: p['phase'] == 'feedback', 5)
+    fits(rep, page, 'C: sideways, reveal,')
+    rep.check('C: the reveal stays beside the words on a sideways phone', page.evaluate("() => { var f = document.querySelector('.tr-body .trial-field'); return !!f && f.getBoundingClientRect().height > 150; }"))
+    C.shot(page, 'trace-sideways-dark-reveal')
+    errs = C.errors(page)
+    rep.check('C: no page errors', not errs, errs[:4])
+    ctx.close()
+
+
 def main():
     rep = C.Report('ex_b_trace')
     url = page_url()
@@ -365,6 +392,7 @@ def main():
         b = C.launch(p)
         phone_run(rep, b, url)
         desktop_run(rep, b, url)
+        sideways_run(rep, b, url)
         b.close()
     return rep.done()
 

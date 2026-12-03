@@ -23,7 +23,7 @@
   function sv(x, y) { return { x: Math.round(x * F * 10) / 10, y: Math.round(-y * F * 10) / 10 }; }
   function pts(list) { return list.map(function (p) { var q = sv(p[0], p[1]); return q.x + ',' + q.y; }).join(' '); }
   function now() { return root.performance && performance.now ? performance.now() : Date.now(); }
-  function fmtM(m) { return U().fmtM(m); }
+  function fmtM(m) { return m < 0.05 ? 'under 0.1\u00a0m' : U().fmtM(m); }   // a mean that rounds to 0 m
   /** "the voice 5 dB over the crowd", "… 3 dB under …", "… as loud as the crowd" (Audiogram minus signs not needed). */
   function voice(db) { var r = Math.round(db * 2) / 2, a = Math.abs(r); return r === 0 ? 'the voice as loud as the crowd' : 'the voice ' + a + ' dB ' + (r > 0 ? 'over' : 'under') + ' the crowd'; }
 
