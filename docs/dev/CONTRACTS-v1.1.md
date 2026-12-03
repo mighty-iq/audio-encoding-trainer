@@ -202,3 +202,30 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
 - R7 (same time) Recorded beds: the engine draws each recorded bed's offset where this player has heard it least,
   and a recorded bed plays on about 45 % of Far and Echo trials (m3-stimuli's exposure check passes at that share).
   The M3 check stays: no 0.5-s stretch of a recorded bed heard more than 4 times a fortnight by a simulated player.
+
+## 9. M5 — game (C1–C8, B8); builder m5-game owns js/game/** and its tests, plus the screens it registers
+## (CONTRACTS.md §11); engine and shell needs go through requests.md
+- C1 Earshot level (board decision: a number): built only from confirmed marks, a mark confirmed once passed on two
+  different days; never lost; a break widens an uncertainty band shown as "±" (Glicko-style), it never lowers the
+  number; never from time or trials played. Marks per exercise family on the player's own scale (C2).
+- C2 Skill meters per family with a "next mark" bar measured against the player's own first-week level (everyone can
+  earn marks); an occasional "how sure were you?" tap after a set (at most one a session). Yardstick sets every
+  ~14 days per exercise: fixed settings, fresh items, the always-on floor only, `meta.yardstick = true` (engine
+  supplies them through the planner; request it); their results feed the marks; in-game dB and Lab results never
+  merged on one chart.
+- C3 Honest start: the first week of each exercise reads "measuring your start"; personal bests and milestones only
+  on the careful estimate (m − 1.28 s beats the best careful value so far). Check: a simulated non-learner gets a
+  personal best in ≤ 10 % of sessions; the level overclaims for ≤ 5 % of simulated players.
+- C4 Seasons of about six weeks: a goal the player picks from three, a season card at the end (shareable, no name
+  but the nickname), nothing resets or expires; B8 at a season's end offers a lighter rhythm (two sittings a week) and
+  schedules a Lab re-check 4–6 weeks after the last sitting.
+- C5 Weekly plan the player sets (sittings per week); after a missed week a welcome-back gift (a new voice or room,
+  real content); cumulative counts only; nothing anywhere counts days or weeks in a row.
+- C6 Ghost race: race your own best run of the same exercise and step, or a friend's share code, set one step ahead;
+  the race shows only after the set (never during a stimulus); Crew card adds friends' share codes, no ranking.
+- C7 Encore marks for mastered venues; surprise firsts only for real firsts; a weekly variety recap ("5 rooms,
+  9 voices, 4 noise types") from the trial rows.
+- C8 Daily minute: one seeded one-minute challenge per day (seed = UTC date), identical for everyone, a result card
+  to post with the Chimera link, no streak.
+- Store: game record v2 with migration from v1 (venues, cast, badges, pbs, weekly kept). Chimera invitations at
+  personal bests, marks, season ends and exports only, never during a set.
