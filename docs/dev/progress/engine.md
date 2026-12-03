@@ -748,3 +748,38 @@ Decisions for the lead to log (DECISIONS.md is lead-owned)
 - Overlap steps and the 25 % room share from variety 0.6 are our choices (no study sets them).
 Open: requests 2026-12-03 21:28 UTC (fix-1: index, planner, condition table, answers STEPS, typeLayout, packs, shell;
 stimuli: packs lists, content size; lead: the talk-time responder, A3 with 69 exchanges, file length 457 lines).
+
+## 2026-12-03 23:59 UTC — fix-2 (brief docs/dev/briefs/fix-2.md, then the lead's list A–E of 2026-12-03)
+- Task 1 (7a17b81, 4def1d6): Conversation is a full exercise. 'conversation' in ES.engine.exercises; planner weight
+  0.12 (relative weights) from a player's second day (its turns are all in a later pack); dose.UNIT 2; stage.js
+  condition table (snr and overlap ladders; two or three voices distinct; similarity confusable except women and men);
+  answers STEPS tap → type, the "Who said it" miss kind and its tip; flow gives Conversation one typed line per
+  question; packsNeeded names its own later pack on a first day; BED_USE party and café; plateau name and strategy.
+  js/engine/items/conversation.js split: conversation-pick.js (exchanges, who-answers balance, least-heard-first,
+  answer slots) + the generator (213 lines).
+- Task 2, R13 (325da44): what is heard of an exchange (whole, joined at its second turn, left before its last; ≥ 3
+  turns and every talker) is solved per class by minimum relative entropy from a prior favouring the whole exchange,
+  so Voice 1…k, the last speaker, the most speech and the most turns each say the answer in 1/k of trials; questions
+  are never reweighted. Per player an exchange's questions rotate (a return never asks its last question). Real data,
+  20,000 seeds: longest-talker responder 0.413 vs chance 0.416 (was 0.472); worst bin +0.029 (most turns +0.013, last
+  word +0.018); single players +0.041 at worst.
+- Task 3 (62aa9c6): Far's measured rooms learn the delivered step (far.js acoustics(): DRR from the response's
+  manifest entry → the step whose distance gives that DRR in the synthetic room of its size and RT60, as M0.1);
+  meta.acoustics keeps planned step, RT60, DRR, critical distance; trial rows v2 end with rt60, drr. The step moved in
+  74 % of 1,467 measured-room trials (−3…+1).
+- Task 4 (11b625b): Seek Search's crowd: 3–8 talkers, each its own ≥ 12-s list (no clip twice, none of the scene's
+  voices), bed kind 'seats' (audio); loops 12–18 s never line up again within a scene.
+- Task 5 (9d9c01d): overnight text: "Yesterday's hardest: <level>. The first three trials check it again after a
+  night's sleep[, with voices that were not in that set]." (ES.engine.dialPhraseAny: true for any other dials; the
+  voices clause only where voices come from a pool; flow keeps the set's voices out of Strange and Voices for those
+  trials). FAMILY.accent label "Other-language model".
+- A, A3 (d48141d): learner `items` {ex: {n, k: {hash: n}, at}} (≤ 900 an exercise, CLEAN on load, store-merge max);
+  flow notes every answered trial and listen-only item; Far, Strange, Repair, Echo, Crowd draw never-heard items
+  first, else the least recently heard quarter. Week 4 (12 players, Edge, on vs off): replays Far 84.7/86.4 %,
+  Strange 73.3/80.2, Repair 77.0/79.8, Echo 100/88, Crowd 68.8/69.8, Voices 99, Seek 21.7, Conversation 75.5;
+  memory responder Far 0.87, Repair 0.82, Strange 0.70, Crowd 0.73, Echo 0.35, Voices 0.17 (chance 0.46). Target
+  ≤ 25 % missed except Seek: one voice per sentence and variety's voice limits cap what a player can reach.
+- Tests: unit 433/433; sims and browser counts in the lead report and shell.md.
+Open: A3 needs PLAN A3's larger pools (more sentences per voice, or voices per sentence); R13's memory responder
+with one player reaches 0.43 vs 0.334 (69 exchanges); Echo's fresh preference raises replays (100 vs 88 %), as its
+balanced draw keeps fewer candidates.

@@ -212,3 +212,10 @@ DECISIONS.md: the law (15 dB by 3 m, d0 0.4 m), the ratchet steps, the catch and
   for audio/pack-core.js; answer() waits ~500 ms (R8 floor 400 ms). ex_b_trace.py joins run_all's ex_b group.
 - Runs: ex_b_tutorial, ex_b_layout --quick, ex_b_map, ex_b_own, ex_b_sound pass; ex_b_trace 44/44 after the fix.
 - 2026-12-03 21:05 UTC — Seek weeks' Home card: the line under the "Seek weeks" heading drops its own "Seek weeks:" prefix.
+
+## 2026-12-03 23:59 UTC — fix-2 (brief docs/dev/briefs/fix-2.md; lead's list E)
+- Seek (11b625b): js/ex/seek-scene.js prepares a scene while it is on screen (a grab starts the sound at once); the
+  "Up close, in the noise" replay plays a real babble of the crowd's talkers in its style. tests/e2e/ex_b_crowd.py
+  (new, 17/17; 4x CPU): prepare 510 ms cold (1.0: 214), later median 144 ms, start ≤ 25 ms once prepared.
+- Voices (a703ce5): own-voices practice bar splits "level" (gives way) from its value (kept whole).
+- Runs: ex_b_tutorial, ex_b_own, ex_b_trace 44/44, ex_b_layout --quick, ex_b_map, ex_b_sound pass.

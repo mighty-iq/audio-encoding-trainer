@@ -319,3 +319,10 @@ For the guide: the level counts marks confirmed on two days (five kinds above), 
 (√(1 + weeks)); week one measures the start; bests need 2 dB or a level on the careful side; yardsticks every ~2 weeks
 at a fixed setting; seasons of six weeks; daily minute changes at midnight UTC; the gift after a missed week; "our bet:
 two sittings a week" after a season and a Lab re-check after 4–6 weeks (Whitton 2017: transfer gone at ~2 months).
+
+## 2026-12-03 23:59 UTC — fix-2 (brief docs/dev/briefs/fix-2.md; lead's list B)
+- Task 1 (7a17b81): Conversation in the progress and map lists, venue rows (café, bar, house party; only where the
+  build has exchanges), milestones (ladders, SAY, NAME) and yardstick tiers (random exchanges).
+- B (2b3cc85): stress steps (d.stressFrom, meta.stress: Crowd's pace ±50 % and beyond, the uneven talker's matching
+  steps) count toward no mark, best or next mark: marks.js countTop stops the careful gain below them; meters never
+  aim inside them. Unit game-v11 +1 (a ±65 % pace estimate confirms marks up to ±35 % only).

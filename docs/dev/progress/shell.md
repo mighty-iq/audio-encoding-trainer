@@ -329,3 +329,13 @@ docs/dev/requests.md (18:13 proposal, superseded by m4-engine 18:29; replies 19:
   a reloaded page with empty localStorage (every key gone, plain setItem writes too: 1 run in 4 here), so
   shell_fix1.py now runs over the http server (like Pages) without a pause: 9/9 in 4 runs. Suites that reload a
   file:// page (e.g. shell_m4's settings check) can meet the same browser quirk.
+
+## 2026-12-03 23:59 UTC — fix-2 (brief docs/dev/briefs/fix-2.md; lead's list C and E)
+- Task 1 (7a17b81): Exercises list ORDER and session-info NAMES with Conversation after Voices; Home's index says
+  "{n} by name" from the Exercises list (nine); answerbox intro for Conversation: one line per question.
+- C (7f45efc): ES.ui.fmt.level (Results, the game's news and cards) reads a value past a delivery limit
+  (ES.engine.limits.hardAny) as that limit, "(top)": the long-term player's 1.0 Crowd −6 dB shows "0 dB (top)".
+- E (a703ce5): css/screens.css .tb-title no longer shrinks (max-width calc(100% − 72px)); the level gives way first
+  (dial name, then its value's start). All names whole at 360/390 px with and without the Note button; tutorial:
+  .tut-count whole, its title takes the rest; own-voices practice splits "level" from its value.
+- tests/e2e/shell_fix2.py 33/33 (C and E). layout 549/549, m4 75/75, playtest 13/13, round2 42/42.

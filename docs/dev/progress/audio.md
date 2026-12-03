@@ -213,3 +213,9 @@ Open: (1) a bed's first use adds about 110-160 ms (4x) to that trial's start; de
 the plan screen (`ES.audio.assets.preload(ids)`) would hide it (request to the shell and the engine). (2) The room
 sound of measured rooms is band-limited near 4 kHz like the synthetic late field (half-rate convolution); a full-rate
 path would cost about twice the reverb FFT. (3) Firefox and Safari untested here.
+
+## 2026-12-03 23:59 UTC — fix-2 task 4 (11b625b; brief docs/dev/briefs/fix-2.md)
+- js/audio/live.js bed kind 'seats' (each: true): one looping source per talker over its own clip list (mono, one
+  active level, a pause at the seam), placed by a delay and a gain per ear (the babble's ITD and ILD); the crowd's
+  power is the bed level; 'mod' puts speech-shaped noise under each talker's envelope. Pure builders
+  A.live.build.seatLoops/placeSeats; state() reports the loops. Unit seek-trace (builders, crowd on built data).

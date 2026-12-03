@@ -211,3 +211,8 @@ Next: rerun ex_a_tutorial.py --miss once the shell fix lands; then final report.
   line; returning player: typed round, one labelled line per question, line and Done in view with the keyboard open,
   prompt clear of the first line; no page errors.
 - Open (requests 21:28 UTC): ORDER/NAMES/Home tile/run_all, the typed intro's "in any order" for Conversation (shell).
+
+## 2026-12-03 23:59 UTC — fix-2 (brief docs/dev/briefs/fix-2.md)
+- js/ex/conversation.js Help: the conversation may be joined late or left early (R13 versions, 325da44).
+- js/ex/far.js Help: a recorded room counts by the distance it sounds like (62aa9c6).
+- tests/e2e/run_all.py runs ex_conv.py (41/41); ex_a_tutorial (both) and ex_a_layout --quick pass after the bar change.

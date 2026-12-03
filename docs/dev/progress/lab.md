@@ -315,3 +315,8 @@ and answer speed.
   form starts with its two practice runs inside the weekly check-ins). The Lab's pack wait loads probe-weekly with the
   other 'lab' packs. Tests: lab-realdata (weekly material, one real twovoices-2 run on probe clips), lab-v11-weekly +1
   (fails on the old schedule); unit lab 56/56; `run_all.py --only=lab` 171/171 with the new data.
+
+## 2026-12-03 23:59 UTC — fix-2 (lead's list D)
+- a37229a: Two voices' short text "Follow one voice you never train with while two others talk over it." True for
+  both forms (1.0: held-out recorded talker; weekly: held-out synthetic voices); no comma, as the Lab card shows the
+  text up to its first comma. Unit lab 56/56; run_all --only=lab 171/171.
