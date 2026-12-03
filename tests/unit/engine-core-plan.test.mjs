@@ -5,7 +5,7 @@ const T0 = 1764000000000, DAY = 86400000;
 function log(ex, k, slope, start = T0) {
   const sessions = [];
   for (let i = 0; i < k; i++) sessions.push({ id: 's' + i, start: start + i * DAY, end: start + i * DAY + 900000,
-    sets: [{ ex, n: 24, warmups: 2, idx: i * slope, end: { tmr: -2 - i * slope }, foci: { tmr: 20 }, pb: false, focus: 'tmr' }] });
+    sets: [{ ex, n: 40, warmups: 2, idx: i * slope, end: { tmr: -2 - i * slope }, foci: { tmr: 36 }, pb: false, focus: 'tmr' }] });
   return { sessions };
 }
 const all = (E) => ({ sessions: [{ id: 'p', start: T0 - 3600000, end: T0 - 3000000, answered: 70, sets: E.exercises.map((ex) => ({ ex, n: 10 })) }] });
@@ -126,7 +126,7 @@ export const tests = [
     assert.ok(far / n >= 0.5 && far / n <= 0.75, 'share ' + far / n);
   } },
   { name: 'plateau: the current Focus target is never rested (FC-01)', fn(ES, assert) {
-    const E = ES.engine, need = E.plateau.DEFAULTS.window + E.plateau.DEFAULTS.persist - 1;
+    const E = ES.engine, C = E.plateau.config(), need = C.window + C.persist - 1;
     const kinds = (ex, opts) => { const lr = E.learner.create(null, () => T0), out = [];
       for (let k = need; k < need + 60; k++) { const L = log(ex, k, 0);
         const r = E.plateau.check(ex, Object.assign({ learner: lr, log: L, now: T0 + k * DAY }, opts)); if (r) { out.push(r.breaker.kind); E.plateau.apply(ex, r, { learner: lr, log: L }); } }
@@ -137,14 +137,14 @@ export const tests = [
     assert.ok(kinds('crowd', { mode: 'focus', lab: { weakest: 'rooms' } }).includes('rest'), 'another exercise is the target');
   } },
   { name: 'plateau (B4): silent without enough sessions; diagnoses a flat log in order; quiet on a climbing one; one card a session', fn(ES, assert) {
-    const E = ES.engine, P = E.plateau, D = P.DEFAULTS, need = D.window + D.persist - 1;
+    const E = ES.engine, P = E.plateau, D = P.config(), need = D.window + D.persist - 1;
     const lr = E.learner.create(null, () => T0);
     assert.equal(P.check('crowd', { learner: lr, log: log('crowd', 4, 0) }), null);
     assert.equal(P.check('crowd', { learner: lr, log: log('crowd', need - 1, 0) }), null);
     // no dose history, a new schedule record, live kinds not yet met: new material comes first
     const flat = P.check('crowd', { learner: lr, log: log('crowd', need, 0) });
     assert.ok(flat && flat.breaker.kind === 'material' && /voices that change while they talk/.test(flat.breaker.text), flat && flat.breaker.text);
-    assert.equal(flat.reason, 'Crowd has set no new best in 4 sessions, and its level moved less than 0.15 dB a session over the last 10.');
+    assert.equal(flat.reason, 'Crowd has set no new best in 3 sessions, and its level moved less than 0.15 dB a session over the last 6.');
     assert.equal(P.check('crowd', { learner: lr, log: log('crowd', need + 4, 0.6) }), null);
     // under-dosed days come first
     const ld = E.learner.create(null, () => T0); ld.state.assign = { schedule: 'blocked-first', amount: 40, at: 0 };
@@ -154,13 +154,13 @@ export const tests = [
     P.apply('crowd', dz, { learner: ld, log: log('crowd', need, 0) });
     assert.equal(ld.state.plat.crowd.doseN, 5);
     // one card a session: a second exercise's flat log in the same session gets none
-    const L = log('crowd', need + 3, 0); L.sessions.forEach((s) => s.sets.push({ ex: 'far', n: 20, warmups: 2, idx: 0, end: { noise: 6 }, foci: { noise: 18 }, pb: false, focus: 'noise' }));
+    const L = log('crowd', need + 3, 0); L.sessions.forEach((s) => s.sets.push({ ex: 'far', n: 40, warmups: 2, idx: 0, end: { noise: 6 }, foci: { noise: 36 }, pb: false, focus: 'noise' }));
     const l1 = E.learner.create(null, () => T0), r1 = P.check('crowd', { learner: l1, log: L });
     assert.ok(r1); P.apply('crowd', r1, { learner: l1, log: L });
     assert.equal(P.check('far', { learner: l1, log: L }), null, 'a second card in the same session');
   } },
   { name: 'plateau (B4) texts; no lever twice in a row; partial and learn:false sets stay out of the windows', fn(ES, assert) {
-    const E = ES.engine, P = E.plateau, need = P.DEFAULTS.window + P.DEFAULTS.persist - 1, mk = () => E.learner.create(null, () => T0);
+    const E = ES.engine, P = E.plateau, need = P.config().window + P.config().persist - 1, mk = () => E.learner.create(null, () => T0);
     const fall = P.check('crowd', { learner: mk(), log: log('crowd', need, -0.4) });
     assert.ok(fall && /has slipped a little over the last \d+ sessions\.$/.test(fall.reason), fall && fall.reason);
     assert.ok(/about 30° to one side/.test(P.STRATEGY.seek) && /listen for the sounds this voice changes/.test(P.STRATEGY.strange));

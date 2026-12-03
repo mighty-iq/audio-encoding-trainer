@@ -412,9 +412,13 @@
       // the step is the condition; the exercise's dB dial carries the staircase inside it, so every condition is
       // planned at the same target (R7 §13.5; Nahum 2010: configuration fixed, level adaptive)
       var prim = E.dialMeta[ex] && E.dialMeta[ex].primary, pd = prim && prim !== run.dial && pins[prim] === undefined ? E.dialDef(ex, prim) : null;
+      // without a dB dial, the first ladder dial whose steps are levels (Repair: the lost part of the word)
+      if (!pd || act.indexOf(pd) < 0) pd = act.filter(function (x) { return x !== d && pins[x.id] === undefined && S.kindOfDial(ex, x.id, dials[x.id]) === 'level'; })[0] || null;
       if (pd && act.indexOf(pd) >= 0) {
+        prim = pd.id;
         var rp = levelFor(lr, ex, ck, act, pd, dials, target, rng, zs);
         out.p = rp.p; out.primary = prim;
+        if (rp.saturated) out.saturated = true;
         if (set.capLevels) {
           if (!set.caps) set.caps = {};
           if (set.caps[prim] === undefined) set.caps[prim] = dials[prim];

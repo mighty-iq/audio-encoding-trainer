@@ -149,7 +149,8 @@ function simMode(mode, sopt = {}) {
             // planned vs observed accuracy per exercise on edge trials (B9 check), planned p per mixed condition (R7 §13.5)
             if (day >= 7 && !setg.anchor && !setg.warmup && !spec.meta.decision.overnight) {
               const c = (out.calib[st.exId] = out.calib[st.exId] || { n: 0, p: 0, o: 0 }); c.n++; c.p += spec.meta.planned !== undefined ? spec.meta.planned : spec.meta.decision.p; c.o += res.prop;
-              if (setg.stage && setg.stage !== 'blocked' && setg.cond && !spec.meta.decision.floor && !spec.meta.decision.saturated) {
+              // reviews of mastered levels (B3) and capped sets (difficulty or variety) are easier by design
+              if (setg.stage && setg.stage !== 'blocked' && setg.cond && !spec.meta.decision.floor && !spec.meta.decision.saturated && !setg.review && !spec.meta.decision.capped) {
                 const k = st.exId + '|' + setg.cond.id, q = (out.condP[k] = out.condP[k] || { n: 0, p: 0 }); q.n++; q.p += spec.meta.planned !== undefined ? spec.meta.planned : spec.meta.decision.p;
               }
             }

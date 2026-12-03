@@ -41,6 +41,10 @@
   // Optional: z (bound, default 80 % one-sided), maxSlope (cap on the slope estimate), twoSided.
   var DEFAULTS = { window: 10, band: 0.15, minSigma: 0.35, priorSd: 0.5, minTrials: 80, setsMin: 6, maxWindow: 16, persist: 4, pbSessions: 4,
     twoSided: false };
+  // 1.1 schedule: an exercise comes up in fewer sessions with 2–3× the trials each (B1), so windows count fewer
+  // sessions with a larger trial minimum (tuned in tests/sim like 1.0's; docs/dev/progress/engine.md)
+  var DEFAULTS11 = { window: 6, persist: 3, minTrials: 160, setsMin: 10, maxWindow: 10, pbSessions: 3 };
+  function config(extra) { return Object.assign({}, DEFAULTS, E.SCHEDULE !== '1.0' && E.stage && E.dose ? DEFAULTS11 : {}, extra || {}); }
 
   function sessionsWith(log, ex) {
     var out = [];
@@ -149,7 +153,7 @@
   function check(ex, opts) {
     opts = opts || {};
     var lr = E.lrOf(opts.learner), log = opts.log || (ES.core && ES.core.store && ES.core.store.get && ES.core.store.get('log')) || { sessions: [] };
-    var now = opts.now || lr.clock(), cfg = Object.assign({}, DEFAULTS, opts.cfg || {}), win = cfg.window, band = cfg.band;
+    var now = opts.now || lr.clock(), cfg = config(opts.cfg), win = cfg.window, band = cfg.band;
     var all = sessionsWith(log, ex);
     if (all.length < win + 1) return null;
     var pl = lr.state.plat[ex] || {};
@@ -278,6 +282,6 @@
     return pl;
   }
 
-  E.plateau = { DEFAULTS: DEFAULTS, check: check, apply: apply, trend: trend, ORDER: ORDER, ORDER11: ORDER11, STRATEGY: STRATEGY, sessionsWith: sessionsWith,
+  E.plateau = { DEFAULTS: DEFAULTS, DEFAULTS11: DEFAULTS11, config: config, check: check, apply: apply, trend: trend, ORDER: ORDER, ORDER11: ORDER11, STRATEGY: STRATEGY, sessionsWith: sessionsWith,
     varietyGain: varietyGain, VARIETY_STEP: VARIETY_STEP };
 })(typeof window !== 'undefined' ? window : globalThis);
