@@ -327,3 +327,50 @@ fonts, UTC metadata and privacy scan clean, FACTS 151/151; changed pages looked 
 | cast card facts: synthetic or recorded voice, the label, pitch | `js/game/screen-cast.js:40` |
 | sideways phones: Echo, Voices and Seek at 640x360 (Seek keeps its reveal beside the feedback) | `docs/dev/progress/exB.md:110-111` |
 | Matrix words share no word or verb lemma with the British English matrix test | `LICENSES-ASSETS.md:56` |
+
+## 2026-12-03 14:09 UTC — 1.0.1 (M0.6), tasks 1 and 3 done, task 2 written; waiting for the app builders (status: resumable)
+Brief: docs/dev/briefs/m0-guide.md. Commit 091010b (docs/guide/guide.html, guide.css only; the PDF is not yet rebuilt).
+- Task 1, research corrections (sources: R10 §1, §3, §4, §7; R12 §1, §2, §4): Brungart 2001 cited directly, the
+  40-point case is the same talker (ch 1 §1); Whitton 2017 (ch 1 §5, Table 1 "Gains fade", Table 2 Seek row, Seek
+  research): median 35 h against a 28-h goal, 30–60-min sittings, about 25 % on sentences and digit streams (about
+  1.5 dB), single words unchanged, gone two months after play, gains tracked the tracing game, Seek borrows only the
+  search game at a far smaller dose, "news release" dropped; Wright 2010/2015 (ch 3 §1): listen-only dose equal to the
+  practice and right next to it, 40 + 40 sentences = 80, exposure 4 h later did nothing, Earshot's 25-s interludes a far
+  smaller dose; "faded within a month" → "gone one to two months after practice stopped" (Table 1, ch 3 §7); Far: in-game
+  distance = growth in Earshot's own rooms, recorded beds recur, Felty 2009 (about 10 points within one sitting), the
+  Lab's Rooms check-in (fresh SSN, held-out hall: js/lab/probes-more.js rooms) as the listening evidence; ch 6 §3:
+  in-game growth can run ahead of carry-over (Cameron & Dillon 2011, about twice, nine children, about 12 weeks; the
+  product name in its title bracketed as in 1.0); Echo: Oberfeld 2016 read beyond the abstract (attention predicted,
+  memory span did not add reliably); Repair: the lost word is always the last (R0 §C; no "early or late").
+  References: Brungart 2001, Felty 2009, Cameron & Dillon 2011 added; read-level tags updated for Whitton, Wright 2010,
+  Wright 2015, Oberfeld; project notes name R10–R12.
+- Task 3: Version 1.0.1 · 3 December 2026 on the cover, the contents note and the back page; PDF metadata dates are
+  written in UTC by build-pdf.py; author stays "the Chimera community".
+- Task 2 (written from CONTRACTS-v1.1 §2, NOT yet checked against code): ch 3 §3 options after the sound and the
+  replay with the words after a miss (Strange: after every answer); ch 4 intro and Figure 3 (box 3 "After the sound, tap
+  from a set", box 5 "Same sound, with words on screen", caption); Crowd dial row "with one other voice, never below
+  0 dB", the quieter-voice reason (Brungart 2001) and the near-twin's random direction; replay lines on Crowd, Far,
+  Repair, Echo, Voices; plateau list item 1 "when your variety can still widen; if it cannot, the next change".
+- Layout: build with --force (the version fact fails until FACTS is updated) and the release addresses: 35 pages,
+  86 URLs / 122 URI annotations / 198 internal links, fonts and metadata clean, no nearly empty page; pages 1–6, 9–20,
+  26–28, 32–35 looked at. Trims to keep every exercise on its page (Crowd: Best et al. clause and Lin & Carlile moved
+  out, they stay cited on Missions; Seek: tighter Whitton and head-turn text, tips shortened). CSS: `.refs p` 1.7 →
+  1.25 mm, `.refs h3` 4/2 → 3.4/1.8 mm, `#r-notes` spans both columns (the references stay on three pages),
+  `#tab-modes` kept whole (no caption and header row alone at the foot of p. 10).
+
+### To check in task 4 (after the lead's message), then list each check below
+1. ns.js version 1.0.1 → FACTS 'app version' pattern (tools/build-pdf.py; 1.0 guide-builder file, no 1.1 owner).
+2. Options only after the sound in every keyword exercise; replays never hide them (js/ui/trialview.js, trialaudio.js).
+3. After a miss the trial's own audio auto-plays with its words; Next skips; which other replays stay as buttons
+   (trialview.js shows replays.slice(0, 2)): Crowd voice alone, Far up close, Repair whole sentence, Voices both voices;
+   Strange's with-words replay after every answer (js/ex/strange.js review auto [0]).
+4. Crowd: one other voice → delivered TMR ≥ 0 dB and the UI reports the delivered value; near-twin direction random
+   per trial; meta.f0gap.
+5. Repair: last word always; the card's "trains" line (guide exhead mirrors it: now "Rebuild them from what came
+   before.").
+6. Variety breaker only when breadth can widen (js/engine/plateau.js) → plateau list item 1.
+7. Voices bet text (js/ex/voices.js) → guide Voices bet box and Table 2 row; the clip-length dial has no effect on
+   phrase-only builds (progress/engine.md:298) → guide's Voices dial row.
+8. Figure 4 (Crowd feedback) caption names two buttons; re-shoot (tools/shots.py --only crowd) or re-caption.
+9. Re-run --facts (patterns in files the builders changed); add FACTS rows for each 1.0.1 statement and for the
+   research numbers (R10/R12 lines); rebuild with the release addresses; look at the changed pages.
