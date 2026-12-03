@@ -118,7 +118,8 @@ Bronkhorst 2015 [full text, Springer OA]).
   sum).
 - With monotonized speech, the gain is steepest for small ΔF0 (first few semitones), with a dip
   at exactly one octave where harmonics coincide (Brokx & Nooteboom 1982; Bird & Darwin 1998,
-  [secondary] via Bronkhorst 2015).
+  [secondary] via Bronkhorst 2015). With natural intonation there is no octave dip (Darwin, Brungart & Simpson
+  2003, read in full for 1.1: docs/research/v1.1/R10-papers-read.md §2).
 - Flattening/altering the *target's* F0 contour raised SRT by up to 4 dB; altering the masker's
   contour had no effect (Binns & Culling 2007, [secondary]) — the target's intonation helps
   listeners follow it.
