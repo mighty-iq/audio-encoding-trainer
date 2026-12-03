@@ -3,11 +3,13 @@
    (sentence predictability), gate (how much of the sentence survives), fill (noise-filled gaps let hearing
    restore the word, ~9 points in Benard & Başkent 2013; silence is hardest: R3 §6). The engine builds the trials
    (js/engine/items/repair.js); this module supplies the copy, tutorial, strategy cards and hooks:
-   prepare(trial) → prompt, picture, replays (the whole sentence, then broken again); review(trial, result) →
-   the sentence with the lost word marked, why a foil was tempting (fits the sentence / sounds alike), a note
-   when the clue came after the gap (context after the gap helped more: Tinnemore 2025, R3 §6), and after a
-   miss the whole sentence then the broken one again (auto; the feedback that trained listeners in Benard &
-   Başkent 2013). Helpers: ES.ex._kit (js/ex/strategies.js). */
+   prepare(trial) → prompt, picture, replays (the broken sentence again with its words, first: the shell plays it
+   after every miss, 1.0.1 plan A5; then the whole sentence); review(trial, result) → the sentence with the lost
+   word marked, why a foil was tempting (fits the sentence / sounds alike), a note when the clue came after the gap
+   (context after the gap helped more: Tinnemore 2025, R3 §6; only for items with words after the gap, none in the
+   1.0 material, where every lost word is the last: texts about later clues follow hasLaterWords(), C9), and after a
+   miss the whole sentence then the broken one again with its words (auto; the feedback that trained listeners in
+   Benard & Başkent 2013). Helpers: ES.ex._kit (js/ex/strategies.js). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -55,10 +57,18 @@
       'When noise fills a gap, your hearing tends to fill in the missing sound. Trust what the sound ' + (sentences() ? 'and the sentence suggest together.' : 'suggests.'),
       'Chopped-up speech keeps its rhythm. Follow its beat through the cuts.'
     ];
-    if (sentences()) t.unshift('Wait for the end: the words after a gap can repair it, sometimes better than the words before it.');
+    if (sentences() && later()) t.unshift('Wait for the end: the words after a gap can repair it, sometimes better than the words before it.');
+    else if (sentences()) t.unshift('Hold the sentence in mind: the words before the gap can point to the word that was lost.');
     return t;
   } });
   M.hasSentences = sentences;
+  /** True when the build has lost words with words after them (a clue after the gap); false for the 1.0 material,
+      where the lost word is always the sentence's last (R0 C4). Texts about later clues appear only then (C9). */
+  function later() {
+    var G = ES.engine && ES.engine.items && ES.engine.items.repair;
+    try { return !!(G && typeof G.hasLaterWords === 'function' && G.hasLaterWords()); } catch (e) { return false; }
+  }
+  M.hasLaterWords = later;
 
   function lostWord(t) { var m = t.meta || {}; return m.items && m.items[0] ? String(m.items[0]) : null; }
   /** "she poured the milk into a [cup]": the generator's version when it gives one, else built from meta.text. */
@@ -115,11 +125,9 @@
     t.picture = { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }], maxDist: 2.4, compact: false,
       title: 'One voice ahead of you; one of its words is lost' };
     t.feedback = t.feedback || {};
-    var whole = k.findReplay(t, /whole|clear/i), again = k.findReplay(t, /again|gap|broken/i);
-    t.feedback.replays = [
-      { label: hasContext(t) ? 'The whole sentence' : 'The whole phrase', audio: whole ? whole.audio : k.audioClean(t.audio) },
-      { label: 'Again with the gap', audio: again ? again.audio : t.audio, showText: true }
-    ];
+    var whole = k.findReplay(t, /whole|clear/i);
+    // 1.0.1 (plan A5): 1.0's "Again with the gap" is the with-words replay (the same sound, the words on screen)
+    t.feedback.replays = k.withWords(t, [{ label: hasContext(t) ? 'The whole sentence' : 'The whole phrase', audio: whole ? whole.audio : k.audioClean(t.audio) }]);
     return t;
   };
   M.review = function (t, result) {
@@ -129,7 +137,9 @@
     result.slots.forEach(function (x, i) { if (x && !x.correct) lines.push(k.missLine(t, i, x, null)); });
     if (!result.correct && clueAfter(t)) lines.push('The clue came after the gap: wait for the end before you choose.');
     if (result.correct) lines.push(levelLine(t));
-    return { text: lines.map(k.cap).join(' '), words: marked(t), auto: result.correct ? [] : [0, 1] };
+    // after a miss: the whole sentence (replay 1), then the broken one with its words (replay 0), as in Benard &
+    // Başkent 2013; the with-words replay is in the list, so the shell need not add it
+    return { text: lines.map(k.cap).join(' '), words: marked(t), auto: result.correct ? [] : [1, 0] };
   };
   M.helpBody = function (el) { return K().helpBody(M, el); };
   M.openHelp = function (opts) { return K().openHelp(M, opts); };
@@ -146,9 +156,9 @@
     var A = ES.engine && ES.engine.items && ES.engine.items.adapt, has = {};
     try { A.repairItems().forEach(function (it) { if (A.voicesWith([it]).length) has[it.pred] = 1; }); } catch (e) { has.lo = 1; }
     if (has.lo) return { kind: 'practice', force: { dials: { gap: 1, context: 2, gate: 0, fill: 0 }, answerAt: [0] },
-      text: 'Now the sentence gives little away: listen for the word itself, and wait for the end before you choose.' };
+      text: 'Now the sentence gives little away: listen for the word itself.' };
     if (has.mid) return { kind: 'practice', force: { dials: { gap: 1, context: 1, gate: 0, fill: 0 }, answerAt: [0] },
-      text: 'The clue is weaker now. Wait for the end of the sentence before you choose.' };
+      text: 'The clue is weaker now: listen closely for the word itself.' };
     return { kind: 'practice', force: { dials: { gap: 3, context: 0, gate: 0, fill: 0 }, answerAt: [0] },
       text: 'Now ' + lv('gap', 3, '75 %') + ' of the word is lost.' };
   }

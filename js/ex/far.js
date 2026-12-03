@@ -3,9 +3,10 @@
    (rt60) and room noise adapt; rooms change as accuracy holds (multi-room practice carried to untrained rooms
    while one room did not: Vlahou 2019, R3 §10). The engine builds the trials (js/engine/items/far.js); this
    module supplies the copy, tutorial, strategy cards and hooks: prepare(trial) → prompt, picture (the room as an
-   outline drawn from the ruled room sizes, CONTRACTS §12, the talker at its labelled distance), replays (up
-   close, then from the real distance); review(trial, result) → the phrase, what the distance did (direct sound
-   −6 dB per doubling against the room's echo), and after a miss both replays (auto). Helpers: ES.ex._kit. */
+   outline drawn from the ruled room sizes, CONTRACTS §12, the talker at its labelled distance), replays (the phrase
+   again from the real distance with its words, first: 1.0.1 plan A5; then up close); review(trial, result) → the
+   phrase, what the distance did (direct sound −6 dB per doubling against the room's echo), and after a miss the
+   with-words replay (auto; up close stays a button). Helpers: ES.ex._kit. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -90,19 +91,16 @@
     var k = K();
     if (!t || !k || t._exA || t.ex !== 'far') return t;
     t._exA = true;
-    var dist = distOf(t);
     if (t.question) t.question.prompt = hasCue(t) ? 'Listen to the room, then tap ' + asked(t) + ' from the second phrase.' : 'Tap ' + asked(t) + ' from the phrase.';
     t.picture = picture(t);
     t.feedback = t.feedback || {};
-    var near = k.findReplay(t, /close|near|1 m/i), again = k.findReplay(t, /again|from/i);
-    t.feedback.replays = [
-      { label: 'Up close', audio: near ? near.audio : k.audioNear(t.audio) },
-      { label: 'Again from ' + fmtM(dist), audio: again ? again.audio : t.audio }
-    ];
+    // 1.0.1 (plan A5): the with-words replay is 1.0's "Again from N m" (the same sound), now with the words on screen
+    var near = k.findReplay(t, /close|near|1 m/i);
+    t.feedback.replays = k.withWords(t, [{ label: 'Up close', audio: near ? near.audio : k.audioNear(t.audio) }]);
     return t;
   };
   /** Feedback: the phrase (shown before any replay), a line per wrong word, what the distance did, and after a
-      miss "up close" then "again from N m" (auto). Returns {text, words, auto}. */
+      miss the phrase again from where it was said, with its words (auto). Returns {text, words, auto}. */
   M.review = function (t, result) {
     var k = K();
     if (!k || !result || !result.slots) return null;
@@ -114,7 +112,7 @@
     }
     if (result.correct) lines.push('Heard from ' + fmtM(dist) + ' in ' + (SIZE_WORD[r.size] || 'a room') + (r.rt60 ? ', ' + r.rt60 + ' s of echo.' : '.'));
     var words = (t.meta && t.meta.text) || null;
-    return { text: lines.map(k.cap).join(' '), words: words, auto: result.correct ? [] : [0, 1] };
+    return { text: lines.map(k.cap).join(' '), words: words, auto: result.correct ? [] : [0] };
   };
   M.helpBody = function (el) { return K().helpBody(M, el); };
   M.openHelp = function (opts) { return K().openHelp(M, opts); };
@@ -139,7 +137,7 @@
       { kind: 'practice', force: { dials: { dist: 5, rt60: 3, noise: 20 }, answerAt: [0, 2] },
         text: 'Now ' + lv('dist', 5, '6 m') + ' away, ' + lv('rt60', 3, '0.8 s') + ' of echo and some room noise.' },
       { kind: 'caption', minMs: 3500, then: 'tap',
-        text: 'From here distance, echo and noise adapt to you, and the rooms keep changing so the skill travels. After each answer you can hear the phrase up close, then from where it was said.' }
+        text: 'From here distance, echo and noise adapt to you, and the rooms keep changing so the skill travels. After a miss the phrase plays again from where it was said, with its words on screen; you can also hear it up close.' }
     ];
   }
   M.tutorial = {};

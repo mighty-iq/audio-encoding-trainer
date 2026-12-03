@@ -182,12 +182,16 @@
       setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup },
       audio: audio,
       question: { prompt: 'Questions about the message', delayMs: Math.round(delay * 1000), slots: slots },
-      feedback: { text: '“' + it.text + '”', replays: [{ label: 'Hear it again', audio: audio, showText: true }] },
+      // 1.0.1 (plan A5): 1.0's "Hear it again" was this same sound with its words, so it is the with-words replay now
+      feedback: { text: '“' + it.text + '”', replays: [C.withWords(audio)] },
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }] },
       meta: { items: facts.map(function (f) { return f.value; }), voices: [hit.voice], family: null, probe: false, ctxKey: 'echo', cond: 'base', relaxed: relaxed,
         offsetDb: c.diff || 0, text: it.text, facts: it.facts }
     };
   }
-  I.echo = { make: make, ready: function () { return I.adapt.ready('echo'); },
+  // What a rise in variety from b0 to b1 adds: every voice plays at every variety here, so only the backgrounds
+  // (party and crowd beds from 0.4) change, for the plateau breaker's text (1.0.1, C9).
+  function variety(b0, b1) { return b0 < 0.4 && b1 >= 0.4 ? [X.hasBeds(['party']) ? 'backgrounds of party and crowd noise' : 'backgrounds of crowd noise'] : []; }
+  I.echo = { make: make, variety: variety, ready: function () { return I.adapt.ready('echo'); },
     askable: function (it) { return askable(it, catPools((ES.data && ES.data.vocab) || {})); }, hasProbe: hasProbe };
 })(typeof window !== 'undefined' ? window : globalThis);

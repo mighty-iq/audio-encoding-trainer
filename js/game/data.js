@@ -52,7 +52,7 @@
       also: [{ ex: 'strange', pin: {}, dial: 'muffled', label: 'Through the wall' },
         { ex: 'repair', pin: { context: 1, gate: 2, fill: 2 }, dial: 'gap', label: 'Broken-up sentences' },
         { ex: 'echo', pin: { details: 3, rate: 2, delay: 2 }, dial: 'snr', label: 'Five details' },
-        { ex: 'voices', pin: { cast: 3, similar: 1, length: 2 }, dial: 'snr', label: 'Five voices, short clips' }],
+        { ex: 'voices', pin: { cast: 3, similar: 1, length: 2 }, dial: 'snr', label: 'Five voices to tell apart' }],   // 1.0.1: no "short clips" without word clips (C9)
       opens: { from: 'bar', at: 3 } },
     { id: 'club', name: 'Club', line: 'crowd', step: 4,
       flavour: 'Two voices pitched close to the one you follow.',

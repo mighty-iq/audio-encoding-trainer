@@ -85,11 +85,9 @@
     }
     t.picture = picture(t);
     t.feedback = t.feedback || {};
-    var again = k ? k.findReplay(t, /again|hear/i) : null;
-    t.feedback.replays = [
-      { label: 'Again, in the noise', audio: again ? again.audio : t.audio },
-      { label: 'The voice alone', audio: k ? k.audioAlone(t.audio) : t.audio }
-    ];
+    // 1.0.1 (plan A5): "Again, in the noise" is now the with-words replay (the same sound, the message on screen)
+    var alone = { label: 'The voice alone', audio: k ? k.audioAlone(t.audio) : t.audio };
+    t.feedback.replays = k ? k.withWords(t, [alone]) : [{ label: 'Again, with the words', audio: t.audio, showText: true }, alone];
     return t;
   };
   /** Names read as names: when the answer is capitalised, so are the other options (scoring ignores case). */

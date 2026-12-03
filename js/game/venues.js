@@ -61,6 +61,11 @@
     var tested = K().testedMax(cond.ex, cond.dial);
     if (e.n < (opts.minN === undefined ? MIN_N : opts.minN) || tested === null) return out;
     var pins = pinsFor(cond, ck), easy = d.dir > 0 ? d.min : d.max, hard = d.dir > 0 ? d.max : d.min;
+    // a venue's scale ends where its sets stop: the engine's delivery limits with the venue's pins (Crowd with one
+    // other voice never goes below 0 dB: café and restaurant; 1.0.1, plan A1 interim)
+    var lim = E().limits ? E().limits.hardAt(cond.ex, d.id, pins) : null, top = false;
+    if (lim !== null && d.dir * (lim - hard) < 0) { hard = lim; top = true; }
+    out.top = hard;
     var u0 = solveU(cond, ck, pins, d, null);
     if (u0 === null) return out;
     var uc = u0;
@@ -76,7 +81,7 @@
     }
     out.u0 = u0;
     if (!(uc >= d.dir * easy - 1e-9)) { out.status = 'below'; out.x = easy; out.text = outOfReach(cond.ex, d, easy); return out; }
-    if (uc >= d.dir * hard) { out.status = 'beyond'; out.x = hard; out.text = topOfScale(cond.ex, d, hard); return cap(out, cond, d, tested); }
+    if (uc >= d.dir * hard) { out.status = 'beyond'; out.x = hard; out.text = top ? K().levelText(cond.ex, d, hard) + ' (top)' : topOfScale(cond.ex, d, hard); return cap(out, cond, d, tested); }
     var x = d.dir * uc;
     if (d.kind !== 'ord') x = d.dir * Math.floor(uc * 2 + 1e-9) / 2;  // half-dB display steps, never past the careful edge
     out.status = 'in';

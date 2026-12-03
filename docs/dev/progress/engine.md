@@ -303,3 +303,52 @@ Each finding in engine files or assigned to the engine, with its test (tests/uni
   resolve 0.05 in Strange's many small bins).
 - Shell wiring of flow.skip / end({early}) / snapshot / resume (M6, M7, M11) and of learn:false (game, M8).
 - Echo's five-detail level has 5 messages: a set there borrows four-detail messages (meta.relaxed) to stay varied.
+
+## 1.0.1 M0 (builder m0-app, 2026-12-03 UTC; contract M0.1–M0.3, M0.5 generator side)
+- M0.1 delivery limits (js/engine/dials.js `ES.engine.limits` {hardAt, hardAny, deliver}, `ES.engine.deliver`): Crowd
+  with exactly one other voice (talkers level 0) never goes below 0 dB (Brungart 2001, R10 §1); Voices' clip length
+  stops at the level the build can play (items/voices.js lengthTop(): 0 without single-word clips, 2 with them).
+  controller.js: pAt computes p at the delivered setting, levelFor stops a dial at its limit (saturated), next()
+  returns delivered dials; path.js returns delivered dials, the restaurant ladder is +6, +4, +2, 0 dB (step count
+  unchanged, so stored Path indices stay valid). items/crowd.js floors the ratio when one other voice is delivered
+  (relaxations included), masker and bed levels follow, dials.tmr reports 0 and meta.limited = {tmr: planned}.
+  flow.js: when a generator delivers other dials than planned, meta.decision.p is the model's p for what was played
+  (learner.predict at spec.setting.dials) and decision.planned keeps the controller's. learner.predict stays the model
+  at the setting given (callers pass delivered settings). The learner already updates from spec.setting.dials.
+- M0.2 (items/data.js twinRatio, f0Of; items/crowd.js): the near-twin's direction (resample 1.06 = −1.0 st, 0.94 =
+  +1.1 st) is drawn per trial from rng.fork('twin') (no other draw moves); a second twin goes the other way; the
+  one-voice fallback twin too. meta.f0gap = the closest other voice's pitch gap in semitones (+ = higher; median F0
+  from data/voices.js, divided by the resample ratio; chosen on the unrounded value), and meta.maskers[i].f0gap.
+- M0.3: plateau.js varietyGain(): the variety breaker is used only when a rise of 0.3 (to at most 1) adds something
+  the exercise varies, as each generator's variety(b0, b1) lists it from its own thresholds (crowd, far, strange,
+  repair, echo, seek, voices); never at variety 1, in Variety mode or in Path mode; the text names both numbers
+  ("The next Crowd sets widen their variety from 20 % to 50 %: more voices, …") and apply() sets the same value.
+  items/repair.js: header fixed (every 1.0 lost word is the last), hasLaterWords() for texts about later clues.
+  items/voices.js: maxMet() (a player meets at most the cast dial's largest size, 6), the delivered clip length in
+  'who' trials (meta.limited), "<name> said “…”" as the words.
+- M0.5: every scored keyword TrialSpec's first replay is `{label:'Again, with the words', audio: spec.audio (same
+  object), showText:true}` (items/common.js withWords); 1.0's same-sound replays became it; exposures look replays
+  up by label. Voices who and find get it too (meet has nothing to miss).
+- Tests: tests/unit/engine-m0.test.mjs (8: floor in the generator, controller/levelFor/Path, flow p and learner
+  input, the quieter-voice responder with a negative control, twin directions and f0gap, variety breaker, claims
+  against the build, with-words replays in generators and views; fixture and real data). tests/sim/shortcuts.mjs:
+  quieterVoice() responder (expected accuracy: right when the target is the quieter of two voices, else 1/options),
+  reported per bin by run.mjs and cues.mjs. tests/sim/solver.mjs: one voice never above the target, meta.limited,
+  twin ratios and opposite pairs, meta.f0gap recomputed, the with-words replay first in every scored keyword trial.
+- Runs: unit 241/241 (`node tests/unit/run.mjs`). `node tests/sim/run.mjs --real` (10,000 seeds, 200 learners × 60
+  days × 4 modes): solver 7 × 10,000, 0 failures on the fixture and on real data; quieter-voice responder 6,832
+  one-voice Crowd trials each, target never the quieter voice, excess over chance 0.000 in all 16 bins; shortcut
+  flags unchanged from 1.0 (real: Echo 4/17 'frequent', Strange 1/43, Seek 1/20; fixture: Repair 1/19; the real
+  Crowd space=0 'typical' bin seen at 3,000–4,000 seeds is the same on an untouched HEAD copy). Edge: accuracy 0.781,
+  edge trials 0.751 (planned 0.728), anchors 18.5 %, warm-ups 10.9 %, calibration median 0.318 logit, plateau
+  detection 73.0 %, false alarms 7.3 % (1.0: 74.7 / 6.1; sanity runs varied 5.5–7.5 %), variety breakers 258 of 2,182
+  firings (1.0: about a third, two thirds of them no-ops). Path: Crowd mean step 24.2/28 (as 1.0), calibration 0.452.
+  Variety: accuracy 0.778, new voice on 94.4 % of trials, new family 79.8 %, detection 83.4 %, false alarms 7.7 %, no
+  variety breakers. Focus (target Far): accuracy 0.774, Far 60 % of sets, distance 65.4 % of Far edge trials,
+  detection 46.1 %, false alarms 3.6 %, no rest on the target. controller.next median 0.03 ms in every mode.
+  `node tests/sim/cues.mjs --gens crowd --seeds 10000 --solo 6000` (real data): quieter-voice responder 0.000 excess
+  in all 16 bins for mixed players and single players at variety 0.3 and 1; option-only responders ≤ +0.053, none
+  beyond 2.5 standard errors; solver 0 failures.
+- Open: the tmr estimate (edge, PBs, charts) is still the model threshold at comfort and can sit below 0 dB for a
+  player whose comfort is one other voice; 1.1 A1 (level-rank roving) redefines the dial. The near-twin stays below
+  the F0 and tract thresholds (≈ the same talker, R10 §2), as planned until B10.

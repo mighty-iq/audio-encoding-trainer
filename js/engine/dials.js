@@ -160,6 +160,38 @@
     return t.replace(/\{over:([^}]*)\}/, function (m, w) { return over(v, w); }).replace(/\{louder:([^}]*)\}/, function (m, w) { return louder(v, w); })
       .replace('{l}', lvl === null ? signed(v) + (d.unit ? ' ' + d.unit : '') : lvl);
   }
+  /* Delivery limits (1.0.1: plan A1 interim and C9). The hardest value a generator delivers can depend on the
+     other dials or on the build, and every prediction, plan and record uses the delivered value:
+     - Crowd with exactly one other voice (talkers level 0): the target-to-masker ratio never goes below 0 dB. Below
+       0 dB the voice to follow is the quieter one, and "follow the quieter voice" wins: with one same-sex or the same
+       voice, scores stopped falling below 0 dB (Brungart 2001; docs/research/v1.1/R10-papers-read.md §1). Two or
+       more other voices keep the whole range (1.1 roves the level order instead).
+     - Voices' clip length: "a few words" and "one word" need single-word clips of the cast; a build without them
+       plays a sentence or phrase at every level (R0 B2), so the dial stops at its first level there.
+     at(dials) → hardest deliverable value with these other dials, any() → hardest in some setting of this build
+     (null: the dial's own end). */
+  function lengthTop() { var V = ES.engine.items && ES.engine.items.voices; return V && typeof V.lengthTop === 'function' ? V.lengthTop() : null; }
+  var LIMITS = {
+    'crowd.tmr': { at: function (dl) { return Math.round(+((dl && dl.talkers) || 0)) === 0 ? 0 : null; }, any: function () { return null; } },
+    'voices.length': { at: lengthTop, any: lengthTop }
+  };
+  function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+  function hardAt(ex, id, dials) { var L = LIMITS[ex + '.' + id]; return L ? num(L.at(dials || {})) : null; }
+  function hardAny(ex, id) { var L = LIMITS[ex + '.' + id]; return L ? num(L.any()) : null; }
+  /** A copy of `dials` with every delivery limit applied (the input itself when nothing changes). */
+  function deliver(ex, dials) {
+    if (!dials || typeof dials !== 'object') return dials;
+    var out = dials;
+    (D[ex] || []).forEach(function (d) {
+      var x = out[d.id], h = typeof x === 'number' ? hardAt(ex, d.id, out) : null;
+      if (h === null || d.dir * (x - h) <= 1e-9) return;
+      if (out === dials) { out = {}; Object.keys(dials).forEach(function (k) { out[k] = dials[k]; }); }
+      out[d.id] = h;
+    });
+    return out;
+  }
+  ES.engine.limits = { hardAt: hardAt, hardAny: hardAny, deliver: deliver, LIMITS: LIMITS };
+  ES.engine.deliver = deliver;
   ES.engine.dialPhrase = phrase;
   ES.engine.dials = D;
   ES.engine.dialMeta = META;

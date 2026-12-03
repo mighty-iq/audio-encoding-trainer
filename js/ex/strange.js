@@ -149,8 +149,7 @@
     if (t.question) t.question.prompt = kindText(t) + ': tap the ' + (K().slotsOf(t).length > 1 ? 'words' : 'word') + ' you heard.';
     t.picture = picture(t);
     t.feedback = t.feedback || {};
-    var again = k.findReplay(t, /again|words/i);
-    t.feedback.replays = [{ label: 'Again, with the words', audio: again ? again.audio : t.audio, showText: true }];
+    t.feedback.replays = k.withWords(t, []);   // the pop-out replay: the same sound, the words on screen (plan A5)
     if (isAid(t) && words(t)) t.prime = { text: words(t), ms: 1500 };
     return t;
   };

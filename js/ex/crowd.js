@@ -2,8 +2,9 @@
    bed and tap its word and number. The shell's Play screen runs it from the engine's TrialSpecs
    (js/engine/items/crowd.js); this module supplies the copy (Home, map, Help), the two-minute tutorial, the
    strategy cards and the presentation hooks: prepare(trial) → prompt, picture (who stands where), replays;
-   review(trial, result) → which voice a picked word came from (the intrusion message), with "the voice you follow alone"
-   then "the crowd again" replayed after a miss. Shared helpers: ES.ex._kit (js/ex/strategies.js), used inside
+   review(trial, result) → which voice a picked word came from (the intrusion message), with the crowd replayed
+   after a miss with the words on screen (1.0.1, plan A5; "the voice you follow alone" stays a button). With one other
+   voice the level never goes below 0 dB (engine; Help says so). Shared helpers: ES.ex._kit (js/ex/strategies.js), used inside
    functions only, so the load order among js/ex/* does not matter. */
 (function (root) {
   'use strict';
@@ -22,14 +23,16 @@
     strategies: ['crowd.lock-on', 'crowd.borrowed', 'crowd.space'],
     tips: [
       'The call sign comes first. Lock on to that voice, its pitch and pace (with headphones, its place too), and let it lead you to the words.',
-      'A wrong word that another voice said is a real word from the wrong talker. In a classic study, reported in a review, most errors against one same-sex voice were of this kind.',
-      'The closer two voices are in pitch, size and place, the harder it gets; pitch and size differences together help more than either alone. With headphones, even 10 to 15° between voices helps a lot.'
+      // Brungart 2001 and Darwin 2003, read in full (docs/research/v1.1/R10-papers-read.md §1, §2; 1.0.1, C9)
+      'A wrong word that another voice said is a real word from the wrong talker. In a study of two voices talking at once, most wrong answers were the other voice’s words, far more often than chance would give.',
+      'The closer two voices are, the harder it gets: in that study, when the other voice was louder, a voice of the same sex cost about 20 points and the same voice about 40, against a voice of the other sex. Pitch and size differences together help more than either alone. With headphones, even 10 to 15° between voices helps a lot.'
     ],
     helpData: function () {
       return {
         goal: 'One voice says a call sign, then a word and a number. Follow it through the crowd and tap what it said. The other voices say words and numbers too.',
         dials: {
-          tmr: 'How loud the voice you follow is against each other voice. Above 0 dB it is louder; below 0 dB the others are louder.',
+          // 1.0.1 (plan A1 interim): the one-voice floor, where the dial's range is shown (engine delivery limits)
+          tmr: 'How loud the voice you follow is against each other voice. Above 0 dB it is louder; below 0 dB the others are louder. With only one other voice it stops at 0 dB, because below that the voice to follow would always be the quieter one.',
           talkers: 'How many other voices talk at the same time.',
           similar: 'How alike the other voices sound, from the other sex to a near-twin of the voice you follow.',
           space: 'How far apart the voices stand around you. Unlocks with headphones (the check, or the switch in Settings).'
@@ -116,15 +119,13 @@
     t.feedback = t.feedback || {};
     var said = k.slotsOf(t).map(function (s) { return s.answer; }).join(', ');
     if (said) t.feedback.text = (cs ? cs + ' (red)' : 'The red voice') + ' said ' + k.q(said) + '.';   // shown with the worked example
-    var alone = k.findReplay(t, /alone/i), again = k.findReplay(t, /again|mix|crowd/i);
-    t.feedback.replays = [
-      { label: (cs || 'The voice you follow') + ' alone', audio: alone ? alone.audio : k.audioAlone(t.audio) },
-      { label: 'The crowd again', audio: again ? again.audio : t.audio }
-    ];
+    // 1.0.1 (plan A5): the crowd again, with the words on screen, first (1.0's "The crowd again" was that sound)
+    var alone = k.findReplay(t, /alone/i);
+    t.feedback.replays = k.withWords(t, [{ label: (cs || 'The voice you follow') + ' alone', audio: alone ? alone.audio : k.audioAlone(t.audio) }]);
     return t;
   };
   /** Feedback after scoring: the intrusion message when a picked word came from another voice; after a miss the
-      voice alone, then the crowd again (auto). Returns {text, words, auto}. */
+      crowd again with the words on screen (auto; the voice alone stays a button). Returns {text, words, auto}. */
   M.review = function (t, result) {
     var k = K();
     if (!k || !result || !result.slots) return null;
@@ -145,7 +146,7 @@
     lines = lines.concat(other);
     if (borrowed.length) lines.push(cueOf(t) === 'callsign' ? 'Real words, from the wrong voice: lock on at the call sign.' : 'Real words, from the wrong voice: stay with the voice you follow from its first word.');
     if (result.correct) lines.push(k.cap(who) + ' said ' + k.q(result.slots.map(function (r) { return r.answer; }).join(', ')) + '.');
-    return { text: lines.join(' '), words: null, auto: result.correct ? [] : [0, 1] };
+    return { text: lines.join(' '), words: null, auto: result.correct ? [] : [0] };
   };
   M.helpBody = function (el) { return K().helpBody(M, el); };
   M.openHelp = function (opts) { return K().openHelp(M, opts); };
@@ -166,7 +167,7 @@
     { kind: 'practice', force: { dials: { tmr: 6, talkers: 0, similar: 1 }, answerAt: [3, 1] },
       text: 'Now a voice of the same sex talks over it.' },
     { kind: 'caption', minMs: 3500, then: 'tap',
-      text: 'From here the crowd adapts to you: louder, more alike, more voices, always near your edge. After each answer you can hear the voice you follow alone, then the crowd again.' }
+      text: 'From here the crowd adapts to you: louder, more alike, more voices, always near your edge. After a miss the crowd plays again with the words on screen; you can also hear the voice you follow alone.' }
   ] };
 
   // Night out venues that use this exercise: read from the game's map (ES.game.venues), else this list.

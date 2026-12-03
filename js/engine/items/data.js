@@ -103,8 +103,25 @@
     return list.slice(0, nKeep);
   }
 
+  /* Near-twin (Crowd's top similarity level): the target's own voice resampled by 1.06 (longer and lower, −1.0
+     semitone) or 0.94 (shorter and higher, +1.1 semitones). The first twin's direction is drawn per trial from a fork
+     of the trial's rng, so "follow the higher (or lower) voice" is never a fixed rule (Darwin 2003: with nothing else
+     to go on, listeners lean towards the voice with the shorter vocal tract; R10 §2; 1.0.1, plan B10 interim). A
+     second twin in the same trial takes the other direction. k = how many twins the trial already has. */
+  function twinRatio(rng, k) {
+    var up = (rng && typeof rng.fork === 'function' ? rng.fork('twin') : rng).next() < 0.5;
+    return (k % 2 === 0) === up ? 0.94 : 1.06;
+  }
+  /** Median F0 of voice v (data/voices.js) as played with fx, in Hz (a resample by r divides it by r); null when
+      the voice has none. */
+  function f0Of(v, fx) {
+    var vo = idx().vdat[v], f = vo && typeof vo.f0 === 'number' && vo.f0 > 0 ? vo.f0 : null;
+    (fx || []).forEach(function (e) { if (f && e && e.type === 'resample' && e.ratio > 0) f = f / e.ratio; });
+    return f;
+  }
+
   /* Maskers by similarity level: 0 other sex; 1 same sex, ≥ 2 semitones apart; 2 same sex, closest pitch
-     (< 2 semitones where possible); 3 near-twin (the target's own voice, pitch-shifted ~1 semitone). */
+     (< 2 semitones where possible); 3 near-twin (the target's own voice, pitch-shifted ~1 semitone up or down). */
   function maskers(rng, target, level, count, pool, needs, wide) {
     var X = idx(), tv = X.vdat[target], out = [];
     var cand = pool.filter(function (v) { return v !== target && (!needs || needs(v)); });
@@ -119,8 +136,9 @@
     while (out.length < count) {
       var left = cand.filter(function (v) { return out.indexOf(v) < 0; });
       var pickV = null, fx = null;
-      if (lvl >= 3 && out.filter(function (o) { return o.v === target; }).length < 2) {
-        pickV = target; fx = [{ type: 'resample', ratio: out.length % 2 ? 0.94 : 1.06 }];
+      var twins = out.filter(function (o) { return o.v === target; }).length;
+      if (lvl >= 3 && twins < 2) {
+        pickV = target; fx = [{ type: 'resample', ratio: twinRatio(rng, twins) }];
       } else if (lvl === 0) {
         pickV = C.pick(rng, bySex(false));
       } else if (lvl === 1) {
@@ -197,6 +215,12 @@
   }
   // Talkers in a babble bed: 6, and 4–8 once variety is wide (talker count is one of the masker variations, PLAN §3).
   function bedTalkers(rng, breadth) { return breadth >= 0.6 ? 4 + 2 * Math.floor(rng.next() * 3) : 6; }
+  // For the generators' variety(b0, b1) (what a rise in variety adds, named by the plateau breaker; 1.0.1, C9):
+  // whether bedSpec can make each kind in this build, and whether the variety-limited voice pool grows.
+  function hasBeds(kinds) { var X = idx(); return kinds.every(function (k) { return k === 'babble' || !!(X.beds[k] && X.beds[k].length); }); }
+  function poolGrows(filter, minN, b0, b1) {
+    return voicePool({ filter: filter, breadth: b1, minN: minN }).length > voicePool({ filter: filter, breadth: b0, minN: minN }).length;
+  }
 
   // Synthetic training rooms: seeds 1…9999 only (probes use ≥ 10000 or measured responses). Size words map to fixed
   // lengths in the renderer (CONTRACTS §12 R1); the talker distance must stay ≤ 0.8 × the room length.
@@ -244,6 +268,6 @@
   }
 
   I.data = { itemVoice: itemVoice, keyPool: keyPool, idx: idx, clip: clip, textOf: textOf, voice: voice, has: has, clipFor: clipFor, kindsOf: kindsOf, pool: pool,
-    isProbeWord: isProbeWord, neighbours: neighbours, semis: semis, voicePool: voicePool, maskers: maskers, bed: bed,
-    babbleClips: babbleClips, bedSpec: bedSpec, bedTalkers: bedTalkers, reach: reach, distOf: distOf, slotDist: slotDist, room: room, fitSize: fitSize, ROOM_LEN: LEN, reset: function () { cache = null; } };
+    isProbeWord: isProbeWord, neighbours: neighbours, semis: semis, voicePool: voicePool, maskers: maskers, twinRatio: twinRatio, f0Of: f0Of, bed: bed,
+    babbleClips: babbleClips, bedSpec: bedSpec, bedTalkers: bedTalkers, hasBeds: hasBeds, poolGrows: poolGrows, reach: reach, distOf: distOf, slotDist: slotDist, room: room, fitSize: fitSize, ROOM_LEN: LEN, reset: function () { cache = null; } };
 })(typeof window !== 'undefined' ? window : globalThis);

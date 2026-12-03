@@ -2,7 +2,8 @@
 // "heard" responder, every word spoken in the mix without knowing who said it). Each must stay near chance:
 // first / last position, most frequent past answer, only options seen as answers before, most different and most
 // typical option (letter-bigram similarity), the phonetic hub (the option whose CMUdict phonemes are closest to the
-// others'), longest and shortest option, and the answer-position distribution.
+// others'), longest and shortest option, and the answer-position distribution. Crowd's one-voice trials also get the
+// quieter-voice responder (quieterVoice below; within chance + 0.05 in every bin, contract M0.1).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,9 +50,24 @@ function heardWords(ES, spec) {
 
 const RESP = ['first', 'last', 'frequent', 'seen', 'different', 'typical', 'hub', 'longest', 'shortest', 'heard'];
 
+// Quieter-voice responder (1.0.1, contract M0.1; Brungart 2001: with one similar voice, listeners follow the quieter
+// one once levels differ, R10 §1). On a Crowd trial with exactly one other voice it hears which voice is quieter:
+// when the target is the quieter voice it reports that voice's words (right), else it guesses like the option-only
+// responders (1/options). Scored by its expected accuracy, so the check has no sampling noise. With the 0 dB floor
+// the target is never the quieter one and the responder sits at chance; 1.0 let it win below 0 dB.
+export function quieterVoice(ES, spec) {
+  if (spec.ex !== 'crowd') return null;
+  const C = ES.data.manifest.clips, voiceOf = (p) => (C[p.clip] && C[p.clip].voice) || p.clip;
+  const parts = spec.audio.parts || [], target = parts.filter((p) => p.role === 'target'), maskers = parts.filter((p) => p.role === 'masker');
+  const groups = new Set(maskers.map((p) => voiceOf(p) + '|' + JSON.stringify(p.fx || null) + '|' + p.az));
+  if (!target.length || groups.size !== 1) return null;
+  const tDb = Math.max(...target.map((p) => p.db || 0)), mDb = Math.max(...maskers.map((p) => p.db || 0));
+  return { quieter: tDb < mDb - 1e-9, tDb, mDb };
+}
+
 // Score every responder on every word slot of a spec; `bins` are the level labels this spec belongs to.
 export function scoreSpec(ES, st, spec, bins, rng) {
-  const heard = heardWords(ES, spec), ex = spec.ex;
+  const heard = heardWords(ES, spec), ex = spec.ex, qv = quieterVoice(ES, spec);
   spec.question.slots.forEach((sl, si) => {
     if (sl.kind === 'locate' || !sl.options || sl.options.length < 2) return;
     const key = (st.player || '') + ex + '|' + sl.label.replace(/What did .* say\?/, 'What did X say?'), opts = sl.options, n = opts.length, ans = norm(sl.answer);
@@ -74,8 +90,11 @@ export function scoreSpec(ES, st, spec, bins, rng) {
     };
     const chance = 1 / n, heardChance = heardOpts.length >= 2 ? 1 / heardOpts.length : null;
     for (const b of ['all', ...bins]) {
-      const B = (st.bins[ex + '|' + b] = st.bins[ex + '|' + b] || { n: 0, chance: 0, hn: 0, hchance: 0, hits: Object.fromEntries(RESP.map((r) => [r, 0])), pos: {} });
+      const B = (st.bins[ex + '|' + b] = st.bins[ex + '|' + b] || { n: 0, chance: 0, hn: 0, hchance: 0, hits: Object.fromEntries(RESP.map((r) => [r, 0])), pos: {},
+        qn: 0, qhits: 0, qchance: 0, qquieter: 0 });
       B.n++; B.chance += chance;
+      // the quieter-voice responder on one-voice Crowd trials: right when the target is the quieter voice, else 1/n
+      if (qv) { B.qn++; B.qchance += chance; B.qhits += qv.quieter ? 1 : chance; if (qv.quieter) B.qquieter++; }
       const P = (B.pos[n] = B.pos[n] || new Array(n).fill(0)); P[opts.findIndex((o) => norm(o) === ans)]++;
       for (const r of RESP) {
         if (r === 'heard') { if (picks.heard !== null) { B.hn++; B.hchance += heardChance; if (norm(picks.heard) === ans) B.hits.heard++; } continue; }
@@ -114,6 +133,12 @@ export function summarise(st) {
       P.forEach((x) => { const z = Math.abs(x / m - u) / Math.sqrt(u * (1 - u) / m); if (z > posZ) posZ = z; });
     }
     if (posZ > 4) flag.push('position');
+    // quieter-voice responder (one-voice Crowd trials only): flagged above chance + 0.05 (contract M0.1)
+    if (B.qn) {
+      const qa = B.qhits / B.qn, qc = B.qchance / B.qn;
+      dev.quiet = { acc: +qa.toFixed(3), chance: +qc.toFixed(3), n: B.qn, quieter: B.qquieter, excess: +(qa - qc).toFixed(3) };
+      if (qa - qc > 0.05) flag.push('quiet');
+    }
     (out[ex] = out[ex] || {})[bin] = { n: B.n, chance: +c.toFixed(3), worst: +worst.toFixed(3), tol: +tol.toFixed(3), flag, dev, pos };
   }
   return out;

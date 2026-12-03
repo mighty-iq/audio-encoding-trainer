@@ -43,11 +43,18 @@ export const tests = {
     heard(ES, 'crowd', 'tmr', [-12]);
     const e2 = V.earshot('cafe');
     assert.ok(!e2.capped && e2.x < 3, 'uncapped once harder levels were heard: ' + JSON.stringify(e2));
-    assert.ok(-e2.x <= e2.u0 + 1e-9, 'the careful earshot is never harder than the point solution');
-    const rec = ES.engine.learner.state.dials['crowd.tmr'], s0 = rec.s;
+    assert.ok(e2.x >= 0, '1.0.1: one other voice (café) never below 0 dB: ' + JSON.stringify(e2));
+    // careful side and uncertainty with an earshot inside the café's scale (a player whose edge is above 0 dB)
+    const ES3 = await spawnGame(env), V3 = ES3.game.venues;
+    setDial(ES3, 'crowd.tmr', 5, 0.5, 30);
+    heard(ES3, 'crowd', 'tmr', [9, 6, 3]);
+    const b2 = V3.earshot('cafe');
+    assert.ok(b2.status === 'in' && !b2.capped && b2.x > 0, JSON.stringify(b2));
+    assert.ok(-b2.x <= b2.u0 + 1e-9, 'the careful earshot is never harder than the point solution');
+    const rec = ES3.engine.learner.state.dials['crowd.tmr'], s0 = rec.s;
     rec.s = s0 * 3;
-    const e3 = V.earshot('cafe');
-    assert.ok(e3.status === 'below' || e3.x > e2.x, 'more uncertainty → an easier earshot: ' + e2.x + ' vs ' + e3.x);
+    const b3 = V3.earshot('cafe');
+    assert.ok(b3.status === 'below' || b3.x > b2.x, 'more uncertainty → an easier earshot: ' + b2.x + ' vs ' + b3.x);
     rec.s = s0;
   },
   'every exercise has a place at a venue open from the start; Seek is at the lecture hall (FRESH-B C1)'(ES, assert) {

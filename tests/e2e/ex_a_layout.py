@@ -170,8 +170,10 @@ def review_checks(b, url, rep):
       return out;
     }""")
     rep.check('fix1 number foil: plain line, no "sounds like"', 'sounds like' not in r['number'] and '“four”' in r['number'], r['number'])
-    rep.check('fix1 C16: borrowed-words copy narrowed', 'Most crowd mistakes' not in r['c16'] and 'reported in a review' in r['c16']
-              and 'heard clearly' not in r['c16'] and 'reported in a review' in r['c16tip'], r['c16'][:120])
+    # 1.0.1: Brungart 2001 is read in full now (docs/research/v1.1/R10-papers-read.md §1), so it is cited directly
+    rep.check('fix1 C16: borrowed-words copy narrowed, the study cited directly (1.0.1)', 'Most crowd mistakes' not in r['c16']
+              and 'heard clearly' not in r['c16'] and 'a study of two voices' in r['c16'] and 'a study of two voices' in r['c16tip']
+              and 'reported in a review' not in r['c16'] + r['c16tip'] and 'about 20 points' in r['c16tip'] and 'about 40' in r['c16tip'], r['c16'][:120])
     rep.check('fix1 C18: call-sign card without the 10–40 point figure; kept for headphones', '10 to 40' not in r['c18']
               and 'where it sits' not in r['c18'] and '10 to 40' in r['c18space'], r['c18'][:120])
     rep.check('fix1 C21: gap transfer wording', 'every word' not in r['c21'] and 'silent or noise-filled' in r['c21'], r['c21'][:120])

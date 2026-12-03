@@ -133,3 +133,20 @@ Next: rerun ex_a_tutorial.py --miss once the shell fix lands; then final report.
   Results: unit 7/7; head mode fixtures tutorial --miss 76/76, layout 91/91, landscape 43/43; real data tutorial
   68/68, layout --quick 35/35; `tools/with-browser.sh python3 tests/e2e/run_all.py --only=ex_a` 3/3 suites
   (note: `--only=exA` matches no file name and runs nothing).
+
+## 2026-12-03 14:59 UTC — 1.0.1 M0 (builder m0-app; contract M0.1, M0.3, M0.5)
+- Replays (M0.5): kit withWords(trial, rest) in js/ex/strategies.js; Crowd, Far, Strange and Repair views put
+  "Again, with the words" (the trial's own sound, its words on screen) first and drop 1.0's same-sound replay; keys:
+  with-words + alone / up close / whole sentence. review().auto after a miss: Crowd [0], Far [0], Strange [0] (every
+  answer), Repair [1, 0] (whole sentence, then the broken one with its words: Benard & Başkent's order). The Crowd and
+  Far closing captions say what now happens after a miss.
+- Claims (M0.3): Crowd Help names the one-voice floor ("With only one other voice it stops at 0 dB, because below
+  that the voice to follow would always be the quieter one"); Crowd tips and the "Wrong voice, not wrong ears" card
+  cite Brungart 2001 directly (lead, 2026-12-03: most wrong answers were the other voice's words; about 20 points for
+  a same-sex voice and about 40 for the same voice when the other voice was louder, against the other sex; R10 §1).
+  Repair: the "Wait for the end" tip and card only when the build has lost words with words after them
+  (hasLaterWords(); none in 1.0, where every lost word is the last); a true tip in their place; the weak-clue
+  captions drop "wait for the end before you choose".
+- Tests: tests/unit/engine-m0.test.mjs covers the views (replays after prepare, review auto, Repair texts on real
+  data); tests/e2e/ex_a_layout.py C16 now expects the direct citation. Runs: unit exa 7/7; `--only=ex_a`:
+  ex_a_tutorial 68/68, --miss 76/76, ex_a_layout --quick 35/35.

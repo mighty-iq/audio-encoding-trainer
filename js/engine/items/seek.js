@@ -111,5 +111,13 @@
         preview: pv ? pv.clip : null, relaxed: relaxed }
     };
   }
-  I.seek = { make: make, ready: function () { return I.adapt.ready('seek'); } };
+  // What a rise in variety from b0 to b1 adds (make(): the voice pool; party, café and station beds from 0.4), for
+  // the plateau breaker's text (1.0.1, C9).
+  function variety(b0, b1) {
+    var A = I.adapt, phrase = A.phraseMode(), out = [];
+    if (X.poolGrows(function (vo, v) { return phrase ? A.callsignBy(v).length > 0 : X.kindsOf(v, 'word').length > 0; }, 5, b0, b1)) out.push('more voices');
+    if (b0 < 0.4 && b1 >= 0.4 && X.hasBeds(['party', 'cafe', 'station'])) out.push('backgrounds of party, café and station noise');
+    return out;
+  }
+  I.seek = { make: make, variety: variety, ready: function () { return I.adapt.ready('seek'); } };
 })(typeof window !== 'undefined' ? window : globalThis);

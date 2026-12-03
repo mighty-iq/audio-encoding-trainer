@@ -1,9 +1,11 @@
 /* Earshot engine — Repair: a sentence in which one word is lost under a noise burst or a gap, while the rest of
    the sentence may be broken up by periodic gating; choose the lost word. Dials: gap (share of the word lost),
    context (sentence predictability), gate (how much of the sentence survives), fill (noise-filled gaps help
-   restoration; silence is hardest: Benard & Başkent 2013). Variety: early or late lost words (context after or
-   before the gap). Feedback: the whole sentence, then the broken one again with its words.
-   Bet: a general strategy (hold the sentence, then repair it) plus dip listening (R3 §4, §6). */
+   restoration; silence is hardest: Benard & Başkent 2013). Variety: more voices. The lost word is the last word
+   of every item in the 1.0 material (R0 C4), so every clue comes before the gap; the position filter below only
+   matters once items with words after the gap exist (hasLaterWords(): none in this build).
+   Feedback: the broken sentence again with its words (first replay, after every miss: 1.0.1, plan A5), and the
+   whole sentence. Bet: a general strategy (hold the sentence, then repair it) plus dip listening (R3 §4, §6). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -46,7 +48,7 @@
     var want = PRED.indexOf(pred), cand = [];
     for (var off = 0; off < 3 && !cand.length; off++) {
       cand = all.filter(function (it) { return Math.abs(PRED.indexOf(it.pred) - want) === off; });
-      // low variety: lost word near the end (context before it); later both positions
+      // low variety: lost word near the end (context before it); later both positions, where the build has both
       if (breadth < 0.4) { var late = cand.filter(function (it) { return it.key >= it.words.length / 2; }); if (late.length) cand = late; }
     }
     var withTimes = cand.filter(function (it) { return true; });
@@ -86,7 +88,8 @@
       setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup },
       audio: audio,
       question: { prompt: 'Which word was lost?', slots: [s1] },
-      feedback: { text: shown, replays: [{ label: 'The whole sentence', audio: clear }, { label: 'Again with the gap', audio: audio, showText: true }] },
+      // 1.0.1 (plan A5): 1.0's "Again with the gap" was this same sound with its words, so it is the first replay now
+      feedback: { text: shown, replays: [C.withWords(audio), { label: 'The whole sentence', audio: clear }] },
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }] },
       meta: { items: [key], voices: [hit.voice], family: null, probe: false, ctxKey: 'repair', cond: 'base', pred: hit.item.pred, key: hit.item.key, relaxed: relaxed,
         ctx: hit.item.key >= hit.item.words.length / 2 ? 'before' : 'after',
@@ -94,8 +97,27 @@
     };
   }
   function exposure(rng, setting, ctx) {
-    var t = make(rng, setting, ctx);
-    return [{ text: t.meta.text, audio: t.feedback.replays[0].audio }, { text: t.meta.text, audio: t.audio }];
+    var t = make(rng, setting, ctx), whole = C.replayOf(t, /whole/i);
+    return [{ text: t.meta.text, audio: whole ? whole.audio : t.audio }, { text: t.meta.text, audio: t.audio }];
   }
-  I.repair = { make: make, exposure: exposure, ready: function () { return I.adapt.ready('repair'); } };
+  /** Whether this build has Repair items whose lost word has words after it (a clue after the gap). False for the
+      1.0 material, where every lost word is the last one; texts about clues after the gap follow this (M0.3). */
+  function hasLaterWords() {
+    var cache = X.idx().poolCache = X.idx().poolCache || {};
+    if (cache['repair:later'] === undefined) {
+      var A = I.adapt;
+      cache['repair:later'] = A.repairItems().some(function (it) { return it.key >= 0 && it.words && it.key < it.words.length - 1 && A.voicesWith([it]).length > 0; });
+    }
+    return cache['repair:later'];
+  }
+  // What a rise in variety from b0 to b1 adds (make(): the voice pool; lost words with a clue after them from 0.4,
+  // only where the build has such items), for the plateau breaker's text (1.0.1, C9).
+  function variety(b0, b1) {
+    var A = I.adapt, all = A.repairItems().filter(function (it) { return it.key >= 0 && it.words && it.words[it.key]; }), withMat = {}, out = [];
+    A.voicesWith(all.length ? all : A.fallbackItems()).forEach(function (v) { withMat[v] = 1; });
+    if (X.poolGrows(function (vo, v) { return withMat[v]; }, 4, b0, b1)) out.push('more voices');
+    if (b0 < 0.4 && b1 >= 0.4 && hasLaterWords()) out.push('lost words with the clue after them');
+    return out;
+  }
+  I.repair = { make: make, exposure: exposure, variety: variety, hasLaterWords: hasLaterWords, ready: function () { return I.adapt.ready('repair'); } };
 })(typeof window !== 'undefined' ? window : globalThis);

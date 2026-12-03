@@ -17,9 +17,10 @@
   var VERSION = 'w1', LINK = 'https://discord.gg/chmr', ORDER = ['crowd', 'far', 'strange', 'repair'];
   // Candidate stops per exercise: [venue, ramp (dial units: dB, or level indices)]; Strange names its family dial.
   // Ramps span what simulated learners reach in their first sessions (first rungs) to their sixth week (last
-  // rungs), from tests/unit/game-calibrate.mjs; see docs/dev/progress/game.md.
+  // rungs), from tests/unit/game-calibrate.mjs; see docs/dev/progress/game.md. The café and the restaurant have one
+  // other voice, which never plays below 0 dB (engine delivery limits; 1.0.1, plan A1 interim): their ramps end there.
   var STOPS = {
-    crowd: [['cafe', [9, 5, 1, -3, -6, -9]], ['restaurant', [9, 5, 2, -2, -5, -8]], ['bar', [10, 6, 3, 0, -3, -6]]],
+    crowd: [['cafe', [12, 9, 6, 4, 2, 0]], ['restaurant', [9, 7, 5, 3, 1.5, 0]], ['bar', [10, 6, 3, 0, -3, -6]]],
     far: [['lecture', [1, 3, 4, 5, 6, 7]], ['park', [0, 2, 3, 4, 5, 6]], ['station', [0, 1, 2, 3, 4, 5]]],
     strange: [['cafe', [0, 1, 3, 4, 5, 6], 'accent'], ['station', [0, 2, 3, 4, 5, 6], 'fast'], ['phone', [0, 1, 2, 3, 4, 5], 'phone'],
       ['party', [0, 1, 2, 3, 4, 5], 'muffled'], ['lecture', [0, 1, 2, 3, 4, 5], 'whisper'], ['concert', [0, 1, 2, 3, 4, 5], 'vocoded']],

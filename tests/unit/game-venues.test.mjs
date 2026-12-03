@@ -42,15 +42,33 @@ export const tests = {
     assert.equal(ES.game.venues.meaning(ES.game.data.venue('cafe').head, st[0].earshot).indexOf('Not measured yet'), 0);
   },
   async 'earshot appears in real units after trials and moves with ability'(ES0, assert, env) {
+    // edges above 0 dB, inside the café's scale (its one other voice stops at 0 dB: next test)
     const ES = await spawnGame(env);
-    crowdAt(ES, 30, 0, 1);
+    crowdAt(ES, 30, 6, 0.75);
     const e1 = ES.game.venues.earshot('cafe');
     assert.equal(e1.status, 'in');
     assert.ok(/dB$/.test(e1.text) && /^[+−]?\d/.test(e1.text), e1.text);
     const ES2 = await spawnGame(env);
-    crowdAt(ES2, 30, 0, 0.5);
+    crowdAt(ES2, 30, 6, 0.4);
     const e2 = ES2.game.venues.earshot('cafe');
-    assert.ok(e2.status === 'below' || e1.x < e2.x, 'more right answers at 0 dB → a harder (lower) earshot: ' + e1.x + ' vs ' + e2.x);
+    assert.ok(e2.status === 'below' || e1.x < e2.x, 'more right answers at +6 dB → a harder (lower) earshot: ' + e1.x + ' vs ' + e2.x);
+  },
+  async '1.0.1: with one other voice (café, restaurant) the earshot stops at 0 dB, the top of what is played'(ES0, assert, env) {
+    const ES = await spawnGame(env), V = ES.game.venues;
+    crowdAt(ES, 40, 0, 1);
+    trainDial(ES, 'crowd', 'tmr', { tmr: -9, talkers: 1, similar: 1 }, Array(10).fill(1));   // heard below 0 dB with two voices
+    for (const id of ['cafe', 'restaurant']) {
+      const e = V.earshot(id);
+      assert.ok(e.status === 'none' || e.status === 'below' || e.x >= 0, id + ' earshot below 0 dB: ' + JSON.stringify(e));
+      if (e.status === 'beyond') {
+        assert.equal(e.x, 0); assert.equal(e.text, '0 dB (top)');
+        assert.ok(/hardest level here \(0 dB\)/.test(V.meaning(ES.game.data.venue(id).head, e)), V.meaning(ES.game.data.venue(id).head, e));
+      }
+    }
+    assert.equal(V.earshot('cafe').status, 'beyond', 'a strong player is at the café’s top');
+    const L = ES.engine.limits;
+    assert.equal(L.hardAt('crowd', 'tmr', { talkers: 0 }), 0, 'one other voice: 0 dB');
+    assert.equal(L.hardAt('crowd', 'tmr', { talkers: 1 }), null, 'two or more other voices keep the whole range');
   },
   async 'openings follow the rule, are stored, and are never undone'(ES0, assert, env) {
     const ES = await spawnGame(env);

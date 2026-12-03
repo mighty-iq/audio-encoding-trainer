@@ -62,15 +62,22 @@
     if (!L || typeof L.active !== 'function') return null;
     var ck = opts.ctxKey || ctxKey(ex), zs = L.zStar(ex, ck);
     var fam = opts.family !== undefined ? opts.family : (typeof L.familyOf === 'function' ? L.familyOf(ex, dials) : undefined);
-    var act = L.active(ex, { ctxKey: ck, family: fam }), F = 1;
-    for (var i = 0; i < act.length; i++) {
-      var d = act[i], p = est(ex, d, ck), b = d.slope, k = 1 / Math.sqrt(1 + LN2PI8 * b * b * p.s * p.s);
-      var sh = opts.shift && opts.shift[d.id];
+    var act = L.active(ex, { ctxKey: ck, family: fam }), F = 1, ps = [], full = {};
+    Object.keys(dials || {}).forEach(function (k0) { full[k0] = dials[k0]; });
+    act.forEach(function (d, i) {
+      var p = est(ex, d, ck), sh = opts.shift && opts.shift[d.id];
       if (sh) p = { m: p.m - d.dir * sh * p.s, s: p.s, n: p.n };
-      var x = dials && dials[d.id] !== undefined && dials[d.id] !== null ? dials[d.id] : comfortLevel(d, p, zs);
-      F *= L01(k * (zs - b * d.dir * (x - p.m)));
+      ps[i] = p;
+      if (full[d.id] === undefined || full[d.id] === null) full[d.id] = comfortLevel(d, p, zs);
+    });
+    // the setting as the generator delivers it (engine delivery limits: Crowd with one other voice stops at 0 dB;
+    // 1.0.1, plan A1 interim), so a venue's earshot never names a level its sets cannot play
+    if (E().deliver) full = E().deliver(ex, full);
+    for (var i = 0; i < act.length; i++) {
+      var d = act[i], p = ps[i], b = d.slope, k = 1 / Math.sqrt(1 + LN2PI8 * b * b * p.s * p.s);
+      F *= L01(k * (zs - b * d.dir * (full[d.id] - p.m)));
     }
-    var g = typeof L.gammaOf === 'function' ? L.gammaOf(ex, dials) : 0.25;
+    var g = typeof L.gammaOf === 'function' ? L.gammaOf(ex, full) : 0.25;
     return g + (1 - g - md.lapse) * F;
   }
   // The level where a dial's own component reaches the engine's comfort share (fc), snapped toward easy.

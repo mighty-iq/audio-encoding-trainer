@@ -5,7 +5,8 @@
    windows in a row (so the earliest call comes at the 13th session with the exercise; later for Seek, whose short
    sets need more sessions to fill a window). Operating point and its
    simulated error rates in docs/dev/progress/engine.md. Breakers, in order, each with a player-facing reason:
-   widen variety; switch the focus dial; more anchors; a strategy card; sleep after same-day runs; a rest (the
+   widen variety (only when the rise adds something this exercise varies, named in the text: varietyGain);
+   switch the focus dial; more anchors; a strategy card; sleep after same-day runs; a rest (the
    exercise's draw weight is a fifth for the next three planned sessions; never for the current Focus target).
    check() has no side effects; the caller applies the breaker with apply(ex, result, {learner, log}) right after
    check() returns one (the session does: review H1), else the same breaker repeats and nothing changes; at most
@@ -97,17 +98,39 @@
     t.win = w; t.ys = ys;
     return t;
   }
+  // The progression mode: opts.mode when the caller passes it, else the app's settings (undefined without either).
+  function modeOf(opts) {
+    var mode = opts.mode;
+    try { if (mode === undefined && ES.core && ES.core.store && ES.core.store.peek) mode = ((ES.core.store.peek('profile') || {}).settings || {}).mode; }
+    catch (e) { /* no app context (simulations, tests) */ }
+    return mode;
+  }
   // The exercise behind the current Focus target: opts.mode and opts.lab when the caller passes them, else the
   // app's settings and Lab context; null outside Focus mode or without a target.
   function focusTarget(opts) {
-    var mode = opts.mode, lab = opts.lab;
+    var mode = modeOf(opts), lab = opts.lab;
     try {
-      if (mode === undefined && ES.core && ES.core.store && ES.core.store.peek) mode = ((ES.core.store.peek('profile') || {}).settings || {}).mode;
       if (lab === undefined && ES.lab) lab = typeof ES.lab.context === 'function' ? ES.lab.context() : typeof ES.lab.forPlanner === 'function' ? ES.lab.forPlanner() : null;
     } catch (e) { /* no app context (simulations, tests) */ }
     var tm = mode === 'focus' && E.controller && E.controller.hasTarget(lab) ? E.controller.PROBE_MAP[lab.weakest] : null;
     return tm ? tm.ex : null;
   }
+  // What the variety breaker would add now (1.0.1, plan C9: in 1.0 two thirds of its firings changed nothing, R0 A4):
+  // {from, to, adds:[phrases from the generator's variety(b0, b1)]}, or null when it can add nothing: Variety mode
+  // (always at the widest), Path mode (its steps set their own variety), variety already at the widest, or a rise
+  // that crosses nothing the generator widens. The breaker is then skipped, so its text never promises more.
+  var VARIETY_STEP = 0.3;
+  function varietyGain(ex, lr, mode) {
+    if (mode === 'variety' || mode === 'path') return null;
+    var b0 = lr.state.breadth[ex];
+    if (typeof b0 !== 'number') b0 = 0.2;
+    var b1 = Math.min(1, Math.round((b0 + VARIETY_STEP) * 100) / 100), gen = E.items && E.items[ex], adds = [];
+    if (!(b1 > b0) || !gen || typeof gen.variety !== 'function') return null;
+    try { adds = gen.variety(b0, b1) || []; } catch (e) { adds = []; }
+    return adds.length ? { from: b0, to: b1, adds: adds } : null;
+  }
+  function pct(x) { return Math.round(x * 100) + ' %'; }
+  function listText(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   function sameDayCount(log, now) {
     var day = new Date(now).toDateString(), n = 0;
     // sessions with at least one answered trial (FRESH-A #6); the current one is in the log
@@ -131,9 +154,10 @@
     var lastN = t.win, ys = t.ys;
     // next applicable breaker
     var k = pl.k === undefined ? 0 : (pl.k + 1) % ORDER.length, today = sameDayCount(log, now), guard = 0, kind;
-    var target = focusTarget(opts);
+    var target = focusTarget(opts), vg = varietyGain(ex, lr, modeOf(opts));
     while (guard++ < ORDER.length) {
       kind = ORDER[k];
+      if (kind === 'variety' && !vg) { k = (k + 1) % ORDER.length; continue; }   // nothing to widen (1.0.1, C9)
       if (kind === 'sleep' && today < 2) { k = (k + 1) % ORDER.length; continue; } // today counts the current session
       // the current Focus target is never rested: the plan keeps its share (FINAL-CHECK FC-01)
       if (kind === 'switch' && target === ex) { k = (k + 1) % ORDER.length; continue; }
@@ -148,7 +172,8 @@
     var reason = name + ' has set no new best in ' + nb + ' sessions, and ' + (slipped ? 'its level has slipped a little over the last ' + win + ' sessions.'
       : dB ? 'its level moved less than ' + band + ' dB a session over the last ' + win + '.' : 'its level has barely moved over the last ' + win + ' sessions.');
     var text = {
-      variety: 'Next sets bring in more voices, rooms and noises. Wider variety makes a skill more general, and a fresh mix gives the skill something new to work on.',
+      variety: vg ? 'The next ' + name + ' sets widen their variety from ' + pct(vg.from) + ' to ' + pct(vg.to) + ': ' + listText(vg.adds) +
+        '. Wider variety makes a skill more general, and a fresh mix gives the skill something new to work on.' : '',
       focus: 'The next sets push a different dial (' + (focusDial ? E.dialDef(ex, focusDial).label.toLowerCase() : 'another dial') + ') to its edge while the rest sit at comfort.',
       anchors: 'More easy trials go in between the hard ones for a while, so the hard trials have something to build on.',
       strategy: 'Try this: ' + (STRATEGY[ex] || ''),
@@ -172,12 +197,13 @@
     var lr = E.lrOf(opts.learner), st = lr.state, b = res.breaker, pl = st.plat[ex] = st.plat[ex] || {};
     pl.k = ORDER.indexOf(b.kind); pl.at = opts.sessionsCount !== undefined ? opts.sessionsCount : sessionsWith(opts.log, ex).length;
     pl.last = b.kind; pl.n = (pl.n || 0) + 1;
-    if (b.kind === 'variety') st.breadth[ex] = Math.min(1, (st.breadth[ex] === undefined ? 0.2 : st.breadth[ex]) + 0.3);
+    if (b.kind === 'variety') st.breadth[ex] = Math.min(1, Math.round(((typeof st.breadth[ex] === 'number' ? st.breadth[ex] : 0.2) + VARIETY_STEP) * 100) / 100);
     if (b.kind === 'focus' && b.dial) { pl.forceFocus = b.dial; pl.forceN = 30; }
     if (b.kind === 'anchors') pl.anchorBoost = 40;
     if (b.kind === 'switch') pl.rest = 3;
     return pl;
   }
 
-  E.plateau = { DEFAULTS: DEFAULTS, check: check, apply: apply, trend: trend, ORDER: ORDER, STRATEGY: STRATEGY, sessionsWith: sessionsWith };
+  E.plateau = { DEFAULTS: DEFAULTS, check: check, apply: apply, trend: trend, ORDER: ORDER, STRATEGY: STRATEGY, sessionsWith: sessionsWith,
+    varietyGain: varietyGain, VARIETY_STEP: VARIETY_STEP };
 })(typeof window !== 'undefined' ? window : globalThis);

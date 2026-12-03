@@ -87,7 +87,10 @@ def longterm_suite(c, browser, base):
         n_open = p.locator('.g-vrow.is-open').count()
         c.ok(n_open >= 6, 'long-term %s: several venues open (%d)' % (tag, n_open))
         cafe = p.locator('.gm-node[data-venue="cafe"] .gm-val').text_content()
-        c.ok(cafe.endswith('dB'), 'long-term %s: café earshot in dB (%s)' % (tag, cafe))
+        # 1.0.1: the café has one other voice, which never plays below 0 dB, so a strong player reads "0 dB (top)"
+        c.ok(cafe.endswith('dB') or cafe.endswith('dB (top)'), 'long-term %s: café earshot in dB (%s)' % (tag, cafe))
+        if cafe.endswith('(top)'):
+            c.ok(cafe.startswith('0'), 'long-term %s: the café’s top is 0 dB (%s)' % (tag, cafe))
         fits = p.evaluate("() => { const s = document.querySelector('.g-map-svg').getBoundingClientRect(); return s.right <= innerWidth + 1 && s.left >= -1; }")
         c.ok(fits, 'long-term %s: map fits the width' % tag)
         overflow = p.evaluate("() => document.documentElement.scrollWidth - innerWidth")
@@ -97,7 +100,8 @@ def longterm_suite(c, browser, base):
             c.ok(not small, 'long-term %s: map targets at least 44 px high (A3)' % tag, small[:4])
         shot(p, 'map_long_' + tag)
         open_screen(p, base, 'venue', {'id': 'cafe'})
-        c.ok(p.locator('[data-earshot]').get_attribute('data-earshot').endswith('dB'), 'long-term %s: café venue earshot' % tag)
+        ve = p.locator('[data-earshot]').get_attribute('data-earshot').replace('\xa0', ' ')
+        c.ok(ve.endswith('dB') or ve == '0 dB (top)', 'long-term %s: café venue earshot (%s)' % (tag, ve))
         c.ok(p.locator('.g-chart').count() >= 1, 'long-term %s: café history chart' % tag)
         small = p.evaluate("""() => [...document.querySelectorAll('[data-play-venue], .g-also .btn, .g-link, [data-screen] .g-wrap a.g-link')].map(e => [e.textContent.trim().slice(0, 24), Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < 44)""")
         c.ok(not small, 'long-term %s: venue buttons and links at least 44 px high (A3)' % tag, small[:4])

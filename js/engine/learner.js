@@ -174,6 +174,8 @@
       var ck = opts.ctxKey || ctxKey(ex, opts.headphones), zs = zStar(ex, ck), md = M();
       var act = active(ex, { ctxKey: ck, family: opts.family !== undefined ? opts.family : familyOf(ex, dials) });
       var focus = opts.focus || (act[0] && act[0].id), F = 1;
+      // the model at the setting given; callers pass delivered settings (delivery limits, dials.js): the controller's
+      // plans, flow's p for what a generator delivered (spec.setting.dials) and the game's venue earshots
       for (var i = 0; i < act.length; i++) {
         var d = act[i], x = dials && dials[d.id] !== undefined && dials[d.id] !== null ? dials[d.id] : snapDial(d, solve(ex, d, md.fc, ck, zs));
         F *= compE(ex, d, x, ck, zs, offsetFor(ex, d, dials, offsetDb, focus));

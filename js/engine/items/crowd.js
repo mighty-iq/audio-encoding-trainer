@@ -113,11 +113,16 @@
       if (phrase) { var tp2 = phraseFor(rng, target, used, askNum); if (tp2) tw0 = { name: tp2.name, word: tp2.word, num: tp2.number, clips: [tp2.clip] }; }
       else { var n2 = wordFor(rng, target, 'name', names, used.n), w2 = wordFor(rng, target, 'word', nouns, used.w), k2 = wordFor(rng, target, 'number', nums, used.k);
         if (n2 && w2 && k2) tw0 = { name: n2, word: w2, num: k2, clips: [X.clipFor(target, 'name', n2), X.clipFor(target, 'word', w2), X.clipFor(target, 'number', k2)] }; }
-      if (tw0) { tw0.v = target; tw0.fx = [{ type: 'resample', ratio: 1.06 }]; tal.push(tw0); dials.similar = 3; relaxed.push('near-twin (one voice)'); }
+      if (tw0) { tw0.v = target; tw0.fx = [{ type: 'resample', ratio: X.twinRatio(rng, 0) }]; tal.push(tw0); dials.similar = 3; relaxed.push('near-twin (one voice)'); }
       else relaxed.push('no other talker');
     }
     if (tal.length && tal.length < nMask) { dials.talkers = Math.max(0, tal.length - 1); relaxed.push('fewer talkers'); }
     if (!askNum) relaxed.push('number not asked');
+    // 1.0.1 (plan A1 interim): with exactly one other voice the ratio never goes below 0 dB, else the voice to follow
+    // would always be the quieter one (Brungart 2001; R10 §1). The dials report the delivered value, so the learner
+    // and every prediction use it; meta.limited keeps the planned value.
+    var limited = null;
+    if (tal.length === 1 && tmr < 0) { limited = { tmr: tmr }; tmr = 0; dials.tmr = 0; }
     var sep = hp ? dialVal('space', dials.space) : 0, cue = 'callsign';
     if (breadth >= 0.5 && C.chance(rng, 0.2)) cue = 'preview';
     if (hp && sep >= 15 && breadth >= 0.4 && C.chance(rng, 0.15)) cue = 'location';
@@ -162,26 +167,51 @@
     var offsetDb = Math.round((offs.reduce(function (a, x) { return a + x; }, 0) / Math.max(1, offs.length)) * 100) / 100;
     C.remember(ctx, target, null);
     var ctxKey = E.lrOf(ctx.learner).ctxKey('crowd', hp);
+    // pitch gap of every other voice to the target, in semitones (+ = higher), from the voices' median F0 and any
+    // near-twin shift; meta.f0gap = the closest one (1.0.1, plan B10 interim: R10 §2 asks for it in every trial)
+    var f0t = X.f0Of(target, null), raw = tal.map(function (m) {
+      var f = X.f0Of(m.v, m.fx);
+      return f0t && f ? 12 * Math.log(f / f0t) / Math.LN2 : null;
+    }), f0gap = null;
+    raw.forEach(function (g) { if (g !== null && (f0gap === null || Math.abs(g) < Math.abs(f0gap))) f0gap = g; });
+    var r2 = function (g) { return g === null ? null : Math.round(g * 100) / 100; }, gaps = raw.map(r2);
+    f0gap = r2(f0gap);
+    var alone = { out: audio.out, dur: audio.dur, spatial: audio.spatial, parts: targetParts, beds: [], room: room };
     return {
       id: 'crowd-' + C.seedOf(rng).toString(36), ex: 'crowd', seed: setting.seed || null,
       setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup, noUpdate: !tal.length || undefined },
       audio: audio,
       question: { prompt: prompt, slots: askNum ? [s1, s2] : [s1] },
+      // after a miss the shell replays the same mix with these words on screen (1.0.1, plan A5); 1.0's "The mix
+      // again" was that same sound, so the with-words replay takes its place
       feedback: { text: (cue === 'callsign' ? CS : 'The voice you followed') + ' said “' + T.word + ', ' + T.num + '”. ' + (others ? 'The others said ' + others + '.' : ''),
-        replays: [{ label: 'The voice you follow, alone', audio: { out: audio.out, dur: audio.dur, spatial: audio.spatial, parts: targetParts, beds: [], room: room } },
-          { label: 'The mix again', audio: audio }] },
+        replays: [C.withWords(audio), { label: 'The voice you follow, alone', audio: alone }] },
       picture: { voices: [{ id: 'v0', role: 'target', az: tAz, dist: 1, label: cue === 'callsign' ? CS : '' }].concat(tal.map(function (m, i) {
         return { id: 'v' + (i + 1), role: 'other', az: hp ? m.az : 0, dist: 1, label: '' }; })), reveal: cue === 'location' },
       meta: { items: [T.name, T.word, T.num], voices: [target].concat(tal.map(function (m) { return m.v; })), family: null, probe: false,
         cue: cue, ctxKey: ctxKey, cond: hp ? 'hp' : 'base', offsetDb: offsetDb, text: T.text, callSign: CS, said: said, phrase: phrase, relaxed: relaxed,
-        maskers: tal.map(function (m) { return { voice: m.v, name: m.name, word: m.word, num: m.num, near: !!m.fx }; }) }
+        limited: limited, f0gap: f0gap,
+        maskers: tal.map(function (m, i) { return { voice: m.v, name: m.name, word: m.word, num: m.num, near: !!m.fx, f0gap: gaps[i] }; }) }
     };
   }
 
   // Listen-only exposure (between sets): the target alone, then in the mix, with its words on screen.
   function exposure(rng, setting, ctx) {
-    var t = make(rng, setting, ctx);
-    return [{ text: t.feedback.text, audio: t.feedback.replays[0].audio }, { text: t.feedback.text, audio: t.audio }];
+    var t = make(rng, setting, ctx), alone = C.replayOf(t, /alone/i);
+    return [{ text: t.feedback.text, audio: alone ? alone.audio : t.audio }, { text: t.feedback.text, audio: t.audio }];
   }
-  I.crowd = { make: make, exposure: exposure, ready: function () { return I.adapt.ready('crowd'); } };
+  // What a rise in variety from b0 to b1 adds here, in words, from the thresholds in make() (the voice pool; café
+  // and hum beds from 0.3; the voice-preview cue from 0.5; party and street beds and rooms from 0.6). The plateau
+  // breaker names these and is not used when the list is empty (1.0.1, C9).
+  function variety(b0, b1) {
+    var A = I.adapt, phrase = A.phraseMode(), out = [], up = function (t) { return b0 < t && b1 >= t; };
+    var has3 = function (vo, v) { return phrase ? A.callsignBy(v).length > 0 : !!(X.kindsOf(v, 'name').length && X.kindsOf(v, 'word').length && X.kindsOf(v, 'number').length); };
+    if (X.poolGrows(has3, phrase ? 4 : 6, b0, b1)) out.push('more voices');
+    if (up(0.3) && X.hasBeds(['cafe', 'hum'])) out.push('backgrounds of café noise and hum');
+    if (up(0.5)) out.push('a preview of the voice in place of its call sign in some trials');
+    if (up(0.6) && X.hasBeds(['party', 'street'])) out.push('backgrounds of party and street noise');
+    if (up(0.6)) out.push('an echoing room in some trials');
+    return out;
+  }
+  I.crowd = { make: make, exposure: exposure, variety: variety, ready: function () { return I.adapt.ready('crowd'); } };
 })(typeof window !== 'undefined' ? window : globalThis);

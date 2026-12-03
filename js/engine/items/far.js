@@ -75,16 +75,27 @@
       setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup },
       audio: audio,
       question: { prompt: cs ? 'What did the voice say after the first phrase?' : 'Which words did the voice say after the first sentence?', slots: slots },
+      // 1.0.1 (plan A5): the with-words replay is the same sound as 1.0's "Again from N m", so it takes its place
       feedback: { text: '“' + hit.item.text + '”, from ' + distM + ' m in a ' + size + ' room (' + rt + ' s echo).',
-        replays: [{ label: 'Up close', audio: near }, { label: 'Again from ' + distM + ' m', audio: audio }] },
+        replays: [C.withWords(audio), { label: 'Up close', audio: near }] },
       picture: { voices: [{ id: 'v0', role: 'target', az: az, dist: distM, label: '' }], room: { size: size, rt60: rt } },
       meta: { items: slots.map(function (sl) { return sl.answer; }), voices: [hit.voice], family: null, probe: false, ctxKey: 'far', cond: 'room:' + size, relaxed: relaxed,
         room: room, offsetDb: (c && c.diff) || 0, text: hit.item.text }
     };
   }
   function exposure(rng, setting, ctx) {
-    var t = make(rng, setting, ctx);
-    return [{ text: t.meta.text, audio: t.feedback.replays[0].audio }, { text: t.meta.text, audio: t.audio }];
+    var t = make(rng, setting, ctx), near = C.replayOf(t, /close/i);
+    return [{ text: t.meta.text, audio: near ? near.audio : t.audio }, { text: t.meta.text, audio: t.audio }];
   }
-  I.far = { make: make, exposure: exposure, ready: function () { return I.adapt.ready('far'); } };
+  // What a rise in variety from b0 to b1 adds (make(): the voice pool; a new room more often, chance 0.8 × variety;
+  // rooms of a neighbouring size from 0.5), for the plateau breaker's text (1.0.1, C9).
+  function variety(b0, b1) {
+    var A = I.adapt, withMat = {}, out = [];
+    A.voicesWith(A.farItems()).forEach(function (v) { withMat[v] = 1; });
+    if (X.poolGrows(function (vo, v) { return withMat[v]; }, 4, b0, b1)) out.push('more voices');
+    if (b1 > b0) out.push('a new room more often');
+    if (b0 < 0.5 && b1 >= 0.5) out.push('rooms of other sizes');
+    return out;
+  }
+  I.far = { make: make, exposure: exposure, variety: variety, ready: function () { return I.adapt.ready('far'); } };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -133,6 +133,14 @@
     for (var i = 0; i < rs.length; i++) if (rs[i] && rs[i].audio && re.test(String(rs[i].label || ''))) return rs[i];
     return null;
   }
+  /** A keyword trial's replays (1.0.1, plan A5): first the trial's own sound with its words (feedback.text) on screen,
+      which the shell plays after every miss, then `rest` (the voice alone, up close, the whole sentence…). A replay
+      of the trial's own sound without words is left out: the with-words replay is that sound. */
+  var WITH_WORDS = 'Again, with the words';
+  function withWords(trial, rest) {
+    var a = trial && trial.audio;
+    return [{ label: WITH_WORDS, audio: a, showText: true }].concat((rest || []).filter(function (r) { return r && r.audio && r.audio !== a; }));
+  }
   /** The target (and its cue) alone: no other voices, no beds. */
   function audioAlone(a) {
     var b = clone(a) || {};
@@ -241,11 +249,12 @@
   hide('_kit', { clone: clone, clamp: clamp, round: round, report: report, q: q, cap: cap,
     venuesOf: venuesOf, nb2: nb2, dialsOf: dialsOf, dialOf: dialOf, easyEnd: easyEnd, hardEnd: hardEnd, fmt: fmt, range: range, edge: edge, value: value,
     helpBody: helpBody, openHelp: openHelp, slotsOf: slotsOf, answerIndex: answerIndex, placeAnswers: placeAnswers,
-    missLine: missLine, findReplay: findReplay, audioAlone: audioAlone, audioNear: audioNear, audioClean: audioClean,
+    missLine: missLine, findReplay: findReplay, withWords: withWords, WITH_WORDS: WITH_WORDS, audioAlone: audioAlone, audioNear: audioNear, audioClean: audioClean,
     ROOM_M: ROOM_M, roomBox: roomBox, clusterSamePlace: clusterSamePlace, tutorialTrial: tutorialTrial });
 
   /* ---- strategy cards (plateau breaker): one change to try, each from the notes ----
-     Sources: crowd R3 §1 (most same-sex errors are the other voice's words), §3 (10–15° releases much
+     Sources: crowd v1.1/R10 §1 (Brungart 2001, full text: most wrong answers were the other voice's words, 66–75 %
+     against 14–33 % by chance with the same talker at +9 dB; 1.0 cited it through a review), R3 §3 (10–15° releases much
      informational masking), §5 (knowing where to listen worth 10–40 points; attention builds while a voice stays
      put); far R3 §10 (room adaptation in ~0.5–3 s; final consonants 88 % → 56–62 % in very echoey halls; direct
      sound −6 dB per doubling of distance against a constant reverberant field); strange R2 §3.3 (degraded–words–
@@ -258,7 +267,7 @@
       text: 'The call sign is your anchor. From the call sign on, stay with that voice: its pitch and its pace. In lab studies attention kept building while the voice to follow stayed the same, and recall fell by about 10 points when it moved.',
       tryIt: 'Next set: listen only for the call sign at first, then follow that one voice and let the others go.' },
     { id: 'crowd.borrowed', ex: 'crowd', dial: 'similar', title: 'Wrong voice, not wrong ears',
-      text: 'Many crowd mistakes are borrowed words: a real word from the wrong talker. In a classic study, reported in a review, most errors against one same-sex voice were that voice’s words. When feedback says a word came from another voice, the slip was in which voice you followed.',
+      text: 'Many crowd mistakes are borrowed words: a real word from the wrong talker. In a study of two voices talking at once, most wrong answers were the other voice’s words, far more often than chance would give. When feedback says a word came from another voice, the slip was in which voice you followed.',
       tryIt: 'Next set: after a miss, play the voice you follow alone, then the mix, and listen for the moment the two voices cross.' },
     { id: 'crowd.space', ex: 'crowd', dial: 'space', requires: 'headphones', title: 'Listen toward the red dot',
       text: 'With headphones, where a voice stands is one of the strongest cues. In lab studies, knowing where the voice would be was worth 10 to 40 points over knowing only its call sign, and even 10 to 15 degrees between voices released much of the confusion.',
@@ -281,7 +290,8 @@
     { id: 'strange.noise', ex: 'strange', dial: 'accent', needs: 'accent', title: 'Unfamiliar voices show up in noise',
       text: 'In quiet most accents are easy; in noise the differences open up. In one study English listeners in noise scored about 80 % with their own accent and 46 to 58 % with others. That is why the voices from other-language models play in babble here.',
       tryIt: 'Next set: give each new voice from another-language model a few phrases before you judge it; listeners adjust to a new accent within about a dozen sentences.' },
-    { id: 'repair.wait', ex: 'repair', dial: 'context', needs: 'sentences', title: 'Wait for the end of the sentence',
+    // needs 'later': shown only when the build has lost words with words after them (none in 1.0's material; C9)
+    { id: 'repair.wait', ex: 'repair', dial: 'context', needs: 'later', title: 'Wait for the end of the sentence',
       text: 'The words after a gap can repair it. In one study context helped even more when it came after the unclear word than before it. Hold the whole sentence, then choose.',
       tryIt: 'Next set: do not decide at the gap; run the end of the sentence back in your head first.' },
     { id: 'repair.fill', ex: 'repair', dial: 'fill', title: 'Let the noise do the filling',
@@ -293,11 +303,13 @@
   ];
   function card(id) { for (var i = 0; i < CARDS.length; i++) if (CARDS[i].id === id) return clone(CARDS[i]); return null; }
   function forEx(ex) { return CARDS.filter(function (c) { return c.ex === ex && playable(c); }).map(clone); }
-  /** Whether this build can play what a card talks about (accented voices; Repair sentences with context). */
+  /** Whether this build can play what a card talks about (accented voices; Repair sentences with context; Repair
+      lost words with words after them). */
   function playable(c) {
     var M = ES.ex[c.ex];
     if (c.needs === 'accent') return !(M && typeof M.families === 'function') || M.families().indexOf('accent') >= 0;
     if (c.needs === 'sentences') return !(M && typeof M.hasSentences === 'function') || M.hasSentences();
+    if (c.needs === 'later') return !!(M && typeof M.hasLaterWords === 'function' && M.hasLaterWords());
     return true;
   }
   /** The card to show at a plateau: one for the stalled dial if there is one, else the first not yet seen. */

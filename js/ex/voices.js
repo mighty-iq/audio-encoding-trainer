@@ -4,8 +4,9 @@
    meet, who), strategy cards and the presentation hooks:
    - meet: the name and what the voice does on screen, up to three clips of the voice (more listening, more
      familiarity: R3 §7), "tap the name"; the trial never moves a threshold (engine: setting.noUpdate).
-   - who: after a miss, a pitch comparison from the stimulus data and the two voices one after the other (every
-     option's voice is a replay; the first two are buttons, review() picks the auto ones).
+   - who: after a miss, a pitch comparison from the stimulus data and the two voices one after the other (the first
+     replay is the trial's own sound with its words, 1.0.1 plan A5; every other option's voice is a replay; the first
+     two are buttons, review() picks the auto ones).
    - find: the crowd drawn around the voice you know; a word from another voice is named as such.
    Voices from the player's life live in js/ex/voices-own.js (screen 'voices-own'). Helpers: ES.ex._kit. */
 (function (root) {
@@ -19,7 +20,6 @@
     id: 'voices', name: 'Voices',
     short: 'Get to know a cast of voices, then pick one out by ear.',
     card: { trains: 'Get to know a cast of voices, then pick your friend out of a crowd.', bet: 'fast voice familiarity, trained on voices from your own life' },
-    bet: 'Fast voice familiarity: getting to know new voices quickly, and getting quicker at it, practised on a cast and on voices from your own life.',
     betNew: true,
     view: 'keyword', feedback: 'standard',
     strategies: ['voices.cues', 'voices.ten', 'voices.follow'],
@@ -35,12 +35,24 @@
           cast: 'How many voices you choose from.',
           similar: 'How alike those voices are, from mixed to the same sex with a similar pitch.',
           snr: 'How loud the voice is against the noise around it. 30 dB is close to quiet.',
-          length: 'How much of the voice you hear: a sentence, a few words or one word.'
+          // shown only when this build has single-word clips (else every clip is a sentence or phrase; C9)
+          length: lengthVaries() ? 'How much of the voice you hear: a sentence, a few words or one word.' : false
         },
-        why: 'Familiar voices are easier to follow: in one study a familiar voice raised scores by about 10 points against a competing talker, and in another a voice heard for about ten minutes of a who-is-talking task was already easier to follow. Voices bets that meeting many new voices also makes you quicker at learning the next one. That bet is untested as far as we found.'
+        why: 'Familiar voices are easier to follow: in one study a familiar voice raised scores by about 10 points against a competing talker, and in another a voice heard for about ten minutes of a who-is-talking task was already easier to follow. Voices bets that each new voice takes less listening to learn than the one before, across the cast of up to ' + castWord() + ' voices you meet here. That bet is untested as far as we found.'
       };
     }
   };
+  /* What this build delivers (1.0.1, plan C9; R0 B2): a player meets up to the cast dial's largest size of voices
+     (engine: items/voices.js maxMet(), 6), and clip length varies only with single-word clips (lengthTop()). */
+  function engineVoices() { return ES.engine && ES.engine.items && ES.engine.items.voices; }
+  function castMax() { var G = engineVoices(); try { var n = G && typeof G.maxMet === 'function' ? G.maxMet() : 6; return n > 0 ? n : 6; } catch (e) { return 6; } }
+  function castWord() { var n = castMax(); return ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n); }
+  function lengthVaries() { var G = engineVoices(); try { return !G || typeof G.lengthTop !== 'function' || G.lengthTop() > 0; } catch (e) { return true; } }
+  M.castMax = castMax;
+  M.lengthVaries = lengthVaries;
+  Object.defineProperty(M, 'bet', { enumerable: true, get: function () {
+    return 'Fast voice familiarity: getting to know new voices quickly, and getting quicker at it across a cast of up to ' + castWord() + ', practised on the cast and on voices from your own life.';
+  } });
 
   // RV-claims C37: the card offers recording only when the own-voices screen is in this build (js/ex/voices-own.js)
   Object.defineProperty(M.card, 'trains', { enumerable: true, get: function () {
@@ -119,7 +131,10 @@
     t.picture = { voices: vs, maxDist: 2.8, labels: false, title: 'Someone you have met is talking' + (noisy ? ', in noise' : '') };
     var first = t.audio && t.audio.parts && t.audio.parts[0] && t.audio.parts[0].clip, r = rngOf(t, 'who');
     var alone = K() ? K().findReplay(t, /alone/i) : null;
-    var reps = [{ label: name + (noisy ? ' alone' : ' again'), audio: alone ? alone.audio : t.audio, voice: v }];
+    // 1.0.1 (plan A5): first the trial's own sound with its words (the shell plays it after every miss); in quiet
+    // that is the voice again, so only a noisy trial adds the voice alone
+    var reps = [{ label: 'Again, with the words', audio: t.audio, showText: true, voice: v }];
+    if (noisy) reps.push({ label: name + ' alone', audio: alone ? alone.audio : (K() ? K().audioAlone(t.audio) : t.audio), voice: v });
     // every other option's voice, closest in pitch first (the second button), for the side-by-side after a miss
     var f = f0Of(v) || 0, others = (m.cast || []).filter(function (o) { return o !== v; });
     others.sort(function (a, b) { return Math.abs((f0Of(a) || 0) - f) - Math.abs((f0Of(b) || 0) - f); });
@@ -127,7 +142,6 @@
       var c = clipBy(o, first, [], r);
       if (c) { var s = solo(t, c, 'Compare: ' + nameOf(o)); s.voice = o; reps.push(s); }
     });
-    if (reps.length < 2) reps.push({ label: 'Again', audio: t.audio, voice: null });
     t.feedback = t.feedback || {};
     t.feedback.replays = reps;
   }
@@ -139,9 +153,10 @@
     for (var i = 0; i < others; i++) vs.push({ id: 'v' + (i + 1), role: 'other', az: 0, dist: 1.5, label: '' });
     if (k) k.clusterSamePlace(vs, 1.5);
     t.picture = { voices: vs, maxDist: 2.6, labels: false, title: name + ' and ' + others + (others === 1 ? ' other voice' : ' other voices') + ', all from the same place' };
-    var alone = k ? k.findReplay(t, /alone/i) : null;
+    var alone = k ? k.findReplay(t, /alone/i) : null, solo = { label: name + ' alone', audio: alone ? alone.audio : (k ? k.audioAlone(t.audio) : t.audio) };
     t.feedback = t.feedback || {};
-    t.feedback.replays = [{ label: name + ' alone', audio: alone ? alone.audio : (k ? k.audioAlone(t.audio) : t.audio) }, { label: 'The crowd again', audio: t.audio }];
+    // 1.0.1 (plan A5): "The crowd again" is now the with-words replay (first), then the voice alone
+    t.feedback.replays = k ? k.withWords(t, [solo]) : [{ label: 'Again, with the words', audio: t.audio, showText: true }, solo];
   }
   M.prepare = function (t) {
     if (!t || t._exB || t.ex !== 'voices' || !t.question) return t;
@@ -170,7 +185,8 @@
     if (task === 'find') {
       if (r.correct) return { text: name + ' said ' + k.q(r.answer) + '. You found the voice you know.', words: null, auto: [] };
       var line = r.foil === 'masker' ? k.q(r.picked) + ' came from another voice; ' + name + ' said ' + k.q(r.answer) + '.' : k.missLine(t, 0, r, name);
-      return { text: line + ' Hear ' + name + ' alone, then the crowd again.', words: null, auto: [0, 1] };
+      // replay 1 = the voice alone, replay 0 = the crowd again with the words (1.0.1, plan A5)
+      return { text: line + ' Hear ' + name + ' alone, then the crowd again with the words.', words: null, auto: [1, 0] };
     }
     if (r.correct) return { text: 'That was ' + name + '.', words: null, auto: [] };
     var reps = (t.feedback && t.feedback.replays) || [], picked = null, pi = -1;
@@ -235,18 +251,19 @@
       { kind: 'practice', force: { task: 'who', dials: { cast: 0, similar: 0, snr: 30, length: 0 }, answerAt: [1] },
         text: 'Now one of them talks. Who is it? Go by pitch, pace and voice quality.' },
       { kind: 'caption', minMs: 3500, then: 'tap',
-        text: 'From here the cast grows, the voices get more alike, the clips shorter and the room noisier, always near your edge. Later you find a voice you know in a crowd. Help shows how to add voices from your own life.' }
+        text: 'From here the cast grows to ' + castWord() + ' voices, the voices get more alike' + (lengthVaries() ? ', the clips shorter' : '') + ' and the room noisier, always near your edge. Later you find a voice you know in a crowd. Help shows how to add voices from your own life.' }
     ];
   }
   M.tutorial = {};
   Object.defineProperty(M.tutorial, 'steps', { get: steps, enumerable: true });
 
-  /* ---- strategy cards (plateau breaker), from the notes: R3 §2 (pitch and vocal-tract size together separate
-     voices more than the sum of each: Darwin 2003, [secondary]), §7 (~10 min of talker identification gave a
-     benefit, Holmes 2021; a familiar target +9.5 points, no release from a familiar masker, Domingo 2020). ---- */
+  /* ---- strategy cards (plateau breaker), from the notes: v1.1/R10 §2 (Darwin 2003, full text: pitch and
+     vocal-tract size changes together beat the sum of each in 11 of 12 conditions; 1.0 cited it through a review),
+     R3 §7 (~10 min of talker identification gave a benefit, Holmes 2021; a familiar target +9.5 points, no release
+     from a familiar masker, Domingo 2020). ---- */
   var CARDS = [
     { id: 'voices.cues', ex: 'voices', dial: 'similar', title: 'Pitch and size together',
-      text: 'Voices differ in pitch and in the size of the voice. In one study, reported in a review, pitch and size differences together separated two talkers more than either alone, so listen for both: high or low, big or small.',
+      text: 'Voices differ in pitch and in the size of the voice. In one study, pitch and size differences together separated two talkers more than either alone, so listen for both: high or low, big or small.',
       tryIt: 'Next set: for each voice, decide first whether it sits high or low, then whether it sounds big or small.' },
     { id: 'voices.ten', ex: 'voices', dial: 'cast', title: 'Ten minutes makes a voice familiar',
       text: 'In one study a voice heard for only about ten minutes of a who-is-talking task was already easier to follow against another talker, and twenty minutes did no better than ten. Familiarity builds fast.',

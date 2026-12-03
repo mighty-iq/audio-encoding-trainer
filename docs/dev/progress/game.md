@@ -183,3 +183,22 @@ Notes for whoever resumes:
   its own text (held / rose / a little rust, from the engine's estimates over the whole set; no percentage).
 - Tests: game-growth "returns …" and "settle: an overnight set reports its re-test trials as a plain count (FC-04)";
   unit game- 40/40; tools/with-browser.sh python3 tests/e2e/run_all.py --only=game 107/107.
+
+## 2026-12-03 14:59 UTC — 1.0.1 M0 (builder m0-app; contract M0.1, M0.3)
+- Milestones (js/game/milestones.js): "You know N voices" only for counts this build can reach (castCounts(): the
+  engine's items.voices.maxMet(), 6 → only "You know 5 voices"); dial milestones beyond a dial's reach in this build
+  are not offered (engine limits.hardAny: no "A voice from one word" without single-word clips). Crowd keeps its
+  milestones below 0 dB (two or more other voices still go there).
+- Venues (js/game/venues.js, core.js): game core predict() applies the engine's delivery limits; a venue's scale
+  ends where its sets stop, so the café and the restaurant (one other voice) top out at "0 dB (top)" and meaning()
+  says "Even the hardest level here (0 dB) goes right more than 7 times in 10." Opening thresholds (+4, +3 dB) are
+  unchanged.
+- Weekly (js/game/weekly.js): the café and restaurant Crowd stops ramp +12, 9, 6, 4, 2, 0 and +9, 7, 5, 3, 1.5, 0 dB
+  (1.0 went to −9 and −8 dB, which one other voice no longer plays). VERSION stays 'w1' so routes and seeds keep
+  their week; a card finished on 1.0.0 in the week of the update reads its furthest rung from the new ramp.
+- js/game/data.js: the party's Voices row is "Five voices to tell apart" (no short clips without word clips).
+- Tests: tests/unit/game-m0.test.mjs (3: cast counts on fixture and real data, the one-word milestone, weekly
+  one-voice rungs played as named); game-venues "earshot … moves with ability" now trains above 0 dB, plus "1.0.1:
+  with one other voice the earshot stops at 0 dB"; game-claims' uncertainty check uses an edge above 0 dB.
+  tests/e2e/game_screens.py accepts the café's "0 dB (top)". Runs: unit game 44/44 (in 241/241);
+  `tools/with-browser.sh python3 tests/e2e/run_all.py --only=game` 110/110.

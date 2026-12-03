@@ -59,6 +59,13 @@ export function checkSpec(ES, X, spec) {
     if (c.asr && c.asr.ok === false) E('clip failed ASR ' + id);
   }
   const room = spec.audio.room; if (room && !(room.seed >= 1 && room.seed < 10000)) E('room seed outside training range');
+  // 1.0.1 (plan A5): every scored keyword trial's first replay is its own sound with its words on screen
+  const scored = ['crowd', 'far', 'strange', 'repair', 'echo'].includes(ex) || (ex === 'voices' && spec.meta.task !== 'meet');
+  if (scored) {
+    const r0 = (spec.feedback.replays || [])[0];
+    if (!r0 || r0.label !== 'Again, with the words' || r0.showText !== true || r0.audio !== spec.audio) E('first replay is not the trial’s own sound with its words');
+    if (!spec.feedback.text) E('no words in feedback.text');
+  }
   // beds (review M3): babble = ≥ 3 talker clips (sentences, one per voice, not the target's voice); a recorded bed id
   // only on ambience beds
   const tVoices = new Set((spec.audio.parts || []).filter((p) => p.role === 'target' && C[p.clip]).map((p) => C[p.clip].voice)
@@ -146,6 +153,18 @@ export function checkSpec(ES, X, spec) {
     const nums = new Set(ES.data.vocab.numbers.map(norm)), allW = maskers.flatMap(said).filter((w) => askedNum || !nums.has(w));
     if (new Set(allW).size !== allW.length) E('two maskers say the same word');
     if (dset.similar === 3 && !maskers.some((p) => C[p.clip].voice === tv && p.fx)) E('near-twin level without a shifted copy of the target voice');
+    // 1.0.1 (M0.1): one other voice never louder than the target (0 dB floor; the planned level in meta.limited)
+    if (groups.length === 1 && (dset.tmr < -1e-9 || groups[0][0].db > 1e-9)) E('one other voice above the target: tmr ' + dset.tmr);
+    if (spec.meta.limited && spec.meta.limited.tmr !== undefined && !(spec.meta.limited.tmr < 0 && dset.tmr === 0 && groups.length === 1)) E('meta.limited.tmr without a floored one-voice trial');
+    // M0.2: near-twins are the target resampled by 0.94 or 1.06; two twins go opposite ways; meta.f0gap is the pitch
+    // gap (semitones, + = higher) of the closest other voice from the voices' median F0 and the resample ratio
+    const twins = groups.filter((g) => C[g[0].clip].voice === tv && g[0].fx);
+    twins.forEach((g) => { const r = g[0].fx.find((f) => f.type === 'resample'); if (!r || ![0.94, 1.06].includes(r.ratio)) E('near-twin ratio ' + (r && r.ratio)); });
+    if (twins.length === 2 && twins[0][0].fx[0].ratio === twins[1][0].fx[0].ratio) E('two near-twins shifted the same way');
+    const f0 = (g) => { const v = X.voices[C[g[0].clip].voice], r = (g[0].fx || []).find((f) => f.type === 'resample'); return v && v.f0 ? v.f0 / (r ? r.ratio : 1) : null; };
+    const ft = X.voices[tv] && X.voices[tv].f0, gaps = groups.map((g) => (ft && f0(g) ? 12 * Math.log2(f0(g) / ft) : null)).filter((x) => x !== null);
+    const want = gaps.length ? gaps.reduce((a, x) => (Math.abs(x) < Math.abs(a) ? x : a)) : null;
+    if (want === null ? spec.meta.f0gap !== null : !(Math.abs(spec.meta.f0gap - want) <= 0.006)) E('meta.f0gap ' + spec.meta.f0gap + ' vs ' + want);
     if (dset.similar === 0 && groups.some((g) => X.voices[C[g[0].clip].voice].sex === X.voices[tv].sex)) E('other-sex level with a same-sex masker');
     if (dset.space !== undefined && dset.space !== null && groups.length) {
       const sep = val(ES, 'crowd', 'space', dset.space), tAz = target[0].az;

@@ -188,8 +188,18 @@
     return ctx && typeof ctx.breadth === 'number' ? ctx.breadth : 0.3;
   }
   function seedOf(rng) { return Math.floor(rng.next() * 4294967296); }
+  // 1.0.1 (plan A5, Davis 2005): every keyword trial's first replay is the trial's own sound (the same object) with
+  // its words (feedback.text) on screen; the shell plays it after every miss. Other replays follow it.
+  var WITH_WORDS = 'Again, with the words';
+  function withWords(audio) { return { label: WITH_WORDS, audio: audio, showText: true }; }
+  /** The first replay of trial t whose label matches re (null when none). */
+  function replayOf(t, re) {
+    var rs = (t && t.feedback && t.feedback.replays) || [];
+    for (var i = 0; i < rs.length; i++) if (rs[i] && re.test(String(rs[i].label || ''))) return rs[i];
+    return null;
+  }
 
   ES.engine.items.common = { ri: ri, pick: pick, shuffle: shuffle, sample: sample, chance: chance, weighted: weighted,
     norm: norm, slug: slug, uniq: uniq, homophones: homophones, isNum: isNum, slot: slot, answerDist: answerDist, memo: memo, remember: remember,
-    recentOf: recentOf, breadthOf: breadthOf, sequence: sequence, seedOf: seedOf };
+    recentOf: recentOf, breadthOf: breadthOf, sequence: sequence, seedOf: seedOf, withWords: withWords, replayOf: replayOf, WITH_WORDS: WITH_WORDS };
 })(typeof window !== 'undefined' ? window : globalThis);

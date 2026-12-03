@@ -51,6 +51,17 @@
   function K() { return ES.game.core; }
   function idOf(ex, dial, at) { return ex + '.' + dial + '@' + at; }
   function exName(ex) { return ES.game.venues ? ES.game.venues.exName(ex) : ex; }
+  // What this build can deliver (1.0.1, plan C9: no milestone the player cannot reach here). reachOf: the hardest
+  // level of a dial in some setting (engine delivery limits; null = the dial's own end), so "A voice from one word"
+  // waits for single-word clips. castTop: how many cast voices a player can meet (engine: Voices meets new voices
+  // only up to the cast dial's largest size, 6), so "You know 10 / 20 voices" wait for a bigger rotation.
+  function reachOf(ex, id) { var L = ES.engine && ES.engine.limits; try { return L ? L.hardAny(ex, id) : null; } catch (e) { return null; } }
+  function castTop() {
+    var V = ES.engine && ES.engine.items && ES.engine.items.voices;
+    try { var n = V && typeof V.maxMet === 'function' ? V.maxMet() : null; return typeof n === 'number' ? n : null; } catch (e) { return null; }
+  }
+  /** The "know N voices" counts this build can reach. */
+  function castCounts() { var top = castTop(); return CAST.filter(function (n) { return top === null || n <= top; }); }
 
   /** All dial milestones that exist for the current dial definitions: [{id, ex, dial, at, name, text}]. */
   function all() {
@@ -58,9 +69,11 @@
     LADDERS.forEach(function (row) {
       var d = K().dialDef(row[0], row[1]);
       if (!d) return;
+      var reach = reachOf(row[0], row[1]);
       row[2].forEach(function (at) {
         if (d.kind === 'ord' && (at < d.min || at > d.max)) return;
         if (d.kind === 'cont' && (at < d.min || at > d.max)) return;
+        if (reach !== null && d.dir * (at - reach) > 1e-9) return;      // beyond what this build plays
         var val = K().levelText(row[0], d, at), nf = NAME[row[0] + '.' + row[1]];
         var name = row[3][String(at)] || (nf ? nf(val, at) : d.label + ': ' + val);
         out.push({ id: idOf(row[0], row[1], at), ex: row[0], dial: row[1], at: at, name: name, text: lineFor(row[0], d, at, val), value: val });
@@ -153,7 +166,7 @@
     });
     if (ES.game.cast) {
       var known = ES.game.cast.counts(rec).known;
-      CAST.forEach(function (n) {
+      castCounts().forEach(function (n) {
         var id = 'cast.known@' + n;
         if (!have[id] && known >= n) out.push({ id: id, kind: 'cast', name: 'You know ' + n + ' voices', text: 'You picked out each of ' + n + ' cast voices at least ' + ES.game.cast.KNOWN_AT + ' times in “Who is talking?”.' });
       });
@@ -271,6 +284,6 @@
     return b;
   }
 
-  ES.game.milestones = { MIN_N: MIN_N, LADDERS: LADDERS, all: all, reached: reached, check: check, reachedList: reachedList, nextUp: nextUp,
+  ES.game.milestones = { MIN_N: MIN_N, LADDERS: LADDERS, CAST: CAST, castCounts: castCounts, all: all, reached: reached, check: check, reachedList: reachedList, nextUp: nextUp,
     snapshot: snapshot, levelUps: levelUps, venueBetter: venueBetter, series: series, endValues: endValues, bestOf: bestOf };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -20,6 +20,13 @@ const r3 = (x) => x === null || x === undefined ? null : Math.round(x * 1000) / 
 function gauss(r) { let u = 0; while (u === 0) u = r.next(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r.next()); }
 
 const report = { at: new Date().toISOString(), seeds: SEEDS, learners: N, days: DAYS };
+// Quieter-voice responder on one-voice Crowd trials (contract M0.1): its excess over chance per level bin.
+function quietSummary(bins) {
+  const qs = Object.entries(bins || {}).filter(([, v]) => v.dev && v.dev.quiet).map(([bin, v]) => ({ bin, ...v.dev.quiet }));
+  const all = qs.find((q) => q.bin === 'all');
+  return { bins: qs.length, trials: all ? all.n : 0, targetQuieter: all ? all.quieter : 0, worstExcess: qs.length ? Math.max(...qs.map((q) => q.excess)) : null,
+    over005: qs.filter((q) => q.excess > 0.05).map((q) => q.bin) };
+}
 
 // ---------- generator checks ----------
 if (!flag('skip-checks')) {
@@ -34,6 +41,8 @@ if (!flag('skip-checks')) {
   console.log('checks done in', report.checks.secs, 's');
   for (const [ex, r] of Object.entries(res.solver)) console.log(`  solver ${ex}: ${r.n} trials, ${r.fail} failing`, JSON.stringify(r.errors));
   for (const [ex, s] of Object.entries(report.checks.shortcuts)) console.log(`  shortcuts ${ex}: worst |acc−chance| ${s.worstDev} over ${s.bins} bins; flagged ${s.flagged.length}`, JSON.stringify(s.all.dev));
+  report.checks.quieter = quietSummary(res.shortcuts.crowd);
+  console.log('  quieter-voice responder, one-voice Crowd trials:', JSON.stringify(report.checks.quieter));
 }
 
 // generator checks on the stimulus data as built (exercises with material only)
@@ -49,6 +58,8 @@ if (flag('real')) {
     console.log('real-data checks: ready', JSON.stringify(report.checksReal.ready));
     for (const [ex, r] of Object.entries(res.solver)) console.log(`  solver ${ex}: ${r.n} trials, ${r.fail} failing`, JSON.stringify(r.errors));
     for (const [ex, s] of Object.entries(report.checksReal.shortcuts)) console.log(`  shortcuts ${ex}: worst |acc−chance| ${s.worstDev}; flagged ${s.flagged.length}/${s.bins}`, JSON.stringify(s.all.dev));
+    report.checksReal.quieter = quietSummary(res.shortcuts.crowd);
+    console.log('  quieter-voice responder, one-voice Crowd trials:', JSON.stringify(report.checksReal.quieter));
   }
 }
 

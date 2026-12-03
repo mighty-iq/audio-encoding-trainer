@@ -9,10 +9,11 @@
   var ES = root.ES = root.ES || {};
   var E = ES.engine = ES.engine || {};
 
-  // stage: [venue, label, fixed dials, primary dial, ladder values]
+  // stage: [venue, label, fixed dials, primary dial, ladder values]. With one other voice the ratio stops at 0 dB
+  // (delivery limits, dials.js; 1.0.1, plan A1 interim), so the one-voice ladders end there (same step count as 1.0).
   var STAGES = {
     crowd: [['cafe', 'Café: one other voice', { talkers: 0, similar: 0, space: 0 }, 'tmr', [9, 6, 3, 0]],
-      ['restaurant', 'Restaurant: a voice like yours', { talkers: 0, similar: 1, space: 1 }, 'tmr', [6, 3, 0, -3]],
+      ['restaurant', 'Restaurant: a voice like yours', { talkers: 0, similar: 1, space: 1 }, 'tmr', [6, 4, 2, 0]],
       ['bar', 'Bar: two other voices', { talkers: 1, similar: 1, space: 3 }, 'tmr', [6, 3, 0, -3]],
       ['party', 'House party: three voices', { talkers: 2, similar: 1, space: 4 }, 'tmr', [3, 0, -3]],
       ['club', 'Club: similar voices', { talkers: 2, similar: 2, space: 5 }, 'tmr', [3, 0, -3, -6]],
@@ -41,7 +42,7 @@
     voices: [['cafe', 'Two voices', { cast: 0, similar: 0, length: 0 }, 'snr', [30, 15, 9]],
       ['restaurant', 'Three voices', { cast: 1, similar: 0, length: 0 }, 'snr', [24, 12, 6]],
       ['bar', 'Four similar voices', { cast: 2, similar: 1, length: 1 }, 'snr', [24, 12, 6]],
-      ['party', 'Five voices, short clips', { cast: 3, similar: 1, length: 2 }, 'snr', [18, 9, 3]],
+      ['party', 'Five voices', { cast: 3, similar: 1, length: 2 }, 'snr', [18, 9, 3]],
       ['club', 'Six close voices', { cast: 4, similar: 2, length: 2 }, 'snr', [12, 6, 0]]]
   };
 
@@ -93,6 +94,7 @@
       p = E.controller.pAt(lr, ex, ck, act, dials, zs);
     }
     var condN = family ? E.controller.famStats(lr, ex, family).n : E.controller.exposureN(lr, ex, ck);
+    if (E.deliver) dials = E.deliver(ex, dials);   // what will be played (p above was computed for it)
     return { ex: ex, ctxKey: ck, family: family, dials: dials, focus: pd.id, anchor: false, warmup: (set.i || 0) < 1 || condN < 3, breadth: st.mix ? 0.6 : 0.25,
       p: p, target: p, mode: 'path', path: { i: ps.i, of: all.length, label: st.label, venue: st.venue, stage: st.stage, eased: eased } };
   }

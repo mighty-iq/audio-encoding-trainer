@@ -30,15 +30,24 @@
   var PC = null;
   function comp(lr, ex, d, x, ck, zs) { return PC ? lr.compP(d, x, PC.get(d), zs, 0) : lr.compE(ex, d, x, ck, zs, 0); }
   function solv(lr, ex, d, need, ck, zs) { return PC ? lr.solveP(d, need, PC.get(d), zs, 0) : lr.solve(ex, d, need, ck, zs, 0); }
+  // p at the setting the generator will deliver (delivery limits, dials.js: e.g. Crowd with one other voice never
+  // below 0 dB), so plans and predictions never count on a level that is not played (1.0.1, plan A1 interim)
+  function dlv(ex, dials) { return E.deliver ? E.deliver(ex, dials) : dials; }
   function pAt(lr, ex, ck, act, dials, zs) {
-    var F = 1;
-    for (var i = 0; i < act.length; i++) F *= comp(lr, ex, act[i], dials[act[i].id], ck, zs);
-    var g = lr.gammaOf(ex, dials);
+    var dl = dlv(ex, dials), F = 1;
+    for (var i = 0; i < act.length; i++) F *= comp(lr, ex, act[i], dl[act[i].id], ck, zs);
+    var g = lr.gammaOf(ex, dl);
     return g + (1 - g - M().lapse) * F;
   }
   function needF(lr, ex, dials, p) { var g = lr.gammaOf(ex, dials); return (p - g) / (1 - g - M().lapse); }
   function easiest(d) { return d.kind === 'ord' ? d.min : d.dir > 0 ? d.min : d.max; }
   function hardest(d) { return d.kind === 'ord' ? d.max : d.dir > 0 ? d.max : d.min; }
+  // The hardest value of d that is delivered with the other dials in `dials` (its own end without a limit).
+  function hardOf(ex, d, dials) {
+    var h = E.limits ? E.limits.hardAt(ex, d.id, dials) : null, end = hardest(d);
+    if (h === null) return end;
+    return d.dir > 0 ? Math.max(easiest(d), Math.min(end, h)) : Math.min(easiest(d), Math.max(end, h));
+  }
   function towardEasy(d, x) {
     if (d.kind === 'ord') return Math.max(d.min, Math.min(d.max, Math.floor(x + 1e-9)));
     var s = d.step, v = d.dir > 0 ? Math.floor(x / s + 1e-9) * s : Math.ceil(x / s - 1e-9) * s;
@@ -49,11 +58,11 @@
   function levelFor(lr, ex, ck, act, d, dials, target, rng, zs, safe) {
     var res = { saturated: false, floor: false };
     if (d.kind === 'ord') {
-      var ps = [];
-      for (var i = d.min; i <= d.max; i++) { dials[d.id] = i; ps.push(pAt(lr, ex, ck, act, dials, zs)); }
+      var ps = [], top = hardOf(ex, d, dials);   // ladders stop at their hardest delivered level
+      for (var i = d.min; i <= top; i++) { dials[d.id] = i; ps.push(pAt(lr, ex, ck, act, dials, zs)); }
       var x;
       if (ps[0] < target) { x = d.min; res.floor = true; }
-      else if (ps[ps.length - 1] >= target) { x = d.max; res.saturated = true; }
+      else if (ps[ps.length - 1] >= target) { x = top; res.saturated = true; }
       else {
         for (var j = 0; j < ps.length - 1; j++) {
           if (ps[j] >= target && ps[j + 1] < target) { var fr = (ps[j] - target) / Math.max(1e-6, ps[j] - ps[j + 1]); x = d.min + j + (!safe && rng.next() < fr ? 1 : 0); break; }
@@ -61,15 +70,16 @@
       }
       dials[d.id] = x;
     } else {
-      var others = 1;
-      for (var k = 0; k < act.length; k++) if (act[k] !== d) others *= comp(lr, ex, act[k], dials[act[k].id], ck, zs);
-      var need = needF(lr, ex, dials, target) / Math.max(1e-6, others);
+      var others = 1, dl = dlv(ex, dials), hard = hardOf(ex, d, dials);
+      for (var k = 0; k < act.length; k++) if (act[k] !== d) others *= comp(lr, ex, act[k], dl[act[k].id], ck, zs);
+      var need = needF(lr, ex, dl, target) / Math.max(1e-6, others);
       var xc;
       if (need >= 0.999) { xc = easiest(d); res.floor = true; }
-      else if (need <= 0.001) { xc = hardest(d); res.saturated = true; }
+      else if (need <= 0.001) { xc = hard; res.saturated = true; }
       else xc = solv(lr, ex, d, need, ck, zs);
       var snapped = safe ? towardEasy(d, xc) : lr.snap(d, xc);
-      if (snapped === hardest(d) && (d.dir > 0 ? xc > hardest(d) : xc < hardest(d))) res.saturated = true;
+      if (d.dir * (snapped - hard) > 0) snapped = hard;        // a delivery limit (e.g. 0 dB with one other voice)
+      if (snapped === hard && (d.dir > 0 ? xc > hard : xc < hard)) res.saturated = true;
       if (snapped === easiest(d) && (d.dir > 0 ? xc < easiest(d) : xc > easiest(d))) res.floor = true;
       dials[d.id] = snapped;
     }
@@ -193,6 +203,7 @@
     var ck = lr.ctxKey(ex, !!ctx.headphones), zs = lr.zStar(ex, ck), breadth = effBreadth(lr, ex, mode, ctx);
     var family = meta.families ? chooseFamily(ex, { learner: lr, rng: rng, set: set, breadth: breadth, family: ctx.family, lab: ctx.lab }, mode) : null;
     var out0 = decide(ex, ctx, lr, rng, md, set, mode, meta, ck, zs, family);
+    out0.dials = dlv(ex, out0.dials);      // the plan names what will be played (p was computed for it in pAt)
     out0.breadth = breadth;
     if (out0.anchor) { set.lastAnchor = set.i || 0; set.anchorGap = 3 + (rng.next() < 0.5 ? 0 : 1); }
     if (out0.family) set.lastFamily = out0.family;
@@ -313,5 +324,5 @@
   }
 
   E.controller = { supports: { pin: true }, exposureN: exposureN, famStats: famStats, next: next, levelFor: levelFor, pAt: pAt, equalShare: equalShare, comfortOf: comfortOf, chooseFamily: chooseFamily,
-    bandit: bandit, PROBE_MAP: PROBE_MAP, FAMILY_ORDER: FAMILY_ORDER, hasTarget: hasTarget };
+    bandit: bandit, PROBE_MAP: PROBE_MAP, FAMILY_ORDER: FAMILY_ORDER, hasTarget: hasTarget, hardOf: hardOf };
 })(typeof window !== 'undefined' ? window : globalThis);

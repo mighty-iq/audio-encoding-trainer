@@ -47,6 +47,19 @@
     if (sc.kind === 'fresh') sc.fresh = { before: sc.startIdx, daysAway: opts.daysAway || null };
     return sc;
   }
+  // The model's p for the setting the generator delivered (spec.setting.dials), or null when it is the plan's own.
+  function deliveredP(lr, ex, dec, spec) {
+    var plan = dec && dec.dials, got = spec && spec.setting && spec.setting.dials, dl = {}, diff = false;
+    if (!plan || !got || typeof lr.predict !== 'function') return null;
+    Object.keys(plan).forEach(function (k) {
+      var v = typeof got[k] === 'number' ? got[k] : plan[k];
+      if (typeof v === 'number' && typeof plan[k] === 'number' && Math.abs(v - plan[k]) > 1e-9) diff = true;
+      dl[k] = v;
+    });
+    if (!diff) return null;
+    var p = lr.predict(ex, dl, 0, { ctxKey: dec.ctxKey || (spec.meta && spec.meta.ctxKey), family: dec.family, focus: dec.focus });
+    return typeof p === 'number' && isFinite(p) ? p : null;
+  }
   function breadthFor(sc) {
     if (sc.breadth !== undefined) return sc.breadth;
     if (sc.mode === 'variety') return 1;
@@ -98,6 +111,10 @@
     if (!spec.setting.warmup && (!c || c.n < 3) && sc.mode !== 'free') { spec.setting.warmup = true; spec.setting.warmupReason = 'new condition'; }
     spec.meta.decision = { p: Math.round(dec.p * 1000) / 1000, target: dec.target, mode: dec.mode, path: dec.path || null, overnight: !!dec.overnight,
       floor: !!dec.floor, saturated: !!dec.saturated, coach: dec.coach || null };
+    // The generator reports what it delivered (relaxations; Crowd never below 0 dB with one other voice: 1.0.1,
+    // plan A1 interim). When that differs from the plan, the planned accuracy is the model's p for what was played.
+    var pd = deliveredP(lr, ex, dec, spec);
+    if (pd !== null) { spec.meta.decision.planned = spec.meta.decision.p; spec.meta.decision.p = Math.round(pd * 1000) / 1000; }
     sc.pending = spec;
     return spec;
   }

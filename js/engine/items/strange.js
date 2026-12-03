@@ -98,7 +98,7 @@
       audio: audio,
       question: { prompt: 'Which words did you hear?', slots: slots },
       feedback: { text: '“' + hit.item.text + '”', popout: true, levelLabel: d.levels[lvl],
-        replays: [{ label: 'Again, with the words', audio: audio, showText: true }] },
+        replays: [C.withWords(audio)] },
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }] },
       meta: { items: [k1, k2], voices: [hit.voice], family: d.id, levelLabel: d.levels[lvl], probe: false, ctxKey: 'strange', cond: cond,
         accent: vo.accent, synthetic: vo.src === 'kokoro' || vo.src === 'piper-libritts', offsetDb: (c && c.diff) || 0, text: hit.item.text, relaxed: relaxed }
@@ -110,5 +110,22 @@
     for (var i = 0; i < 3; i++) { var t = make(rng.fork('x' + i), setting, ctx); out.push({ text: t.meta.text, textFirst: true, audio: t.audio }); }
     return out;
   }
-  I.strange = { ready: function () { return I.adapt.ready('strange'); }, make: make, exposure: exposure, families: function () { return E.dials.strange.map(function (d) { return d.id; }); } };
+  // What a rise in variety from b0 to b1 adds (make(): more voices for the non-accent families, more accents per tier
+  // for the accent family), for the plateau breaker's text (1.0.1, C9).
+  function variety(b0, b1) {
+    var A = I.adapt, items = A.susItems(), withMat = {}, out = [];
+    if (!A.voicesWith(items).length) items = A.fallbackItems();
+    A.voicesWith(items).forEach(function (v) { withMat[v] = 1; });
+    var plain = X.voicePool({ filter: function (vo, v) { return withMat[v] && !isAccented(vo); } }).length;
+    var nKeep = function (b) { return Math.min(plain, Math.max(3, Math.round(3 + b * (plain - 3)))); };
+    if (nKeep(b1) > nKeep(b0)) out.push('more voices');
+    var tiers = {};
+    X.voicePool({ filter: function (vo, v) { return withMat[v] && isAccented(vo); } }).forEach(function (v) {
+      var vo = X.voice(v), t = vo.tier || 2; (tiers[t] = tiers[t] || {})[vo.accent] = 1;
+    });
+    var nAcc = function (k, b) { return Math.max(1, Math.round(1 + b * (k - 1))); };
+    if (Object.keys(tiers).some(function (t) { var k = Object.keys(tiers[t]).length; return nAcc(k, b1) > nAcc(k, b0); })) out.push('voices from more other-language models');
+    return out;
+  }
+  I.strange = { ready: function () { return I.adapt.ready('strange'); }, make: make, exposure: exposure, variety: variety, families: function () { return E.dials.strange.map(function (d) { return d.id; }); } };
 })(typeof window !== 'undefined' ? window : globalThis);

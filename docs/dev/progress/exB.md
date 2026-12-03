@@ -120,3 +120,14 @@ Open: index.html lacks js/ex/missions.js and voices-own.js until build-index rer
   (χ² 4.18, df 3). The tutorial's who step puts the answer second on purpose (practice answers in new keys).
 - Runs: ex_b_tutorial 61/61 (also --miss 68/68, --real echo 18/18), ex_b_layout --quick 99/99, ex_b_map 15/15,
   ex_b_own 21/21, ex_b_sound 12/12; unit 220/220.
+
+## 2026-12-03 14:59 UTC — 1.0.1 M0 (builder m0-app; contract M0.3, M0.5)
+- Replays (M0.5): Echo and Voices put "Again, with the words" first (Echo's "Again, in the noise" and quiet Voices'
+  "<name> again" were that sound); Voices who keeps the compare replays after it (auto [0, picked]); Voices find:
+  with-words, then the voice alone (auto [1, 0]: "Hear <name> alone, then the crowd again with the words.").
+- Claims (M0.3): the Voices bet and Help say "across a cast of up to six" (a player meets at most the cast dial's
+  largest size; number from the engine's maxMet()); Help hides the clip-length dial and the tutorial's closing caption
+  drops "the clips shorter" while the build has no single-word clips; the "Pitch and size together" card cites Darwin
+  2003 directly (R10 §2).
+- Runs: `--only=ex_b`: ex_b_tutorial 61/61 (one earlier run timed out on a key click while the 2-core box also ran
+  the simulation; passed on re-run), ex_b_layout --quick 99/99, ex_b_map 15/15, ex_b_own 21/21, ex_b_sound 12/12.
