@@ -79,15 +79,15 @@
         swi = D.swellCurve({ range: R, shape: sw.shape, at: sw.at != null ? map.fwd(+sw.at * sr) / sr : null, span: span, dur: dur,
           words: wOut.map(function (o) { return [o[0] / sr, o[1] / sr]; }), budget: Math.max(1, D.SLOPE_DB_150 - D.floorShare(fdb) - 0.05) }, D.fork(rng, 'swell'));
         for (var i = 0; i < v.length; i++) v[i] += swi.v[i];
-        info.swell = { range: r3(swi.range), shape: swi.shape, at: swi.at != null ? r3(map.inv(swi.at * sr) / sr) : null, direct: !!sw.direct };
+        info.swell = { range: R, realised: r3(swi.realised), shape: swi.shape, at: swi.at != null ? r3(map.inv(swi.at * sr) / sr) : null, direct: !!sw.direct };
       }
-      if (fdb > 0) info.floor = { db: fdb, m: mF };
       var lim = D.limitCurve(v, dt, D.SLOPE_DB_150 - 0.01);
       if (lim < 1) { note('live loudness curve scaled by ' + r3(lim) + ' to keep 6 dB per 150 ms'); if (info.swell) info.swell.scaled = r3(lim); }
       if (vRoom) yRoom = fdb > 0 ? D.applyDbCurve(y, sr, vRoom, dt) : y;
       curve = { v: v, dt: dt, swell: swi ? swi.v : null, span: span };
       yG = D.applyDbCurve(y, sr, v, dt);
-    } else if (fl) info.floor = { db: 0, m: mF };
+    }
+    if (fl) info.floor = { db: fdb, m: mF };
     // 5. level and word offsets (re the unmoved clip at the same planned level)
     var lev = yG === x ? d.lev : D.activeDb(yG, sr, TAIL);
     var offs = yG === x ? wIn.map(function () { return 0; }) : D.wordOffsets(x, d.lev, yG, lev,

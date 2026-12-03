@@ -397,7 +397,7 @@ def run_timing(pw, quick):
     # 1.1: what live voices add, under the same throttling: the live stage of a 3-s Crowd trial's three voices
     # (fastest of n per voice, summed) and, for information, whole renders with and without movement
     ids = ['fx.a.phrase.one', 'fx.b.phrase.one', 'fx.c.phrase.two']
-    stage = pg.evaluate('([ids, live, n]) => T.liveTime(ids, live, n)', [ids, LIVE, n])
+    stage = pg.evaluate('([ids, live, n]) => T.liveTime(ids, live, n)', [ids, LIVE, max(n, 12)])  # cheap: >= 12 runs
     crowd = lambda live: {'audio': {'spatial': 'ild', 'dur': 3, 'beds': [{'kind': 'ssn', 'db': -6}],
                                     'parts': [dict(part(c, 0.4 + 0.05 * k, -2 * k, 'target' if k == 0 else 'masker', 40 * k), **({'live': live} if live else {})) for k, c in enumerate(ids)]}}
     whole = [min(pg.evaluate('([s, n]) => T.time(s, {}, n, false)', [crowd(lv), n])) for lv in (None, LIVE)]

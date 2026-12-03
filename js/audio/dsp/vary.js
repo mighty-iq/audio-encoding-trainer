@@ -93,7 +93,7 @@
   D.identityMap = function (n) { return pairMap(Float64Array.from([0, n]), Float64Array.from([0, n]), n, n); };
 
   /* ---- loudness curves (dB on a grid of D.CURVE_DT s) ----
-     Knots every `spacing` s from a random phase, values from vals(rng), joined by raised-cosine segments. */
+     knotCurve: knots every `spacing` s from a random phase, values uniform in [lo, hi], joined by raised cosines. */
   function knotCurve(K, dt, spacing, rng, lo, hi) {
     var v = new Float32Array(K), t0 = -rng.next() * spacing, nk = Math.ceil((K * dt - t0) / spacing) + 2, kv = [], i;
     for (i = 0; i < nk; i++) kv.push(lo + (hi - lo) * rng.next());
@@ -106,10 +106,12 @@
   /* Swell (plan D9 "Loudness moves"; R13 §7.3): o = {range (dB peak-to-trough over the speech span), shape:
      'drift' | 'trail' (falls over the last third) | 'dip' (the word at `at` sits in the trough) | 'lean' (rises on the
      word at `at`), at (s, output time), span [s0, s1] (s), words [[t0, t1] ...] (s), dur (s), budget (dB per 150 ms,
-     default 5.2)}, rng. Ramps are raised cosines within the budget. Returns {v, dt, shape, range, at, word}. */
+     default 5.2)}, rng. Ramps are raised cosines within the budget, so on a short phrase a deep dip or a long trail
+     may not reach the whole range inside the span: `realised` is the curve's peak-to-trough there.
+     Returns {v, dt, shape, range (asked), realised, at, word}. */
   D.swellCurve = function (o, rng) {
     var dt = D.CURVE_DT, K = Math.ceil(o.dur / dt) + 2, v = new Float32Array(K), R = Math.max(0, +o.range || 0);
-    var shape = o.shape || 'drift', s0 = o.span[0], s1 = o.span[1], bu = o.budget || SWELL_BUDGET, i, t, info = { v: v, dt: dt, shape: shape, range: R, at: null, word: null };
+    var shape = o.shape || 'drift', s0 = o.span[0], s1 = o.span[1], bu = o.budget || SWELL_BUDGET, i, t, info = { v: v, dt: dt, shape: shape, range: R, realised: 0, at: null, word: null };
     if (!(R > 0)) return info;
     if (shape === 'trail') {
       var Tf = Math.max(D.rampFor(R, bu), (s1 - s0) / 3), tA = s1 - Tf;
@@ -133,8 +135,11 @@
         var q = D.clamp((i * dt - s0) / seg, 0, ns), kk = Math.min(ns - 1, Math.floor(q)), c = kv[kk] + rc(q - kk) * (kv[kk + 1] - kv[kk]);
         v[i] = Rr * (c - mn) / (mx - mn) - Rr / 2;
       }
-      info.shape = 'drift'; info.range = Rr;
+      info.shape = 'drift';
     }
+    var lo = Infinity, hi = -Infinity;
+    for (i = Math.max(0, Math.floor(s0 / dt)); i <= Math.min(K - 1, Math.ceil(s1 / dt)); i++) { if (v[i] < lo) lo = v[i]; if (v[i] > hi) hi = v[i]; }
+    info.realised = hi > lo ? hi - lo : 0;
     return info;
   };
   // Always-on floor drift (A1, R13 §7.2): knots every 0.9 s, uniform within +-db, so it changes by at most

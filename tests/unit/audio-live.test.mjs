@@ -82,6 +82,7 @@ export const tests = [
       const sw = r.curve.swell, dt = r.curve.dt, a = Math.floor(r.curve.span[0] / dt), b = Math.ceil(r.curve.span[1] / dt);
       let mn = Infinity, mx = -Infinity; for (let i = a; i <= b && i < sw.length; i++) { mn = Math.min(mn, sw[i]); mx = Math.max(mx, sw[i]); }
       near(assert, mx - mn, range, 0.05, shape + ' ' + range + ' dB peak-to-trough');
+      near(assert, r.info.swell.realised, mx - mn, 0.002, 'realised range reported');
       const sl = D.curveSlope150(r.curve.v, dt); worstSlope = Math.max(worstSlope, sl);
       assert.ok(sl <= 6 + 1e-6, shape + ' ' + range + ' slope ' + sl.toFixed(2) + ' dB per 150 ms');
       if (!pace && (!floor || floor.m === 0)) { // no time change: y/x is the gain; no step (< 0.2 % per sample)
