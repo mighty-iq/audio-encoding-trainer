@@ -1,7 +1,8 @@
 /* ES.lab.runner.parts — the probe runner's longer stages, split from js/lab/runner.js (one run state, RN._): the
-   Story (the passage, five questions, the effort rating) and the Diary (five weekly ratings), plus the test aid for
-   agents that cannot hear (test builds with `?captions=1` only, the rule of js/ui/trialview.js showCaption: what the
-   probe sound said; never in release builds). MIT licence. */
+   Story (the passage, five questions, the effort rating) and the Diary (five weekly ratings), the wait for the Lab's
+   sound packs before a run's first sound (1.1 D1), plus the test aid for agents that cannot hear (test builds with
+   `?captions=1` only, the rule of js/ui/trialview.js showCaption: what the probe sound said; never in release
+   builds). MIT licence. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -57,6 +58,43 @@
       w.enable();
     }
     cur.replay();
+  };
+
+  /* ---- the Lab's sounds (PLAN-v1.1 D1; requests 2026-12-03 19:07 UTC). On Pages the probe sounds come in the packs
+     staged 'lab' (ES.engine.packsNeeded(['lab'])), loaded on demand through ES.core.loader, never with the page. The
+     intro starts the load quietly (P.prefetch); after Start, a pack still missing shows the shell's "Loading sounds…"
+     card in the run's own host (ES.ui.packGate.run: the size and a bar; after a failure Try again, or Back to the
+     Lab) before the first sound. Nothing shows when every pack is in (the single offline file, a later check-in, or
+     within 250 ms). The diary plays no sound. ---- */
+  function missingPacks() {
+    var E = ES.engine, Ld = ES.core && ES.core.loader;
+    if (!Ld || !E || typeof E.packsNeeded !== 'function') return [];
+    try { return Ld.missing(E.packsNeeded(['lab'])); } catch (e) { I().report(e); return []; }
+  }
+  P.prefetch = function (def) {
+    if (!def || def.id === 'diary') return;
+    var G = ES.ui && ES.ui.packGate;
+    try {
+      if (G && typeof G.prefetch === 'function') G.prefetch('lab');
+      else if (missingPacks().length) ES.core.loader.ensure(missingPacks());
+    } catch (e) { I().report(e); }
+  };
+  /** then() once the Lab's packs are in (soon after a tick when nothing is missing); back() after "Back to the Lab".
+      Returns {abort()} or null. */
+  P.sounds = function (def, host, then, back) {
+    if (!def || def.id === 'diary') { then(); return null; }
+    var G = ES.ui && ES.ui.packGate, live = true;
+    if (G && typeof G.run === 'function') {
+      var g = G.run(host, 'lab', { name: 'the Lab', skipLabel: 'Back to the Lab', onSkip: back });
+      g.done.then(function (r) { if (live && r && !r.aborted && !r.skipped) then(); });
+      return { abort: function () { live = false; g.abort(); } };
+    }
+    var names = missingPacks();
+    if (!names.length) { then(); return null; }
+    U().clear(host);
+    host.appendChild(U().el('section', { class: 'card lab-panel', 'data-pack-gate': 'loading' }, U().el('p', { role: 'status' }, 'Loading sounds…')));
+    ES.core.loader.ensure(names).then(function () { if (live) then(); });   // a pack that failed is waited for again by the renderer
+    return { abort: function () { live = false; } };
   };
 
   P.diary = function (t) {

@@ -193,7 +193,7 @@
     }
   };
 
-  // ---- E2 Two voices, weekly form (dormant until the material ships)
+  // ---- E2 Two voices, weekly form (on once ≥ 48 weekly sentences exist: 60 ship in pack probe-weekly since 1.1 M6)
   var TV = PROBES.twovoices, make1 = TV.make;
   TV.weeklyMin = 48; TV.weeklySet = 6;
   TV.weeklyReady = function () {

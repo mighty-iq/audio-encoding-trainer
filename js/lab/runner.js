@@ -1,6 +1,7 @@
 /* Screen 'probe' — the probe runner (CONTRACTS §0, §11). params {items:[{probe}], kind, i, done:[…]}: one probe
    per mount; Next mounts the following item. Flow: intro (what it measures, how to answer, practice note) → Start
-   (inside the tap: audio unlock) → trials: render → play once → answer → next, with no right/wrong feedback (a
+   (inside the tap: audio unlock) → the Lab's sound packs when one is missing (1.1 D1: "Loading sounds…", runner-parts.js)
+   → trials: render → play once → answer → next, with no right/wrong feedback (a
    check-in measures; training teaches) → the run is saved → result with its margin, trend state and Next.
    While sound plays nothing on screen changes, toasts wait and store writes wait; ES.ui.inSet holds Chimera
    invitations until the result panel. Fix round 1 (lead rulings H2, M7): a sound that did not play (no audio, a
@@ -97,14 +98,23 @@
       def.id === 'diary' ? null : u.el('p', { class: 'hint' }, 'Sound: ' + (hp ? 'headphones' : 'speaker') + '. Use the same setup each time; a quiet spot helps.'),
       ES.ui.button(def.id === 'diary' ? 'Start the diary' : 'Start', { kind: 'primary', wide: true, attrs: { 'data-lab-start': '' }, onClick: begin })
     ]);
+    if (RN.parts && RN.parts.prefetch) RN.parts.prefetch(def);   // 1.1 D1: the Lab's sounds load while the intro is read
   }
   function begin() {
-    var def = cur.def, A = ES.audio;
+    var def = cur.def, A = ES.audio, me = cur, btn = cur.host.querySelector('[data-lab-start]');
+    if (cur.state !== 'intro') return;                           // a second tap on Start
     if (def.id !== 'diary' && A && A.ctx && A.ctx.ensure) { try { A.ctx.ensure(); if (A.ctx.unlock) A.ctx.unlock(); } catch (e) { report(e); } }
+    if (btn) btn.disabled = true;
+    cur.state = 'packs';                                          // 1.1 D1: the first sound waits for the Lab's packs
+    var go = function () { if (cur === me && cur.state === 'packs') start(); };
+    if (RN.parts && RN.parts.sounds) cur.gate = RN.parts.sounds(def, cur.host, go, abort); else go();
+  }
+  function start() {
+    var def = cur.def;
     var form = R().nextForm(def.id), pid = R().pid(), seed = 'lab:' + pid + ':' + def.id + ':' + form + ':' + Date.now().toString(36), hist = {};
     try { hist = R().history(def.id); } catch (e) { report(e); }
     try { cur.run = def.make(form, ES.core.rng(seed), { prevEst: R().prevEst(def.id), playerSeed: pid, seen: hist.seen, lastHeard: hist.lastHeard, avoid: hist.avoid }); }
-    catch (e) { report(e); notAvailable('This check-in could not start: ' + (e && e.message || e)); return; }
+    catch (e) { report(e); cur.state = 'done'; notAvailable('This check-in could not start: ' + (e && e.message || e)); return; }
     cur.form = form; cur.seed = seed; cur.t0 = Date.now(); cur.hp = !!settings().headphones;
     try { cur.dev = L.ledger.device(); } catch (e) { cur.dev = null; }
     ES.ui.inSet = true;
@@ -362,6 +372,7 @@
   function unmount() {
     if (!cur) return;
     stopSound();
+    if (cur.gate && typeof cur.gate.abort === 'function') cur.gate.abort();   // a pack wait in progress (1.1 D1)
     if (cur.widget && cur.widget.destroy) cur.widget.destroy();
     root.document.removeEventListener('visibilitychange', cur.onVis);
     ['pointerdown', 'keydown', 'input'].forEach(function (ev) { root.document.removeEventListener(ev, onInput, true); });

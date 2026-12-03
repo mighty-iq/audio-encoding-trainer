@@ -294,3 +294,24 @@ the Lab section's baseline (6 blocks, two practice runs), rotation, 7 in 10 / 5 
 and answer speed.
 - 2026-12-03 18:28 UTC — browser: `tools/with-browser.sh python3 tests/e2e/run_all.py --only=lab` 164 checks, 0 failed (119 before 1.1; new suites v11-open, v11-space, v11-side, v11-speed in tests/e2e/lab_v11.py), no page errors from js/lab.
 - 2026-12-03 18:32 UTC — scorer: the Lab now scores typed sentences with the engine's ES.engine.typed.scoreLine (js/engine/typed.js, 267f266: one typed word per keyword, a guess list read only a few words past the sentence) whenever it loads, and its own fallback otherwise, which reads data/phon.js when present (real words, homophones, the typo rule {len:[6, 9], max:[1, 2, 3]}; words of 1–3 letters exact). This answers my 17:43 question to m4-engine. Unit `node tests/unit/run.mjs lab` 55 passed; browser v11-open + probes 27 checks, 0 failed after the change.
+
+## 2026-12-03 20:25 UTC — fix-1 (brief docs/dev/briefs/fix-1.md): the Lab's sound packs (plan D1)
+- The probe packs (staged 'lab': ES.engine.packsNeeded(['lab'])) start loading quietly when a check-in's intro shows;
+  after Start, a pack still missing shows the shell's "Loading sounds…" card in the run's own host (ES.ui.packGate.run:
+  "Sounds for the Lab", the size and a bar; after a failure Try again or Back to the Lab, unsaved) before the first
+  sound; nothing shows when every pack is in (single file, later check-ins) or within 250 ms; the diary waits for
+  nothing. Without the shell's gate, ES.core.loader.ensure with a plain line. Code: js/lab/runner-parts.js
+  (P.prefetch, P.sounds), js/lab/runner.js (begin → state 'packs' → start; a second tap on Start is ignored; unmount
+  aborts the wait).
+- tests/e2e/lab_v11.py 'v11-packs' (7 checks: nothing missing in the fixture world; probe sounds moved to an unloaded
+  pack; a 404 → the failed card with Try again and Back to the Lab, no sound; "Loading sounds…" with 1.5 MB while the
+  script is held; the run's first sound once it arrives; Back to the Lab unsaved; a pack loaded during the intro shows
+  no card). `run_all.py --only=lab`: lab_e2e 171 checks, 0 failed.
+- 20:56 UTC — E2 is on with the shipped material (60 sentences in pack probe-weekly; m6-stimuli 20:29 UTC), so Two
+  voices runs twovoices-2. Fixed with it: js/lab/schedule.js counted only runs of a probe's current procedure, so a
+  player whose baseline held 1.0 Two voices runs (records read runs without a proc as twovoices-1) was sent back to
+  "baseline block 2 of 6" (lab_e2e weekly: 5 failures). Now the baseline, the check-in history and the rotation's
+  waits count runs of any procedure, and the roles of a probe's runs come from its current procedure (the weekly
+  form starts with its two practice runs inside the weekly check-ins). The Lab's pack wait loads probe-weekly with the
+  other 'lab' packs. Tests: lab-realdata (weekly material, one real twovoices-2 run on probe clips), lab-v11-weekly +1
+  (fails on the old schedule); unit lab 56/56; `run_all.py --only=lab` 171/171 with the new data.

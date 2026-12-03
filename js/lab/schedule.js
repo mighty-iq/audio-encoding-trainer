@@ -44,32 +44,37 @@
     var st = state || {}, now = st.now || Date.now(), dayKey = st.dayKey || utcDay, weekKey = st.weekKey || utcWeek;
     var avail = st.available || function (id) { var p = L.probes && L.probes[id]; return !!(p && p.available().ok); };
     var procOf = L.procOf || function (id) { var p = L.probes && L.probes[id]; return p ? p.proc : null; };
-    var runs = (st.runs || []).filter(function (r) { return r && !r.aborted && r.probe && (!r.proc || !procOf(r.probe) || r.proc === procOf(r.probe) || st.anyProc); });
-    var everWeekly = (st.runs || []).some(function (r) { return r && !r.aborted && (r.kind === 'weekly' || r.kind === 'retention'); });
+    // runs of the probe's current procedure give the roles (a new procedure starts with its own practice runs), while
+    // the baseline and the check-in history count runs of any procedure: when Two voices switches to its weekly form
+    // (E2) a player past the baseline stays past it and meets the new form in the weekly check-ins
+    var allRuns = (st.runs || []).filter(function (r) { return r && !r.aborted && r.probe; });
+    var runs = allRuns.filter(function (r) { return !r.proc || !procOf(r.probe) || r.proc === procOf(r.probe) || st.anyProc; });
+    var everWeekly = allRuns.some(function (r) { return r.kind === 'weekly' || r.kind === 'retention'; });
     var diary = ((st.diary && st.diary.entries) || []).filter(function (e) { return e && e.at; });
     var sessions = (st.sessions || []).filter(function (s) { return s && !s.demo && (s.activeMs || 0) > 0; });
-    var count = {}, today = dayKey(now);
+    var count = {}, countAny = {}, today = dayKey(now);
     var lastAt = {};
-    runs.forEach(function (r) { count[r.probe] = (count[r.probe] || 0) + 1; if (!(lastAt[r.probe] >= r.at)) lastAt[r.probe] = r.at; });
-    count.diary = Math.max(count.diary || 0, diary.length);
+    runs.forEach(function (r) { count[r.probe] = (count[r.probe] || 0) + 1; });
+    allRuns.forEach(function (r) { countAny[r.probe] = (countAny[r.probe] || 0) + 1; if (!(lastAt[r.probe] >= r.at)) lastAt[r.probe] = r.at; });
+    count.diary = Math.max(count.diary || 0, diary.length); countAny.diary = Math.max(countAny.diary || 0, diary.length);
     var out = { phase: 'start', baseline: null, due: null, next: null, extra: [], todayDone: false };
 
     // ---- baseline progress (unavailable probes are left out until their materials arrive)
     var steps = [], doneN = 0, total = 0, firstOpen = -1;
     BLOCKS.forEach(function (b, bi) {
       b.forEach(function (s) {
-        var ok = avail(s[0]), done = (count[s[0]] || 0) >= s[1];
+        var ok = avail(s[0]), done = (countAny[s[0]] || 0) >= s[1];
         steps.push({ probe: s[0], k: s[1], role: s[0] === 'diary' ? 'measured' : roleOf(s[0], s[1]), block: bi, done: done, available: ok });
         if (!ok) return;
         total++; if (done) doneN++;
         else if (firstOpen < 0) firstOpen = bi;
       });
     });
-    var baselineRuns = runs.filter(function (r) { return r.kind === 'baseline'; });
+    var baselineRuns = allRuns.filter(function (r) { return r.kind === 'baseline'; });
     var blockToday = baselineRuns.some(function (r) { return dayKey(r.at) === today; });
     // a player who finished the 1.0 baseline or already reached the weekly check-ins is past the baseline: the 1.1
     // probes come to them through the rotation (practice runs first), never as new baseline blocks
-    var done10 = BLOCKS_10.every(function (s) { return !avail(s[0]) || (count[s[0]] || 0) >= s[1]; });
+    var done10 = BLOCKS_10.every(function (s) { return !avail(s[0]) || (countAny[s[0]] || 0) >= s[1]; });
     out.baseline = { done: doneN, total: total, complete: total > 0 && (doneN >= total || everWeekly || done10), steps: steps, block: firstOpen, blocks: BLOCKS.length };
     out.todayDone = blockToday;
 
@@ -86,7 +91,7 @@
       }
       return out;
     }
-    if (!sessions.length && !runs.length) {
+    if (!sessions.length && !allRuns.length) {
       out.next = { kind: 'baseline', text: 'Your baseline starts after your first training session: one short block a day, ' + BLOCKS.length + ' blocks in all.' };
       return out;
     }
@@ -107,10 +112,10 @@
 
     // ---- weekly check-ins
     out.phase = 'weekly';
-    var weekly = runs.filter(function (r) { return r.kind === 'weekly' || r.kind === 'retention'; });
+    var weekly = allRuns.filter(function (r) { return r.kind === 'weekly' || r.kind === 'retention'; });
     var lastBase = Math.max.apply(null, baselineRuns.map(function (r) { return r.at; }).concat([0]));
     var lastCheck = Math.max.apply(null, weekly.map(function (r) { return r.at; }).concat([lastBase]));
-    var lastActive = Math.max.apply(null, sessions.map(function (s) { return s.end || s.start || 0; }).concat(runs.map(function (r) { return r.at; })));
+    var lastActive = Math.max.apply(null, sessions.map(function (s) { return s.end || s.start || 0; }).concat(allRuns.map(function (r) { return r.at; })));
     var nWeeks = {}; weekly.forEach(function (r) { nWeeks[dayKey(r.at)] = 1; });
     var wIndex = Object.keys(nWeeks).length, checkToday = weekly.some(function (r) { return dayKey(r.at) === today; });
     var since = (now - lastCheck) / DAY;

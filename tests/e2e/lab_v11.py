@@ -8,6 +8,8 @@ takes SUITES from here). Real app scripts and the real probe data, synthetic sou
 - side: the Lab and the diary side by side on the overview and the diary screen, at 360 px without sideways scroll.
 - speed: the report's answer-speed section uses only runs made on this device.
 - pool: the pooled export carries training rows by the engine's column names, devices as d1 …, no raw user agent.
+- packs (1.1 D1): the probe sounds in a pack not loaded yet: a failed load offers Try again and Back to the Lab, "Loading
+  sounds…" while it comes, the run starts once it is in; a pack the intro loaded shows no card.
 MIT licence."""
 import json
 import time
@@ -171,4 +173,90 @@ def t_speed(browser, base, rel, ctx):
     p.context.close()
 
 
-SUITES = [('v11-open', t_open), ('v11-space', t_space), ('v11-side', t_side), ('v11-speed', t_speed)]
+LAZY = """() => { const c = ES.data.manifest.clips; let n = 0;
+  window.__lazyLab = ES.packs.labfx;
+  Object.keys(c).forEach((id) => { if (c[id].pack === 'labfx') { c[id].pack = 'lazylab'; n++; } });
+  ES.data.packs.lazylab = { stage: 'lab', file: 'audio/pack-lazylab.js', fileBytes: 1500000, clips: n, exercises: ['lab'] };
+  return { n, missing: ES.ui.packGate.missing('lab') }; }"""
+PACK_JS = 'window.ES.packs.lazylab = window.__lazyLab;'
+
+
+def t_packs(browser, base, rel, ctx):
+    """1.1 D1: the probe sounds move to a pack that is not loaded (as on Pages); a failed load offers Try again and
+    Back to the Lab, the card says "Loading sounds…" while the pack comes, and the run starts once it is in; the intro
+    starts the load, so a pack that arrives before Start shows no card; nothing is missing in the fixture world."""
+    checks, tab, shot = ctx['checks'], ctx['tab'], ctx['shot']
+    mode, held = {'v': 'fail'}, []
+
+    def handler(route):
+        if mode['v'] == 'hold':
+            held.append(route)
+        elif mode['v'] == 'fail':
+            route.fulfill(status=404, body='not here')
+        else:
+            route.fulfill(status=200, content_type='application/javascript', body=PACK_JS)
+
+    t = tab(browser, base, rel, viewport=C.SIZES['phone-s'], records={'log': C.session_log(1)})
+    p = t.page
+    checks.eq(p.evaluate("() => ES.ui.packGate.missing('lab')"), [], 'packs: nothing missing when the probe sounds are in (no card)')
+    p.route('**/audio/pack-lazylab.js', handler)
+    lz = p.evaluate(LAZY)
+    checks.ok(lz['n'] > 50 and lz['missing'] == ['lazylab'], 'packs: the probe sounds sit in a pack not loaded yet', json.dumps(lz)[:200])
+    C.go(p, 'report', {'probe': 'matrix'})
+    p.locator('[data-lab-run-now="matrix"]').click()
+    p.wait_for_selector('[data-lab-start]')
+    p.locator('[data-lab-start]').click()
+    p.wait_for_selector('[data-pack-gate="failed"]', timeout=20000)
+    fail = p.evaluate("""() => ({ text: document.querySelector('[data-pack-gate]').textContent, state: ES.lab.runner.state().state,
+      retry: !!document.querySelector('[data-gate-retry]'), back: (document.querySelector('[data-gate-skip]') || {}).textContent || '', plays: window.__labPlays || 0 })""")
+    checks.ok('could not be loaded' in fail['text'] and fail['retry'] and fail['back'] == 'Back to the Lab' and fail['state'] == 'packs' and fail['plays'] == 0,
+              'packs: a failed load says so, offers Try again and Back to the Lab, and no sound plays', json.dumps(fail))
+    shot(p, 'v11-packs-failed-360')
+    mode['v'] = 'hold'
+    p.locator('[data-gate-retry]').click()
+    p.wait_for_selector('[data-pack-gate="loading"]', timeout=10000)
+    for _ in range(50):
+        if held:
+            break
+        p.wait_for_timeout(100)
+    load = p.evaluate("() => ({ text: document.querySelector('[data-pack-gate]').textContent, state: ES.lab.runner.state().state, plays: window.__labPlays || 0 })")
+    checks.ok('Loading sounds' in load['text'] and 'Sounds for the Lab' in load['text'] and '1.5 MB' in load['text'] and load['state'] == 'packs' and load['plays'] == 0 and held,
+              'packs: "Loading sounds…" with the size while the pack comes; the run waits', json.dumps(load))
+    shot(p, 'v11-packs-loading-360')
+    mode['v'] = 'ok'
+    for r in held:
+        r.fulfill(status=200, content_type='application/javascript', body=PACK_JS)
+    try:
+        C.wait_for(p, "() => { const s = ES.lab.runner.state(); return s && ['listen', 'answer'].includes(s.state); }", timeout=30000)
+        started = p.evaluate("() => ({ state: ES.lab.runner.state().state, gate: !!document.querySelector('[data-pack-gate]'), pack: !!ES.packs.lazylab })")
+    except Exception as e:  # noqa: BLE001
+        started = {'error': repr(e)[:200]}
+    checks.ok(started.get('pack') and not started.get('gate') and started.get('state') in ('listen', 'answer'), 'packs: once the pack is in, the card goes and the run plays its first sound', json.dumps(started))
+    p.context.close()
+    # Back to the Lab after a failure; and a pack the intro loaded before Start shows no card at all
+    for case in ('back', 'early'):
+        mode['v'] = 'fail' if case == 'back' else 'ok'
+        t = tab(browser, base, rel, viewport=C.SIZES['phone'], records={'log': C.session_log(1)})
+        p = t.page
+        p.route('**/audio/pack-lazylab.js', handler)
+        p.evaluate(LAZY)
+        C.go(p, 'report', {'probe': 'digits'})
+        p.locator('[data-lab-run-now="digits"]').click()
+        p.wait_for_selector('[data-lab-start]')
+        if case == 'back':
+            p.locator('[data-lab-start]').click()
+            p.wait_for_selector('[data-gate-skip]', timeout=20000)
+            p.locator('[data-gate-skip]').click()
+            p.wait_for_timeout(300)
+            where = p.evaluate("() => ({ hash: location.hash, runner: ES.lab.runner.state(), inSet: !!ES.ui.inSet })")
+            checks.ok(where['hash'].startswith('#lab') and where['runner'] is None and not where['inSet'], 'packs: Back to the Lab leaves the check-in unsaved', json.dumps(where))
+        else:
+            C.wait_for(p, '() => !!ES.packs.lazylab', timeout=20000)
+            p.evaluate("() => { window.__gateSeen = false; new MutationObserver(() => { if (document.querySelector('[data-pack-gate]')) window.__gateSeen = true; }).observe(document.body, { childList: true, subtree: true }); }")
+            p.locator('[data-lab-start]').click()
+            C.wait_for(p, "() => { const s = ES.lab.runner.state(); return s && ['listen', 'answer'].includes(s.state); }", timeout=30000)
+            checks.ok(not p.evaluate('() => window.__gateSeen'), 'packs: the intro loaded the pack before Start, so no card shows')
+        p.context.close()
+
+
+SUITES = [('v11-open', t_open), ('v11-space', t_space), ('v11-side', t_side), ('v11-speed', t_speed), ('v11-packs', t_packs)]

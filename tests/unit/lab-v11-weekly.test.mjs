@@ -59,5 +59,20 @@ export const tests = {
     assert.equal(sch.phase, 'weekly');
     const tv = sch.due && sch.due.items.find((i) => i.probe === 'twovoices');
     assert.ok(tv && tv.role === 'practice', 'the weekly form starts with practice');
+  },
+  'E2: a baseline finished with the 1.0 Two voices form stays finished once the weekly form is on (no check-in yet); Two voices starts as practice (fix-1)'(ES, assert) {
+    const L = ES.lab;
+    const mk = (probe, k, proc) => Object.assign({ id: probe + k, probe, at: T0 + k * 60000, kind: 'baseline', practice: k % 3 === 0, est: { m: -6, s: 0.6 }, n: 10 }, proc ? { proc } : {});
+    const runs = [];
+    [['matrix', 'matrix-1', 0], ['digits', null, 10], ['twovoices', 'twovoices-1', 20]].forEach(([p, proc, k0]) => { for (let k = 0; k < 3; k++) runs.push(mk(p, k0 + k, proc)); });
+    const sch = L.schedule({ runs, diary: { entries: [{ week: 'w0', at: T0, items: [] }] }, sessions: [{ start: T0, end: T0 + 900e3, activeMs: 900e3 }], now: T0 + 9 * DAY,
+      available: (id) => ['matrix', 'digits', 'twovoices', 'diary'].indexOf(id) >= 0 });
+    assert.equal(L.procOf('twovoices'), 'twovoices-2');
+    assert.ok(sch.baseline.complete, 'the baseline stays complete');
+    assert.equal(sch.phase, 'weekly');
+    assert.equal(sch.due && sch.due.kind, 'weekly');
+    const tv = sch.due.items.find((i) => i.probe === 'twovoices');
+    assert.ok(tv && tv.role === 'practice', 'Two voices: the weekly form starts with practice');
+    assert.ok(sch.due.items.some((i) => i.probe === 'matrix' && i.role === 'measured'), 'the Matrix keeps its measured runs');
   }
 };

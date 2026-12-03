@@ -87,7 +87,23 @@ export const tests = {
       assert.equal(fin.extra.left, 68 - (f + 1) * 10);
     }
     assert.equal(L.probes.space.available().needs, 'headphones');
-    assert.equal(L.procOf('twovoices'), 'twovoices-1', 'no weekly sentences ship yet: Two voices keeps its 1.0 form');
+    // E2 material ships (requests 2026-12-03 20:29 UTC, m6-stimuli: 60 held-out sentences in pack probe-weekly): Two
+    // voices uses its weekly form; a real run plays one reader, that week's six sentences, probe clips only
+    const W = X.weekly;
+    assert.ok(W.items.length >= L.probes.twovoices.weeklyMin, 'weekly sentences ship: ' + W.items.length);
+    W.items.forEach((it) => { assert.equal(man[it.id].pack, 'probe-weekly'); assert.equal(man[it.id].set, 'probe'); assert.equal(V[it.voice].set, 'probe'); });
+    assert.ok(W.items.every((it) => !train.has(it.text.toLowerCase())) && W.items.every((it) => !X.open.index.hasOwnProperty(it.id)), 'weekly sentences are neither training nor Open sentences');
+    assert.equal(L.procOf('twovoices'), 'twovoices-2', 'with the weekly sentences Two voices uses its weekly form');
+    const wk = L.probes.twovoices.make(0, ES.core.rng('real-weekly'), {});
+    let wt, wn = 0;
+    const said = new Set(), readers = new Set();
+    while ((wt = wk.next())) {
+      wt.audio.parts.forEach((p) => assert.ok(man[p.clip] && L.materials.isProbeClip(p.clip), 'weekly uses ' + p.clip));
+      said.add(wt.meta.ids[0]); readers.add(wt.meta.voices[0]);
+      wk.record(wt, { pick: wt.answer }); wn++;
+    }
+    assert.equal(wk.proc, 'twovoices-2');
+    assert.ok(wn === L.probes.twovoices.n && readers.size === 1 && said.size === L.probes.twovoices.weeklySet, 'one reader and the week\'s sentences: ' + [wn, readers.size, said.size]);
   },
   'ST-06: dropping the af_jessica and af_river matrix clips changes no probe (incomplete voices were never used)'(ES, assert) {
     const M = ES.lab.materials, man = ES.data.manifest.clips;
