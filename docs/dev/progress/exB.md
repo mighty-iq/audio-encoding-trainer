@@ -198,3 +198,16 @@ DECISIONS.md: the law (15 dB by 3 m, d0 0.4 m), the ratchet steps, the catch and
 - Voices: prompts say "type" in typed rounds ("Who is talking? Type the name.", "…and type the word … said").
 - Echo typed rounds use one labelled line per question (question.typeLayout 'each', the shell's answer box).
 - ex_b_common.answer waits until the answers have been open ~650 ms (a faster tap is set aside, M4 A7).
+
+## 2026-12-03 20:25 UTC — fix-1 (brief docs/dev/briefs/fix-1.md; js/ex/** for this task)
+- Seek Trace: the finger is mapped through the field's transform as it is at each move (js/ex/seek-trace.js
+  pointermove), not the one taken when the finger came down: the status line shrinks from two lines to one as the sound
+  starts and the page centres its content, so the board moved about 9 px and the dot sat about 0.6 m off the finger
+  (ex_b_trace's "2 m off the path" check read 2.4–2.6 m, on HEAD too). Polish left: keep the status line's height
+  steady so the board does not move at all at the start.
+- Seek weeks: a sitting's minutes come from the planner's budget (setTrials × secPerTrial, now 6 × 45 s): 6, 9 or 12
+  sets ≈ 25, 40 or 55 min (was 20/30/40 at 3.5 min a set), within the study's 30–60-minute sittings.
+- Voices: a comment brought up to D5 (the cast texts already read maxMet(): the whole cast).
+- tests/e2e/ex_b_common.py: the fixture world's packs count as loaded (requests 19:12 UTC), so the D1 gate never waits
+  for audio/pack-core.js; answer() waits ~500 ms (R8 floor 400 ms). ex_b_trace.py joins run_all's ex_b group.
+- Runs: ex_b_tutorial, ex_b_layout --quick, ex_b_map, ex_b_own, ex_b_sound pass; ex_b_trace 44/44 after the fix.

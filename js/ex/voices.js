@@ -42,8 +42,9 @@
       };
     }
   };
-  /* What this build delivers (1.0.1, plan C9; R0 B2): a player meets up to the cast dial's largest size of voices
-     (engine: items/voices.js maxMet(), 6), and clip length varies only with single-word clips (lengthTop()). */
+  /* What this build delivers (1.0.1, plan C9; R0 B2): the texts name the most voices a player can meet (engine:
+     items/voices.js maxMet(); since 1.1 D5 the whole cast, one new voice a set at most once every met voice was heard
+     30 times), and clip length varies only with single-word clips (lengthTop()). */
   function engineVoices() { return ES.engine && ES.engine.items && ES.engine.items.voices; }
   function castMax() { var G = engineVoices(); try { var n = G && typeof G.maxMet === 'function' ? G.maxMet() : 6; return n > 0 ? n : 6; } catch (e) { return 6; } }
   function castWord() { var n = castMax(); return ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n); }

@@ -27,6 +27,8 @@ ALIAS = r"""<script>
   var LONG = ['fx.a.phrase.one', 'fx.b.phrase.one', 'fx.c.phrase.one', 'fx.d.phrase.one', 'fx.e.phrase.one'];
   function h(s) { var x = 2166136261; for (var i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } return x; }
   P.alias = P.alias || {};
+  // D1 gate (requests 2026-12-03 19:12 UTC): the fixture world's own packs count as loaded
+  Object.keys((ES.data && ES.data.packs) || {}).forEach(function (n) { if (!P[n]) P[n] = {}; });
   Object.keys(c).forEach(function (id) {
     if (id.indexOf('fx.') === 0) return;
     var k = c[id].kind, pool = k === 'bed' ? ['fx.bed.cafe'] : /sentence|intro|phrase|story/.test(k) ? LONG : SHORT;
@@ -196,7 +198,7 @@ def last_trial(page):
 
 def answer(page, picks):
     """Tap the given option text in each slot (pointer events, like a finger), after the answers have been open for
-    about 650 ms (1.1 M4 sets a faster tap aside; harness.wait_open)."""
+    about 500 ms (1.1 M4 sets aside a tap within 400 ms of the answers opening; harness.wait_open)."""
     try:
         from harness import wait_open
         wait_open(page)

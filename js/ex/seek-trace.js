@@ -217,6 +217,10 @@
     svg.addEventListener('pointermove', function (e) {
       if (!st.grab || e.pointerId !== st.grab.id || st.done) return;
       e.preventDefault();
+      // the board can move after the finger comes down (the status line changes as the sound starts, and the page
+      // centres its content): map the finger through the field's transform as it is now, so the dot stays under it
+      var m = svg.getScreenCTM();
+      if (m) { inv = m.inverse(); scale = Math.sqrt(m.a * m.a + m.b * m.b) || 1; }
       var p = local(e);
       moveTo(p.x / F, -p.y / F);
     });

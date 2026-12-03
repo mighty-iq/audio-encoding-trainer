@@ -58,9 +58,10 @@
   };
   function mpu() { return SC() ? SC().M_PER_UNIT : 10; }
 
-  /* ---- the Trace record: learner.state.trace.seek (the engine's clean() keeps it valid). Two fallbacks keep it while
-     the learner does not reload that field yet (requests 2026-12-03): the stored learner record as written, and the
-     newest Seek set in the log (set:done copies the record there). The newest `at` wins. ---- */
+  /* ---- the Trace record: learner.state.trace.seek (the engine's clean() keeps it valid; the learner keeps it on load
+     and the store merges it by `at`). Two fallbacks cover saves from before that (requests 2026-12-03): the stored
+     learner record as written, and the newest Seek set in the log (set:done copies the record there). The newest
+     `at` wins. ---- */
   function lrn() { return E().learner; }
   function fromLog() {
     var T = TR(), lg = null;
@@ -278,6 +279,8 @@
   /* ---- Seek weeks: an opt-in weekly amount of Seek and a button for a Seek sitting. Weekly totals only: nothing counts
      weeks in a row, and a short week loses nothing (C5). The time is Seek sets' active time (set:done). ---- */
   var SITTING = { 60: 6, 120: 9, 210: 12 };
+  /** A sitting's minutes as the planner budgets a Seek set (setTrials × secPerTrial: 6 × 45 s), to the nearest 5. */
+  function sittingMin(n) { var m = (E().dialMeta || {}).seek || {}; return Math.max(5, Math.round(n * (m.setTrials || 6) * (m.secPerTrial || 45) / 60 / 5) * 5); }
   function weekSec(st) { return st.wk && st.wk.k === U().weekKey(Date.now()) ? st.wk.s : 0; }
   function weekLine(st) { return 'Seek weeks: ' + Math.round(weekSec(st) / 60) + ' of ' + st.weeks.goal + ' min this week · ' + hm(st.sec) + ' in all (the study’s players: a median of 35 h).'; }
   function setWeeks(fn) { var T = TR(), st = traceState(); fn(st.weeks); st.at = Date.now(); T.save(lrn(), st); saveL(); return st; }
@@ -296,7 +299,7 @@
       })));
       var n = SITTING[w.goal] || 6;
       if (busy) box.appendChild(u.el('p', { class: 'hint' }, 'Start a Seek sitting from Exercises when no session is running.'));
-      else box.appendChild(ES.ui.button('Start a Seek sitting (about ' + Math.round(n * 3.5 / 5) * 5 + ' minutes)', { kind: 'primary', attrs: { 'data-seek-sitting': '' }, onClick: function () { sitting(n); } }));
+      else box.appendChild(ES.ui.button('Start a Seek sitting (about ' + sittingMin(n) + ' minutes)', { kind: 'primary', attrs: { 'data-seek-sitting': '' }, onClick: function () { sitting(n); } }));
       box.appendChild(ES.ui.button('Stop Seek weeks', { small: true, kind: 'ghost', attrs: { 'data-seek-weeks': 'off' }, onClick: function () { setWeeks(function (x) { x.on = false; }); draw(); } }));
     }
     draw();

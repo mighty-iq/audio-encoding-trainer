@@ -184,3 +184,8 @@ Next: rerun ex_a_tutorial.py --miss once the shell fix lands; then final report.
 - Prompts say "type" in typed rounds (ES.ex._kit.verb(trial)): Crowd, Far, Strange voices, Repair.
 - Tests: ex_a_tutorial 68/68 and --miss 76/76, ex_a_layout --quick 35/35 on the shared tree (two-minute start kept;
   tutorials never type or show the extra keys); ex_a_common.answer waits until the answers have been open ~650 ms.
+
+## 2026-12-03 20:25 UTC — fix-1 (brief docs/dev/briefs/fix-1.md)
+- tests/e2e/ex_a_common.py: the fixture world's packs count as loaded (requests 19:12 UTC: without it the D1 gate
+  stopped every fixture-world test at "Some sounds could not be loaded"); answer() waits ~500 ms after the answers
+  open (R8 floor 400 ms, lead's amendment). Runs: ex_a_tutorial 68/68, --miss and layout --quick pass.
