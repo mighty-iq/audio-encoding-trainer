@@ -1,6 +1,7 @@
-# Earshot 1.1 — plan (draft for the owner's go; times UTC)
+# Earshot 1.1 — plan (approved; times UTC)
 
-Status: draft 2026-11-28. Sources: docs/research/v1.1/R0 (internal audit), R7 (progression and variety dosing),
+Status: approved by the owner 2026-12-03 13:46 UTC with every recommendation kept (nothing switched off on the
+decision board). Drafted 2026-11-28, corrected through 2026-11-30. Sources: docs/research/v1.1/R0 (internal audit), R7 (progression and variety dosing),
 R8 (game features), R9 (anti-strategy, transfer, variety), R10 (seven core papers read in full, which corrected
 A1, B1, B2 and several claims), R11 (papers fetched as full text). The 1.0 backlog is absorbed in §4.
 
@@ -192,31 +193,31 @@ Earshot level built only from confirmed ability marks, never lost, with skill me
   resistance to an auditory distractor did, apart from fine-timing hearing; Oberfeld & Klöckner-Nowotny 2016).
 
 ## 3. Milestones and acceptance checks
-- M0 (1.0.1, small): C9 claim fixes; Crowd with one other voice floored at 0 dB target-to-masker ratio (until A1's
+- [ ] M0 (1.0.1, small): C9 claim fixes; Crowd with one other voice floored at 0 dB target-to-masker ratio (until A1's
   roving lands) and the near-twin's direction drawn at random; guide fixes from the papers (Whitton's dose, what
   improved and the fade; the 40-point case is the same talker, cited directly; Far's growth described as growth in
   Earshot's rooms, with the Lab as the listening evidence); options after the sound (A2 core); "hear it again with
   the words" (A5). Check: unit + browser suites; a quieter-voice responder within chance + 0.05 in Crowd; fresh-player
   test of one exercise.
-- M1 Engine: B1–B5, B9, B10 with the sim learners extended (daily dose threshold, random-mix penalty for
+- [ ] M1 Engine: B1–B5, B9, B10 with the sim learners extended (daily dose threshold, random-mix penalty for
   confusable conditions, switch cost, stage gates in days, runs ≥ 5). Check: sims compare 1.0 vs 1.1 schedules; shortcut, memory and level responders within
   chance + 0.05 per bin.
-- M2 Sound: A1 per-trial noise mixes, level roving and the always-on floor; D9 swell and pace (WSOLA with a varying
+- [ ] M2 Sound: A1 per-trial noise mixes, level roving and the always-on floor; D9 swell and pace (WSOLA with a varying
   hop and a time map for word times); D1 lazy packs. Check: levels within 0.5 dB of plan; no bed
   heard on more than its planned share of trials; swell keeps the part's level within 0.5 dB and logs each scored
   word's offset within 0.5 dB; pace keeps duration within ±3 % and word times within 15 ms; added render time
   ≤ 30 ms per trial on a mid-range phone; a responder that follows the momentarily quieter voice, or the only moving
   voice, stays within chance + 0.05; first session loads ≤ 4 MB on Pages; single file still offline-complete.
-- M3 Content: D2–D5 packs, D4 pools, D6 missions; licence ledger; each training voice's within-utterance pitch
+- [ ] M3 Content: D2–D5 packs, D4 pools, D6 missions; licence ledger; each training voice's within-utterance pitch
   movement (semitones) listed in docs/dev/STIMULI.md. Check: recogniser pass on every clip; budget; no
   0.5-s stretch of a recorded bed heard more than 4 times per fortnight by a simulated daily player.
-- M4 Answers: A4 typed answers (scorer with ≥ 200 test cases), A2 confusion-based options, A6 catch trials, A7
+- [ ] M4 Answers: A4 typed answers (scorer with ≥ 200 test cases), A2 confusion-based options, A6 catch trials, A7
   strategy spotting. Check: scorer
   agreement with hand-scored cases ≥ 95 %; phone typing fits 360×640 with the keyboard open.
-- M5 Game: C1–C8, B8. Check: calibration sims (level overclaim ≤ 5 %, non-learner PBs ≤ 10 % of sessions); no
+- [ ] M5 Game: C1–C8, B8. Check: calibration sims (level overclaim ≤ 5 %, non-learner PBs ≤ 10 % of sessions); no
   counters in a row anywhere; two-minute start unchanged.
-- M6 Conversation exercise (D7), Seek Trace (D8), D9 lilt behind its gate (else 1.2) and Lab E1–E5. Check: two-minute start on a fresh agent; Lab sims.
-- M7 Reviews (stimuli, play/a11y, fresh players, claims), fixes, guide 1.1, release.
+- [ ] M6 Conversation exercise (D7), Seek Trace (D8), D9 lilt behind its gate (else 1.2) and Lab E1–E5. Check: two-minute start on a fresh agent; Lab sims.
+- [ ] M7 Reviews (stimuli, play/a11y, fresh players, claims), fixes, guide 1.1, release.
 
 ## 4. Absorbed from the 1.0 backlog
 Lazy packs (D1); natural non-native talkers (D2, AudioMNIST); measured rooms (D3); longer stories (E, if budget);
