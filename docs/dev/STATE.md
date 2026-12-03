@@ -1,14 +1,15 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-11-30 17:29 UTC
+Updated: 2026-12-03 13:49 UTC
 
 ## Phase
-1.1 — phase 1 (research and plan). Earshot 1.0.0 is released on `main` (c5fbb63). The owner asked (2026-11-28) for
-research into better progression, level tracking and other game features, and anti-strategy measures for more
-real-world transfer. Plan gate: decision board + short plan message, then wait for the owner's go.
+1.1 — phase 2 (build). The owner said go on 2026-12-03 13:46 UTC (all recommendations kept). Contracts:
+docs/dev/CONTRACTS-v1.1.md. Now M0 = Earshot 1.0.1 (fix release; merging to `main` needs the owner's yes), then M1–M7.
 
 ## Running subagents
-- None. R12 (Wright 2010/2015 etc.) and R13 (live voices) done.
+- m0-app (js/engine, js/ex, js/game, tests/sim; brief docs/dev/briefs/m0-app.md), m0-shell (shell paths; brief
+  m0-shell.md), m0-guide (docs/guide; waits for the lead's message before checking app passages and rebuilding the
+  PDF). Each appends to docs/dev/progress/<area>.md and commits its own paths.
 
 ## Done since the last milestone
 - Owner's idea (2026-11-30): voices that change while speaking → R13 → plan D9 "Live voices" (swell, pace, lilt
@@ -39,9 +40,11 @@ real-world transfer. Plan gate: decision board + short plan message, then wait f
   fits 360×640. privacy_check clean on every push.
 
 ## Next three steps
-1. Wait for the owner's go on docs/dev/PLAN-v1.1.md (decision board 1.1: link in BRIEF.md and the status note).
-2. On go: save the answers to BRIEF.md, settle the plan (drop what the owner switched off), write contracts for 1.1.
-3. M0 (1.0.1 claim fixes, answers after the sound, replay with words), then M1–M7 with builders.
+1. Collect M0 reports; message m0-guide; run all suites; build the 1.0.1 candidate (single file, test build with
+   playtest at the same slug); ask the owner's yes to merge 1.0.1 into `main`.
+2. Meanwhile write the M1 (engine) and M2 (audio) contract sections and the M3 stimuli brief (check which natural
+   voice and room sources are reachable first).
+3. Launch M1/M2/M3 builders as soon as M0's paths are free.
 
 ## Open questions
 - Owner may rename the repo (Pages URL changes with it; the guide and announcement then need a rebuild).
