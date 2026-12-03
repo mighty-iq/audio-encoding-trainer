@@ -417,7 +417,7 @@ Repair blocks for these rules (handed over by m1-engine for this task, handed ba
   expected accuracy vs the B9 floor): quietest-voice 0.27 / 0.09 at 0 dB (2 / 3 others; floor 0.33 / 0.25), ≤ 0.07
   above it; loudest-voice 0.25 / 0.12 at 0 dB but 0.58 / 0.33 at +1.5 dB and 0.82 / 0.58 at +3 dB outside the trials
   where the target leads by ≥ 4 dB (the target is the loudest with probability ((4 + tmr)/8)^k): R4's check as worded
-  fails for that responder above 0 dB (asked the lead, requests 16:48). Solver after R4: 0 failures on 10,000 seeds for
+  fails for that responder above 0 dB (asked the lead, requests 16:35). Solver after R4: 0 failures on 10,000 seeds for
   Crowd, Strange and Repair, fixture and data as built. Option-only flags that showed up after m1-engine's responder
   rewrite (783f77b: fixture Repair 'hub' below chance in 5 bins) vanish with the previous shortcuts.mjs on the same
   generators; fixture Strange vocoded=8 'shortest' and fast=5 'longest' at 10,000 seeds were noise (within tolerance
