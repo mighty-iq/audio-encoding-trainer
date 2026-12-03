@@ -1,12 +1,17 @@
-/* ES.lab.schedule(state) → {phase, baseline, due, next, extra, todayDone} (CONTRACTS §11; PLAN §8). Pure.
-   Baseline: after the first training session, one block a day (≈ 6–9 min) over five blocks: every probe's first run
-   is a practice run; the core probes (Matrix, Digits, Two voices) then get two measured runs, the others one.
-   Weekly check-in (≈ 8–9 min) once ≥ 6.5 days have passed since the last one: Matrix and Two voices every week, one
-   rotating probe (Digits → Rooms → New voice → Story) and the Diary. While the Matrix verdict is not yet "clear", for
-   at most the first 8 check-ins, the check-in holds a second Matrix run (≈ 11–12 min; lead decision 2026-11-26: in
-   the simulation it lifts a true 1.5 dB gain from 56 % to ~79 % "clear" by the 4th check-in); afterwards the second
-   run is an optional extra. After 14 days or more away, the next check-in is a retention check. Nothing here ever
-   blocks training: due items are suggestions, reminders carry no penalty.
+/* ES.lab.schedule(state) → {phase, baseline, due, next, extra, todayDone} (CONTRACTS §11; PLAN §8; 1.1 E5). Pure.
+   Baseline: after the first training session, one block a day (≈ 5–10 min) over six blocks. 1.1 (E5): sentence probes
+   count from their third run, Digits and the others from their second (Yund & Woods 2010; Smits 2013), so Matrix,
+   Two voices and Open sentences start with two practice runs; the core probes (Matrix, Digits, Two voices) then get
+   two measured runs, the others one. New voice and Story start in the last block; their measured run comes at their
+   first turn in the weekly rotation.
+   Weekly check-in (≈ 8–12 min) once ≥ 6.5 days have passed since the last one: Matrix and Two voices every week, one
+   rotating probe (of Digits, Rooms, New voice, Story, Open sentences and Space, the last only with headphones: the one
+   that has waited longest) and the Diary. A rotating probe that has started but has no measured run yet keeps the
+   rotating slot until it has one (one run a week), which is how players who finished the 1.0 baseline meet the 1.1
+   probes. While the Matrix verdict is
+   not yet "clear", for at most the first 8 check-ins, the check-in holds a second Matrix run (≈ 3 min; lead decision
+   2026-11-26). After 14 days or more away, the next check-in is a retention check. Nothing here ever blocks
+   training: due items are suggestions, reminders carry no penalty.
    state = {runs:[lab runs], diary:{entries}, sessions:[log sessions], now, dayKey(ms), weekKey(ms), available(id),
             trend(id)?} — dayKey/weekKey default to UTC keys when absent (Node tests pass their own). MIT licence. */
 (function (root) {
@@ -18,26 +23,34 @@
     [['matrix', 1], ['digits', 1]],
     [['matrix', 2], ['digits', 2], ['twovoices', 1]],
     [['matrix', 3], ['digits', 3], ['twovoices', 2]],
-    [['twovoices', 3], ['rooms', 1], ['newvoice', 1], ['story', 1]],
-    [['rooms', 2], ['newvoice', 2], ['story', 2], ['diary', 1]]
+    [['matrix', 4], ['twovoices', 3], ['open', 1]],
+    [['twovoices', 4], ['open', 2], ['rooms', 1], ['diary', 1]],
+    [['open', 3], ['rooms', 2], ['newvoice', 1], ['story', 1]]
   ];
-  var ROTATION = ['digits', 'rooms', 'newvoice', 'story'];
+  // the 1.0 baseline: a player who finished it (or reached a weekly check-in) meets the 1.1 probes in the rotation
+  var BLOCKS_10 = [['matrix', 3], ['digits', 3], ['twovoices', 3], ['rooms', 2], ['newvoice', 2], ['story', 2], ['diary', 1]];
+  var ROTATION = ['digits', 'rooms', 'newvoice', 'story', 'open', 'space'];
   var EVERY_WEEK = ['matrix', 'twovoices'];
   var DOUBLE_WEEKS = 8;   // the second Matrix run is part of the first 8 check-ins while its verdict is not clear
 
   function utcDay(ms) { return new Date(ms).toISOString().slice(0, 10); }
   function utcWeek(ms) { var d = new Date(ms), t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); return 'w' + Math.floor((t / DAY + 3) / 7); }
   function minutes(id) { var p = L.probes && L.probes[id]; return p ? p.minutes : 2; }
-  function roleOf(k) { return k <= 1 ? 'practice' : 'measured'; }
+  function practiceRuns(id) { var p = L.probes && L.probes[id]; return p && typeof p.practiceRuns === 'number' ? p.practiceRuns : (id === 'diary' ? 0 : 1); }
+  /** The k-th run of a probe (1-based) is practice while k ≤ its practice runs (E5). */
+  function roleOf(id, k) { return k <= practiceRuns(id) ? 'practice' : 'measured'; }
 
   function schedule(state) {
     var st = state || {}, now = st.now || Date.now(), dayKey = st.dayKey || utcDay, weekKey = st.weekKey || utcWeek;
     var avail = st.available || function (id) { var p = L.probes && L.probes[id]; return !!(p && p.available().ok); };
-    var runs = (st.runs || []).filter(function (r) { return r && !r.aborted && r.probe; });
+    var procOf = L.procOf || function (id) { var p = L.probes && L.probes[id]; return p ? p.proc : null; };
+    var runs = (st.runs || []).filter(function (r) { return r && !r.aborted && r.probe && (!r.proc || !procOf(r.probe) || r.proc === procOf(r.probe) || st.anyProc); });
+    var everWeekly = (st.runs || []).some(function (r) { return r && !r.aborted && (r.kind === 'weekly' || r.kind === 'retention'); });
     var diary = ((st.diary && st.diary.entries) || []).filter(function (e) { return e && e.at; });
     var sessions = (st.sessions || []).filter(function (s) { return s && !s.demo && (s.activeMs || 0) > 0; });
     var count = {}, today = dayKey(now);
-    runs.forEach(function (r) { count[r.probe] = (count[r.probe] || 0) + 1; });
+    var lastAt = {};
+    runs.forEach(function (r) { count[r.probe] = (count[r.probe] || 0) + 1; if (!(lastAt[r.probe] >= r.at)) lastAt[r.probe] = r.at; });
     count.diary = Math.max(count.diary || 0, diary.length);
     var out = { phase: 'start', baseline: null, due: null, next: null, extra: [], todayDone: false };
 
@@ -46,7 +59,7 @@
     BLOCKS.forEach(function (b, bi) {
       b.forEach(function (s) {
         var ok = avail(s[0]), done = (count[s[0]] || 0) >= s[1];
-        steps.push({ probe: s[0], k: s[1], role: s[0] === 'diary' ? 'measured' : roleOf(s[1]), block: bi, done: done, available: ok });
+        steps.push({ probe: s[0], k: s[1], role: s[0] === 'diary' ? 'measured' : roleOf(s[0], s[1]), block: bi, done: done, available: ok });
         if (!ok) return;
         total++; if (done) doneN++;
         else if (firstOpen < 0) firstOpen = bi;
@@ -54,7 +67,10 @@
     });
     var baselineRuns = runs.filter(function (r) { return r.kind === 'baseline'; });
     var blockToday = baselineRuns.some(function (r) { return dayKey(r.at) === today; });
-    out.baseline = { done: doneN, total: total, complete: total > 0 && doneN >= total, steps: steps, block: firstOpen, blocks: BLOCKS.length };
+    // a player who finished the 1.0 baseline or already reached the weekly check-ins is past the baseline: the 1.1
+    // probes come to them through the rotation (practice runs first), never as new baseline blocks
+    var done10 = BLOCKS_10.every(function (s) { return !avail(s[0]) || (count[s[0]] || 0) >= s[1]; });
+    out.baseline = { done: doneN, total: total, complete: total > 0 && (doneN >= total || everWeekly || done10), steps: steps, block: firstOpen, blocks: BLOCKS.length };
     out.todayDone = blockToday;
 
     // no listening probe has its materials yet: offer only this week's diary, and say why
@@ -71,7 +87,7 @@
       return out;
     }
     if (!sessions.length && !runs.length) {
-      out.next = { kind: 'baseline', text: 'Your baseline starts after your first training session: one short block a day, five blocks in all.' };
+      out.next = { kind: 'baseline', text: 'Your baseline starts after your first training session: one short block a day, ' + BLOCKS.length + ' blocks in all.' };
       return out;
     }
     if (!out.baseline.complete) {
@@ -104,18 +120,22 @@
       var twice = avail('matrix') && wIndex < DOUBLE_WEEKS && !(mTrend && mTrend.verdict === 'clear');
       var list = EVERY_WEEK.slice();
       if (twice) list.push('matrix:2');
-      for (var j = 0; j < ROTATION.length; j++) { var cand = ROTATION[(wIndex + j) % ROTATION.length]; if (avail(cand)) { list.push(cand); break; } }
+      // a probe that has started but has no measured run yet keeps the slot (one run a week); else the probe that has
+      // waited longest (never run first, ties in ROTATION order)
+      var held = ROTATION.filter(function (id) { var c = count[id] || 0; return avail(id) && c >= 1 && c <= practiceRuns(id); })[0];
+      var waited = ROTATION.filter(avail).map(function (id, k) { return { id: id, k: k, at: lastAt[id] || 0 }; }).sort(function (a, b) { return a.at - b.at || a.k - b.k; })[0];
+      if (held || waited) list.push(held || waited.id);
       var thisWeek = weekKey(now), diaryDone = diary.some(function (e) { return e.week === thisWeek || weekKey(e.at) === thisWeek; });
       if (!diaryDone) list.push('diary');
       var its = list.filter(function (id) { return avail(id.split(':')[0]); }).map(function (id) {
         if (id === 'matrix:2') return { probe: 'matrix', role: 'measured', minutes: minutes('matrix'), second: true };
-        return { probe: id, role: (count[id] || 0) ? 'measured' : 'practice', minutes: minutes(id) };
+        return { probe: id, role: roleOf(id, (count[id] || 0) + 1), minutes: minutes(id) };
       });
       var away = (now - lastActive) / DAY >= 14 || since >= 21;
       out.due = { kind: away ? 'retention' : 'weekly', title: away ? 'Welcome back: a retention check' : 'Weekly check-in ' + (wIndex + 1),
         items: its, minutes: its.reduce(function (a, it) { return a + it.minutes; }, 0), twice: twice,
         note: (away ? 'A check after a break shows how much of your gain held. There is nothing to catch up on.' : 'Same voices you never train with, in new combinations every time.') +
-          (twice ? ' The Matrix runs twice until its trend reads clear (at most for your first ' + DOUBLE_WEEKS + ' check-ins): two runs steady each check-in, so a real gain reads clear sooner (in our simulations about 8 in 10 times by the fourth check-in, against 6 in 10 with one run).' : '') };
+          (twice ? ' The Matrix runs twice until its trend reads clear (at most for your first ' + DOUBLE_WEEKS + ' check-ins): two runs steady each check-in, so a real gain reads clear sooner (in our simulations about 7 in 10 times by the fourth check-in, against 5 in 10 with one run).' : '') };
       return out;
     }
     var inDays = Math.max(1, Math.ceil(6.5 - since));

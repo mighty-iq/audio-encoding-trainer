@@ -1,7 +1,7 @@
 /* Screen 'lab' — the Lab overview (CONTRACTS §11; PLAN §8): what is due (a baseline block or the weekly check-in,
-   never required, never blocking training), the headphone check, Focus mode's target, one card per probe (latest
-   result, a trend sparkline, the verdict and its margin; the card opens the report), and the data tools (export,
-   import, diary). Every number shown comes from ES.lab.records / ES.lab.stats. MIT licence. */
+   never required, never blocking training), the headphone check, Focus mode's target, the Lab and the diary side by
+   side (1.1 E5), one card per probe (latest result, a trend sparkline, the verdict and its margin; the card opens the
+   report), and the data tools (export, import, diary). Every number shown comes from ES.lab.records / ES.lab.stats. MIT licence. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -27,12 +27,33 @@
     return (g < 0 ? '−' : g > 0 ? '+' : '') + s;
   }
   function baselineText(sum, id) {
-    var p = L.probes[id], s = sum[id], need = p.core ? 3 : 2;
+    var p = L.probes[id], s = sum[id], need = (typeof p.practiceRuns === 'number' ? p.practiceRuns : 1) + (p.core ? 2 : 1);
     if (id === 'diary') return s.n ? U().plural(s.n, 'week') + ' answered' : 'Five questions a week';
     if (!s.n) return p.short.split(',')[0].replace(/\.$/, '');
     if (s.n < need) return 'Baseline: ' + s.n + ' of ' + need + ' runs';
     return 'Next check-in adds to the trend';
   }
+
+  /** E5: the Lab and the diary side by side, never merged into one number: in one study, self-rated everyday hearing
+      did not follow a lab score with several talkers (r = 0.12; Oberfeld & Klöckner-Nowotny 2016, R12 §4). The Lab
+      half shows the Matrix (every week), or else the check-in with the most runs. */
+  W.sideBySide = function (sum) {
+    var u = U(), ids = L.probeOrder.filter(function (id) { return id !== 'diary' && sum[id]; });
+    var labId = sum.matrix && sum.matrix.n ? 'matrix' : ids.slice().sort(function (a, b) { return sum[b].n - sum[a].n; })[0] || 'matrix';
+    function half(id, title) {
+      var s = sum[id], p = L.probes[id], meas = s ? s.runs.filter(function (r) { return !r.practice; }) : [], last = meas[meas.length - 1];
+      return u.el('a', { href: '#report', class: 'lab-half', 'data-go': 'report', 'data-params': JSON.stringify({ probe: id }), 'data-lab-half': id }, [
+        u.el('span', { class: 'eyebrow mono' }, title),
+        u.el('span', { class: 'lab-half-name' }, p.name),
+        u.el('span', { class: 'lab-card-val' }, last ? L.exporter.showValue(id, last.est.m) : '–'),
+        s && s.runs.length ? L.charts.trend({ id: id, runs: s.runs, trend: s.trend }, { compact: true }).el : u.el('span', { class: 'hint' }, 'No runs yet.'),
+        W.verdictChip(s ? s.trend : null)]);
+    }
+    return u.el('section', { class: 'lab-sec', 'aria-labelledby': 'lab-side', 'data-lab-side': '' }, [
+      u.el('h2', { class: 'h-small', id: 'lab-side' }, 'Lab and everyday life'),
+      u.el('div', { class: 'lab-pair' }, [half(labId, 'Lab check-in'), half('diary', 'Your diary')]),
+      u.el('p', { class: 'hint' }, 'Shown side by side and never added together: in one study, how people rated their own everyday hearing did not follow their score on a lab test with several talkers (Oberfeld & Klöckner-Nowotny 2016). Each tells you something the other cannot.')]);
+  };
 
   function card(sum, id) {
     var u = U(), p = L.probes[id], s = sum[id], av = p.available(), meas = s.runs.filter(function (r) { return !r.practice; });
@@ -41,10 +62,10 @@
     var a = u.el('a', { href: '#report', class: 'lab-card', 'data-go': 'report', 'data-params': JSON.stringify({ probe: id }), 'data-lab-card': id,
       'aria-disabled': av.ok ? null : 'true' }, [
       u.el('span', { class: 'lab-card-head' }, [u.el('span', { class: 'lab-card-name' }, p.name), u.el('span', { class: 'lab-dist' }, p.reach || p.distance)]),
-      u.el('span', { class: 'lab-card-val' }, [val, u.el('small', null, last ? (s.trend.ok ? 'latest' : 'latest run') : av.ok ? p.minutes + ' min' : 'later')]),
+      u.el('span', { class: 'lab-card-val' }, [val, u.el('small', null, last ? (s.trend.ok ? 'latest' : 'latest run') : av.ok ? p.minutes + ' min' : av.needs === 'headphones' ? 'headphones' : 'later')]),
       s.runs.length ? L.charts.trend({ id: id, runs: s.runs, trend: s.trend }, { compact: true }).el : null,
       u.el('span', { class: 'lab-card-foot' }, av.ok ? [W.verdictChip(s.trend), u.el('span', null, s.trend.ok ? W.gainLine(id, s.trend) : baselineText(sum, id))]
-        : [u.el('span', { class: 'chip' }, 'later build'), u.el('span', null, av.why)])
+        : [u.el('span', { class: 'chip', 'data-lab-needs': av.needs || 'later' }, av.needs === 'headphones' ? 'headphones' : 'later build'), u.el('span', null, av.why)])
     ]);
     return a;
   }
@@ -81,7 +102,8 @@
   }
   function chooseFocus() {
     var u = U(), cur = R().focus();
-    var opts = [{ id: '', label: 'Automatic: the check-in where you sit furthest below our starting guess' }].concat(L.probeOrder.filter(function (id) { return id !== 'diary'; }).map(function (id) {
+    var map = ES.engine && ES.engine.controller && ES.engine.controller.PROBE_MAP;
+    var opts = [{ id: '', label: 'Automatic: the check-in where you sit furthest below our starting guess' }].concat(L.probeOrder.filter(function (id) { return id !== 'diary' && (!map || map[id]); }).map(function (id) {
       return { id: id, label: L.probes[id].name + ' — ' + L.probes[id].short };
     }));
     ES.ui.sheet({ title: 'Which situation bothers you most?', body: function (b) {
@@ -107,10 +129,11 @@
         u.el('p', { class: 'lead' }, 'Short check-ins with voices, rooms and formats you never train with. Each shows your trend against your own baseline, with an honest margin.')
       ]),
       dueCard(sch),
-      sch.baseline && sch.baseline.total && sch.phase !== 'waiting' ? u.el('p', { class: 'facts mono' }, 'Baseline ' + sch.baseline.done + ' of ' + sch.baseline.total + ' runs') : null,
+      sch.baseline && sch.baseline.total && (sch.phase === 'baseline' || sch.phase === 'start') ? u.el('p', { class: 'facts mono' }, 'Baseline ' + sch.baseline.done + ' of ' + sch.baseline.total + ' runs') : null,
       u.el('div', { class: 'lab-row' }, [u.el('span', { class: 'row-text' }, [u.el('strong', null, 'Headphone check'), hpLine]),
         ES.ui.button('Check', { small: true, attrs: { 'data-lab-hpcheck': '' }, onClick: function () { L.hpcheck.open({ onClose: function () { hpLine.textContent = L.hpcheck.status(); } }); } })]),
       focusRow(),
+      W.sideBySide(sum),
       u.el('section', { class: 'lab-sec', 'aria-labelledby': 'lab-trends' }, [u.el('h2', { class: 'h-small', id: 'lab-trends' }, 'Your check-ins'),
         u.el('div', { class: 'lab-grid' }, L.probeOrder.map(function (id) { return card(sum, id); }))]),
       u.el('section', { class: 'lab-sec', 'aria-labelledby': 'lab-data' }, [u.el('h2', { class: 'h-small', id: 'lab-data' }, 'Your data'),

@@ -110,11 +110,17 @@ def answer_trial(page, st, right=True):
     elif t['kind'] == 'choice':
         pick = t['answer'] if right else next(o for o in t['options'] if o != t['answer'])
         page.locator('.lab-choice [data-choice="%s"]' % pick).click()
+    elif t['kind'] == 'typed':
+        text = page.evaluate('() => ES.lab.runner.state().trial.meta.text')
+        page.locator('[data-lab-typed]').fill(text if right else ' '.join(text.split()[:2]))
+        page.locator('[data-lab-done]').click()
 
 
-def run_open_probe(page, right_every=3, timeout=180):
-    """Drive the probe screen from its intro to the result panel. Returns the number of answered trials."""
-    page.locator('[data-lab-start]').click()
+def run_open_probe(page, right_every=3, timeout=180, started=False):
+    """Drive the probe screen from its intro (or, with started=True, from a running check-in) to the result panel.
+    Returns the number of answered trials."""
+    if not started:
+        page.locator('[data-lab-start]').click()
     n, guard = 0, 0
     while guard < 400:
         guard += 1

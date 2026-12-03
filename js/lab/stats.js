@@ -142,8 +142,11 @@
   /* ---- trend across runs.
      points: [{t: days, y: estimate (natural units), s: run SD, r: run ordinal of this probe (1 = first ever),
                practice: bool}]  (practice runs are left out of the fit; r keeps counting them)
-     o: {better: −1 | +1, sigmaX: extra run-to-run SD, practice: {c0, sd, q}, slopeSd (per week), nu0, minDays}
-     → {ok, reason, n, gain, sd, lo90, hi90, pUp, sdc, verdict, perWeek, practiceEst, tRef, tLast, weeks, band(t)} */
+     o: {better: −1 | +1, sigmaX: extra run-to-run SD, practice: {c0, sd, q}, slopeSd (per week), nu0, minDays,
+         drift: gain per measured check-in day that repeating the check-in brings by itself (plan E5)}
+     → {ok, reason, n, gain, sd, lo90, hi90, pUp, pReal, drift, sdc, verdict, perWeek, practiceEst, tRef, tLast, weeks,
+        band(t)}. drift (natural units, better direction) × the measured days after the baseline = the allowance a
+     gain must exceed to read clear or likely (pReal = P(gain > allowance)); pUp stays P(gain > 0). */
   S.trend = function (points, o) {
     o = o || {};
     var better = o.better === -1 ? -1 : 1, sx = o.sigmaX != null ? o.sigmaX : 0.3, pr = o.practice || { c0: 0, sd: 0.3, q: 0.35 };
@@ -205,8 +208,12 @@
       for (var it = 0; it < 80; it++) { var mid = (a + b) / 2; if (cdf(mid) < p) a = mid; else b = mid; }
       return (a + b) / 2;
     }
+    var days = {};
+    pts.forEach(function (p) { if (p.t > tRef + 0.5) days[Math.floor(p.t + 1e-9)] = 1; });
+    var allow = Math.max(0, +o.drift || 0) * Object.keys(days).length;
     out.ok = true; out.reason = null;
     out.gain = gMean; out.sd = gSd; out.lo90 = quant(0.05); out.hi90 = quant(0.95); out.pUp = pUp;
+    out.drift = allow; out.pReal = allow > 0 ? 1 - cdf(allow) : pUp;
     out.sdc = S.Z975 * gSd; out.perWeek = perWeek; out.practiceEst = prac; out.phi = phiM;
     out.level = better * lev;   // asymptotic level at tRef in natural units
     out.verdict = S.verdict(out);
@@ -231,9 +238,10 @@
       lower: a decline as large as the detectable change; otherwise not yet clear. */
   S.verdict = function (t) {
     if (!t || !t.ok) return t && t.reason || 'none';
-    if (t.gain >= t.sdc && t.lo90 > 0) return 'clear';
+    var a = t.drift || 0, pr = t.pReal == null ? t.pUp : t.pReal;
+    if (t.gain - a >= t.sdc && t.lo90 > a) return 'clear';
     if (t.gain <= -t.sdc && t.hi90 < 0) return 'lower';
-    if (t.pUp >= 0.9) return 'likely';
+    if (pr >= 0.9) return 'likely';
     return 'unclear';
   };
   S.VERDICT_TEXT = { clear: 'clear gain', likely: 'likely gain', unclear: 'not yet clear', lower: 'below baseline',

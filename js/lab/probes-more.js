@@ -33,11 +33,11 @@
     make: function (form, rng, opts) {
       var def = this, voices = K.voicesFor('rooms'), run = base(def, form, rng, def.n);
       var T = PR.bayes({ grid: def.grid, n: def.n, start: 0, temper: 0.7, round: 0.25, min: -1, max: 4.1, maxStep: 1.5 });
-      var prev = null, vOrder = K.shuffle(rng.fork('voices'), voices);
+      var prev = null, vOrder = K.shuffle(rng.fork('voices'), voices), avoid = Object.assign({}, opts && opts.avoid);
       run.next = function () {
         if (T.done()) return null;
         var i = run.i, r = rng.fork(K.tag(run, 's')), v = vOrder[i % vOrder.length], u = T.next(), d = K.r2(Math.pow(2, u));
-        var s = K.matrixSentence(r, v, prev, { room: true });
+        var s = K.matrixSentence(r, v, prev, { room: true, avoid: avoid });
         prev = s.words;
         var room = { rt60: def.room.rt60, size: def.room.size, seed: def.room.seed, dist: d, levels: 'source' };
         return { id: 'rooms-' + form + '-' + i, probe: 'rooms', i: i, seed: rng.seed + ':' + i, level: u, dist: d,
@@ -48,14 +48,14 @@
       run.record = function (trial, resp) {
         var k = K.countWords(trial.answer, resp && resp.picks);
         T.record(trial.level, k, trial.answer.length);
-        run.log.push([trial.i, trial.level, k, trial.answer.length, voices.indexOf(trial.meta.voices[0])]);
+        run.log.push([trial.i, trial.level, k, trial.answer.length, voices.indexOf(trial.meta.voices[0])].concat(K.tail(resp, K.matrixCode(trial.answer))));
         run.i++;
         return { score: k / trial.answer.length, k: k };
       };
       run.progress = function () { return { i: run.i, n: def.n }; };
       run.finish = function () {
         var e = T.estimate();
-        return { est: { m: K.r2(DB_PER_DOUBLING * e.m), s: K.r2(DB_PER_DOUBLING * e.s) }, n: run.i, trials: run.log, edge: K.edge(e),
+        return { est: { m: K.r2(DB_PER_DOUBLING * e.m), s: K.r2(DB_PER_DOUBLING * e.s) }, n: run.i, trials: run.log, edge: K.edge(e, def.better),
           extra: { metres: K.r2(Math.pow(2, e.m)), lo90: K.r2(Math.pow(2, e.lo90)), hi90: K.r2(Math.pow(2, e.hi90)), slope: K.r2(e.slope) } };
       };
       return run;
@@ -76,11 +76,11 @@
     },
     make: function (form, rng, opts) {
       var def = this, voices = K.voicesFor('newvoice'), run = base(def, form, rng, def.n), prev = null;
-      var vOrder = K.shuffle(rng.fork('voices'), voices);
+      var vOrder = K.shuffle(rng.fork('voices'), voices), avoid = Object.assign({}, opts && opts.avoid);
       run.next = function () {
         if (run.i >= def.n) return null;
         var i = run.i, r = rng.fork(K.tag(run, 's')), v = vOrder[i % vOrder.length];
-        var s = K.matrixSentence(r, v, prev, { fx: [def.fx], lead: 0.3 });
+        var s = K.matrixSentence(r, v, prev, { fx: [def.fx], lead: 0.3, avoid: avoid });
         prev = s.words;
         return { id: 'newvoice-' + form + '-' + i, probe: 'newvoice', i: i, seed: rng.seed + ':' + i, level: def.fx.bands,
           audio: { out: OUT, spatial: 'mono', dur: K.r2(s.dur + 0.3), parts: s.parts, beds: [], room: null },
@@ -89,14 +89,14 @@
       };
       run.record = function (trial, resp) {
         var k = K.countWords(trial.answer, resp && resp.picks);
-        run.log.push([trial.i, trial.level, k, trial.answer.length, voices.indexOf(trial.meta.voices[0])]);
+        run.log.push([trial.i, trial.level, k, trial.answer.length, voices.indexOf(trial.meta.voices[0])].concat(K.tail(resp, K.matrixCode(trial.answer))));
         run.i++;
         return { score: k / trial.answer.length, k: k };
       };
       run.progress = function () { return { i: run.i, n: def.n }; };
       run.finish = function () {
         var props = run.log.map(function (x) { return x[2] / x[3]; }), a = PR.adaptation(props, 5, 0.7);
-        return { est: { m: K.r2(100 * a.acc), s: K.r2(100 * a.s) }, n: run.i, trials: run.log, edge: a.acc > 0.97 ? 'hi' : a.acc < 0.15 ? 'lo' : null,
+        return { est: { m: K.r2(100 * a.acc), s: K.r2(100 * a.s) }, n: run.i, trials: run.log, edge: a.acc > 0.97 ? 'top' : a.acc < 0.15 ? 'bottom' : null,
           extra: { slope10: K.r2(100 * a.slope10), first: K.r2(100 * a.first), last: K.r2(100 * a.last), bands: def.fx.bands } };
       };
       return run;

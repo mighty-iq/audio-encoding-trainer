@@ -31,28 +31,57 @@
   function verdictText(id, tr) {
     var X = L.exporter;
     if (!tr.ok) return '';
-    var g = X.showGain(id, tr.gain), sdc = X.showGain(id, tr.sdc);
+    var g = X.showGain(id, tr.gain), sdc = X.showGain(id, tr.sdc + (tr.drift || 0)), drift = (tr.drift || 0) >= 0.05;
     var pu = tr.pUp >= 0.995 ? 'over 99\u00a0%' : tr.pUp <= 0.005 ? 'under 1\u00a0%' : Math.round(100 * tr.pUp) + '\u00a0%';
     return 'Over ' + U().round(tr.weeks, 1) + ' weeks your trend moved ' + g + (tr.gain >= 0 ? ' in the better direction' : ' in the worse direction') +
       '. The likely range is where the true change lies, 90\u00a0% sure. With your runs so far, a change counts as clear once it reaches about ' + sdc +
-      ', about twice its own uncertainty. Chance that you improved at all: ' + pu + '. The model separates early practice from later change and allows for test noise.';
+      (drift ? ': about twice its own uncertainty, plus ' + X.showGain(id, tr.drift) + ' for the small gain that repeating any check-in brings by itself (' + driftText(L.probes[id]) + ' per check-in day).'
+        : ', about twice its own uncertainty.') +
+      ' Chance that you improved at all: ' + pu + '. The model separates early practice from later change and allows for test noise.';
+  }
+  function driftText(p) { return U().round(p.drift, 2) + (p.unit === 'dB' ? '\u00a0dB' : p.unit === 'dB*' ? '\u00a0dB of direct sound' : ' points'); }
+  /** E3: answer speed on fully correct answers, this device only, beside the score and never merged with it. */
+  function speedSection(id) {
+    var u = U(), rt = R().rtTrend(id);
+    if (!rt || rt.points.length < 2) return null;
+    var pts = rt.points.filter(function (p) { return !p.practice; }), first = pts[0], last = pts[pts.length - 1], tr = rt.trend;
+    if (!first || pts.length < 2) return null;
+    var sec = function (ms) { return U().round(ms / 1000, 1) + '\u00a0s'; }, s2 = function (x) { return U().round(Math.abs(x), 2) + '\u00a0s'; };
+    var sg = function (x) { return (x < 0 ? '−' : '+') + s2(x); };
+    var line = tr.ok ? (s2(tr.gain) + (tr.gain >= 0 ? ' faster' : ' slower') + ' · likely range ' + sg(tr.lo90) + ' to ' + sg(tr.hi90))
+      : 'The trend starts once two measured runs on this device are a few days apart.';
+    return u.el('section', { class: 'lab-sec', 'data-lab-speed': id }, [u.el('h2', { class: 'h-small' }, 'Answer speed, this device'),
+      u.el('p', null, 'On answers that were fully right, your first tap came ' + sec(last.y) + ' after the answer keys opened, against ' + sec(first.y) + ' in your first measured run on this device, each adjusted to one difficulty.'),
+      u.el('p', null, [tr.ok ? L.ui.verdictChip({ verdict: tr.verdict === 'clear' ? 'clear' : tr.verdict === 'lower' ? 'lower' : tr.verdict }) : null, ' ', line]),
+      u.el('p', { class: 'hint' }, 'Read it beside the score above, never instead of it. The same accuracy at a quicker pace can mean listening takes less effort (in one study, answers came about 0.15\u00a0s sooner for every 3\u00a0dB of easier noise); knowing the screen better also makes you quicker. Timing differs between devices, so only runs on this device count' +
+        (rt.other ? ' (' + U().plural(rt.other, 'run') + ' on other devices left out).' : '.'))]);
   }
 
+  /** E5: practice runs first (sentence probes two, the others one), then measured runs (core probes two). */
+  function baseText(p) {
+    var pr = typeof p.practiceRuns === 'number' ? p.practiceRuns : 1, words = ['no', 'one', 'two', 'three'];
+    return (pr === 1 ? 'a practice run' : words[pr] + ' practice runs') + ' and ' + (p.core ? 'two measured runs.' : 'one measured run.');
+  }
   function one(rootEl, id) {
     var u = U(), p = L.probes[id], sum = R().summary(), s = sum[id], tr = s.trend, av = p.available();
     var info = { id: id, runs: s.runs, trend: tr };
     var invites = u.el('div', { class: 'invites' });
     var notes = [];
     if (s.mixedSetup) notes.push('Your runs mix speaker and headphones: results can shift with the setup, so compare runs made the same way.');
-    var edges = s.runs.filter(function (r) { return r.edge === 'hi'; }).length;
-    if (edges) notes.push(u.plural(edges, 'run') + ' reached the easy end of this check-in’s range: the true value may be better still.');
+    var edges = s.runs.filter(function (r) { return r.edge === 'top'; }).length, bottoms = s.runs.filter(function (r) { return r.edge === 'bottom'; }).length;
+    if (edges) notes.push(u.plural(edges, 'run') + ' reached the far end of this check-in’s range: the true value may be better still.');
+    if (bottoms) notes.push(u.plural(bottoms, 'run') + ' reached the easiest setting this check-in has, so those results are approximate.');
+    if (s.older) notes.push(u.plural(s.older, 'run') + ' of an earlier form of this check-in stay in your data and exports; the trend starts again with the current form, so the two never mix.');
+    if (id === 'open') { var left = p.left(L.ledger.seen(R().all())); notes.push('Each sentence is heard once. New sentences left for you: ' + left + (left < p.n ? '; new ones arrive in a later build.' : '.')); }
+    if (id === 'space' && s.last && s.last.extra && typeof s.last.extra.co === 'number') notes.push('Latest run: with the other two voices straight ahead you followed the voice at ' + U().fmtDb(s.last.extra.co) + ', with them at your sides at ' + U().fmtDb(s.last.extra.sep) + ' (your voice against each other voice); the result is the difference.' +
+      (s.last.spatial === 'ild' ? ' This browser used Earshot’s simpler head model for the sides.' : ''));
     rootEl.appendChild(u.el('div', { class: 'wrap narrow lab lab-report', 'data-lab-report': id }, [
       ES.ui.w.header({ back: true, title: p.name }),
       u.el('p', { class: 'eyebrow mono' }, p.name + ' · ' + (p.reach || p.distance)),
       u.el('h1', { class: 'h-mid', 'data-lab-verdict-head': tr.verdict }, HEAD[tr.verdict] || HEAD.none),
       tr.ok ? u.el('div', { class: 'lab-figure' }, [u.el('span', { class: 'lab-big' }, (tr.gain >= 0 ? '+' : '−') + L.exporter.showGain(id, tr.gain)),
         L.ui.verdictChip(tr), u.el('span', { class: 'hint' }, 'vs your baseline · likely range ' + L.ui.gainLine(id, tr).split('likely range ')[1])]) : null,
-      tr.ok ? u.el('p', null, verdictText(id, tr)) : u.el('p', null, s.n ? 'Runs so far: ' + s.n + (p.core ? '. The baseline is a practice run and two measured runs.' : '. The baseline is a practice run and one measured run.') + ' The trend and its verdict start with the first weekly check-in.'
+      tr.ok ? u.el('p', null, verdictText(id, tr)) : u.el('p', null, s.n ? 'Runs so far: ' + s.n + '. The baseline is ' + baseText(p) + ' The trend and its verdict start with the first weekly check-in.'
         : av.ok ? 'This check-in has not been run yet.' : av.why),
       s.runs.length ? L.charts.trend(info, { width: Math.min(640, (rootEl.clientWidth || root.innerWidth || 640) - 32) }).el : null,
       s.runs.length ? u.el('details', { class: 'lab-details' }, [u.el('summary', null, 'Show the numbers'), L.charts.table(info)]) : null,
@@ -60,11 +89,13 @@
         u.el('p', null, p.measures), u.el('p', null, p.short + ' ' + p.answerHow),
         u.el('p', { class: 'hint' }, sigmaText(p)),
         id === 'matrix' ? u.el('p', { class: 'hint', 'data-lab-twice': '' }, 'Until this trend reads clear, each weekly check-in runs the Matrix twice, for at most your first ' + L.schedule.DOUBLE_WEEKS +
-          ' check-ins (about 3 extra minutes): two runs make each check-in steadier, so a real gain reads clear sooner (in our simulations about 8 in 10 times by the fourth check-in, against 6 in 10 with one run). After that the second run is optional.') : null]),
+          ' check-ins (about 3 extra minutes): two runs make each check-in steadier, so a real gain reads clear sooner (in our simulations about 7 in 10 times by the fourth check-in, against 5 in 10 with one run). After that the second run is optional.') : null]),
+      speedSection(id),
       notes.length ? u.el('section', { class: 'lab-sec' }, [u.el('h2', { class: 'h-small' }, 'Notes'), u.el('ul', { class: 'plain' }, notes.map(function (n) { return u.el('li', null, n); }))]) : null,
       u.el('p', { class: 'hint' }, 'Earshot’s numbers compare you with your own baseline. They are not clinical measures and are not normed; if everyday hearing worries you, an audiologist can test it properly.'),
       u.el('div', { class: 'actions' }, [
         av.ok ? ES.ui.button('Run this check-in now · ' + p.minutes + ' min', { kind: 'primary', attrs: { 'data-lab-run-now': id }, onClick: function () { L.runner.start([{ probe: id }], 'extra'); } }) : null,
+        !av.ok && av.needs === 'headphones' ? ES.ui.button('Headphone check', { kind: 'primary', attrs: { 'data-lab-hpcheck': '' }, onClick: function () { L.hpcheck.open({ onClose: function () { ES.core.router.refresh(); } }); } }) : null,
         ES.ui.button('Export…', { attrs: { 'data-lab-export-open': '' }, onClick: function () { L.exportUi.open(); } })]),
       invites,
       ES.ui.w.footer()

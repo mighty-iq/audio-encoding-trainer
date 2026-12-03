@@ -1,6 +1,6 @@
 /* ES.lab.ui widgets — answer panels of the probe runner: the 5 × 10 word matrix (one word per column, then Done),
    the digit keypad (three digits; Backspace corrects; the third digit sends after a short pause), a choice list
-   (one tap sends) and a 1–5 rating scale with an optional "did not happen". Every panel starts disabled and
+   (one tap sends), a typed answer (1.1, open-set) and a 1–5 rating scale with an optional "did not happen". Every panel starts disabled and
    stays static while sound plays; enable() is called once the sound has ended. Keys are ≥ 44 px, act on click
    (keyboard and assistive technology included) and carry their state as text (aria-checked), not colour alone.
    MIT licence. */
@@ -20,7 +20,7 @@
   /** columns: [{id, label, options:[word]}] → onDone({picks:[word|null]}) */
   W.matrixPanel = function (columns, onDone) {
     var u = U(), picks = columns.map(function () { return null; }), all = [], cols = [];
-    var grid = u.el('div', { class: 'lab-matrix', role: 'group', 'aria-label': 'One word in each column' });
+    var grid = u.el('div', { class: 'lab-matrix', role: 'group', 'aria-label': 'One word in each column', style: { 'grid-template-columns': 'repeat(' + columns.length + ',minmax(0,1fr))' } });
     var done = u.el('button', { type: 'button', class: 'btn btn-primary btn-wide lab-done', 'data-lab-done': '', disabled: true }, 'Done');
     columns.forEach(function (c, ci) {
       var hid = u.uid('mh'), col = u.el('div', { class: 'lab-mcol', role: 'radiogroup', 'aria-labelledby': hid, 'data-slot': c.id });
@@ -121,6 +121,25 @@
       enable: function () { setDisabled(keys, false); if (!bound) { root.document.addEventListener('keydown', onKey); bound = true; } try { keys[0].focus({ preventScroll: true }); } catch (x) { /* ignore */ } },
       disable: function () { setDisabled(keys, true); },
       destroy: function () { if (bound) root.document.removeEventListener('keydown', onKey); } };
+  };
+
+  /** Typed answer (open-set check, plan A4/E1) → onDone({text}). A two-line field and Done; Enter sends, Shift+Enter
+      is a new line. No autocorrect, capitals or spellcheck (the scorer forgives slips, and a phone's correction could
+      turn a misheard word into another real word). 16 px text so phones do not zoom. An empty answer is allowed:
+      "nothing caught" is an answer. */
+  W.typed = function (onDone, opts) {
+    opts = opts || {};
+    var u = U(), sent = false;
+    var ta = u.el('textarea', { class: 'lab-type', rows: '2', maxlength: '300', 'aria-label': opts.label || 'Type what you heard', placeholder: 'Type the words you caught',
+      autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'done', 'data-lab-typed': '' });
+    var done = u.el('button', { type: 'button', class: 'btn btn-primary btn-wide lab-done', 'data-lab-done': '' }, 'Done');
+    function send() { if (sent || ta.disabled) return; sent = true; ta.disabled = true; done.disabled = true; onDone({ text: String(ta.value || '').slice(0, 300) }); }
+    done.addEventListener('click', send);
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+    ta.disabled = true; done.disabled = true;
+    return { el: u.el('div', { class: 'lab-answer lab-typed', 'data-lab-panel': 'typed' }, [ta, done]),
+      enable: function () { ta.disabled = false; done.disabled = false; try { ta.focus({ preventScroll: true }); } catch (x) { /* ignore */ } },
+      disable: function () { ta.disabled = true; done.disabled = true; }, destroy: function () {} };
   };
 
   /** 1–5 scale → onDone({v: 1..5 | null}). opts: {lo, hi, none} */

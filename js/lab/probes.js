@@ -31,16 +31,22 @@
       voice in a row with short gaps after a noise lead-in. Returns {words, parts, dur}. */
   K.matrixSentence = function (rng, voice, prev, opts) {
     opts = opts || {};
-    var X = M.idx(), words = [], parts = [], t = opts.lead != null ? opts.lead : 0.5, corr = [];
-    X.matrix.slots.forEach(function (s, i) {
-      var list = X.matrix.words[s], w;
-      do { w = K.pick(rng, list); } while (prev && prev[i] === w && list.length > 1);
-      words.push(w);
-      var id = M.clip(voice, 'word', w), c = M.meta(id) || {};
-      corr.push(isFinite(c.diff) ? Math.max(-HOMOGENISE_CAP, Math.min(HOMOGENISE_CAP, +c.diff)) : 0);
-      parts.push({ clip: id, at: K.r2(t), db: 0, role: 'target' });
-      t += M.dur(id, 0.45) + 0.04 + rng.next() * 0.04;
-    });
+    var X = M.idx(), words, parts, t, corr, tries = 0;
+    // E5: never a sentence this player has heard (opts.avoid: codes from the ledger; a few redraws, then accept);
+    // opts.not[i]: words slot i must not use (Space's distracters). Draw order as in 1.0 (word, then its gap).
+    do {
+      words = []; parts = []; corr = []; t = opts.lead != null ? opts.lead : 0.5;
+      X.matrix.slots.forEach(function (s, i) {
+        var list = X.matrix.words[s], w, bad = opts.not && opts.not[i] ? opts.not[i] : [];
+        do { w = K.pick(rng, list); } while (((prev && prev[i] === w) || bad.indexOf(w) >= 0) && list.length > 1 + bad.length);
+        words.push(w);
+        var id = M.clip(voice, 'word', w), c = M.meta(id) || {};
+        corr.push(isFinite(c.diff) ? Math.max(-HOMOGENISE_CAP, Math.min(HOMOGENISE_CAP, +c.diff)) : 0);
+        parts.push({ clip: id, at: K.r2(t), db: 0, role: 'target' });
+        t += M.dur(id, 0.45) + 0.04 + rng.next() * 0.04;
+      });
+    } while (opts.avoid && opts.avoid[K.matrixCode(words)] && ++tries < 30);
+    if (opts.avoid) opts.avoid[K.matrixCode(words)] = 1;
     var cm = S.mean(corr);
     parts.forEach(function (p, i) { p.db = K.r2(corr[i] - cm); });  // harder words a little louder (diff > 0 = harder)
     if (opts.room) parts.forEach(function (p) { p.room = true; });
@@ -58,7 +64,22 @@
   };
   /** Bed db for an SNR re the sentence's mean level: the renderer references beds to the first target part. */
   K.bedDb = function (snr, parts) { return K.r2(-snr - ((parts[0] && parts[0].db) || 0)); };
-  K.edge = function (e) { return e && e.atEdge ? e.atEdge : null; };
+  /** Which end of a probe's range a run reached: 'top' = the best end it can measure (the true value may be better
+      still), 'bottom' = the easiest setting it has (the result is approximate). Grid edges 'lo'/'hi' are levels;
+      better = −1 when lower levels are better. 1.0 runs stored the grid's word; records.js converts them. */
+  K.edge = function (e, better) { return e && (e.atEdge === 'lo' || e.atEdge === 'hi') ? K.edgeOf(e.atEdge, better) : null; };
+  K.edgeOf = function (lohi, better) { return (better === -1) === (lohi === 'lo') ? 'top' : 'bottom'; };
+  /** E5 code of a matrix sentence (slot word indices in base 16) and of a digit triplet (talker × 1000 + digits). */
+  K.matrixCode = function (words) {
+    var X = M.idx(), c = 0;
+    X.matrix.slots.forEach(function (s, i) { var j = X.matrix.words[s].indexOf(words[i]); c = c * 16 + (j < 0 || j > 14 ? 15 : j); });
+    return c;
+  };
+  /** E3/E5 columns after the five 1.0 columns of a trial row (ES.lab.ledger.COL): [RT1, RT_DONE, CODE]. */
+  K.tail = function (resp, code) {
+    var rt = resp && resp.rt, f = function (x) { return typeof x === 'number' && isFinite(x) && x >= 0 ? Math.round(x) : null; };
+    return [f(rt && rt[0]), f(rt && rt[1]), typeof code === 'number' && isFinite(code) ? code : null];
+  };
 
   /** Run state shared by every probe. redraw(): the current trial was voided (a sound that did not play, or a second
       pause while it played): the next trial keeps the procedure's level but draws new items (never charged). */
@@ -88,11 +109,11 @@
     make: function (form, rng, opts) {
       var def = this, voices = K.voicesFor('matrix'), run = base(def, form, rng, def.n);
       var T = PR.bayes({ grid: def.grid, n: def.n, start: def.grid.mu + 8, temper: def.temper, round: 0.5, min: -21, max: 11, targets: def.targets });
-      var prev = null, vOrder = K.shuffle(rng.fork('voices'), voices);
+      var prev = null, vOrder = K.shuffle(rng.fork('voices'), voices), avoid = Object.assign({}, opts && opts.avoid);
       run.next = function () {
         if (T.done()) return null;
         var i = run.i, r = rng.fork(K.tag(run, 's')), v = vOrder[i % vOrder.length], snr = T.next();
-        var s = K.matrixSentence(r, v, prev);
+        var s = K.matrixSentence(r, v, prev, { avoid: avoid });
         prev = s.words;
         return { id: 'matrix-' + form + '-' + i, probe: 'matrix', i: i, seed: rng.seed + ':' + i, level: snr,
           audio: { out: OUT, spatial: 'mono', dur: K.r2(s.dur + 0.3), parts: s.parts, beds: [{ kind: 'ssn', from: 'target', db: K.bedDb(snr, s.parts) }], room: null },
@@ -102,14 +123,14 @@
       run.record = function (trial, resp) {
         var k = K.countWords(trial.answer, resp && resp.picks);
         T.record(trial.level, k, trial.answer.length);
-        run.log.push([trial.i, trial.level, k, trial.answer.length, voices.indexOf(trial.meta.voices[0])]);
+        run.log.push([trial.i, trial.level, k, trial.answer.length, voices.indexOf(trial.meta.voices[0])].concat(K.tail(resp, K.matrixCode(trial.answer))));
         run.i++;
         return { score: k / trial.answer.length, k: k };
       };
       run.progress = function () { return { i: run.i, n: def.n }; };
       run.finish = function () {
         var e = T.estimate();
-        return { est: { m: K.r2(e.m), s: K.r2(e.s) }, n: run.i, trials: run.log, edge: K.edge(e),
+        return { est: { m: K.r2(e.m), s: K.r2(e.s) }, n: run.i, trials: run.log, edge: K.edge(e, def.better),
           extra: { slope: K.r2(e.slope), lapse: K.r2(e.lapse), pc: K.r2(S.mean(run.log.map(function (x) { return x[2] / x[3]; }))) } };
       };
       return run;
@@ -130,11 +151,14 @@
       var def = this, X = M.idx(), voices = X.digits.voices, run = base(def, form, rng, def.n);
       var prev = opts && isFinite(opts.prevEst) ? opts.prevEst : -10;
       var T = PR.staircase({ start: Math.max(-14, Math.min(4, Math.round(prev + 6))), step: 2, n: def.n, min: -28, max: 10, from: 5, to: 25, guess: 0.001 });
-      var vOrder = K.shuffle(rng.fork('voices'), voices);
+      var vOrder = K.shuffle(rng.fork('voices'), voices), avoid = Object.assign({}, opts && opts.avoid);
+      function digitCode(v, ds) { var c = (voices.indexOf(v) + 1) * 1000; ds.forEach(function (d, j) { c += M.DIGITS.indexOf(d) * Math.pow(10, 2 - j); }); return c; }
       run.next = function () {
         if (T.done()) return null;
-        var i = run.i, r = rng.fork(K.tag(run, 't')), v = vOrder[i % vOrder.length], snr = T.next();
-        var pool = K.shuffle(r, X.digits.words[v]).slice(0, 3), t = 0.5, parts = [];
+        var i = run.i, r = rng.fork(K.tag(run, 't')), v = vOrder[i % vOrder.length], snr = T.next(), pool, tries = 0;
+        do { pool = K.shuffle(r, X.digits.words[v]).slice(0, 3); } while (avoid[digitCode(v, pool)] && ++tries < 30);   // E5
+        avoid[digitCode(v, pool)] = 1;
+        var t = 0.5, parts = [];
         pool.forEach(function (d) {
           var id = M.clip(v, 'digit', d);
           parts.push({ clip: id, at: K.r2(t), db: 0, role: 'target' });
@@ -150,14 +174,14 @@
         var got = (resp && resp.digits) || [], k = 0;
         trial.answer.forEach(function (d, j) { if (String(got[j]) === d) k++; });
         T.record(trial.level, k === 3);
-        run.log.push([trial.i, trial.level, k, 3, voices.indexOf(trial.meta.voices[0])]);
+        run.log.push([trial.i, trial.level, k, 3, voices.indexOf(trial.meta.voices[0])].concat(K.tail(resp, digitCode(trial.meta.voices[0], trial.meta.items))));
         run.i++;
         return { score: k === 3 ? 1 : 0, k: k };
       };
       run.progress = function () { return { i: run.i, n: def.n }; };
       run.finish = function () {
         var e = T.estimate();
-        return { est: { m: K.r2(e.m), s: K.r2(e.s) }, n: run.i, trials: run.log, edge: e.atEdge,
+        return { est: { m: K.r2(e.m), s: K.r2(e.s) }, n: run.i, trials: run.log, edge: K.edge(e, def.better),
           extra: { fit: K.r2(e.fit), slope: K.r2(e.slope), levels: T.levels.slice() } };
       };
       return run;
@@ -216,14 +240,14 @@
         var pick = resp && resp.pick != null ? String(resp.pick) : null, ok = pick === trial.answer ? 1 : 0;
         var intr = !ok && pick !== null && trial.meta.items.slice(1).indexOf(pick) >= 0 ? 1 : 0;
         T.record(trial.level, ok, 1);
-        run.log.push([trial.i, trial.level, ok, 1, intr]);
+        run.log.push([trial.i, trial.level, ok, 1, intr].concat(K.tail(resp, items.map(function (it) { return it.key; }).indexOf(trial.answer))));
         run.i++;
         return { score: ok, intrusion: intr };
       };
       run.progress = function () { return { i: run.i, n: def.n }; };
       run.finish = function () {
         var e = T.estimate(), wrong = run.log.filter(function (x) { return !x[2]; }).length;
-        return { est: { m: K.r2(e.m), s: K.r2(e.s) }, n: run.i, trials: run.log, edge: K.edge(e),
+        return { est: { m: K.r2(e.m), s: K.r2(e.s) }, n: run.i, trials: run.log, edge: K.edge(e, def.better),
           extra: { slope: K.r2(e.slope), target: target, intrusions: run.log.filter(function (x) { return x[4]; }).length, wrong: wrong } };
       };
       return run;

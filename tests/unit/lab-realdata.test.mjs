@@ -9,6 +9,7 @@ const ROLES = ['matrix', 'digits', 'twovoices', 'rooms', 'newvoice', 'story'];
 const DROPPED = ['kokoro.af_jessica', 'kokoro.af_river'];   // ST-06: matrix word clips the stimuli builder drops
 
 function respond(t, n) {
+  if (t.ui.kind === 'typed') return { text: n % 3 ? t.meta.text : '' };
   if (t.ui.kind === 'matrix') return { picks: t.answer.map((w, i) => ((n + i) % 3 ? w : t.ui.columns[i].options[0])) };
   if (t.ui.kind === 'keypad') return { digits: n % 3 ? t.answer.slice() : ['0', '0', '0'] };
   if (t.ui.kind === 'choice') return { pick: n % 3 ? t.answer : t.ui.options[0] };
@@ -58,6 +59,35 @@ export const tests = {
       assert.ok(M.clip(v, 'word', w), v + ' has ' + s + ' "' + w + '"'))));
     assert.ok(X.cafe && ES.data.manifest.clips[X.cafe].kind === 'bed', 'the Story bed is a probe bed');
     clipsUsed(ES, assert, 'real');
+  },
+  '1.1 real data: Open sentences has the 8 held-out readers (4 f, 4 m) and 68 sentences, none in training; every keyword is a word of its sentence; the crowd has 4 actors a sex'(ES, assert) {
+    const L = ES.lab, X = L.materials.idx(), man = ES.data.manifest.clips, V = ES.data.voices;
+    assert.ok(L.probes.open.available().ok, 'Open sentences available with the real stimuli');
+    assert.equal(X.open.items.length, 68); assert.equal(X.open.voices.length, 8);
+    assert.deepEqual([X.open.bySex.f.length, X.open.bySex.m.length], [4, 4]);
+    X.open.items.forEach((it) => {
+      assert.equal(man[it.id].pack, 'probe-open'); assert.equal(man[it.id].set, 'probe'); assert.equal(V[it.voice].set, 'probe');
+      assert.ok(it.keys.length >= 2 && it.keys.every((k) => typeof it.words[k] === 'string' && it.words[k].length > 0));
+    });
+    const train = new Set((ES.data.vocab.open || []).map((s) => String(s.text).toLowerCase()));
+    assert.ok(X.open.items.every((it) => !train.has(it.text.toLowerCase())), 'no held-out sentence is a training sentence');
+    assert.deepEqual([X.crowd.bySex.f.length, X.crowd.bySex.m.length], [4, 4]);
+    // every form draws probe clips only; a run never repeats a sentence; six runs use 60 different sentences
+    const G = L.ledger, runs = [];
+    for (let f = 0; f < 6; f++) {
+      const run = L.probes.open.make(f, ES.core.rng('real-open:' + f), { seen: G.seen(runs), lastHeard: G.lastHeard(runs) });
+      let t, n = 0;
+      while ((t = run.next())) {
+        t.audio.parts.forEach((p) => assert.ok(man[p.clip] && L.materials.isProbeClip(p.clip), 'open uses ' + p.clip));
+        run.record(t, respond(t, n++));
+      }
+      const fin = run.finish();
+      runs.push({ probe: 'open', at: f, items: fin.items });
+      assert.equal(Object.keys(G.seen(runs)).length, (f + 1) * 10, 'every sentence new: run ' + (f + 1));
+      assert.equal(fin.extra.left, 68 - (f + 1) * 10);
+    }
+    assert.equal(L.probes.space.available().needs, 'headphones');
+    assert.equal(L.procOf('twovoices'), 'twovoices-1', 'no weekly sentences ship yet: Two voices keeps its 1.0 form');
   },
   'ST-06: dropping the af_jessica and af_river matrix clips changes no probe (incomplete voices were never used)'(ES, assert) {
     const M = ES.lab.materials, man = ES.data.manifest.clips;

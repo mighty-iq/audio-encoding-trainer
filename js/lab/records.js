@@ -26,6 +26,10 @@
     if (!r.proc && p) r.proc = p.id + '-1';
     if (r.practice == null) r.practice = false;
     if (!Array.isArray(r.trials)) r.trials = [];
+    // 1.0 runs stored the grid's edge word ('lo'/'hi' = the low or high end of the level range); 1.1 says which end
+    // of the probe's range was reached: 'top' (may be better still) or 'bottom' (approximate). New voice used 'hi'
+    // for its ceiling, which the same rule (better +1) turns into 'top'.
+    if ((r.edge === 'lo' || r.edge === 'hi') && p && L.probeKit) r.edge = L.probeKit.edgeOf(r.edge, p.better);
     r.rv = RV;
     return r;
   };
@@ -39,10 +43,22 @@
       return { id: 'diary-' + e.week, probe: 'diary', at: e.at, practice: false, kind: 'weekly', est: { m: m, s: s }, n: vals.length, unit: 'pts', aborted: vals.length < 3 };
     });
   };
-  /** Finished runs of one probe, oldest first. */
-  R.runsOf = function (runs, id, diary) {
-    var list = id === 'diary' ? R.diaryRuns(diary) : (runs || []).map(R.normalize).filter(function (r) { return r && r.probe === id; });
-    return list.filter(function (r) { return !r.aborted && r.est && r.est.m !== null; }).sort(function (a, b) { return a.at - b.at; });
+  /** Finished runs of one probe, oldest first: by default only runs of the procedure a new run uses now (a probe
+      whose procedure changed starts a new trend; its older runs stay in the record and the exports). Each run gets
+      its ordinal in that series and, by the E5 rule, counts as practice while ordinal ≤ the probe's practiceRuns
+      (sentence probes: 2, so a 1.0 run 2 is practice in 1.1; a run stored as practice stays practice). */
+  R.runsOf = function (runs, id, diary, opts) {
+    var p = L.probes[id], proc = !(opts && opts.allProcs) && L.procOf ? L.procOf(id) : null;
+    var list = id === 'diary' ? R.diaryRuns(diary) : (runs || []).map(R.normalize).filter(function (r) { return r && r.probe === id && (!proc || r.proc === proc); });
+    list = list.filter(function (r) { return !r.aborted && r.est && r.est.m !== null; }).sort(function (a, b) { return a.at - b.at; });
+    var pr = p && typeof p.practiceRuns === 'number' ? p.practiceRuns : 1;
+    if (id !== 'diary') list.forEach(function (r, i) { r.ordinal = i + 1; r.practice = !!r.practice || i < pr; });
+    return list;
+  };
+  /** Runs of the probe's earlier procedures (kept, not in the trend). */
+  R.olderOf = function (runs, id) {
+    var proc = L.procOf ? L.procOf(id) : null;
+    return proc ? (runs || []).map(R.normalize).filter(function (r) { return r && r.probe === id && r.proc !== proc && !r.aborted; }) : [];
   };
   /** Trend points: days since the probe's first run, ordinal r counting every finished run (practice included). */
   R.points = function (list) {
@@ -52,7 +68,19 @@
   };
   R.trendOf = function (list, id) {
     var p = L.probes[id];
-    return S.trend(R.points(list), { better: p.better, sigmaX: p.sigmaX, practice: p.practice, baselineN: p.core ? 2 : 1 });
+    return S.trend(R.points(list), { better: p.better, sigmaX: p.sigmaX, practice: p.practice, baselineN: p.core ? 2 : 1, drift: p.drift || 0 });
+  };
+  /** E3: the response-time trend of one probe on the device of its latest run (null when the probe has no RT). */
+  R.rtTrendOf = function (list, id) {
+    var p = L.probes[id], G = L.ledger;
+    if (!p || p.rtPerUnit == null || !G) return null;
+    var def = Object.assign({}, p, { rtPerUnit: p.rtPerUnit });
+    var pk = G.rtPoints(list.map(function (r) { return Object.assign({}, r, { est: { m: r.est.m != null && p.levelOf ? p.levelOf(r.est.m) : r.est.m, s: r.est.s } }); }), def);
+    // the trend in seconds (the model's priors are scaled for numbers of a few units): run-to-run spread beyond the
+    // median's own error 0.08 s and an early speed-up up to about 0.2 s, both working assumptions
+    var sec = pk.points.map(function (q) { return Object.assign({}, q, { y: q.y / 1000, s: q.s / 1000 }); });
+    var tr = S.trend(sec, { better: -1, sigmaX: 0.08, slopeSd: 0.5, practice: { c0: 0, sd: 0.2, q: 0.35 }, baselineN: p.core ? 2 : 1, minDays: 5 });
+    return { dev: pk.dev, points: pk.points, other: pk.other, trend: tr, ref: pk.ref };
   };
   /** Per-probe summary used by the screens and exports. */
   R.summarize = function (runs, diary) {
@@ -61,17 +89,18 @@
       var list = R.runsOf(runs, id, diary), tr = R.trendOf(list, id), last = list[list.length - 1] || null;
       var setups = {}; list.forEach(function (r) { if (!r.practice) setups[r.hp ? 'hp' : 'spk'] = 1; });
       out[id] = { id: id, runs: list, n: list.length, measured: list.filter(function (r) { return !r.practice; }).length, last: last, trend: tr,
-        mixedSetup: Object.keys(setups).length > 1 };
+        mixedSetup: Object.keys(setups).length > 1, older: id === 'diary' ? 0 : R.olderOf(runs, id).length };
     });
     return out;
   };
   /** The probe furthest below our starting guess for it (p.ref; z units, better direction); the player's pick wins. */
   R.weakestFrom = function (sum, focus) {
     if (focus && L.probes[focus]) return { weakest: focus, why: 'your pick' };
-    var best = null;
+    var best = null, map = ES.engine && ES.engine.controller && ES.engine.controller.PROBE_MAP;
     Object.keys(sum).forEach(function (id) {
       var s = sum[id], p = L.probes[id];
       if (!p || id === 'diary' || !s.measured || !p.ref) return;
+      if (map && !map[id]) return;   // Focus mode trains like Edge for a check-in the engine has no exercise for (FC-02)
       var meas = s.runs.filter(function (r) { return !r.practice; }).slice(-2), m = S.mean(meas.map(function (r) { return r.est.m; }));
       var z = p.better * (m - p.ref.m) / p.ref.s;
       if (!best || z < best.z) best = { weakest: id, z: z };
@@ -112,6 +141,11 @@
   /** Counts and the next form index per probe (form = how many runs of it exist). */
   R.nextForm = function (id) { return R.all().filter(function (r) { return r.probe === id; }).length; };
   R.prevEst = function (id) { var l = R.runsOf(R.all(), id); return l.length ? l[l.length - 1].est.m : null; };
+  /** Finished runs of the probe's current procedure (practice counting uses these). */
+  R.countOf = function (id) { return id === 'diary' ? R.runsOf([], 'diary', diaryRec()).length : R.runsOf(R.all(), id).length; };
+  /** What make() needs for E5: sentences heard (ids → count), when, and the codes of generated items heard. */
+  R.history = function (id) { var all = R.all(), G = L.ledger; return { seen: G.seen(all), lastHeard: G.lastHeard(all), avoid: G.avoid(all, id) }; };
+  R.rtTrend = function (id) { return R.rtTrendOf(R.runsOf(R.all(), id), id); };
 
   /** For the engine's Focus mode (PROBE_MAP ids). Safe to call any time. */
   L.context = function () {

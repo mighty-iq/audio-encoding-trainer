@@ -8,6 +8,7 @@ function respond(t, n, good = true) {
   if (t.ui.kind === 'choice') return { pick: good && n % 3 ? t.answer : t.ui.options[0] };
   if (t.ui.kind === 'story') return { answers: t.answer.map((a, j) => (j < 3 ? a : 'x')), effort: 5 };
   if (t.ui.kind === 'diary') return { ratings: { loud: 2, far: 4, unusual: null, memory: 3, effort: 5 } };
+  if (t.ui.kind === 'typed') return { text: good && n % 3 ? t.meta.text : t.answer.slice(0, 1).join(' ') };
   return {};
 }
 function runAll(ES, id, form, seed, good) {
@@ -76,7 +77,8 @@ export const tests = {
   },
   'every probe runs end to end on fixture materials and gives an estimate'(ES, assert) {
     for (const id of ES.lab.probeOrder) {
-      assert.ok(ES.lab.probes[id].available().ok, id + ' available on fixtures');
+      const av = ES.lab.probes[id].available();
+      assert.ok(av.ok || (id === 'space' && av.needs === 'headphones'), id + ' available on fixtures (Space: after the headphone check)');
       const { fin, trials } = runAll(ES, id, 1, 'e2e:' + id, true);
       assert.ok(trials.length === ES.lab.probes[id].n, id + ': ' + trials.length + ' trials');
       assert.ok(fin.est && typeof fin.est.m === 'number' && isFinite(fin.est.m), id + ' estimate ' + JSON.stringify(fin.est));

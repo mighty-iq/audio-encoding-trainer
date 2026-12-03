@@ -69,7 +69,9 @@
     if (nb) {
       var base = L.stats.mean(meas.slice(0, nb).map(function (r) { return r.est.m; })), bx = X((meas[0].at - t0) / DAY);
       g.appendChild(svg('line', { class: 'lc-base', x1: bx, x2: W - pad.r, y1: Y(base), y2: Y(base) }));
-      if (!compact) g.appendChild(svg('text', { class: 'lc-base-label', x: W - pad.r + 4, y: Y(base) + 4 }, 'baseline'));
+      // the label steps aside when the latest value's label would sit on it
+      var clash = Math.abs(Y(base) - Y(runs[runs.length - 1].est.m)) < 13;
+      if (!compact) g.appendChild(svg('text', { class: 'lc-base-label', x: W - pad.r + 4, y: Y(base) + (clash ? (Y(base) > Y(runs[runs.length - 1].est.m) ? 16 : -8) : 4) }, 'baseline'));
     }
     if (band) {
       var top = band.map(function (q) { return X(q.t) + ',' + Y(up ? q.lo : q.hi); }), bot = band.slice().reverse().map(function (q) { return X(q.t) + ',' + Y(up ? q.hi : q.lo); });

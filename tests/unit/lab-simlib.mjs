@@ -1,7 +1,8 @@
 // Simulated players for the Lab's change statistics (used by lab-sim.test.mjs and for the rates reported in
 // docs/dev/progress/lab.md). Each simulated player runs the real probe code (js/lab/probes*.js) trial by trial,
 // answering from a psychometric listener model, on the real schedule (practice run, two baseline runs, then
-// weekly check-ins), and the real trend model gives the verdict after every check-in.
+// weekly check-ins), and the real trend model gives the verdict after every check-in. 1.1 (E5): the probe's practice
+// runs (Matrix and Two voices two, Digits one) and the drift allowance of the verdict (js/lab/probes-11.js).
 // Listener model (assumptions, from docs/research/R4): word-level logistic with slope 0.11–0.20 per dB, lapse 2 %,
 // closed-set guessing; fixed word difficulty offsets (SD 1 dB after homogenisation) and a sentence-level random
 // effect (SD 0.6 dB) so words of one sentence co-vary; day-to-day variation 0.3 dB; practice deficit 1.77 × 0.35^(r−1) dB
@@ -15,8 +16,16 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const LAB_PURE = ['js/lab/stats.js', 'js/lab/materials.js', 'js/lab/procedures.js', 'js/lab/probes.js', 'js/lab/probes-more.js'];
-export const SCHEDULE_DAYS = [0, 1, 2, 9, 16, 23, 30];   // practice, baseline 1, baseline 2, weekly check-ins 1–4
+export const LAB_PURE = ['js/lab/stats.js', 'js/lab/materials.js', 'js/lab/procedures.js', 'js/lab/typed.js', 'js/lab/probes.js', 'js/lab/probes-more.js', 'js/lab/probes-11.js', 'js/lab/ledger.js'];
+export const SCHEDULE_DAYS = [0, 1, 2, 9, 16, 23, 30];   // 1.0: practice, baseline 1, baseline 2, weekly check-ins 1–4
+/** 1.1 (E5): the probe's practice runs, then two measured baseline runs, one a day; weekly check-ins 1–4 from a week
+    after the last baseline run. Matrix and Two voices: [0, 1, 2, 3, 10, 17, 24, 31]; Digits: [0, 1, 2, 9, 16, 23, 30]. */
+export function scheduleDays(P) {
+  const pr = typeof P.practiceRuns === 'number' ? P.practiceRuns : 1, base = [];
+  for (let d = 0; d < pr + 2; d++) base.push(d);
+  const last = base[base.length - 1];
+  return { base, weekly: [last + 7, last + 14, last + 21, last + 28], practice: pr };
+}
 
 export function loadLab(extra = []) {
   const ctx = { console, Math, Date, JSON, Object, Array, Number, String, Boolean, Error, Map, Set, Float64Array, Float32Array, Uint32Array };
@@ -41,16 +50,19 @@ export function simulatePlayer(ES, probeId, cfg) {
   const th0 = base + between * gauss(rng), s = { matrix: 0.11 + 0.09 * rng.next(), digits: 0.11 + 0.09 * rng.next(), twovoices: 0.05 + 0.05 * rng.next() }[probeId];
   const wordOff = {};
   const offOf = (w) => { if (wordOff[w] === undefined) wordOff[w] = (cfg.wordSd ?? 1.0) * gauss(ES.core.rng('word:' + w)); return wordOff[w]; };
-  const gainStart = SCHEDULE_DAYS[2], gainEnd = SCHEDULE_DAYS[SCHEDULE_DAYS.length - 1];
+  const SD = scheduleDays(P), days = SD.base.concat(SD.weekly);
+  const gainStart = SD.base[SD.base.length - 1], gainEnd = days[days.length - 1];
   const policy = cfg.policy || (probeId === 'matrix' ? 'default' : 'single');
   const runs = [], verdicts = [];
   let prevEst, r = 0;
-  const trendNow = () => S.trend(runs, { better: P.better, sigmaX: P.sigmaX, practice: P.practice });
+  const trendNow = () => S.trend(runs, { better: P.better, sigmaX: P.sigmaX, practice: P.practice, drift: cfg.allowance === false ? 0 : (P.drift || 0) });
   function doRun(day) {
     const deficit = (cfg.practice ?? 1.77) * Math.pow(0.35, r);
     const frac = Math.max(0, Math.min(1, (day - gainStart) / (gainEnd - gainStart)));
     const g = cfg.gain * (cfg.shape === 'step' ? (day > gainStart ? 1 : 0) : cfg.shape === 'exp' ? (day > gainStart ? (1 - Math.exp(-(day - gainStart) / 10)) / (1 - Math.exp(-(gainEnd - gainStart) / 10)) : 0) : frac);
-    const thDay = th0 + deficit - g + (cfg.daySd ?? 0.3) * gauss(rng);
+    // cfg.drift: a procedural gain per check-in day after the baseline that is not training (E5's ≈ 0.1 dB a session)
+    const dr = (cfg.drift || 0) * runs.filter((x, i) => x.t > gainStart && (i === 0 || x.t !== runs[i - 1].t)).length;
+    const thDay = th0 + deficit - g - dr + (cfg.daySd ?? 0.3) * gauss(rng);
     const run = P.make(r, rng.fork('run' + r), { prevEst, playerSeed: 'p' + cfg.player });
     let t;
     while ((t = run.next())) {
@@ -71,12 +83,12 @@ export function simulatePlayer(ES, probeId, cfg) {
     }
     const f = run.finish();
     prevEst = f.est.m;
-    runs.push({ t: day, y: f.est.m, s: f.est.s, r: r + 1, practice: r === 0, truth: thDay });
+    runs.push({ t: day, y: f.est.m, s: f.est.s, r: r + 1, practice: r < SD.practice, truth: thDay });
     r++;
   }
-  SCHEDULE_DAYS.slice(0, 3).forEach(doRun);                       // practice, baseline 1, baseline 2
+  SD.base.forEach(doRun);                                         // practice runs, baseline 1, baseline 2
   let last = null;
-  SCHEDULE_DAYS.slice(3).forEach((day, c) => {                    // weekly check-ins 1–4
+  SD.weekly.forEach((day, c) => {                                 // weekly check-ins 1–4
     const twice = policy === 'double' || (policy === 'default' && c < 8 && !(last && last.verdict === 'clear'));
     doRun(day);
     if (twice) doRun(day + 0.02);

@@ -54,34 +54,21 @@
     var host = u.el('div', { class: 'trial-host' });
     rootEl.appendChild(u.el('div', { class: 'trial lab-run', 'data-lab-run': def ? def.id : '' }, [bar, host]));
     cur = { host: host, dots: dots, def: def, items: items, i: i, kind: kind, done: done, run: null, player: null, widget: null, tok: 0, state: 'intro', trial: null, prevInSet: !!ES.ui.inSet };
-    cur.onVis = function () { if (root.document.hidden && cur && (cur.state === 'listen' || cur.state === 'loading' || cur.state === 'answer')) openPause(); };
+    cur.onVis = function () { if (root.document.hidden && cur && (cur.state === 'listen' || cur.state === 'loading' || cur.state === 'cue' || cur.state === 'answer')) openPause(); };
     root.document.addEventListener('visibilitychange', cur.onVis);
+    ['pointerdown', 'keydown', 'input'].forEach(function (ev) { root.document.addEventListener(ev, onInput, true); });
     if (!def) { summary(); return; }
     var av = def.available();
     if (!av.ok) { notAvailable(av.why); return; }
     intro();
   }
 
-  /** Test aid for agents that cannot hear (test builds only, `?captions=1` or ES_CONFIG.captions; the rule of
-      js/ui/trialview.js showCaption): what the probe sound said. Never in release builds. */
-  function captionsOn() {
-    try { return !!ES.TEST_BUILD && (!!(ES.CONFIG && ES.CONFIG.captions) || /[?&]captions=1(&|$)/.test(String(root.location.search))); } catch (e) { return false; }
+  /** E5: how many never-heard sentences Open sentences has left for this player. */
+  function openLeft() {
+    var p = L.probes.open, left = p.left(L.ledger.seen(R().all()));
+    return left >= p.n ? 'New sentences for you: ' + left + ', about ' + Math.floor(left / p.n) + (Math.floor(left / p.n) === 1 ? ' run.' : ' runs.') + ' Each sentence is heard once.'
+      : 'You have heard nearly every sentence this check-in has, so some come back; new ones arrive in a later build.';
   }
-  function saidText(t) {
-    if (t.ui.kind === 'keypad') return t.answer.join(' ');
-    if (t.ui.kind === 'choice') {
-      var it = (M().idx().twovoices.items || []).filter(function (x) { return x.key === t.answer; })[0];
-      return (it ? it.text + ' (' + it.key + ')' : t.answer) + ' · others: ' + t.meta.items.slice(1).join(', ');
-    }
-    if (t.ui.kind === 'story') return '“' + (t.meta.title || 'story') + '”';
-    return (t.answer || []).join(' ');
-  }
-  function caption(statusEl, t, extra) {
-    if (!captionsOn() || !statusEl) return;
-    statusEl.textContent = '';
-    statusEl.appendChild(U().el('span', { class: 'trial-caption', 'data-caption': '' }, 'Test aid · said: ' + saidText(t) + (extra || '')));
-  }
-  function M() { return L.materials; }
   /** setTimeout bound to the current run: it does nothing if another run (or no run) is mounted by then. */
   function later(fn, ms) { var me = cur; setTimeout(function () { if (cur && cur === me && cur.state !== 'done') fn(); }, ms); }
   function panel(children) { var u = U(); U().clear(cur.host); var p = u.el('section', { class: 'card lab-panel' }, children); cur.host.appendChild(p); return p; }
@@ -95,7 +82,8 @@
     panel([u.el('h1', { 'data-autofocus': '' }, cur.def.name), u.el('p', null, why || 'This check-in arrives in a later build.'), nextButton()]);
   }
   function intro() {
-    var u = U(), def = cur.def, practice = def.id !== 'diary' && finishedRuns(def.id) === 0;
+    var u = U(), def = cur.def, done = finishedRuns(def.id), pr = typeof def.practiceRuns === 'number' ? def.practiceRuns : 1;
+    var practice = def.id !== 'diary' && done < pr;   // E5: sentence probes count from their third run
     cur.practice = practice;
     var hp = settings().headphones;
     panel([
@@ -103,8 +91,9 @@
       u.el('h1', { 'data-autofocus': '' }, def.name),
       u.el('p', { class: 'lead' }, def.short),
       u.el('p', null, [u.el('strong', null, 'How to answer: '), def.answerHow]),
-      u.el('p', { class: 'hint' }, practice ? 'This first run is practice: it teaches the task and does not count toward your trend. There is no right-or-wrong feedback during check-ins.'
-        : 'No right-or-wrong feedback during check-ins: just your best answer each time.'),
+      u.el('p', { class: 'hint' }, practice ? (pr > 1 ? 'Practice run ' + (done + 1) + ' of ' + pr + ': it teaches the task and does not count toward your trend.' : 'This first run is practice: it teaches the task and does not count toward your trend.') +
+        ' There is no right-or-wrong feedback during check-ins.' : 'No right-or-wrong feedback during check-ins: just your best answer each time.'),
+      def.id === 'open' ? u.el('p', { class: 'hint', 'data-lab-left': '' }, openLeft()) : null,
       def.id === 'diary' ? null : u.el('p', { class: 'hint' }, 'Sound: ' + (hp ? 'headphones' : 'speaker') + '. Use the same setup each time; a quiet spot helps.'),
       ES.ui.button(def.id === 'diary' ? 'Start the diary' : 'Start', { kind: 'primary', wide: true, attrs: { 'data-lab-start': '' }, onClick: begin })
     ]);
@@ -112,10 +101,12 @@
   function begin() {
     var def = cur.def, A = ES.audio;
     if (def.id !== 'diary' && A && A.ctx && A.ctx.ensure) { try { A.ctx.ensure(); if (A.ctx.unlock) A.ctx.unlock(); } catch (e) { report(e); } }
-    var form = R().nextForm(def.id), pid = R().pid(), seed = 'lab:' + pid + ':' + def.id + ':' + form + ':' + Date.now().toString(36);
-    try { cur.run = def.make(form, ES.core.rng(seed), { prevEst: R().prevEst(def.id), playerSeed: pid }); }
+    var form = R().nextForm(def.id), pid = R().pid(), seed = 'lab:' + pid + ':' + def.id + ':' + form + ':' + Date.now().toString(36), hist = {};
+    try { hist = R().history(def.id); } catch (e) { report(e); }
+    try { cur.run = def.make(form, ES.core.rng(seed), { prevEst: R().prevEst(def.id), playerSeed: pid, seen: hist.seen, lastHeard: hist.lastHeard, avoid: hist.avoid }); }
     catch (e) { report(e); notAvailable('This check-in could not start: ' + (e && e.message || e)); return; }
     cur.form = form; cur.seed = seed; cur.t0 = Date.now(); cur.hp = !!settings().headphones;
+    try { cur.dev = L.ledger.device(); } catch (e) { cur.dev = null; }
     ES.ui.inSet = true;
     root.document.documentElement.classList.add('in-trial');
     if (cur.run.preview) preview(); else loop();
@@ -130,7 +121,12 @@
       p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
     });
   }
-  function render(spec, seed) { return Promise.resolve(ES.audio.render(spec, { seed: seed })).then(function (r) { return r && r.buffer ? r.buffer : r; }); }
+  function render(spec, seed) {
+    return Promise.resolve(ES.audio.render(spec, { seed: seed })).then(function (r) {
+      if (cur && r && r.report && r.report.spatial && spec.spatial && spec.spatial !== 'mono') cur.spatial = r.report.spatial;   // Space: 'hrtf' or the 'ild' head model
+      return r && r.buffer ? r.buffer : r;
+    });
+  }
   /** Resolves true when the audio context runs (tries to resume a suspended one first). */
   function running() {
     var c = ES.audio && ES.audio.ctx;
@@ -226,8 +222,10 @@
     cur.heardPauses = 0;
     var p = cur.run.progress();
     paintDots(p.n, p.i);
-    if (t.ui.kind === 'story') { story(t); return; }
-    if (t.ui.kind === 'diary') { diary(t); return; }
+    if (t.ui.kind === 'story' || t.ui.kind === 'diary') {
+      if (RN.parts && RN.parts[t.ui.kind]) RN.parts[t.ui.kind](t); else notAvailable('This check-in needs the newest app files: reload the page.');
+      return;
+    }
     stageTrial(t);
   }
   function stageTrial(t) {
@@ -235,59 +233,40 @@
     var onAnswer = function (resp) {
       if (!cur || cur.state !== 'answer') return;
       cur.state = 'saving';
+      resp = resp || {};
+      resp.rt = rtNow();   // E3: [first input, answer] in ms after the keys opened (null after a pause)
       try { cur.run.record(t, resp); } catch (e) { report(e); }
       status.textContent = 'Next…';
       later(loop, 350);
     };
-    var w = t.ui.kind === 'matrix' ? L.ui.matrixPanel(t.ui.columns, onAnswer) : t.ui.kind === 'keypad' ? L.ui.keypad(t.ui.len || 3, onAnswer) : L.ui.choice(t.ui.options, onAnswer);
+    var k = t.ui.kind, w = k === 'matrix' ? L.ui.matrixPanel(t.ui.columns, onAnswer) : k === 'keypad' ? L.ui.keypad(t.ui.len || 3, onAnswer)
+      : k === 'typed' ? L.ui.typed(onAnswer, { label: t.ui.prompt }) : L.ui.choice(t.ui.options, onAnswer);
     if (cur.widget && cur.widget.destroy) cur.widget.destroy();
     cur.widget = w;
     u.clear(cur.host);
-    var prompt = t.ui.kind === 'matrix' ? null : u.el('p', { class: 'lab-prompt' }, t.ui.prompt);
-    cur.host.appendChild(u.el('div', { class: 'lab-stage', 'data-lab-trial': String(t.i), 'data-lab-kind': t.ui.kind }, [status, prompt, w.el]));
+    // Space: the target's name (its call sign) shows before the sound and stays, unchanged, while it plays; the status
+    // shares its line (a trial still fits 360×640 with ten rows of keys)
+    var cue = null;
+    if (t.ui.cue) { status = u.el('span', { class: 'lab-status', 'aria-live': 'polite' }); cue = u.el('div', { class: 'lab-cue', 'data-lab-cue': '' }, [u.el('span', { class: 'hint' }, 'Listen for'), u.el('strong', null, t.ui.cue), status]); }
+    var prompt = k === 'matrix' ? null : u.el('p', { class: 'lab-prompt' }, t.ui.prompt);
+    cur.host.appendChild(u.el('div', { class: 'lab-stage', 'data-lab-trial': String(t.i), 'data-lab-kind': k }, [cue ? null : status, cue, prompt, w.el]));
     cur.replay = function () { sound(t.audio, t.seed, status, 'Listen…', ready); };
-    function ready() { if (!cur) return; cur.state = 'answer'; status.textContent = t.ui.kind === 'matrix' ? 'One word per column, then Done.' : ''; caption(status, t); w.enable(); }
-    cur.replay();
+    function ready() {
+      if (!cur) return;
+      cur.state = 'answer'; cur.openAt = Date.now(); cur.firstAt = 0; cur.rtVoid = false;
+      status.textContent = k === 'matrix' ? (t.ui.cue ? '· four words, then Done' : 'One word per column, then Done.') : k === 'typed' ? 'Type it, then Done.' : '';
+      if (RN.parts) RN.parts.caption(status, t);
+      w.enable();
+    }
+    if (t.ui.cue) { cur.state = 'cue'; later(function () { if (cur.state === 'cue') cur.replay(); }, 900); }   // the name shows ≥ 0.9 s before the sound
+    else cur.replay();
   }
-  function story(t) {
-    var u = U(), status = u.el('p', { class: 'lab-status', 'aria-live': 'polite' }), answers = [], qi = 0;
-    u.clear(cur.host);
-    cur.host.appendChild(u.el('div', { class: 'lab-stage', 'data-lab-kind': 'story' }, [u.el('p', { class: 'lab-prompt' }, t.meta.title ? '“' + t.meta.title + '”' : 'A short story'), status]));
-    var secs = Math.max(10, Math.round(((t.audio && t.audio.dur || 42) - 2) / 5) * 5);   // the passage itself (≈ 35–40 s)
-    cur.replay = function () { sound(t.audio, t.seed, status, 'Listen to the whole story (about ' + secs + ' seconds)…', function () { cur.state = 'answer'; question(); }); };
-    function question() {
-      if (qi >= t.ui.questions.length) { effort(); return; }
-      var q = t.ui.questions[qi], w = L.ui.choice(q.options, function (r) { answers[qi] = r.pick; qi++; later(question, 250); }, { list: true, label: q.q });
-      if (cur.widget && cur.widget.destroy) cur.widget.destroy();
-      cur.widget = w;
-      paintDots(t.ui.questions.length + 1, qi);
-      u.clear(cur.host);
-      var qs = u.el('p', { class: 'lab-status' }, 'Question ' + (qi + 1) + ' of ' + t.ui.questions.length);
-      caption(qs, t, ' · answer: ' + q.answer);
-      cur.host.appendChild(u.el('div', { class: 'lab-stage', 'data-lab-kind': 'question', 'data-q': String(qi) }, [qs, u.el('p', { class: 'lab-q' }, q.q), w.el]));
-      w.enable();
-    }
-    function effort() {
-      paintDots(t.ui.questions.length + 1, t.ui.questions.length);
-      var w = L.ui.scale(function (r) { cur.state = 'saving'; try { cur.run.record(t, { answers: answers, effort: r.v }); } catch (e) { report(e); } later(loop, 250); }, { lo: 'very little', hi: 'a lot' });
-      u.clear(cur.host);
-      cur.host.appendChild(u.el('div', { class: 'lab-stage', 'data-lab-kind': 'effort' }, [u.el('p', { class: 'lab-q' }, 'How much effort did listening take?'), w.el]));
-      w.enable();
-    }
-    cur.replay();
-  }
-  function diary(t) {
-    var u = U(), items = t.ui.items, ratings = {}, k = 0;
-    cur.state = 'answer';
-    function step() {
-      if (k >= items.length) { cur.state = 'saving'; try { cur.run.record(t, { ratings: ratings }); } catch (e) { report(e); } loop(); return; }
-      paintDots(items.length, k);
-      var it = items[k], w = L.ui.scale(function (r) { ratings[it.id] = r.v; k++; later(step, 200); }, { lo: 'very hard', hi: 'very easy', none: 'Did not happen this week' });
-      u.clear(cur.host);
-      cur.host.appendChild(u.el('div', { class: 'lab-stage', 'data-lab-kind': 'diary', 'data-item': it.id }, [u.el('p', { class: 'lab-status' }, 'This past week · ' + (k + 1) + ' of ' + items.length), u.el('p', { class: 'lab-q' }, it.text), w.el]));
-      w.enable();
-    }
-    step();
+  /** E3: the first tap or key after the answer keys open, from any widget (capture phase, so nothing is missed). */
+  function onInput() { if (cur && cur.state === 'answer' && !cur.firstAt) cur.firstAt = Date.now(); }
+  function rtNow() {
+    if (!cur || !cur.openAt || cur.rtVoid) return null;
+    var now = Date.now();
+    return [cur.firstAt ? cur.firstAt - cur.openAt : now - cur.openAt, now - cur.openAt];
   }
   function replay() { if (cur && typeof cur.replay === 'function') { stopSound(); cur.replay(); } }
 
@@ -301,7 +280,10 @@
       saved = ES.core.store.update('diary', function (d) { d.entries = (d.entries || []).filter(function (e) { return e.week !== wk; }).concat([{ week: wk, at: cur.t0, items: items }]); });
     } else {
       var rec = { id: u.uid('run'), probe: def.id, form: cur.form, seed: cur.seed, at: cur.t0, end: now, practice: !!cur.practice, kind: cur.kind,
-        proc: def.proc, est: fin.est, n: fin.n, unit: def.unit, trials: fin.trials, extra: fin.extra, edge: fin.edge || null, hp: cur.hp, aborted: false };
+        proc: cur.run.proc || def.proc, est: fin.est, n: fin.n, unit: def.unit, trials: fin.trials, extra: fin.extra, edge: fin.edge || null, hp: cur.hp, aborted: false };
+      if (fin.items) rec.items = fin.items;           // E5: the sentences heard, never given again
+      if (cur.dev) rec.dev = cur.dev;                 // E3: response times compare within one device
+      if (cur.spatial) rec.spatial = cur.spatial;
       saved = R().add(rec);
       ES.hooks.emit('lab:run', { probe: def.id, est: fin.est, practice: !!cur.practice, kind: cur.kind });
     }
@@ -317,7 +299,8 @@
       u.el('p', { class: 'eyebrow mono' }, def.name + ' · ' + (cur.practice ? 'practice run' : KIND[cur.kind] || 'run') + (saved ? ' · saved' : ' · not saved on this device')),
       u.el('h1', { 'data-autofocus': '' }, [u.el('span', { class: 'mono' }, value), fin.est.s && def.id !== 'diary' ? u.el('span', { class: 'hint' }, ' give or take ' + (def.unit === 'dB' ? U().round(fin.est.s, 1) + '\u00a0dB' : def.id === 'rooms' ? '×' + U().round(Math.pow(2, fin.est.s / 6.02), 1) + ' in distance' : Math.round(fin.est.s) + ' points')) : null]),
       u.el('p', null, line),
-      fin.edge ? u.el('p', { class: 'hint' }, fin.edge === 'hi' ? 'You reached the easy end of this check-in’s range: the true value may be better still.' : 'You reached the hard end of this check-in’s range.') : null,
+      fin.edge ? u.el('p', { class: 'hint', 'data-lab-edge': fin.edge }, fin.edge === 'top' ? 'You reached the far end of this check-in’s range: your true value may be better still.'
+        : 'This run reached the easiest setting this check-in has, so the result is only approximate.') : null,
       ES.core.playtest && ES.core.playtest.enabled() ? ES.core.playtest.ratingEl('probe:' + def.id, {}) : null,
       invites, nextButton()
     ]);
@@ -336,10 +319,11 @@
   // ---- pause and abort (M7: one replay per trial after a pause; a second pause while it plays voids the trial)
   function openPause() {
     if (!cur || cur.state === 'done' || cur.state === 'intro' || ES.ui.sheetOpen()) return;
-    var wasListening = cur.state === 'listen' || cur.state === 'loading';
+    var wasListening = cur.state === 'listen' || cur.state === 'loading' || cur.state === 'cue';
     var heard = cur.state === 'listen' && !!cur.trial && Date.now() - (cur.playAt || 0) > 500;
     if (wasListening) { stopSound(); cur.state = 'paused'; }
     var again = heard && cur.heardPauses >= 1;
+    if (cur.state === 'answer') cur.rtVoid = true;   // E3: a pause makes this answer's time meaningless
     var h = ES.ui.sheet({ title: 'Paused', body: (heard ? (again ? 'This sound was already replayed once, so Resume sets it aside (it does not count) and brings a new one. '
       : 'Resume plays this sound once more from the start; a second pause while it plays sets it aside and brings a new one (it does not count). ') : '') +
       'This run is saved only when it is complete.',
@@ -380,10 +364,14 @@
     stopSound();
     if (cur.widget && cur.widget.destroy) cur.widget.destroy();
     root.document.removeEventListener('visibilitychange', cur.onVis);
+    ['pointerdown', 'keydown', 'input'].forEach(function (ev) { root.document.removeEventListener(ev, onInput, true); });
     if (cur.state !== 'done') ES.ui.inSet = cur.prevInSet;
     root.document.documentElement.classList.remove('in-trial');
     cur = null;
   }
+  /** Shared with js/lab/runner-parts.js (the story, question and diary stages). */
+  RN._ = { cur: function () { return cur; }, U: U, panel: function (c) { return panel(c); }, paintDots: function (n, k) { paintDots(n, k); }, later: later,
+    sound: function (spec, seed, st, text, then) { sound(spec, seed, st, text, then); }, loop: function () { loop(); }, report: report };
   RN.state = function () { return cur ? { state: cur.state, probe: cur.def && cur.def.id, trial: cur.trial, voids: cur.voids || 0, noSound: cur.noSound || 0,
     heardPauses: cur.heardPauses || 0, answered: cur.run ? cur.run.i : 0 } : null; };
   ES.ui.screens.probe = { mount: mount, unmount: unmount, deepLink: false };

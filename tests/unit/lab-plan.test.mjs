@@ -23,10 +23,11 @@ export const tests = {
     assert.equal(s.due, null);
     assert.ok(/first training session/.test(s.next.text));
   },
-  'baseline: five blocks on five days, one a day; practice first, then two measured runs for core probes'(ES, assert) {
+  'baseline (1.1 E5): six blocks on six days, one a day; sentence probes practise twice, core probes then measure twice'(ES, assert) {
     const st = { runs: [], diary: { entries: [] }, sessions: [{ start: T0 - 3600e3, end: T0 - 1800e3, activeMs: 900e3 }] };
-    const kinds = [];
-    for (let d = 0; d < 5; d++) {
+    const kinds = [], NB = ES.lab.schedule.BLOCKS.length;
+    assert.equal(NB, 6);
+    for (let d = 0; d < NB; d++) {
       const sch = doDue(ES, st, d);
       assert.ok(sch.due, 'block due on day ' + d);
       assert.equal(sch.due.kind, 'baseline');
@@ -35,22 +36,23 @@ export const tests = {
       assert.equal(again.due, null, 'one block a day');
       assert.ok(again.todayDone);
     }
-    assert.deepEqual(kinds, ['matrix:practice digits:practice', 'matrix:measured digits:measured twovoices:practice',
-      'matrix:measured digits:measured twovoices:measured', 'twovoices:measured rooms:practice newvoice:practice story:practice',
-      'rooms:measured newvoice:measured story:measured diary:measured']);   // C13: Story gets practice + 1 like the others
-    const done = ES.lab.schedule(Object.assign({}, st, { now: T0 + 5 * DAY }));
+    assert.deepEqual(kinds, ['matrix:practice digits:practice', 'matrix:practice digits:measured twovoices:practice',
+      'matrix:measured digits:measured twovoices:practice', 'matrix:measured twovoices:measured open:practice',
+      'twovoices:measured open:practice rooms:practice diary:measured', 'open:measured rooms:measured newvoice:practice story:practice']);
+    const done = ES.lab.schedule(Object.assign({}, st, { now: T0 + NB * DAY }));
     assert.ok(done.baseline.complete);
     assert.equal(done.phase, 'weekly');
     const minutes = kinds.map((k, i) => ES.lab.schedule.BLOCKS[i].reduce((a, s) => a + ES.lab.probes[s[0]].minutes, 0));
-    assert.ok(minutes.every((m) => m <= 9), 'blocks stay short: ' + minutes.join(', '));
+    assert.ok(minutes.every((m) => m <= 10), 'blocks stay short: ' + minutes.join(', '));
+    assert.ok(/6 blocks in all/.test(ES.lab.schedule({ runs: [], diary: { entries: [] }, sessions: [], now: T0 }).next.text));
   },
   'weekly check-in after 6.5 days: Matrix twice (not yet clear), Two voices, one rotating probe, the Diary'(ES, assert) {
     const st = { runs: [], diary: { entries: [] }, sessions: [{ start: T0, end: T0 + 900e3, activeMs: 900e3 }] };
-    for (let d = 0; d < 5; d++) doDue(ES, st, d);
-    assert.equal(ES.lab.schedule(Object.assign({}, st, { now: T0 + 10 * DAY })).due, null, 'not yet: 6 days after the last block');
+    for (let d = 0; d < 6; d++) doDue(ES, st, d);
+    assert.equal(ES.lab.schedule(Object.assign({}, st, { now: T0 + 11 * DAY })).due, null, 'not yet: 6 days after the last block');
     const rot = [];
-    let day = 11;
-    for (let w = 0; w < 5; w++) {
+    let day = 12;
+    for (let w = 0; w < 7; w++) {
       st.sessions.push({ start: T0 + day * DAY - 3600e3, end: T0 + day * DAY - 1800e3, activeMs: 900e3 });
       const sch = doDue(ES, st, day);
       assert.ok(sch.due && sch.due.kind === 'weekly', 'weekly due on day ' + day);
@@ -59,24 +61,50 @@ export const tests = {
       assert.ok(items[2].second && items[2].role === 'measured' && !items[0].second, 'the third item is the second Matrix run');
       assert.ok(sch.due.twice && /twice until its trend reads clear/.test(sch.due.note));
       assert.ok(/in new combinations every time/.test(sch.due.note) && !/new sentences every time/.test(sch.due.note), 'C14 wording');
-      assert.ok(/about 8 in 10 times by the fourth check-in, against 6 in 10 with one run/.test(sch.due.note) && !/weeks sooner/.test(sch.due.note), 'C38 wording');
+      assert.ok(/about \d in 10 times by the fourth check-in, against \d in 10 with one run/.test(sch.due.note) && !/weeks sooner/.test(sch.due.note), 'C38 wording');
       assert.ok(ids.indexOf('diary') >= 0);
-      rot.push(ids.find((id) => ['matrix', 'twovoices', 'diary'].indexOf(id) < 0));
+      const r = items.find((i) => ['matrix', 'twovoices', 'diary'].indexOf(i.probe) < 0);
+      rot.push(r.probe + ':' + r.role);
       assert.ok(sch.due.minutes >= 11 && sch.due.minutes <= 12.5, 'about 11–12 minutes while the Matrix runs twice: ' + sch.due.minutes);
       const after = ES.lab.schedule(Object.assign({}, st, { now: T0 + day * DAY + 3600e3 }));
       assert.equal(after.extra.length, 0, 'no optional extra: the check-in already held two Matrix runs');
       day += 7;
     }
-    assert.deepEqual(rot, ['digits', 'rooms', 'newvoice', 'story', 'digits']);
+    // New voice and Story got their practice run in the last block: their measured run comes first (held slot);
+    // then the probe that has waited longest (Space needs headphones, so it never comes here)
+    assert.deepEqual(rot, ['newvoice:measured', 'story:measured', 'digits:measured', 'open:measured', 'rooms:measured', 'newvoice:measured', 'story:measured']);
+  },
+  '1.1 probes reach a player past the 1.0 baseline through the rotation, one run a week, never back to a baseline'(ES, assert) {
+    // a 1.0 player: the 1.0 baseline (Matrix 3, Digits 3, Two voices 3, Rooms/New voice/Story 2, a diary), with or without check-ins
+    const st = { runs: [], diary: { entries: [{ week: 'w0', at: T0 + 4 * DAY, items: [{ id: 'loud', v: 3 }] }] }, sessions: [{ start: T0, end: T0 + 900e3, activeMs: 900e3 }] };
+    const add = (probe, d, kind, practice) => { const r = run(probe, T0 + d * DAY, kind); r.practice = !!practice; r.proc = probe + '-1'; st.runs.push(r); };
+    [['matrix', 0, 1], ['digits', 0, 1], ['matrix', 1], ['digits', 1], ['twovoices', 1, 1], ['matrix', 2], ['digits', 2], ['twovoices', 2], ['twovoices', 3],
+      ['rooms', 3, 1], ['newvoice', 3, 1], ['story', 3, 1], ['rooms', 4], ['newvoice', 4], ['story', 4]].forEach((x) => add(x[0], x[1], 'baseline', x[2]));
+    [11, 18].forEach((d) => { add('matrix', d, 'weekly'); add('twovoices', d, 'weekly'); add('digits', d, 'weekly'); });
+    let day = 25;
+    const seen = [];
+    for (let w = 0; w < 4; w++) {
+      st.sessions.push({ start: T0 + day * DAY - 3600e3, end: T0 + day * DAY - 1800e3, activeMs: 900e3 });
+      const sch = doDue(ES, st, day);
+      assert.equal(sch.phase, 'weekly', 'stays in the weekly check-ins (week ' + w + ')');
+      const r = sch.due.items.find((i) => ['matrix', 'twovoices', 'diary'].indexOf(i.probe) < 0);
+      seen.push(r.probe + ':' + r.role);
+      day += 7;
+    }
+    assert.deepEqual(seen.slice(0, 3), ['open:practice', 'open:practice', 'open:measured'], 'Open sentences: two practice runs, then measured: ' + seen.join(' '));
+    // the same player before any check-in: the finished 1.0 baseline counts, the first check-in is weekly
+    st.runs = st.runs.filter((r) => r.kind === 'baseline');
+    const first = ES.lab.schedule(Object.assign({}, st, { now: T0 + 12 * DAY }));
+    assert.equal(first.phase, 'weekly'); assert.equal(first.due.kind, 'weekly');
   },
   'the second Matrix run stops after a clear verdict and after 8 check-ins; then it is an optional extra'(ES, assert) {
     const st = { runs: [], diary: { entries: [] }, sessions: [{ start: T0, end: T0 + 900e3, activeMs: 900e3 }] };
-    for (let d = 0; d < 5; d++) doDue(ES, st, d);
+    for (let d = 0; d < 6; d++) doDue(ES, st, d);
     const clear = () => ({ ok: true, verdict: 'clear' }), unclear = () => ({ ok: true, verdict: 'unclear' });
-    const s1 = ES.lab.schedule(Object.assign({}, st, { now: T0 + 11 * DAY, trend: clear }));
+    const s1 = ES.lab.schedule(Object.assign({}, st, { now: T0 + 12 * DAY, trend: clear }));
     assert.deepEqual(s1.due.items.map((i) => i.probe).filter((id) => id === 'matrix').length, 1, 'clear: one Matrix run');
     assert.ok(!s1.due.twice && s1.due.minutes <= 9.5, 'clear: about 8–9 minutes (' + s1.due.minutes + ')');
-    let day = 11;
+    let day = 12;
     for (let w = 0; w < 8; w++) { st.sessions.push({ start: T0 + day * DAY - 3600e3, end: T0 + day * DAY - 1800e3, activeMs: 900e3 }); doDue(ES, Object.assign(st, { trend: unclear }), day); day += 7; }
     const s9 = ES.lab.schedule(Object.assign({}, st, { now: T0 + day * DAY, trend: unclear }));
     assert.equal(s9.due.title, 'Weekly check-in 9');
@@ -99,7 +127,7 @@ export const tests = {
   },
   'after 14 days away the check-in is a retention check, never a penalty'(ES, assert) {
     const st = { runs: [], diary: { entries: [] }, sessions: [{ start: T0, end: T0 + 900e3, activeMs: 900e3 }] };
-    for (let d = 0; d < 5; d++) doDue(ES, st, d);
+    for (let d = 0; d < 6; d++) doDue(ES, st, d);
     const sch = ES.lab.schedule(Object.assign({}, st, { now: T0 + 30 * DAY }));
     assert.equal(sch.due.kind, 'retention');
     assert.ok(/nothing to catch up/i.test(sch.due.note));
@@ -111,7 +139,15 @@ export const tests = {
     const runs = [run('matrix', T0, 'baseline', -5), run('matrix', T0 + DAY, 'baseline', -6), run('matrix', T0 + 2 * DAY, 'baseline', -6.2)];
     runs[0].practice = true;
     const pts = R.points(R.runsOf(runs, 'matrix'));
-    assert.deepEqual(pts.map((p) => [p.t, p.r, p.practice]), [[0, 1, true], [1, 2, false], [2, 3, false]]);
+    // E5: a sentence probe counts from its third run, so a 1.0 run 2 (stored as measured) is practice in 1.1
+    assert.deepEqual(pts.map((p) => [p.t, p.r, p.practice]), [[0, 1, true], [1, 2, true], [2, 3, false]]);
+    const dg = R.runsOf([run('digits', T0, 'baseline'), run('digits', T0 + DAY, 'baseline')], 'digits');
+    assert.deepEqual(dg.map((r) => r.practice), [true, false], 'digits count from the second run');
+    // 1.0 edge words become the end of the range reached: Matrix 'lo' (a very low threshold) = top; New voice 'hi' = top
+    assert.equal(R.normalize({ probe: 'matrix', at: 1, edge: 'lo', est: { m: -21, s: 1 } }).edge, 'top');
+    assert.equal(R.normalize({ probe: 'matrix', at: 1, edge: 'hi', est: { m: 11, s: 1 } }).edge, 'bottom');
+    assert.equal(R.normalize({ probe: 'newvoice', at: 1, edge: 'hi', est: { m: 99, s: 1 } }).edge, 'top');
+    assert.equal(R.normalize({ probe: 'rooms', at: 1, edge: 'hi', est: { m: 24, s: 1 } }).edge, 'top');
     const d = R.runsOf([], 'diary', { entries: [{ week: '2026-W45', at: T0, items: [{ id: 'loud', v: 2 }, { id: 'far', v: 4 }, { id: 'memory', v: 3 }] }] });
     assert.equal(d.length, 1); assert.equal(d[0].est.m, 3);
   },
@@ -129,8 +165,9 @@ export const tests = {
       const R = ES.lab.records;
       R.add(Object.assign(run('matrix', T0, 'baseline', -5), { practice: true }));
       R.add(run('matrix', T0 + DAY, 'baseline', -6));
-      assert.equal(R.all().length, 2);
-      assert.equal(R.summary().matrix.measured, 1);
+      R.add(run('matrix', T0 + 2 * DAY, 'baseline', -6.1));
+      assert.equal(R.all().length, 3);
+      assert.equal(R.summary().matrix.measured, 1, 'E5: runs 1 and 2 of a sentence probe are practice');
       const p = R.pid();
       assert.ok(/^p[a-z0-9]{4,}$/i.test(p));
       assert.equal(R.pid(), p);

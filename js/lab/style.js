@@ -113,7 +113,22 @@
     '.lab-events{list-style:none;margin:0;padding:0}',
     '.lab-events li{padding:8px 0;border-bottom:1px solid var(--rule);font-size:var(--fs-1)}',
     '.lab-chips{display:flex;flex-wrap:wrap;gap:6px}',
-    '.lab-chips .lab-key{min-height:44px;padding:0 12px;font-size:13px}'
+    '.lab-chips .lab-key{min-height:44px;padding:0 12px;font-size:13px}',
+    // 1.1: typed answers (E1), the Space name cue (E4), the Lab and the diary side by side (E5)
+    '.lab-typed{display:grid;gap:8px}',
+    '.lab-type{width:100%;box-sizing:border-box;min-height:64px;padding:8px 10px;border:1px solid var(--rule-2);border-radius:var(--r-1);background:var(--surface);',
+    'color:var(--ink);font:400 16px/1.35 var(--font);resize:none}',
+    '.lab-type:focus{outline:2px solid var(--focus);outline-offset:1px}',
+    '.lab-type:disabled{color:var(--ink-3);background:var(--surface-2)}',
+    '.lab-cue{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 6px;margin:0;font-size:var(--fs-3);min-height:1.4em}',
+    '.lab-cue strong{font-weight:700}',
+    '.lab-cue .lab-status{min-height:0;text-align:left}',
+    '.lab-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}',
+    '.lab-half{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid var(--rule);border-radius:var(--r-2);background:var(--surface);color:var(--ink);text-decoration:none;min-height:44px;min-width:0}',
+    '.lab-half .eyebrow{margin:0}',
+    '.lab-half-name{font-weight:700}',
+    '.lab-half .lab-card-val{text-align:left}',
+    '.lab-half .lab-verdict{align-self:flex-start}'
   ].join('\n');
   L.ui.css = function () {
     var d = root.document;

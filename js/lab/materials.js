@@ -71,8 +71,34 @@
       return { id: s.id, title: s.title || '', text: s.text || '', questions: s.questions, voices: vs };
     }).filter(function (s) { return s.voices.length; });
     X.cafe = X.beds.filter(function (id) { return (man[id].bed || '') === 'cafe'; })[0] || X.beds[0] || null;
+    // 1.1 E1: open-set sentences of held-out natural readers (vocab.openProbe; pack probe-open); E2: weekly Two-voices
+    // sentences (vocab.twovoicesWeekly, same shape); E1's crowd: the Two-voices talkers' clips (CREMA-D actors).
+    X.open = sentencePool(vocab.openProbe, man, voices);
+    X.weekly = sentencePool(vocab.twovoicesWeekly, man, voices);
+    X.crowd = { voices: X.twovoices.voices.slice(), bySex: { f: X.twovoices.bySex.f.slice(), m: X.twovoices.bySex.m.slice() }, clips: {} };
+    X.twovoices.voices.forEach(function (v) {
+      X.crowd.clips[v] = X.twovoices.has[v].map(function (iid) { var it = tv.filter(function (x) { return x.id === iid; })[0]; return it ? X.byVKT[v + '|sentence|' + norm(it.text)] : null; }).filter(Boolean);
+    });
     cache = X;
     return X;
+  }
+  /** Sentences [{id (clip id), text, words, keys, voice}] whose clip is an ASR-checked probe clip of a probe voice. */
+  function sentencePool(list, man, voices) {
+    var P = { items: [], byVoice: {}, voices: [], bySex: { f: [], m: [] }, index: {} };
+    (Array.isArray(list) ? list : []).forEach(function (s) {
+      var c = s && s.id && man[s.id];
+      if (!c || c.set !== 'probe' || (c.asr && c.asr.ok === false) || !c.voice || !voices[c.voice] || voices[c.voice].set !== 'probe') return;
+      var words = Array.isArray(s.words) && s.words.length ? s.words.map(String) : norm(s.text || c.text).split(' ');
+      var keys = (Array.isArray(s.keys) ? s.keys : []).filter(function (i) { return i >= 0 && i < words.length; });
+      if (!keys.length || P.index[s.id] !== undefined) return;
+      var it = { id: s.id, text: String(s.text || c.text), words: words, keys: keys, voice: c.voice, dur: +c.dur || 3, wt: c.wt || null };
+      P.index[s.id] = P.items.length;
+      P.items.push(it);
+      (P.byVoice[c.voice] = P.byVoice[c.voice] || []).push(it);
+    });
+    P.voices = Object.keys(P.byVoice).sort();
+    P.voices.forEach(function (v) { P.bySex[voices[v].sex === 'm' ? 'm' : 'f'].push(v); });
+    return P;
   }
 
   function idx() { return build(); }

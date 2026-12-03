@@ -50,7 +50,8 @@ def t_overview(browser, base, rel):
             C.go(p, 'lab')
             p.wait_for_selector('[data-lab-screen=overview]')
             n = p.locator('[data-lab-card]').count()
-            checks.eq(n, 7, 'overview shows 7 probe cards (%s %s)' % (size, scheme))
+            checks.eq(n, p.evaluate('() => ES.lab.probeOrder.length'), 'overview shows a card per probe (%s %s)' % (size, scheme))
+            checks.eq(n, 9, '1.1: nine check-ins (Open sentences and Space added)')
             due = p.get_attribute('[data-lab-due]', 'data-lab-due')
             checks.eq(due, 'baseline', 'a baseline block is due after the first session (%s %s)' % (size, scheme))
             wide = p.evaluate('() => document.scrollingElement.scrollWidth <= innerWidth + 1')
@@ -302,7 +303,8 @@ def t_weekly(browser, base, rel):
     items = p.evaluate("() => [...document.querySelectorAll('[data-lab-due-item]')].map(li => li.getAttribute('data-lab-due-item'))")
     checks.eq(items[:3], ['matrix', 'twovoices', 'matrix:2'], 'the Matrix runs twice while its verdict is not clear')
     txt = p.inner_text('[data-lab-due]').lower()
-    checks.ok('second run' in txt and ('about 12 min' in txt or 'about 11 min' in txt), 'the card names the second run and an honest length', txt[:200])
+    checks.ok('second run' in txt and ('about 12 min' in txt or 'about 11 min' in txt or 'about 13 min' in txt), 'the card names the second run and an honest length', txt[:200])
+    checks.ok('open sentences' in txt and 'practice' in txt, '1.1: a player past the 1.0 baseline meets Open sentences in the rotation, as practice', txt[:300])
     shot(p, 'weekly-due')
     p.locator('[data-lab-start-block]').click()
     p.wait_for_selector('[data-lab-start]')
@@ -415,7 +417,7 @@ def t_fixround(browser, base, rel):
     checks.ok('working estimate' in txt and 'change in distance' in txt and 'dB*' not in txt, 'C20/C34: Rooms noise as a working estimate, in distance terms', txt[:300])
     C.go(p, 'report', {'probe': 'matrix'})
     txt = p.inner_text('[data-lab-report=matrix]')
-    checks.ok('Results of tests like this one typically vary' in txt and '8 in 10' in txt and 'weeks sooner' not in txt, 'C20/C38: Matrix noise sourced; doubling rate from the simulation')
+    checks.ok('Results of tests like this one typically vary' in txt and '7 in 10' in txt and '5 in 10' in txt and 'weeks sooner' not in txt, 'C20/C38: Matrix noise sourced; doubling rate from the simulation (1.1 schedule)')
     home = p.evaluate("""() => { const s = ES.lab.schedule; ES.lab.schedule = () => ({ due: { kind: 'weekly', title: 'x', minutes: 1, items: [{ probe: 'diary', minutes: 1 }] } });
       const t = ES.lab.homeCard().textContent; ES.lab.schedule = s; return t; }""")
     checks.ok('About 1 minute,' in home and '1 minutes' not in home, 'plural: About 1 minute', home)
@@ -483,6 +485,9 @@ def t_round2(browser, base, rel):
 
 SUITES = [('overview', t_overview), ('weekly', t_weekly), ('fixround', t_fixround), ('round2', t_round2), ('baseline', t_baseline_block), ('probes', t_all_probes), ('fit', t_fit), ('hpcheck', t_hpcheck),
           ('export', t_export_import), ('report', t_report), ('diary', t_diary), ('blocked', t_blocked)]
+# 1.1 (E1–E5): tests/e2e/lab_v11.py
+import lab_v11  # noqa: E402
+SUITES += [(name, (lambda f: lambda b, u, r: f(b, u, r, {'checks': checks, 'tab': tab, 'shot': shot}))(fn)) for name, fn in lab_v11.SUITES]
 
 
 def main():

@@ -5,7 +5,9 @@
      spreadsheet formula injection.
    - pooled(opts): the community format: a random pooling id, no name unless opts.nickname and a nickname exists,
      no user agent, language or time zone unless opts.device; days and weeks relative to the player's own start,
-     no record ids (they embed times), no absolute times except the UTC export date.
+     no record ids (they embed times), no absolute times except the UTC export date. 1.1: the new probes, each run's
+     response-time median and device as d1, d2 … (E3), the sentence ids heard (E5), every training trial row by the
+     engine's column names (B6) and the schedule arm (B7).
    - importJson(text): detects what was given (backup of any version, bare records, a localStorage dump, a pooled
      file, CSV, damaged JSON), upgrades older backups through BACKUP_MIGRATIONS, merges through the store (nothing
      on this device is deleted), and reports in plain words. Fix round 1 (M9): before anything is written, every
@@ -65,9 +67,11 @@
   X.runRows = function (runs) {
     return (runs || []).map(L.records.normalize).filter(Boolean).sort(function (a, b) { return a.at - b.at; }).map(function (r) {
       var p = L.probes[r.probe] || {};
+      var rt = L.ledger ? L.ledger.rtOf(r, Object.assign({}, p, { rtPerUnit: 0 }), null) : null;
       return [r.id, r.probe, p.name || r.probe, p.distance || '', r.proc || '', r.kind || '', !!r.practice, iso(r.at),
         r.end && r.at ? r2((r.end - r.at) / 60000) : null, r2(r.est.m), r2(r.est.s), r.unit || p.unit || '', X.showValue(r.probe, r.est.m),
-        r.n || 0, r.hp == null ? '' : !!r.hp, r.edge || '', r.form == null ? '' : r.form, !!r.aborted];
+        r.n || 0, r.hp == null ? '' : !!r.hp, r.edge || '', r.form == null ? '' : r.form, !!r.aborted,
+        rt ? rt.med : null, rt ? rt.n : null, r.dev || '', Array.isArray(r.items) ? r.items.length : null, r.spatial || ''];
     });
   };
   X.csv = function (kind, data) {
@@ -82,7 +86,7 @@
         }));
     } else {
       text = table(['run_id', 'probe', 'probe_name', 'distance', 'procedure', 'kind', 'practice', 'started_utc', 'minutes', 'estimate', 'sd',
-        'unit', 'shown', 'trials', 'headphones', 'edge', 'form', 'aborted'], X.runRows(data || st().peek('lab').runs || []));
+        'unit', 'shown', 'trials', 'headphones', 'edge', 'form', 'aborted', 'rt_median_ms', 'rt_n', 'device', 'sentences', 'spatial'], X.runRows(data || st().peek('lab').runs || []));
     }
     return { kind: 'csv-' + (kind === 'sessions' ? 'sessions' : 'runs'), name: name, text: text, mime: 'text/csv' };
   };
@@ -96,7 +100,9 @@
     var week = function (ms) { return Math.floor((ms - t0) / (7 * DAY)); };
     var obj = { format: 'earshot-pooled', fv: POOL_FV, app: 'Earshot', appVersion: ES.VERSION, exportedOn: utcDate(), pid: src.pid,
       procedures: {}, probes: [], training: [], diary: [] };
-    Object.keys(L.probes).forEach(function (id) { obj.procedures[id] = L.probes[id].proc; });
+    Object.keys(L.probes).forEach(function (id) { obj.procedures[id] = L.procOf ? L.procOf(id) : L.probes[id].proc; });
+    var devs = {}, devN = 0;   // E3: devices as d1, d2 … in order of first use (the code itself never leaves the device)
+    var dev = function (d) { if (!d) return null; if (!devs[d]) devs[d] = 'd' + (++devN); return devs[d]; };
     if (opts.nickname && src.nickname) obj.nickname = String(src.nickname).slice(0, 40);
     if (opts.device && src.device) obj.device = src.device;
     runs.forEach(function (r) {
@@ -104,12 +110,27 @@
         n: r.n || 0, unit: r.unit, hp: r.hp == null ? null : !!r.hp, edge: r.edge || null };
       if (r.extra && typeof r.extra === 'object') {
         var keep = {};
-        ['slope', 'lapse', 'pc', 'fit', 'metres', 'slope10', 'first', 'last', 'bands', 'effort', 'snr', 'intrusions'].forEach(function (k) { if (typeof r.extra[k] === 'number') keep[k] = r2(r.extra[k]); });
+        ['slope', 'lapse', 'pc', 'fit', 'metres', 'slope10', 'first', 'last', 'bands', 'effort', 'snr', 'intrusions', 'wrong', 'co', 'sep', 'coS', 'sepS', 'reused', 'left', 'engineScorer']
+          .forEach(function (k) { if (typeof r.extra[k] === 'number') keep[k] = r2(r.extra[k]); });
         row.extra = keep;
       }
+      var rt = L.ledger ? L.ledger.rtOf(r, Object.assign({}, L.probes[r.probe] || {}, { rtPerUnit: 0 }), null) : null;
+      if (rt) row.rt = { med: rt.med, n: rt.n };
+      if (r.dev) row.dev = dev(r.dev);
+      if (typeof r.spatial === 'string') row.spatial = r.spatial === 'hrtf' ? 'hrtf' : 'ild';
+      if (Array.isArray(r.items)) row.items = r.items.filter(function (x) { return typeof x === 'string' && knownClip(x); }).slice(0, 64);
       if (opts.trials !== false && Array.isArray(r.trials)) row.trials = r.trials.slice(0, 64);
       obj.probes.push(row);
     });
+    if (L.ledger) obj.trialCols = ['i', 'level', 'k', 'n', 'x', 'rt1_ms', 'rt_done_ms', 'code', 'level_rank', 'more'];
+    // B6/B7: every training trial row by the engine's column names (ES.engine.features.ROW_V2), with days instead of
+    // times; rows of voices from the player's own recordings, and any clip or voice id the app does not ship, stay out
+    if (opts.training !== false) {
+      var tr = X.trainingRows(src.trials, t0);
+      if (tr) { obj.trainingCols = tr.cols; obj.trainingTrials = tr.rows; }
+    }
+    var a = src.assign;
+    if (a && (a.schedule === 'blocked-first' || a.schedule === 'serial-first') && (a.amount === 40 || a.amount === 80)) obj.assign = { schedule: a.schedule, amount: a.amount };
     var byWeek = {};
     sessions.forEach(function (s) {
       var w = week(s.start), b = byWeek[w] = byWeek[w] || { week: w, sessions: 0, activeMin: 0, byEx: {} };
@@ -129,6 +150,35 @@
     });
     return obj;
   };
+  function knownClip(id) { var m = ES.data && ES.data.manifest && ES.data.manifest.clips; return !!(m && m[id]); }
+  function knownVoice(id) { var v = ES.data && ES.data.voices; return !!(v && v[id]); }
+  /** Training trial rows for the pool (B6): column names from ES.engine.features.ROW_V2 (1.0 rows padded), the time
+      column as days from the player's start, ids only when the app ships them, free text capped. */
+  X.trainingRows = function (rows, t0) {
+    var F = ES.engine && ES.engine.features, cols = F && Array.isArray(F.ROW_V2) ? F.ROW_V2.slice() : ['t', 'ex', 'focus', 'level', 'correct', 'prop', 'intrusions'];
+    if (!Array.isArray(rows) || !rows.length) return null;
+    var ix = {}; cols.forEach(function (c, i) { ix[c] = i; });
+    var out = [];
+    rows.forEach(function (r) {
+      if (!Array.isArray(r) || typeof r[0] !== 'number' || !isFinite(r[0])) return;
+      var ex = r[ix.ex];
+      if (typeof ex !== 'string' || /^own|voices-own/.test(ex)) return;
+      var row = cols.map(function (c, i) {
+        var v = r[i] === undefined ? null : r[i];
+        if (c === 't') return r2((v - t0) / DAY);
+        if (c === 'clip') return typeof v === 'string' && knownClip(v) ? v : null;
+        if (c === 'voice') return typeof v === 'string' && knownVoice(v) ? v : null;
+        if (c === 'maskers') return typeof v === 'string' ? v.split(' ').filter(knownClip).join(' ') || null : null;
+        if (c === 'bed') return typeof v === 'string' && knownClip(v) ? v : (typeof v === 'string' && /^[a-z0-9_.:-]{1,40}$/i.test(v) ? v : null);
+        if (typeof v === 'string') return v.slice(0, 200);
+        return typeof v === 'number' ? (isFinite(v) ? v : null) : v === null || typeof v === 'boolean' ? v : null;
+      });
+      if (row[ix.clip] === null && typeof r[ix.clip] === 'string' && /^own/.test(r[ix.clip])) return;
+      out.push(row);
+    });
+    cols[0] = 'day';
+    return { cols: cols, rows: out };
+  };
   X.deviceFacts = function () {
     var w = root, n = w.navigator || {}, tz = '';
     try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { tz = ''; }
@@ -138,8 +188,9 @@
   X.pooled = function (opts) {
     opts = opts || {};
     var s = st(), prof = s.peek('profile');
-    var obj = X.pooledObject({ runs: s.peek('lab').runs || [], sessions: s.peek('log').sessions || [], diary: s.peek('diary'),
-      pid: L.records.pid(), nickname: prof.nickname, device: opts.device ? X.deviceFacts() : null }, opts);
+    var lr = s.peek('learner') || {}, trials = s.peek('trials') || {};
+    var obj = X.pooledObject({ runs: s.peek('lab').runs || [], sessions: s.peek('log').sessions || [], diary: s.peek('diary'), trials: trials.rows || [],
+      assign: lr.assign || null, pid: L.records.pid(), nickname: prof.nickname, device: opts.device ? X.deviceFacts() : null }, opts);
     return { kind: 'pooled', name: 'earshot-pool-' + utcDate() + '.json', text: JSON.stringify(obj, null, 1), mime: 'application/json', obj: obj };
   };
 

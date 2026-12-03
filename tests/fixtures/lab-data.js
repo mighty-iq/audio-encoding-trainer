@@ -1,7 +1,7 @@
 /* Lab test fixture: probe materials with the shapes requested from stimuli (docs/dev/requests.md, lab → stimuli):
    probe voices (set 'probe'), matrix words per probe voice (kind 'word'), digits (kind 'digit'), two-voices
    sentences (kind 'sentence' + vocab.twovoices), stories with questions (kind 'story' + vocab.stories), a probe
-   café bed, and vocab.probeVoices. Synthetic and deterministic: no audio here (tests/fixtures/lab-audio.js holds
+   café bed, vocab.probeVoices, and (1.1) open-set sentences of eight held-out readers (vocab.openProbe). Synthetic and deterministic: no audio here (tests/fixtures/lab-audio.js holds
    synthetic sounds for browser tests), no real people. All texts are original fixture text.
    Loads after the real data or the engine's data fixture and only fills what is missing; never touches training
    clips. Test fixture only; never shipped. MIT licence. */
@@ -96,6 +96,36 @@
     ];
   }
   VO.stories.forEach(function (s) { if (s.questions) [kore, lewis].forEach(function (v) { clip(v, 'story', s.title || s.id, 50, { story: s.id, words: [] }); }); });
+  // ---- 1.1 E1: open-set sentences by eight held-out "readers" (4 f, 4 m), five each, with keyword indices and word
+  //      times (vocab.openProbe, pack 'probe-open'); only when the data have none. Original fixture text.
+  if (!VO.openProbe || !VO.openProbe.length) {
+    var OPEN = ['The kettle sang while the baker counted the rolls', 'A small boat drifted past the old stone bridge', 'Her cousin painted the fence a pale green colour',
+      'The library closes early on the first of the month', 'We carried the heavy boxes up three flights of stairs', 'The garden smelled of rain and fresh cut grass',
+      'He found a silver coin under the kitchen table', 'Seven students waited outside the music room', 'The market sells honey from the nearby hills',
+      'A cold wind rattled the windows all night long', 'The doctor asked him to rest for two weeks', 'They watched the parade from the hotel balcony',
+      'The farmer fixed the gate before the storm arrived', 'Our neighbour plays the violin every Sunday morning', 'The train to the coast was full of hikers',
+      'She wrapped the gift in brown paper and string', 'The museum opened a new room for old maps', 'Two pigeons landed on the clock above the station',
+      'The soup needs more salt and a little pepper', 'He lost his scarf somewhere between the shop and home', 'The children built a castle out of wet sand',
+      'A bright lamp hung over the narrow wooden desk', 'The ferry left the harbour twenty minutes late', 'Fresh bread cooled on a rack by the window',
+      'The mechanic replaced the tyre in ten minutes', 'Our team practised in the gym after school', 'The candle burned down to a tiny stub',
+      'She planted tulips along the edge of the path', 'The radio played an old song about the sea', 'A thick fog covered the valley until noon',
+      'The postman left a parcel by the back door', 'He poured warm milk into a blue mug', 'The tent blew over in the middle of the night',
+      'Our cat sleeps on the sunny side of the sofa', 'The waiter brought lemon tea and almond cake', 'The village hall needs a new coat of paint',
+      'A tall ladder leaned against the apple tree', 'The pilot thanked everyone for their patience', 'She keeps her keys in a little wooden bowl',
+      'The river rose after a week of heavy rain'];
+    var STOP = { the: 1, a: 1, an: 1, of: 1, to: 1, and: 1, in: 1, on: 1, by: 1, for: 1, at: 1, his: 1, her: 1, our: 1, was: 1, is: 1, were: 1, he: 1, she: 1, we: 1, they: 1, it: 1, from: 1, all: 1, up: 1, out: 1, with: 1, about: 1, into: 1, over: 1, under: 1, before: 1, after: 1, until: 1, every: 1, more: 1, little: 1, between: 1, their: 1, above: 1, along: 1, against: 1, outside: 1, somewhere: 1, everyone: 1, needs: 1 };
+    VO.openProbe = [];
+    ['f', 'm', 'f', 'm', 'f', 'm', 'f', 'm'].forEach(function (sex, r) {
+      var v = voice('librivox.fx0' + (r + 1), 'librivox', sex, 'English (volunteer reader)');
+      for (var j = 0; j < 5; j++) {
+        var text = OPEN[r * 5 + j] + '.', ws = words(text), t = 0.05, wt = ws.map(function (w) { var a = t; t += 0.12 + 0.05 * w.length; return [Math.round(a * 1000) / 1000, Math.round(t * 1000) / 1000]; });
+        var keys = ws.map(function (w, i) { return STOP[w] ? -1 : i; }).filter(function (i) { return i >= 0; });
+        var id = clip(v, 'sentence', text, Math.round((t + 0.05) * 100) / 100, { pack: 'probe-open', wt: wt, keys: keys, tags: ['natural', 'open'] });
+        VO.openProbe.push({ id: id, text: text, words: ws, keys: keys, voice: v, probe: true });
+      }
+    });
+  }
+
   if (!Object.keys(C).some(function (id) { return C[id].kind === 'bed' && C[id].set === 'probe'; })) {
     C['bed.cafe.probe'] = { pack: 'probe', voice: null, kind: 'bed', bed: 'cafe', text: 'cafe', words: [], dur: 12, adb: -26, set: 'probe', asr: { ok: true } };
   }

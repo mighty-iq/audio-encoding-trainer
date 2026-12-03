@@ -70,6 +70,7 @@
       ES.ui.w.header({ back: true, title: 'Diary' }),
       u.el('h1', { class: 'h-mid' }, 'Listening diary'),
       u.el('p', { class: 'lead' }, 'Five quick questions a week about real listening, plus moments you choose to log. It is the far end of the Lab: everyday life.'),
+      L.ui.sideBySide ? L.ui.sideBySide(L.records.summary()) : null,
       u.el('section', { class: 'card lab-sec' }, [u.el('h2', { class: 'h-small' }, 'This week'),
         u.el('p', null, thisWeek ? 'Answered. You can answer again to replace it.' : 'Not answered yet.'),
         ES.ui.button(thisWeek ? 'Answer again' : 'Answer this week’s five', { kind: 'primary', attrs: { 'data-lab-diary-week': '' }, onClick: function () { L.runner.start([{ probe: 'diary' }], 'weekly'); } })]),
