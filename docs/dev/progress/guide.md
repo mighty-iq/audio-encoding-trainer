@@ -444,3 +444,10 @@ Worktree branch release-1.0.1 (the 1.0.1 candidate: shell 1f1c2cb, app 2bc5cf9).
 | Felty 2009: frozen 57.7 % vs fresh 48.0 % (about 10 points), within one sitting | `docs/research/v1.1/R10-papers-read.md:475-498` |
 | Cameron & Dillon 2011: nine children, about 12 weeks, in-game gain about twice the test gain | `docs/research/v1.1/R10-papers-read.md:171-197` |
 | Oberfeld 2016: one talker ahead, two others; attention predicted, memory span n.s. | `docs/research/v1.1/R12-papers-fetched.md:266-281` |
+
+## 2026-12-03 15:55 UTC — after the release fixes (4a7969d) (status: complete)
+- Map re-shot (tools/shots.py --only map, simulated player): Restaurant +4 dB again (careful side, as in 1.0), Café
+  0 dB (top); figures.json unchanged (10 of 12 open). Map legend now says the café's and restaurant's scales stop at
+  0 dB (top). No other guide passage depends on the venue change; the Repair card now matches the guide.
+- New FACTS row: venue earshot careful side first, then capped at the venue top (`js/game/venues.js:68-69`).
+  FACTS 194/194. Built with the release addresses: 35 pages, 2,097 KiB, all checks pass; page 26 looked at.

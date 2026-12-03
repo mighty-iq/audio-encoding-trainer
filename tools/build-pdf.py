@@ -220,6 +220,7 @@ FACTS = [
     ('near-twin: resampled 1.06 (-1.0 st) or 0.94 (+1.1 st), direction drawn per trial', 'js/engine/items/data.js', r"resampled by 1\.06 \(longer and lower, −1\.0\s+semitone\) or 0\.94 \(shorter and higher, \+1\.1 semitones\)\. The first twin's direction is drawn per trial"),
     ('near-twin direction: drawn from a fork of the trial seed', 'js/engine/items/data.js', r"return \(k % 2 === 0\) === up \? 0\.94 : 1\.06;"),
     ('venue scale ends at the delivery limit and reads "(top)"', 'js/game/venues.js', r"if \(lim !== null && d\.dir \* \(lim - hard\) < 0\) \{ hard = lim; top = true; \}"),
+    ('venue earshot: careful side first, then capped at the venue top; only a careful earshot at the floor reads (top)', 'js/game/venues.js', r"moved to its careful side first, so a player short of the floor sees their\s*\n\s*// own level; only a careful earshot at or past the floor reads as the top"),
     ('cafe: Crowd with one other voice', 'js/game/data.js', r"id: 'cafe'[\s\S]{0,200}head: \{ ex: 'crowd', pin: \{ talkers: 0,"),
     ('restaurant: Crowd with one other voice', 'js/game/data.js', r"id: 'restaurant'[\s\S]{0,200}head: \{ ex: 'crowd', pin: \{ talkers: 0,"),
     ('variety breaker skipped in Variety and Path modes', 'js/engine/plateau.js', r"if \(mode === 'variety' \|\| mode === 'path'\) return null;"),
