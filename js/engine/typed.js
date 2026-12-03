@@ -8,7 +8,7 @@
    scoreLine(line, slots) → one result per slot, every typed token used for one keyword at most (order free).
    Real words come from the stimulus vocabulary (data/vocab.js: every text, answer and option) and, when the build
    ships it, ES.data.phon (data/phon.js: real words near the answers, homophones, phoneme neighbours, from CMUdict). A typed line is
-   read up to its first CAP tokens (slots × 2 + the answer's words + 2), so typing a list of guesses gains nothing. */
+   read up to a few content words more than the sentence holds (capOf), so typing a list of guesses gains nothing. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -21,6 +21,9 @@
   NUMV.oh = 0; NUMV.hundred = 100;
   // words that carry no content in an answer (articles, quantity words, a few prepositions)
   var STOP = {}; 'the a an some of your my our his her their this that to at in on by for with and o\'clock'.split(' ').forEach(function (w) { STOP[w] = 1; });
+  // function words, which never count toward how much of a line is read (capOf)
+  var FUNC = {}; Object.keys(STOP).concat(('i me you he she it we they him her us them is are was were be been am not no so but as from up down out into over ' +
+    'then than there here who what which when where how will would can could should may might must do does did has have had just very').split(' ')).forEach(function (w) { FUNC[w] = 1; });
   // one spelling for words spelt two ways (British and American, and a few informal spellings players type)
   var SPELL = { colour: 'color', grey: 'gray', jewellery: 'jewelry', theatre: 'theater', centre: 'center', tyre: 'tire', cheque: 'check', aluminium: 'aluminum',
     pyjamas: 'pajamas', programme: 'program', favourite: 'favorite', neighbour: 'neighbor', harbour: 'harbor', mould: 'mold', plough: 'plow', ok: 'okay',
@@ -265,10 +268,14 @@
     var r = matchOne(t, free, slot && slot.answer !== undefined ? slot.answer : slot, slot);
     return { correct: r.correct, matched: r.matched.join(' ') || null, kind: r.correct ? r.kind : (t.length ? r.kind : 'wrong'), used: r.used, partial: !!r.partial };
   }
+  /* How much of a typed line is read: the tokens up to K content words (articles and the like do not count), K = one
+     more than the sentence's content words (the whole sentence can be typed), at least the answers' words + 1 and the
+     slots + 2. A list of guesses longer than that is read up to there only (the M4 sim: typing lists gains nothing). */
   function capOf(tok, slots, opts) {
-    var words = 0; slots.forEach(function (s) { words += tokens(s && s.answer !== undefined ? s.answer : s).length; });
-    var extra = opts && opts.sentence ? tokens(opts.sentence).length : 0;
-    return Math.max(words + 2, slots.length * 2 + 2, extra + 2);
+    var words = 0; slots.forEach(function (s) { words += content(tokens(s && s.answer !== undefined ? s.answer : s)).length || 1; });
+    var sent = opts && opts.sentence ? content(tokens(opts.sentence)).length : 0, K = Math.max(words + 1, slots.length + 2, sent + 1), n = 0;
+    for (var i = 0; i < tok.length; i++) { if (!FUNC[tok[i]]) n++; if (n > K) return i; }
+    return tok.length;
   }
   /** Score a typed line against several slots (order free; each token serves one slot). Exact and number matches are
       placed first, then the looser ones. Returns [{correct, matched, kind, used}] in slot order. */
