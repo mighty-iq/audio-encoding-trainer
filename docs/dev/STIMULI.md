@@ -6,7 +6,8 @@ scratch renders in `../stimwork/` (WAV, per-step JSONL databases and logs). Noth
 espeak-ng and the recognisers run at build time only; the app gets MP3 clips and JSON data.
 
 ## Outputs (generated; never edit by hand)
-- `audio/pack-<name>.js` — `ES.packs['<name>'] = {clipId: base64 MP3}` (16 kHz mono, CBR 24 kbps, LAME Info frame).
+- `audio/pack-<name>.js` — `ES.packs['<name>'] = {clipId: base64 MP3}` (16 kHz mono, CBR 24 kbps, LAME Info frame;
+  1.1: training beds at 16 kbps, measured room responses as base64 16-bit PCM WAV).
 - `data/manifest.js` — `ES.data.manifest = {version, sr, kbps, built, clips}`; per clip `pack, voice, kind, text,
   words, dur, adb, set, asr:{ok}` plus `wt` (word [start, end] s, phrases and sentences), `tags`, `item` (vocab id),
   `rate` (synthesis speed), `bed` (bed category), `diff` (dB, matrix words). 1.1 adds: `kbps` (16 on training beds;
@@ -66,7 +67,8 @@ espeak-ng and the recognisers run at build time only; the app gets MP3 clips and
    carriers, 21 isolated; bm_lewis: 34, 6, 10).
    `intel.py` adds `diff` (recogniser accuracy at 0, +3, +6 dB SNR in speech-shaped noise, 10 %/dB, capped ±3 dB;
    the recogniser needs about 10 dB more SNR than people, so lower SNRs left it at the floor) and voice `tier`.
-6. Beds (`noise.py`): 10-s seamless loops (tail cross-faded into the head), -24 dBFS RMS; `adb` of a bed = RMS.
+6. Beds (`noise.py`): seamless loops (tail cross-faded into the head), -24 dBFS RMS; `adb` of a bed = RMS; 10 s in
+   1.0 (the probe bed keeps that), 60 s from 1.1 (20 training beds, several non-overlapping windows per scene).
 6b. 1.1 (M3): `content_phrases.py` (Far 170: 30 new carriers), `content_echo.py` (Echo 185: echo-101..200 and a
    buffer echo-201..225, values least-used-first across all messages), `content_repair.py` (159 pairs; 1.0 order
    kept), `content_voices.py` (four shared lines) and `jobs.py` job `voices`; `noise.py` 60-s beds; `rooms.py`
