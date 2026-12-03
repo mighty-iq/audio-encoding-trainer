@@ -502,3 +502,13 @@ Built from `build` at 2bc880e with fix-2's Conversation integration still in pro
 - Plan A3 (least-heard-first items) exists in Conversation only; other generators rely on the larger pools, and no
   week-4 repeat rate was measured after M3; the guide states pool sizes, not a repeat rate.
 - At 390 px the play bar shortens Conversation's title to "Convers…" (Figure 9).
+
+## 2026-12-03 22:36 UTC — guide follows fix-2's Conversation commits (7a17b81, 4def1d6)
+- Ch 4 order as the app's Exercises list: Seek 6, Voices 7, Conversation 8, Missions 9 (contents, kickers, Tables 2
+  and 4, set-lengths sidebar; figures 9 Seek, 10 Voices, 11 Conversation). Table 4 weights are relative now (the
+  planner's weights no longer sum to 100): Conversation 12, joining from a player's second day.
+- Yardsticks list Conversation; a yardstick set is "two to three minutes" (6–14 trials at 7–20 s a trial; 8
+  Conversation talks are about 2.7 min). Night out: the café lists a Conversation set (two people at the next table).
+- FACTS 375 rows: 374 match; 1 waits (ES.VERSION '1.1.0'). Item 1 of the re-check list above is done for what is
+  committed; still open there: the who-said-it balance (R13) and returns, which fix-2 is changing now.
+- PDF rebuilt with the release addresses (--force for the version row): 41 pages, 2,548 KiB, no nearly empty page.
