@@ -131,3 +131,13 @@ Open: index.html lacks js/ex/missions.js and voices-own.js until build-index rer
   2003 directly (R10 §2).
 - Runs: `--only=ex_b`: ex_b_tutorial 61/61 (one earlier run timed out on a key click while the 2-core box also ran
   the simulation; passed on re-run), ex_b_layout --quick 99/99, ex_b_map 15/15, ex_b_own 21/21, ex_b_sound 12/12.
+
+## 2026-12-03 17:50 UTC — m12-ui: Echo and Seek for 1.1 (builder m12-ui, brief docs/dev/briefs/m12-ui.md)
+- Echo: Help says the noise is a fresh mix for every message (babble, a synthetic noise, a café or party recording)
+  and has rows for D9's Loudness moves (up to 15 dB; 6 dB while the message is faster than normal) and Uneven pace
+  (up to ±35 %; ±20 % while faster), from js/engine/dials.js LIMITS; the wait now runs to 20 s (B5), and the shell's
+  trial view no longer cuts waits at 15 s. The cards are added through ES.ex.strategies.add (now present).
+- Seek: its own flow.start also gets the planner's role, check and family (B1).
+- Tests: tests/e2e/ex_b_layout.py expects '1 s → 20 s', 'none → 15 dB' and 'none → ±35 %' in Echo's Help
+  (m2-items 17:13). Runs (shared tree after the M3 merge): ex_b_tutorial 61/61, ex_b_layout --quick 99/99,
+  ex_b_map 15/15, ex_b_own 21/21, ex_b_sound 12/12.

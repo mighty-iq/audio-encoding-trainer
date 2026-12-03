@@ -211,3 +211,23 @@ Notes for whoever resumes:
   0 dB reads "0 dB (top)". Test: game-venues "a player short of the floor sees their careful earshot …" (fails on
   the previous code: 0 of 10 cases shown short of the top). Calibration (40 learners × 42 days, fixture): bar opens at
   median day 10 (before the fix day 5, 1.0 day 15), restaurant day 2 as in 1.0. Runs: unit 242/242; --only=game 110/110.
+
+## 2026-12-03 17:50 UTC — m12-ui: the game for 1.1 A1 and ruling R4 (builder m12-ui, brief docs/dev/briefs/m12-ui.md)
+- Crowd never plays below 0 dB (R4), so every Crowd venue tops out at "0 dB (top)" and its card says what that means
+  ("0 dB: the two voices equally loud" at the café and restaurant, "the voices about level" with two or three others).
+- Level words for Crowd come from the engine's phrase with the setting's dials (venues.plainLevel(ex, dial, x,
+  dials); a venue's pins, a weekly stop's venue pins): "the two voices 6 dB apart, either one louder" with one other
+  voice (A1: the louder voice is drawn per trial), "the voice you follow about 3 dB louder than the others" with more.
+  meaning() no longer has its own Crowd sentences (which said "N dB louder than each other voice").
+- Milestones: below 0 dB they are no longer offered (reachOf = limits.hardAny = 0); the Crowd line reads "You follow
+  a voice about 7 times in 10 with <phrase at the dial's easy start: one other voice>".
+- Weekly: the bar's ramp ends at 0 dB ([10, 7, 5, 3, 1.5, 0]); VERSION 'w2', so every week's route is new (the seed
+  carries it). tests/unit/game-calibrate.mjs could be re-run for the ramps once the engine settles.
+- Cast news: "You can now pick out N cast voices by ear." (exB 2026-11-27 00:14; known = picked out by ear often
+  enough, cast.js KNOWN_AT).
+- Tests: game-venues (every Crowd venue at 0 dB, plain levels; the careful-earshot case sweeps estimates, since the
+  1.1 model with the B9 floor reads the same estimate harder than 1.0), game-claims (levels heard at 0 dB; +9 dB
+  estimate), game-m0 (no milestone below 0 dB; weekly rungs ≥ 0 dB, played as named), game-growth (sets name tmr as
+  their focus: a fresh player's first 1.1 Crowd set may hold another dial for the whole set, and only the focus dial
+  learns; finding sent to m1-engine). tests/e2e/game_screens.py's sample news uses 1.1 wording. Runs: unit game
+  45/45; `--only=game` game_all 110/110 (shared tree after the M3 merge).

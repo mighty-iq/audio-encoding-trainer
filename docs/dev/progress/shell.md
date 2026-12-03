@@ -220,3 +220,56 @@ all failing before). Status per finding:
   untouched). Single file 12.99 MB builds and plays from file:// (Crowd, Echo, Repair checked).
 - Open: exA's FRESH-A p-072 request (bigger field minimum in the tutorial example) is still open; the 12 MB budget
   (single file 12.99 MB) is the lead's lazy-pack item.
+
+## 2026-12-03 17:35 UTC — m12-ui: the interface for 1.1 M1 and M2 (brief docs/dev/briefs/m12-ui.md)
+Builder m12-ui (shell, exA, exB and game paths). Requests carried out: m1-engine 2026-12-03 16:18 (all eight
+points), m2-items 15:53 and 16:35, m2-items 17:13 (exB), exA 2026-11-26 23:42 (FRESH-A p-072); replies in
+docs/dev/requests.md (17:13, 17:28, 17:29 UTC).
+- Store v2 (CONTRACTS-v1.1 §0, §3): learner, log and trials are schema 2. js/core/store-merge.js registers the v1 → v2
+  steps as calls into ES.engine.migrate (looked up when a record is read; the engine loads after the core) and adds
+  rules for the learner's 1.1 maps: days and lvl merge per day (larger count per column), stage by the newer move
+  then more trials, sched by the newer write, live kinds as a union, mast by progress, cseen and v1days by max, tvoice,
+  bday and unlock last-writer, `first` the earliest, the B7 `assign` kept once made. js/core/store.js loads the log
+  first and migrates a learner with the log that belongs with it (the device's; a backup's own log on import); set()
+  migrates an older record given whole. Nothing is written back on load. Compacted sessions keep heard, answered and
+  learn:false. The trial ring buffer (3,000 rows) is also capped at 1,000,000 characters of JSON (a Far v2 row is ≈ 550).
+  Fixtures: tests/unit/core-saves.mjs (the 1.0.0 save and backup, the engine's 1.0.0 save as envelopes) and
+  tests/unit/core-save101.json, a save and backup written by the 1.0.1 single file of the release commit for a
+  simulated player (tests/e2e/make_save101.py).
+- Condition label (B2): js/ui/trialcue.js; the trial view shows `setting.cond.label` above the prompt from the trial's
+  start, unchanged while the sound plays, hidden in feedback; "k of n in a row" from meta.decision.run (1 < len < 99),
+  "review" for a mastered level's review; a new condition (differs from the set's previous trial) is on screen
+  LEAD_MS = 1000 ms before the sound (state 'cue'; a pause there pauses). Path mode leaves it out when it equals the
+  stage shown as the title. Live voices reach the player only through this label and the dial phrases.
+- Listen-only blocks (B1): js/ui/listen.js, run by Play between trials whenever flow.listenDue(sc) (so after the
+  set's last trial too, before flow.end): items rendered with their seeds (the next one while one plays), words first
+  (600 ms) and static while playing, "Listen only" in the bar, Next / End set / Back stop early; flow.heard(sc, blk,
+  played) once with the items heard to the end, then the learner is saved. The pause sheet says where the player is.
+- Planner 1.1 and today's amount (B1): flow.start gets the plan's role and check; the plan note's exercises feed a
+  Today card (js/ui/today.js) on every Results screen, the session-done screen and Home ("Today so far"): items done
+  of the day's amount, answered and heard for accent work, "Today's amount reached" per exercise, never minutes;
+  units > 1 are said ("an Echo trial counts as 2"). "Today's amount reached for X." heads the screen of the set in
+  which it turns true (planner.today before the set vs flow.end's dose). The 1.0 exposure interlude is retired
+  (js/ui/interlude.js removed; the `results:interlude` hook stays for modules).
+- B4: after a plateau card the session never calls plateau.check again (S.plateauShown, kept across a reload).
+- B6: trial rows through ES.engine.features.row (session-info rowOf; demo trials keep the 7 columns).
+- M2 (m2-items): ES.engine.items.annotate(trial, report) after each stimulus render, never for replays
+  (js/ui/trialaudio.js); the trial bar uses dialPhrase with the trial's dials where they change the phrase, up to its
+  first comma ("The two voices 6 dB apart"; at the full phrase the title shrank to "Cro…" at 360 px).
+- Also: Echo's wait is no longer cut at 15 s (cap 30 s; B5 goes to 20 s); About says a sitting trains up to 3
+  exercises (DOSE.maxEx); FRESH-A p-072: the tutorial's "Next: listen…" hint steps aside once the example has played
+  (CSS :has), the field gets the line back; R6: tools/build-single.mjs warns above 26 MB, fails above 32 MiB (the file
+  with the M3 packs is 25.56 MB). session.js stays under 400 lines (rebuild of a stored session moved to
+  session-store.js; rowOf, today, needsTutorial to session-info.js).
+- Files: js/core/{store-schema,store-merge,store}.js; js/ui/{trialaudio,trialcue,trialview,listen,today,session,
+  session-info,session-store}.js; js/ui/screens/{play,results,home,about}.js; css/screens.css; index.html;
+  tools/build-index.mjs, tools/build-single.mjs; tests/unit/core.{v2,version}.test.mjs, core-saves.mjs,
+  core-save101.json; tests/e2e/shell_m12.py (new, 46 checks), make_save101.py, shell_round1.py (H1 now applies a 1.1
+  lever, 'anchors': the 1.1 engine no longer widens breadth for 'variety'), shell_srcdoc.py (size < 32 MiB).
+- Runs: unit 300/303 on the shared tree (the 3: audio-budget's render-time budget under the box's load, and
+  engine-m0's two M0.1 floor tests that A1/R4 retire, the lead's file); core 104/104. Browser `--only=shell` on the
+  shared tree after the M3 merge (single file 25.56 MB): 1,060/1,060 (layout 549, round1 117, session 80, m0 56,
+  m12 46, round2 42, open 40, ui 32, download 26, real 21, storage 21, srcdoc 17, playtest 13), 0 warnings.
+  Other owners' suites run by this builder: ex_a 68 + 76 + 35, ex_b 61 + 99 + 15 + 21 + 12, game 110, all passing.
+- Open: D1 lazy packs (ES.core.loader.pack) are not in this brief (index.html loads every pack); the m1-engine
+  finding in requests 17:13 (a blocked set that holds a condition dial never updates tmr).

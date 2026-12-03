@@ -131,7 +131,8 @@ def cards(rep, page, tag):
 
 
 def helps(rep, page, tag):
-    want = {'echo': ['+20 dB → −8 dB', '2 details → 5 details', 'normal → 1.6×', '1 s → 10 s'],
+    # 1.1: Echo waits up to 20 s (B5) and has the live voices' rows (D9; Uneven pace stops at ±35 % in Echo)
+    want = {'echo': ['+20 dB → −8 dB', '2 details → 5 details', 'normal → 1.6×', '1 s → 20 s', 'none → 15 dB', 'none → ±35 %'],
             'voices': ['2 voices → 6 voices', '+30 dB → −6 dB', 'a sentence → one word'],
             'seek': ['+15 dB → −12 dB', 'none → 4 decoys', 'within 2.5 m down to within 0.9 m']}
     page.evaluate(CLEAN)

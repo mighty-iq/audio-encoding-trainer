@@ -15,7 +15,7 @@ def run(h):
     r = subprocess.run(['node', 'tools/build-single.mjs', '--test', '--srcdoc'], cwd=str(ROOT), capture_output=True, text=True)
     c.ok(r.returncode == 0, 'build-single succeeds', r.stderr[-500:])
     size = (ROOT / 'dist' / 'earshot.html').stat().st_size
-    c.ok(size < 16 * 1024 * 1024, 'single file is under 16 MiB', size)
+    c.ok(size < 32 * 1024 * 1024, 'single file is under 32 MiB (ruling R6: about 26 MB, published with publish_files)', size)
     html = (ROOT / 'dist' / 'earshot.html').read_text(encoding='utf8')
     c.ok('<script src=' not in html and 'rel="stylesheet"' not in html and 'url(../fonts' not in html, 'single file has no external scripts, styles or fonts')
 

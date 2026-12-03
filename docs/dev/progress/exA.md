@@ -155,3 +155,24 @@ Next: rerun ex_a_tutorial.py --miss once the shell fix lands; then final report.
 - The Repair card said words are rebuilt "from what came before and after"; in 1.0.1 the lost word is always the
   last, so it now reads "Rebuild them from what came before." (the guide's wording), and "and after" only for a build
   with later lost words (hasLaterWords()). Test: engine-m0 claims. Runs: unit 242/242; --only=ex_a 68/68, 76/76, 35/35.
+
+## 2026-12-03 17:50 UTC — m12-ui: texts for 1.1 A1, R4, B5 and D9 (builder m12-ui, brief docs/dev/briefs/m12-ui.md)
+- Crowd: Help says the dial is, with one other voice, how far apart the two voices are, down to equally loud, with
+  the louder one drawn anew every trial, and with two or three others how much louder the voice to follow is, each
+  other voice up to 4 dB above or below (js/engine/items/crowd.js, ruling R4: never below 0 dB); the tutorial's close
+  says "either voice may be the louder one, so follow the call sign, not the loudness" (tutorials keep the target
+  louder). Help rows for D9's Loudness moves and Uneven pace (stress tests from ±50 %; when they join: after the
+  first week once the level has held for two training days, or as a plateau lever; the always-on drift).
+- Far: the noise note says the background is mixed fresh every trial (babble, a synthetic noise, 10–30 % of a real
+  recording, tone tilted) (items/data.js noiseMix); Loudness moves on the direct sound.
+- Strange: 'uneven' (An uneven talker) is a family that joins later (Help row with its own range ±20 %, quiet →
+  ±75 %, −3 dB; never among the kinds named from the start); the combined top steps are named per family; the accent
+  range names its room; a tip on the listen-only blocks (8 answered, then 8 heard; Wright et al. 2015 as PLAN B1
+  words it: 40 + 40 a day helped as much as 80 practice sentences, tested with a new talker of the accent).
+- Repair: fill levels 4–6 in Help (fading out by 12 dB, a second word lost, babble with speech 6 dB above it); with
+  two lost words the prompt says which one to tap ("the second of them" / "the first") and both are bracketed in the
+  words; the correct-answer line names a fill level ≥ 4; the tutorial's close mentions the later steps.
+- Kit (js/ex/strategies.js): Help ranges stop at the engine's delivery limits (limits.hardAny: Crowd "+12 dB → 0 dB"),
+  an edge past them reads "(top)"; ES.ex.strategies.add(cards) for other modules' cards (exB 2026-11-26 19:12).
+- Tests: tests/e2e/ex_a_layout.py's Help check passes the exercise to the kit's range. Runs (shared tree after the M3
+  merge): ex_a_tutorial 68/68, --miss 76/76, ex_a_layout --quick 35/35; unit exa-views passes.

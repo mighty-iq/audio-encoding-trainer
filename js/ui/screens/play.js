@@ -110,6 +110,8 @@
       var blk = null;
       try { blk = F.listen(s.sc); } catch (e) { reportErr(e); }
       if (!blk) return false;
+      // nothing playable came back (the build had no new item): count none and go on, no screen to tap through
+      if (!(blk.items || []).some(function (x) { return x && x.audio; })) { ES.ui.listenBlock.count(s, blk, 0); return false; }
       setLevel(level, blk.label || 'Listen only');
       var view = ES.ui.listenBlock.run(host, { set: s, blk: blk });
       cur.view = view;

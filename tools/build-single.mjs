@@ -12,7 +12,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const LIMIT_WARN = 12e6, LIMIT_FAIL = 16 * 1024 * 1024;
+// Lead ruling R6 (CONTRACTS-v1.1 §7, 2026-12-03): the single offline file keeps every pack and may grow to about 26 MB;
+// test builds are published with publish_files, 32 MiB per file.
+const LIMIT_WARN = 26e6, LIMIT_FAIL = 32 * 1024 * 1024;
 const MIME = { '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg' };
 
 function arg(name, dflt) {
@@ -74,7 +76,7 @@ function main() {
     console.log(path.relative(ROOT, host) + ': sandboxed srcdoc host');
   }
   warnings.forEach((w) => console.warn('warning: ' + w));
-  if (size > LIMIT_FAIL) { console.error('error: larger than 16 MiB (the artifact limit)'); process.exitCode = 1; }
-  else if (size > LIMIT_WARN) console.warn('warning: larger than the 12 MB budget');
+  if (size > LIMIT_FAIL) { console.error('error: larger than 32 MiB (the publish limit per file)'); process.exitCode = 1; }
+  else if (size > LIMIT_WARN) console.warn('warning: larger than the 26 MB budget (ruling R6)');
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
