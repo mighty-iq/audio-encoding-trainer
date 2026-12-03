@@ -422,3 +422,143 @@ Repair blocks for these rules (handed over by m1-engine for this task, handed ba
   rewrite (783f77b: fixture Repair 'hub' below chance in 5 bins) vanish with the previous shortcuts.mjs on the same
   generators; fixture Strange vocoded=8 'shortest' and fast=5 'longest' at 10,000 seeds were noise (within tolerance
   at 30,000 seeds).
+
+## 1.1 M1 (builder m1-engine, 2026-12-03 UTC; CONTRACTS-v1.1 §6, PLAN-v1.1 B1–B4, B6, B7, B9)
+Files: js/engine/{dose,stage,migrate}.js (new), learner, controller, flow, planner, plateau, path; tests/sim/{learners,
+run,shortcuts,cues,load}.mjs; tests/unit/engine-core-{plan,v11}.test.mjs, engine-core-save10.json (a real 1.0.0 save,
+generated with the engine of c5fbb63). `ES.engine.SCHEDULE = '1.0'` runs the 1.0 schedule (sims, comparisons); without
+dose.js/stage.js loaded the engine also runs 1.0's.
+- B1 dose.js: amounts per exercise and day — the day's main exercise ("edge" role) ≥ 60 scored items, the others ≥ 40,
+  accent work (Strange voices) 80 items of which ≥ 40 scored, listen-only items in blocks of 8 after every 8 scored
+  trials (flow.listen / flow.heard: new items of the same voices and conditions, words shown, never scored, counted
+  only on a day with scored practice). Echo counts 2 items a trial, Seek 3 (working rule). planner.today(exId) →
+  {scored, heard, amount, reached, left, role}. Planner 1.1: ≤ 3 exercises a sitting, each given what is left of its
+  amount while the sitting's time allows (trials × seconds per trial + 4.5 s per heard item), unfinished exercises of
+  the day first (two sittings), new players' first exercises first (FRESH-B C1 kept), then a weighted draw by the
+  owner's priorities × days since last trained; sets alternate A B A B; an overnight check of yesterday's hardest
+  condition opens the day as a full set when its exercise is trained today, else as a 6-trial check (measurement, not
+  one of the three; never re-checked from a check). The 1.0 25-s exposure interludes are retired (R12).
+- B2 stage.js: records per context and family (`focus`, live kinds, Strange's `talker`) go blocked → runs → random;
+  gates: ≥ 2 training days (days with ≥ 40 trials) in the stage, checked only at the day's first set; runs → random
+  also needs ≥ 8 switch samples, a shrunk switch cost ≤ 0.05 (prior 0.03, weight 40) and the exercise's level flat or
+  improving over its last training days; random → runs when the cost exceeds 0.10 (≥ 20 samples); the runs stage
+  collects no switch samples on its first day. A known condition (≥ 40 trials on ≥ 2 days, 1.0 history included)
+  starts in runs; a new one by the B7 arm; Crowd's headphone context and Strange's talker block start blocked.
+  Controller: the focus dial (and its step where steps are conditions) is chosen at a run's start and held (blocked:
+  the set; runs: 5–8 trials; distinct conditions and random: one trial); anchors keep the run's confusable steps and
+  ease the rest; warm-ups ease everything (as 1.0) and stand before the run; a switch outside the blocked stage is
+  planned easier by the measured cost (decision.sw; the learner discounts it); a set that widens (stage, breadth, a
+  live kind) caps every edge level at its first value (difficulty or variety, never both); breadth moves one step per
+  training day by readiness (the 1.0 per-trial rule runs only on the 1.0 schedule). Crowd with headphones: focus on
+  the spatial dial and `setting.rotate = false` while crowd@hp is blocked. Strange: one target voice per family per
+  set while the talker block holds (ctx.voices; the last 3 block voices rotated out), mixed after ≥ 2 training days.
+  A day that taught a new confusable condition plays no random-stage set of that exercise afterwards. Live kinds
+  (D9): out of the model (learner.active) until they enter — after the player's first week once the level held over
+  3 training days, or by the plateau lever — then a set of their own and a stage record of their own; Strange's
+  'uneven' family enters as the pace kind.
+- B3: an ordinal level the edge moved past counts as mastered when passed on 2 days and again on a later day; it then
+  comes back as 5–8-trial review runs in about 12 % of new runs on its next 4 training days. Path: a stage (venue) is
+  left only after its last step was passed on two different days; the stage left behind is reviewed (12 % of trials,
+  4 training days); mixed steps hold each condition for runs of 5–8.
+- B4 plateau.js (1.1 schedule): the 1.0 detector, then diagnosis in order — dose (< amount on ≥ half of the last 4
+  training days → 5 sessions with the full block and double weight), stage (random with cost > 0.05 → runs; blocked for
+  ≥ 4 days → runs), material (a live kind not yet met → unlocked), anchors (40 trials; plus 3 sets of listen-only
+  blocks outside accent work), strategy card, sleep (≥ 2 sessions today), rest (weight × 0.2 for 3 sessions; never
+  the Focus target), focus switch; a lever tried in this stall is skipped until all applicable ones were tried; at
+  most one card a session (the current session's id). Texts name only what the lever does.
+- B6: setting.{cond, stage, live, dose, assign, rotate, review}; meta.planned (expected accuracy incl. switch cost),
+  meta.decision.{sw, run, capped}; ES.engine.features.row(spec, result, t) → the v2 compact row (ROW_V2).
+- B7: dose.assign(lr) once per player from its seed: schedule blocked-first | serial-first, amount 40 | 80 (80: edge
+  and others 80 scored a day; accent work unchanged); in every trial's setting, the set record and the row.
+- B9: learner.slotFloor(slot) = 1/(1 + k) with k options typed 'masker', else 1/options; Crowd's predictions use
+  1/(1 + other voices) (E.B9 = false turns it off).
+- Features: learner.predict(ex, dials, features) with {offsetDb, levelRank, tmrDb, offsets, sw}: a quieter target with
+  one other voice counts as 0 dB (Brungart's plateau), word offsets from the render report shift the primary dial,
+  the switch cost lowers p; update() uses per-slot floors and offsets.
+- Migration (migrate.js): learner v1 → v2 keeps every v1 field and adds the 1.0 log's training days (v1days, days);
+  log v1 → v2 adds heard: 0 to each set; trial rows are padded to ROW_V2. learner.load() migrates a v1 record itself
+  (with the stored log when there is one), so nothing waits for the store.
+
+Condition table (stage.js DIALS; plan B2: which steps are confusable and which mix freely)
+| Exercise | level (adapted every trial; the dial is the condition) | confusable (each step a condition) | distinct (mix freely) |
+|---|---|---|---|
+| Crowd | tmr | similar 1–3 (same sex … near-twin), space (headphones), swell, pace | talkers, similar 0 (other sex) |
+| Far | dist, noise | swell | rt60 (rooms) |
+| Strange | every family's ladder | — | the families (accent, fast, whisper, phone, muffled, vocoded, uneven) |
+| Repair | gap, gate | — | context, fill |
+| Echo | snr, rate, delay | swell, pace | details |
+| Seek | snr, size, gap | — | decoys |
+| Voices | snr, length | similar 1–2 | cast, similar 0 (mixed) |
+A change of the dial that carries the difficulty (the focus dial) counts as a confusable switch (R7 rec 2: the focus
+dial is held in runs); a dial not in the table: ordinal → confusable, continuous → level.
+
+Verification (2026-12-03, `build` with m2-items' generators as committed or in the working tree at the time)
+- Unit: `node tests/unit/run.mjs engine-core` 23/23 (engine-core-plan: the 11 planner, plateau and Path tests carried
+  over from engine-items.test.mjs and updated for 1.1; engine-core-v11: 12 tests incl. the 1.0.0 save). Changed in
+  others' engine tests: engine-learner (z*'s definition checked with B9 off), engine-m0 M0.3 (runs on the 1.0
+  schedule, where the variety breaker lives), engine-controller Free mode (a value every limit allows).
+- Schedules compared (`run.mjs --compare --sets 0,2,3 --learners 60 --days 60`, Edge; improvers, early and weak
+  learners; per (learner, exercise) played): 1.0 sim assumptions (no daily threshold, no roving cost) — 1.0 schedule
+  85 % reach +1 dB-eq, median 18 days, gain 3.28, 1.1 schedule 84 %, 17 days, 3.18 (costs little when its assumptions
+  are false); dose threshold 40 items a day with roving and switch costs (the default 1.1 learner) — 1.0 25 % (of the
+  289 pairs whose practice was ever kept), gain 0.86, retained 0.56 30 days on; 1.1 77 %, 19 days, gain 2.58, retained
+  2.03; threshold 40 without roving costs — 1.0 34 %, gain 1.14; 1.1 79 %, 18 days, gain 2.82. Per exercise (default):
+  1.1 gains Crowd 4.3, Far 3.2, Strange 3.4, Repair 2.4, Echo 1.3, Seek 0.9, Voices 2.6 dB-eq (1.0: 0.3–1.5).
+- B9 (learners whose floor is attribution between voices, 40 × 40 days): with B9, Crowd planned 0.746 vs observed
+  0.784; without, 0.725 vs 0.794; median posterior error 0.333 vs 0.381 logit → B9 stays on.
+- Planned accuracy across mixed conditions (runs and random stages, edge trials, reviews and capped sets aside):
+  spread ≤ 0.02 in every exercise (R7 §13.5 asks ≤ 0.05) once the dB dial (Repair: a level dial) carries the
+  staircase inside a held condition.
+- Generator checks with m2-items' generators (`run.mjs --real --seeds 4000`): solver 0 failures × 7, fixture and data
+  as built; option-only responders as in 1.0 (real: Echo 'frequent' 4/28 bins, Voices 1/18, Far 1/31). Hearing
+  responders (Crowd, vs the B9 floor): moving voice exactly at the floor everywhere; quieter voice at the floor in
+  every bin now that the ratio stays ≥ 0 dB (all: 0.246 vs 0.364); with one other voice both level responders sit at
+  the floor; louder voice above the floor where the target leads by ≥ 4 dB with two or three others (the easy end;
+  asked the lead, requests 16:35/16:48). Memory responder (single players, answers from the last 300 trials of the
+  exercise, real data, `cues.mjs --seeds 6000 --solo 3000`): repeats of a known item 47–99 % and the responder at
+  0.53–0.99 vs 0.25–0.28 in Crowd, Far, Strange, Repair, Seek and Voices (Echo 0.33: its questions change) — the item
+  pools of 1.0 (A3/D4, not M1's).
+- Modes, 1.1 schedule (`run.mjs --skip-checks`, 60 learners × 60 days for Edge and Variety, 40 × 50 for Path and
+  Focus after the last changes; fixture data, learners with the 1.1 assumptions). Edge: edge-trial accuracy 0.767
+  (planned 0.739), anchors 18 %, warm-ups 11 %, posterior error median 0.343 logit; ≤ 3 exercises a session (mean
+  1.58); 81 % of training days reach the day's amount; confusable runs under the runs stage shorter than 5: 8 % (set
+  ends, floor easing, a forced step); every trial labelled; every new player met all seven exercises by session 3,
+  ≤ 3 new a session; plateau (1.1 windows: 6 sessions, 3 in a row, 160 trials) detects 40 % of flat stretches with
+  2.5 % false alarms, median latency 5 sessions (1.0 windows under 1.1: 21 % / 1.2 %); no rest for the Focus target.
+  Variety: 0.762 vs 0.748 planned, 68 % reach +1 dB-eq (Edge 77 %; random mixing costs in this learner model), new
+  voice on 94 % of real-generator trials. Path: mean step after 50 days crowd 22.6/28, far 15.8/28, strange 16.8/41,
+  repair 13.1/18, echo 5.8/15, seek 4.2/15, voices 11.7/19 (slower than 1.0's 60-day steps by design: stages are left
+  after two days). Focus (target Far): Far 62 % of sets, distance the focus on 54 % of Far edge trials.
+- Browser (index.html regenerated locally for the run, then restored; the lead integrates it): `--only=ex_a` 3/3;
+  `--only=ex_b --only=game` 5/6 — ex_b_layout fails "help echo: ranges match js/engine/dials.js: ['1 s → 10 s']"
+  (Echo's wait now goes to 20 s: m2-items' B5, exB's help text).
+- Full unit suite: 301/303; the 2 failures are engine-m0's M0.1 floor tests that A1's level roving retires (lead).
+
+Decisions for the lead to log (DECISIONS.md is lead-owned)
+- B9 on by default after the simulation above; Crowd's floor 1/(1 + other voices), every slot 1/(1 + masker options).
+- The condition table above; a change of the focus dial counts as a confusable switch; anchors stay inside the run's
+  condition, warm-ups ease everything; inside a held step the dB dial (Repair: a level dial) carries the staircase.
+- Gates read "≥ 2 training days with ≥ 40 trials in the stage", checked at the day's first set; runs → random also
+  needs ≥ 8 switch samples (prior 0.03 at weight 40) and a level flat or improving (last day vs two before, −0.3 dB-eq).
+- 1.0 players: known conditions start in runs (1.0 history: ≥ 40 trials on ≥ 2 days); learner.load migrates v1.
+- B7 on by default (seeded 50/50 arms); arm 80 = 80 scored trials for every exercise of the day (one main exercise in a
+  15-minute sitting); accent work stays 40 + 40 in both arms.
+- Dose units: Echo 2 items a trial, Seek 3. Overnight check: a 6-trial set when its exercise is not trained that day
+  (not one of the three; not counted in the day's amount; a check is never itself re-checked).
+- The 1.0 25-s exposure interludes are retired; listen-only blocks (8 + 8) for accent work and for 3 sets after the
+  plateau lever 'anchors'.
+- Live kinds enter after the first week once the exercise's level held over 3 training days (the plan's "primary
+  dial's edge held ≥ 2 days", read on the exercise index), or by the plateau lever; Strange's 'uneven' family is the
+  pace kind; live dials stay out of the exercise index.
+- B4 order: dose, stage, material (a live kind), anchors (+ listen-only), strategy, sleep, rest, focus; the 1.0
+  'variety' and 'switch' kinds remain only on the 1.0 schedule.
+- Focus mode: its target is the day's main exercise about every other day (≈ 60 % of sets, as 1.0).
+- Plateau windows on the 1.1 schedule: 6 sessions with the exercise, 3 in a row, ≥ 160 trials (Seek: 10 sets).
+
+Open
+- A1 with two or three other voices: the louder-voice responder exceeds the B9 floor where the target leads by ≥ 4 dB
+  (m2-items asked the lead, requests 16:35/16:48); my finding, requests 16:17.
+- Memory responder far above chance on 1.0's pools (A3 least-heard-first sampling and D4 pools are not in M1).
+- Shell: requests 16:18 (labels, listen-only blocks, planner fields, today's amount, store v2 migrations, v2 rows,
+  plateau kinds) and index.html (build-index) — until then the app runs the engine on the 1.0 schedule.
+- engine-m0's two M0.1 tests (lead's call; I can rewrite them as 1.1 level-responder tests).
