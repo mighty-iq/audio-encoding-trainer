@@ -1,0 +1,2010 @@
+[
+{
+"answer": "boat",
+"typed": "boat",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "boat",
+"typed": "Boat",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "boat",
+"typed": "BOAT.",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "boat",
+"typed": " boat ",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "chair",
+"typed": "the chair",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "umbrella",
+"typed": "an umbrella",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "oven",
+"typed": "in the oven",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "kettle",
+"typed": "The kettle!",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "passport",
+"typed": "passport?",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "honey",
+"typed": "honey honey",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "dentist",
+"typed": "to the dentist",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "library",
+"typed": "Library",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "mirror",
+"typed": "the mirror fixes",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "tunnel",
+"typed": "fixes the tunnel",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "thunder",
+"typed": "thunder.",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "snow",
+"typed": "Snow",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "ocean",
+"typed": "the ocean",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "helmet",
+"typed": "helmet",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "sugar",
+"typed": "sugar",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "airport",
+"typed": "the airport",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "Taylor",
+"typed": "taylor",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "Monday",
+"typed": "monday",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "Westbury",
+"typed": "Westbury",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "cab",
+"typed": "a cab",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "fox",
+"typed": "fox",
+"correct": true,
+"note": "exact word (case, punctuation and extra words do not matter)"
+},
+{
+"answer": "boat",
+"typed": "boats",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "box",
+"typed": "boxes",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "berry",
+"typed": "berries",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "teeth",
+"typed": "teeth",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "eggs",
+"typed": "egg",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "stairs",
+"typed": "stair",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "brakes",
+"typed": "brake",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "cat",
+"typed": "cats",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "dish",
+"typed": "dishes",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "knife",
+"typed": "knives",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "bottle",
+"typed": "bottles",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "glass",
+"typed": "glasses",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "shelf",
+"typed": "shelves",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "pillow",
+"typed": "pillows",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "carpet",
+"typed": "carpets",
+"correct": true,
+"note": "plural or singular of the keyword"
+},
+{
+"answer": "two",
+"typed": "to",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "two",
+"typed": "too",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "four",
+"typed": "for",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "eight",
+"typed": "ate",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "one",
+"typed": "won",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "flour",
+"typed": "flower",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "sail",
+"typed": "sale",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "tail",
+"typed": "tale",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "pear",
+"typed": "pair",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "sea",
+"typed": "see",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "night",
+"typed": "knight",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "hole",
+"typed": "whole",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "road",
+"typed": "rode",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "week",
+"typed": "weak",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "right",
+"typed": "write",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "son",
+"typed": "sun",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "piece",
+"typed": "peace",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "plane",
+"typed": "plain",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "meet",
+"typed": "meat",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "hair",
+"typed": "hare",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "bear",
+"typed": "bare",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "scene",
+"typed": "seen",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "mail",
+"typed": "male",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "steal",
+"typed": "steel",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "berry",
+"typed": "bury",
+"correct": true,
+"note": "homophone of the keyword"
+},
+{
+"answer": "seven",
+"typed": "7",
+"correct": true,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "seven",
+"typed": "seven",
+"correct": true,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "nine",
+"typed": "9",
+"correct": true,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "twenty",
+"typed": "20",
+"correct": true,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "twenty-four",
+"typed": "24",
+"correct": true,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "twenty-four",
+"typed": "twenty four",
+"correct": true,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "twenty-four",
+"typed": "twentyfour",
+"correct": true,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "fourteen",
+"typed": "14",
+"correct": true,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "eighteen",
+"typed": "18",
+"correct": true,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "three",
+"typed": "3",
+"correct": true,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "sixteen",
+"typed": "16",
+"correct": true,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "twelve",
+"typed": "12",
+"correct": true,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "seven",
+"typed": "eleven",
+"correct": false,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "seven",
+"typed": "17",
+"correct": false,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "twenty",
+"typed": "24",
+"correct": false,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "four",
+"typed": "24",
+"correct": false,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "fourteen",
+"typed": "40",
+"correct": false,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "six",
+"typed": "sixty",
+"correct": false,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "eight",
+"typed": "8th",
+"correct": true,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "three",
+"typed": "third",
+"correct": false,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "eleven",
+"typed": "11",
+"correct": true,
+"note": "number words and digits are the same number; another number is wrong"
+},
+{
+"answer": "boat",
+"typed": "baot",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "chair",
+"typed": "chiar",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "umbrella",
+"typed": "umbrela",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "umbrella",
+"typed": "umbrellla",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "passport",
+"typed": "pasport",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "dentist",
+"typed": "dentst",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "library",
+"typed": "libary",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "library",
+"typed": "librery",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "thunder",
+"typed": "thuner",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "helmet",
+"typed": "helmt",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "kettle",
+"typed": "kettel",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "mirror",
+"typed": "miror",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "tunnel",
+"typed": "tunell",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "whistle",
+"typed": "whistel",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "feather",
+"typed": "fether",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "parrot",
+"typed": "parot",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "pencil",
+"typed": "pencel",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "magnet",
+"typed": "magent",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "basket",
+"typed": "baskit",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "ladder",
+"typed": "lader",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "turtle",
+"typed": "turtel",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "monkey",
+"typed": "monky",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "castle",
+"typed": "castel",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "carpet",
+"typed": "carpit",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "forest",
+"typed": "forrest",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "airport",
+"typed": "airpot",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "sugar",
+"typed": "suger",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "ocean",
+"typed": "ocaen",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "cat",
+"typed": "cta",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "dog",
+"typed": "dgo",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "Taylor",
+"typed": "Tayler",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "Wednesday",
+"typed": "Wensday",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "Wednesday",
+"typed": "Wednsday",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "Westbury",
+"typed": "Westberry",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "Kingsford",
+"typed": "Kingsfrd",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "blanket",
+"typed": "blankit",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "pumpkin",
+"typed": "pumkin",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "compass",
+"typed": "compas",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "jungle",
+"typed": "jungel",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "wedding",
+"typed": "weding",
+"correct": true,
+"note": "a typo (not a word) close enough for the word's length"
+},
+{
+"answer": "boat",
+"typed": "boot",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "boat",
+"typed": "goat",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "boat",
+"typed": "coat",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "boat",
+"typed": "bat",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "cat",
+"typed": "hat",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "cat",
+"typed": "cut",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "chair",
+"typed": "hair",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "chair",
+"typed": "cheer",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "pear",
+"typed": "bear",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "sock",
+"typed": "rock",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "ring",
+"typed": "king",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "fox",
+"typed": "box",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "fan",
+"typed": "van",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "bed",
+"typed": "bread",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "nail",
+"typed": "tail",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "wheel",
+"typed": "seal",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "door",
+"typed": "floor",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "snake",
+"typed": "cake",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "mug",
+"typed": "rug",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "cab",
+"typed": "crab",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "pen",
+"typed": "hen",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "map",
+"typed": "cap",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "tree",
+"typed": "three",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "dish",
+"typed": "fish",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "oven",
+"typed": "over",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "honey",
+"typed": "money",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "kite",
+"typed": "kit",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "snow",
+"typed": "show",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "salt",
+"typed": "malt",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "teeth",
+"typed": "teach",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "butter",
+"typed": "better",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "tent",
+"typed": "test",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "lawn",
+"typed": "loan",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "soap",
+"typed": "soup",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "menu",
+"typed": "many",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "cheese",
+"typed": "chase",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "ocean",
+"typed": "open",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "alarm",
+"typed": "farm",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "stairs",
+"typed": "stars",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "Monday",
+"typed": "Sunday",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "Friday",
+"typed": "Fridge",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "Taylor",
+"typed": "tailor",
+"correct": true,
+"note": "a homophone (a name and a word that sound the same)"
+},
+{
+"answer": "water",
+"typed": "waiter",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "kettle",
+"typed": "little",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "parrot",
+"typed": "carrot",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "pencil",
+"typed": "parcel",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "ladder",
+"typed": "letter",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "castle",
+"typed": "cattle",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "forest",
+"typed": "first",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "magnet",
+"typed": "market",
+"correct": false,
+"note": "a different real word is a mishearing, even one letter away"
+},
+{
+"answer": "boat",
+"typed": "bxqz",
+"correct": false,
+"note": "nothing close to the word (or nothing typed)"
+},
+{
+"answer": "chair",
+"typed": "chr",
+"correct": false,
+"note": "nothing close to the word (or nothing typed)"
+},
+{
+"answer": "umbrella",
+"typed": "umbo",
+"correct": false,
+"note": "nothing close to the word (or nothing typed)"
+},
+{
+"answer": "passport",
+"typed": "pzzt",
+"correct": false,
+"note": "nothing close to the word (or nothing typed)"
+},
+{
+"answer": "dentist",
+"typed": "dnt",
+"correct": false,
+"note": "nothing close to the word (or nothing typed)"
+},
+{
+"answer": "cat",
+"typed": "c",
+"correct": false,
+"note": "nothing close to the word (or nothing typed)"
+},
+{
+"answer": "cat",
+"typed": "ct",
+"correct": false,
+"note": "nothing close to the word (or nothing typed)"
+},
+{
+"answer": "boat",
+"typed": "",
+"correct": false,
+"note": "nothing close to the word (or nothing typed)"
+},
+{
+"answer": "chair",
+"typed": "   ",
+"correct": false,
+"note": "nothing close to the word (or nothing typed)"
+},
+{
+"answer": "library",
+"typed": "lbrr",
+"correct": false,
+"note": "nothing close to the word (or nothing typed)"
+},
+{
+"answer": "thunder",
+"typed": "tndr",
+"correct": false,
+"note": "nothing close to the word (or nothing typed)"
+},
+{
+"answer": "kettle",
+"typed": "?",
+"correct": false,
+"note": "nothing close to the word (or nothing typed)"
+},
+{
+"answer": "seven",
+"typed": "",
+"correct": false,
+"note": "nothing close to the word (or nothing typed)"
+},
+{
+"answer": "Monday",
+"typed": "mndy",
+"correct": true,
+"note": "vowels left out: close enough for a 6-letter word"
+},
+{
+"answer": "ocean",
+"typed": "xyz",
+"correct": false,
+"note": "nothing close to the word (or nothing typed)"
+},
+{
+"answer": "three bottles of water",
+"typed": "3 bottles of water",
+"correct": true,
+"note": "every content word, digits for the number",
+"options": [
+"three bottles of water",
+"a fruit salad",
+"two folding chairs",
+"a torch"
+]
+},
+{
+"answer": "three bottles of water",
+"typed": "three bottles water",
+"correct": true,
+"note": "every content word",
+"options": [
+"three bottles of water",
+"a fruit salad",
+"two folding chairs",
+"a torch"
+]
+},
+{
+"answer": "three bottles of water",
+"typed": "water",
+"correct": true,
+"note": "the word that names this option among the options",
+"options": [
+"three bottles of water",
+"a fruit salad",
+"two folding chairs",
+"a torch"
+]
+},
+{
+"answer": "three bottles of water",
+"typed": "bottles",
+"correct": true,
+"note": "names this option among the options",
+"options": [
+"three bottles of water",
+"a fruit salad",
+"two folding chairs",
+"a torch"
+]
+},
+{
+"answer": "three bottles of water",
+"typed": "two bottles of water",
+"correct": false,
+"note": "a different number of bottles is a different detail",
+"options": [
+"three bottles of water",
+"a fruit salad",
+"two folding chairs",
+"a torch",
+"two bottles of water"
+]
+},
+{
+"answer": "three bottles of water",
+"typed": "salad",
+"correct": false,
+"note": "another option",
+"options": [
+"three bottles of water",
+"a fruit salad",
+"two folding chairs",
+"a torch"
+]
+},
+{
+"answer": "three bottles of water",
+"typed": "water salad chairs",
+"correct": false,
+"note": "a list of options names others too",
+"options": [
+"three bottles of water",
+"a fruit salad",
+"two folding chairs",
+"a torch"
+]
+},
+{
+"answer": "a fruit salad",
+"typed": "fruit salad",
+"correct": true,
+"note": "every content word",
+"options": [
+"three bottles of water",
+"a fruit salad",
+"two folding chairs",
+"a torch"
+]
+},
+{
+"answer": "a fruit salad",
+"typed": "frut salad",
+"correct": true,
+"note": "a typo in one word",
+"options": [
+"three bottles of water",
+"a fruit salad",
+"two folding chairs",
+"a torch"
+]
+},
+{
+"answer": "a fruit salad",
+"typed": "salad",
+"correct": true,
+"note": "names this option",
+"options": [
+"three bottles of water",
+"a fruit salad",
+"two folding chairs",
+"a torch"
+]
+},
+{
+"answer": "two folding chairs",
+"typed": "2 chairs",
+"correct": true,
+"note": "names this option (number and chairs)",
+"options": [
+"three bottles of water",
+"a fruit salad",
+"two folding chairs",
+"a torch"
+]
+},
+{
+"answer": "two folding chairs",
+"typed": "folding table",
+"correct": false,
+"note": "table is another thing",
+"options": [
+"three bottles of water",
+"a fruit salad",
+"two folding chairs",
+"a torch"
+]
+},
+{
+"answer": "a torch",
+"typed": "torch",
+"correct": true,
+"note": "the content word",
+"options": [
+"three bottles of water",
+"a fruit salad",
+"two folding chairs",
+"a torch"
+]
+},
+{
+"answer": "a torch",
+"typed": "touch",
+"correct": false,
+"note": "a different real word",
+"options": [
+"three bottles of water",
+"a fruit salad",
+"two folding chairs",
+"a torch"
+]
+},
+{
+"answer": "the library steps",
+"typed": "library steps",
+"correct": true,
+"note": "every content word",
+"options": [
+"the library steps",
+"the east exit",
+"Westbury",
+"the side entrance"
+]
+},
+{
+"answer": "the library steps",
+"typed": "library",
+"correct": true,
+"note": "names this option",
+"options": [
+"the library steps",
+"the east exit",
+"Westbury",
+"the side entrance"
+]
+},
+{
+"answer": "the library steps",
+"typed": "steps",
+"correct": true,
+"note": "names this option",
+"options": [
+"the library steps",
+"the east exit",
+"Westbury",
+"the side entrance"
+]
+},
+{
+"answer": "the east exit",
+"typed": "east exit",
+"correct": true,
+"note": "every content word",
+"options": [
+"the library steps",
+"the east exit",
+"Westbury",
+"the side entrance"
+]
+},
+{
+"answer": "the east exit",
+"typed": "the west exit",
+"correct": false,
+"note": "west is another direction",
+"options": [
+"the library steps",
+"the east exit",
+"Westbury",
+"the side entrance"
+]
+},
+{
+"answer": "the east exit",
+"typed": "exit",
+"correct": true,
+"note": "names this option among these",
+"options": [
+"the library steps",
+"the east exit",
+"Westbury",
+"the side entrance"
+]
+},
+{
+"answer": "the side entrance",
+"typed": "side entrence",
+"correct": true,
+"note": "a typo in one word",
+"options": [
+"the library steps",
+"the east exit",
+"Westbury",
+"the side entrance"
+]
+},
+{
+"answer": "the side entrance",
+"typed": "the library",
+"correct": false,
+"note": "another option",
+"options": [
+"the library steps",
+"the east exit",
+"Westbury",
+"the side entrance"
+]
+},
+{
+"answer": "Westbury",
+"typed": "westbury",
+"correct": true,
+"note": "case",
+"options": [
+"the library steps",
+"the east exit",
+"Westbury",
+"the side entrance"
+]
+},
+{
+"answer": "Westbury",
+"typed": "Eastbury",
+"correct": false,
+"note": "not the place (two letters off a 8-letter name, but a different name)",
+"options": [
+"the library steps",
+"the east exit",
+"Westbury",
+"the side entrance",
+"Eastbury"
+]
+},
+{
+"answer": "half past six",
+"typed": "6:30",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "half past six",
+"typed": "six thirty",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "half past six",
+"typed": "half six",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "half past six",
+"typed": "7:30",
+"correct": false,
+"note": "the same time in any wording"
+},
+{
+"answer": "a quarter to eight",
+"typed": "7:45",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "a quarter to eight",
+"typed": "quarter to eight",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "a quarter to eight",
+"typed": "seven forty five",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "a quarter to eight",
+"typed": "8:15",
+"correct": false,
+"note": "the same time in any wording"
+},
+{
+"answer": "eleven thirty",
+"typed": "11:30",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "eleven thirty",
+"typed": "half past eleven",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "eleven thirty",
+"typed": "11.30",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "eleven thirty",
+"typed": "1130",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "noon",
+"typed": "12:00",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "noon",
+"typed": "twelve o'clock",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "noon",
+"typed": "midnight",
+"correct": false,
+"note": "the same time in any wording"
+},
+{
+"answer": "midnight",
+"typed": "12",
+"correct": false,
+"note": "the same time in any wording"
+},
+{
+"answer": "eight o'clock",
+"typed": "8:00",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "eight o'clock",
+"typed": "8",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "ten to three",
+"typed": "2:50",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "ten to three",
+"typed": "ten past three",
+"correct": false,
+"note": "the same time in any wording"
+},
+{
+"answer": "twenty past five",
+"typed": "5:20",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "six fifteen",
+"typed": "quarter past six",
+"correct": true,
+"note": "the same time in any wording"
+},
+{
+"answer": "six fifteen",
+"typed": "6:50",
+"correct": false,
+"note": "the same time in any wording"
+},
+{
+"slots": [
+"boat",
+"seven"
+],
+"typed": "boat seven",
+"correct": [
+true,
+true
+],
+"note": "both, in order"
+},
+{
+"slots": [
+"boat",
+"seven"
+],
+"typed": "seven boat",
+"correct": [
+true,
+true
+],
+"note": "both, any order"
+},
+{
+"slots": [
+"boat",
+"seven"
+],
+"typed": "boat 7",
+"correct": [
+true,
+true
+],
+"note": "digit for the number"
+},
+{
+"slots": [
+"boat",
+"seven"
+],
+"typed": "goat seven",
+"correct": [
+false,
+true
+],
+"note": "a sound-alike word is wrong, the number right"
+},
+{
+"slots": [
+"boat",
+"seven"
+],
+"typed": "boat",
+"correct": [
+true,
+false
+],
+"note": "one keyword only"
+},
+{
+"slots": [
+"boat",
+"seven"
+],
+"typed": "boat eleven",
+"correct": [
+true,
+false
+],
+"note": "another number"
+},
+{
+"slots": [
+"mirror",
+"tunnel"
+],
+"typed": "the mirror fixes the tunnel",
+"correct": [
+true,
+true
+],
+"note": "the whole sentence"
+},
+{
+"slots": [
+"mirror",
+"tunnel"
+],
+"typed": "the miror fixes the tunel",
+"correct": [
+true,
+true
+],
+"note": "typos in both"
+},
+{
+"slots": [
+"mirror",
+"tunnel"
+],
+"typed": "the mirror fixes the funnel",
+"correct": [
+true,
+false
+],
+"note": "a sound-alike real word"
+},
+{
+"slots": [
+"turtle",
+"carpet"
+],
+"typed": "turtle carpet",
+"correct": [
+true,
+true
+],
+"note": "keywords only"
+},
+{
+"slots": [
+"kettle",
+"bottle"
+],
+"typed": "the kettle eats the bottle",
+"correct": [
+true,
+true
+],
+"note": "whole sentence"
+},
+{
+"slots": [
+"kettle",
+"bottle"
+],
+"typed": "the bottle eats the kettle",
+"correct": [
+true,
+true
+],
+"note": "swapped order still counts per keyword"
+},
+{
+"slots": [
+"cat",
+"hat"
+],
+"typed": "cat",
+"correct": [
+true,
+false
+],
+"note": "one token cannot serve two keywords"
+},
+{
+"slots": [
+"cat",
+"hat"
+],
+"typed": "cat hat",
+"correct": [
+true,
+true
+],
+"note": "both"
+},
+{
+"slots": [
+"nail",
+"cab"
+],
+"typed": "nail cab",
+"correct": [
+true,
+true
+],
+"note": "both"
+},
+{
+"slots": [
+"nail",
+"cab"
+],
+"typed": "tail cab",
+"correct": [
+false,
+true
+],
+"note": "tail is a different word"
+},
+{
+"slots": [
+"basket",
+"pillow"
+],
+"typed": "basket pilow",
+"correct": [
+true,
+true
+],
+"note": "one typo"
+},
+{
+"slots": [
+"magnet",
+"feather"
+],
+"typed": "magnet father",
+"correct": [
+true,
+false
+],
+"note": "father is a real word"
+},
+{
+"slots": [
+"petersburg",
+"affairs"
+],
+"typed": "petersburg are certainly grand affairs",
+"correct": [
+true,
+true
+],
+"note": "natural sentence typed whole"
+},
+{
+"slots": [
+"certainly",
+"affairs"
+],
+"typed": "certanly grand affair",
+"correct": [
+true,
+true
+],
+"note": "typo and singular"
+},
+{
+"slots": [
+"boat"
+],
+"typed": "cat hat bat rat goat coat boat",
+"correct": [
+false
+],
+"note": "a list of guesses: read up to its first words only"
+},
+{
+"slots": [
+"seven"
+],
+"typed": "one two three four five six seven",
+"correct": [
+false
+],
+"note": "counting through every number"
+},
+{
+"slots": [
+"boat",
+"seven"
+],
+"typed": "cat hat bat rat coat goat boat one two three seven",
+"correct": [
+false,
+false
+],
+"note": "a list of guesses"
+},
+{
+"answer": "Jamie",
+"typed": "Jaime",
+"correct": true,
+"note": "swapped letters in a name"
+},
+{
+"answer": "Charlie",
+"typed": "Charley",
+"correct": true,
+"note": "a spelling of the same name"
+},
+{
+"answer": "Casey",
+"typed": "Kasey",
+"correct": true,
+"note": "a spelling of the same name"
+},
+{
+"answer": "Avery",
+"typed": "Avry",
+"correct": true,
+"note": "typo"
+},
+{
+"answer": "Morgan",
+"typed": "Morgen",
+"correct": true,
+"note": "typo"
+},
+{
+"answer": "Quinn",
+"typed": "Quin",
+"correct": true,
+"note": "typo"
+},
+{
+"answer": "Rowan",
+"typed": "Owen",
+"correct": false,
+"note": "another name"
+},
+{
+"answer": "Dana",
+"typed": "Donna",
+"correct": false,
+"note": "another name"
+},
+{
+"answer": "Thursday",
+"typed": "Thrusday",
+"correct": true,
+"note": "typo"
+},
+{
+"answer": "Tuesday",
+"typed": "Thursday",
+"correct": false,
+"note": "another day"
+},
+{
+"answer": "Saturday",
+"typed": "Saterday",
+"correct": true,
+"note": "typo"
+},
+{
+"answer": "colour",
+"typed": "color",
+"correct": true,
+"note": "British and American spelling"
+},
+{
+"answer": "grey",
+"typed": "gray",
+"correct": true,
+"note": "British and American spelling"
+},
+{
+"answer": "centre",
+"typed": "center",
+"correct": true,
+"note": "spelling"
+},
+{
+"answer": "night",
+"typed": "nite",
+"correct": true,
+"note": "an informal spelling of the same word"
+},
+{
+"answer": "through",
+"typed": "thru",
+"correct": true,
+"note": "informal spelling"
+},
+{
+"answer": "okay",
+"typed": "ok",
+"correct": true,
+"note": "informal spelling"
+},
+{
+"answer": "certainly",
+"typed": "certain",
+"correct": false,
+"note": "a different word form (not a plural)"
+},
+{
+"answer": "grand",
+"typed": "grant",
+"correct": false,
+"note": "a different real word"
+},
+{
+"answer": "affairs",
+"typed": "affair",
+"correct": true,
+"note": "singular"
+},
+{
+"answer": "honey",
+"typed": "hunny",
+"correct": true,
+"note": "misspelling, not a word"
+},
+{
+"answer": "thunder",
+"typed": "thunderstorm",
+"correct": false,
+"note": "a different word"
+},
+{
+"answer": "passport",
+"typed": "password",
+"correct": false,
+"note": "a different real word"
+},
+{
+"answer": "dentist",
+"typed": "dentists",
+"correct": true,
+"note": "plural"
+},
+{
+"answer": "butter",
+"typed": "buttery",
+"correct": false,
+"note": "a different word"
+},
+{
+"answer": "helmet",
+"typed": "helmets",
+"correct": true,
+"note": "plural"
+},
+{
+"answer": "library",
+"typed": "libraries",
+"correct": true,
+"note": "plural"
+}
+]

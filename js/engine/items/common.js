@@ -346,7 +346,7 @@
   }
 
   ES.engine.items.common = { ri: ri, pick: pick, shuffle: shuffle, sample: sample, chance: chance, weighted: weighted,
-    norm: norm, slug: slug, uniq: uniq, homophones: homophones, isNum: isNum, slot: slot, answerDist: answerDist, memo: memo, remember: remember,
+    norm: norm, slug: slug, uniq: uniq, homophones: homophones, HOMO: HOMO, isNum: isNum, slot: slot, answerDist: answerDist, memo: memo, remember: remember,
     recentOf: recentOf, breadthOf: breadthOf, sequence: sequence, seedOf: seedOf, withWords: withWords, replayOf: replayOf, WITH_WORDS: WITH_WORDS,
     narrow: narrow, liveFor: liveFor, applyLive: applyLive, liveCopy: liveCopy, liveSetting: liveSetting, yardstick: yardstick, leadIn: leadIn, clipWords: clipWords, wordSpan: wordSpan, annotate: annotate };
   ES.engine.items.annotate = annotate;
