@@ -352,3 +352,61 @@ Each finding in engine files or assigned to the engine, with its test (tests/uni
 - Open: the tmr estimate (edge, PBs, charts) is still the model threshold at comfort and can sit below 0 dB for a
   player whose comfort is one other voice; 1.1 A1 (level-rank roving) redefines the dial. The near-twin stays below
   the F0 and tract thresholds (≈ the same talker, R10 §2), as planned until B10.
+
+## Items 1.1 M2 (builder m2-items, 2026-12-03 UTC; CONTRACTS-v1.1 §6, PLAN-v1.1 A1, B5, B10, D9)
+Owner paths: js/engine/dials.js, js/engine/items/**, tests/unit/engine-items*; the solver's Crowd/Far/Echo/Strange/
+Repair blocks for these rules (handed over by m1-engine for this task, handed back in requests 2026-12-03 16:14).
+- A1 level roving (items/crowd.js): with one other voice the tmr dial is the size of the level difference (12 → 0 dB,
+  the 1.0.1 limit keeps it ≥ 0 and meta.limited the planned value) and which voice is louder is drawn 50/50 per trial
+  from rng.fork('level') (meta.levelSign ±1, 0 at 0 dB); two or three others sit each U(−4, +4) dB around −tmr;
+  meta.levelRank = 1 + other voices louder than the target (ties count as not louder), meta.maskers[i].db,
+  meta.maskerWords. Bed: 10 dB under the quieter of two voices (the same scene whichever is the target; 1.0's rule
+  when the target is louder), else −tmr − 10 as in 1.0. Tutorials (ctx.tutorial) keep the target louder: their
+  captions say the other voice is quieter. Residual by design of the plan's ±4 dB: with two or three others and
+  tmr < −4 the target is always the quietest voice (m1-engine's level responder covers it).
+- A1 fresh noise (items/data.js noiseMix; far.js, echo.js): babble (4–8 talkers) + one synthetic noise drawn among ssn,
+  mod (env babble or random, depth 1) and rev + the recording of the room's kind (Echo: café, from variety 0.4 café or
+  party) at a 10–30 % share from an engine-drawn offset; one tilt U(−3, 3) dB/oct for every bed; the rest split
+  35–65 % babble / synthetic. Powers add up to the dial exactly (engine-drawn shares, not the renderer's jitterDb, so
+  the delivered SNR is the plan). Far: babble and synthetic noise in the room, the recording dry. meta.masker {mix,
+  tilt, synth, bed}, meta.bed {id, offset}; every ambience bed (Crowd, Voices too) gets an engine-drawn offset.
+  Lead-ins vary: every rendered trial starts 0–0.3 s later (meta.leadIn; tutorials 0).
+- A1 floor + D9 (items/common.js liveFor/applyLive/liveCopy/liveSetting/leadIn; dials.js ES.engine.live, liveDials,
+  installLive): part.live.floor {1.5, 0.1} on every target, masker and cue of every rendered training trial (not
+  Seek's live scene); none when setting.yardstick or ctx.yardstick is true or setting.live is false (meta.yardstick).
+  Live dials (ordinal, level 0 = floor only): crowd swell + pace, far swell (direct sound only; the close-up replay
+  keeps the movement without the room flag), echo swell + pace ≤ ±35 % (and ≤ 6 dB / ±20 % while echo.rate > 1:
+  dials.js LIMITS). Every voice of a mix gets the same range and m; shapes come from setting.live.swell.shape for all,
+  else each voice draws drift/trail/dip/lean on its own (a dip or lean on one of that voice's keywords); cues get the
+  floor only. meta.stress = pace ≥ 0.5. learner.js (m1-engine) calls installLive() at load and keeps live dials out of
+  its active set until a context's kind has entered. Slope priors: pace 0.2 logit/step (R13 §7.3), swell 0.25/step
+  (our estimate).
+- D9/B5 Repair fill (dials.js, repair.js): 4 'fading out' (12-dB trail on a last word, else a dip on it), 5 '…, 2 words
+  lost' (a second silence mask on a content word ≥ 1 word away, after the key mask; meta.lost2; feedback brackets
+  both; never an option), 6 '…, babble' (+6 dB). B5 Strange: two combined top steps per family (fast + thin phone
+  line; whisper / accent in noise in a 0.8-s room; phone line talking fast; muffled / vocoded in babble); D9 family
+  'uneven' (pace m 0.2–0.75 with babble, stress from level 6; not in the 1.0 family order: m1-engine's stage machine
+  brings it in as the pace kind). B5 Echo delay 15 and 20 s. All appended, so stored level indices keep their meaning;
+  the step order of the new levels is our judgement (no data), to be checked against pooled exports (B6).
+- B10 (data.js maskers): similarity level 1 = same sex 2–6 st apart (pool, then wider list, then the nearest to the
+  band); the phrase-mode stand-in voice prefers the band too. Real data: every call-sign voice has ≥ 8 such voices.
+- Also: ctx.voices (target from it in every generator incl. Voices who/find and Seek; else 'voices' in meta.relaxed),
+  setting.rotate === false, meta.scoredAt per slot, ES.engine.items.annotate(spec, report) → meta.offsets (mean dB
+  offset of each slot's scored words from report.parts[i].words), meta.bed, meta.live.parts[j].drawn; returns
+  {levelRank, offsets, live}. dialPhrase(ex, id, v, dials): Crowd's one-voice tmr reads "6 dB apart, either one louder".
+- Tests (all pass): tests/unit/engine-items-m2.test.mjs 14 (roving sign balance per bin and the tutorial rule, ±4 dB
+  spread and ranks, B10, the mixes incl. equal use of each recording of a kind, floor/yardstick, live dials, Strange,
+  Repair, Echo waits and phrases, annotate, ctx.voices, rotate, installLive, lead-ins), engine-items-render 2 (specs
+  from every rendered generator through js/audio with synthetic clips on the manifest's word times: no field warnings,
+  Far/Echo noise and Crowd levels delivered within 0.5 dB, every voice reports its words, annotate offsets),
+  engine-items 6 (solver on 300 seeds per generator, fixture and data as built). Planner/plateau/path tests moved to
+  m1-engine (tests/unit/engine-core-plan.test.mjs).
+- Checks (read-only runs of tests/sim/checks.mjs, live dials installed, 10,000 seeds per generator, fixture and data
+  as built): solver 0 failures for all seven generators with the 1.1 rules; option-only responders flag nothing new:
+  fixture Repair context=0 'hub' and real Echo 'frequent' (0.291 overall; 0.290 and the same bins at 3eeacb6, a
+  content imbalance from 1.0) are unchanged. The quieter-voice responder still scores the 1.0 way and flags every
+  one-voice bin until m1-engine's 1.1 responder lands (expected 0.50 against the B9 floor 0.5).
+- Open: shell to call items.annotate() after each trial render; exA/guide/game texts (Crowd's one-voice level
+  difference, Repair levels 5–6 say "one word is lost", new Strange steps); engine-m0.test.mjs's two M0.1 floor tests
+  (lead names who rewrites them); Voices 'find' keeps the friend louder than the crowd at snr > 0 (a level cue; not in
+  this task); a recorded bed's 0.5-s stretches still recur more than 4 times a fortnight until D4's longer beds.
