@@ -217,13 +217,14 @@
     if (spec && (sc.voided.indexOf(spec.id) >= 0 || (sc.pending && spec !== sc.pending && spec.id !== sc.pending.id))) return { result: res, update: null, path: null, done: sc.i >= sc.n, stale: true };
     spec.question = spec.question || {};
     spec.question.answered = res.mode;              // how it was answered (typed, or tapped: "Tap instead"), for the learner
+    if (A && A.rtOf(response) !== null) res.rt = A.rtOf(response);       // for the trial row (features.row)
     var isCatch = !!(spec.meta && spec.meta.catch), extra = {};
     // A7: a tap faster than this player's own guessing threshold is set aside (not scored; the set goes on)
     if (A && sc.learn && res.mode === 'tap' && !res.again && !res.notThere && !isCatch) {
       var rt = A.rtOf(response), thr = rt === null ? null : A.threshold(lr, ex);
       if (rt !== null && res.correct) A.noteRT(lr, ex, rt);
       if (rt !== null && rt < thr) {
-        sc.aside = (sc.aside || 0) + 1;
+        sc.aside = (sc.aside || 0) + 1; res.aside = true;
         var say = !sc.fastSaid; sc.fastSaid = true;
         if (E.items.beds) E.items.beds.note(lr, spec.audio, 1 + (res.correct ? 0 : 1));
         set.i++; sc.i++; sc.k = 0; sc.dec = null; sc.pending = null;

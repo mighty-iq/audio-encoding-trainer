@@ -13,8 +13,11 @@
   var ES = root.ES = root.ES || {};
   var E = ES.engine = ES.engine || {};
   var ROW_V1 = ['t', 'ex', 'focus', 'level', 'correct', 'prop', 'intrusions'];
+  // M4 columns at the end (m6-lab's pooled export reads by name): how it was answered, the option count, a "not
+  // there" trial, a fast answer set aside, the response time (ms after the keys became active), the sources of the
+  // foils picked, the typed scorer's kind per slot
   var ROW_V2 = ROW_V1.concat(['cond', 'stage', 'planned', 'clip', 'voice', 'maskers', 'maskerWords', 'masker', 'bed', 'bedOffset', 'levelRank', 'f0gap',
-    'mode', 'arm', 'sw', 'review']);
+    'mode', 'arm', 'sw', 'review', 'answered', 'options', 'catch', 'aside', 'rt', 'src', 'kinds']);
 
   function copy(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
   function obj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
@@ -96,7 +99,15 @@
       s.cond ? s.cond.id : str(m.cond), s.stage || null, round(typeof m.planned === 'number' ? m.planned : dec.p, 3), target ? target.clip : null,
       m.voices && m.voices[0] ? m.voices[0] : null, maskers.map(function (p) { return p.clip; }).join(' ') || null, mw, mk,
       bed ? str(bed.id) : null, bed ? round(bed.offset, 2) : null, typeof m.levelRank === 'number' ? m.levelRank : null, round(m.f0gap, 2),
-      (spec.question && spec.question.mode) || 'tap', a, round(dec.sw, 3), s.review ? 1 : 0];
+      (spec.question && spec.question.mode) || 'tap', a, round(dec.sw, 3), s.review ? 1 : 0].concat(m4cols(spec, result));
+  }
+  function m4cols(spec, result) {
+    var q = spec.question || {}, slots = q.slots || [], rs = result.slots || [];
+    var n = slots.length && slots[0].options ? slots[0].options.length : null;
+    var src = rs.map(function (r, i) { var sl = slots[i]; return r && !r.correct && r.picked && sl && sl.src && sl.src[r.picked] ? sl.src[r.picked] : ''; }).join('|');
+    var kinds = rs.map(function (r) { return r && r.kind ? r.kind : ''; }).join('|');
+    return [result.mode || q.answered || null, n, spec.meta && spec.meta.catch ? 1 : 0, result.aside ? 1 : 0, typeof result.rt === 'number' ? Math.round(result.rt) : null,
+      /[a-z]/.test(src) ? src : null, /[a-z]/.test(kinds) ? kinds : null];
   }
 
   E.migrate = { learner: learner, log: logV2, trials: trials, row: row, daysFromLog: daysFromLog, VERSION: 2 };

@@ -36,8 +36,8 @@
       if (pl && pl.rest > 0) base *= 0.2;
       w[ex] = base;
     });
-    if (mode === 'focus' && opts.lab && opts.lab.weakest && E.controller.PROBE_MAP[opts.lab.weakest]) {
-      var fx = E.controller.PROBE_MAP[opts.lab.weakest].ex;
+    if (mode === 'focus' && E.controller.targetOf(opts.lab, opts.headphones)) {
+      var fx = E.controller.targetOf(opts.lab, opts.headphones).ex;
       if (w[fx] !== undefined) {
         var rest = 0; Object.keys(w).forEach(function (k) { if (k !== fx) rest += w[k]; });
         Object.keys(w).forEach(function (k) { w[k] = k === fx ? 0.6 : 0.4 * w[k] / (rest || 1); });
@@ -93,7 +93,7 @@
     var lr = E.lrOf(opts.learner), mode = opts.mode || 'edge', now = opts.now || lr.clock(), rng = opts.rng || ES.core.rng('plan:' + now);
     // Focus without a Lab target plans exactly like Edge (FINAL-CHECK FC-02); the plan still reports the chosen mode
     var chosen = mode;
-    if (mode === 'focus' && !E.controller.hasTarget(opts.lab)) mode = 'edge';
+    if (mode === 'focus' && !E.controller.hasTarget(opts.lab, opts.headphones === undefined ? undefined : !!opts.headphones)) mode = 'edge';
     // only exercises with material in this build (items[ex].ready), among those the caller can run
     var minutes = opts.minutes || opts.sessionMin || 15, nSets = Math.max(1, Math.round(minutes / 3)), avail = (opts.available || E.exercises).filter(function (ex) {
       var g = E.items[ex]; if (!g) return false; try { return !g.ready || g.ready(); } catch (e) { return false; } });
@@ -101,7 +101,7 @@
     // D1: on a new player's first day only exercises with their own material in the 'first' packs are planned (packs.js)
     var phase = E.packs ? E.packs.phase(lr, now) : null;
     if (phase === 'first') { var fa = E.packs.runnable(avail, 'first'); if (fa.length) avail = fa; }
-    var sets = [], notes = [], w = weights(mode, { available: avail, learner: lr, lab: opts.lab }), C = E.items.common;
+    var sets = [], notes = [], w = weights(mode, { available: avail, learner: lr, lab: opts.lab, headphones: opts.headphones }), C = E.items.common;
     // sessions already logged today (this one is not in the log yet): the note opens the fourth and later sessions
     var today = sessions(opts.log).filter(function (s) { return dayKey(s.start) === dayKey(now) && s.start <= now; }).length;
     if (today >= 3) notes.push({ kind: 'sleep', times: today, text: 'You have trained ' + timesText(today) + ' today. Sleep consolidates practice, so tomorrow is a good time for the next session. Nothing is lost by stopping here.' });
@@ -132,7 +132,7 @@
     }
     var nInter = 0;
     // Focus mode: the exercise behind the weakest probe takes ~60 % of sets (it may repeat, never back to back)
-    var fex = mode === 'focus' && opts.lab && opts.lab.weakest && E.controller.PROBE_MAP[opts.lab.weakest] ? E.controller.PROBE_MAP[opts.lab.weakest].ex : null;
+    var fex = mode === 'focus' && E.controller.targetOf(opts.lab, opts.headphones) ? E.controller.targetOf(opts.lab, opts.headphones).ex : null;
     if (fex && avail.indexOf(fex) < 0) fex = null;
     var nF = fex ? Math.max(1, Math.round(0.6 * nSets)) - sets.filter(function (x) { return x.exId === fex; }).length : 0;
     while (sets.length < nSets) {
@@ -177,7 +177,7 @@
   }
   function session11(opts, ctx) {
     var lr = ctx.lr, mode = ctx.mode, now = ctx.now, rng = ctx.rng, avail = ctx.avail, notes = ctx.notes, D = E.dose, maxEx = D.DOSE.maxEx;
-    var budget = ctx.minutes * 60, w = weights(mode, { available: avail, learner: lr, lab: opts.lab }), order = [], role = {};
+    var budget = ctx.minutes * 60, w = weights(mode, { available: avail, learner: lr, lab: opts.lab, headphones: opts.headphones }), order = [], role = {};
     var startedToday = D.trainedToday(lr, now).filter(function (ex) { return avail.indexOf(ex) >= 0; }), edgeToday = null;
     startedToday.forEach(function (ex) { if (D.today(ex, { learner: lr, now: now }).role === 'edge') edgeToday = ex; });
     function add(ex, r) { if (order.indexOf(ex) >= 0 || order.length >= maxEx) return false; order.push(ex); role[ex] = r || role[ex] || 'other'; return true; }
@@ -191,7 +191,7 @@
     if (lead && lead.kind === 'fresh' && order.length < maxEx) add(lead.exId);
     // 3. Focus mode: the exercise behind the weakest probe is the day's main exercise on about every other day (stable
     // through a day; drawn by day), so the others still get their days: about 60 % of all sets go to it, as in 1.0
-    var fex = mode === 'focus' && opts.lab && opts.lab.weakest && E.controller.PROBE_MAP[opts.lab.weakest] ? E.controller.PROBE_MAP[opts.lab.weakest].ex : null;
+    var fex = mode === 'focus' && E.controller.targetOf(opts.lab, opts.headphones) ? E.controller.targetOf(opts.lab, opts.headphones).ex : null;
     if (fex && avail.indexOf(fex) < 0) fex = null;
     if (fex && ES.core.hash(D.dayKey(now) + ':focus:' + (lr.state.seed || '')) % 2 && order.indexOf(fex) < 0) fex = null;
     if (fex) { add(fex, 'edge'); role[fex] = 'edge'; }

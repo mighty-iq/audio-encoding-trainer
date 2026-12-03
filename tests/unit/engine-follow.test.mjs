@@ -201,3 +201,40 @@ tests.push(
     assert.deepEqual(E.bedsNeeded(['strange', 'repair']), [], 'exercises without recorded beds');
   } }
 );
+// Lab probes open and space (m6-lab; lead 2026-12-03) and the M4 columns of the trial row
+tests.push(
+  { name: 'Lab probes open and space map to Crowd (level and spatial dials); space counts only with headphones; Focus plans follow', fn(ES, assert) {
+    const E = ES.engine, M = E.controller.PROBE_MAP;
+    for (const [id, t] of Object.entries(M)) {
+      assert.ok(E.exercises.includes(t.ex), id);
+      if (t.dial) assert.ok(E.dials[t.ex].some((d) => d.id === t.dial), id + ' → ' + t.ex + '.' + t.dial);
+    }
+    assert.deepEqual([M.open.ex, M.open.dial, M.space.ex, M.space.dial, !!M.space.headphones], ['crowd', 'tmr', 'crowd', 'space', true]);
+    assert.ok(E.controller.hasTarget({ weakest: 'open' }, false) && E.controller.hasTarget({ weakest: 'space' }, true));
+    assert.ok(!E.controller.hasTarget({ weakest: 'space' }, false), 'space without headphones: Focus trains like Edge');
+    const lr = E.learner.create(null, () => T0); lr.state.n = 400; lr.state.first = T0 - 20 * DAY;
+    E.exercises.forEach((ex) => { lr.state.recent[ex] = [0.7]; });
+    const plan = (lab, hp, d) => E.planner.session({ learner: lr, log: { sessions: [] }, now: T0 + d * DAY, mode: 'focus', minutes: 20, rng: ES.core.rng('pf' + d), lab, headphones: hp });
+    assert.equal(plan({ weakest: 'space' }, false, 0).effective, 'edge');
+    let crowdSets = 0, all = 0;
+    for (let d = 0; d < 10; d++) { const p = plan({ weakest: 'open' }, false, d); assert.equal(p.effective, 'focus'); p.sets.forEach((s) => { all++; if (s.exId === 'crowd') crowdSets++; }); }
+    assert.ok(crowdSets / all > 0.3, 'Focus on open: Crowd sets ' + crowdSets + ' of ' + all);
+    const pHp = plan({ weakest: 'space' }, true, 1);
+    assert.equal(pHp.effective, 'focus');
+  } },
+  { name: 'Trial rows carry the M4 columns (answered, options, "not there", set aside, rt, foil sources, typed kinds); v2 rows from before pad', fn(ES, assert) {
+    const E = ES.engine, F = E.features;
+    assert.deepEqual(F.ROW_V2.slice(-7), ['answered', 'options', 'catch', 'aside', 'rt', 'src', 'kinds']);
+    const sp = E.items.far.make(ES.core.rng('row'), { dials: { dist: 2, rt60: 2, noise: 10 }, focus: 'dist' }, { breadth: 0.3 });
+    sp.question.mode = 'type';
+    const res = E.score(sp, { typed: sp.question.slots.map((s) => s.answer).join(' '), mode: 'type' }); res.rt = 2400;
+    const row = F.row(sp, res, T0), at = (k) => row[F.ROW_V2.indexOf(k)];
+    assert.equal(row.length, F.ROW_V2.length);
+    assert.deepEqual([at('answered'), at('catch'), at('aside'), at('rt')], ['type', 0, 0, 2400]);
+    assert.ok(/exact/.test(at('kinds')), at('kinds'));
+    const tap = E.score(sp, { picks: sp.question.slots.map((s) => s.options.find((o) => o !== s.answer)) });
+    const r2 = F.row(sp, tap, T0);
+    assert.ok(r2[F.ROW_V2.indexOf('src')] === null || /pool|neighbour|error|phoneme|masker|context/.test(r2[F.ROW_V2.indexOf('src')]));
+    assert.equal(E.migrate.row(row.slice(0, F.ROW_V2.length - 7)).length, F.ROW_V2.length, 'an earlier v2 row pads');
+  } }
+);

@@ -13,9 +13,13 @@
   var E = ES.engine = ES.engine || {};
   var C = function () { return E.items.common; };
 
-  // Lab probe → the exercise dial that trains its condition (Focus mode).
+  // Lab probe → the exercise dial that trains its condition (Focus mode). 1.1 (m6-lab, requests 2026-12-03): `open`
+  // (typed sentences of held-out readers in four-talker babble) → Crowd's level dial, following one voice among
+  // others; `space` (headphones: distracters with the target or at ±90°, the difference) → Crowd's spatial dial, which
+  // exists only with headphones (headphones: true), so without them Focus mode trains like Edge (FC-02).
   var PROBE_MAP = { matrix: { ex: 'echo', dial: 'snr' }, digits: { ex: 'crowd', dial: 'tmr' }, twovoices: { ex: 'crowd', dial: 'similar' },
-    rooms: { ex: 'far', dial: 'dist' }, newvoice: { ex: 'strange', dial: null }, story: { ex: 'echo', dial: 'details' } };
+    rooms: { ex: 'far', dial: 'dist' }, newvoice: { ex: 'strange', dial: null }, story: { ex: 'echo', dial: 'details' },
+    open: { ex: 'crowd', dial: 'tmr' }, space: { ex: 'crowd', dial: 'space', headphones: true } };
   var FAMILY_ORDER = ['accent', 'fast', 'phone', 'muffled', 'whisper', 'vocoded'];
 
   function M() { return E.model; }
@@ -205,10 +209,13 @@
   }
   // Focus mode has a target once the Lab names a weakest check-in it maps to (PROBE_MAP); until then it trains
   // exactly like Edge (FINAL-CHECK FC-02: Settings, Home and the guide say so)
-  function hasTarget(lab) { return !!(lab && lab.weakest && PROBE_MAP[lab.weakest]); }
+  /** The Focus target for a Lab context ({weakest}), or null; a probe whose condition needs headphones counts only
+      with them (hp undefined: not known, counted). */
+  function targetOf(lab, hp) { var t = lab && lab.weakest && PROBE_MAP[lab.weakest]; return t && (!t.headphones || hp !== false) ? t : null; }
+  function hasTarget(lab, hp) { return !!targetOf(lab, hp); }
   function nextRaw(ex, ctx) {
     var lr = lrOf(ctx), rng = rnd(ctx), md = M(), mode = ctx.mode || 'edge';
-    if (mode === 'focus' && !hasTarget(ctx.lab)) mode = 'edge';
+    if (mode === 'focus' && !hasTarget(ctx.lab, !!ctx.headphones)) mode = 'edge';
     var set = setView(ctx, lr, ex), meta = E.dialMeta[ex] || {};
     // Path's staged steps run normal sets; a venue set (pins, focus dial or family) keeps its condition at the edge
     if (mode === 'path' && E.path && E.path.next && !pinnedSet(set)) return label(ex, E.path.next(ex, ctx), set);
@@ -523,5 +530,5 @@
   }
 
   E.controller = { supports: { pin: true }, exposureN: exposureN, famStats: famStats, next: next, levelFor: levelFor, pAt: pAt, equalShare: equalShare, comfortOf: comfortOf, chooseFamily: chooseFamily,
-    bandit: bandit, PROBE_MAP: PROBE_MAP, FAMILY_ORDER: FAMILY_ORDER, hasTarget: hasTarget, hardOf: hardOf };
+    bandit: bandit, PROBE_MAP: PROBE_MAP, FAMILY_ORDER: FAMILY_ORDER, hasTarget: hasTarget, targetOf: targetOf, hardOf: hardOf };
 })(typeof window !== 'undefined' ? window : globalThis);

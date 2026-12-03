@@ -123,7 +123,7 @@
     try {
       if (lab === undefined && ES.lab) lab = typeof ES.lab.context === 'function' ? ES.lab.context() : typeof ES.lab.forPlanner === 'function' ? ES.lab.forPlanner() : null;
     } catch (e) { /* no app context (simulations, tests) */ }
-    var tm = mode === 'focus' && E.controller && E.controller.hasTarget(lab) ? E.controller.PROBE_MAP[lab.weakest] : null;
+    var tm = mode === 'focus' && E.controller && E.controller.targetOf ? E.controller.targetOf(lab, opts.headphones) : null;
     return tm ? tm.ex : null;
   }
   // What the variety breaker would add now (1.0.1, plan C9: in 1.0 two thirds of its firings changed nothing, R0 A4):
