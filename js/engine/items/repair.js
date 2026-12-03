@@ -5,7 +5,11 @@
    of every item in the 1.0 material (R0 C4), so every clue comes before the gap; the position filter below only
    matters once items with words after the gap exist (hasLaterWords(): none in this build).
    Feedback: the broken sentence again with its words (first replay, after every miss: 1.0.1, plan A5), and the
-   whole sentence. Bet: a general strategy (hold the sentence, then repair it) plus dip listening (R3 §4, §6). */
+   whole sentence. Bet: a general strategy (hold the sentence, then repair it) plus dip listening (R3 §4, §6).
+   1.1 (PLAN-v1.1 B5, D9, A1; CONTRACTS-v1.1 §6): the fill ladder goes on past silence: the voice fades out into the
+   gap (a 12-dB trail, or a dip when words follow the lost one; R13 §7.3 "the word fades out"), then a second word of
+   the sentence is lost too (less context to repair from; it is not asked), then babble at +6 dB behind it all. The
+   always-on floor on the voice, the talker from ctx.voices when named; meta.lost2, meta.scoredAt. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -13,6 +17,11 @@
 
   function val(id, i) { var d = E.dialDef('repair', id); return d.values[Math.max(d.min, Math.min(d.max, Math.round(i)))]; }
   var PRED = ['hi', 'mid', 'lo'];
+  // words a second lost word avoids when the sentence has a content word to lose instead
+  var FUNCTION_WORDS = {};
+  ('the and but for with was were are his her its our you your they she him them this that these those from into onto over ' +
+    'not has had have will would could should can may might must did does been being than then there their what when where ' +
+    'which who whom why how all any some very just only also about after before under').split(' ').forEach(function (w) { FUNCTION_WORDS[w] = 1; });
   // Sound-alikes per word: the items' authored ones (both ways) plus the vocab neighbours. They are options only
   // when they are answers reachable in the same pool (review ST-02): a sound-alike that is never an answer would be
   // the one option never seen as right, and authored sound-alikes of the answer alone made it the phonetic centre.
@@ -52,9 +61,9 @@
       if (breadth < 0.4) { var late = cand.filter(function (it) { return it.key >= it.words.length / 2; }); if (late.length) cand = late; }
     }
     var withTimes = cand.filter(function (it) { return true; });
-    var hit = null, tries = 0;
+    var hit = null, tries = 0, vp = C.narrow([pool, Object.keys(withMat)], ctx, relaxed);
     while (!hit && tries++ < 6) {
-      var h = X.itemVoice(rng, withTimes, 'any', pool, C.recentOf(ctx));
+      var h = X.itemVoice(rng, withTimes, 'any', vp, C.recentOf(ctx));
       if (h && X.clip(h.clip).wt && X.clip(h.clip).wt[h.item.key]) hit = h;
       else if (h) withTimes = withTimes.filter(function (it) { return it !== h.item; });
       if (!withTimes.length) break;
@@ -70,9 +79,37 @@
     if (g >= 0.999) t0 = Math.min(w0, Math.max(prevEnd + 0.005, w0 - 0.06, 0));
     var fx = [{ type: 'mask', t0: Math.round(t0 * 1000) / 1000, t1: Math.round(t1 * 1000) / 1000, fill: fill.fill, db: fill.db !== undefined ? fill.db : null }];
     if (gate.rate > 0) fx.push({ type: 'gate', rateHz: gate.rate, duty: gate.duty, fill: fill.fill === 'noise' ? 'noise' : 'silence' });
+    // B5: a second word lost as well (the key's mask stays the first mask), a content word at least one word away
+    var lost2 = null;
+    if (fill.lost2) {
+      var lr = rng.fork('lost2'), kk = hit.item.key, ws = hit.item.words, cand2 = [];
+      var ok2 = function (i, gapW, content) { var w = C.norm(ws[i]); return Math.abs(i - kk) >= gapW && w.length >= 3 && !!c.wt[i] && w !== C.norm(ws[kk]) && (!content || !FUNCTION_WORDS[w]); };
+      [[2, true], [1, true], [2, false], [1, false]].forEach(function (o) { if (!cand2.length) cand2 = ws.map(function (w, i) { return i; }).filter(function (i) { return ok2(i, o[0], o[1]); }); });
+      var i2 = C.pick(lr, cand2);
+      if (i2 !== undefined) {
+        var a2 = c.wt[i2][0], b2 = c.wt[i2][1], pe = i2 > 0 && c.wt[i2 - 1] ? c.wt[i2 - 1][1] : 0, ns = c.wt[i2 + 1] ? c.wt[i2 + 1][0] : b2 + 0.02;
+        // the whole word, and up to 20 ms around it where the neighbours leave room (word times may touch)
+        var u0 = Math.min(a2, Math.max(pe + 0.005, a2 - 0.02, 0)), u1 = Math.max(b2, Math.min(ns - 0.005, b2 + 0.02));
+        fx.push({ type: 'mask', t0: Math.round(u0 * 1000) / 1000, t1: Math.round(u1 * 1000) / 1000, fill: 'silence', db: null });
+        lost2 = { index: i2, word: ws[i2] };
+      } else relaxed.push('one word lost');
+    }
     var part = { clip: hit.clip, at: 0.35, db: 0, role: 'target', fx: fx };
-    var audio = { out: { db: -20 }, dur: Math.round((0.35 + (c.dur || 2) + 0.5) * 100) / 100, spatial: 'mono', parts: [part], beds: [], room: null };
-    var clear = { out: audio.out, dur: audio.dur, spatial: 'mono', parts: [{ clip: hit.clip, at: 0.35, db: 0, role: 'target' }], beds: [], room: null };
+    var beds = [];
+    if (typeof fill.snr === 'number') beds.push(X.bedSpec(rng.fork('bed'), ['babble'], { avoid: [hit.voice], talkers: 6, db: -fill.snr }) || { kind: 'ssn', db: -fill.snr });
+    var audio = { out: { db: -20 }, dur: Math.round((0.35 + (c.dur || 2) + 0.5) * 100) / 100, spatial: 'mono', parts: [part], beds: beds, room: null };
+    // A1 floor; D9 "the word fades out": the voice trails off into the gap (a dip when words follow the lost one)
+    var L = C.liveFor('repair', setting, ctx, dials), liveInfo = C.applyLive(audio.parts, L, rng, {});
+    var keyMid = Math.round((w0 + w1) / 2 * 1000) / 1000, last = hit.item.key === hit.item.words.length - 1;
+    if (fill.fade) {
+      part.live = part.live || {};
+      part.live.swell = last ? { range: fill.fade, shape: 'trail' } : { range: fill.fade, shape: 'dip', at: keyMid };
+      liveInfo = liveInfo || { floor: null, swell: null, pace: null, parts: [] };
+      liveInfo.fade = { range: fill.fade, shape: part.live.swell.shape, at: last ? null : keyMid };
+    }
+    var clearPart = { clip: hit.clip, at: 0.35, db: 0, role: 'target' }, lc = C.liveCopy(part.live, true);
+    if (lc) clearPart.live = lc;
+    var clear = { out: audio.out, dur: audio.dur, spatial: 'mono', parts: [clearPart], beds: [], room: null };
     // options: the answers of the same candidate list (same level, same variety filter) reachable with this voice
     // pool, as the answer was (review ST-03); sound-alike pairs only among them (see soundAlikes)
     var key = hit.item.words[hit.item.key], lvlItems = cand.filter(function (it) { return it.pred === hit.item.pred; });
@@ -82,10 +119,11 @@
     var s1 = C.slot(rng, { label: 'Lost word', answer: key, pool: dist.support, draw: dist.draw, freq: dist.freq, neighbours: neighboursOf, context: hit.item.alts || [],
       avoid: hit.item.words.filter(function (w, i) { return i !== hit.item.key; }) });
     C.remember(ctx, hit.voice, null);
-    var shown = hit.item.words.map(function (w, i) { return i === hit.item.key ? '[' + w + ']' : w; }).join(' ');
+    var shown = hit.item.words.map(function (w, i) { return i === hit.item.key || (lost2 && i === lost2.index) ? '[' + w + ']' : w; }).join(' ');
+    var span = C.wordSpan(hit.clip, key, hit.item.key);
     return {
       id: 'repair-' + C.seedOf(rng).toString(36), ex: 'repair', seed: setting.seed || null,
-      setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup },
+      setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup, live: C.liveSetting(L) },
       audio: audio,
       question: { prompt: 'Which word was lost?', slots: [s1] },
       // 1.0.1 (plan A5): 1.0's "Again with the gap" was this same sound with its words, so it is the first replay now
@@ -93,7 +131,9 @@
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }] },
       meta: { items: [key], voices: [hit.voice], family: null, probe: false, ctxKey: 'repair', cond: 'base', pred: hit.item.pred, key: hit.item.key, relaxed: relaxed,
         ctx: hit.item.key >= hit.item.words.length / 2 ? 'before' : 'after',
-        keyPos: hit.item.key / Math.max(1, hit.item.words.length - 1), offsetDb: c.diff || 0, text: hit.item.text }
+        keyPos: hit.item.key / Math.max(1, hit.item.words.length - 1), offsetDb: c.diff || 0, text: hit.item.text,
+        lost2: lost2, levelRank: null, maskerWords: [], live: liveInfo, stress: false, bed: X.bedLog(beds), yardstick: C.yardstick(setting, ctx),
+        scoredAt: [span.length ? [[0, span]] : null] }
     };
   }
   function exposure(rng, setting, ctx) {

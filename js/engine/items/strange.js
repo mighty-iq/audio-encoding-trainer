@@ -3,7 +3,11 @@
    (easy-to-hard ramp: Guediche 2016): accent (accented voices; accent trials run in babble because accent costs
    grow as SNR falls: Stringer & Iverson 2019), fast (WSOLA time compression), whisper, phone line, muffled,
    vocoded. Feedback pops out: degraded → words on screen → degraded again (Davis 2005). The held-out family
-   for the New-voice probe (tone-vocoded speech) is never generated here. Bet: adapting to new voices (R2). */
+   for the New-voice probe (tone-vocoded speech) is never generated here. Bet: adapting to new voices (R2).
+   1.1 (PLAN-v1.1 B5, D9, A1; CONTRACTS-v1.1 §6): every family ends in two combined steps (B5: a family's hardest
+   condition plus a second one, e.g. fast speech on a thin phone line, an accented voice in babble in a room); the
+   family 'uneven' (D9 pace: the voice speeds up and slows down, local duration 1 ± m, in babble; m ≥ 0.5 is a stress
+   test, meta.stress); the always-on floor on the voice; the talker from ctx.voices when named; meta.scoredAt. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -16,6 +20,19 @@
     return null;
   }
   function isAccented(vo) { return !!vo && !I.adapt.isNative(vo); }
+  /* A family level as it is played: fx chain, the noise and its level (babble, or hiss for the phone line), a room,
+     an uneven pace. Plain values (the 1.0 levels) and the combined top steps (objects, B5) both work. */
+  function condition(fam, v) {
+    var o = { fx: [], snr: null, noise: 'babble', room: null, pace: null }, obj = !!v && typeof v === 'object';
+    if (fam === 'accent') { o.snr = v.snr; o.room = v.room || null; }
+    else if (fam === 'fast') { o.fx.push({ type: 'wsola', rate: obj ? v.rate : v }); if (obj && v.lo) o.fx.push({ type: 'band', lo: v.lo, hi: v.hi }); }
+    else if (fam === 'whisper') { o.fx.push({ type: 'whisper' }); o.snr = obj ? v.snr : v; o.room = obj ? v.room || null : null; }
+    else if (fam === 'phone') { if (v.rate) o.fx.push({ type: 'wsola', rate: v.rate }); o.fx.push({ type: 'band', lo: v.lo, hi: v.hi }); o.snr = v.snr; o.noise = 'pink'; }
+    else if (fam === 'muffled') { o.fx.push({ type: 'lowpass', f: obj ? v.f : v }); if (obj) o.snr = v.snr; }
+    else if (fam === 'vocoded') { o.fx.push({ type: 'vocode', bands: obj ? v.bands : v, carrier: 'noise' }); if (obj) o.snr = v.snr; }
+    else if (fam === 'uneven') { o.pace = v.m; o.snr = v.snr; }
+    return o;
+  }
 
   function make(rng, setting, ctx) {
     ctx = ctx || {};
@@ -54,6 +71,8 @@
       var nKeep = Math.max(3, Math.round(3 + breadth * (pool.length - 3)));
       pool = pool.slice(0, nKeep);
     }
+    // the talker from ctx.voices when the controller names talkers (listen-only blocks, B2 talker blocking)
+    pool = C.narrow([pool, Object.keys(withMat).filter(function (x) { return (d.id === 'accent') === isAccented(X.voice(x)); })], ctx, relaxed);
     var idx = X.idx(); idx.poolCache = idx.poolCache || {};
     var ik = fb ? 'strange:fb:items' : 'strange:items';
     var ok = idx.poolCache[ik] || (idx.poolCache[ik] = items.filter(function (it) {
@@ -63,24 +82,30 @@
     // relaxation: every voice with material, accented ones only for the accent family
     if (!hit) { hit = X.itemVoice(rng, ok, 'any', Object.keys(withMat).filter(function (x) { return d.id !== 'accent' || isAccented(X.voice(x)); }), []); if (hit) relaxed.push('all voices'); }
     if (!hit) throw new Error('strange: no speech material in this build');
-    var fx = [], beds = [];
-    if (d.id === 'fast') fx.push({ type: 'wsola', rate: v });
-    if (d.id === 'whisper') fx.push({ type: 'whisper' });
-    if (d.id === 'phone') fx.push({ type: 'band', lo: v.lo, hi: v.hi });
-    if (d.id === 'muffled') fx.push({ type: 'lowpass', f: v });
-    if (d.id === 'vocoded') fx.push({ type: 'vocode', bands: v, carrier: 'noise' });
-    var snr = d.id === 'accent' ? v.snr : d.id === 'whisper' ? v : d.id === 'phone' ? v.snr : null;
+    var cnd = condition(d.id, v), fx = cnd.fx, beds = [], snr = cnd.snr;
     if (snr !== null && snr !== undefined) {
-      if (d.id === 'phone') beds.push({ kind: 'pink', db: -snr });
+      if (cnd.noise === 'pink') beds.push({ kind: 'pink', db: -snr });
       else {
         beds.push(X.bedSpec(rng, ['babble'], { avoid: [hit.voice], talkers: 6, db: -snr }) || { kind: 'ssn', db: -snr });
       }
     }
     var meta = X.clip, dur = (meta(hit.clip) && meta(hit.clip).dur) || 1.6;
-    if (d.id === 'fast') dur = dur / v;
+    fx.forEach(function (f) { if (f.type === 'wsola') dur = dur / f.rate; });
     var part = { clip: hit.clip, at: 0.35, db: 0, role: 'target' };
     if (fx.length) part.fx = fx;
-    var audio = { out: { db: -20 }, dur: Math.round((0.35 + dur + 0.5) * 100) / 100, spatial: 'mono', parts: [part], beds: beds, room: null };
+    // B5 combined steps in a room: the voice 2 m away in a medium room, the babble in the same room
+    var room = null;
+    if (cnd.room) { room = X.room(rng.fork('room'), cnd.room, 2, 'medium'); part.room = true; beds.forEach(function (b) { b.room = true; }); }
+    var audio = { out: { db: -20 }, dur: Math.round((0.35 + dur + (room ? 0.8 : 0.5)) * 100) / 100, spatial: 'mono', parts: [part], beds: beds, room: room };
+    // A1 floor on the voice; D9's 'uneven' family: the voice's own pace moves (one curve: the larger of floor and pace)
+    var L = C.liveFor('strange', setting, ctx, dials), liveInfo = C.applyLive(audio.parts, L, rng, {});
+    var stress = false;
+    if (cnd.pace) {
+      part.live = part.live || {}; part.live.pace = { m: cnd.pace };
+      liveInfo = liveInfo || { floor: null, swell: null, pace: null, parts: [] };
+      liveInfo.pace = { m: cnd.pace };
+      stress = cnd.pace >= ES.engine.live.STRESS_M - 1e-9;
+    }
     var k1 = hit.item.words[hit.item.keys[0]], k2 = hit.item.words[hit.item.keys[1]];
     // foils follow the answers reachable with this voice pool (the answer's own filter; review ST-03)
     var R = relaxed.indexOf('all voices') < 0 ? X.reach(fb ? 'strange:fb' : 'strange', ok, pool) : ok;
@@ -94,16 +119,21 @@
     var cond = d.id === 'accent' ? 'accent:' + (vo.accent || '?') : d.id;
     return {
       id: 'strange-' + C.seedOf(rng).toString(36), ex: 'strange', seed: setting.seed || null,
-      setting: { dials: dials, focus: d.id, anchor: !!setting.anchor, warmup: !!setting.warmup },
+      setting: { dials: dials, focus: d.id, anchor: !!setting.anchor, warmup: !!setting.warmup, live: liveOut(L, cnd) },
       audio: audio,
       question: { prompt: 'Which words did you hear?', slots: slots },
       feedback: { text: '“' + hit.item.text + '”', popout: true, levelLabel: d.levels[lvl],
         replays: [C.withWords(audio)] },
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }] },
       meta: { items: [k1, k2], voices: [hit.voice], family: d.id, levelLabel: d.levels[lvl], probe: false, ctxKey: 'strange', cond: cond,
-        accent: vo.accent, synthetic: vo.src === 'kokoro' || vo.src === 'piper-libritts', offsetDb: (c && c.diff) || 0, text: hit.item.text, relaxed: relaxed }
+        accent: vo.accent, synthetic: vo.src === 'kokoro' || vo.src === 'piper-libritts', offsetDb: (c && c.diff) || 0, text: hit.item.text, relaxed: relaxed,
+        levelRank: null, maskerWords: [], live: liveInfo, stress: stress, bed: X.bedLog(beds), yardstick: C.yardstick(setting, ctx),
+        // where each slot's answer is said in the clip (part, word indices), for meta.offsets after the render
+        scoredAt: slots.map(function (sl) { var w = C.wordSpan(hit.clip, sl.answer, hit.item.keys[sl.answer === k1 ? 0 : 1]); return w.length ? [[0, w]] : null; }) }
     };
   }
+  // setting.live as delivered: the floor, and the pace when the family is 'uneven'
+  function liveOut(L, cnd) { var o = C.liveSetting(L); if (cnd.pace) o.pace = { m: cnd.pace }; return o; }
   // Listen-only exposure: words first, then the degraded phrase (text before sound helps: Sohoglu 2014).
   function exposure(rng, setting, ctx) {
     var out = [];

@@ -1,7 +1,8 @@
 /* Earshot engine — Crowd: follow the call-sign voice among 1–3 others over a background bed; report its word and
-   number. Dials: tmr (each other voice at −tmr dB re the target), talkers, similar (other sex → same sex →
-   similar pitch → near-twin), space (headphones only: separation of the others from the target). Variety
-   (breadth) widens the voice pool, bed kinds, cue types (call sign, voice preview, location) and onset jitter.
+   number. Dials: tmr (one other voice: the size of the level difference, either voice louder; more: each other voice
+   about −tmr dB re the target), talkers, similar (other sex → same sex 2–6 st apart → similar pitch → near-twin),
+   space (headphones only: separation of the others from the target); live dials swell and pace (D9, below).
+   Variety (breadth) widens the voice pool, bed kinds, cue types (call sign, voice preview, location) and onset jitter.
    Material: separate name/word/number clips, or whole call-sign phrases ("Daisy, dish, three.") when the build
    has those only (items/adapt.js). Bet: attention control and voice/spatial cue use against informational
    masking; masker variety for generality (R3 §1).
@@ -9,7 +10,10 @@
    dials report what was delivered): (1) all voices instead of the variety-limited pool, recency and avoid lists
    dropped; (2) masker similarity one level easier at a time (items/data.js maskers); (3) fewer other talkers;
    (4) the number is not asked; (5) one voice only: the other talker is the target's own voice pitch-shifted;
-   (6) no other talker at all: the target in babble only, a trial that does not move thresholds. */
+   (6) no other talker at all: the target in babble only, a trial that does not move thresholds.
+   1.1 (PLAN-v1.1, CONTRACTS-v1.1 §6): A1 level-rank roving (meta.levelRank, 1 = loudest; meta.levelSign with one
+   other voice), the always-on floor and D9 swell/pace on every voice of the mix (the cue: floor only), ctx.voices for
+   the target, setting.rotate === false keeps the scene unrotated (B2 headphone days), meta.maskerWords, meta.bed. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -57,7 +61,8 @@
     var recent = C.recentOf(ctx), tPool = pool.filter(function (v) { return recent.indexOf(v) < 0; });
     // phrase builds: the word first, uniformly among the call-sign words of the pool, then a voice of the pool that
     // says it, so no word is the answer more often than another, as foils are drawn (review ST-03)
-    var vPool = tPool.length ? tPool : pool, byWord = {}, tPick = null;
+    // the target from ctx.voices when the controller names talkers (listen-only blocks, B2 talker blocking)
+    var vPool = C.narrow([tPool.length ? tPool : pool, pool, allVoices], ctx, relaxed), byWord = {}, tPick = null;
     if (phrase) {
       vPool.forEach(function (v) { A.callsignBy(v).forEach(function (p) { (byWord[C.norm(p.word)] = byWord[C.norm(p.word)] || []).push(p); }); });
       var wKeys = Object.keys(byWord);
@@ -118,15 +123,23 @@
     }
     if (tal.length && tal.length < nMask) { dials.talkers = Math.max(0, tal.length - 1); relaxed.push('fewer talkers'); }
     if (!askNum) relaxed.push('number not asked');
-    // 1.0.1 (plan A1 interim): with exactly one other voice the ratio never goes below 0 dB, else the voice to follow
-    // would always be the quieter one (Brungart 2001; R10 §1). The dials report the delivered value, so the learner
+    // With exactly one other voice the dial is the size of the level difference, never below 0 dB (1.0.1 floored the
+    // ratio there; 1.1 A1 draws which voice is louder, below). The dials report the delivered value, so the learner
     // and every prediction use it; meta.limited keeps the planned value.
     var limited = null;
     if (tal.length === 1 && tmr < 0) { limited = { tmr: tmr }; tmr = 0; dials.tmr = 0; }
+    // 1.1 A1 level roving (PLAN-v1.1 A1; Brungart 2001 Fig. 7, R10 §1: with the louder voice drawn at random, accuracy
+    // rose with the size of the difference, so "follow the quieter voice" wins nothing): one other voice is louder or
+    // quieter by tmr at 50/50; two or three sit each within ±4 dB of −tmr, drawn per trial. The target's rank among the
+    // voices (1 = loudest; ties count as not louder) goes to the model as a trial feature.
+    var lvr = rng.fork('level'), levelSign = null;
+    if (tal.length === 1) { levelSign = tmr > 0 ? (lvr.next() < 0.5 ? 1 : -1) : 0; tal[0].db = levelSign ? -levelSign * tmr : 0; }
+    else tal.forEach(function (m) { m.db = Math.round((-tmr + (lvr.next() * 8 - 4)) * 10) / 10; });
+    var levelRank = 1 + tal.filter(function (m) { return m.db > 1e-9; }).length;
     var sep = hp ? dialVal('space', dials.space) : 0, cue = 'callsign';
     if (breadth >= 0.5 && C.chance(rng, 0.2)) cue = 'preview';
     if (hp && sep >= 15 && breadth >= 0.4 && C.chance(rng, 0.15)) cue = 'location';
-    var meta = X.clip, gap = 0.12, t0 = 0.45, parts = [], targetParts = [];
+    var meta = X.clip, gap = 0.12, t0 = 0.45, parts = [];
     var cueWords = [];
     if (cue === 'preview') {
       // the cue is another phrase by the target voice that says none of the trial's words (else it would give away
@@ -136,24 +149,34 @@
       if (pv && phrase) cueWords = (X.clip(pv).words || []).map(C.norm);
       if (pv) { parts.push({ clip: pv, at: 0.25, db: 0, role: 'cue' }); t0 = 0.25 + ((meta(pv) && meta(pv).dur) || 0.5) + 0.7; } else cue = 'callsign';
     }
-    var rot = hp && breadth >= 0.5 ? Math.round(rng.next() * 60 - 30) : 0, tAz = hp ? rot : 0;
-    var seqT = C.sequence(T.clips, meta, t0, gap, { db: 0, role: 'target' });
-    seqT.parts.forEach(function (p) { if (hp) p.az = tAz; parts.push(p); targetParts.push(JSON.parse(JSON.stringify(p))); });
+    // B2 headphone days: setting.rotate === false keeps the scene unrotated (requests 2026-12-03 15:31)
+    var rot = hp && breadth >= 0.5 && setting.rotate !== false ? Math.round(rng.next() * 60 - 30) : 0, tAz = hp ? rot : 0;
+    var seqT = C.sequence(T.clips, meta, t0, gap, { db: 0, role: 'target' }), tIdx = [];
+    seqT.parts.forEach(function (p) { if (hp) p.az = tAz; tIdx.push(parts.length); parts.push(p); });
     var end = seqT.end, jit = Math.min(0.25, 0.25 * breadth);
     tal.forEach(function (m, i) {
       var start = t0 + (jit ? (rng.next() * 2 - 1) * jit : 0), az = hp ? (rot + (i % 2 ? -1 : 1) * sep * (i === 2 ? 0.5 : 1)) : undefined;
       m.az = az;
-      var sq = C.sequence(m.clips, meta, Math.max(0.15, start), gap, { db: -tmr, role: 'masker' });
+      var sq = C.sequence(m.clips, meta, Math.max(0.15, start), gap, { db: m.db, role: 'masker' });
       sq.parts.forEach(function (p) { if (m.fx) p.fx = m.fx; if (hp) p.az = az; parts.push(p); });
       end = Math.max(end, sq.end);
     });
-    var bedDb = -tmr - 10, bk = breadth < 0.3 ? ['babble'] : breadth < 0.6 ? ['babble', 'cafe', 'hum'] : ['babble', 'cafe', 'party', 'hum', 'street'];
+    // the bed: with one other voice 10 dB under the quieter of the two (the same scene whichever voice is the target;
+    // 1.0's rule when the target is the louder), with more 10 dB under the planned level of the others (as in 1.0)
+    var bedDb = tal.length === 1 ? Math.min(0, tal[0].db) - 10 : -tmr - 10, bk = breadth < 0.3 ? ['babble'] : breadth < 0.6 ? ['babble', 'cafe', 'hum'] : ['babble', 'cafe', 'party', 'hum', 'street'];
     var beds = [X.bedSpec(rng, bk, { avoid: [target].concat(tal.map(function (m) { return m.v; })), talkers: X.bedTalkers(rng, breadth), db: bedDb }) || { kind: 'ssn', db: bedDb }];
     var room = null;
     if (breadth >= 0.6 && C.chance(rng, 0.3)) {
       room = X.room(rng, 0.3 + Math.round(rng.next() * 2) / 10, 1.5);
-      parts.forEach(function (p) { p.room = true; }); beds.forEach(function (bb) { bb.room = true; }); targetParts.forEach(function (p) { p.room = true; });
+      parts.forEach(function (p) { p.room = true; }); beds.forEach(function (bb) { bb.room = true; });
     }
+    // D9 + A1 floor: every voice of the mix moves alike (a dip or a lean sits on a keyword: the word and the number
+    // of a call-sign phrase, the word or number clip itself); the cue gets the floor only
+    var L = C.liveFor('crowd', setting, ctx, dials);
+    ['swell', 'pace'].forEach(function (k) { if (typeof dials[k] === 'number') dials[k] = L.levels[k] || 0; });
+    var keys = function (p) { var c = meta(p.clip); return !c ? null : c.kind === 'phrase' ? (askNum ? [1, 2] : [1]) : c.kind === 'name' ? null : [0]; };
+    var liveInfo = C.applyLive(parts, L, rng, { keys: keys });
+    var targetParts = tIdx.map(function (i) { return JSON.parse(JSON.stringify(parts[i])); });
     var audio = { out: { db: -20 }, dur: Math.round((end + 0.6) * 100) / 100, spatial: hp ? 'hrtf' : 'mono', parts: parts, beds: beds, room: room };
     var side = tAz < -10 ? 'on your left' : tAz > 10 ? 'on your right' : 'in front of you', CS = cap(T.name);
     var prompt = cue === 'preview' ? 'What did the voice you heard first say next?' : cue === 'location' ? 'What did the voice ' + side + ' say?' : 'What did ' + CS + ' say?';
@@ -165,6 +188,12 @@
     tal.forEach(function (m, i) { said['v' + (i + 1)] = [m.name, m.word, m.num]; });
     var offs = targetParts.map(function (p) { var c = meta(p.clip); return (c && c.diff) || 0; });
     var offsetDb = Math.round((offs.reduce(function (a, x) { return a + x; }, 0) / Math.max(1, offs.length)) * 100) / 100;
+    // where each slot's answer is said (part, word indices), for meta.offsets after the render (C.annotate)
+    var at = function (w, k) {
+      for (var j = 0; j < tIdx.length; j++) { var c = meta(parts[tIdx[j]].clip); if (c && c.kind === 'phrase') return [[tIdx[j], [k]]]; if (c && C.norm(c.text) === C.norm(w)) return [[tIdx[j], [0]]]; }
+      return null;
+    };
+    var scoredAt = askNum ? [at(T.word, 1), at(T.num, 2)] : [at(T.word, 1)];
     C.remember(ctx, target, null);
     var ctxKey = E.lrOf(ctx.learner).ctxKey('crowd', hp);
     // pitch gap of every other voice to the target, in semitones (+ = higher), from the voices' median F0 and any
@@ -176,10 +205,11 @@
     raw.forEach(function (g) { if (g !== null && (f0gap === null || Math.abs(g) < Math.abs(f0gap))) f0gap = g; });
     var r2 = function (g) { return g === null ? null : Math.round(g * 100) / 100; }, gaps = raw.map(r2);
     f0gap = r2(f0gap);
+    if (L.limited) limited = Object.assign(limited || {}, L.limited);
     var alone = { out: audio.out, dur: audio.dur, spatial: audio.spatial, parts: targetParts, beds: [], room: room };
     return {
       id: 'crowd-' + C.seedOf(rng).toString(36), ex: 'crowd', seed: setting.seed || null,
-      setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup, noUpdate: !tal.length || undefined },
+      setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup, noUpdate: !tal.length || undefined, live: C.liveSetting(L) },
       audio: audio,
       question: { prompt: prompt, slots: askNum ? [s1, s2] : [s1] },
       // after a miss the shell replays the same mix with these words on screen (1.0.1, plan A5); 1.0's "The mix
@@ -190,11 +220,11 @@
         return { id: 'v' + (i + 1), role: 'other', az: hp ? m.az : 0, dist: 1, label: '' }; })), reveal: cue === 'location' },
       meta: { items: [T.name, T.word, T.num], voices: [target].concat(tal.map(function (m) { return m.v; })), family: null, probe: false,
         cue: cue, ctxKey: ctxKey, cond: hp ? 'hp' : 'base', offsetDb: offsetDb, text: T.text, callSign: CS, said: said, phrase: phrase, relaxed: relaxed,
-        limited: limited, f0gap: f0gap,
-        maskers: tal.map(function (m, i) { return { voice: m.v, name: m.name, word: m.word, num: m.num, near: !!m.fx, f0gap: gaps[i] }; }) }
+        limited: limited, f0gap: f0gap, levelRank: levelRank, levelSign: levelSign, scoredAt: scoredAt, live: liveInfo, stress: L.stress,
+        bed: X.bedLog(beds), maskerWords: tal.map(function (m) { return [m.name, m.word, m.num]; }), yardstick: C.yardstick(setting, ctx),
+        maskers: tal.map(function (m, i) { return { voice: m.v, name: m.name, word: m.word, num: m.num, near: !!m.fx, f0gap: gaps[i], db: m.db }; }) }
     };
   }
-
   // Listen-only exposure (between sets): the target alone, then in the mix, with its words on screen.
   function exposure(rng, setting, ctx) {
     var t = make(rng, setting, ctx), alone = C.replayOf(t, /alone/i);

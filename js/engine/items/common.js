@@ -199,7 +199,144 @@
     return null;
   }
 
+  // ---- 1.1: talkers asked for by the controller (listen-only blocks, B2 talker blocking; requests 2026-12-03 15:31)
+  /** The first of `lists` (a voice list, or several from narrow to wide) narrowed to ctx.voices that keeps a voice;
+      when none does, the first list as it is, with 'voices' in `relaxed`. */
+  function narrow(lists, ctx, relaxed) {
+    var L = lists.length && Array.isArray(lists[0]) ? lists : [lists];
+    var want = ctx && Array.isArray(ctx.voices) && ctx.voices.length ? ctx.voices : null;
+    if (!want) return L[0];
+    for (var i = 0; i < L.length; i++) {
+      var got = (L[i] || []).filter(function (v) { return want.indexOf(v) >= 0; });
+      if (got.length) return got;
+    }
+    if (relaxed && relaxed.indexOf('voices') < 0) relaxed.push('voices');
+    return L[0];
+  }
+
+  /* ---- 1.1 live voices and the always-on floor (PLAN-v1.1 A1, D9; R13 §7; CONTRACTS-v1.1 §4 part.live, §6).
+     liveFor(ex, setting, ctx, dials) → { off, floor, swell: {range, shape|null} | null, pace: {m} | null, stress,
+       levels: {swell, pace} (delivered level indices), limited: {kind: asked level} | null }:
+     - off on yardstick sets (setting.yardstick or ctx.yardstick) and when setting.live === false: nothing moves;
+     - floor = setting.live.floor when given (null = none), else the always-on floor {db 1.5, m 0.1};
+     - swell and pace levels come from the dials (the exercise's live dials, level indices; absent = 0), else from
+       setting.live.swell.range / setting.live.pace.m (values, nearest step); capped by the exercise's ladder and its
+       delivery limits (Echo while fast); the shape is setting.live.swell.shape when it names one (then every voice
+       has it), else each voice draws its own (applyLive). */
+  function nearest(values, want) { var bi = 0; values.forEach(function (v, i) { if (Math.abs(v - want) < Math.abs(values[bi] - want)) bi = i; }); return bi; }
+  function liveFor(ex, setting, ctx, dials) {
+    var E = ES.engine, Lv = E.live, st = setting || {}, sl = st.live, dl = dials || st.dials || {};
+    var out = { off: false, floor: null, swell: null, pace: null, stress: false, levels: {}, limited: null };
+    if (!Lv || st.yardstick === true || (ctx && ctx.yardstick === true) || sl === false) { out.off = true; return out; }
+    out.floor = sl && sl.floor === null ? null : sl && sl.floor ? { db: +sl.floor.db, m: +sl.floor.m } : { db: Lv.FLOOR.db, m: Lv.FLOOR.m };
+    ['swell', 'pace'].forEach(function (kind) {
+      var d = Lv.def(ex, kind), lvl = 0;
+      if (!d) return;
+      if (typeof dl[kind] === 'number' && isFinite(dl[kind])) lvl = Math.round(dl[kind]);
+      else if (sl && sl[kind]) { var want = +(kind === 'swell' ? sl[kind].range : sl[kind].m); if (isFinite(want)) lvl = nearest(d.values, want); }
+      var asked = lvl, h = E.limits.hardAt(ex, kind, dl);
+      lvl = Math.max(0, Math.min(lvl, d.max, h === null ? d.max : h));
+      if (lvl !== asked && asked > 0) (out.limited = out.limited || {})[kind] = asked;
+      out.levels[kind] = lvl;
+      if (!lvl) return;
+      if (kind === 'swell') out.swell = { range: d.values[lvl], shape: sl && sl.swell && Lv.SHAPES.indexOf(sl.swell.shape) >= 0 ? sl.swell.shape : null };
+      else { out.pace = { m: d.values[lvl] }; if (d.values[lvl] >= Lv.STRESS_M - 1e-9) out.stress = true; }
+    });
+    return out;
+  }
+  /* Puts part.live on the voices of a mix: targets and other voices get the floor and the trial's swell and pace, each
+     voice drawing its own shape from the same distribution (when only one voice moves, that is a cue of its own:
+     McAuley 2020, R13 §4); a dip or a lean sits on one of that voice's keywords (opts.keys(part, i) → word indices of
+     its clip; the renderer picks a word when none), cues before the mix get the floor only, and opts.direct moves the
+     direct sound only in a room (Far: a talker turning away or stepping back, R13 §7.3). Draws come from a fork of
+     the trial's stream. Returns meta.live ({floor, swell, pace, parts: [{i, role, shape?, at?}]}) or null. */
+  function applyLive(parts, L, rng, opts) {
+    opts = opts || {};
+    if (!L || L.off || (!L.floor && !L.swell && !L.pace)) return null;
+    var Lv = ES.engine.live, r = rng.fork('live'), info = { floor: L.floor, swell: L.swell ? { range: L.swell.range, shape: L.swell.shape || 'drawn' } : null,
+      pace: L.pace ? { m: L.pace.m } : null, parts: [] };
+    parts.forEach(function (p, i) {
+      var role = p.role || 'target', voice = role === 'target' || role === 'masker' || role === 'decoy';
+      if (!voice && role !== 'cue') return;
+      var lv = {}, pi = { i: i, role: role };
+      if (L.floor) lv.floor = { db: L.floor.db, m: L.floor.m };
+      if (voice && L.pace) lv.pace = { m: L.pace.m };
+      if (voice && L.swell) {
+        var shape = L.swell.shape || Lv.SHAPES[Math.min(Lv.SHAPES.length - 1, Math.floor(r.next() * Lv.SHAPES.length))];
+        lv.swell = { range: L.swell.range, shape: shape };
+        if (shape === 'dip' || shape === 'lean') { var at = keyTime(p.clip, opts.keys ? opts.keys(p, i) : null, r); if (at !== null) lv.swell.at = at; }
+        if (opts.direct && p.room) lv.swell.direct = true;
+        pi.shape = shape; if (lv.swell.at !== undefined) pi.at = lv.swell.at;
+      }
+      if (Object.keys(lv).length) { p.live = lv; info.parts.push(pi); }
+    });
+    return info;
+  }
+  // the middle of one of the clip's words `keys` (s, the clip's own time), or null without word times
+  function keyTime(id, keys, r) {
+    var c = ES.engine.items.data.clip(id), wt = c && c.wt;
+    if (!wt || !wt.length || !keys || !keys.length) return null;
+    var w = wt[keys[Math.min(keys.length - 1, Math.floor(r.next() * keys.length))]];
+    return w ? Math.round((+w[0] + +w[1]) / 2 * 1000) / 1000 : null;
+  }
+  /** setting.live as delivered (CONTRACTS-v1.1 §6 shared shape): the floor, and swell and pace when they moved. */
+  function liveSetting(L) {
+    if (!L || L.off) return { floor: null };
+    var o = { floor: L.floor };
+    if (L.swell) o.swell = { range: L.swell.range, shape: L.swell.shape };
+    if (L.pace) o.pace = { m: L.pace.m };
+    return o;
+  }
+  /** true on a yardstick set (C2: fixed dials, no floor), else undefined (meta.yardstick). */
+  function yardstick(setting, ctx) { return (setting && setting.yardstick === true) || (ctx && ctx.yardstick === true) || undefined; }
+  /** A copy of part.live for a replay of the same voice outside the room (no direct-sound flag), or undefined. */
+  function liveCopy(lv, floorOnly) {
+    if (!lv) return undefined;
+    var o = JSON.parse(JSON.stringify(lv));
+    if (o.swell) delete o.swell.direct;
+    if (floorOnly) { delete o.swell; delete o.pace; }
+    return Object.keys(o).length ? o : undefined;
+  }
+
+  // ---- scored words (where each slot's answer is said), for meta.offsets after the render
+  function clipWords(id) { var c = ES.engine.items.data.clip(id) || {}; return (c.words && c.words.length ? c.words : norm(c.text).split(' ')).map(norm).filter(Boolean); }
+  /** Word indices of `phrase` (one or more tokens) in clip id; the match starting at `prefer` when there is one, else
+      the first; [] when it is not said there. */
+  function wordSpan(id, phrase, prefer) {
+    var w = clipWords(id), t = norm(phrase).split(' ').filter(Boolean), hits = [], i, j;
+    for (i = 0; t.length && i + t.length <= w.length; i++) {
+      for (j = 0; j < t.length && w[i + j] === t[j]; j++);
+      if (j === t.length) hits.push(i);
+    }
+    if (!hits.length) return [];
+    var i0 = prefer !== undefined && hits.indexOf(prefer) >= 0 ? prefer : hits[0];
+    return t.map(function (x, k) { return i0 + k; });
+  }
+  /* After the render (CONTRACTS-v1.1 §6): meta.offsets = per slot, the mean level offset (dB) the movement put on that
+     slot's scored words (meta.scoredAt: per slot [[part index, [word indices]] …]; report.parts[i].words[k].offsetDb);
+     meta.bed = the recorded bed as delivered; meta.live.parts[j].drawn = what the renderer drew for that voice (pace
+     rate and phase, the swell as realised). The shell calls it once per trial render (not for replays), before the
+     answer is scored. Returns the learner's trial features {levelRank, offsets, live}. */
+  function annotate(spec, report) {
+    if (!spec || !spec.meta || !report) return null;
+    var m = spec.meta, rp = report.parts || [];
+    m.offsets = (m.scoredAt || []).map(function (sa) {
+      var vals = [];
+      (sa || []).forEach(function (pw) {
+        var p = rp[pw[0]];
+        if (p && p.words) pw[1].forEach(function (k) { var w = p.words[k]; if (w && typeof w.offsetDb === 'number' && isFinite(w.offsetDb)) vals.push(w.offsetDb); });
+      });
+      return vals.length ? Math.round(vals.reduce(function (a, x) { return a + x; }, 0) / vals.length * 100) / 100 : null;
+    });
+    var rb = (report.beds || []).filter(function (b) { return b && b.kind === 'ambience' && b.id; })[0];
+    if (rb) m.bed = { id: rb.id, offset: typeof rb.offset === 'number' ? rb.offset : null };
+    if (m.live && m.live.parts) m.live.parts.forEach(function (lp) { var p = rp[lp.i]; if (p && p.live) lp.drawn = p.live; });
+    return { levelRank: m.levelRank === undefined ? null : m.levelRank, offsets: m.offsets, live: (spec.setting && spec.setting.live) || null };
+  }
+
   ES.engine.items.common = { ri: ri, pick: pick, shuffle: shuffle, sample: sample, chance: chance, weighted: weighted,
     norm: norm, slug: slug, uniq: uniq, homophones: homophones, isNum: isNum, slot: slot, answerDist: answerDist, memo: memo, remember: remember,
-    recentOf: recentOf, breadthOf: breadthOf, sequence: sequence, seedOf: seedOf, withWords: withWords, replayOf: replayOf, WITH_WORDS: WITH_WORDS };
+    recentOf: recentOf, breadthOf: breadthOf, sequence: sequence, seedOf: seedOf, withWords: withWords, replayOf: replayOf, WITH_WORDS: WITH_WORDS,
+    narrow: narrow, liveFor: liveFor, applyLive: applyLive, liveCopy: liveCopy, liveSetting: liveSetting, yardstick: yardstick, clipWords: clipWords, wordSpan: wordSpan, annotate: annotate };
+  ES.engine.items.annotate = annotate;
 })(typeof window !== 'undefined' ? window : globalThis);

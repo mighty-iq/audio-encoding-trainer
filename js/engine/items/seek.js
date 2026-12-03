@@ -7,7 +7,9 @@
    audio.live (read by ES.audio.live.scene): bed, target, decoys, found (field units: how close counts as found; the
    locate slot's r), spatial, seed, start, headTurn; `radius` (metres per field unit) is left to the scene's default.
    meta.preview: another clip by the target voice whose words are none of the scene's (relaxed: not its called
-   words), so the player knows whom to seek; its words are never options. */
+   words), so the player knows whom to seek; its words are never options.
+   1.1: the target voice from ctx.voices when the controller names talkers (requests 2026-12-03 15:31). The always-on
+   floor of 1.1 A1 is a rendered-trial feature (part.live); the live scene plays its clips as they are. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -51,7 +53,7 @@
     var recent = C.recentOf(ctx) || [], tp = pool.filter(function (v) { return recent.indexOf(v) < 0; });
     // the word first, uniformly among the words the pool's voices call, then a voice of the pool that calls it: no
     // word is the answer more often than another, as foils are drawn (review ST-03)
-    var vSet = tp.length ? tp : pool, wordsBy = {};
+    var relaxed = [], vSet = C.narrow([tp.length ? tp : pool, pool], ctx, relaxed), wordsBy = {};
     vSet.forEach(function (v) { (phrase ? A.callsignBy(v).map(function (p) { return p.word; }) : nouns.filter(function (w) { return X.has(v, 'word', w); })).forEach(function (w) { (wordsBy[C.norm(w)] = wordsBy[C.norm(w)] || []).push(v); }); });
     var wKeys = Object.keys(wordsBy), tw0 = wKeys.length ? wKeys[C.ri(rng, wKeys.length)] : null;
     var tv = tw0 ? C.pick(rng, C.uniq(wordsBy[tw0])) : C.pick(rng, vSet);
@@ -85,7 +87,7 @@
     if (decoys.length < nDec) dials.decoys = decoys.length;
     C.remember(ctx, tv, null);
     var bedLive = X.bedSpec(rng, breadth < 0.4 ? ['babble'] : ['babble', 'party', 'cafe', 'station'], { avoid: [tv].concat(decoys.map(function (d) { return d.voice; })), talkers: X.bedTalkers(rng, breadth), db: 0 }) || { kind: 'pink', db: 0 };
-    var hp = !!ctx.headphones, relaxed = [];
+    var hp = !!ctx.headphones;
     var pv = previewOf(rng, tv, [target.clip].concat(decoys.map(function (d) { return d.clip; })), [tw].concat(decoys.map(function (d) { return d.word; })));
     if (!pv) relaxed.push('no preview'); else if (pv.relaxed) relaxed.push('preview shares a name or number');
     var sid = C.seedOf(rng), spatial = hp ? 'hrtf' : 'ild';

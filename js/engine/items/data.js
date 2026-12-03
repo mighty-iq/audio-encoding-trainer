@@ -120,17 +120,30 @@
     return f;
   }
 
-  /* Maskers by similarity level: 0 other sex; 1 same sex, ≥ 2 semitones apart; 2 same sex, closest pitch
-     (< 2 semitones where possible); 3 near-twin (the target's own voice, pitch-shifted ~1 semitone up or down). */
+  /* Maskers by similarity level: 0 other sex; 1 same sex, 2–6 semitones apart (1.1 B10: an upper bound keeps the
+     ladder's steps near even, 2 st ≈ +12 points and 11 st ≈ +24 over the same talker; Darwin 2003, R10 §2); when the
+     pool has no such voice, the voices outside it, then the same-sex voice nearest to that band (meta.f0gap logs the
+     gap); 2 same sex, closest pitch (< 2 semitones where possible); 3 near-twin (the target's own voice,
+     pitch-shifted ~1 semitone up or down). */
+  var BAND = [2, 6];
+  function bandDist(s) { if (s === null) return Infinity; var a = Math.abs(s); return a < BAND[0] ? BAND[0] - a : a > BAND[1] ? a - BAND[1] : 0; }
   function maskers(rng, target, level, count, pool, needs, wide) {
     var X = idx(), tv = X.vdat[target], out = [];
     var cand = pool.filter(function (v) { return v !== target && (!needs || needs(v)); });
     var extra = (wide || []).filter(function (v) { return v !== target && cand.indexOf(v) < 0 && (!needs || needs(v)); });
+    function sexIn(list, same) { return list.filter(function (v) { return (X.vdat[v].sex === tv.sex) === same && out.every(function (o) { return o.v !== v; }); }); }
     // the variety-limited pool first; voices outside it only when the pool lacks the wanted kind
-    function bySex(same) {
-      var a = cand.filter(function (v) { return (X.vdat[v].sex === tv.sex) === same && out.every(function (o) { return o.v !== v; }); });
-      if (a.length) return a;
-      return extra.filter(function (v) { return (X.vdat[v].sex === tv.sex) === same && out.every(function (o) { return o.v !== v; }); });
+    function bySex(same) { var a = sexIn(cand, same); return a.length ? a : sexIn(extra, same); }
+    function gapOf(v) { return semis(X.vdat[v].f0, tv.f0); }
+    function level1() {
+      var inBand = function (v) { return bandDist(gapOf(v)) === 0; };
+      var b = sexIn(cand, true).filter(inBand);
+      if (!b.length) b = sexIn(extra, true).filter(inBand);
+      if (b.length) return C.pick(rng, b);
+      var all = sexIn(cand, true).concat(sexIn(extra, true));
+      if (!all.length) return undefined;
+      var best = Math.min.apply(null, all.map(function (v) { return bandDist(gapOf(v)); }));
+      return C.pick(rng, all.filter(function (v) { return bandDist(gapOf(v)) === best; }));
     }
     var lvl = level;
     while (out.length < count) {
@@ -142,8 +155,7 @@
       } else if (lvl === 0) {
         pickV = C.pick(rng, bySex(false));
       } else if (lvl === 1) {
-        var far = bySex(true).filter(function (v) { var s = semis(X.vdat[v].f0, tv.f0); return s === null || Math.abs(s) >= 2; });
-        pickV = C.pick(rng, far.length ? far : bySex(true));
+        pickV = level1();
       } else {
         var same = bySex(true);
         same.sort(function (a, b) { return Math.abs(semis(X.vdat[a].f0, tv.f0) || 0) - Math.abs(semis(X.vdat[b].f0, tv.f0) || 0); });
@@ -202,16 +214,77 @@
   // the recorded crowd bed stands in as an ambience, else speech-shaped noise. Talkers: o.talkers (default 6).
   // Returns null when no listed kind exists in the build (the caller picks its default).
   function sentenceVoices(avoid) { var X = idx(); return X.voices.filter(function (v) { return (avoid || []).indexOf(v) < 0 && kindsOf(v, 'sentence').length > 0; }); }
+  // A recorded ambience at an offset drawn here (s into the recording, from a fork of the trial's stream, so no other
+  // draw moves), so the trial log knows which stretch was heard (1.1 A1 and B6: bed id and offset in every trial).
+  function ambienceSpec(rng, id, db) {
+    var r = rng && typeof rng.fork === 'function' ? rng.fork('bed-offset') : rng, c = idx().man[id] || {};
+    return { kind: 'ambience', bed: id, db: db, offset: Math.round(r.next() * Math.max(0.5, +c.dur || 10) * 1000) / 1000 };
+  }
   function bedSpec(rng, kinds, o) {
     o = o || {};
     var X = idx(), db = o.db || 0, rec = X.beds.babble || [];
     var have = (kinds || []).filter(function (k) { return k === 'babble' ? sentenceVoices(o.avoid).length >= 3 || rec.length > 0 : X.beds[k] && X.beds[k].length; });
     var k = C.pick(rng, have);
     if (!k) return null;
-    if (k !== 'babble') return { kind: 'ambience', bed: C.pick(rng, X.beds[k]), db: db };
+    if (k !== 'babble') return ambienceSpec(rng, C.pick(rng, X.beds[k]), db);
     var clips = babbleClips(rng, o.avoid, o.talkers || 6);
     if (clips.length >= 3) return { kind: 'babble', clips: clips, db: db };
-    return rec.length ? { kind: 'ambience', bed: C.pick(rng, rec), db: db } : { kind: 'ssn', db: db };
+    return rec.length ? ambienceSpec(rng, C.pick(rng, rec), db) : { kind: 'ssn', db: db };
+  }
+  /** {id, offset} of the recorded bed among `beds` (the first ambience), or null: meta.bed (CONTRACTS-v1.1 §6). */
+  function bedLog(beds) {
+    var b = (beds || []).filter(function (x) { return x && x.kind === 'ambience' && x.bed; })[0];
+    return b ? { id: b.bed, offset: typeof b.offset === 'number' ? b.offset : null } : null;
+  }
+  /* A1 fresh noise (PLAN-v1.1 A1; R10 §7: a babble sample heard again and again is learned within one sitting and
+     lifts scores by ≈ 10 points, Felty 2009; recurring noise is learned without feedback and kept for weeks, Agus
+     2010): one trial's noise is a mix of live babble, a synthetic noise drawn among speech-shaped noise ('ssn'),
+     speech-like modulated noise ('mod') and reversed-speech babble ('rev'), and a recorded ambience at a lower share
+     from an offset drawn here, all with one spectral tilt drawn within ±3 dB per octave. The shares sum to one, so the
+     beds' powers add up to `db` exactly (the dial's speech vs noise; the renderer calibrates each bed by measurement).
+     o = { db (total re the target), avoid (voices kept out of babble), talkers, rec: [recorded bed kinds], room
+     (true: babble and synthetic noise sound in the room, coloured by it; the recording stays as it was recorded) }.
+     Returns { beds, info: { mix: [{kind, share, db, id?, offset?, env?}], tilt, synth, bed: {id, offset} | null } }. */
+  function noiseMix(rng, o) {
+    o = o || {};
+    var r = rng.fork('noise-mix'), X = idx(), db = o.db || 0, avoid = (o.avoid || []).slice();
+    var tilt = Math.round((r.next() * 6 - 3) * 10) / 10, comps = [];
+    var bab = babbleClips(r, avoid, o.talkers || 6);
+    if (bab.length >= 3) comps.push({ kind: 'babble', clips: bab });
+    else bab = [];
+    var others = avoid.concat(bab.map(function (id) { return X.man[id].voice; }));
+    var synth = ['ssn', 'mod', 'rev'][Math.min(2, Math.floor(r.next() * 3))];
+    if (synth === 'rev') {
+      var rc = babbleClips(r, others, 4);
+      if (rc.length >= 3) comps.push({ kind: 'rev', clips: rc }); else synth = 'ssn';
+    }
+    if (synth === 'mod') {
+      var env = r.next() < 0.5 ? 'babble' : 'random', mc = env === 'babble' ? babbleClips(r, others, 4) : [];
+      if (env === 'babble' && mc.length < 3) env = 'random';
+      comps.push(env === 'babble' ? { kind: 'mod', clips: mc, env: env, depth: 1 } : { kind: 'mod', env: env, depth: 1 });
+    }
+    if (synth === 'ssn') comps.push({ kind: 'ssn' });
+    var kinds = (o.rec || []).filter(function (k) { return X.beds[k] && X.beds[k].length; }), recK = C.pick(r, kinds);
+    var recB = recK ? ambienceSpec(r, C.pick(r, X.beds[recK]), 0) : null;
+    // shares: the recording 10–30 % (a lower level, jittered), the rest split 35–65 % between babble and synthetic
+    var wL = recB ? 0.1 + 0.2 * r.next() : 0, u = 0.35 + 0.3 * r.next(), live = comps.length;
+    comps.forEach(function (c) { c.share = live === 1 ? 1 - wL : (c.kind === 'babble' ? u : 1 - u) * (1 - wL); });
+    if (recB) { recB.share = wL; comps.push(recB); }
+    if (!comps.length) comps.push({ kind: 'pink', share: 1 });
+    if (comps.length === 1) comps[0].share = 1;
+    var beds = comps.map(function (c) {
+      var b = { kind: c.kind, db: Math.round((db + 10 * Math.log10(c.share)) * 100) / 100, tilt: tilt };
+      ['clips', 'env', 'depth', 'bed', 'offset'].forEach(function (k) { if (c[k] !== undefined) b[k] = c[k]; });
+      if (o.room && c.kind !== 'ambience') b.room = true;
+      return b;
+    });
+    var mix = beds.map(function (b, i) {
+      var e = { kind: b.kind, share: Math.round(comps[i].share * 1000) / 1000, db: b.db };
+      if (b.bed) { e.id = b.bed; e.offset = b.offset; }
+      if (b.env) e.env = b.env;
+      return e;
+    });
+    return { beds: beds, info: { mix: mix, tilt: tilt, synth: synth, bed: bedLog(beds) } };
   }
   // Talkers in a babble bed: 6, and 4–8 once variety is wide (talker count is one of the masker variations, PLAN §3).
   function bedTalkers(rng, breadth) { return breadth >= 0.6 ? 4 + 2 * Math.floor(rng.next() * 3) : 6; }
@@ -269,5 +342,6 @@
 
   I.data = { itemVoice: itemVoice, keyPool: keyPool, idx: idx, clip: clip, textOf: textOf, voice: voice, has: has, clipFor: clipFor, kindsOf: kindsOf, pool: pool,
     isProbeWord: isProbeWord, neighbours: neighbours, semis: semis, voicePool: voicePool, maskers: maskers, twinRatio: twinRatio, f0Of: f0Of, bed: bed,
-    babbleClips: babbleClips, bedSpec: bedSpec, bedTalkers: bedTalkers, hasBeds: hasBeds, poolGrows: poolGrows, reach: reach, distOf: distOf, slotDist: slotDist, room: room, fitSize: fitSize, ROOM_LEN: LEN, reset: function () { cache = null; } };
+    babbleClips: babbleClips, bedSpec: bedSpec, bedTalkers: bedTalkers, hasBeds: hasBeds, poolGrows: poolGrows, reach: reach, distOf: distOf, slotDist: slotDist, room: room, fitSize: fitSize, ROOM_LEN: LEN,
+    ambienceSpec: ambienceSpec, bedLog: bedLog, noiseMix: noiseMix, BAND: BAND, bandDist: bandDist, reset: function () { cache = null; } };
 })(typeof window !== 'undefined' ? window : globalThis);

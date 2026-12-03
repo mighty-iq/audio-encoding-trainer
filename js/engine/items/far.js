@@ -2,7 +2,11 @@
    Brandewie & Zahorik 2010, R3 §10) then an everyday phrase from a distance in a simulated room with room
    noise; report two of its words. Dials: dist (direct-to-reverberant ratio), rt60, noise (speech vs noise at the
    ear). Variety: more voices, more room types, and room switching between trials (switching costs 1–7 points:
-   Vlahou 2021), widening with accuracy. Bet: room adaptation trained across many rooms (Vlahou 2019). */
+   Vlahou 2021), widening with accuracy. Bet: room adaptation trained across many rooms (Vlahou 2019).
+   1.1 (PLAN-v1.1 A1, D9; CONTRACTS-v1.1 §6): the room noise is a fresh mix every trial (live babble and a synthetic
+   noise in the room, the recorded loop of the room's kind at a lower share from a drawn offset, one tilt; items/data.js
+   noiseMix), the always-on floor on the voice, the swell dial moving the direct sound only (a talker turning away or
+   stepping back), ctx.voices for the talker; meta.masker, meta.bed, meta.scoredAt. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -25,9 +29,9 @@
     var ok = idx.poolCache['far:items'] || (idx.poolCache['far:items'] = items.filter(function (it) {
       return it.keys.length >= 2 && it.keys.every(function (k) { return answers.indexOf(C.norm(it.words[k])) >= 0; });
     }));
-    var hit = X.itemVoice(rng, ok, 'any', pool, C.recentOf(ctx));
-    // relaxation: all voices with material, recency dropped (meta.relaxed)
-    var relaxed = [];
+    // relaxation: all voices with material, recency dropped (meta.relaxed); the talker from ctx.voices when named
+    var relaxed = [], vp = C.narrow([pool, Object.keys(withMat)], ctx, relaxed);
+    var hit = X.itemVoice(rng, ok, 'any', vp, C.recentOf(ctx));
     if (!hit) { hit = X.itemVoice(rng, ok, 'any', Object.keys(withMat), []); if (hit) relaxed.push('all voices'); }
     if (!hit) throw new Error('far: no speech material in this build');
     // carrier: another sentence by the same voice in the same room
@@ -50,8 +54,14 @@
     var hp = !!ctx.headphones, az = hp && breadth >= 0.4 ? Math.round(rng.next() * 60 - 30) : 0;
     parts.push({ clip: hit.clip, at: Math.round(t * 1000) / 1000, db: 0, role: 'target', room: true, az: az });
     var end = t + ((meta(hit.clip) && meta(hit.clip).dur) || 1.5);
-    var b = X.bed(rng, BEDS[size]) || X.bed(rng);
-    var beds = b ? [{ kind: 'ambience', bed: b.id, db: -snr }] : [{ kind: 'pink', db: -snr }];
+    // A1: a fresh mix of room noise, whose powers add up to the noise dial (speech vs all of it)
+    var recorded = X.idx().beds, rec = BEDS[size].filter(function (k) { return recorded[k] && recorded[k].length; });
+    if (!rec.length) rec = Object.keys(recorded);
+    var nm = X.noiseMix(rng, { db: -snr, avoid: [hit.voice], talkers: X.bedTalkers(rng.fork('talkers'), breadth), rec: rec, room: true }), beds = nm.beds;
+    // D9 + A1 floor: the voice moves; the swell moves its direct sound only (R13 §7.3); the room cue gets the floor only
+    var L = C.liveFor('far', setting, ctx, dials);
+    ['swell', 'pace'].forEach(function (k) { if (typeof dials[k] === 'number') dials[k] = L.levels[k] || 0; });
+    var liveInfo = C.applyLive(parts, L, rng, { direct: true, keys: function (p) { return p.role === 'target' ? hit.item.keys.slice() : null; } });
     var audio = { out: { db: -20 }, dur: Math.round((end + 0.7) * 100) / 100, spatial: hp ? 'hrtf' : 'mono', parts: parts, beds: beds, room: room };
     var k1 = hit.item.words[hit.item.keys[0]], k2 = hit.item.words[hit.item.keys[1]];
     var carrierWords = carrier ? (meta(carrier).words || []) : [];
@@ -65,14 +75,15 @@
     // a slot needs three or more possible answers in this build; else it is not asked
     var slots = [s1, s2].filter(function (sl, j) { return dist[j].support.length >= 3 && sl.options.length >= 2; });
     if (!slots.length) slots = [s1];
-    var near = { out: audio.out, dur: audio.dur, spatial: audio.spatial, beds: [],
-      parts: [{ clip: hit.clip, at: 0.3, db: 0, role: 'target' }], room: null };
+    var tPart = parts[parts.length - 1], nearPart = { clip: hit.clip, at: 0.3, db: 0, role: 'target' }, lc = C.liveCopy(tPart.live);
+    if (lc) nearPart.live = lc;
+    var near = { out: audio.out, dur: audio.dur, spatial: audio.spatial, beds: [], parts: [nearPart], room: null };
     near.dur = Math.round((0.3 + ((meta(hit.clip) && meta(hit.clip).dur) || 1.5) + 0.5) * 100) / 100;
     var c = meta(hit.clip);
     C.remember(ctx, hit.voice, room);
     return {
       id: 'far-' + C.seedOf(rng).toString(36), ex: 'far', seed: setting.seed || null,
-      setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup },
+      setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup, live: C.liveSetting(L) },
       audio: audio,
       question: { prompt: cs ? 'What did the voice say after the first phrase?' : 'Which words did the voice say after the first sentence?', slots: slots },
       // 1.0.1 (plan A5): the with-words replay is the same sound as 1.0's "Again from N m", so it takes its place
@@ -80,7 +91,10 @@
         replays: [C.withWords(audio), { label: 'Up close', audio: near }] },
       picture: { voices: [{ id: 'v0', role: 'target', az: az, dist: distM, label: '' }], room: { size: size, rt60: rt } },
       meta: { items: slots.map(function (sl) { return sl.answer; }), voices: [hit.voice], family: null, probe: false, ctxKey: 'far', cond: 'room:' + size, relaxed: relaxed,
-        room: room, offsetDb: (c && c.diff) || 0, text: hit.item.text }
+        room: room, offsetDb: (c && c.diff) || 0, text: hit.item.text, levelRank: null, maskerWords: [], live: liveInfo, stress: L.stress,
+        masker: nm.info, bed: nm.info.bed, yardstick: C.yardstick(setting, ctx), limited: L.limited || undefined,
+        // where each slot's answer is said in the target clip (part, word indices), for meta.offsets after the render
+        scoredAt: slots.map(function (sl) { var j = sl.answer === k1 ? 0 : 1, w = C.wordSpan(hit.clip, sl.answer, hit.item.keys[j]); return w.length ? [[parts.length - 1, w]] : null; }) }
     };
   }
   function exposure(rng, setting, ctx) {

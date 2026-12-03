@@ -3,7 +3,9 @@
    Dials: cast (how many voices to choose from; guess rate 1/cast), similar (mixed → same sex → similar pitch),
    snr (babble), length (sentence → few words → one word). Tasks: 'meet' (introduces a new cast member; does not
    move thresholds), 'who' (main), 'find' (joins as variety widens). ctx.met lists met voice ids; without it the
-   learner's own record of met voices is used. Recordings of people the player knows stay in js/ex (never here). */
+   learner's own record of met voices is used. Recordings of people the player knows stay in js/ex (never here).
+   1.1 (PLAN-v1.1 A1; CONTRACTS-v1.1 §6): the always-on floor on every voice, the voice to recognise or find from
+   ctx.voices when the controller names talkers, meta.scoredAt, and in find trials meta.levelRank and meta.maskerWords. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -76,7 +78,7 @@
       setOut.noUpdate = true;
     } else if (task === 'who') {
       var recent = C.recentOf(ctx) || [], tp = met.filter(function (v) { return recent.indexOf(v) < 0; });
-      target = C.pick(rng, tp.length ? tp : met);
+      target = C.pick(rng, C.narrow([tp.length ? tp : met, met], ctx, relaxed));
       var ch = choose(rng, target, met, Math.min(k, met.length), lvl);
       others = ch.list; dials.similar = Math.min(lvl, ch.level === 0 && lvl > 0 ? 0 : lvl);
       dials.cast = Math.max(0, Math.min(4, others.length + 1 - 2));
@@ -95,7 +97,7 @@
       prompt = 'Who is talking?';
       fb = words ? nameOf(target) + ' said “' + words + '”' : 'That was ' + nameOf(target) + '.';
     } else {
-      target = C.pick(rng, met.filter(findable));
+      target = C.pick(rng, C.narrow(met.filter(findable), ctx, relaxed));
       var nOther = Math.max(1, Math.min(3, k - 1)), used = [];
       var tw = null, tclip = null;
       if (phr) { var tp = C.pick(rng, A.callsignBy(target)); tw = tp.word; tclip = tp.clip; }
@@ -127,6 +129,13 @@
       beds.push(X.bedSpec(rng, ['babble', 'cafe'], { avoid: [target].concat(others), talkers: X.bedTalkers(rng, breadth), db: -snr }) || { kind: 'pink', db: -snr });
     }
     C.remember(ctx, target, null);
+    // A1 floor on every voice (no live dials here); the replays below copy it, so a voice sounds as it did in the trial
+    var L = C.liveFor('voices', setting, ctx, dials), liveInfo = C.applyLive(parts, L, rng, {});
+    setOut.live = C.liveSetting(L);
+    // what is scored, for meta.offsets after the render: who → every word of the target's parts; find → the friend's word
+    var scoredAt = [];
+    if (task === 'who') scoredAt = [parts.map(function (p, i) { return p.role === 'target' ? [i, C.clipWords(p.clip).map(function (w, k) { return k; })] : null; }).filter(Boolean)];
+    if (task === 'find') { var fw = C.wordSpan(parts[0].clip, slots[0].answer, phr ? 1 : 0); scoredAt = [fw.length ? [[0, fw]] : null]; }
     var end = 0.5;
     parts.forEach(function (p) { end = Math.max(end, p.at + ((meta(p.clip) && meta(p.clip).dur) || 0.6)); });
     var audio = { out: { db: -20 }, dur: Math.round((end + 0.5) * 100) / 100, spatial: 'mono', parts: parts, beds: beds, room: null };
@@ -141,7 +150,9 @@
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: task === 'who' ? '' : nameOf(target) }] },
       meta: { items: [slots[0].answer], voices: [target].concat(others), family: null, probe: false, ctxKey: 'voices', cond: task, task: task,
         cast: [target].concat(task === 'who' ? others : []), newVoice: task === 'meet' ? target : null, offsetDb: 0, relaxed: relaxed,
-        limited: lim, text: words || null }
+        limited: lim, text: words || null, live: liveInfo, stress: false, bed: X.bedLog(beds), yardstick: C.yardstick(setting, ctx),
+        levelRank: task === 'find' ? 1 + parts.filter(function (p) { return p.role === 'masker' && p.db > 1e-9; }).length : null,
+        maskerWords: task === 'find' ? (spoken || []).map(function (w) { return [w]; }) : [], scoredAt: scoredAt }
     };
   }
   /** The most cast voices a player can meet in this build: new voices are met only while fewer are known than the

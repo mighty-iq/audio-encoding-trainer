@@ -12,7 +12,12 @@
    drawn through a lead detail: a question, one of its answers uniformly, then a message with that answer; the
    other asked details favour rare answers (weight 1 / messages sharing it). One detail fewer than the message
    holds is asked (at most 3), so the player keeps them all in mind. Each answer then comes up about as often as
-   any option, and remembering past answers does not help. */
+   any option, and remembering past answers does not help.
+   1.1 (PLAN-v1.1 A1, B5, D9; CONTRACTS-v1.1 §6): the noise is a fresh mix every trial (live babble, a synthetic noise
+   and the café or party recording at a lower share from a drawn offset, one tilt; items/data.js noiseMix: 1.0 played
+   the café loop on every trial below variety 0.4), the always-on floor and the swell and pace dials on the voice
+   (pace only to ±35 %, and swell 6 dB / pace ±20 % while the rate dial is above normal: dials.js limits), waits up to
+   20 s (B5), the talker from ctx.voices when named; meta.masker, meta.bed, meta.scoredAt. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -145,6 +150,9 @@
     }
     if (!ids.length) throw new Error('echo: no speech material in this build');
     if (off > 0) relaxed.push('details widened');
+    // talkers named by the controller (listen-only blocks, B2 talker blocking): messages one of them says
+    var wantV = ctx.voices && ctx.voices.length ? ctx.voices : null, byWant = function (id) { return wantV.indexOf(X.clip(id).voice) >= 0; };
+    if (wantV) { var idsV = ids.filter(function (i) { return A.clipsOf(msgs[i]).some(byWant); }); if (idsV.length) ids = idsV; else { relaxed.push('voices'); wantV = null; } }
     // balanced draw (lead's decision): a lead question (as common as it is among the messages in play), one of its
     // answers uniformly, then a message with that answer; so each answer of the lead question comes up equally
     // often, and messages with rare answers are drawn more often for the other questions too
@@ -152,6 +160,7 @@
     seenSet.push(it.id); if (seenSet.length > 40) seenSet.shift();
     if (ctx.tutorial) { TUTORED.push(it.id); if (TUTORED.length > 8) TUTORED.shift(); }
     var clipIds = A.clipsOf(it), freshClips = clipIds.filter(function (id) { return !skipV[X.clip(id).voice]; });
+    if (wantV) { var cv = clipIds.filter(byWant); clipIds = cv; freshClips = cv.filter(function (id) { return !skipV[X.clip(id).voice]; }); }
     var hitClip = C.pick(rng, freshClips.length ? freshClips : clipIds), hit = { item: it, clip: hitClip, voice: X.clip(hitClip).voice };
     var actual = it.facts.length;
     dials.details = Math.max(0, Math.min(3, actual - 2));
@@ -159,11 +168,18 @@
     var c = X.clip(hit.clip), dur = (c.dur || 3) / (rate || 1);
     var part = { clip: hit.clip, at: 0.6, db: 0, role: 'target' };
     if (fx) part.fx = fx;
-    var bo = { avoid: [hit.voice], talkers: X.bedTalkers(rng, breadth), db: -snr };
-    var beds = [X.bedSpec(rng, breadth < 0.4 ? ['cafe'] : ['cafe', 'party', 'babble'], bo) || X.bedSpec(rng, ['babble'], bo) || { kind: 'ssn', db: -snr }];
+    // A1: a fresh mix of noise each trial whose powers add up to the snr dial
+    var nm = X.noiseMix(rng, { db: -snr, avoid: [hit.voice], talkers: X.bedTalkers(rng.fork('talkers'), breadth), rec: breadth < 0.4 ? ['cafe'] : ['cafe', 'party'] }), beds = nm.beds;
     var audio = { out: { db: -20 }, dur: Math.round((0.6 + dur + 0.8) * 100) / 100, spatial: 'mono', parts: [part], beds: beds, room: null };
     C.remember(ctx, hit.voice, null);
     var facts = C.shuffle(rng, drawn.facts);
+    // where each asked detail is said in the message (word indices), for meta.offsets after the render and for the
+    // word a swell's dip or lean sits on
+    var spans = facts.map(function (f) { return C.wordSpan(hit.clip, f.value); });
+    // D9 + A1 floor on the voice (Echo's live dials stay low while its rate dial is above normal: dials.js limits)
+    var L = C.liveFor('echo', setting, ctx, dials);
+    ['swell', 'pace'].forEach(function (k) { if (typeof dials[k] === 'number') dials[k] = L.levels[k] || 0; });
+    var liveInfo = C.applyLive(audio.parts, L, rng, { keys: function () { var a = []; spans.forEach(function (w) { a = a.concat(w); }); return a.length ? a : null; } });
     var slots = facts.map(function (f) {
       var others = it.facts.filter(function (g) { return g !== f && g.cat === f.cat; }).map(function (g) { return g.value; });
       // foils: the question's other answers among the messages in play ("Where is the train going?" → the other
@@ -179,19 +195,22 @@
     });
     return {
       id: 'echo-' + C.seedOf(rng).toString(36), ex: 'echo', seed: setting.seed || null,
-      setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup },
+      setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup, live: C.liveSetting(L) },
       audio: audio,
       question: { prompt: 'Questions about the message', delayMs: Math.round(delay * 1000), slots: slots },
       // 1.0.1 (plan A5): 1.0's "Hear it again" was this same sound with its words, so it is the with-words replay now
       feedback: { text: '“' + it.text + '”', replays: [C.withWords(audio)] },
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }] },
       meta: { items: facts.map(function (f) { return f.value; }), voices: [hit.voice], family: null, probe: false, ctxKey: 'echo', cond: 'base', relaxed: relaxed,
-        offsetDb: c.diff || 0, text: it.text, facts: it.facts }
+        offsetDb: c.diff || 0, text: it.text, facts: it.facts, levelRank: null, maskerWords: [], live: liveInfo, stress: L.stress, masker: nm.info,
+        bed: nm.info.bed, yardstick: C.yardstick(setting, ctx), limited: L.limited || undefined,
+        scoredAt: spans.map(function (w) { return w.length ? [[0, w]] : null; }) }
     };
   }
-  // What a rise in variety from b0 to b1 adds: every voice plays at every variety here, so only the backgrounds
-  // (party and crowd beds from 0.4) change, for the plateau breaker's text (1.0.1, C9).
-  function variety(b0, b1) { return b0 < 0.4 && b1 >= 0.4 ? [X.hasBeds(['party']) ? 'backgrounds of party and crowd noise' : 'backgrounds of crowd noise'] : []; }
+  // What a rise in variety from b0 to b1 adds: every voice plays at every variety here, and every trial's noise is a
+  // fresh mix with live babble (1.1 A1), so only the party recording joining the café one from 0.4 changes, for the
+  // plateau breaker's text (1.0.1, C9).
+  function variety(b0, b1) { return b0 < 0.4 && b1 >= 0.4 && X.hasBeds(['party']) ? ['backgrounds with party noise'] : []; }
   I.echo = { make: make, variety: variety, ready: function () { return I.adapt.ready('echo'); },
     askable: function (it) { return askable(it, catPools((ES.data && ES.data.vocab) || {})); }, hasProbe: hasProbe };
 })(typeof window !== 'undefined' ? window : globalThis);
