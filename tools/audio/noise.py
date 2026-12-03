@@ -2,7 +2,12 @@
 and a party bed made here (a synthetic club beat under CC0 crowd babble). Each bed is a seamless loop (the
 tail is cross-faded into the head), normalised to -24 dBFS RMS; the manifest `adb` of a bed holds its RMS
 level and `bed` its category (babble, cafe, party, street, station, hall, hum). One café bed from a scene
-never used in training is kept for the Story probe (set 'probe').
+never used in training is kept for the Story probe (set 'probe', 10 s, unchanged since 1.0).
+1.1 (plan D4, A1): the 1.0 training loops (10 s each, heard on every Far trial) are replaced by 20 beds of 60 s
+from 15 recordings, several non-overlapping windows from the longer scenes, so a stretch of a recorded bed recurs
+far less often (a recurring noise is learned in about 4-10 hearings and remembered for weeks: Agus et al. 2010,
+docs/research/v1.1/R11 §5). Training beds are coded at 16 kbps (pack.py; band limit about 5 kHz, measured in
+docs/dev/STIMULI.md), the probe bed stays at 24 kbps.
 Usage: python3 -I tools/audio/noise.py
 """
 import math
@@ -56,10 +61,22 @@ def make_loop(x):
     return (y * 10 ** ((LEVEL - rms_db(y)) / 20)).astype(np.float32)
 
 
-def club_beat(seed=7):
-    """Four-on-the-floor kick, off-beat hats and a simple bass line at 124 bpm (synthesised, original)."""
+def club_beat(seed=7, length=None):
+    """Four-on-the-floor kick, off-beat hats and a simple bass line at 124 bpm (synthesised, original). With a
+    `length` (s), the pattern is made 2 s longer and the overflow is folded onto the start, so a length of whole
+    beats (60 s = 124 beats) loops seamlessly."""
+    if length:
+        n = int(round(length * SR))
+        z = _beat(seed, length + 2.0)
+        y = z[:n].copy()
+        y[:len(z) - n] += z[n:]
+        return (y * 10 ** ((LEVEL - rms_db(y)) / 20)).astype(np.float32)
+    return _beat(seed, LOOP_S)
+
+
+def _beat(seed, secs):
     rng = np.random.default_rng(seed)
-    n = int(LOOP_S * SR)
+    n = int(round(secs * SR))
     beat = 60.0 / 124
     y = np.zeros(n)
     t = np.arange(int(0.35 * SR)) / SR
@@ -70,8 +87,8 @@ def club_beat(seed=7):
     bass_notes = [55.0, 55.0, 65.4, 49.0]
     k = 0
     pos = 0.0
-    while pos < LOOP_S:
-        i = int(pos * SR)
+    while pos < secs:
+        i = int(round(pos * SR))
         y[i:i + len(kick)] += kick[:max(0, min(len(kick), n - i))]
         j = int((pos + beat / 2) * SR)
         if j < n:
@@ -97,28 +114,95 @@ def put(res, cid, src, vid, bed, cat, set_, y, log, source=''):
     log(f'bed {bed} ({cat}, {set_}): {source} evenness {evenness(y):.2f} dB')
 
 
+# 1.1 training beds: id -> (MS-SNSD file, pseudo-voice, category, scene, window k of n). Windows: the file is split
+# into n equal regions and the steadiest 60.5-s stretch of region k is looped (non-overlapping by construction).
+LOOP2_S = 60.0
+BEDS2 = {
+    'cafe-1': ('Cafe_1', 'demand', 'cafe', 'SCAFE', 0, 4), 'cafe-2': ('Cafe_1', 'demand', 'cafe', 'SCAFE', 1, 4),
+    'cafe-3': ('Cafe_1', 'demand', 'cafe', 'SCAFE', 2, 4), 'cafe-4': ('Cafe_1', 'demand', 'cafe', 'SCAFE', 3, 4),
+    'hall-1': ('CafeTeria_1', 'demand', 'hall', 'PCAFETER', 0, 3),
+    'hall-2': ('CafeTeria_1', 'demand', 'hall', 'PCAFETER', 1, 3),
+    'hall-3': ('CafeTeria_1', 'demand', 'hall', 'PCAFETER', 2, 3),
+    'street-1': ('Traffic_1', 'demand', 'street', 'STRAFFIC', 0, 2),
+    'street-2': ('Traffic_1', 'demand', 'street', 'STRAFFIC', 1, 2),
+    'square-1': ('Square_1', 'demand', 'street', 'SPSQUARE', 0, 1),
+    'station-1': ('Station_1', 'demand', 'station', 'PSTATION', 0, 1),
+    'metro-1': ('Metro_1', 'demand', 'station', 'TMETRO', 0, 1),
+    'bus-1': ('Bus_1', 'demand', 'station', 'TBUS', 0, 1),
+    'living-1': ('LivingRoom_1', 'demand', 'hum', 'DLIVING', 0, 1),
+    'office-1': ('Office_1', 'demand', 'hum', 'OOFFICE', 0, 1),
+    'kitchen-1': ('Kitchen_1', 'demand', 'hum', 'DKITCHEN', 0, 1),
+    'babble-1': ('Babble_8', 'freesound', 'babble', 'crowd', 0, 2),
+    'babble-2': ('Babble_8', 'freesound', 'babble', 'crowd', 1, 2),
+    'babble-3': ('Babble_11', 'freesound', 'babble', 'crowd', 0, 1),
+}
+PARTY_S = 128 * 60 / 124     # 128 beats at 124 bpm (8 cycles of the 16-beat bass line) = 61.9 s
+V1_TRAIN = ['cafe', 'hall', 'street', 'square', 'station', 'metro', 'babble', 'hum']   # 1.0 loops, superseded
+
+
+def window(x, k, n, length):
+    """Steadiest window of `length` s inside region k of n (search in 2.5-s steps)."""
+    m = int(length * SR)
+    reg = len(x) // n
+    a0, a1 = k * reg, min(len(x), (k + 1) * reg) - m
+    cands = [(evenness(x[a:a + m]), a) for a in range(a0, max(a0, a1) + 1, int(2.5 * SR))]
+    return min(cands)[1]
+
+
+def make_loop_n(x, loop_s):
+    n, f = int(loop_s * SR), int(XFADE_S * SR)
+    seg = x[:n + f].astype(np.float64)
+    ramp = 0.5 - 0.5 * np.cos(np.linspace(0, math.pi, f))
+    y = np.concatenate([seg[:f] * ramp + seg[n:n + f] * (1 - ramp), seg[f:n]])
+    return (y * 10 ** ((LEVEL - rms_db(y)) / 20)).astype(np.float32)
+
+
+def put2(res, cid, src, vid, bed, cat, scene, y, log, source):
+    save_clip(cid, y)
+    res.put({'id': cid, 'src': src, 'voice': vid, 'kind': 'bed', 'text': bed, 'words': [], 'ok': True,
+             'bed': cat, 'dur': round(len(y) / SR, 3), 'adb': round(rms_db(y), 2), 'pack': 'beds', 'set': 'train',
+             'tags': ['loop', cat, f'scene:{scene}'], 'source': source})
+    log(f'bed {bed} ({cat}, {scene}): {source} evenness {evenness(y):.2f} dB')
+
+
 def main():
     log = Log('beds')
     res = Results('beds')
-    for bed, (fname, vid, start, cat, set_) in SCENES.items():
+    # the probe bed (1.0, unchanged)
+    bed, (fname, vid, start, cat, set_) = 'cafe-probe', SCENES['cafe-probe']
+    cid = f'ms-snsd.{vid}.bed.{bed}'
+    if not (res.get(cid, {}).get('ok') and wav_path(cid).exists()):
+        x = load_audio(CORPORA / 'ms-snsd' / 'wav' / f'{fname}.wav')
+        a = best_start(x, start, LOOP_S + XFADE_S)
+        put(res, cid, 'ms-snsd', vid, bed, cat, set_, make_loop(x[a:]), log, f'{fname}.wav @ {a / SR:.1f} s')
+    # 1.0 training loops leave the build
+    for b in V1_TRAIN:
+        for vid in ('demand', 'freesound'):
+            old = res.get(f'ms-snsd.{vid}.bed.{b}')
+            if old and old.get('ok'):
+                res.put(dict(old, ok=False, note='superseded by the 1.1 60-s beds'))
+    old = res.get('synth.earshot.bed.party')
+    if old and old.get('ok'):
+        res.put(dict(old, ok=False, note='superseded by the 1.1 60-s beds'))
+    cache = {}
+    for bed, (fname, vid, cat, scene, k, n) in BEDS2.items():
         cid = f'ms-snsd.{vid}.bed.{bed}'
         if res.get(cid, {}).get('ok') and wav_path(cid).exists():
             continue
-        src = CORPORA / 'ms-snsd' / 'wav' / f'{fname}.wav'
-        if not src.exists():
-            log('missing', src.name)
-            continue
-        x = load_audio(src)
-        a = best_start(x, start, LOOP_S + XFADE_S)
-        put(res, cid, 'ms-snsd', vid, bed, cat, set_, make_loop(x[a:]), log, f'{fname}.wav @ {a / SR:.1f} s')
-    cid = 'synth.earshot.bed.party'
+        x = cache.setdefault(fname, load_audio(CORPORA / 'ms-snsd' / 'wav' / f'{fname}.wav'))
+        a = window(x, k, n, LOOP2_S + XFADE_S)
+        put2(res, cid, 'ms-snsd', vid, bed, cat, scene, make_loop_n(x[a:], LOOP2_S), log,
+             f'{fname}.wav @ {a / SR:.1f} s')
+    cid = 'synth.earshot.bed.party-1'
     if not (res.get(cid, {}).get('ok') and wav_path(cid).exists()):
-        beat = club_beat()
+        beat = club_beat(length=PARTY_S)                 # whole bass cycles: seamless at the loop point
         crowd = load_audio(CORPORA / 'ms-snsd' / 'wav' / 'Babble_2.wav')
-        crowd = make_loop(crowd[best_start(crowd, 0.0, LOOP_S + XFADE_S):])
-        y = beat + crowd * 10 ** (-2 / 20)
+        a = window(crowd, 0, 1, PARTY_S + XFADE_S)
+        crowd = make_loop_n(crowd[a:], PARTY_S)
+        y = beat[:len(crowd)] + crowd * 10 ** (-2 / 20)
         y = (y * 10 ** ((LEVEL - rms_db(y)) / 20)).astype(np.float32)
-        put(res, cid, 'synth', 'earshot', 'party', 'party', 'train', y, log, 'club beat (generated) + Babble_2.wav')
+        put2(res, cid, 'synth', 'earshot', 'party-1', 'party', 'party', y, log,
+             f'club beat (generated) + Babble_2.wav @ {a / SR:.1f} s')
 
 
 if __name__ == '__main__':

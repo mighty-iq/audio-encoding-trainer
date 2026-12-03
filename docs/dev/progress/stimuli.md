@@ -57,3 +57,27 @@
   (Rosa, Lucia).
 - Resume: ../stimwork/chain6.sh (matrix) and chain7.sh (LibriVox) hold the last steps; scratch test of candidate
   words: ../stimwork/try_words.py.
+
+## 2026-12-03 17:16 UTC — 1.1 M3 content (branch m3-stimuli; brief docs/dev/briefs/m3-stimuli.md)
+- Task 1 F0 movement: tools/audio/pitch.py (vectorised YIN, same rules as the median F0); voices.js `f0sd` for
+  every voice with speech; table in docs/dev/STIMULI.md (91 training voices measured on sentences or phrases:
+  median 2.69 st, 1.02-4.77; the 16 AudioMNIST digit talkers 0.91 st, movement inside single words).
+- Task 2 D4 pools: Far 163 phrases, Echo 161 messages (values least-used-first; t13 excluded: two number facts),
+  Repair 318 sentences with vocab `lose` (any content word of a high-context sentence) and `repairNeighbours`;
+  19 new keywords that were Strange words excluded and replaced. Shared Voices lines: 4 lines x 38 cast voices,
+  152/152. Beds: 20 of 60 s (DEMAND CC BY-SA 3.0, Freesound CC0, one generated party bed) at 16 kbps; the 1.0
+  10-s loops retired; the probe bed unchanged.
+- Task 3 D2: LibriVox (public domain, DNS-Challenge mirror): 42 readers in all, 24 new training readers (42
+  open-set sentences), 8 held-out readers (4 f, 4 m; 68 sentences) in pack probe-open; AudioMNIST (MIT): 16 more
+  talkers x digits one-nine = 144 training clips. Sex from all of a reader's sentences; fragments dropped.
+- Task 4 D3: 20 measured responses from the Aachen AIR database via OpenSLR 28 (Apache-2.0 package; AIR MIT),
+  six rooms 0.6-15 m, RT60 0.24-5.9 s, as 16-bit WAV (MP3 changed DRR by up to 3.2 dB). HybridReverb2 rejected:
+  its responses are simulated (tinyAVE).
+- Task 5 D1: packs carry `stage`; first session 3.28 MB of JS (starter, babble, far-a, strange-a, beds-a); total
+  17.06 MB of audio (budget section in STIMULI.md: why not 12 MB, single file 25.3 MB).
+- Checks: validate 0 errors, 0 warnings, recogniser pass 100 % on every decoded speech clip; unit 224/224;
+  tests/sim/cues.mjs (3,000 + 1,000 seeds) 0 solver failures, Strange's starred bins also on the 1.0 data;
+  browser shell_real 21/21 and lab_e2e 119/119 with a locally regenerated script block (index.html not committed).
+- Open (other owners; listed in STIMULI.md): index.html script block for the new packs (build-index), loader by
+  stage, engine pools and babble from loaded packs, Voices 'who' on voicesLines, assets.js 60-s cache vs 60-s
+  beds, bed-recurrence policy (pooled least-heard offsets, a recorded bed on about 45 % of Far/Echo trials).

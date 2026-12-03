@@ -30,16 +30,24 @@ STEPS = [
     ('strange', py('render_phrases.py', 'sus')),
     ('repair', py('render_phrases.py', 'repair')),
     ('echo', py('render_phrases.py', 'echo')),
+    ('far', py('render_phrases.py', 'far')),
+    ('voiceslines', py('render_phrases.py', 'voices')),        # 1.1: shared Voices lines (plan D4)
     ('lab', py('render_phrases.py', 'matrix', 'stories')),
     ('audiomnist', py('natural.py', 'audiomnist')),
     ('cremad', py('natural.py', 'cremad')),
     ('librivox', py('natural.py', 'librivox')),
+    ('digits11', py('natural_open.py', 'audiomnist')),         # 1.1: training digits (plan D2)
+    ('open11', py('natural_open.py', 'librivox')),             # 1.1: open-set readers, held-out readers (D2)
+    ('fixwt', py('fix_wt.py')),                                # word times of Piper and natural clips
     ('beds', py('noise.py')),
+    ('rooms', py('rooms.py')),                                 # 1.1: measured rooms (plan D3)
     ('pack', py('pack.py', '--asr')),
     ('registry', py('registry.py')),
     ('validate', py('validate.py', '--publish')),
+    ('exposure', py('bed_exposure.py')),                       # 1.1: M3 bed-recurrence check
+    ('report', py('report.py')),
 ]
-GROUPS = {'pack': ['pack', 'registry', 'validate']}
+GROUPS = {'pack': ['pack', 'registry', 'validate', 'exposure', 'report']}
 
 
 def main(argv):
