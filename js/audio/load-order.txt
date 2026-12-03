@@ -1,0 +1,20 @@
+# Load order of js/audio (read by tools/build-index.mjs; one path per line, relative to js/audio; '*' entries take
+# every remaining file of that folder in alphabetical order). render-live.js extends ES.audio.prep after
+# render-prep.js; dsp/vary.js and dsp/psola.js come in through dsp/*.
+ctx.js
+dsp/core.js
+dsp/fft.js
+dsp/filter.js
+dsp/tsm.js
+dsp/vocode.js
+dsp/whisper.js
+dsp/noise.js
+dsp/room.js
+dsp/mix.js
+dsp/*
+assets.js
+render-prep.js
+render-live.js
+render-native.js
+render.js
+live.js

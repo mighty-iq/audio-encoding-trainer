@@ -99,3 +99,61 @@ both fall back safely (hrtfLite; a 48/44.1 kHz decode context makes everything r
   are cached (6), so the extra cost only hits room changes; CPU time per render in Node is ≈ 40 ms (ild, same room).
 - Next if needed: build room models ahead (e.g. in warm() for the rooms a set will use), pack the HRIR block FFTs
   across parts, and a radix-4 FFT.
+
+## 2026-12-03 14:50 UTC — 1.1 M2 (builder m2-audio): live voices, new beds, lazy packs (CONTRACTS-v1.1 §4)
+What changed (plan A1, D9, D1; research R13 §5 and §7, R10 §7, R11 §5). Everything is additive: a 1.0 spec renders
+bit-identically (15 recorded 1.0 hashes in tests/unit/audio-compat.test.mjs; 120 random 1.0 specs compared with the
+1.0 code outside the repository, 0 differ).
+- `part.live` (js/audio/render-live.js, before the part's fx and its calibration, so the part keeps its planned
+  active level): `lilt {k, maxSt}` (only while `ES.audio.native.liltOk`, false by default; else a warning) → `pace {m,
+  hz, phase}` → `swell {range, shape: drift|trail|dip|lean, at, direct}` + `floor {db = 1.5, m = 0.1}`.
+  Pace: local duration (1 + m sin(2π hz t + phase)) / norm over the clip's own time, norm = its mean, so the output is
+  exactly as long as the input; m is lowered (warning) only where the local speed would leave 0.57-4 (never for
+  m <= 0.35 on clips >= 1 s). The floor's wobble is used when it is larger than the asked pace (one curve per voice).
+  hz/phase are drawn from the part's stream when absent. WSOLA along the map = `D.wsolaMap` (dsp/tsm.js shares the
+  1.0 loop; fast search: coarse match on a 4x decimated copy, full-rate check, no search in near-silence).
+  Swell: raised-cosine ramps within 6 dB per 150 ms together with the floor's drift (knots every 0.9 s within ±db,
+  <= 0.52·db per 150 ms); drift knots sit on the speech span, so the range is exact there; a guard scales any curve
+  that would still break the limit (warning). `at` is in the clip's own time (through the map). `direct: true` in a
+  room moves the direct sound only (the room sound keeps the voice's own drift): plan D9/R13 §7.3 for Far, an
+  addition to the contract text; the high-frequency roll-off of a turned head is not built (placeholder numbers).
+  Word times: manifest `wt` through the realised map (WSOLA frame centres); fx `mask` t0/t1 follow the same map.
+- Report: `parts[i]` adds `at`, `dur`, `words: [{w, t0, t1 (s, trial time, also scaled by wsola/resample fx),
+  offsetDb}]` for every part (offset 0 without live; one entry over the speech span when a clip has no `wt`) and
+  `live` (what was drawn: pace {m, mEff, hz, phase, from}, swell {range, realised, shape, at, direct, scaled?}, floor,
+  lilt). offsetDb = the level change the movement causes on that word re the same word in the unmoved clip at the
+  same planned level, measured on the moved clip before fx (in a room: the direct sound's). `beds[i]` = {kind (as
+  delivered), id, offset, tilt, jitter, clips/offsets (babble, rev, mod's babble envelope), env/depth (mod), db
+  (measured re the target)}.
+- Beds (render-prep.js): `mod` (speech-shaped noise × (1 − depth + depth·e), e = envelope of live babble from
+  bed.clips or exp(0.9·s), s = five 2-8 Hz sinusoids; `bed.env` or drawn), `rev` (babble of time-reversed clips);
+  every kind takes `tilt` (±6 dB/oct: five one-octave first-order shelves 177 Hz-2.8 kHz, 0 dB at 1 kHz, within
+  0.4 dB/oct of the asked slope over 250 Hz-2 kHz; folded into ssn/pink/mod spectra, IIR `D.slope` for the rest,
+  identical responses), `offset` (ambience, s; 'random'/absent = drawn) and `jitterDb` (uniform ±, own stream).
+- Lilt (dsp/psola.js, ported from the lead's prototype outside the repository): YIN track on an 8 kHz copy (YIN's
+  absolute threshold 0.15, octave repair against ±70 ms neighbours), marks from a copy low-passed at 1.5 × median F0
+  (the prototype's 1 kHz low-pass let marks hop between first-formant peaks), TD-PSOLA, contour F0' = med·(F0/med)^k
+  within ±5 st. On synthetic vowels (60 signals): contour within 0.21 st p90 frame by frame, F0 SD ratio within
+  2.9 % of k, ratio-1 rebuild exact, octave-band shape within 0.4 dB. The M6 gate (recogniser on real clips, owner's
+  blind check, third-octave LTAS) is still to run; `D.f0SdSt` (without voicing edges) can give each voice's F0 SD
+  for STIMULI.md.
+- D1: `assets.buffer(id)` waits for `ES.core.loader.pack(name)` when a clip's pack is absent (one load per pack; a
+  failed load rejects with the reason and the next call retries; `has()` counts such clips). No loader = 1.0.
+- `js/audio/load-order.txt` pins render-live.js after render-prep.js (dsp/vary.js, dsp/psola.js come via dsp/*).
+Tests: `node tests/unit/run.mjs` 248/248 (audio 49: compat 1, live 10, beds 6, assets 3, psola 3, budget 1, 1.0's
+25). Measured acceptance numbers: pace duration exact (±3 % allowed); word edges vs an energy alignment of tone-burst
+words ≤ 14 ms (48 clips × 3 depths; limit 15); realised speed within 3.3 % of the curve over 0.5 s; swell
+peak-to-trough = range ± 0.05 dB, curve ≤ 6 dB per 150 ms, no sample step; word offsets vs measured ≤ 0.5 dB (unit),
+0.007 dB worst in the browser; TMR/SNR exact to 0.05 dB with live parts and every new bed, in rooms too.
+Render time (live stage = what movement adds; this realm, fastest of 15, machine load 5-7 on 2 CPUs): Crowd 3 voices
+(1.6-1.8 s each) 4.3 ms (×4 = 17.3 ms), 4 voices 5.7 ms (×4 = 22.9 ms), one 2.5-s voice 2.0 ms (×4 = 7.9 ms);
+budget 30 ms. Chromium with 4x CPU throttling (`audio_render.py --timing`, load 7): live stage of a 3-s Crowd
+trial's 3 voices 16.9 ms (budget 30); the 1.0 render checks pass too (fastest hrtf 193, ild 156, mono 182 ms vs 250).
+Browser suite `tools/with-browser.sh python3 tests/e2e/run_all.py --only=audio` (quick mode): 81/82, every functional
+check passes (new: live crowd with mod and rev beds, word offsets vs NumPy, direct-sound swell in a room, ambience
+offset and jitter, lazy packs); the one failure is 1.0's hrtf wall-clock check (312 ms, 6 runs, load average 7; 193 ms
+in the full timing run above). The live-stage check now always takes >= 12 runs (27.0 ms at load 7).
+Open (for the lead): index.html needs `node tools/build-index.mjs` after the merge (three new scripts; shell file);
+run_all.py runs only audio_render.py (new browser checks live there); sw.js precache at release; engine: send
+`live` per part with the same distribution for every voice, read `report.parts[i].words[k].offsetDb` for scored
+words and `report.beds` for A1's bed log.

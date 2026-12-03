@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Browser tests for js/audio (Chromium via Playwright), on the synthetic fixture pack. Run inside the browser lock:
-    flock /tmp/earshot-browser.lock python3 tests/e2e/audio_render.py [--quick]
+"""Browser tests for js/audio (Chromium via Playwright), on the synthetic fixture pack. Run in a browser slot:
+    tools/with-browser.sh python3 tests/e2e/audio_render.py [--quick]
 Checks: SNR and TMR within +-0.25 dB of the spec, measured independently (NumPy P.56) on the rendered stems; stems sum
 to the mix; output active level +-0.5 dB; no sample above -1 dBFS; DRR = 20 log10(dc/dist) and 6 dB per doubling;
 identical output for the same seed; every fx type; assets cache; file:// and a sandboxed srcdoc iframe; live scene;
-render time <= 250 ms for a 3 s trial (room + 3 parts + bed) under 4x CPU throttling. Exit code 1 on any failure.
-MIT licence."""
+render time <= 250 ms for a 3 s trial (room + 3 parts + bed) under 4x CPU throttling. 1.1 (M2): live voices (pace,
+swell, floor) keep every level and log word offsets within 0.5 dB of NumPy measurements; new beds (mod, rev, tilt,
+jitter) at their levels; lazy packs; live stage <= 30 ms per 3-s trial under 4x CPU throttling. Exit code 1 on any
+failure. MIT licence."""
 import json
 import pathlib
 import statistics
@@ -207,6 +209,69 @@ def run_fx(pg):
           'peak %.2f, limit %.2f dB, out %.2f' % (loud['peakDb'], loud['limitDb'], loud['outDb']))
 
 
+LIVE = {'swell': {'range': 9, 'shape': 'drift'}, 'pace': {'m': 0.35}, 'floor': {}}
+WT = {'fx.a.phrase.one': [[0.1, 0.5], [0.62, 1.02], [1.12, 1.62]], 'fx.b.phrase.one': [[0.08, 0.6], [0.75, 1.6]]}
+
+
+def run_live_voices(pg):
+    """1.1 D9 + A1: live movement on every voice and the new beds keep TMR/SNR exact; word offsets in the report match
+    NumPy measurements (live vs unmoved render, same planned level) within 0.5 dB; same seed, same sound."""
+    pg.evaluate('wt => { for (const id in wt) { const c = ES.data.manifest.clips[id]; c.wt = wt[id]; c.words = wt[id].map((_, k) => "w" + k); } }', WT)
+    lv = lambda p, live: dict(p, live=live)
+    crowd = {'spatial': 'ild', 'parts': [lv(part('fx.a.phrase.one', 0.4, 0, 'target'), LIVE), lv(part('fx.b.phrase.one', 0.45, -3, 'masker', 60), LIVE),
+                                          lv(part('fx.d.phrase.one', 0.5, -5, 'masker', -45), {'floor': {}})],
+             'beds': [{'kind': 'mod', 'db': -4, 'clips': BAB[:2], 'tilt': -3}, {'kind': 'rev', 'db': -9, 'clips': BAB[2:4], 'tilt': 2}]}
+    out = pg.evaluate('a => T.run({audio: a}, {seed: 31, stems: "all"})', crowd)
+    rep = level_checks('live crowd (mod + rev beds)', out, {'tmr': 3, 'snr': 10 * np.log10(1 / (10 ** -0.4 + 10 ** -0.9))})
+    beds = rep['beds']
+    check('live crowd: report.beds as delivered', [b['kind'] for b in beds] == ['mod', 'rev'] and abs(beds[0]['db'] + 4) <= TOL and abs(beds[1]['db'] + 9) <= TOL
+          and beds[0]['tilt'] == -3 and beds[1]['clips'] == BAB[2:4], json.dumps(beds))
+    p0 = rep['parts'][0]
+    check('live crowd: words, duration and draws reported', len(p0['words']) == 3 and abs(p0['dur'] - 1.8) <= 0.054 and p0['live']['pace']['m'] == 0.35
+          and rep['parts'][2]['live']['pace']['from'] == 'floor', json.dumps(p0))
+    h1, h2 = [pg.evaluate('a => T.hash({audio: a}, {seed: 31})', crowd)['hash'] for _ in range(2)]
+    h3 = pg.evaluate('a => T.hash({audio: a}, {seed: 32})', crowd)['hash']
+    check('live crowd: same seed, same output; another seed, other output', h1 == h2 and h1 != h3, '%s %s %s' % (h1, h2, h3))
+    worst, n = 0.0, 0
+    for shape, at in (('dip', 0.82), ('lean', 0.3), ('trail', None), ('drift', None)):
+        sw = {'range': 12, 'shape': shape}
+        if at is not None:
+            sw['at'] = at
+        live = {'swell': sw, 'pace': {'m': 0.35}, 'floor': {}}
+        res = [pg.evaluate('a => T.run({audio: a}, {seed: 5})', {'spatial': 'mono', 'parts': [p]}) for p in (lv(part('fx.a.phrase.one', 0.3, 0, 'target'), live), part('fx.a.phrase.one', 0.3, 0, 'target'))]
+        sr = res[0]['sr']
+        lev = [[M.rms_db(M.f32(r['stems']['target'][0])[None, :], int(round(w['t0'] * sr)), int(round(w['t1'] * sr))) for w in r['report']['parts'][0]['words']] for r in res]
+        for k, w in enumerate(res[0]['report']['parts'][0]['words']):
+            worst = max(worst, abs((lev[0][k] - lev[1][k]) - w['offsetDb'])); n += 1
+    check('live words: offsets within 0.5 dB of NumPy measurements (4 shapes x 3 words)', worst <= 0.5, 'worst %.3f dB over %d words' % (worst, n))
+    far = {'spatial': 'hrtf', 'room': {'rt60': 0.9, 'dist': 6, 'size': 'large', 'seed': 5},
+           'parts': [lv(part('fx.a.phrase.one', 0.3, 0, 'target', 0, True), {'swell': {'range': 9, 'shape': 'dip', 'at': 0.8, 'direct': True}, 'floor': {}})],
+           'beds': [{'kind': 'ambience', 'db': -4, 'bed': 'fx.bed.cafe', 'room': True, 'offset': 2.5, 'jitterDb': 3}]}
+    out = pg.evaluate('a => T.run({audio: a}, {seed: 8, stems: "all"})', far)
+    b0 = out['report']['beds'][0]
+    rep = level_checks('live far (direct-sound swell, ambience offset + jitter)', out, {'snr': 4 - b0['jitter']})
+    check('live far: ambience offset and jitter reported', b0['offset'] == 2.5 and abs(b0['jitter']) <= 3 and abs(b0['db'] - (-4 + b0['jitter'])) <= TOL, json.dumps(b0))
+
+
+def run_lazy_packs(pg):
+    """1.1 D1: a clip whose pack is not loaded waits for ES.core.loader.pack(name); without a loader it is missing."""
+    r = pg.evaluate('''async () => {
+      const a = ES.audio.assets, id = 'fx.e.phrase.two', m = ES.data.manifest.clips[id], data = ES.packs.fixture[id], out = {};
+      a.release([id]); delete ES.packs.fixture[id]; m.pack = 'late';
+      try { await a.buffer(id); out.without = 'resolved'; } catch (e) { out.without = String(e.message); }
+      let calls = 0;
+      ES.core = ES.core || {}; ES.core.loader = { pack: (name) => { calls++; return new Promise((res) => setTimeout(() => { ES.packs[name] = { [id]: data }; res(); }, 80)); } };
+      out.has = a.has(id);
+      const t0 = performance.now(), bs = await Promise.all([a.buffer(id), a.samples(id)]);
+      out.ms = performance.now() - t0; out.len = bs[0].length; out.calls = calls;
+      const rep = (await ES.audio.render({audio: {parts: [{clip: id, at: 0.1, db: 0, role: 'target'}]}}, {seed: 1})).report;
+      out.rendered = rep.parts[0].clip === id;
+      delete ES.core.loader; m.pack = 'fixture'; ES.packs.fixture[id] = data;
+      return out; }''')
+    check('lazy packs: missing without a loader; with one, buffer waits for the pack (one load) and renders',
+          r['without'].startswith('missing clip') and r['has'] and r['calls'] == 1 and r['len'] > 16000 and r['ms'] >= 70 and r['rendered'], json.dumps(r))
+
+
 def run_assets(pg):
     r = pg.evaluate('''async () => {
       const a = ES.audio.assets, id = 'fx.a.phrase.one';
@@ -329,6 +394,15 @@ def run_timing(pw, quick):
               'same room: min %.0f, median %.0f ms; new room each time: min %.0f, median %.0f ms; stage minima %s; load average %.1f on %d CPUs'
               % (min(warm), statistics.median(warm), min(cold), statistics.median(cold),
                  json.dumps({k: round(v) for k, v in r['stages'].items()}), load, os.cpu_count()))
+    # 1.1: what live voices add, under the same throttling: the live stage of a 3-s Crowd trial's three voices
+    # (fastest of n per voice, summed) and, for information, whole renders with and without movement
+    ids = ['fx.a.phrase.one', 'fx.b.phrase.one', 'fx.c.phrase.two']
+    stage = pg.evaluate('([ids, live, n]) => T.liveTime(ids, live, n)', [ids, LIVE, max(n, 12)])  # cheap: >= 12 runs
+    crowd = lambda live: {'audio': {'spatial': 'ild', 'dur': 3, 'beds': [{'kind': 'ssn', 'db': -6}],
+                                    'parts': [dict(part(c, 0.4 + 0.05 * k, -2 * k, 'target' if k == 0 else 'masker', 40 * k), **({'live': live} if live else {})) for k, c in enumerate(ids)]}}
+    whole = [min(pg.evaluate('([s, n]) => T.time(s, {}, n, false)', [crowd(lv), n])) for lv in (None, LIVE)]
+    check('timing 4x CPU, live voices: swell + pace + floor on 3 voices of a 3-s trial add <= 30 ms', stage <= 30,
+          'live stage %.1f ms; whole render %.0f -> %.0f ms (fastest of %d); load average %.1f' % (stage, whole[0], whole[1], n, os.getloadavg()[0]))
     cdp.send('Emulation.setCPUThrottlingRate', {'rate': 1})
     b.close()
 
@@ -348,6 +422,8 @@ def main():
         run_source_levels(pg)
         run_determinism(pg)
         run_fx(pg)
+        run_live_voices(pg)
+        run_lazy_packs(pg)
         run_assets(pg)
         run_hrir(pg)
         check('no page errors', not errors, '; '.join(errors[:3]))
