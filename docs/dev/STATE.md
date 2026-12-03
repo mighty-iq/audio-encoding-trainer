@@ -1,23 +1,24 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-03 18:14 UTC
+Updated: 2026-12-03 21:49 UTC
 
 ## Phase
-1.1 — phase 2 (build). Go 2026-12-03 13:46 UTC. 1.0.1 candidate on branch release-1.0.1 waits for the owner's yes
-(test build and checklist published; merged into `build` already). First playable 1.1 test build published
-2026-12-03 18:14 UTC (new artifact; link in BRIEF.md and the status note). Milestones: M0 done (pending release),
-M1 + M2 done and integrated, M3 content merged; M4, M5, M6 in progress.
+1.1 — phase 2 (build), nearly done. 1.0.1 waits for the owner's yes (release-1.0.1). M0–M6 built; fix-2 integrates
+Conversation and the last follow-ups; then the frozen commit goes to M7 reviews (briefs docs/dev/briefs/m7-reviews.md).
+Owner checks pending: 1.0.1 checklist, the lilt blind check (decides D9 melody), the 1.1 test build.
 
 ## Running subagents
-- m4-engine (engine follow-ups R7/D1/D2–D5 done; M4 engine side: typed scorer, confusion options, catch trials,
-  strategy fields; plus tmr-dial-in-blocked-sets fix, nearest measured room, bed preload list).
-- m4-ui (shell + js/ex: D1 lazy loader, typed answers UI, Not there, I didn't catch it, version 1.1.0-dev).
-- m5-game (js/game: level, meters, yardsticks, seasons, weekly plan, ghost race, daily minute, keep-it).
-- m6-lab (js/lab: E1–E5). m6-stimuli (data/audio: phon table done; conversations; lilt gate build run; blind-check
-  files outside the repository).
-Not yet briefed: D7 Conversation engine/view, D8 Seek Trace (exB + audio), lilt blind-check page (lead), M7.
+- fix-2 (all js/**, tests, index, sw.js; brief docs/dev/briefs/fix-2.md): Conversation in planner/Home/index, R13
+  balance, measured-room delivered DRR, Seek Search babble loop, two wordings.
+- m7-guide (docs/guide/**, tools/build-pdf.py, the PDF; brief m7-guide.md): guide 1.1 draft; final fact check after
+  the freeze.
 
 ## Done since the last milestone
+- M4 (typed answers 99.7 % on 309 cases, confusion options, Not there, I didn't catch it, fast answers R8), M5 game
+  (level from confirmed marks, meters, yardsticks R12, seasons, weekly plan, daily minute, ghost race; calibration:
+  overclaim 0 %, non-learner PBs 5–7 %), M6 Lab E1–E5, Seek Trace, Conversation (69 exchanges), D1 lazy packs (first
+  session 3.45 MB), m6 content (phon table, E2 sentences, lilt flags), fix-1 follow-ups. Rulings R8–R13. Unit 425/425
+  (m6-conv); browser suites passing per builder. Single file about 28 MB.
 - M1/M2 (engine dose, stages, mastery, plateau, B9; items: noise mixes, level-rank roving, floor, swell/pace dials,
   B5, B10), M2 audio, M3 content (2,030 clips, 138 voices, 42 LibriVox readers, 20 measured rooms, 60-s beds) and the
   interface (store v2, condition labels, listen-only blocks, Today card) are on `build`. Rulings R4–R7. Unit 320/321
@@ -57,10 +58,10 @@ Not yet briefed: D7 Conversation engine/view, D8 Seek Trace (exB + audio), lilt 
   fits 360×640. privacy_check clean on every push.
 
 ## Next three steps
-1. On the owner's yes: fast-forward `main` to release-1.0.1 (from the wt-release worktree) and check Pages.
-2. Collect M4/M5/M6 builders; brief D7 Conversation (engine items + exA view), D8 Seek Trace (exB + audio), the lilt
-   blind-check page; republish the 1.1 test build after each milestone.
-3. M7: independent reviews (stimuli, play/a11y, fresh-player two-minute start, claims), guide 1.1, release prep.
+1. Collect fix-2; freeze a commit; launch the M7 reviewers and the two fresh-player testers on worktrees of it.
+2. Fix round from the reviews; final check (table of every fixed requirement and BRIEF instruction); guide final
+   facts; announcement; release candidate test build and checklist page; ask the owner's yes.
+3. On the owner's yes for 1.0.1 meanwhile: fast-forward `main` to release-1.0.1.
 
 ## Open questions
 - Owner may rename the repo (Pages URL changes with it; the guide and announcement then need a rebuild).
