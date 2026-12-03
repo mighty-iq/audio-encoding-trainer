@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Writes the precache block of sw.js (between `// precache:begin` and `// precache:end`): every file the app loads
-// (index.html; its stylesheets and the files they use; every script of its script block; the manifest and its
-// icons; the apple-touch-icon), each with the first 16 hex digits of its SHA-256, and VERSION, a hash of that list
+// Writes the precache block of sw.js (between `// precache:begin` and `// precache:end`): FILES, every file the app
+// loads (index.html; its stylesheets and the files they use; every script of its script block; the manifest and its
+// icons; the apple-touch-icon), and LAZY, the sound packs that data/packs.js stages 'later' or 'lab' (PLAN-v1.1 D1:
+// index.html leaves them out and ES.core.loader loads them when a set needs them; the worker keeps them for offline
+// use after the first visit), each with the first 16 hex digits of its SHA-256, and VERSION, a hash of both lists
 // and of the worker's own code (sw.js outside the block), which names the cache. sw.js itself is not precached.
 // Usage: node tools/build-sw.mjs                 rewrite sw.js from the files on disk
 //        node tools/build-sw.mjs --check         exit 1 when sw.js is stale or a listed file is missing
@@ -9,7 +11,7 @@
 //                                                rewrite sw.js: what the next commit of sw.js needs on top of REV
 //        node tools/build-sw.mjs --check --rev REV   check commit REV as it is (the pre-push hook checks HEAD,
 //                                                so other builders' uncommitted edits never decide the result)
-//        node tools/build-sw.mjs --list          print the precache list
+//        node tools/build-sw.mjs --list          print the precache list (FILES, then LAZY)
 //        --root DIR                              another copy of the site (the browser test serves one)
 // MIT licence.
 import fs from 'node:fs';
@@ -112,6 +114,27 @@ export function precacheList(read) {
   return list;
 }
 
+/** The packs that load on demand (data/packs.js stage 'later' or 'lab'), as repository paths that exist, minus `skip`. */
+export function lazyList(read, skip = []) {
+  const buf = read('data/packs.js');
+  if (!buf) return [];
+  const m = /ES\.data\.packs\s*=\s*(\{[\s\S]*\})\s*;?\s*$/.exec(buf.toString('utf8').trim());
+  if (!m) return [];
+  let table;
+  try { table = JSON.parse(m[1]); } catch (e) { return []; }
+  const have = new Set(skip), out = [];
+  Object.keys(table).forEach((n) => {
+    const p = table[n] || {};
+    if (!p.stage || p.stage === 'first') return;
+    const rel = typeof p.file === 'string' && /^audio\/pack-[a-z0-9_-]+\.js$/i.test(p.file) ? p.file : 'audio/pack-' + n + '.js';
+    if (have.has(rel)) return;
+    if (read.prefetch) read.prefetch([rel]);
+    if (read(rel) == null) throw new Error('data/packs.js lists ' + rel + ', which is missing');
+    have.add(rel); out.push(rel);
+  });
+  return out;
+}
+
 /** Split sw.js into the code outside the generated block and the block itself. */
 export function splitWorker(text) {
   const a = text.indexOf(BEGIN), b = text.indexOf(END);
@@ -120,27 +143,30 @@ export function splitWorker(text) {
   const end = eol < 0 ? text.length : eol + 1;
   return { before: text.slice(0, a), block: text.slice(a, end), after: text.slice(end) };
 }
-/** {version, files:[[path, hash]]} from the block of a sw.js text. */
+/** {version, files:[[path, hash]], lazy:[[path, hash]]} from the block of a sw.js text. */
 export function parseBlock(text) {
   const { block } = splitWorker(text);
   const v = /var VERSION = '([^']*)';/.exec(block);
-  const files = [...block.matchAll(/\['([^']+)', '([0-9a-f]+)'\]/g)].map((m) => [m[1], m[2]]);
-  return { version: v ? v[1] : null, files };
+  const at = block.indexOf('var LAZY');
+  const pairs = (t) => [...t.matchAll(/\['([^']+)', '([0-9a-f]+)'\]/g)].map((m) => [m[1], m[2]]);
+  return { version: v ? v[1] : null, files: pairs(at >= 0 ? block.slice(0, at) : block), lazy: at >= 0 ? pairs(block.slice(at)) : [] };
 }
 const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
 /** The sw.js text for the files `read` gives, with the worker code of `worker` (a sw.js text). */
 export function generate(read, worker) {
   const list = precacheList(read);
-  if (read.prefetch) read.prefetch(list);
-  const files = list.map((rel) => [rel, sha(read(rel)).slice(0, 16)]);
+  const lazyRels = lazyList(read, list);
+  if (read.prefetch) read.prefetch(list.concat(lazyRels));
+  const hashOf = (rel) => [rel, sha(read(rel)).slice(0, 16)];
+  const files = list.map(hashOf), lazy = lazyRels.map(hashOf);
   const parts = splitWorker(worker);
-  const version = sha('earshot-sw\n' + parts.before + parts.after + '\n' + files.map((f) => f[0] + ' ' + f[1]).join('\n')).slice(0, 12);
+  const line = (f) => f[0] + ' ' + f[1];
+  const version = sha('earshot-sw\n' + parts.before + parts.after + '\n' + files.map(line).join('\n') + (lazy.length ? '\nlazy\n' + lazy.map(line).join('\n') : '')).slice(0, 12);
+  const arr = (name, l) => 'var ' + name + ' = [' + (l.length ? '\n' + l.map((f) => "  ['" + f[0].replace(/'/g, "\\'") + "', '" + f[1] + "']").join(',\n') + '\n' : '') + '];\n';
   const block = BEGIN + ' (generated by tools/build-sw.mjs; do not edit by hand)\n' +
-    "var VERSION = '" + version + "';\n" +
-    'var FILES = [\n' + files.map((f) => "  ['" + f[0].replace(/'/g, "\\'") + "', '" + f[1] + "']").join(',\n') + '\n];\n' +
-    END + '\n';
-  return { list, files, version, text: parts.before + block + parts.after };
+    "var VERSION = '" + version + "';\n" + arr('FILES', files) + arr('LAZY', lazy) + END + '\n';
+  return { list, lazyList: lazyRels, files, lazy, version, text: parts.before + block + parts.after };
 }
 
 function main() {
@@ -150,7 +176,7 @@ function main() {
   const where = rev ? 'commit ' + rev : 'the files on disk';
   try {
     const read = rev ? gitReader(rev, root) : diskReader(root);
-    if (argv.includes('--list')) { console.log(precacheList(read).join('\n')); return; }
+    if (argv.includes('--list')) { const l = precacheList(read); console.log(l.concat(lazyList(read, l)).join('\n')); return; }
     const current = (check && rev ? read('sw.js') : diskReader(root)('sw.js'));
     if (!current) throw new Error('sw.js is missing' + (check && rev ? ' in ' + where : ''));
     const out = generate(read, current.toString('utf8'));
@@ -159,13 +185,13 @@ function main() {
         console.error('sw.js is stale for ' + where + ': run node tools/build-sw.mjs' + (rev ? ' --rev ' + rev : '') + ' and commit sw.js');
         process.exit(1);
       }
-      console.log('sw.js is up to date for ' + where + ' (' + out.files.length + ' files, version ' + out.version + ')');
+      console.log('sw.js is up to date for ' + where + ' (' + out.files.length + ' files, ' + out.lazy.length + ' lazy, version ' + out.version + ')');
       return;
     }
     const file = path.join(root, 'sw.js');
     const changed = out.text !== current.toString('utf8');
     if (changed) fs.writeFileSync(file, out.text);
-    console.log('sw.js: ' + out.files.length + ' files from ' + where + ', version ' + out.version + (changed ? ' (updated)' : ' (unchanged)'));
+    console.log('sw.js: ' + out.files.length + ' files and ' + out.lazy.length + ' lazy packs from ' + where + ', version ' + out.version + (changed ? ' (updated)' : ' (unchanged)'));
   } catch (e) {
     console.error('build-sw: ' + e.message);
     process.exit(e.message.includes('missing') ? 1 : 2);

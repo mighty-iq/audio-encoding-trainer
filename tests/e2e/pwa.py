@@ -3,15 +3,16 @@
 
 A copy of the site (the files of the precache list, with sw.js regenerated for the copy by tools/build-sw.mjs
 --root) is served from a local http server like GitHub Pages serves the repository. Checks:
-  1. the worker installs and every precached URL is in its cache, which is named after the version;
+  1. the worker installs and every precached URL is in its cache, which is named after the version; the packs that
+     load on demand (LAZY, PLAN-v1.1 D1) are not fetched at install, and a fill puts every one of them in the cache;
   2. Chromium parses the manifest without errors, and its icons load with the sizes it states;
   3. an update (a changed file, sw.js rewritten for it) installs and waits; its banner never shows during a set,
-     shows after it, and Reload brings in the new version and deletes the old cache;
+     shows after it, and Reload brings in the new version and deletes the old cache; the lazy packs come along;
   4. a version whose file has other bytes than sw.js lists never installs, and the running version stays;
   5. file:// and the single file (over http and file://) never register a worker, even when forced;
   6. the in-app notice: shown for an in-app user agent, Dismiss is remembered after a reload; never for the
      Claude app's webview, never on file://;
-  7. the app loads offline (browser offline, then the server stopped) from the worker's cache.
+  7. the app loads offline (browser offline, then the server stopped) from the worker's cache, a lazy pack too.
 Automated browsers skip the worker unless ES_CONFIG.pwa === true (js/core/pwa.js), so this test forces it.
 Run: tools/with-browser.sh python3 tests/e2e/pwa.py --held  (--held: the wrapper or run_all already holds a browser
 slot; without it the harness takes one itself)        Outputs: tests/out/pwa/*.png. MIT licence.
@@ -73,13 +74,21 @@ def node(*args, cwd=ROOT):
     return subprocess.run(['node', *args], cwd=str(cwd), capture_output=True, text=True, check=True).stdout
 
 
+def lists(site):
+    """(FILES, LAZY) of the site's sw.js."""
+    text = (site / 'sw.js').read_text()
+    a = text.index('var FILES'), text.index('var LAZY') if 'var LAZY' in text else len(text)
+    pairs = lambda t: re.findall(r"\['([^']+)', '[0-9a-f]+'\]", t)
+    return pairs(text[a[0]:a[1]]), pairs(text[a[1]:text.index('// precache:end')]) if a[1] < len(text) else []
+
+
 def make_site(dst):
     files = node('tools/build-sw.mjs', '--list').split()
     for rel in files + ['sw.js']:
         (dst / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, dst / rel)
     node('tools/build-sw.mjs', '--root', str(dst))
-    return files
+    return lists(dst)
 
 
 def version_of(site):
@@ -134,7 +143,7 @@ def banner(page, bid):
     return page.locator(f'#banners [data-banner="{bid}"]')
 
 
-def check_install(c, page, site, base, files):
+def check_install(c, page, site, base, files, lazy):
     v1 = version_of(site)
     st = until(lambda: (sw_state(page) or {}).get('active') == 'activated' and sw_state(page), timeout=40)
     c.ok(st, 'the worker installs and activates', sw_state(page))
@@ -145,12 +154,19 @@ def check_install(c, page, site, base, files):
     have = set(next(iter(cs.values()), []))
     want = {base + '/' + f for f in files}
     c.ok(want <= have, f'every precached URL is in the cache ({len(want)} files)', sorted(want - have)[:5])
-    c.ok(have <= want, 'nothing else is in the cache', sorted(have - want)[:5])
+    c.ok(have <= want, 'nothing else is in the cache (no lazy pack is fetched at install)', sorted(have - want)[:5])
+    c.ok(len(lazy) > 0 and not any(f.startswith('audio/pack-') and f in lazy for f in files), f'{len(lazy)} lazy packs, none of them in FILES', lazy)
     page.reload()
     H.wait_ready(page)
     H.close_sheets(page)
     c.ok(until(lambda: sw_state(page)['controlled'], timeout=10), 'after a reload the page is controlled by the worker')
     c.eq(worker_version(page), v1, 'the worker reports the version of sw.js')
+    # plan D1: after the first visit the worker keeps the lazy packs too (pwa.js asks after a session)
+    c.ok(page.evaluate("() => ES.core.pwa.fill('test')"), 'fill: pwa.js asks the worker for the lazy packs')
+    filled = until(lambda: page.evaluate('() => ES.core.pwa.state().filled'), timeout=60)
+    c.ok(filled and filled['ok'] == len(lazy) and filled['failed'] == 0, 'fill: the worker answers with every lazy pack fetched', filled)
+    have = set(next(iter(caches_now(page).values()), []))
+    c.ok({base + '/' + f for f in lazy} <= have, 'fill: every lazy pack is in the cache', sorted({base + '/' + f for f in lazy} - have)[:5])
     return v1
 
 
@@ -210,6 +226,9 @@ def check_update(c, page, site, v1):
     got = page.evaluate("async () => { const r = await caches.match(new URL('css/screens.css', location.href).href); return r ? await r.text() : ''; }")
     c.ok('/* pwa update test */' in got, 'the changed file comes with the new version')
     c.eq(banner(page, 'update').count(), 0, 'no banner after the update')
+    _, lazy = lists(site)
+    have = set(next(iter(caches_now(page).values()), []))
+    c.ok({page.evaluate('location.origin') + '/' + f for f in lazy} <= have, 'the lazy packs came along into the new cache (copied, not fetched)')
     return v2
 
 
@@ -302,14 +321,16 @@ def check_inapp(c, browser, base):
     ctx.close()
 
 
-def check_offline(c, ctx, page, server, files):
+def check_offline(c, ctx, page, server, files, lazy):
     failed = []
     page.on('requestfailed', lambda r: failed.append(r.url))
     packs = len([f for f in files if f.startswith('audio/pack-')])
     ctx.set_offline(True)
     page.reload()
     H.wait_ready(page)
-    c.eq(page.evaluate('() => Object.keys(ES.packs).length'), packs, 'offline: the app boots with every audio pack')
+    c.eq(page.evaluate('() => Object.keys(ES.packs).length'), packs, "offline: the app boots with every pack index.html lists (staged 'first')")
+    got = page.evaluate("(n) => ES.core.loader.pack(n).then(() => true, (e) => String(e))", lazy[0].replace('audio/pack-', '').replace('.js', '')) if lazy else True
+    c.eq(got, True, 'offline: a lazy pack loads from the cache')
     c.eq(failed, [], 'offline: no request failed')
     server.stop()
     page.reload()
@@ -327,7 +348,7 @@ def main():
     tmp = pathlib.Path(tempfile.mkdtemp(prefix='earshot-pwa-'))
     try:
         site = tmp / 'site'
-        files = make_site(site)
+        files, lazy = make_site(site)
         single = tmp / 'single'
         single.mkdir()
         node('tools/build-single.mjs', '--out', str(single / 'earshot.html'))
@@ -342,7 +363,7 @@ def main():
             tab = H.Tab(ctx.new_page())
             page = tab.page
             open_app(page, server.base + '/')
-            v1 = check_install(c, page, site, server.base, files)
+            v1 = check_install(c, page, site, server.base, files, lazy)
             check_manifest(c, ctx, page, server.base)
             v2 = check_update(c, page, site, v1)
             check_mismatch(c, page, site, v2)
@@ -350,7 +371,7 @@ def main():
             check_never_registers(c, browser, H.file_url('index.html'), 'file://', ('protocol', 'unsupported'))
             check_never_registers(c, browser, server2.base + '/earshot.html', 'single file over http', ('inline',))
             check_never_registers(c, browser, (single / 'earshot.html').as_uri(), 'single file on file://', ('protocol', 'unsupported'))
-            check_offline(c, ctx, page, server, files)
+            check_offline(c, ctx, page, server, files, lazy)
             mine = [e for e in tab.errors if re.search(r'pwa\.js|sw\.js', e['where'] + ' ' + e['text'])]
             c.ok(not mine, 'no page errors from pwa.js or sw.js', mine[:3])
             for e in tab.errors:

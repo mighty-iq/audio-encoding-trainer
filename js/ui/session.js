@@ -98,7 +98,7 @@
         hint: p.hint, avoidVoices: p.avoidVoices, daysAway: p.daysAway, lab: labInfo(), trials: Math.max(1, set.n - set.results.length),
         pin: p.pin, focus: typeof p.focus === 'string' ? p.focus : undefined, family: typeof p.family === 'string' ? p.family : undefined,
         overrides: free && Object.keys(free).length ? free : null, role: p.role, check: p.check === true ? true : undefined,
-        listen: p.listen === false ? false : undefined, learn: noLearn(set) ? false : undefined });
+        listen: p.listen === false ? false : undefined, learn: noLearn(set) ? false : undefined, packs: p.packs === 'first' || p.packs === 'all' ? p.packs : undefined });
     } catch (e) { report('flow.start', e); set.sc = null; }
   }
   function beginSet(i) {

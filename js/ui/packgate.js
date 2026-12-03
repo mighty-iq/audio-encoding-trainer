@@ -53,8 +53,9 @@
     var names = missing(what);
     return names.length ? L().ensure(names) : Promise.resolve({ ok: [], failed: [] });
   }
-  function report(e) {
-    if (win.console) console.error('[packs]', e);
+  // a pack that cannot be had is the network's state, not a bug: a warning in the console, an entry in the report
+  function report(e, expected) {
+    if (win.console) console[expected ? 'warn' : 'error']('[packs]', e);
     if (ES._keepError) ES._keepError({ at: Date.now(), kind: 'packs', msg: String(e && e.message || e), stack: String(e && e.stack || '').slice(0, 800) });
   }
   function mb(bytes) { return (bytes / 1e6).toFixed(1); }
@@ -79,21 +80,24 @@
       U.clear(host);
       host.appendChild(card);
     }
-    function progress(p) {
+    /** What is in so far, of the packs this card waits for (a retry keeps what the first try brought). */
+    function progress() {
       if (aborted) return;
-      var f = p.bytesTotal ? p.bytes / p.bytesTotal : p.done / p.total;
+      var have = L().bytesOf(names.filter(L().present)), f = total ? have / total : names.filter(L().present).length / names.length;
       bar.style.width = Math.round(100 * Math.max(0, Math.min(1, f))) + '%';
       meter.setAttribute('aria-valuenow', String(Math.round(100 * f)));
-      if (total) sizes.textContent = mb(p.bytes) + ' of ' + mb(total) + ' MB';
+      if (total) sizes.textContent = mb(have) + ' of ' + mb(total) + ' MB';
     }
     function attempt() {
       card.setAttribute('data-pack-gate', 'loading');
       text.textContent = 'Loading sounds…';
+      meter.hidden = false; sizes.hidden = false;
+      progress();
       U.clear(acts);
       showT = setTimeout(show, SHOW_MS);
       L().ensure(missing(what), { onProgress: progress }).then(function (r) {
         if (aborted) return;
-        if (r.failed.length) { r.failed.forEach(function (f) { report(new Error(f.error)); }); fail(); return; }
+        if (r.failed.length) { r.failed.forEach(function (f) { report(new Error(f.error), true); }); fail(); return; }
         // the beds decode before the first sound when the card is up anyway; otherwise in the background
         var w = warm(what);
         (shown ? w : Promise.resolve()).then(function () { finish({ ok: names, failed: [], waited: waited, ms: Date.now() - t0 }); });
@@ -104,6 +108,7 @@
       show();
       card.setAttribute('data-pack-gate', 'failed');
       text.textContent = 'Some sounds could not be loaded. Check the connection, then try again.';
+      meter.hidden = true; sizes.hidden = true;          // a full bar would say they had arrived
       U.clear(acts);
       if (typeof opts.onSkip === 'function') acts.appendChild(ES.ui.button(opts.skipLabel || 'Skip this set', { kind: 'secondary', attrs: { 'data-gate-skip': '' }, onClick: function () {
         finish({ ok: [], failed: names, waited: true, skipped: true }); opts.onSkip();

@@ -8,6 +8,10 @@
    Updates are taken as whole versions: when a new worker is installed and waiting, a banner says "A new version
    of Earshot is ready." with Reload. It never appears during a set (ES.ui.inSet), a trial screen or a playing
    stimulus; it waits and shows after. Reload asks the waiting worker to take over (skipWaiting), then reloads.
+   1.1 plan D1: the worker installs with the files index.html loads (the packs staged 'first' among them); the packs
+   that load on demand are fetched by the worker for offline use after the first visit: a {type:'fill'} message after
+   a session ends, or FILL_DELAY_MS into a later visit of a player who has trained before, never during a set (the
+   worker answers {type:'filled'}; state().filled).
    In-app browsers (Discord, Instagram, Facebook/Messenger, TikTok, Snapchat, LINE, X/Twitter; known by their user
    agent, never a generic Android webview such as the Claude app's) may drop storage and block downloads: a lasting
    banner asks the player to open Earshot in their browser, with Dismiss. The dismissal is kept per device in
@@ -94,7 +98,9 @@
   function soon() { if (pending.length) win.setTimeout(flush, 0); }
 
   // ---- the service worker ----
-  var S = { started: false, reason: null, registered: false, waiting: false, offered: false, version: null, error: null, notice: null, app: null };
+  var S = { started: false, reason: null, registered: false, waiting: false, offered: false, version: null, error: null, notice: null, app: null,
+    lazy: null, lazyCached: null, filling: null, filled: null, wantFill: null };
+  var FILL_DELAY_MS = 15000;
   var reg = null, lastCheck = 0, reloading = false, reloaded = false;
   function reload() {
     if (reloaded) return;
@@ -145,7 +151,9 @@
     if (!can.ok) return;
     var root = env.script.replace(/js\/core\/pwa\.js(?:[?#].*)?$/, ''), sw = win.navigator.serviceWorker;
     sw.addEventListener('message', function (ev) {
-      if (ev.data && ev.data.type === 'version') S.version = ev.data.version;
+      var d = ev.data || {};
+      if (d.type === 'version') { S.version = d.version; if (typeof d.lazy === 'number') { S.lazy = d.lazy; S.lazyCached = d.lazyCached; } }
+      if (d.type === 'filled') { S.filling = null; S.filled = { at: Date.now(), ok: (d.ok || []).length, failed: (d.failed || []).length, version: d.version }; }
     });
     sw.register(root + 'sw.js', { scope: root, updateViaCache: 'none' }).then(function (r) {
       reg = r;
@@ -153,10 +161,30 @@
       lastCheck = Date.now();
       track(r);
       askVersion();
+      if (S.wantFill) whenFree(function () { fill(S.wantFill); });
+      else if (trainedBefore()) win.setTimeout(function () { whenFree(function () { fill('visit'); }); }, FILL_DELAY_MS);
     }, function (e) { S.error = String(e && e.message || e); });
     doc.addEventListener('visibilitychange', function () {
       if (doc.visibilityState === 'visible' && reg && !reloading && !ES.ui.inSet && Date.now() - lastCheck > CHECK_MS) update();
     });
+  }
+
+  // ---- plan D1: the packs that load on demand, kept by the worker for offline use after the first visit ----
+  function trainedBefore() {
+    try { var lg = ES.core.store && ES.core.store.peek ? ES.core.store.peek('log') : null; return !!(lg && lg.sessions && lg.sessions.length); } catch (e) { return false; }
+  }
+  /** Ask the worker to fetch the lazy packs its cache lacks (once per page, outside sets; it answers 'filled'). */
+  function fill(reason) {
+    if (S.filling || S.filled || ES.ui.inSet) return false;
+    if (!reg) { if (S.reason === 'ok' || !S.reason) S.wantFill = reason || 'asked'; return !!S.wantFill; }   // once registered
+    S.wantFill = null;
+    var sw = win.navigator.serviceWorker;
+    S.filling = reason || 'asked';
+    Promise.resolve(reg.active || (sw && sw.ready && sw.ready.then(function (r) { return r.active; }))).then(function (w) {
+      if (!w) { S.filling = null; return; }
+      try { w.postMessage({ type: 'fill' }); } catch (e) { S.filling = null; }
+    }, function () { S.filling = null; });
+    return true;
   }
 
   // ---- the in-app browser notice ----
@@ -188,11 +216,12 @@
 
   ES.core.pwa = {
     KEY: KEY, TEXT: TEXT, APPS: APPS, inApp: inApp, canRegister: canRegister, noticeAllowed: noticeAllowed,
-    env: readEnv, start: start, update: update, applyUpdate: applyUpdate,
+    env: readEnv, start: start, update: update, applyUpdate: applyUpdate, fill: fill, FILL_DELAY_MS: FILL_DELAY_MS,
     state: function () { var o = {}; Object.keys(S).forEach(function (k) { o[k] = S[k]; }); o.pending = pending.length; return o; }
   };
   if (doc) {
     ['app:ready', 'set:done', 'session:done', 'route', 'lab:run'].forEach(function (h) { ES.hooks.on(h, soon); });
     ES.hooks.on('app:ready', start);
+    ES.hooks.on('session:done', function (ev) { if (ev && !ev.demo && !ev.empty) whenFree(function () { fill('session'); }); });
   }
 })(window.ES, window);
