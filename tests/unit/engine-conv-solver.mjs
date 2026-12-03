@@ -37,10 +37,14 @@ export function checkSpec(ES, X, spec) {
   if (spec.ex !== 'conversation' || typeof spec.id !== 'string') E('id or ex');
   const cv = X.ex.get(m.exchange);
   if (!cv) { E('unknown exchange ' + m.exchange); return err; }
-  const n = 1 + Math.max(...cv.turns.map((t) => t.role)), parts = a.parts || [], sk = m.skip || 0, played = cv.turns.slice(sk);
+  // what was played: turns skip … n − 1 − cut (joined at the second turn, left before the last; R13), ≥ 3 turns
+  const n = 1 + Math.max(...cv.turns.map((t) => t.role)), parts = a.parts || [], sk = m.skip || 0, ct = m.cut || 0, played = cv.turns.slice(sk, cv.turns.length - ct);
   // Voice 1 = whoever speaks first in what was played (from the second turn on in an overheard version)
   const order = []; played.forEach((t) => { if (!order.includes(t.role)) order.push(t.role); });
   if (sk !== 0 && sk !== 1) E('skip ' + sk);
+  if (ct !== 0 && ct !== 1) E('cut ' + ct);
+  if (played.length < 3) E('only ' + played.length + ' turns played');
+  if (m.version !== ({ '0,0': 'full', '1,0': 'skip', '0,1': 'cut', '1,1': 'both' })[sk + ',' + ct]) E('version ' + m.version + ' for skip ' + sk + ', cut ' + ct);
   if (order.length !== n) E('a talker never speaks in what was played');
   // --- clips and voices
   for (const p of parts.concat(...(spec.feedback.replays || []).map((r) => r.audio.parts || []))) {
@@ -114,7 +118,7 @@ export function checkSpec(ES, X, spec) {
     }
     if (sl.label !== q.q || norm(sl.answer) !== norm(q.answer) || opts.length !== 4) E('gist ' + i + ' label/answer/count');
     const t = cv.turns[q.turn];
-    if (!t || q.turn < sk || t.role !== q.role || !t.words.map(norm).includes(norm(q.answer))) E('answer not said in a played turn by its talker');
+    if (!t || q.turn < sk || q.turn >= cv.turns.length - ct || t.role !== q.role || !t.words.map(norm).includes(norm(q.answer))) E('answer not said in a played turn by its talker');
     const qw = new Set(norm(q.q).split(' ')), same = X.same(q.answer);
     for (const o of opts) {
       if (!X.pool[cv.pair].has(o)) E('option ' + o + ' is not an answer of the ' + cv.pair + ' class');

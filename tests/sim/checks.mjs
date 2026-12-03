@@ -5,10 +5,12 @@
 // player's own history only — the early-weeks case the mixed run dilutes (review ST-03).
 import { buildIndex, checkSpec, randomSetting } from './solver.mjs';
 import { makeShortcutState, scoreSpec, summarise, binsOf } from './shortcuts.mjs';
+// Conversation (D7) has its own independent solver and setting draw (every dial level, typed rounds, yardsticks)
+import { buildIndex as convIndex, checkSpec as convCheck, randomSetting as convSetting } from '../unit/engine-conv-solver.mjs';
 
 export function runChecks(ES, { seeds = 10000, gens = ES.engine.exercises, solo = null } = {}) {
   gens = gens.filter((ex) => !ES.engine.items[ex].ready || ES.engine.items[ex].ready());
-  const X = buildIndex(ES), solver = {}, st = makeShortcutState(), cast = ES.engine.items.voices.cast();
+  const X = buildIndex(ES), solver = {}, st = makeShortcutState(), cast = ES.engine.items.voices.cast(), XC = gens.includes('conversation') ? convIndex(ES) : null, convLr = {};
   const rr = ES.core.rng('shortcut-responders');
   for (const ex of gens) {
     const r = { n: 0, fail: 0, errors: {}, examples: [], msPerMake: 0 };
@@ -22,17 +24,29 @@ export function runChecks(ES, { seeds = 10000, gens = ES.engine.exercises, solo 
         met: ex === 'voices' ? cast.slice(0, solo ? 8 : 6 + (s % 20)) : undefined, task: ex === 'voices' ? ['who', 'who', 'find', 'meet'][s % 4] : undefined };
       let spec;
       const t0 = performance.now();
-      try { spec = ES.engine.items[ex].make(rng.fork('make'), { dials: set.dials, focus: Object.keys(set.dials)[0] }, ctx); }
+      try {
+        if (ex === 'conversation') {
+          // a single player hears the exchanges least-heard-first through its own count per class (A3, R13: a return
+          // asks another question), so the memory responder meets real returns; mixed players draw at random
+          const cs = convSetting(rng.fork('conv-set'), s), lr = pl ? (convLr[pl] = convLr[pl] || { state: { cond: {}, seed: pl } }) : null;
+          spec = ES.engine.items[ex].make(rng.fork('make'), cs.setting, Object.assign(cs.ctx, { playerSeed: ctx.playerSeed, learner: lr }));
+          if (lr) { const k = 'conversation:' + spec.meta.cond; (lr.state.cond[k] = lr.state.cond[k] || { n: 0 }).n++; }
+        }
+        else spec = ES.engine.items[ex].make(rng.fork('make'), { dials: set.dials, focus: Object.keys(set.dials)[0] }, ctx);
+      }
       catch (e) { r.fail++; const k = 'throw: ' + e.message; r.errors[k] = (r.errors[k] || 0) + 1; continue; }
       tMake += performance.now() - t0;
       r.n++;
-      const errs = checkSpec(ES, X, spec);
+      const errs = ex === 'conversation' ? convCheck(ES, XC, spec) : checkSpec(ES, X, spec);
       if (errs.length) {
         r.fail++;
         errs.forEach((m) => { const k = m.replace(/[0-9.-]+/g, '#'); r.errors[k] = (r.errors[k] || 0) + 1; });
         if (r.examples.length < 3) r.examples.push({ seed: s, errs: errs.slice(0, 3) });
       }
-      if (!(ex === 'voices' && spec.meta.task === 'meet')) scoreSpec(ES, st, spec, binsOf(ES, spec), rr);
+      if (ex === 'conversation') {
+        // typed rounds have no options; the gist questions share one key (a responder that learns the answers' words)
+        if (!spec.setting.answer) { const c = JSON.parse(JSON.stringify(spec)); c.question.slots.forEach((sl) => { if (sl.ask === 'gist') sl.label = 'gist'; }); scoreSpec(ES, st, c, binsOf(ES, spec), rr); }
+      } else if (!(ex === 'voices' && spec.meta.task === 'meet')) scoreSpec(ES, st, spec, binsOf(ES, spec), rr);
     }
     r.msPerMake = +(tMake / Math.max(1, r.n)).toFixed(3);
     solver[ex] = r;

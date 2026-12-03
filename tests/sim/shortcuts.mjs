@@ -7,7 +7,9 @@
 // responder (follow the only voice that moves beyond the always-on floor) on every Crowd trial, scored by their
 // expected accuracy against the attribution floor 1/(1 + k) (B9: a listener who heard all k + 1 voices and picks
 // among their words), and a memory responder for single players (it answers from the answers shown for the same
-// item within its last 300 trials of the exercise, about a month, else guesses).
+// item within its last 300 trials of the exercise, about a month, else guesses). 1.1 D7 (ruling R13): on Conversation's
+// "Who said it?" three responders that hear the talkers (not the words): the voice with the most speech, the most turns
+// and the last word; scored by expected accuracy (ties share) against 1/k for k talkers, flagged above chance + 0.05.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,7 +48,7 @@ function choose(rng, arr) { return arr[Math.floor(rng.next() * arr.length)]; }
 // Spoken words in the mix, for the heard-word responder (target and maskers alike).
 function heardWords(ES, spec) {
   const C = ES.data.manifest.clips, out = new Set();
-  const add = (c) => { if (!c) return; if (c.kind === 'phrase') (c.words || []).forEach((w) => out.add(norm(w))); else if (c.kind === 'word' || c.kind === 'number' || c.kind === 'name') out.add(norm(c.text)); };
+  const add = (c) => { if (!c) return; if (c.kind === 'phrase' || c.kind === 'turn') (c.words || []).forEach((w) => out.add(norm(w))); else if (c.kind === 'word' || c.kind === 'number' || c.kind === 'name') out.add(norm(c.text)); };
   (spec.audio.parts || []).forEach((p) => { if (p.role === 'target' || p.role === 'masker') add(C[p.clip]); });
   if (spec.audio.live) { [spec.audio.live.target, ...spec.audio.live.decoys].forEach((d) => add(C[d.clip])); }
   return out;
@@ -87,6 +89,16 @@ export function voicesHeard(ES, spec) {
     loud: eq(tDb, hi) ? 1 / lv.filter((x) => eq(x, hi)).length : 0,
     moving: nMove === 1 ? (mv[0] ? 1 : 0) : 1 / (1 + k) };
 }
+// Conversation (D7, R13): what a listener hears of the talkers on a "Who said it?" slot: the expected accuracy of
+// following the voice with the most speech (time from its first to its last word, per turn), the most turns, or the
+// last word, against 1/k. meta.turns: [{v (voice index in speaking order), from, to}].
+export function talkersHeard(spec, sl) {
+  if (spec.ex !== 'conversation' || !sl || sl.ask !== 'who' || !Array.isArray(spec.meta.turns)) return null;
+  const k = sl.options.length, ans = sl.options.indexOf(sl.answer), time = new Array(k).fill(0), cnt = new Array(k).fill(0), T = spec.meta.turns;
+  T.forEach((t) => { time[t.v] += Math.max(0, t.to - t.from); cnt[t.v]++; });
+  const share = (a) => { const m = Math.max(...a), top = a.map((x, i) => (x > m - 1e-6 ? i : -1)).filter((i) => i >= 0); return top.includes(ans) ? 1 / top.length : 0; };
+  return { k, floor: 1 / k, longest: share(time), most: share(cnt), last: T[T.length - 1].v === ans ? 1 : 0 };
+}
 function itemKey(ES, spec) {
   const m = spec.meta || {}, C = ES.data.manifest.clips, t = (spec.audio.parts || []).filter((p) => p.role === 'target')[0];
   if (m.text) return norm(m.text);
@@ -121,10 +133,10 @@ export function scoreSpec(ES, st, spec, bins, rng) {
       shortest: pickBy((o) => -norm(o).length, Math.max),
       heard: heardOpts.length >= 2 ? choose(rng, heardOpts) : null
     };
-    const chance = 1 / n, heardChance = heardOpts.length >= 2 ? 1 / heardOpts.length : null;
+    const chance = 1 / n, heardChance = heardOpts.length >= 2 ? 1 / heardOpts.length : null, th = talkersHeard(spec, sl);
     for (const b of ['all', ...bins]) {
       const B = (st.bins[ex + '|' + b] = st.bins[ex + '|' + b] || { n: 0, chance: 0, hn: 0, hchance: 0, hits: Object.fromEntries(RESP.map((r) => [r, 0])), pos: {},
-        vn: 0, vfloor: 0, vq: 0, vl: 0, vm: 0, vquieter: 0, vn0: 0, vfloor0: 0, vl0: 0, mn: 0, mhits: 0, mchance: 0, mseen: 0 });
+        vn: 0, vfloor: 0, vq: 0, vl: 0, vm: 0, vquieter: 0, vn0: 0, vfloor0: 0, vl0: 0, mn: 0, mhits: 0, mchance: 0, mseen: 0, tn: 0, tfloor: 0, tl: 0, tm: 0, ts: 0 });
       B.n++; B.chance += chance;
       // responders that hear the mix (expected accuracy) against the B9 floor of the slot
       if (hv) {
@@ -132,6 +144,7 @@ export function scoreSpec(ES, st, spec, bins, rng) {
         // R5: the louder-voice responder is judged only where the target is not planned above the others
         if (!hv.above) { B.vn0++; B.vfloor0 += hv.floor; B.vl0 += hv.loud; }
       }
+      if (th) { B.tn++; B.tfloor += th.floor; B.tl += th.longest; B.tm += th.most; B.ts += th.last; }
       if (M && item) { B.mn++; B.mchance += chance; if (seenItem && seenItem[si] !== undefined) { B.mseen++; B.mhits += norm(seenItem[si]) === ans ? 1 : 0; } else B.mhits += chance; }
       const P = (B.pos[n] = B.pos[n] || new Array(n).fill(0)); P[opts.findIndex((o) => norm(o) === ans)]++;
       for (const r of RESP) {
@@ -193,6 +206,15 @@ export function summarise(st) {
           if (a0 !== null && a0 - f0 > 0.05) flag.push('loud');
           return;
         }
+        if (a - fl > 0.05) flag.push(r);
+      });
+    }
+    // Conversation's talker responders (R13): flagged above 1/k + 0.05
+    if (B.tn) {
+      const fl = B.tfloor / B.tn;
+      [['talkLongest', B.tl], ['talkMost', B.tm], ['talkLast', B.ts]].forEach(([r, h]) => {
+        const a = h / B.tn;
+        dev[r] = { acc: +a.toFixed(3), chance: +fl.toFixed(3), n: B.tn, excess: +(a - fl).toFixed(3) };
         if (a - fl > 0.05) flag.push(r);
       });
     }

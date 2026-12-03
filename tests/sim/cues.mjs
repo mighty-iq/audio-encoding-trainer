@@ -34,10 +34,11 @@ console.log('ex       run       fails ' + R.map((r) => r.slice(0, 7).padStart(8)
 for (const [ex, rows] of Object.entries(table)) for (const [name, row] of Object.entries(rows)) {
   console.log(ex.padEnd(8) + ' ' + name.padEnd(9) + String(row.fails).padStart(6) + ' ' + R.map((r) => String(row[r]).padStart(8)).join('') + String(row.heard).padStart(8) + ' ' + row.position);
 }
-// responders that hear the mix (Crowd: quieter voice, louder voice, the only moving voice) against the B9 floor, and
+// responders that hear the mix (Crowd: quieter voice, louder voice, the only moving voice) against the B9 floor,
+// Conversation's talker responders (most speech, most turns, last word) against 1/k (R13), and
 // the memory responder (single players): the largest excess in any bin (target ≤ +0.05)
 for (const [name, res] of Object.entries(runs)) {
-  for (const r of ['quiet', 'loud', 'moving', 'memory']) {
+  for (const r of ['quiet', 'loud', 'moving', 'talkLongest', 'talkMost', 'talkLast', 'memory']) {
     for (const [ex, bins] of Object.entries(res.shortcuts)) {
       const qs = Object.entries(bins).filter(([, B]) => B.dev[r]);
       if (!qs.length) continue;

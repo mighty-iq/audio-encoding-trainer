@@ -41,7 +41,7 @@
           swell: 'Every voice rises and falls in loudness while it talks, up to this many dB between its loudest and quietest moments, with the same average. Joins after your first week, once your level has held for two training days (or sooner, when a plateau calls for it).',
           pace: 'Every voice speeds up and slows down while it talks, by up to this much. Joins like Loudness moves.'
         },
-        why: 'At a party you rarely hear one voice alone: people take turns, interrupt and overlap, and following them means moving your attention from voice to voice. In a lab study, when the voice to follow moved to another place between turns, listeners recalled about 10 points fewer words and answered 7 to 9 points fewer questions about what was said (Lin & Carlile 2015). Whether practice lowers that cost has not been tested; that is the bet here. Sometimes you hear a conversation from its second turn, the way you join one at a party, and then Voice 1 is whoever speaks first in what you heard.'
+        why: 'At a party you rarely hear one voice alone: people take turns, interrupt and overlap, and following them means moving your attention from voice to voice. In a lab study, when the voice to follow moved to another place between turns, listeners recalled about 10 points fewer words and answered 7 to 9 points fewer questions about what was said (Lin & Carlile 2015). Whether practice lowers that cost has not been tested; that is the bet here. Sometimes you join a conversation at its second turn or leave before its last one, the way you do at a party; Voice 1 is always whoever speaks first in what you heard.'
       };
     }
   };

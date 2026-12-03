@@ -114,9 +114,10 @@
     var cf = P().classFor(k, tk, sim, relaxed);
     if (cf.similar < sim) limited = { similar: sim };
     dials.snr = snr; dials.talkers = cf.talkers; dials.similar = cf.similar; dials.overlap = ov;
-    var pick = P().choose(rng, k, cf.cls, setting, ctx, memo), e = pick.e, q = pick.q, sk = pick.skip || 0;
+    // the exchange, its question and the part heard (turns sk … n − 1 − ct: joined late or left early, R13)
+    var pick = P().choose(rng, k, cf.cls, setting, ctx, memo), e = pick.e, q = pick.q, sk = pick.s || 0, ct = pick.c || 0;
     if (!ctx.tutorial) memo.convUsed = (memo.convUsed || []).filter(function (id) { return id !== e.id; }).concat([e.id]).slice(-40);
-    var played = e.turns.slice(sk), sp = P().speakers(e, sk), vOf = function (role) { return sp.indexOf(role); }, said = {};
+    var played = e.turns.slice(sk, e.turns.length - ct), sp = P().speakers(e, sk, ct), vOf = function (role) { return sp.indexOf(role); }, said = {};
     played.forEach(function (t) { t.words.forEach(function (w) { said[w] = 1; }); });
     // turn-taking: each turn starts a gap (or an overlap) after the last word of the turn before
     var hp = !!ctx.headphones, tr = rng.fork('timing'), o = OVERLAP[ov], parts = [], gaps = [], at = 0.5, prev = null, end = 0, az = null;
@@ -151,7 +152,7 @@
     // questions: the gist question and who said its answer; at the typed top step two gist questions
     var d = ctx.tutorial ? k.all : k.dist[e.cls], typed = !!(setting.answer && setting.answer.mode === 'type'), qs = [q], slots = [P().gistSlot(rng.fork('gist'), k, d, q, said, !!ctx.tutorial)];
     if (typed) {
-      var rest = P().asked(e, sk).filter(function (x) { return x !== q; }), q2 = rest.length ? rest[C().ri(rng.fork('q2'), rest.length)] : null;
+      var rest = P().asked(e, sk, ct).filter(function (x) { return x !== q; }), q2 = rest.length ? rest[C().ri(rng.fork('q2'), rest.length)] : null;
       if (q2) { qs.push(q2); slots.push(P().gistSlot(rng.fork('gist2'), k, d, q2, said, !!ctx.tutorial)); }
     } else slots.push(P().whoSlot(e.talkers, vOf(q.role), q));
     var scoredAt = slots.map(function (s) { var x = qs.filter(function (y) { return y.id === s.q; })[0] || q; return [[x.turn - sk, [x.word]]]; });
@@ -173,7 +174,7 @@
         (hp ? '' : ', all from the same place') + '; the questions come after it' },
       meta: { items: [e.id].concat(qs.map(function (x) { return x.id; })), voices: [e.voices[q.role]].concat(sp.filter(function (r) { return r !== q.role; }).map(function (r) { return e.voices[r]; })),
         roles: e.voices.slice(), family: null, probe: false, ctxKey: EX, cond: cf.cls, offsetDb: 0, text: text, exchange: e.id, question: q.id,
-        questions: qs.map(function (x) { return x.id; }), topic: e.topic, talkers: e.talkers, skip: sk, speakers: sp, answerRole: q.role, answerVoice: vOf(q.role) + 1,
+        questions: qs.map(function (x) { return x.id; }), topic: e.topic, talkers: e.talkers, skip: sk, cut: ct, version: pick.key || 'full', speakers: sp, answerRole: q.role, answerVoice: vOf(q.role) + 1,
         answerTurn: q.turn, turns: parts.map(function (p, i) { var t = played[i]; return { role: t.role, v: vOf(t.role), clip: t.clip, at: p.at, from: r3(p.at + t.on), to: r3(p.at + t.off) }; }),
         gaps: gaps, overlap: { lo: o.lo, hi: o.hi }, spatial: hp, az: az, relaxed: relaxed, limited: limited, f0gap: e.f0gap, levelRank: 1, leadIn: lead,
         scoredAt: scoredAt, live: liveInfo, stress: L.stress, bed: X().bedLog(mix.beds), masker: mix.info, maskers: [], maskerWords: [],
@@ -203,7 +204,7 @@
   var G = { make: make, exposure: exposure, variety: variety, ready: ready, content: content, phrase: phrase, register: register,
     DIALS: DIALS, LIVE: LIVE, META: META, LIMITS: LIMITS, OVERLAP: OVERLAP };
   // the material's helpers under their old names (tests and tools read them from the generator)
-  ['classFor', 'passOrder', 'speakers', 'versions', 'whoDist', 'fitRoles', 'CLASSES', 'VOICE'].forEach(function (k) {
+  ['classFor', 'passOrder', 'speakers', 'asked', 'balance', 'itemAt', 'CLASSES', 'VOICE', 'VERSIONS'].forEach(function (k) {
     Object.defineProperty(G, k, { enumerable: true, get: function () { return P()[k]; } });
   });
   // packs.js wraps the generators it knows; this one sets its own phase and option context

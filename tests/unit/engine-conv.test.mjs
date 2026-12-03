@@ -46,15 +46,28 @@ export const tests = [
     assert.ok(G.ready() && G.register(), 'ready on the data as built');
     assert.ok(G.__packs === true && Object.keys(G).indexOf('__packs') < 0, 'packs.js leaves it unwrapped (it sets its own phase)');
   } },
-  { name: 'content: 69 exchanges in five talker classes; the share overheard from the second turn makes every voice the answer about equally often', fn(ES, assert) {
-    const G = ES.engine.items.conversation, K = G.content();
+  { name: 'content: 69 exchanges in five talker classes; the parts heard are solved so that every shortcut voice says the answer 1/k of the time (R13)', fn(ES, assert) {
+    const G = ES.engine.items.conversation, P = ES.engine.items.convPick, K = G.content();
     assert.equal(K.list.length, 69);
     assert.deepEqual(Object.keys(K.byClass).sort(), ['mixed', 'mixed3', 'same', 'same3', 'similar']);
     for (const [cls, list] of Object.entries(K.byClass)) {
-      const m = G.whoDist(list, K.skip[cls], K.roles[cls]), plain = G.whoDist(list, 0);
-      m.forEach((x) => assert.ok(Math.abs(x - 1 / m.length) <= 0.025, cls + ': ' + m.map((v) => v.toFixed(3))));
-      assert.ok(K.skip[cls] >= 0 && K.skip[cls] <= 0.6, cls + ' share ' + K.skip[cls]);
-      if (list[0].talkers === 2) assert.ok(Math.max(...plain) > 0.55, cls + ': the scripts alone favour one voice (' + plain.map((v) => v.toFixed(3)) + ')');
+      const k = list[0].talkers, b = P.balance(list), fit = K.fit[cls], near = (x) => Math.abs(x - 1 / k) <= 0.002;
+      assert.ok(fit.resid < 1e-6, cls + ' solved: residual ' + fit.resid);
+      assert.ok(b.voice.length === k && b.voice.every(near), cls + ' voices ' + b.voice.map((v) => v.toFixed(3)));
+      assert.ok(near(b.last) && near(b.longest) && near(b.most), cls + ': last ' + b.last.toFixed(3) + ', longest ' + b.longest.toFixed(3) + ', most ' + b.most.toFixed(3));
+      // every question can be heard whole; every version keeps ≥ 3 turns and every talker; the whole exchange is the
+      // most common part heard
+      let full = 0, raw = 0;
+      list.forEach((e) => e.qs.forEach((q) => {
+        assert.ok(q.vs.some((v) => v.key === 'full') && Math.abs(q.vx.reduce((x, y) => x + y, 0) - 1) < 1e-9, e.id + ' ' + q.id);
+        q.vs.forEach((v, i) => {
+          assert.ok(e.turns.length - v.s - v.c >= 3 && v.order.length === k && q.turn >= v.s && q.turn < e.turns.length - v.c);
+          if (v.key === 'full') { full += q.vx[i] / (list.length * e.qs.length); raw += (v.longest.includes(q.role) ? 1 / v.longest.length : 0) / (list.length * e.qs.length); }
+        });
+      }));
+      assert.ok(full >= 0.45, cls + ' whole exchange ' + full.toFixed(3));
+      // why the solve is needed: heard whole, the scripts give the talker with the most speech more of the asked words
+      if (k === 2) assert.ok(raw / 1 > 0.55, cls + ': the scripts alone favour the longest talker (' + raw.toFixed(3) + ')');
       const d = K.dist[cls], tot = Object.values(d.freq).reduce((a, x) => a + x, 0);
       assert.ok(Math.abs(tot - 1) < 1e-9 && d.pool.length >= 20, cls + ' answer pool ' + d.pool.length);
     }
@@ -88,38 +101,39 @@ export const tests = [
       }
     }
   } },
-  { name: 'responders that hear who talks most, who talks longest, or every word said stay at their chance', fn(ES, assert) {
-    const C = ES.data.manifest.clips, acc = { most: [0, 0], longest: [0, 0], heard: [0, 0] };
+  { name: 'responders that hear the talkers (most speech, most turns, last word) or every word said stay at their chance (R13)', fn(ES, assert) {
+    const C = ES.data.manifest.clips, acc = { most: [0, 0], longest: [0, 0], last: [0, 0], heard: [0, 0] };
+    let n = 0;
     specs(ES).forEach((t) => {
       const who = t.question.slots.find((s) => s.ask === 'who'), gist = t.question.slots[0], k = t.meta.talkers;
       if (who) {
-        const turns = new Array(k).fill(0), time = new Array(k).fill(0);
+        const turns = new Array(k).fill(0), time = new Array(k).fill(0), ans = who.options.indexOf(who.answer);
         t.meta.turns.forEach((x) => { turns[x.v]++; time[x.v] += x.to - x.from; });
-        const most = turns.indexOf(Math.max(...turns)), longest = time.indexOf(Math.max(...time));
-        acc.most[0] += who.answer === 'Voice ' + (most + 1) ? 1 : 0; acc.most[1] += 1 / k;
-        acc.longest[0] += who.answer === 'Voice ' + (longest + 1) ? 1 : 0; acc.longest[1] += 1 / k;
+        const share = (a) => { const m = Math.max(...a), top = a.map((x, i) => (x > m - 1e-6 ? i : -1)).filter((i) => i >= 0); return top.includes(ans) ? 1 / top.length : 0; };
+        acc.most[0] += share(turns); acc.longest[0] += share(time); acc.last[0] += t.meta.turns[t.meta.turns.length - 1].v === ans ? 1 : 0;
+        ['most', 'longest', 'last'].forEach((r) => { acc[r][1] += 1 / k; });
+        n++;
       }
       // every word of the exchange heard, without knowing which answers the question: picks among the said options
       const said = new Set(t.meta.turns.flatMap((x) => (C[x.clip].words || []).map(norm))), heard = gist.options.filter((o) => said.has(norm(o)));
       if (heard.length >= 2) { acc.heard[0] += heard.some((o) => o === gist.answer) ? 1 / heard.length : 0; acc.heard[1] += 1 / heard.length; }
     });
-    const n = SPECS.filter((t) => t.question.slots.some((s) => s.ask === 'who')).length;
-    assert.ok(Math.abs(acc.most[0] - acc.most[1]) / n <= 0.05, 'talks most: ' + (acc.most[0] / n).toFixed(3) + ' vs ' + (acc.most[1] / n).toFixed(3));
-    // Reported, not failed (asked of the lead, docs/dev/requests.md): the voice that talks longest says more of the
-    // asked words (0.50 against a chance of 0.42 on these seeds). Knowing which voice talked longest needs the voice
-    // tracking the question trains; the guard keeps it from growing.
-    const longest = (acc.longest[0] - acc.longest[1]) / n;
-    console.log('    conversation: talks-longest responder ' + (acc.longest[0] / n).toFixed(3) + ' vs chance ' + (acc.longest[1] / n).toFixed(3));
-    assert.ok(longest <= 0.10, 'talks longest: ' + (acc.longest[0] / n).toFixed(3) + ' vs ' + (acc.longest[1] / n).toFixed(3));
+    for (const r of ['most', 'longest', 'last']) {
+      console.log('    conversation: ' + r + '-talker responder ' + (acc[r][0] / n).toFixed(3) + ' vs chance ' + (acc[r][1] / n).toFixed(3));
+      assert.ok(Math.abs(acc[r][0] - acc[r][1]) / n <= 0.05, r + ': ' + (acc[r][0] / n).toFixed(3) + ' vs ' + (acc[r][1] / n).toFixed(3));
+    }
     assert.ok(acc.heard[0] <= acc.heard[1] + 1e-9, 'heard every word: at its own chance');
   } },
-  { name: 'a player hears every exchange of a class before any returns; no return within six trials; a return asks again about each voice evenly', fn(ES, assert) {
+  { name: 'a player hears every exchange of a class before any returns; no return within six trials; returns ask another question (R13) and each voice evenly', fn(ES, assert) {
     const E = ES.engine, G = E.items.conversation, { lr } = lrAt(E, 'cycle'), K = G.content(), cls = 'same3', L = K.byClass[cls].length;
-    const ids = [], roles = [0, 0, 0], lastQ = {}, sameQ = [0, 0];
+    const ids = [], qs = [], roles = [0, 0, 0], lastQ = {}, sameQ = [0, 0], lastV = {}, again = [0, 0];
     for (let i = 0; i < 20 * L; i++) {
       const set = { __flow: true };                    // a new set every trial: only the learner's count carries over
       const t = G.make(ES.core.rng('c' + i), { dials: { snr: 6, talkers: 1, overlap: 2, similar: 1 }, focus: 'snr' }, { learner: lr, playerSeed: 'cycle', set });
-      ids.push(t.meta.exchange); roles[t.meta.answerVoice - 1]++;
+      ids.push(t.meta.exchange); qs.push(t.meta.question); roles[t.meta.answerVoice - 1]++;
+      const qk = t.meta.exchange + '|' + t.meta.question;
+      if (lastV[qk]) { again[1]++; if (lastV[qk] !== t.meta.version) again[0]++; }
+      lastV[qk] = t.meta.version;
       if (lastQ[t.meta.exchange]) { sameQ[1]++; if (lastQ[t.meta.exchange] === t.meta.question) sameQ[0]++; }
       lastQ[t.meta.exchange] = t.meta.question;
       (lr.state.cond['conversation:' + cls] = lr.state.cond['conversation:' + cls] || { n: 0, acc: 0.7, at: 0 }).n++;
@@ -127,7 +141,13 @@ export const tests = [
     for (let p = 0; p < 20; p++) assert.equal(new Set(ids.slice(p * L, p * L + L)).size, L, 'pass ' + p + ' plays each exchange once');
     ids.forEach((id, i) => { if (i) assert.ok(ids.slice(Math.max(0, i - 6), i).indexOf(id) < 0, 'exchange ' + id + ' back within six trials at ' + i); });
     roles.forEach((n) => assert.ok(Math.abs(n / ids.length - 1 / 3) < 0.05, 'voices as answers: ' + roles));
-    assert.ok(sameQ[0] / sameQ[1] < 0.5, 'a return repeats its last question in ' + (sameQ[0] / sameQ[1]).toFixed(2) + ' of returns');
+    // R13 item memory: a return never asks the question it asked last time, and asks each question once before any
+    // comes back; a question back for its next round mostly comes with another part of the exchange heard
+    assert.equal(sameQ[0], 0, 'a return repeats its last question in ' + sameQ[0] + ' of ' + sameQ[1] + ' returns');
+    const byEx = {};
+    ids.forEach((id, i) => (byEx[id] = byEx[id] || []).push(qs[i]));
+    Object.entries(byEx).forEach(([id, a]) => { const nq = K.byId[id].qs.length; assert.equal(new Set(a.slice(0, nq)).size, nq, id + ' asks each question once first: ' + a.slice(0, nq)); });
+    assert.ok(again[0] / again[1] >= 0.5, 'a question back with another part heard in ' + again[0] + ' of ' + again[1]);
   } },
   { name: 'flow: a set runs through the engine; the learner learns; condition labels, the live floor and the day tally come with it', fn(ES, assert) {
     const E = ES.engine, { lr } = lrAt(E, 'flow');
@@ -171,6 +191,7 @@ export const tests = [
       const kinds = Object.values(t.question.slots[0].foils);
       if (example) assert.ok(kinds.indexOf('neighbour') >= 0 && kinds.indexOf('context') >= 0, 'the example shows a sound-alike and a said word: ' + kinds);
       assert.ok(t.audio.beds.every((b) => b.kind !== 'ambience') && !t.meta.leadIn && !t.audio.room, 'plain and on time');
+      assert.ok(t.meta.skip === 0 && t.meta.cut === 0 && t.meta.version === 'full', 'the whole exchange');
     }
   } },
   { name: 'live voices: none on a yardstick set; swell and pace move every talker alike; the asked word carries a dip or lean', fn(ES, assert) {
