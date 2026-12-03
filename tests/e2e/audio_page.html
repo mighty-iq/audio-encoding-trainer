@@ -20,8 +20,11 @@
 <script src="../../js/audio/dsp/room.js"></script>
 <script src="../../js/audio/dsp/reverb.js"></script>
 <script src="../../js/audio/dsp/mix.js"></script>
+<script src="../../js/audio/dsp/psola.js"></script>
+<script src="../../js/audio/dsp/vary.js"></script>
 <script src="../../js/audio/assets.js"></script>
 <script src="../../js/audio/render-prep.js"></script>
+<script src="../../js/audio/render-live.js"></script>
 <script src="../../js/audio/render-native.js"></script>
 <script src="../../js/audio/render.js"></script>
 <script src="../../js/audio/live.js"></script>
@@ -66,7 +69,25 @@
       }
       return one();
     },
-    dsp: function (name, args) { return A.dsp[name].apply(null, args); }
+    dsp: function (name, args) { return A.dsp[name].apply(null, args); },
+    // 1.1 live voices: time of the live stage (ES.audio.prep.live) of each clip, fastest of n runs with fresh streams,
+    // summed over the clips (what live movement adds to a render)
+    liveTime: function (ids, live, n) {
+      var D = A.dsp, sr = A.assets.sampleRate();
+      return Promise.all(ids.map(function (id) { return Promise.all([A.assets.samples(id), A.assets.level(id)]); })).then(function (ds) {
+        var total = 0;
+        ds.forEach(function (d, k) {
+          var best = Infinity, part = { clip: ids[k], live: live };
+          for (var i = 0; i < n + 2; i++) {
+            var t0 = performance.now();
+            A.prep.live({ x: d[0], lev: d[1] }, part, sr, D.rng('lt' + k + ':' + i), function () {}, null);
+            if (i >= 2) best = Math.min(best, performance.now() - t0); // two warm-up runs
+          }
+          total += best;
+        });
+        return total;
+      });
+    }
   };
   document.getElementById('status').textContent = 'ready';
 })();
