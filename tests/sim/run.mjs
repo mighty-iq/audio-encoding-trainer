@@ -28,12 +28,17 @@ function parseAssume(str, base) {
   return a;
 }
 const SCHEDULE = opt('schedule', '1.1'), ASSUMED = parseAssume(opt('assume', ''), SCHEDULE === '1.0' && !opt('assume', '') ? ASSUME_10 : ASSUME);
+const ENGINE_B9 = opt('engine-b9', null) === null ? undefined : opt('engine-b9') !== '0';
 // Quieter-voice responder on one-voice Crowd trials (contract M0.1): its excess over chance per level bin.
 function quietSummary(bins) {
-  const qs = Object.entries(bins || {}).filter(([, v]) => v.dev && v.dev.quiet).map(([bin, v]) => ({ bin, ...v.dev.quiet }));
-  const all = qs.find((q) => q.bin === 'all');
-  return { bins: qs.length, trials: all ? all.n : 0, targetQuieter: all ? all.quieter : 0, worstExcess: qs.length ? Math.max(...qs.map((q) => q.excess)) : null,
-    over005: qs.filter((q) => q.excess > 0.05).map((q) => q.bin) };
+  const out = {};
+  for (const r of ['quiet', 'loud', 'moving']) {
+    const qs = Object.entries(bins || {}).filter(([, v]) => v.dev && v.dev[r]).map(([bin, v]) => ({ bin, ...v.dev[r] }));
+    const all = qs.find((q) => q.bin === 'all');
+    out[r] = { bins: qs.length, slots: all ? all.n : 0, acc: all ? all.acc : null, floor: all ? all.chance : null, targetQuieter: all && all.quieter !== undefined ? all.quieter : undefined,
+      worstExcess: qs.length ? Math.max(...qs.map((q) => q.excess)) : null, over005: qs.filter((q) => q.excess > 0.05).map((q) => q.bin) };
+  }
+  return out;
 }
 
 // ---------- generator checks ----------
@@ -50,7 +55,7 @@ if (!flag('skip-checks')) {
   for (const [ex, r] of Object.entries(res.solver)) console.log(`  solver ${ex}: ${r.n} trials, ${r.fail} failing`, JSON.stringify(r.errors));
   for (const [ex, s] of Object.entries(report.checks.shortcuts)) console.log(`  shortcuts ${ex}: worst |acc−chance| ${s.worstDev} over ${s.bins} bins; flagged ${s.flagged.length}`, JSON.stringify(s.all.dev));
   report.checks.quieter = quietSummary(res.shortcuts.crowd);
-  console.log('  quieter-voice responder, one-voice Crowd trials:', JSON.stringify(report.checks.quieter));
+  console.log('  level and moving-voice responders (Crowd) vs the B9 floor:', JSON.stringify(report.checks.quieter));
 }
 
 // generator checks on the stimulus data as built (exercises with material only)
@@ -67,7 +72,7 @@ if (flag('real')) {
     for (const [ex, r] of Object.entries(res.solver)) console.log(`  solver ${ex}: ${r.n} trials, ${r.fail} failing`, JSON.stringify(r.errors));
     for (const [ex, s] of Object.entries(report.checksReal.shortcuts)) console.log(`  shortcuts ${ex}: worst |acc−chance| ${s.worstDev}; flagged ${s.flagged.length}/${s.bins}`, JSON.stringify(s.all.dev));
     report.checksReal.quieter = quietSummary(res.shortcuts.crowd);
-    console.log('  quieter-voice responder, one-voice Crowd trials:', JSON.stringify(report.checksReal.quieter));
+    console.log('  level and moving-voice responders (Crowd) vs the B9 floor:', JSON.stringify(report.checksReal.quieter));
   }
 }
 
@@ -81,10 +86,11 @@ function trueIdx(ES, S, ex, ck, now) {
 function simMode(mode, sopt = {}) {
   const ES = loadEngine(), E = ES.engine, schedule = sopt.schedule || SCHEDULE, assume = sopt.assume || ASSUMED, NL = sopt.learners || N;
   E.SCHEDULE = schedule;
-  if (sopt.b9 !== undefined) E.B9 = sopt.b9;
+  if (sopt.b9 !== undefined) E.B9 = sopt.b9; else if (ENGINE_B9 !== undefined) E.B9 = ENGINE_B9;
   if (opt('drift', null)) E.model.driftScale = +opt('drift', 1);
   const out = { mode, schedule, assume, learners: [], times: [], plateau: [], path: [], first: { n: 0, all: 0, maxNew: 0 }, variety: { diffVoice: 0, n: 0, diffFam: 0, nFam: 0 },
-    focus: { dist: 0, farEdge: 0, farSets: 0, sets: 0 }, runs: { n: 0, short: 0, labelled: 0, trials: 0, perSetEx: [], dose: { days: 0, reached: 0 }, exPerSession: [] } };
+    focus: { dist: 0, farEdge: 0, farSets: 0, sets: 0 }, runs: { n: 0, short: 0, labelled: 0, trials: 0, perSetEx: [], dose: { days: 0, reached: 0 }, exPerSession: [] },
+    calib: {}, condP: {} };
   const lab = mode === 'focus' ? { weakest: 'rooms' } : null, targetEx = E.controller.hasTarget(lab) ? E.controller.PROBE_MAP[lab.weakest].ex : null;
   const ctrlNext = E.controller.next;
   E.controller.next = function (ex, ctx) { const t = performance.now(); const r = ctrlNext(ex, ctx); out.times.push(performance.now() - t); return r; };
@@ -140,6 +146,13 @@ function simMode(mode, sopt = {}) {
             if (setg.anchor) L.anch++;
             if (setg.warmup) L.warm++;
             if (!setg.warmup && spec.meta.decision.p < E.model.floor - 1e-9 && mode !== 'path') L.floorPlanned++;
+            // planned vs observed accuracy per exercise on edge trials (B9 check), planned p per mixed condition (R7 §13.5)
+            if (day >= 7 && !setg.anchor && !setg.warmup && !spec.meta.decision.overnight) {
+              const c = (out.calib[st.exId] = out.calib[st.exId] || { n: 0, p: 0, o: 0 }); c.n++; c.p += spec.meta.planned !== undefined ? spec.meta.planned : spec.meta.decision.p; c.o += res.prop;
+              if (setg.stage && setg.stage !== 'blocked' && setg.cond && !spec.meta.decision.floor && !spec.meta.decision.saturated) {
+                const k = st.exId + '|' + setg.cond.id, q = (out.condP[k] = out.condP[k] || { n: 0, p: 0 }); q.n++; q.p += spec.meta.planned !== undefined ? spec.meta.planned : spec.meta.decision.p;
+              }
+            }
             if (day >= 7) {
               L.acc7.push(res.prop);
               if (!setg.anchor && !setg.warmup && !spec.meta.decision.overnight) { L.edge7.push(res.prop); L.predEdge.push(spec.meta.decision.p); }
@@ -177,7 +190,8 @@ function simMode(mode, sopt = {}) {
     // learning: time to +1 dB-eq (days), gain at the end, retention 30 days after the last day (no practice)
     for (const ex of E.exercises) {
       const lx = L.learn[ex], ck = ck0(ex);
-      lx.gain = trueIdx(ES, S, ex, ck) - lx.i0; lx.ret = trueIdx(ES, S, ex, ck, DAY0 + (DAYS + 30) * DAY) - lx.i0; lx.trained = S.practice[ex] || 0;
+      // every exercise the learner played counts, whether or not its practice was ever kept (a day below the dose)
+      lx.gain = trueIdx(ES, S, ex, ck) - lx.i0; lx.ret = trueIdx(ES, S, ex, ck, DAY0 + (DAYS + 30) * DAY) - lx.i0; lx.trained = (lr.state.recent[ex] || []).length;
     }
     // dose days: days an exercise was trained, and how many reached today's amount (B1)
     for (const ex of E.exercises) ((lr.state.days || {})[ex] || []).forEach((row) => {
@@ -250,6 +264,9 @@ function summarise(o) {
   else s.breadthMean = r3(mean(Ls.flatMap((l) => Object.values(l.breadth))));
   if (o.mode === 'focus') s.focus = { farShareOfSets: r3(o.focus.farSets / Math.max(1, o.focus.sets)), distShareOfFarEdge: r3(o.focus.dist / Math.max(1, o.focus.farEdge)) };
   s.schedule = o.schedule;
+  s.calibByEx = Object.fromEntries(Object.entries(o.calib).map(([ex, c]) => [ex, { n: c.n, planned: r3(c.p / c.n), observed: r3(c.o / c.n), gap: r3((c.o - c.p) / c.n) }]));
+  const cp = {}; Object.entries(o.condP).forEach(([k, q]) => { if (q.n < 50) return; const ex = k.split('|')[0]; (cp[ex] = cp[ex] || []).push(q.p / q.n); });
+  s.plannedSpread = Object.fromEntries(Object.entries(cp).map(([ex, a]) => [ex, { conds: a.length, spread: r3(Math.max(...a) - Math.min(...a)), min: r3(Math.min(...a)), max: r3(Math.max(...a)) }]));
   s.learning = learning(Ls);
   s.schedule11 = { runsUnder5: r3(o.runs.short / Math.max(1, o.runs.n)), runs: o.runs.n, labelled: r3(o.runs.labelled / Math.max(1, o.runs.trials)),
     exPerSessionMax: Math.max(0, ...o.runs.exPerSession), exPerSessionMean: r3(mean(o.runs.exPerSession)), doseDays: o.runs.dose.days, doseReached: r3(o.runs.dose.reached / Math.max(1, o.runs.dose.days)),
@@ -274,8 +291,8 @@ if (flag('compare')) {
   const sets = [['1.0 sim (no dose, no roving cost)', ASSUME_10], ['dose T=20', { ...ASSUME, T: 20 }], ['dose T=40 (default)', ASSUME],
     ['T=40, no roving or switch cost', { ...ASSUME, rove: 0, sc: 0 }], ['T=80', { ...ASSUME, T: 80 }]];
   report.compare = [];
-  const nl = +opt('learners', 100);
-  for (const [name, as] of sets) for (const sch of ['1.0', '1.1']) {
+  const nl = +opt('learners', 100), pickSets = opt('sets', null);
+  for (const [name, as] of pickSets ? pickSets.split(',').map((i) => sets[+i]) : sets) for (const sch of ['1.0', '1.1']) {
     const t0 = Date.now(), o = simMode('edge', { schedule: sch, assume: as, learners: nl }), sm = summarise(o);
     const row = { assumption: name, schedule: sch, learning: sm.learning.all, perEx: Object.fromEntries(['crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices'].map((ex) => [ex, sm.learning[ex]])),
       accEdge: sm.accEdge, calibration: sm.calibration.medianLogitErr, plateau: { fa: sm.plateau.falseAlarmRate, detect: sm.plateau.detectRate }, s11: sm.schedule11, secs: (Date.now() - t0) / 1000 };

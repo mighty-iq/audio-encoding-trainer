@@ -34,12 +34,18 @@ console.log('ex       run       fails ' + R.map((r) => r.slice(0, 7).padStart(8)
 for (const [ex, rows] of Object.entries(table)) for (const [name, row] of Object.entries(rows)) {
   console.log(ex.padEnd(8) + ' ' + name.padEnd(9) + String(row.fails).padStart(6) + ' ' + R.map((r) => String(row[r]).padStart(8)).join('') + String(row.heard).padStart(8) + ' ' + row.position);
 }
-// quieter-voice responder on one-voice Crowd trials (contract M0.1): the largest excess over chance in any bin
+// responders that hear the mix (Crowd: quieter voice, louder voice, the only moving voice) against the B9 floor, and
+// the memory responder (single players): the largest excess in any bin (target ≤ +0.05)
 for (const [name, res] of Object.entries(runs)) {
-  const qs = Object.entries(res.shortcuts.crowd || {}).filter(([, B]) => B.dev.quiet);
-  if (!qs.length) continue;
-  const worst = qs.reduce((a, [b, B]) => (B.dev.quiet.excess > a.x ? { x: B.dev.quiet.excess, b } : a), { x: -1, b: null });
-  console.log('quieter-voice responder · ' + name + ': ' + qs.length + ' bins, worst excess ' + worst.x.toFixed(3) + ' (' + worst.b + '), target quieter in ' +
-    (res.shortcuts.crowd.all.dev.quiet ? res.shortcuts.crowd.all.dev.quiet.quieter : 0) + ' trials (target ≤ +0.05)');
+  for (const r of ['quiet', 'loud', 'moving', 'memory']) {
+    for (const [ex, bins] of Object.entries(res.shortcuts)) {
+      const qs = Object.entries(bins).filter(([, B]) => B.dev[r]);
+      if (!qs.length) continue;
+      const worst = qs.reduce((a, [b, B]) => (B.dev[r].excess > a.x ? { x: B.dev[r].excess, b, B } : a), { x: -1, b: null, B: null });
+      const all = bins.all && bins.all.dev[r];
+      console.log(r.padEnd(7) + ' · ' + ex.padEnd(8) + name.padEnd(9) + ' ' + qs.length + ' bins, worst excess ' + worst.x.toFixed(3) + ' (' + worst.b + ', n ' + worst.B.dev[r].n + ')' +
+        (all ? ', all: acc ' + all.acc + ' vs ' + all.chance + (all.repeats !== undefined ? ', repeats ' + all.repeats : '') + (all.quieter !== undefined ? ', target quieter ' + all.quieter : '') : ''));
+    }
+  }
 }
 const jf = opt('json', null); if (jf) fs.writeFileSync(jf, JSON.stringify({ table, runs: Object.fromEntries(Object.entries(runs).map(([k, v]) => [k, v.shortcuts])) }, null, 1));

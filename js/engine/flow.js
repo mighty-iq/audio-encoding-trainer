@@ -22,7 +22,8 @@
   // dB dial's slope when the exercise has one (so Crowd's index reads in dB of voice level), else by 0.25/dB.
   function index(lr, ex, ck) {
     var meta = E.dialMeta[ex] || {}, ref = meta.primary ? E.dialDef(ex, meta.primary).slope : 0.25;
-    var act = lr.active(ex, { ctxKey: ck, allFamilies: true }), sum = 0, n = 0;
+    // live-voice dials (D9) stay out of the index, so it stays comparable before and after a kind enters
+    var act = lr.active(ex, { ctxKey: ck, allFamilies: true, live: [] }), sum = 0, n = 0;
     act.forEach(function (d) {
       var p = lr.post(ex, d, ck);
       if (!p.n) return;
@@ -169,8 +170,10 @@
     sc.set.talker = sc.set.talker || {};
     var k = dec.family || '_', v = sc.set.talker[k];
     if (v) { ctx.voices = [v]; return; }
+    // rotate across sets and days: the last sets' block voices are left out when the pool allows (generators skip
+    // ctx.recentVoices, and ctx.avoidVoices where they read it)
     var recent = ((sc.lr.state.tvoice || {})[sc.ex + '|' + k]) || [];
-    if (recent.length) ctx.avoidVoices = (ctx.avoidVoices || []).concat(recent);
+    if (recent.length) { ctx.avoidVoices = (ctx.avoidVoices || []).concat(recent); ctx.recentVoices = (ctx.recentVoices || []).concat(recent); }
   }
   function answer(sc, spec, response) {
     var lr = sc.lr, ex = sc.ex, res = E.score(spec, response), set = sc.set;

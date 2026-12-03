@@ -409,6 +409,18 @@
     if (run.level !== null) {
       dials[run.dial] = run.level;
       out.p = pAt(lr, ex, ck, act, dials, zs);
+      // the step is the condition; the exercise's dB dial carries the staircase inside it, so every condition is
+      // planned at the same target (R7 §13.5; Nahum 2010: configuration fixed, level adaptive)
+      var prim = E.dialMeta[ex] && E.dialMeta[ex].primary, pd = prim && prim !== run.dial && pins[prim] === undefined ? E.dialDef(ex, prim) : null;
+      if (pd && act.indexOf(pd) >= 0) {
+        var rp = levelFor(lr, ex, ck, act, pd, dials, target, rng, zs);
+        out.p = rp.p; out.primary = prim;
+        if (set.capLevels) {
+          if (!set.caps) set.caps = {};
+          if (set.caps[prim] === undefined) set.caps[prim] = dials[prim];
+          else if (pd.dir * (dials[prim] - set.caps[prim]) > 0) { dials[prim] = set.caps[prim]; out.p = pAt(lr, ex, ck, act, dials, zs); out.capped = true; }
+        }
+      }
       if (out.p < md.floor) {
         act.forEach(function (x) { if (x !== d && pins[x.id] === undefined) dials[x.id] = easiest(x); });
         out.p = pAt(lr, ex, ck, act, dials, zs);
