@@ -1,0 +1,125 @@
+/* ES.ui.packGate — "Loading sounds…" before a set or a tutorial (PLAN-v1.1 D1; brief m4-ui task 1).
+   On Pages and in the multi-file build, index.html carries the packs staged 'first' and the others arrive when a set
+   needs them: the gate asks the engine which packs the set's exercise reads in the player's pack phase
+   (ES.engine.packsNeeded; a set planned for a new player's first day reads only 'first' packs), loads the missing
+   ones through ES.core.loader, then decodes the recorded beds the set will most likely play first
+   (ES.engine.bedsNeeded → ES.audio.assets.preload; a bed's first decode costs 110–160 ms on a slow phone). It runs
+   before the trial view mounts, so never during a stimulus; nothing shows when nothing is missing (a first day, the
+   single file, packs already loaded), and the card appears only if loading takes longer than SHOW_MS.
+   - needed(what) → pack names the set or exercise reads (loaded or not); missing(what) → those not loaded yet.
+     what: a session set ({exId, plan:{packs:'first'|'all'}}), an exercise id, 'lab', or a list of them.
+   - run(host, what, opts) → {done: Promise<{ok, failed, waited}>, abort()}; opts: {name (shown), onSkip (adds
+     "Skip this set" after a failure)}. A failure says so and offers Try again; done resolves only when every pack
+     is in (or with skipped:true after Skip).
+   - prefetch(what) → Promise: loads quietly (between sets, for the next one); warm(what): decodes its likely beds. */
+(function (ES, win) {
+  'use strict';
+  var U = ES.core.util;
+  var SHOW_MS = 250;
+
+  function E() { return ES.engine || {}; }
+  function L() { return ES.core.loader; }
+  /** [exercise ids], and the pack phase a session set was planned in ('first' | null | undefined = the player's). */
+  function parse(what) {
+    var list = Array.isArray(what) ? what : [what], ex = [], phase;
+    list.forEach(function (w) {
+      if (!w) return;
+      if (typeof w === 'string') { ex.push(w); return; }
+      if (w.exId) ex.push(w.exId);
+      var p = w.plan && w.plan.packs;
+      if (p === 'first') phase = 'first'; else if (p === 'all' && phase !== 'first') phase = null;
+    });
+    return { ex: ex.filter(function (x, i, a) { return a.indexOf(x) === i; }), phase: phase };
+  }
+  function needed(what) {
+    var q = parse(what), fn = E().packsNeeded;
+    if (!q.ex.length || typeof fn !== 'function' || !L()) return [];
+    try { return fn(q.ex, q.phase === undefined ? {} : { phase: q.phase }) || []; } catch (e) { report(e); return []; }
+  }
+  function missing(what) { return L() ? L().missing(needed(what)) : []; }
+  function beds(what) {
+    var q = parse(what), fn = E().bedsNeeded;
+    if (!q.ex.length || typeof fn !== 'function') return [];
+    try { return fn(q.ex, q.phase === undefined ? {} : { phase: q.phase }) || []; } catch (e) { report(e); return []; }
+  }
+  /** Decode the beds the set will most likely play first, in the background (their packs are in by now). */
+  function warm(what) {
+    var A = ES.audio && ES.audio.assets, ids = beds(what);
+    if (!ids.length || !A || typeof A.preload !== 'function') return Promise.resolve({ ok: [], failed: [] });
+    var have = ids.filter(function (id) { var m = A.meta ? A.meta(id) : null; return !m || !m.pack || L().present(m.pack); });
+    return Promise.resolve(A.preload(have)).catch(function (e) { report(e); return { ok: [], failed: have }; });
+  }
+  function prefetch(what) {
+    var names = missing(what);
+    return names.length ? L().ensure(names) : Promise.resolve({ ok: [], failed: [] });
+  }
+  function report(e) {
+    if (win.console) console.error('[packs]', e);
+    if (ES._keepError) ES._keepError({ at: Date.now(), kind: 'packs', msg: String(e && e.message || e), stack: String(e && e.stack || '').slice(0, 800) });
+  }
+  function mb(bytes) { return (bytes / 1e6).toFixed(1); }
+
+  function run(host, what, opts) {
+    opts = opts || {};
+    var aborted = false, shown = false, showT = null, resolveDone, waited = false, t0 = Date.now();
+    var done = new Promise(function (r) { resolveDone = r; });
+    var names = missing(what);
+    if (!names.length) { warm(what); resolveDone({ ok: [], failed: [], waited: false }); return { done: done, abort: function () {} }; }
+    var total = L().bytesOf(names);
+    var text = U.el('p', { class: 'tut-text', role: 'status' }, 'Loading sounds…');
+    var bar = U.el('span', { class: 'gate-fill' });
+    var meter = U.el('div', { class: 'gate-meter', role: 'progressbar', 'aria-label': 'Sounds loaded', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0' }, bar);
+    var sizes = U.el('p', { class: 'tut-next', 'data-gate-size': '' }, total ? '0.0 of ' + mb(total) + ' MB' : '');
+    var acts = U.el('div', { class: 'actions gate-actions' });
+    var card = U.el('div', { class: 'tut-card card pack-gate', 'data-pack-gate': 'loading' }, [
+      U.el('p', { class: 'eyebrow mono' }, opts.name ? 'Sounds for ' + opts.name : 'Sounds'), text, meter, sizes, acts]);
+    function show() {
+      if (shown || aborted) return;
+      shown = true; waited = true;
+      U.clear(host);
+      host.appendChild(card);
+    }
+    function progress(p) {
+      if (aborted) return;
+      var f = p.bytesTotal ? p.bytes / p.bytesTotal : p.done / p.total;
+      bar.style.width = Math.round(100 * Math.max(0, Math.min(1, f))) + '%';
+      meter.setAttribute('aria-valuenow', String(Math.round(100 * f)));
+      if (total) sizes.textContent = mb(p.bytes) + ' of ' + mb(total) + ' MB';
+    }
+    function attempt() {
+      card.setAttribute('data-pack-gate', 'loading');
+      text.textContent = 'Loading sounds…';
+      U.clear(acts);
+      showT = setTimeout(show, SHOW_MS);
+      L().ensure(missing(what), { onProgress: progress }).then(function (r) {
+        if (aborted) return;
+        if (r.failed.length) { r.failed.forEach(function (f) { report(new Error(f.error)); }); fail(); return; }
+        // the beds decode before the first sound when the card is up anyway; otherwise in the background
+        var w = warm(what);
+        (shown ? w : Promise.resolve()).then(function () { finish({ ok: names, failed: [], waited: waited, ms: Date.now() - t0 }); });
+      });
+    }
+    function fail() {
+      if (showT) { clearTimeout(showT); showT = null; }
+      show();
+      card.setAttribute('data-pack-gate', 'failed');
+      text.textContent = 'Some sounds could not be loaded. Check the connection, then try again.';
+      U.clear(acts);
+      if (typeof opts.onSkip === 'function') acts.appendChild(ES.ui.button(opts.skipLabel || 'Skip this set', { kind: 'secondary', attrs: { 'data-gate-skip': '' }, onClick: function () {
+        finish({ ok: [], failed: names, waited: true, skipped: true }); opts.onSkip();
+      } }));
+      acts.appendChild(ES.ui.button('Try again', { kind: 'primary', attrs: { 'data-gate-retry': '' }, onClick: attempt }));
+    }
+    function finish(r) {
+      if (showT) { clearTimeout(showT); showT = null; }
+      if (aborted) return;
+      aborted = true;
+      if (shown && card.parentNode === host) host.removeChild(card);
+      resolveDone(r);
+    }
+    attempt();
+    return { done: done, abort: function () { if (showT) clearTimeout(showT); aborted = true; resolveDone({ ok: [], failed: [], aborted: true }); } };
+  }
+
+  ES.ui.packGate = { needed: needed, missing: missing, beds: beds, warm: warm, prefetch: prefetch, run: run, SHOW_MS: SHOW_MS };
+})(window.ES, window);

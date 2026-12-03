@@ -217,11 +217,17 @@
       if (!params.resume && s.active() && s.currentSet() && s.currentSet().exId === exId && !s.currentSet().results.length) s.afterTutorial();
       else ES.core.router.back();
     }
-    show();
+    // 1.1 plan D1: the exercise's sounds before the first step (ES.ui.packGate; nothing shows when they are in)
+    var gate = ES.ui.packGate && exId !== 'demo' ? ES.ui.packGate.run(host, exId, { name: info.name }) : null;
+    if (gate) {
+      cur.gate = gate;
+      gate.done.then(function (r) { if (!cur || cur.aborted || !r || r.aborted) return; cur.gate = null; show(); });
+    } else show();
   }
   function unmount() {
     if (cur) {
       cur.aborted = true;
+      if (cur.gate) cur.gate.abort();
       if (cur.timer) clearTimeout(cur.timer);
       if (cur.view) cur.view.abort();
       if (cur.onVis) document.removeEventListener('visibilitychange', cur.onVis);

@@ -3,6 +3,9 @@
 // inside a sandboxed srcdoc preview. Stylesheets are inlined with fonts as data URIs; every script that
 // index.html lists (core, data, audio packs, audio, engine, lab, game, exercises, screens, app) is inlined in
 // order. Nothing is fetched at run time.
+// 1.1 (PLAN-v1.1 D1): index.html lists only the packs staged 'first'; this file also inlines every lazy pack
+// (tools/build-index.mjs lazyPacks(), right after the first ones) and sets ES_CONFIG.packsInline, so ES.core.loader
+// never injects a script here: the single file stays offline-complete.
 // Usage: node tools/build-single.mjs [--test] [--out dist/earshot.html] [--srcdoc]
 //   --test    playtest build (window.ES_CONFIG = { testBuild: true })
 //   --srcdoc  also write <out>.srcdoc.html: a host page that runs the build in a sandboxed srcdoc iframe
@@ -10,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lazyPacks } from './build-index.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Lead ruling R6 (CONTRACTS-v1.1 §7, 2026-12-03): the single offline file keeps every pack and may grow to about 26 MB;
@@ -40,7 +44,16 @@ function safeScript(code) { return code.replace(/<\/(script)/gi, '<\\/$1').repla
 
 export function build(opts = {}) {
   let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  let scripts = 0, bytesJs = 0;
+  let scripts = 0, bytesJs = 0, lazy = 0;
+  // every pack in the file: the lazy ones go right after the packs index.html lists (or before js/audio)
+  const tags = lazyPacks().filter((p) => html.indexOf('<script src="' + p.file + '"></script>') < 0).map((p) => '<script src="' + p.file + '"></script>');
+  if (tags.length) {
+    const packTags = [...html.matchAll(/<script src="audio\/pack-[^"]+"><\/script>\n?/g)];
+    const at = packTags.length ? packTags[packTags.length - 1].index + packTags[packTags.length - 1][0].length
+      : html.indexOf('<script src="js/audio/');
+    if (at < 0) warnings.push('no place for the lazy packs: index.html has neither packs nor js/audio');
+    else { html = html.slice(0, at) + tags.join('\n') + '\n' + html.slice(at); lazy = tags.length; }
+  }
   // The single file is never installed as an app (js/core/pwa.js registers no worker for inline scripts): no manifest
   // or home-screen icon link, which would point at files it does not carry.
   html = html.replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>\n?/g, '');
@@ -52,9 +65,10 @@ export function build(opts = {}) {
     scripts++; bytesJs += code.length;
     return '<script>/* ' + src + ' */\n' + safeScript(code) + '\n</script>';
   });
-  if (opts.test) html = html.replace('<!-- scripts:begin -->', '<!-- scripts:begin -->\n<script>window.ES_CONFIG = Object.assign(window.ES_CONFIG || {}, { testBuild: true });</script>');
+  const flags = Object.assign({ packsInline: true }, opts.test ? { testBuild: true } : {});
+  html = html.replace('<!-- scripts:begin -->', '<!-- scripts:begin -->\n<script>window.ES_CONFIG = Object.assign(window.ES_CONFIG || {}, ' + JSON.stringify(flags) + ');</script>');
   html = html.replace(/<!-- scripts:(begin|end) -->\n?/g, '');
-  return { html, scripts, bytesJs };
+  return { html, scripts, bytesJs, lazy };
 }
 function srcdocHost(html) {
   const esc = html.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
@@ -69,7 +83,7 @@ function main() {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, res.html);
   const size = Buffer.byteLength(res.html);
-  console.log(path.relative(ROOT, out) + ': ' + (size / 1e6).toFixed(2) + ' MB, ' + res.scripts + ' scripts' + (has('--test') ? ', test build' : ''));
+  console.log(path.relative(ROOT, out) + ': ' + (size / 1e6).toFixed(2) + ' MB, ' + res.scripts + ' scripts (' + res.lazy + ' lazy packs inlined)' + (has('--test') ? ', test build' : ''));
   if (has('--srcdoc')) {
     const host = out.replace(/\.html$/, '') + '.srcdoc.html';
     fs.writeFileSync(host, srcdocHost(res.html));

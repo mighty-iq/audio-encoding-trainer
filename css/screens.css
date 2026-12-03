@@ -250,3 +250,9 @@
 .ex-head .h-small { margin: 0; }
 .ex-short { margin: 6px 0 2px; }
 .ex-bet { margin: 2px 0 8px; }
+
+/* 1.1 plan D1: "Loading sounds…" before a set or a tutorial whose sounds are not in yet (js/ui/packgate.js). */
+.gate-meter { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.gate-fill { display: block; height: 100%; width: 0; background: var(--ink); transition: width .2s ease-out; }
+.gate-actions { margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .gate-fill { transition: none; } }

@@ -119,6 +119,9 @@
     root.appendChild(wrap);
     ES.core.chimera.takeInto(invites);
     if (ES.core.playtest.enabled()) setTimeout(function () { ES.core.playtest.sampleFrames('results', 1000); }, 300);
+    // plan D1: the next set's sounds load now, between sets (no stimulus plays here), so its start rarely waits
+    var nx = S.sets[set.index + 1];
+    if (nx && !S.demo && ES.ui.packGate) ES.ui.packGate.prefetch(nx).catch(function () { /* the set's own gate retries */ });
   }
   function sessionDone(root, S) {
     var total = U.sum(S.sets.map(function (s) { return s.activeMs || 0; }));

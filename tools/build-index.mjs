@@ -4,11 +4,20 @@
 // ex → ui → screens → app. Each area may pin its own order with `<area>/load-order.txt` (one path per line,
 // relative to the area folder, `#` starts a comment, `*` alone = every remaining file in alphabetical order);
 // otherwise the defaults below apply and unknown files follow in alphabetical order.
+// 1.1 (PLAN-v1.1 D1, lazy packs): index.html lists only the sound packs that data/packs.js stages 'first' (what a
+// new player's first day plays); the others ('later', 'lab') are loaded when a set needs them by ES.core.loader
+// (js/core/loader.js). A pack file that data/packs.js does not know, or a table without stages (1.0 data), is listed
+// as before. tools/build-single.mjs inlines every pack; tools/build-sw.mjs precaches the lazy ones too.
 // Usage: node tools/build-index.mjs           rewrite index.html
 //        node tools/build-index.mjs --check   exit 1 if index.html is out of date
 //        node tools/build-index.mjs --list    print the order
+//        node tools/build-index.mjs --rev REV write index.html for the files of commit REV (its tree, its
+//                                             load-order.txt files and data/packs.js), e.g. to commit a block
+//                                             that names only committed files while others' work sits on disk
+//        --lazy                               print the lazy packs (name, file, stage) and exit
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,7 +26,7 @@ const BEGIN = '<!-- scripts:begin -->', END = '<!-- scripts:end -->';
 export const AREAS = [
   { dir: 'js/core', order: ['ns.js', 'util.js', 'rng.js', 'store-schema.js', 'store-merge.js', 'store.js', 'clock.js', 'router.js', 'ui.js', 'field.js', 'answer.js', 'chimera.js', 'playtest.js', 'download.js'] },
   { dir: 'data', order: ['voices.js', 'vocab.js', 'manifest.js', 'packs.js'], shallow: true },
-  { dir: 'audio', match: /^pack-[a-z0-9_-]+\.js$/i, shallow: true },
+  { dir: 'audio', match: /^pack-[a-z0-9_-]+\.js$/i, shallow: true, packs: true },
   { dir: 'js/audio', order: ['ctx.js', 'dsp/core.js', 'dsp/fft.js', 'dsp/filter.js', 'dsp/tsm.js', 'dsp/vocode.js', 'dsp/whisper.js', 'dsp/noise.js',
     'dsp/room.js', 'dsp/mix.js', 'dsp/*', 'assets.js', 'render-prep.js', 'render-native.js', 'render.js', 'live.js'] },
   { dir: 'js/engine', order: ['dials.js', 'learner.js', 'items/common.js', 'items/data.js', 'items/crowd.js', 'items/far.js', 'items/strange.js',
@@ -31,19 +40,74 @@ export const AREAS = [
   { file: 'js/app.js' }
 ];
 
-function walk(abs, rel, shallow, out) {
-  if (!fs.existsSync(abs)) return out;
-  for (const ent of fs.readdirSync(abs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    const r = rel ? rel + '/' + ent.name : ent.name;
-    if (ent.isDirectory()) { if (!shallow && !ent.name.startsWith('.') && ent.name !== 'node_modules') walk(path.join(abs, ent.name), r, false, out); }
-    else if (ent.name.endsWith('.js')) out.push(r);
+/** Files of the working tree: list(dir, shallow) → relative paths of .js files under dir; read(rel) → text | null. */
+export function diskSource(root = ROOT) {
+  function walk(abs, rel, shallow, out) {
+    if (!fs.existsSync(abs)) return out;
+    for (const ent of fs.readdirSync(abs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const r = rel ? rel + '/' + ent.name : ent.name;
+      if (ent.isDirectory()) { if (!shallow && !ent.name.startsWith('.') && ent.name !== 'node_modules') walk(path.join(abs, ent.name), r, false, out); }
+      else if (ent.name.endsWith('.js')) out.push(r);
+    }
+    return out;
   }
-  return out;
+  return {
+    list: (dir, shallow) => walk(path.join(root, dir), '', shallow, []),
+    exists: (rel) => fs.existsSync(path.join(root, rel)),
+    read: (rel) => { try { return fs.readFileSync(path.join(root, rel), 'utf8'); } catch (e) { return null; } }
+  };
 }
-function orderFile(dir) {
-  const f = path.join(ROOT, dir, 'load-order.txt');
-  if (!fs.existsSync(f)) return null;
-  return fs.readFileSync(f, 'utf8').split(/\r?\n/).map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
+/** Files of a commit (git ls-tree and git show), for --rev. */
+export function gitSource(rev, root = ROOT) {
+  const git = (...args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const res = git('ls-tree', '-r', '--name-only', rev);
+  if (res.status !== 0) throw new Error('git ls-tree ' + rev + ' failed: ' + res.stderr);
+  const all = res.stdout.split('\n').filter(Boolean);
+  const set = new Set(all);
+  return {
+    list: (dir, shallow) => all.filter((f) => f.startsWith(dir + '/') && f.endsWith('.js'))
+      .map((f) => f.slice(dir.length + 1))
+      .filter((r) => !shallow || !r.includes('/'))
+      .filter((r) => !r.split('/').some((seg) => seg.startsWith('.') || seg === 'node_modules'))
+      .sort((a, b) => {      // the order of the disk walk: per folder, entries by name
+        const pa = a.split('/'), pb = b.split('/');
+        for (let i = 0; i < Math.min(pa.length, pb.length); i++) if (pa[i] !== pb[i]) return pa[i].localeCompare(pb[i]);
+        return pa.length - pb.length;
+      }),
+    exists: (rel) => set.has(rel),
+    read: (rel) => { if (!set.has(rel)) return null; const r = git('show', rev + ':' + rel); return r.status === 0 ? r.stdout : null; }
+  };
+}
+
+/** data/packs.js as {name: {file, stage, fileBytes, …}}, or null when it is missing or not in the generated form. */
+export function packTable(src = diskSource()) {
+  const text = src.read('data/packs.js');
+  if (!text) return null;
+  const m = /ES\.data\.packs\s*=\s*(\{[\s\S]*\})\s*;?\s*$/.exec(text.trim());
+  if (!m) return null;
+  try { return JSON.parse(m[1]); } catch (e) { return null; }
+}
+/** Whether index.html lists this pack file (rel to audio/): staged 'first', or not known to a staged table. */
+function eager(table, rel) {
+  if (!table) return true;
+  const name = rel.replace(/^pack-/, '').replace(/\.js$/, '');
+  const p = table[name];
+  if (!p || typeof p !== 'object' || !p.stage) return true;
+  return p.stage === 'first';
+}
+/** The packs that load on demand: [{name, file, stage, fileBytes}] (files that exist), in the table's order. */
+export function lazyPacks(src = diskSource()) {
+  const table = packTable(src);
+  if (!table) return [];
+  return Object.keys(table).filter((n) => table[n] && table[n].stage && table[n].stage !== 'first')
+    .map((n) => ({ name: n, file: typeof table[n].file === 'string' ? table[n].file : 'audio/pack-' + n + '.js', stage: table[n].stage, fileBytes: table[n].fileBytes || 0 }))
+    .filter((p) => src.exists(p.file));
+}
+
+function orderFile(src, dir) {
+  const text = src.read(dir + '/load-order.txt');
+  if (text == null) return null;
+  return text.split(/\r?\n/).map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
 }
 function matches(pattern, rel) {
   if (pattern === '*') return !rel.includes('/');
@@ -51,11 +115,12 @@ function matches(pattern, rel) {
   return pattern === rel;
 }
 /** Ordered, repository-relative script paths for one area. */
-function areaFiles(area) {
-  if (area.file) return fs.existsSync(path.join(ROOT, area.file)) ? [area.file] : [];
-  let files = walk(path.join(ROOT, area.dir), '', area.shallow, []);
+function areaFiles(area, src, table) {
+  if (area.file) return src.exists(area.file) ? [area.file] : [];
+  let files = src.list(area.dir, area.shallow);
   if (area.match) files = files.filter((f) => area.match.test(f));
-  const order = orderFile(area.dir) || area.order || ['*'];
+  if (area.packs) files = files.filter((f) => eager(table, f));
+  const order = orderFile(src, area.dir) || area.order || ['*'];
   const placed = new Set(), out = [];
   const take = (f) => { if (!placed.has(f)) { placed.add(f); out.push(f); } };
   order.forEach((p, i) => {
@@ -68,14 +133,21 @@ function areaFiles(area) {
   files.forEach(take);
   return out.map((f) => area.dir + '/' + f);
 }
-export function scriptList() { return AREAS.flatMap(areaFiles); }
+export function scriptList(src = diskSource()) {
+  const table = packTable(src);
+  return AREAS.flatMap((a) => areaFiles(a, src, table));
+}
 
 export function render(list) {
   return [BEGIN, ...list.map((f) => '<script src="' + f + '"></script>'), END].join('\n');
 }
 function main() {
-  const args = new Set(process.argv.slice(2));
-  const list = scriptList();
+  const argv = process.argv.slice(2), args = new Set(argv);
+  const ri = argv.indexOf('--rev'), rev = ri >= 0 ? argv[ri + 1] : null;
+  if (ri >= 0 && (!rev || rev.startsWith('--'))) { console.error('--rev needs a commit'); process.exit(2); }
+  const src = rev ? gitSource(rev) : diskSource();
+  if (args.has('--lazy')) { lazyPacks(src).forEach((p) => console.log(p.name + '\t' + p.file + '\t' + p.stage)); return; }
+  const list = scriptList(src);
   if (args.has('--list')) { console.log(list.join('\n')); return; }
   const file = path.join(ROOT, 'index.html');
   const html = fs.readFileSync(file, 'utf8');
@@ -88,6 +160,6 @@ function main() {
     return;
   }
   if (next !== html) fs.writeFileSync(file, next);
-  console.log('index.html: ' + list.length + ' scripts' + (next === html ? ' (unchanged)' : ' (updated)'));
+  console.log('index.html: ' + list.length + ' scripts' + (rev ? ' (files of ' + rev + ')' : '') + (next === html ? ' (unchanged)' : ' (updated)'));
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

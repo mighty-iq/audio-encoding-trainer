@@ -3,7 +3,9 @@
    hidden: a slim bar with Pause, the exercise and its level, progress dots (progress only, never a score),
    Help, and a playtest Note in test builds. A hidden tab stops the sound and opens the pause sheet.
    1.1: each trial names its condition (ES.ui.trialCue, plan B2), and the listen-only blocks the set's flow asks for
-   run between trials (ES.ui.listenBlock, plan B1) before the set goes on or ends. */
+   run between trials (ES.ui.listenBlock, plan B1) before the set goes on or ends.
+   1.1 plan D1: before the set's first trial (keyword or custom view) the sounds it reads are loaded
+   (ES.ui.packGate: "Loading sounds…" only when a pack is missing), so no stimulus ever waits for a pack. */
 (function (ES, win) {
   'use strict';
   var U = ES.core.util;
@@ -66,13 +68,27 @@
     cur.onVis = onVis;
     document.addEventListener('visibilitychange', onVis);
 
-    if (info.view === 'custom' && typeof info.custom === 'function') { runCustom(host, set, info); return; }
+    var packsOk = false;
+    if (info.view === 'custom' && typeof info.custom === 'function') { withPacks(function () { runCustom(host, set, info); }); return; }
     loop();
 
+    /** The set's sounds, once per mount, before anything plays (plan D1); a failure offers Try again or Skip. */
+    function withPacks(then) {
+      if (packsOk || !ES.ui.packGate) { packsOk = true; then(); return; }
+      var g = ES.ui.packGate.run(host, set, { name: set.plan.title || info.name, onSkip: function () { if (cur && !cur.aborted) sess.endSetEarly({ reason: 'sounds' }); } });
+      cur.gate = g;
+      g.done.then(function (r) {
+        if (cur) cur.gate = null;
+        if (!cur || cur.aborted || !r || r.aborted || r.skipped) return;
+        packsOk = true;
+        then();
+      });
+    }
     function loop() {
       if (!cur || cur.aborted || !sess.active()) return;
       var s = sess.currentSet();
       if (s !== set) return;
+      if (!packsOk) { withPacks(loop); return; }
       if (listenNow(set)) return;                                  // a listen-only block is due (after its trials)
       if (set.results.length >= set.n) { sess.finishSet(); return; }
       paintDots(dots, set);
@@ -201,6 +217,7 @@
   function unmount() {
     if (cur) {
       cur.aborted = true;
+      if (cur.gate) cur.gate.abort();
       if (cur.view && typeof cur.view.abort === 'function') cur.view.abort();
       document.removeEventListener('visibilitychange', cur.onVis);
       // Left mid-set (Back, Help → tutorial): the set waits; invitations may show again and the clock rests.
