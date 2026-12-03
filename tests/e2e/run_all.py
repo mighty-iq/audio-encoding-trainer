@@ -5,6 +5,7 @@
     tools/with-browser.sh python3 tests/e2e/run_all.py open layout  only suites whose name contains a filter
     tools/with-browser.sh python3 tests/e2e/run_all.py --all        also every other owner's suite (STANDALONE)
     tools/with-browser.sh python3 tests/e2e/run_all.py --only=lab   only the STANDALONE suites whose file name has "lab"
+    tools/with-browser.sh python3 tests/e2e/run_all.py --only=shell only the shell suites (as with no flag)
     tools/with-browser.sh python3 tests/e2e/run_all.py --strict     fail on page errors from other owners' files too
 Under the wrapper the run uses the wrapper's browser slot; started without it, it takes one slot itself. The other
 owners' suites run one after another as subprocesses inside the same slot (one browser at a time).
@@ -43,7 +44,8 @@ def main():
     flags = {a for a in args if a.startswith('--')}
     filters = [a for a in args if not a.startswith('--')]
     only = [a.split('=', 1)[1] for a in flags if a.startswith('--only=')]
-    suites = [] if only else sorted(p.stem for p in HERE.glob('shell_*.py'))
+    # --only=shell selects the shell's own suites (shell_*.py); any other name selects other owners' scripts
+    suites = sorted(p.stem for p in HERE.glob('shell_*.py')) if (not only or 'shell' in only) else []
     if filters:
         suites = [s for s in suites if any(f in s for f in filters)]
     extra = [c for c in STANDALONE if '--all' in flags or any(o in c[0] for o in only)]

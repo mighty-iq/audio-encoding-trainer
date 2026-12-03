@@ -1,0 +1,58 @@
+/* ES.ui.trialAudio — the trial view's sound helpers (split out of js/ui/trialview.js on 2026-12-03, 1.0.1):
+   render(trial, which) → Promise<buffer>: the stimulus (which = null) or replay `which`, always with the trial's own
+   seed; play(buf) → { stop(), ended: Promise<{silent?, stopped?, reason?}> } plays it once; withTimeout(p, ms) and
+   renderMs() end a render that hangs (RV L7). Demo trials (meta.demo) are tone mixes made by ES.ui.demo. */
+(function (ES, win) {
+  'use strict';
+
+  function isDemo(trial) { return !!(trial && trial.meta && trial.meta.demo); }
+  function replay(trial, i) { var r = trial && trial.feedback && trial.feedback.replays && trial.feedback.replays[i]; return r || null; }
+  function replaySpec(trial, i) { var r = replay(trial, i); return r ? r.audio : null; }
+  function render(trial, which) {
+    if (isDemo(trial)) return ES.ui.demo.render(trial, which == null ? null : (replaySpec(trial, which) || {}).only);
+    var spec = which == null ? trial.audio : replaySpec(trial, which);
+    // The trial's own seed for every replay: "again" is the identical sound, and "target alone" processes the
+    // target exactly as in the mix (the renderer keys its random streams by role and clip).
+    return Promise.resolve(ES.audio.render(spec, { seed: String(trial.seed) }))
+      .then(function (r) { return r && r.buffer ? r.buffer : r; });
+  }
+  /** Wait (briefly) for a running audio context; resolves true when sound can come out. */
+  function audioReady(real) {
+    var A = real ? ES.audio.ctx : null;
+    if (A && typeof A.state === 'function') {
+      if (A.state() === 'running') return Promise.resolve(true);
+      return Promise.resolve(typeof A.unlock === 'function' ? A.unlock(700) : null).then(function () { return A.state() === 'running'; }, function () { return false; });
+    }
+    var c = ES.ui.sound.ctx();
+    if (!c) return Promise.resolve(false);
+    if (c.state === 'running') return Promise.resolve(true);
+    try { c.resume(); } catch (e) { /* ignore */ }
+    return new Promise(function (res) { setTimeout(function () { res(c.state === 'running'); }, 400); });
+  }
+  /** Play once. ended resolves {silent:true} when no sound came out (no or suspended context, ok:false, a throw):
+      such a play is not a heard trial (RV H2). */
+  function play(buf) {
+    var real = !!(buf && typeof buf.getChannelData === 'function' && ES.audio && typeof ES.audio.play === 'function');
+    var stopped = false, inner = null;
+    var ended = audioReady(real).then(function (ok) {
+      if (stopped) return { stopped: true };
+      if (!ok) return { silent: true, reason: 'suspended' };
+      inner = real ? (ES.audio.play(buf) || {}) : ES.ui.sound.play(buf);
+      return Promise.resolve(inner.ended).then(function (r) {
+        if (real) return { silent: !!(r && r.ok === false), reason: r && r.reason };
+        return { silent: !!(r && r.silent) };
+      }, function () { return { silent: true, reason: 'error' }; });
+    });
+    return { stop: function () { stopped = true; try { if (inner && inner.stop) inner.stop(); } catch (e) { /* ignore */ } }, ended: ended };
+  }
+  /** A render that hangs ends in the error state (Skip) after 15 s (RV L7; ES_CONFIG.renderTimeoutMs for tests). */
+  function renderMs() { var v = ES.CONFIG && +ES.CONFIG.renderTimeoutMs; return v > 0 ? v : 15000; }
+  function withTimeout(p, ms) {
+    return new Promise(function (res, rej) {
+      var t = setTimeout(function () { rej(new Error('The sound took too long to prepare.')); }, ms);
+      p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
+    });
+  }
+
+  ES.ui.trialAudio = { isDemo: isDemo, replay: replay, replaySpec: replaySpec, render: render, play: play, renderMs: renderMs, withTimeout: withTimeout };
+})(window.ES, window);

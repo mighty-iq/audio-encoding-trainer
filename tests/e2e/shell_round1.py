@@ -322,7 +322,11 @@ def l1(h, c):
     pg.evaluate("""() => { const r = ES.ui.demo.render; window.__plays = 0;
       ES.ui.demo.render = function (t, o) { return new Promise(function (res) { setTimeout(function () { res(r(t, o)); }, 1500); }); };
       const p = ES.ui.sound.play; ES.ui.sound.play = function (b) { window.__plays++; return p.apply(this, arguments); };
-      if (ES.audio && ES.audio.play) { const q = ES.audio.play; ES.audio.play = function () { window.__plays++; return q.apply(this, arguments); }; } }""")
+      if (ES.audio && ES.audio.play) { const q = ES.audio.play; ES.audio.play = function () { window.__plays++; return q.apply(this, arguments); }; }
+      // 1.0-style trials (no with-words replay, so a miss starts no replay by itself): the key is tapped at once,
+      // while its sound is still rendering. A pause during the 1.0.1 with-words lead is checked in shell_m0.
+      const mk = ES.ui.demo.make; ES.ui.demo.make = function () { const t = mk.apply(this, arguments);
+        t.feedback.replays = t.feedback.replays.map(function (x) { return { label: x.label, audio: x.audio }; }); return t; }; }""")
     pg.click('[data-start]')
     wait_state(pg, 'answer', 20000)
     answer_current(pg, False)

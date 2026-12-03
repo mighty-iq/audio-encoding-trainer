@@ -19,7 +19,7 @@
     ] },
     tips: ['The red dot in the picture is the voice to follow; blue dots are the others.',
       'The two voices have different pitches. Lock on to the red one’s pitch from its first beep.',
-      'After an answer you can hear the red voice alone, then the mix again.']
+      'After a miss the mix plays again with the answer on screen; you can also hear the red voice alone.']
   };
 
   /** make(rng, {dials:{tmr}, twoSlots, anchor, warmup}) → a TrialSpec-shaped demo trial. */
@@ -49,9 +49,10 @@
       setting: { dials: { tmr: tmr }, focus: 'tmr', anchor: !!opts.anchor, warmup: !!opts.warmup },
       audio: { demo: { ft: ft, fm: fm, tOn: tOn, mOn: mOn, beep: beep, dur: dur, tmr: tmr, azT: azT, azM: azM } },
       question: { prompt: 'Follow the red voice. How many times did it beep?', slots: slots },
+      // the mix again is the with-words replay (plan A5): after a miss it plays by itself with this text on screen
       feedback: {
         text: 'Red beeped ' + U.plural(count, 'time') + '; blue beeped ' + U.plural(mcount, 'time') + '.',
-        replays: [{ label: 'Red alone', audio: { only: 'target' } }, { label: 'Again', audio: { only: null } }]
+        replays: [{ label: 'Red alone', audio: { only: 'target' } }, { label: 'Again, with the words', audio: { only: null }, showText: true }]
       },
       picture: { voices: [{ id: 'red', role: 'target', az: azT, dist: 1.6, label: 'Red' }, { id: 'blue', role: 'masker', az: azM, dist: 2.4, label: 'Blue' }] },
       meta: { demo: true, probe: false, items: [String(count)], voices: ['red', 'blue'] }

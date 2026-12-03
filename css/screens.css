@@ -52,10 +52,13 @@
 .tb-mid { flex: 1; display: flex; flex-direction: column; gap: 7px; }
 .tb-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; white-space: nowrap; overflow: hidden; }
 .tb-title { flex: 0 1 auto; min-width: 3em; max-width: 55%; font-weight: 700; font-size: var(--fs-2); overflow: hidden; text-overflow: ellipsis; }
-/* The level: the dial's name may shorten, its value never does (FRESH-B C6). */
-.tb-level { flex: 1 1 auto; min-width: 0; display: flex; justify-content: flex-end; font-size: 12px; color: var(--ink-2); }
-.tb-lab { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tb-val { flex: none; color: var(--ink); white-space: nowrap; }
+/* The level: the dial's name shortens first; the value stays whole while the name has room to give (FRESH-B C6).
+   A value longer than the room left (a long level name on a 360 px phone) stays inside its own box and loses its
+   start, never its number ("…accented voice, +10 dB"), so it never runs over the title (1.0.1). */
+.tb-level { flex: 1 1 auto; min-width: 0; display: flex; justify-content: flex-end; overflow: hidden; font-size: 12px; color: var(--ink-2); }
+.tb-lab { flex: 0 100000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }   /* pre: keeps the space after " · " */
+.tb-val { flex: 0 1 auto; min-width: 0; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
+.tb-val > bdi { direction: ltr; unicode-bidi: isolate; }
 .tb-chip { flex: none; }
 /* Test builds: the in-bar Note stays small so titles and the step count keep their room (RV P19). */
 .tb-note { flex: none; padding: 0 8px; min-width: 0; font-size: 12px; }

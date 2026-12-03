@@ -179,3 +179,44 @@ all failing before). Status per finding:
   the dropped writes across reloads. The two-tab M5 case now runs on the suite's http origin (0 of 8 failed,
   against about 1 in 6 on file://). The store also takes either `$wipe` event, with the old value as the signal
   when only the removal arrives. The tab copy of the running session stays as the guard for reloads.
+
+## 2026-12-03 14:37 UTC — M0 (Earshot 1.0.1): options after the sound, hear it again with the words, version
+- M0.4 (plan A2 core), js/ui/trialview.js: every trial view (Play, tutorials, voices-own) starts with
+  `.trial-answer.is-held` (visibility hidden, its space kept) and shows the options only when the sound has ended
+  (openAnswer; showExample for tutorial examples; Echo's delayMs still holds them for its delay). A pause during the
+  sound replays it with the options still hidden; replays in feedback never hide them. Tutorial hints (js/ui/tutorial.js):
+  "Next: listen; when the sound ends, the answer is marked." / "…when the sound ends, tap your answer." No tutorial
+  step text in js/ex relied on seeing the options during the sound (checked every keyword exercise's steps).
+- M0.5 (plan A5): after every miss (`!result.correct`, partly right included; set and practice) the first replay with
+  `showText:true` plays by itself. Words: the review's words line, else feedback.text on its own line
+  (`.fb-words[data-words]`; the generic feedback line then leaves it out), unless the review text already holds it.
+  When it plays first it starts WORDS_LEAD_MS = 1000 ms after the words appear (Sohoglu & Davis 2016 showed each word
+  about 1 s before the degraded one; text any time before word onset helped equally, Sohoglu 2014; R2 §3.3). A review
+  `auto` list that names it keeps its order, else it plays first and the list follows. The status shows each replay's
+  label. Next stops it; a pause in the lead or during it stops it for good (RV L1 token). A tapped with-words replay
+  shows the words too; it always has a replay key. Trials without one keep the 1.0 behaviour. The shell's tone demo
+  now marks its "Again" (the mix) as its with-words replay (tips text updated).
+- Version 1.0.1 (js/core/ns.js); About, the backup's appVersion and the playtest report read ES.VERSION. About's "How it
+  works" now says what 1.0.1 does (answers after the sound; after a miss most exercises replay with the words; Seek is
+  the exception). 1.0.0 saves load unchanged: tests/unit/core.version.test.mjs carries a save and a backup written by the
+  1.0.0 store code (release commit) for a simulated player: same records, no rewrite on load, the backup imports whole.
+- js/ui/trialaudio.js: the trial view's render/play/time-out helpers moved out of trialview.js (now 373 lines);
+  tools/build-index.mjs order and index.html updated; sw.js precache needs its usual rebuild at release (+1 file).
+- Trial bar (seen in 360 px screenshots, pre-existing): a level value longer than the bar (Strange's "an easier accented
+  voice, +10 dB") ran over the exercise title. It now stays in its own box and loses its start, never its number; the
+  dial name still shortens first; the space after " · " is kept (css/screens.css .tb-*, js/ui/screens/play.js setLevel).
+- tests/e2e/run_all.py: `--only=shell` ran no suite at all; it now runs the shell suites.
+- Tests: new suite tests/e2e/shell_m0.py (56 checks: options hidden and closed during the sound, number key inert,
+  shown after it in the same place, no scroll at 360×640, replay and pause keep them; with-words after a miss, words
+  first by ~1 s, same mix, Next stops it, review order kept or with-words first, no-showText trials unchanged, right
+  answers no replay, practice too, pause during the lead; tutorial example and practice; real Crowd and Strange;
+  version in About, backup, playtest report). shell_round1 L1 now runs on 1.0-style trials (its scenario: a replay key
+  tapped while its sound still renders). Results: unit 229/229 on HEAD + these changes (5 new), 230/230 in the shared
+  tree; browser `--only=shell` in the shared tree 1,010/1,011 (L1's setup, then fixed), m0 + round1 again 173/173;
+  one full run on a clean export of HEAD + these changes 1,013/1,013 (layout 549, round1 117, session 80, m0 55,
+  round2 42, open 40, ui 32, download 26, real 21, storage 21, srcdoc 17, playtest 13; its one warning: HEAD's Crowd
+  has no with-words replay yet, a check that passed in the shared tree with m0-app's work). Other owners' suites on HEAD + these changes: 11 of 12 pass (ex_a ×3, ex_b ×5, lab, game, pwa);
+  audio_render --quick misses only its 250 ms render-time budget at a load average of 8–11 on 2 CPUs (js/audio
+  untouched). Single file 12.99 MB builds and plays from file:// (Crowd, Echo, Repair checked).
+- Open: exA's FRESH-A p-072 request (bigger field minimum in the tutorial example) is still open; the 12 MB budget
+  (single file 12.99 MB) is the lead's lazy-pack item.

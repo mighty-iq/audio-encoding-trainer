@@ -20,14 +20,16 @@
     if (n > 30) { ol.appendChild(U.el('li', { class: 'dots-count mono' }, Math.min(done + 1, n) + '/' + n)); return; }
     for (var i = 0; i < n; i++) ol.appendChild(U.el('li', { class: i < done ? 'is-done' : i === done ? 'is-now' : '' }));
   }
-  /** The level in the bar: the dial's name may shorten, its value never does (FRESH-B C6). */
+  /** The level in the bar: the dial's name shortens first, its value only when it alone is too long for the bar,
+      and then from its start (FRESH-B C6; css/screens.css .tb-val). The value sits in a <bdi> so its own
+      left-to-right order holds inside the right-to-left box that puts the cut at the start. */
   function setLevel(el, text) {
     U.clear(el);
     text = String(text || '');
     var i = text.lastIndexOf(' · ');
-    if (i < 0) { el.appendChild(U.el('span', { class: 'tb-val' }, text)); return; }
+    if (i < 0) { el.appendChild(U.el('span', { class: 'tb-val' }, U.el('bdi', null, text))); return; }
     el.appendChild(U.el('span', { class: 'tb-lab' }, text.slice(0, i + 3)));
-    el.appendChild(U.el('span', { class: 'tb-val' }, text.slice(i + 3)));
+    el.appendChild(U.el('span', { class: 'tb-val' }, U.el('bdi', null, text.slice(i + 3))));
   }
   function savedChip() {
     var st = ES.core.store.status();

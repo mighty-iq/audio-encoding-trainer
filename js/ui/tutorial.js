@@ -164,7 +164,8 @@
       attempt = attempt || 1;
       U.clear(host);
       var cap = U.el('p', { class: 'tut-caption', 'data-step': st.kind }, [st.text || '', ' ', U.el('span', { class: 'tut-next-inline' },
-        st.kind === 'demo' ? 'Next: listen; the answer is marked after the sound.' : 'Next: listen, then tap your answer.')]);
+        // 1.0.1 (plan A2): the options appear only when the sound has ended, and the hint says so
+        st.kind === 'demo' ? 'Next: listen; when the sound ends, the answer is marked.' : 'Next: listen; when the sound ends, tap your answer.')]);
       var slot = U.el('div', { class: 'tut-trial' });
       host.appendChild(cap);
       host.appendChild(slot);
