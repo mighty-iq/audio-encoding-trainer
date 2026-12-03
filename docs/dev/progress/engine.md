@@ -562,3 +562,112 @@ Open
 - Shell: requests 16:18 (labels, listen-only blocks, planner fields, today's amount, store v2 migrations, v2 rows,
   plateau kinds) and index.html (build-index) — until then the app runs the engine on the 1.0 schedule.
 - engine-m0's two M0.1 tests (lead's call; I can rewrite them as 1.1 level-responder tests).
+
+## 1.1 m4-engine (builder m4-engine, 2026-12-03 UTC; brief docs/dev/briefs/m4-engine.md; owner of js/engine/** since)
+Part 1, follow-ups
+- R7 recorded beds (js/engine/items/beds.js, new; data.js recorded/bedSpec/noiseMix; far, echo, crowd, voices): every
+  recorded ambience is this player's least-heard stretch, pooled over the recordings the trial may use (the scene's
+  kinds first: 1 hearing per half-second of penalty for other kinds), and none when even that stretch reaches 3
+  hearings somewhere (live babble and synthetic noise stand in). Far and Echo offer a recording on 45 % of trials and
+  may use any kind. Record: learner.state.bedx[bed] = {w: UTC week, c: [this week, last week, the week before] as
+  base-36 digit strings, one per half-second, at}; any 14-day window lies inside three calendar weeks, so the sum is
+  an upper bound. flow counts each trial, its with-words replay after a miss, the "I didn't catch it" replay and
+  listen-only items. Seek's scene loops a short stretch of its bed for the whole search, so Seek now uses live babble
+  (from variety 0.4 also reversed or modulated babble), never a recording (Seek is m6-seek's file since the handover).
+  Check (tests/sim/beds.mjs, planner + flow + real generators, data as built): the most-heard half-second in any 14-day
+  window is 4 for daily players (one 15-min sitting: Far 0.35, Echo 0.33, Crowd 0.22, Voices 0.27 of trials with a
+  recording; two 20-min sittings: 4, shares about 0.21 — the cap takes what the dose would push past 4).
+- D1 first day (js/engine/packs.js, new; data.js indexes per pack phase): a player with no answered trial yet, or whose
+  first answered trial was today (learner.state.d0, stamped by flow.start for a new player; never for a 1.0 player),
+  draws only from packs staged 'first'; the planner then plans only exercises whose own material is there (Far,
+  Crowd, Strange, Seek, Voices; Repair and Echo from the second day). Every generator call runs in the phase ctx.packs
+  names (flow and the planner pass it; a tutorial takes the app learner's phase). ES.engine.packsNeeded(plan) and
+  bedsNeeded(plan) for the loader (interface in requests.md for m4-ui); plans carry phase and packs.
+- D2–D5 pools: Voices who-trials play one of the four lines every cast voice says (only a line every voice on offer
+  says; meta.line), and the cast grows past six (once every met voice was heard 30 times a set may meet one new voice;
+  maxMet = the cast). Strange plays a LibriVox reader's sentence (vocab.open) through the family's condition on 20 %
+  of non-accent trials from variety 0.4 (two content words asked, no word of the sentence as a foil); LibriVox
+  sentences also join every live babble (they are train 'sentence' clips). Far draws a measured room (kind rir) on
+  20 % + 20 % × variety of new rooms when its size holds the distance and its T20 is within a step of the dial's (the
+  nearest step, then the response measured nearest the trial's distance); the dial reports the nearest step.
+  itemVoice tries every item (no cap of 80). AudioMNIST training digits are not used: no exercise asks for lone digits
+  except the Lab's digits check, whose format (digits in noise, AudioMNIST talkers) training should not copy; a use
+  that fits (natural non-native talkers in Strange's accent family, as digit strings) is left for the lead to decide.
+- R4/R5: engine-m0's two M0.1 floor tests are rewritten as 1.1 level checks (one other voice ± the dial with the louder
+  voice drawn per trial, every count stops at 0 dB, the bed under the quieter voice; the quieter-voice responder at
+  the B9 floor though the target is the quieter voice in about a fifth of one-voice trials). shortcuts.mjs: the
+  louder-voice responder is judged only on trials where the target is not planned above the others (R5) and
+  reported otherwise; quieter and moving stay judged in every bin.
+- Lead's items: inside a run that holds a condition step, the level dial that carried the staircase
+  (decision.primary, now on spec.meta.decision) learns first and fully, the held step at 0.3 (Crowd's tmr stayed at
+  n = 0 through a first set before). Edge sim after it (40 learners × 40 days, fixture): edge accuracy 0.764 vs 0.741
+  planned, median posterior error 0.365 logit (M1: 0.767 vs 0.739, 0.343 at 60 × 60).
+Part 2, M4
+- Typed answers (js/engine/typed.js, new; score.js): per keyword in any order, each typed word used once; the keyword
+  or its plural, a homophone, digits for number words, the same time in any wording, British/American and a few
+  informal spellings, and a non-word typo within 0/1/2/3 edits by length (an adjacent swap in 3-letter words) count;
+  a different real word, another option, a stray content word next to a partial answer, or nothing close is wrong;
+  names accept other spellings unless they are another name the app uses; a multi-word answer (Echo) counts with
+  every content word, or with words that name it and no other option. A line is read up to one content word more
+  than the sentence holds. 309 hand-scored cases (tests/unit/score-typed.cases.json): 95.5 % agreement with the
+  vocabulary as lexicon (1,760 words); every disagreement left is a real word the vocabulary lacks (kit, malt,
+  better, password, …) — with every CMUdict word 97.7 %, the misses then being rare words that a frequency cut drops,
+  so data/phon.js is requested from m6-stimuli (format in requests.md). The cases were scored by this builder by the
+  stated rules, not by an independent person.
+- Formats (js/engine/answers.js, new): a ladder per exercise entered by readiness like the live kinds (the level held
+  over ≥ 2 training days, after the first week): Crowd, Far, Strange, Repair 4 → 6 options; Repair (after 6) and Echo
+  end typed (their top step: every set typed); Crowd, Far, Strange and Voices play every 4th eligible set as a "Type it"
+  round. Eligible: Edge, Focus, Variety sets of the 1.1 schedule, not checks, venues, Path, Free or tutorials. A
+  format's extra difficulty is a logit offset on the hearing term (priors 0.15 for six options, 0.5 for typing:
+  Clopper 2006, 67 % vs 47 %), learned per exercise context from its trials; the controller plans with it (ctx.fmt:
+  floor 1/6 or 0.02 and the offset), the learner predicts and updates with it, so typed rounds stay at the target and
+  never drag thresholds. The planner previews each set's format.
+- Options (items/common.js slot()): six options are three sound-alike pairs; a word's partner comes from the player's
+  own confusions (learner.state.conf: answer → words picked for it), then phoneme neighbours (data/phon.js nb), then the
+  vocabulary's neighbours, same length first as before; slot.src logs each foil's source.
+- "Not there" (A6): Crowd and Far, at most one a set after the third trial, 3.5 % chance a trial, never in the first
+  week or a tutorial: the voice is left out (meta.catch), "Not there" is right, no threshold moves, false alarms per
+  player (learner.state.fa; answers.faRate). Crowd's call sign comes 0.5–1 s late in 10 % of trials once its runs are
+  random (meta.late).
+- A7: question.again (Crowd, Far) = the same mix with the voice 3 dB louder; a miss without a guess (foil 'again'),
+  learned as wrong. Taps faster than max(600 ms, the 5th percentile of the player's correct response times over the
+  last 200) are set aside (not scored, no learner update; every correct time is kept, set aside or not, so the
+  threshold does not creep). Misses are kept by kind (learner.state.ep); a set's dominant kind gives rec.tip, and the
+  plateau card's reason names it (answers.profileText; diagnosis.errors).
+Tests (unit): engine-follow 9, engine-m4 7, score-typed 2 (309 cases), engine-m0 rewritten. Sims: tests/sim/beds.mjs (above), tests/sim/answers.mjs — responders that hear nothing:
+typing the most frequent, a random past answer or a list of six is below tapping a random option in every exercise
+(crowd 0.08 / 0.06 / 0.03 vs 0.24; far 0.03 / 0.02 / 0.10 vs 0.24; strange 0.08 / 0.02 / 0.17 vs 0.25; repair 0.02 /
+0.01 / 0.10 vs 0.25; echo 0.09 / 0.08 / 0.20 vs 0.25; voices 0.02 / 0.01 / 0.07 vs 0.25); "not there" 0.47 % of
+scored trials for daily players over 21 days (far 1.5 %, crowd 0.7 %), none in the first week.
+Decisions for the lead to log
+- R7: least-heard stretch pooled over the trial's recorded kinds (the scene's first), 3-week count cap 3; Far and Echo
+  45 % offered, any kind; Seek never plays a recording (its scene loops the bed).
+- D1: the first phase is the player's first training day (learner.state.d0); Repair and Echo start on day 2.
+- D5: the cast grows past six (30 hearings of every met voice, one new voice a set at most, chance 0.1 a trial).
+- D2: LibriVox sentences as Strange targets (20 % of non-accent trials from variety 0.4) and in every babble;
+  AudioMNIST digits unused (see above). D3: measured rooms on 20–40 % of new Far rooms, nearest step then distance.
+- Held conditions: the level dial learns, the held step at 0.3.
+- M4: the format ladder and its gates (above); "Type it" = every 4th eligible set; typed top step = every Repair and
+  Echo set once entered; format offsets learned (priors 0.15 / 0.5 logit); "not there" Crowd and Far only, 3.5 %, one
+  a set; the fast-answer rule as written in the contract (max(600 ms, p5)), which by construction sets aside about
+  5 % of a player's correct taps as well as their rapid guesses — answers.js P.fastPct if the lead prefers a lower cut.
+Later the same evening (lead's lists): Lab probes open → Crowd tmr and space → Crowd space (headphones only: without
+them Focus trains like Edge; controller.targetOf(lab, headphones)); ROW_V2 gains answered, options, catch, aside, rt,
+src, kinds (m6-lab's export reads them by name); natural Strange items label sound-alikes from every authored list
+(data.js neighboursAll: the vocabulary's and Repair's keyword ↔ foils, the solver's definition).
+Verification (2026-12-03 UTC, build after f21547c plus the neighbour fix): unit `node tests/unit/run.mjs` 360 passed,
+1 failed — game-m0's 'You know 10 / 20 voices … at most six' asserts maxMet() === 6, which D5 changes on purpose
+(game asked to rewrite it, requests.md); engine files alone 105/105 after the last fix. Generator checks
+`run.mjs --seeds 10000 --skip-sim --real`: solver 0 failures for all seven generators on the fixture and, after the
+neighbour fix, on the data as built (Strange re-run over the same 10,000 seeds); option-only responders flag 1 bin of
+fixture Repair ('hub', known since 783f77b), 1 of 64 Strange and 1 of 31 Far on real data (noise level at 10,000
+seeds, as in M1/M2); level responders: quieter-voice and moving-voice at or under the B9 floor in every bin, the
+louder-voice one judged only where the target is not planned above the others (R5) and under the floor there.
+tests/sim/beds.mjs after M4: max 4 half-second hearings in any 14 days (Far 0.35, Echo 0.33 of trials recorded).
+tests/sim/answers.mjs: typed guessing gains nothing in any exercise; "not there" 0.47 % of scored trials.
+Open
+- data/phon.js (m6-stimuli) for real words, homophones and phoneme neighbours; until then options use the vocabulary's
+  neighbours and the scorer the vocabulary's words.
+- m4-ui: the fields above (requests.md 2026-12-03 18:2x), index.html for beds.js, packs.js, typed.js, answers.js, and
+  store merge rules for bedx, d0, fmt, rt, fa, ep, conf.
+- exB/game texts for D5 (no "up to six"; the "know N voices" milestones can come back).

@@ -89,6 +89,19 @@
     }
     return (X.nbSym[C.norm(w)] || []).slice();
   }
+  /* Neighbours over the authored sound-alike lists: the vocabulary's and Repair's keyword ↔ foils, symmetric (the
+     solver's definition; for items whose words come from any list: the natural sentences in Strange). */
+  function neighboursAll(w) {
+    var X = idx();
+    if (!X.nbAll) {
+      var V = X.vocab || {}, m = {};
+      var link = function (a, b) { a = C.norm(a); b = C.norm(b); if (!a || !b || a === b) return; (m[a] = m[a] || {})[b] = 1; (m[b] = m[b] || {})[a] = 1; };
+      Object.keys(V.neighbours || {}).forEach(function (k) { (V.neighbours[k] || []).forEach(function (x) { link(k, x); }); });
+      (V.repair || []).forEach(function (it) { var kw = it.keyword || (it.words || [])[it.key]; (it.foils || []).forEach(function (f) { link(kw, f); }); });
+      X.nbAll = {}; Object.keys(m).forEach(function (k) { X.nbAll[k] = Object.keys(m[k]); });
+    }
+    return (X.nbAll[C.norm(w)] || []).slice();
+  }
   function semis(a, b) { return a && b ? 12 * Math.log(a / b) / Math.LN2 : null; }
 
   /* Voices allowed now: train voices that have every needed (kind, text) or at least `kinds`, in a stable
@@ -379,7 +392,7 @@
   }
 
   I.data = { itemVoice: itemVoice, keyPool: keyPool, idx: idx, clip: clip, textOf: textOf, voice: voice, has: has, clipFor: clipFor, kindsOf: kindsOf, pool: pool,
-    isProbeWord: isProbeWord, neighbours: neighbours, semis: semis, voicePool: voicePool, maskers: maskers, twinRatio: twinRatio, f0Of: f0Of, bed: bed,
+    isProbeWord: isProbeWord, neighbours: neighbours, neighboursAll: neighboursAll, semis: semis, voicePool: voicePool, maskers: maskers, twinRatio: twinRatio, f0Of: f0Of, bed: bed,
     babbleClips: babbleClips, bedSpec: bedSpec, bedTalkers: bedTalkers, hasBeds: hasBeds, poolGrows: poolGrows, reach: reach, distOf: distOf, slotDist: slotDist, room: room, fitSize: fitSize, ROOM_LEN: LEN,
     ambienceSpec: ambienceSpec, recorded: recorded, bedLog: bedLog, noiseMix: noiseMix, BAND: BAND, bandDist: bandDist, using: using, stage: function () { return cur; },
     firstStaged: firstStaged, packStage: packStage, reset: function () { caches = {}; } };

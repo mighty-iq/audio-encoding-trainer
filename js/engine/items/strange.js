@@ -117,8 +117,9 @@
     var dist = nat ? nat.dist : [0, 1].map(function (j) { return X.slotDist((fb ? 'strange:fb:' : 'strange:') + j + (R === ok ? ':all' : ''), R, ok, function (it) { return C.norm(it.words[it.keys[j]]); }); });
     // a natural sentence says more words than its keys: none of them may be a foil (it was heard)
     var others = function (k) { return nat ? hit.item.words.filter(function (w) { return C.norm(w) !== C.norm(k); }) : []; };
-    var s1 = C.slot(rng, { label: fb ? 'Word' : 'First word', answer: k1, pool: dist[0].support, draw: dist[0].draw, freq: dist[0].freq, neighbours: X.neighbours, avoid: [k2].concat(others(k1)) });
-    var s2 = C.slot(rng, { label: fb ? 'Number' : 'Second word', answer: k2, pool: dist[1].support, draw: dist[1].draw, freq: dist[1].freq, neighbours: X.neighbours, avoid: [k1].concat(others(k2)), type: fb ? 'number' : undefined });
+    var nbf = nat ? X.neighboursAll : X.neighbours;     // natural sentences draw their words from every list
+    var s1 = C.slot(rng, { label: fb ? 'Word' : 'First word', answer: k1, pool: dist[0].support, draw: dist[0].draw, freq: dist[0].freq, neighbours: nbf, avoid: [k2].concat(others(k1)) });
+    var s2 = C.slot(rng, { label: fb ? 'Number' : 'Second word', answer: k2, pool: dist[1].support, draw: dist[1].draw, freq: dist[1].freq, neighbours: nbf, avoid: [k1].concat(others(k2)), type: fb ? 'number' : undefined });
     var slots = [s1, s2].filter(function (sl, j) { return dist[j].support.length >= 3 && sl.options.length >= 2; });
     if (!slots.length) slots = [s1];
     var vo = X.voice(hit.voice), c = meta(hit.clip);
