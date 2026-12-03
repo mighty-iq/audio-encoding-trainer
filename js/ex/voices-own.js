@@ -370,7 +370,9 @@
       if (p.i >= p.n) { summary(); return; }
       u.clear(dots);
       for (var i = 0; i < p.n; i++) dots.appendChild(el('li', { class: i < p.i ? 'is-done' : i === p.i ? 'is-now' : '' }));
-      level.textContent = 'level ' + dbText(p.level);
+      u.clear(level);                                  // the word gives way before the number (css/screens.css .tb-lab)
+      level.appendChild(el('span', { class: 'tb-lab' }, 'level '));
+      level.appendChild(el('span', { class: 'tb-val' }, el('bdi', null, dbText(p.level))));
       cur.view = ES.ui.trialView.run(host, { trial: makeTrial(p, p.i), mode: 'set', autoMs: 900, score: function (t, r) { return ES.engine.score(t, r); },
         onResult: function (res) { if (res.correct) p.ok++; stair(p, res.correct); } });
       cur.view.done.then(function (out) { if (!out || out.aborted || !cur || cur.dead) return; p.i++; next(); });

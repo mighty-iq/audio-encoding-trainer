@@ -51,7 +51,9 @@
 .tb-btn .icon { width: 20px; height: 20px; fill: currentColor; }
 .tb-mid { flex: 1; display: flex; flex-direction: column; gap: 7px; }
 .tb-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; white-space: nowrap; overflow: hidden; }
-.tb-title { flex: 0 1 auto; min-width: 3em; max-width: 55%; font-weight: 700; font-size: var(--fs-2); overflow: hidden; text-overflow: ellipsis; }
+/* The exercise's name stays whole (1.1): the level gives way first (its dial name, then the start of its value) down
+   to room for a number (72 px); a name loses its end only when even that room is gone (under 360 px). */
+.tb-title { flex: 0 0 auto; min-width: 3em; max-width: calc(100% - 72px); font-weight: 700; font-size: var(--fs-2); overflow: hidden; text-overflow: ellipsis; }
 /* The level: the dial's name shortens first; the value stays whole while the name has room to give (FRESH-B C6).
    A value longer than the room left (a long level name on a 360 px phone) stays inside its own box and loses its
    start, never its number ("…accented voice, +10 dB"), so it never runs over the title (1.0.1). */
@@ -156,7 +158,9 @@
 .tut-card { margin: auto 0; display: flex; flex-direction: column; gap: 12px; padding: 20px; }
 .tut-text { margin: 0; font-size: var(--fs-4); font-weight: 600; line-height: 1.25; }
 .tut-next { margin: 0; font: 400 var(--fs-1)/1.4 var(--mono); color: var(--ink-3); }
-.tut-count { font-size: 12px; color: var(--ink-3); }
+.tut-count { flex: none; font-size: 12px; color: var(--ink-3); }
+/* The tutorial's step count stays whole; its longer title ("How to play: …") takes the room left. */
+.tut-bar .tb-title { flex-shrink: 1; min-width: 0; max-width: none; }
 .tut-caption { margin: 0; text-align: center; font-size: var(--fs-2); font-weight: 600; }
 .tut-next-inline { display: block; font: 400 12px/1.4 var(--mono); color: var(--ink-3); }
 /* FRESH-A p-072: once the example has played (or the answer is marked) the "Next: listen…" hint has done its job,
