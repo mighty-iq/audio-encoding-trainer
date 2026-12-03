@@ -165,3 +165,30 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
   not by being the quietest. Difficulty beyond 0 dB comes from more voices, closer voices, live movement (swell flips
   the rank inside a trial), noise beds and space. Check: every level responder within chance + 0.05 in every bin
   except bins where the target is ≥ 4 dB louder than every other voice (the audible easy end, reported, not failed).
+
+## 8. M4 — answers (A2, A4, A6, A7); builders after M1/M2 report: m4-engine (score.js, items, dials, sims) and
+## m4-ui (shell, ex, game paths)
+- A4 typed answers. `question.mode = 'type'` on a slot set means the player types; the view shows a text field (the
+  phone keyboard must leave the prompt, the field and Done visible at 360×640) and a "Tap instead" link only when the
+  Settings switch "Answer by tapping" is on. Where: Repair's and Echo's top step, a "Type it" round (one set in four
+  once the player's edge has held ≥ 2 days) in Crowd, Far, Strange and Voices, and the Lab's open-set check (M6).
+  Scoring `ES.engine.score.typed(answer, slot) → {correct, matched, kind:'exact'|'typo'|'homophone'|'number'|
+  'wrong'|'other-real-word'}` per keyword: non-word typos within an edit distance scaled to word length count, a
+  different real word (in cmudict or the vocab) is wrong, homophones and number words or digits count, plurals of the
+  keyword count, order of keywords does not matter (Bosker 2021 fuzzy matching). A test set of ≥ 200 hand-scored
+  cases in tests/unit/score-typed.cases.json; agreement ≥ 95 %.
+- A2 options from real confusions: each closed-set slot draws foils from (1) the player's own recent errors on that
+  word family, (2) phoneme neighbours (one or two phoneme substitutions from cmudict, same syllable count), (3) the
+  pool; 6 options at the hardest closed step of Crowd, Far, Strange and Repair, 4 below. Foil sources logged.
+- A6 "not there" trials (≤ 5 % of scored trials, never in a tutorial or the first week): the call sign or keyword is
+  absent; the view offers "Not there"; scoring and the learner treat them apart (no threshold update; a false alarm
+  rate per player). Occasional uncertainty about where or who the target is (Crowd: the call sign comes 0.5–1 s late
+  in 10 % of trials once runs are random).
+- A7 strategy spotting: answers faster than the player's own guessing threshold (5th percentile of their response
+  time on correct trials over the last 200, floor 600 ms after the sound ends) are set aside, not scored, with a gentle
+  "That was fast — did you hear it?" line once a session; error profiles (intrusions, sound-alikes, wrong voice) feed
+  one tip between sets and the plateau reasons. "I didn't catch it" key in Crowd and Far: replays the same mix once
+  at +3 dB target level and records a miss without a guess (the learner counts it as wrong at the original level).
+- Checks: scorer agreement ≥ 95 %; phone typing layout at 360×640 with the keyboard open (simulated viewport 360×360
+  for the visible area); catch-trial share ≤ 5 %; sims: a guessing responder gains nothing from typed rounds; the
+  two-minute start unchanged (typed rounds never appear in tutorials).
