@@ -4,7 +4,8 @@
      start" and gives no personal bests, milestones or marks. When it is over, each dial's start is its estimate at
      the end of the next set (taken later for a dial with fewer than START_N updates). A 1.0 player's measuring week
      is long over (migrate.js), so their starts are taken at their first 1.1 set and their marks count from there.
-   - Marks (C1, C2): k steps (STEP: 3 dB on a dB dial, one level on an ordinal dial) of careful gain over the start:
+   - Marks (C1, C2): k steps (STEP: 3 dB on a dB dial, one level on an ordinal dial) of careful gain over the start
+     (a dial's stress steps, plan D9, count toward no mark or best: the gain stops below them):
      gain = dir·(m − m0) − Z·√(s² + s0²) with Z = 1.28 (the one-sided 90 % bound, core.Z), never beyond the hardest
      level of that dial the player has heard. A mark is passed at the end of a set of its exercise; it is confirmed
      when passed on two different days within WINDOW_DAYS, the second with new trials of that dial; once confirmed it
@@ -82,7 +83,8 @@
       var key = ck + '.' + d.id;
       if (r.base[key]) return;
       var c = K().claim(ex, d, ck);
-      if (c && c.n >= p.minN && !(typeof r.pbs[key] === 'number' && r.pbs[key] >= d.dir * c.value)) r.pbs[key] = round(d.dir * c.value, 3);
+      var cv = c && countTop(d) !== null && d.dir * (c.value - countTop(d)) > 0 ? countTop(d) : c && c.value;
+      if (c && c.n >= p.minN && !(typeof r.pbs[key] === 'number' && r.pbs[key] >= d.dir * cv)) r.pbs[key] = round(d.dir * cv, 3);
     });
     if (ms.on) return { measuring: true, started: started, until: ms.until, bases: bases };
     var startDone = false;
@@ -101,6 +103,9 @@
   function markId(ck, dial, k) { return 'd:' + ck + '.' + dial + '#' + k; }
   /** A start on the careful side (shown beside today's careful value, so the two read on one scale). */
   function careful(d, b) { return b.m - d.dir * K().Z * b.s; }
+  /** The hardest step of a dial that may count toward marks and personal bests: below its stress steps (plan D9: a pace
+      of ±50 % and beyond, and the uneven talker's matching steps, are stress tests, meta.stress), else null. */
+  function countTop(d) { return d && typeof d.stressFrom === 'number' ? d.stressFrom - 1 : null; }
   /** Careful gain of a dial over its start: {g (dial units, harder = +), steps, n, claim} or null. */
   function gainOf(ex, d, ck, b, p) {
     p = p || P;
@@ -109,6 +114,8 @@
     var g = d.dir * (c.m - b.m) - p.z * Math.sqrt(c.s * c.s + b.s * b.s);
     var gt = d.dir * (c.tested - b.m);                       // never beyond the hardest level heard
     if (gt < g) g = gt;
+    var top = countTop(d);                                    // nor into the stress steps (D9; fix-2, lead's list B)
+    if (top !== null && d.dir * (top - b.m) < g) g = d.dir * (top - b.m);
     return { g: g, steps: g / step(d, p), n: c.n, claim: c };
   }
   function withBase(r, ex, ck) {
@@ -261,7 +268,9 @@
           o.starts++;
           var G = gainOf(ex, x.d, ck, x.b), kc = 0, pend = false;
           while (ms[markId(ck, x.d.id, kc + 1)] && ms[markId(ck, x.d.id, kc + 1)].c) kc++;
-          var nx = ms[markId(ck, x.d.id, kc + 1)];
+          var nx = ms[markId(ck, x.d.id, kc + 1)], tp = countTop(x.d);
+          // no next mark that lies in the dial's stress steps (D9): it could never be passed
+          if (tp !== null && (kc + 1) * step(x.d) > x.d.dir * (tp - x.b.m) + 1e-9) return;
           if (nx && nx.p && nx.p.length) { pend = true; o.pending++; }
           var frac = G ? Math.max(0, Math.min(1, G.steps - kc)) : 0;
           var cand = { ck: ck, dial: x.d.id, label: x.d.label + (ck.indexOf('@hp') > 0 ? ' (headphones)' : ''), k: kc + 1, frac: pend ? 1 : frac, pending: pend,
@@ -325,10 +334,11 @@
       if (!d) return;
       var key = ck + '.' + id, c = K().claim(ex, d, ck);
       if (!c || c.n < p.minN || !(r.base && r.base[key])) return;           // bests start with the dial's start (noteSet)
-      var u = d.dir * c.value, best = r.pbs[key];
+      var top = countTop(d), v = top !== null && d.dir * (c.value - top) > 0 ? top : c.value;   // stress steps set no best (D9)
+      var u = d.dir * v, best = r.pbs[key];
       if (typeof best !== 'number') { r.pbs[key] = round(u, 3); return; }
       var better = d.kind === 'ord' ? (p.pbOrd > 0 ? u >= best + p.pbOrd - 1e-9 : Math.floor(u + 1e-9) > Math.floor(best + 1e-9)) : u >= best + p.pbDb - 1e-9;
-      if (better) { r.pbs[key] = round(u, 3); out.push({ dial: id, m: round(c.value, 2), careful: true }); }
+      if (better) { r.pbs[key] = round(u, 3); out.push({ dial: id, m: round(v, 2), careful: true }); }
     });
     return out;
   }
@@ -365,5 +375,5 @@
 
   ES.game.marks = { P: P, DAY: DAY, TRACE: TRACE, families: families, step: step, stepWords: stepWords, measuring: measuring, noteSet: noteSet, check: check, pass: pass,
     traceMeter: traceMeter, traceYardDrop: traceYardDrop,
-    gainOf: gainOf, markId: markId, describe: describe, confirmed: confirmed, level: level, meters: meters, bests: bests, dayKey: dayKey, contexts: contexts };
+    gainOf: gainOf, countTop: countTop, markId: markId, describe: describe, confirmed: confirmed, level: level, meters: meters, bests: bests, dayKey: dayKey, contexts: contexts };
 })(typeof window !== 'undefined' ? window : globalThis);

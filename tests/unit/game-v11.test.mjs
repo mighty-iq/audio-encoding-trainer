@@ -113,6 +113,24 @@ export const tests = {
     assert.equal(conf[1].text, 'Distance: one level beyond your start'.replace('one level', MK.stepWords(ES.engine.dialDef('far', 'dist'), 2)));
     assert.ok(MK.meters(r, t + 3 * DAY).find((x) => x.ex === 'far').marks >= 2);
   },
+  async 'D9: a dial’s stress steps (pace ±50 % and beyond) count toward no mark, best or next mark (fix-2, lead’s list B)'(ES0, assert, env) {
+    const ES = await spawnGame(env), MK = ES.game.marks, t = Date.now(), r = ES.game.migrate.blank();
+    ES.engine.installLive && ES.engine.installLive();
+    const d = ES.engine.dialDef('crowd', 'pace');
+    assert.ok(d && d.stressFrom === 3 && MK.countTop(d) === 2, 'Crowd’s pace: steps 3–5 are stress tests');
+    r.start.crowd = { at: t - 20 * DAY, v1: true, done: 1, last: t };
+    r.base = { 'crowd.pace': { m: 1, s: 0.2, n: 60, at: t - 10 * DAY } };
+    setDial(ES, 'crowd.pace', 4.6, 0.2, 90); heard(ES, 'crowd', 'pace', [1, 2, 3, 4, 5]);
+    const G = MK.gainOf('crowd', d, 'crowd', r.base['crowd.pace']);
+    assert.ok(Math.abs(G.g - 1) < 1e-9, 'the gain stops at ±35 % (one level above the start): ' + G.g);
+    MK.check(r, 'crowd', 'crowd', t); setDial(ES, 'crowd.pace', 4.6, 0.2, 100);
+    const conf = MK.check(r, 'crowd', 'crowd', t + DAY).filter((m) => m.kind === 'dial' && m.dial === 'pace');
+    assert.deepEqual(conf.map((m) => m.k), [1, 2], 'two half-level marks up to ±35 %, none from the stress steps');
+    const met = MK.meters(r, t + DAY).find((x) => x.ex === 'crowd');
+    assert.ok(!met.next || met.next.dial !== 'pace', 'no next mark in the stress steps: ' + JSON.stringify(met.next));
+    const pb = MK.bests(r, { ex: 'crowd', n: 20, focus: 'pace', foci: { pace: 20 } }, 'crowd', 'crowd', t + 2 * DAY);
+    assert.ok(r.pbs['crowd.pace'] <= 2 + 1e-9 && pb.every((x) => x.m <= 2 + 1e-9), 'bests stop at ±35 %: ' + r.pbs['crowd.pace']);
+  },
   async 'C2: a meter also aims at the next rung of a ladder in real units, on the careful scale'(ES0, assert, env) {
     const ES = await spawnGame(env), MK = ES.game.marks, t = Date.now(), r = ES.game.migrate.blank();
     r.start.crowd = { at: t - 30 * DAY, v1: true, done: 1, last: t };
