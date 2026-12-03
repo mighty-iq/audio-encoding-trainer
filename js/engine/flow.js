@@ -224,6 +224,8 @@
     spec.question.answered = res.mode;              // how it was answered (typed, or tapped: "Tap instead"), for the learner
     if (A && A.rtOf(response) !== null) res.rt = A.rtOf(response);       // for the trial row (features.row)
     var isCatch = !!(spec.meta && spec.meta.catch), extra = {};
+    // A3: the item was heard (a "not there" trial left its sentence out)
+    if (sc.learn && !isCatch && E.items.common && E.items.common.noteItem) E.items.common.noteItem(lr, ex, E.items.common.itemKeyOf(spec));
     // A7: a tap faster than this player's own guessing threshold is set aside (not scored; the set goes on)
     if (A && sc.learn && res.mode === 'tap' && !res.again && !res.notThere && !isCatch) {
       var rt = A.rtOf(response), thr = rt === null ? null : A.threshold(lr, ex);
@@ -328,6 +330,8 @@
     if (rec) { n = Math.max(0, n - rec.played); rec.played += n; }
     if (n && E.dose) E.dose.note(sc.lr, sc.ex, 'h', n);
     if (n && E.items.beds) (blk.items || []).slice(rec ? rec.played - n : 0, rec ? rec.played : n).forEach(function (it) { E.items.beds.note(sc.lr, it.audio, 1); });
+    // A3: listen-only items were heard with their words
+    if (n && E.items.common && E.items.common.noteItem) (blk.items || []).slice(rec ? rec.played - n : 0, rec ? rec.played : n).forEach(function (it) { if (it.text) E.items.common.noteItem(sc.lr, sc.ex, E.items.common.norm(it.text)); });
     sc.heardN = (sc.heardN || 0) + n;
     return n;
   }

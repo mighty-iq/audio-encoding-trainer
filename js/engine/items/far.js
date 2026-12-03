@@ -81,8 +81,9 @@
     }));
     // relaxation: all voices with material, recency dropped (meta.relaxed); the talker from ctx.voices when named
     var relaxed = [], vp = C.narrow([pool, Object.keys(withMat)], ctx, relaxed);
-    var hit = X.itemVoice(rng, ok, 'any', vp, C.recentOf(ctx));
-    if (!hit) { hit = X.itemVoice(rng, ok, 'any', Object.keys(withMat), []); if (hit) relaxed.push('all voices'); }
+    // A3: sentences this player has not heard (else the least recently heard quarter) first
+    var hit = X.itemVoice(rng, ok, 'any', vp, C.recentOf(ctx), { ctx: ctx, ex: 'far' });
+    if (!hit) { hit = X.itemVoice(rng, ok, 'any', Object.keys(withMat), [], { ctx: ctx, ex: 'far' }); if (hit) relaxed.push('all voices'); }
     if (!hit) throw new Error('far: no speech material in this build');
     // carrier: another sentence by the same voice in the same room
     var carriers = X.kindsOf(hit.voice, 'sentence').concat(X.kindsOf(hit.voice, 'phrase')).filter(function (id) { return id !== hit.clip; });

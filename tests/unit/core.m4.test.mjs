@@ -61,5 +61,15 @@ export const tests = {
     const m = SC.mergeRecord('profile', { v: 1, settings: {} }, { v: 1, settings: { answerTap: true } }, { v: 1, settings: { theme: 'light' } }, { oursNewer: false });
     assert.equal(m.settings.answerTap, true, 'a switch set in one tab survives the other tab\u2019s save');
     assert.equal(m.settings.theme, 'light');
+  },
+  'learner items (A3, fix-2): per exercise the larger count, per item the later hearing, in both merges'(ES, assert) {
+    const SC = ES.core.storeSchema;
+    const a = { n: 10, k: { ab1: 3, cd2: 9 }, at: 500 }, b = { n: 12, k: { ab1: 7, ef3: 12 }, at: 400 };
+    const m = SC.mergeLearner({ v: 2, n: 1, items: { far: a } }, { v: 2, n: 1, items: { far: b, echo: { n: 2, k: { x1: 2 }, at: 1 } } });
+    assert.deepEqual(m.items.far, { n: 12, k: { ab1: 7, cd2: 9, ef3: 12 }, at: 500 }, 'two-way: counts and hearings by the larger value');
+    assert.ok(m.items.echo, 'the other exercise stays');
+    assert.deepEqual(SC.mergeLearner({ v: 2, n: 1, items: { far: a } }, { v: 2, n: 1 }).items.far, a, 'kept when the save lacks it');
+    const r = SC.mergeRecord('learner', { v: 2, items: { far: { n: 5, k: { ab1: 3 }, at: 1 } } }, { v: 2, items: { far: a } }, { v: 2, items: { far: b } }, { oursNewer: true });
+    assert.deepEqual(r.items.far, { n: 12, k: { ab1: 7, cd2: 9, ef3: 12 }, at: 500 }, 'three-way: the same');
   }
 };

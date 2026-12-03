@@ -78,9 +78,10 @@
     var ok = idx.poolCache[ik] || (idx.poolCache[ik] = items.filter(function (it) {
       return it.keys && it.keys.length >= 2 && it.keys.every(function (k) { return answers.indexOf(C.norm(it.words[k])) >= 0; });
     }));
-    var hit = X.itemVoice(rng, ok, 'any', pool, C.recentOf(ctx));
+    // A3: sentences this player has not heard (else the least recently heard quarter) first
+    var hit = X.itemVoice(rng, ok, 'any', pool, C.recentOf(ctx), { ctx: ctx, ex: 'strange' });
     // relaxation: every voice with material, accented ones only for the accent family
-    if (!hit) { hit = X.itemVoice(rng, ok, 'any', Object.keys(withMat).filter(function (x) { return d.id !== 'accent' || isAccented(X.voice(x)); }), []); if (hit) relaxed.push('all voices'); }
+    if (!hit) { hit = X.itemVoice(rng, ok, 'any', Object.keys(withMat).filter(function (x) { return d.id !== 'accent' || isAccented(X.voice(x)); }), [], { ctx: ctx, ex: 'strange' }); if (hit) relaxed.push('all voices'); }
     // D2: a natural read sentence (LibriVox reader) through the family's condition, on NATURAL.p of the trials from
     // variety NATURAL.from (always when ctx.natural asks for one); never for the accent family (its talkers are the point)
     var nat = d.id !== 'accent' && !fb ? natural(rng, ctx, breadth) : null;

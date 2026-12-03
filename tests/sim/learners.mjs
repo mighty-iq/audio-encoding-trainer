@@ -125,7 +125,8 @@ export function respond(S, spec, dayOffset) {
     if (prev && cd.id !== prev.id && (cd.kind === 'confusable' || prev.kind === 'confusable') && !spec.setting.warmup) d.sw++;
     S.prevCond[spec.ex] = cd;
   }
-  d.n += (spec.ex === 'echo' ? 2 : spec.ex === 'seek' ? 3 : 1); d.t++;  // items, as the dose counts them (dose.js UNIT)
+  const UNIT = S.ES && S.ES.engine && S.ES.engine.dose && S.ES.engine.dose.UNIT;
+  d.n += (UNIT && UNIT[spec.ex]) || (spec.ex === 'echo' ? 2 : spec.ex === 'seek' ? 3 : 1); d.t++;  // items, as the dose counts them (dose.js UNIT)
   // without overnight consolidation (the 1.0 sim), practice takes effect at once
   if (!S.A.consol) { S.practice[spec.ex] = (S.practice[spec.ex] || 0) + 1; S.lastPractice[spec.ex] = null; }
   return { picks, p };

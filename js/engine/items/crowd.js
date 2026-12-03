@@ -66,7 +66,8 @@
     if (phrase) {
       vPool.forEach(function (v) { A.callsignBy(v).forEach(function (p) { (byWord[C.norm(p.word)] = byWord[C.norm(p.word)] || []).push(p); }); });
       var wKeys = Object.keys(byWord);
-      if (wKeys.length) tPick = C.pick(rng, byWord[wKeys[C.ri(rng, wKeys.length)]]);
+      // A3: among that word's phrases, those this player has not heard (else the least recently heard quarter)
+      if (wKeys.length) tPick = C.pick(rng, C.freshItems(byWord[wKeys[C.ri(rng, wKeys.length)]], function (p) { return p.text; }, ctx, 'crowd'));
     }
     var target = tPick ? tPick.voice : C.pick(rng, vPool);
     var names = X.pool('name', V.names || [], 2), nouns = X.pool('word', V.nouns || [], 2), nums = X.pool('number', V.numbers || [], 2);

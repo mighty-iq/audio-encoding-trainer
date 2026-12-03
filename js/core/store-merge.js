@@ -5,10 +5,10 @@
    loads after the core; without the engine a record keeps its fields and only its version changes. A 1.0 or 1.0.1
    save loads without loss: every v1 field stays as it was, and nothing is written back until the app changes a
    record. The learner's new maps (days, stage, sched, lvl, live, mast, cseen, tvoice, bday, unlock, v1days; then bedx,
-   fmt, rt, fa, ep, conf, the day string d0, and trace) merge per key: days and levels per day (both tabs' days kept), stage records by the newer move then more trials, schedules by
+   fmt, rt, fa, ep, conf, the day string d0, trace, and items) merge per key: days and levels per day (both tabs' days kept), stage records by the newer move then more trials, schedules by
    the newer write, mastered levels by progress, live kinds as a union, counts by the larger value; bed hearings,
    answer formats, false alarms, error profiles and Seek Trace records by the newer write, response-time lists by the
-   longer, confusions last-writer, d0 the earlier day. */
+   longer, confusions last-writer, d0 the earlier day, heard items (A3) by the larger count and later hearing. */
 (function (ES) {
   'use strict';
   var U = ES.core.util, SC = ES.core.storeSchema, T = SC.T;
@@ -58,6 +58,13 @@
     var ta = dayTime(a), tb = dayTime(b);
     return ta && (!tb || ta <= tb) ? a : b;
   }
+  /** A3 item records ({n, k: {hash: n when last heard}, at} per exercise): the larger count, and each item's later hearing. */
+  function mergeItems(a, b) {
+    if (!U.isObj(a)) return b; if (!U.isObj(b)) return a;
+    var ka = U.isObj(a.k) ? a.k : {}, kb = U.isObj(b.k) ? b.k : {}, k = {};
+    Object.keys(ka).concat(Object.keys(kb)).forEach(function (h) { if (U.badKey(h)) return; k[h] = Math.max(num(ka[h]), num(kb[h])); });
+    return { n: Math.max(num(a.n), num(b.n)), k: k, at: Math.max(num(a.at), num(b.at)) };
+  }
   /** rt lists (≤ 200 response times per exercise, newest last): the longer one. */
   function longer(a, b) { return (Array.isArray(b) ? b.length : -1) >= (Array.isArray(a) ? a.length : -1) ? b : a; }
 
@@ -98,6 +105,8 @@
   LF.conf = T.map(T.any([]));
   // D8 Seek Trace (requests 2026-12-03 18:53 UTC): the ratchet's record per game (trace.seek), the newer `at` wins
   LF.trace = T.map(T.obj({}, { merge: 'newest', by: 'at' }));
+  // A3 (fix-2): heard items per exercise; counts and hearings by the larger value
+  LF.items = T.map(T.any({}, { merge: 'fn', fn: mergeItems }));
 
   // The learner is saved from the engine's in-memory state, which may predate records another tab wrote; saving
   // merges per record instead of replacing the whole object (RV M1): newer `at` per dial and condition, more
@@ -132,7 +141,7 @@
     if (!inc.seed && cur.seed) out.seed = cur.seed;
     // 1.1 maps (only where either side has them, so a v1 record stays as it was)
     var V2 = { days: mergeDays, stage: mergeStage, sched: byAt, lvl: mergeLvl, mast: mergeMast, cseen: max, v1days: max, tvoice: theirs, bday: theirs, unlock: theirs,
-      bedx: byAt, fmt: byAt, fa: byAt, ep: byAt, rt: longer, conf: theirs, trace: byAt,
+      bedx: byAt, fmt: byAt, fa: byAt, ep: byAt, rt: longer, conf: theirs, trace: byAt, items: mergeItems,
       live: function (a, b) { var o = U.isObj(a) ? U.copy(a) : {}; if (U.isObj(b)) Object.keys(b).forEach(function (k) { if (!U.badKey(k) && !has(o, k)) o[k] = b[k]; }); return o; } };
     Object.keys(V2).forEach(function (f) { if (U.isObj(cur[f]) || U.isObj(inc[f])) per(f, V2[f]); });
     if (num(cur.first) > 0 && !(num(inc.first) > 0 && inc.first <= cur.first)) out.first = cur.first;     // the earliest first day

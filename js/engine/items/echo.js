@@ -153,6 +153,10 @@
     // talkers named by the controller (listen-only blocks, B2 talker blocking): messages one of them says
     var wantV = ctx.voices && ctx.voices.length ? ctx.voices : null, byWant = function (id) { return wantV.indexOf(X.clip(id).voice) >= 0; };
     if (wantV) { var idsV = ids.filter(function (i) { return A.clipsOf(msgs[i]).some(byWant); }); if (idsV.length) ids = idsV; else { relaxed.push('voices'); wantV = null; } }
+    // A3: the messages this player has not heard (else the least recently heard quarter); the balanced draw below
+    // works among them
+    var frM = C.freshItems(ids.map(function (i) { return msgs[i]; }), function (m) { return m.text; }, ctx, 'echo');
+    if (frM.length < ids.length) { var keepM = {}; frM.forEach(function (m) { keepM[m.id] = 1; }); var idsF = ids.filter(function (i) { return keepM[msgs[i].id]; }); if (idsF.length) ids = idsF; }
     // balanced draw (lead's decision): a lead question (as common as it is among the messages in play), one of its
     // answers uniformly, then a message with that answer; so each answer of the lead question comes up equally
     // often, and messages with rare answers are drawn more often for the other questions too

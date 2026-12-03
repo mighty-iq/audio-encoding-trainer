@@ -10,7 +10,7 @@ import { buildIndex as convIndex, checkSpec as convCheck, randomSetting as convS
 
 export function runChecks(ES, { seeds = 10000, gens = ES.engine.exercises, solo = null } = {}) {
   gens = gens.filter((ex) => !ES.engine.items[ex].ready || ES.engine.items[ex].ready());
-  const X = buildIndex(ES), solver = {}, st = makeShortcutState(), cast = ES.engine.items.voices.cast(), XC = gens.includes('conversation') ? convIndex(ES) : null, convLr = {};
+  const X = buildIndex(ES), solver = {}, st = makeShortcutState(), cast = ES.engine.items.voices.cast(), XC = gens.includes('conversation') ? convIndex(ES) : null, convLr = {}, soloLrs = {};
   const rr = ES.core.rng('shortcut-responders');
   for (const ex of gens) {
     const r = { n: 0, fail: 0, errors: {}, examples: [], msPerMake: 0 };
@@ -20,7 +20,9 @@ export function runChecks(ES, { seeds = 10000, gens = ES.engine.exercises, solo 
       const pl = players[Math.floor(s / per)];
       st.player = pl ? pl + ':' : '';
       const rng = ES.core.rng('check:' + (pl || '') + ex + ':' + s), set = randomSetting(ES, ex, rng.fork('set'));
-      const ctx = { breadth: solo ? solo.breadth : set.breadth, headphones: set.hp, playerSeed: pl || 'check' + (s % 11), learner: ES.engine.learner,
+      // a single player keeps its own learner, so the generators' fresh-item preference (A3) follows what it heard
+      const soloLr = pl ? (soloLrs[pl] = soloLrs[pl] || Object.assign(ES.engine.learner.create(null, () => 0), { _sim: pl })) : null;
+      const ctx = { breadth: solo ? solo.breadth : set.breadth, headphones: set.hp, playerSeed: pl || 'check' + (s % 11), learner: soloLr || ES.engine.learner,
         met: ex === 'voices' ? cast.slice(0, solo ? 8 : 6 + (s % 20)) : undefined, task: ex === 'voices' ? ['who', 'who', 'find', 'meet'][s % 4] : undefined };
       let spec;
       const t0 = performance.now();
@@ -37,6 +39,7 @@ export function runChecks(ES, { seeds = 10000, gens = ES.engine.exercises, solo 
       catch (e) { r.fail++; const k = 'throw: ' + e.message; r.errors[k] = (r.errors[k] || 0) + 1; continue; }
       tMake += performance.now() - t0;
       r.n++;
+      if (soloLr && ex !== 'conversation' && ES.engine.items.common.noteItem) ES.engine.items.common.noteItem(soloLr, ex, ES.engine.items.common.itemKeyOf(spec));
       const errs = ex === 'conversation' ? convCheck(ES, XC, spec) : checkSpec(ES, X, spec);
       if (errs.length) {
         r.fail++;

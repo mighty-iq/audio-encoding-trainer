@@ -386,9 +386,52 @@
     return { levelRank: m.levelRank === undefined ? null : m.levelRank, offsets: m.offsets, live: (spec.setting && spec.setting.live) || null };
   }
 
+  /* ---- A3 fresh items (PLAN-v1.1 A3; fix-2, the lead's list (A)) ----
+     Per player and exercise, when each item (a sentence, a message, a call-sign phrase: its text) was last heard,
+     counted in that exercise's trials: learner state `items` = {ex: {n, k: {hash of the text: n when last heard}, at}}
+     (store-merge: n and every key by the larger count). A generator prefers items never heard, then the least recently
+     heard quarter: an item comes back only after three quarters of the candidates have been heard since (the spacing
+     window), and the generator keeps its own balance among the items preferred. flow records every answered trial
+     (fast answers set aside included; not "not there" trials, whose sentence was left out) and every listen-only item.
+     Repeats by week 4 were 77–99 % of Far, Strange, Repair and Echo trials (docs/research/v1.1/R0 C2). */
+  var FRESH = { cap: 900, keep: 0.25, ex: { far: 1, strange: 1, repair: 1, echo: 1, crowd: 1 } }, HASH = {}, HASH_N = 0;
+  function itemHash(text) {
+    var t = String(text), h = HASH[t];
+    if (h) return h;
+    if (++HASH_N > 6000) { HASH = {}; HASH_N = 1; }
+    return (HASH[t] = (ES.core.hash(t) >>> 0).toString(36));
+  }
+  /** The item a spec plays: meta.itemKey, else its text (normalised); null when it names none. */
+  function itemKeyOf(spec) { var m = (spec && spec.meta) || {}; return m.itemKey != null ? String(m.itemKey) : m.text ? norm(m.text) : null; }
+  function itemRec(lr, ex, make) {
+    var st = lr && lr.state; if (!st) return null;
+    if (!st.items || typeof st.items !== 'object') { if (!make) return null; st.items = {}; }
+    if (!st.items[ex] && make) st.items[ex] = { n: 0, k: {}, at: 0 };
+    return st.items[ex] || null;
+  }
+  /** Record that the player heard `key` in exercise ex (the oldest entries go beyond FRESH.cap). */
+  function noteItem(lr, ex, key, t) {
+    if (!key || !FRESH.ex[ex] || !lr || !lr.state) return;
+    var r = itemRec(lr, ex, true);
+    r.n = (r.n || 0) + 1; r.k[itemHash(key)] = r.n; r.at = t || (typeof lr.clock === 'function' ? lr.clock() : Date.now());
+    var ks = Object.keys(r.k);
+    if (ks.length > FRESH.cap) { ks.sort(function (a, b) { return r.k[a] - r.k[b]; }); ks.slice(0, ks.length - FRESH.cap).forEach(function (h) { delete r.k[h]; }); }
+  }
+  /** The items to prefer now: those never heard, else the least recently heard quarter (at least one); the list as
+      given without a player's record. keyOf(item) → its text. */
+  function freshItems(items, keyOf, ctx, ex) {
+    var lr = ctx && ctx.learner && ctx.learner.state ? ctx.learner : null, r = lr && FRESH.ex[ex] && !ctx.tutorial ? itemRec(lr, ex, false) : null;
+    if (!r || !items || items.length < 2) return items;
+    var last = items.map(function (it) { var v = r.k[itemHash(norm(keyOf(it)))]; return typeof v === 'number' ? v : -1; });
+    var never = items.filter(function (it, i) { return last[i] < 0; });
+    if (never.length) return never;
+    var idx = items.map(function (it, i) { return i; }).sort(function (a, b) { return last[a] - last[b]; });
+    return idx.slice(0, Math.max(1, Math.ceil(FRESH.keep * items.length))).map(function (i) { return items[i]; });
+  }
   ES.engine.items.common = { ri: ri, pick: pick, shuffle: shuffle, sample: sample, chance: chance, weighted: weighted,
     norm: norm, slug: slug, uniq: uniq, homophones: homophones, HOMO: HOMO, isNum: isNum, slot: slot, using: using, current: function () { return CUR; }, answerDist: answerDist, memo: memo, remember: remember,
     recentOf: recentOf, breadthOf: breadthOf, sequence: sequence, seedOf: seedOf, withWords: withWords, replayOf: replayOf, WITH_WORDS: WITH_WORDS,
-    narrow: narrow, liveFor: liveFor, applyLive: applyLive, liveCopy: liveCopy, liveSetting: liveSetting, yardstick: yardstick, leadIn: leadIn, clipWords: clipWords, wordSpan: wordSpan, annotate: annotate };
+    narrow: narrow, liveFor: liveFor, applyLive: applyLive, liveCopy: liveCopy, liveSetting: liveSetting, yardstick: yardstick, leadIn: leadIn, clipWords: clipWords, wordSpan: wordSpan, annotate: annotate,
+    FRESH: FRESH, itemHash: itemHash, itemKeyOf: itemKeyOf, noteItem: noteItem, freshItems: freshItems };
   ES.engine.items.annotate = annotate;
 })(typeof window !== 'undefined' ? window : globalThis);

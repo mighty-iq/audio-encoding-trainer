@@ -360,20 +360,30 @@
   }
 
   /* An item (with .text) and a voice from `pool` that has its clip of `kind`; tries items in random order.
-     Returns { item, voice, clip } or null. avoidVoices are skipped when possible. */
-  function itemVoice(rng, items, kind, pool, avoidVoices) {
+     Returns { item, voice, clip } or null. avoidVoices are skipped when possible. fresh = {ctx, ex} (A3): the items
+     this player should hear now (never heard, else the least recently heard quarter: C.freshItems) are tried first. */
+  function itemVoice(rng, items, kind, pool, avoidVoices, fresh) {
     var X = idx(), inPool = {}, avoid = {};
     pool.forEach(function (v) { inPool[v] = 1; });
     (avoidVoices || []).forEach(function (v) { avoid[v] = 1; });
-    var order = C.shuffle(rng, items), fallback = null;
+    var order = C.shuffle(rng, items), fallback = null, tier = null;
+    if (fresh && fresh.ex) {
+      var pref = C.freshItems(items, function (it) { return it.text; }, fresh.ctx, fresh.ex);
+      if (pref !== items) {
+        tier = {}; pref.forEach(function (it) { tier[it.id || it.text] = 1; });
+        order = order.filter(function (it) { return tier[it.id || it.text]; }).concat(order.filter(function (it) { return !tier[it.id || it.text]; }));
+      }
+    }
     for (var i = 0; i < order.length; i++) {          // every item (D4: pools of 150–300; no fixed cap)
       var it = order[i], ids = kind === 'any' && I.adapt ? I.adapt.clipsOf(it) : (X.byKT[kind + '|' + C.norm(it.text)] || []);
+      // a fresh item said by a recent voice comes before an item heard lately (A3 before voice variety)
+      if (fallback && tier && tier[fallback.item.id || fallback.item.text] && !tier[it.id || it.text]) return fallback;
       var vs = ids.filter(function (id) { return inPool[X.man[id].voice]; });
       if (!vs.length) continue;
-      var fresh = vs.filter(function (id) { return !avoid[X.man[id].voice]; });
-      var id = C.pick(rng, fresh.length ? fresh : vs);
+      var newV = vs.filter(function (id) { return !avoid[X.man[id].voice]; });
+      var id = C.pick(rng, newV.length ? newV : vs);
       var hit = { item: it, voice: X.man[id].voice, clip: id };
-      if (fresh.length) return hit;
+      if (newV.length) return hit;
       if (!fallback) fallback = hit;
     }
     return fallback;

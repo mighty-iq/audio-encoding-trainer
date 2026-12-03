@@ -63,12 +63,12 @@
     var withTimes = cand.filter(function (it) { return true; });
     var hit = null, tries = 0, vp = C.narrow([pool, Object.keys(withMat)], ctx, relaxed);
     while (!hit && tries++ < 6) {
-      var h = X.itemVoice(rng, withTimes, 'any', vp, C.recentOf(ctx));
+      var h = X.itemVoice(rng, withTimes, 'any', vp, C.recentOf(ctx), { ctx: ctx, ex: 'repair' });   // A3: unheard sentences first
       if (h && X.clip(h.clip).wt && X.clip(h.clip).wt[h.item.key]) hit = h;
       else if (h) withTimes = withTimes.filter(function (it) { return it !== h.item; });
       if (!withTimes.length) break;
     }
-    if (!hit) { var hb = X.itemVoice(rng, timed(cand.length ? cand : all), 'any', Object.keys(withMat), []); if (hb && X.clip(hb.clip).wt && X.clip(hb.clip).wt[hb.item.key]) { hit = hb; relaxed.push('all voices'); } }
+    if (!hit) { var hb = X.itemVoice(rng, timed(cand.length ? cand : all), 'any', Object.keys(withMat), [], { ctx: ctx, ex: 'repair' }); if (hb && X.clip(hb.clip).wt && X.clip(hb.clip).wt[hb.item.key]) { hit = hb; relaxed.push('all voices'); } }
     if (!hit) throw new Error('repair: no timed speech in this build');
     dials.context = PRED.indexOf(hit.item.pred) >= 0 ? PRED.indexOf(hit.item.pred) : dials.context;
     var c = X.clip(hit.clip), wt = c.wt[hit.item.key], w0 = wt[0], w1 = wt[1], lost = (w1 - w0) * g;

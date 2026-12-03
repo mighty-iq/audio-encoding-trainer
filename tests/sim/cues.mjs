@@ -1,12 +1,13 @@
 // Answer-only cues on the data as built, three ways (review ST-03): mixed players (11 seeds, random variety),
 // and single players at variety 0.3 and 1. Prints, per generator and responder, the largest excess over chance in
 // any level bin (target ≤ +0.05) and the solver failures; --json writes the full bins.
-// Run: node tests/sim/cues.mjs [--seeds 10000] [--solo 3000] [--gens echo,far] [--fixture] [--json out.json]
+// Run: node tests/sim/cues.mjs [--seeds 10000] [--solo 3000] [--gens echo,far] [--fixture] [--no-fresh] [--json out.json]
 import fs from 'node:fs';
 import { loadEngine } from './load.mjs';
 import { runChecks } from './checks.mjs';
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const ES = loadEngine({ realData: !args.includes('--fixture') }), gens = opt('gens', ES.engine.exercises.join(',')).split(',');
+if (args.includes('--no-fresh')) ES.engine.items.common.FRESH.ex = {};   // A3's preference off (for comparison)
 const R = ['frequent', 'seen', 'typical', 'different', 'hub', 'longest', 'shortest', 'first', 'last'];
 const runs = { mixed: runChecks(ES, { seeds: +opt('seeds', 10000), gens }) };
 for (const b of [0.3, 1]) runs['solo ' + b] = runChecks(ES, { seeds: +opt('solo', 3000), gens, solo: { breadth: b } });
