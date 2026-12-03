@@ -185,7 +185,7 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
   rate per player). Occasional uncertainty about where or who the target is (Crowd: the call sign comes 0.5–1 s late
   in 10 % of trials once runs are random).
 - A7 strategy spotting: answers faster than the player's own guessing threshold (1st percentile of their response
-  time on correct trials over the last 200, floor 600 ms after the sound ends; ruling R8) are set aside, not scored, with a gentle
+  time on correct trials over the last 200, floor 400 ms after the answers open; ruling R8) are set aside, not scored, with a gentle
   "That was fast — did you hear it?" line once a session; error profiles (intrusions, sound-alikes, wrong voice) feed
   one tip between sets and the plateau reasons. "I didn't catch it" key in Crowd and Far: replays the same mix once
   at +3 dB target level and records a miss without a guess (the learner counts it as wrong at the original level).
@@ -265,3 +265,6 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
   control 92.3 %, so the processing costs nothing measurable there; the 98 % bar assumed clean audio and is replaced by
   "not below the matched control", with per-clip flags (1,579 clips pass both conditions and only those are eligible).
   The owner's blind check (20 clips, ≤ 1 marked broken among the processed ones) stays; liltOk stays false until then.
+- R8 amended (2026-12-03 21:02 UTC by fix-1 on the lead's instruction): the floor is 400 ms after the answers open.
+- R12 (2026-12-03 21:29 UTC; answers fix-1) Yardstick sets stay outside planned sessions: Home offers a due yardstick as
+  its own card, like a Lab check-in; a reload during one restarts it; they never count toward the day's amount.
