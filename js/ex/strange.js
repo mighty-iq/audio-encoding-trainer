@@ -6,7 +6,9 @@
    repetition; R2 §3.3). Text-first aid trials (setting.aid = 'text') show the words before the sound (Sohoglu
    2014: text before word onset maximises clarity; R2 §3.3). Hooks: prepare(trial) → prompt with the family and
    its level in real units, picture, the replay, the prime; review(trial, result) → words + auto replay, every
-   time. Helpers: ES.ex._kit (js/ex/strategies.js). */
+   time. 1.1: each family ends in two combined steps (plan B5); D9's uneven talker (speeds up and slows down) joins as
+   a family of its own after the first week; accent and talker work gets listen-only blocks (B1: 8 answered, then 8
+   heard, the shell's js/ui/listen.js). Helpers: ES.ex._kit (js/ex/strategies.js). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -15,9 +17,13 @@
 
   // The accent family is voices from speech models built for other languages reading English phonemes, ordered by how
   // hard a speech recogniser found them (docs/dev/reviews/RV-stimuli.md ST-08): never "a French speaker" or "strong accent".
-  var FAM = { accent: 'Other-language model', fast: 'Fast talker', whisper: 'Whisper', phone: 'Phone line', muffled: 'Through a wall', vocoded: 'Robot voice' };
+  var FAM = { accent: 'Other-language model', fast: 'Fast talker', whisper: 'Whisper', phone: 'Phone line', muffled: 'Through a wall', vocoded: 'Robot voice',
+    uneven: 'Uneven talker' };
   var KIND = { accent: 'a voice from another-language model reading English', fast: 'a fast talker', whisper: 'a whisper',
-    phone: 'a bad phone line', muffled: 'a voice through a wall', vocoded: 'a robot voice' };
+    phone: 'a bad phone line', muffled: 'a voice through a wall', vocoded: 'a robot voice', uneven: 'an uneven talker' };
+  // Families that join later (D9: the stage machine lets the uneven talker in as a live kind, never in the first week):
+  // they have a Help row of their own but are not listed among the kinds every player meets from the start.
+  var LATER = { uneven: 1 };
   var TIER = { 1: 'easiest', 2: 'middle', 3: 'hardest' };
 
   /** "French" from "English with a French accent (synthetic)"; null when the voice names no language. */
@@ -47,10 +53,10 @@
       return vs.some(function (v) { return V[v] && !A.isNative(V[v]); });
     } catch (e) { return true; }
   }
-  /** The kinds of voice this build can play, in dial order. */
+  /** The kinds of voice this build can play from the start, in dial order (later ones: LATER). */
   function families() {
     var acc = hasAccents();
-    return Object.keys(FAM).filter(function (f) { return f !== 'accent' || acc; });
+    return Object.keys(FAM).filter(function (f) { return (f !== 'accent' || acc) && !LATER[f]; });
   }
 
   var M = {
@@ -63,7 +69,9 @@
     tips: [
       'The replay with the words on screen is where the learning happens: you hear the hard voice again while knowing what it says.',
       'A new kind of voice takes a few tries. In one study half of the gain over 30 sentences came within the first three.',
-      'The phrases are deliberately odd, so guessing from meaning does not work. Listen for the sounds.'
+      'The phrases are deliberately odd, so guessing from meaning does not work. Listen for the sounds.',
+      // B1 (dose.js DOSE.block = 8; Wright et al. 2015 via docs/research/v1.1/R12)
+      'Every 8 answered phrases, rest and listen: 8 new phrases from the same voices play with their words on screen. In one study of accented speech, 40 practice sentences a day plus 40 heard ones helped as much as 80 practice sentences, tested with a new talker of that accent.'
     ],
     helpData: function () {
       var fams = families(), kinds = fams.map(function (f) { return KIND[f]; });
@@ -73,11 +81,15 @@
         dialsTitle: 'The kinds of voice and how each gets harder',
         dials: {
           accent: fams.indexOf('accent') >= 0 ? accentHelp() : false,
-          fast: 'Speech sped up without changing its pitch.',
-          whisper: 'A whispered voice, first in quiet, then in rising noise.',
-          phone: 'A phone line that gets thinner and noisier.',
-          muffled: 'A voice through a wall: everything above a cut-off frequency is lost.',
-          vocoded: 'A robot voice made of noise bands: the fewer bands, the less detail.'
+          // the last two steps of each family combine two conditions (plan B5; js/engine/dials.js)
+          fast: 'Speech sped up without changing its pitch; at the top, on a thin phone line too.',
+          whisper: 'A whispered voice, first in quiet, then in rising noise; at the top, in noise in an echoey room.',
+          phone: 'A phone line that gets thinner and noisier; at the top, the caller talks fast too.',
+          muffled: 'A voice through a wall: everything above a cut-off frequency is lost; at the top, with babble around it.',
+          vocoded: 'A robot voice made of noise bands: the fewer bands, the less detail; at the top, with babble around it.',
+          // D9 (R13 §7.3): the pace moves within the phrase; m ≥ 0.5 is a stress test (dials.js stressFrom)
+          uneven: { label: 'An uneven talker (joins later)', text: 'A talker who speeds up and slows down within the phrase, by ±20 % at first and up to ±75 %, in rising babble; from ±50 % these are stress tests. Joins after your first week, once your level has held for two training days (or sooner, when a plateau calls for it).',
+            range: '±20 %, quiet → ±75 %, −3 dB' }
         },
         why: 'Our bet: practising many kinds of unusual voice trains the skill of adapting itself. A large replication found the benefit of variety smaller than earlier studies suggested, so the Lab’s New voice check measures it with a kind of voice you never train on.'
       };
@@ -88,9 +100,9 @@
   function accentHelp() {
     var k = K(), d = k && k.dialOf('strange', 'accent'), L = accentLangs(), v0 = d && d.values[0], vN = d && d.values[d.values.length - 1];
     var langs = L.length > 4 ? L.slice(0, 4).join(', ') + ' and more' : L.join(', ');
-    function lvl(v) { return v ? TIER[v.tier] + ', ' + (v.snr == null ? 'quiet' : ES.core.util.fmtDb(v.snr)) : ''; }
+    function lvl(v) { return v ? TIER[v.tier] + ', ' + (v.snr == null ? 'quiet' : ES.core.util.fmtDb(v.snr)) + (v.room ? ' in a room' : '') : ''; }
     return { label: 'Voices from other-language models',
-      text: 'Speech models built for other languages' + (langs ? ' (' + langs + ')' : '') + ' reading English. First the voices a speech recogniser found easiest, in quiet; then harder ones, in louder babble.',
+      text: 'Speech models built for other languages' + (langs ? ' (' + langs + ')' : '') + ' reading English. First the voices a speech recogniser found easiest, in quiet; then harder ones, in louder babble; at the top, in an echoey room too.',
       range: v0 && vN ? lvl(v0) + ' → ' + lvl(vN) : null };
   }
   // Home and map copy name only the kinds of voice this build can play (no other-language voices without them).
@@ -126,7 +138,7 @@
     if (f === 'accent') return accentText(t);
     var dl = k.dialOf('strange', f), s = (t.setting && t.setting.dials) || {}, lab = dl && s[f] != null ? k.fmt(dl, s[f]) : '';
     if (!lab) return FAM[f];
-    if (f === 'whisper') return k.cap(lab);
+    if (f === 'whisper' || f === 'uneven') return k.cap(lab);
     if (f === 'phone') return lab === 'clear line' ? 'Clear phone line' : 'Phone line, ' + lab;
     return FAM[f] + ' (' + lab + ')';
   }

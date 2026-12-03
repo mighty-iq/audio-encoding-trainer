@@ -400,23 +400,22 @@ def m8(h, c):
     pg.context.close()
 
 
-# ---- H1: a plateau breaker is applied to the learner, not only announced
+# ---- H1: a plateau breaker is applied to the learner, not only announced (1.1, plan B4: the levers are dose, stage,
+# material, anchors, strategy, sleep, rest and focus; 'anchors' adds easy trials and listen-only blocks)
 def h1(h, c):
     tab, pg = page(h, real=True)
     pg.evaluate("""() => { const P = ES.engine.plateau, orig = P.check; let once = false;
       P.check = function (ex, o) { if (once) return orig.apply(P, arguments); once = true;
-        return { ex: ex, reason: 'Test plateau.', breaker: { kind: 'variety', text: 'Next sets bring in more voices.' }, chimera: true }; }; }""")
-    b0 = pg.evaluate("() => { const b = ES.engine.learner.state.breadth.crowd; return b === undefined ? 0.2 : b; }")
+        return { ex: ex, reason: 'Test plateau.', breaker: { kind: 'anchors', text: 'The next sets bring more easy trials and listen-only blocks.' }, chimera: true }; }; }""")
     start_sets(pg, [{'exId': 'crowd', 'trials': 2}])
     play_one(pg, True)
     play_one(pg, True)
     pg.wait_for_function("() => ES.core.router.current().name === 'results'", timeout=10000)
-    st = pg.evaluate("""() => { const s = ES.engine.learner.state, r = ES.core.store.peek('learner');
-      return { b: s.breadth.crowd, k: (s.plat.crowd || {}).k, storedK: ((r.plat || {}).crowd || {}).k, storedB: (r.breadth || {}).crowd }; }""")
-    want = round(min(1, b0 + 0.3), 2)
-    c.ok(st['k'] == 0 and abs((st['b'] or 0) - want) < 0.011, 'H1: the variety breaker widens the variety (breadth +0.3) and is marked applied', [b0, st])
-    c.ok(st['storedK'] == 0 and abs((st['storedB'] or 0) - want) < 0.011, 'H1: the applied breaker is saved', st)
-    c.ok(pg.locator('.results').inner_text().find('Next sets bring in more voices') >= 0, 'H1: Results states what changes and why')
+    st = pg.evaluate("""() => { const s = ES.engine.learner.state, r = ES.core.store.peek('learner'), p = s.plat.crowd || {}, q = (r.plat || {}).crowd || {};
+      return { last: p.last, a: p.anchorBoost, l: p.listenN, storedA: q.anchorBoost, storedLast: q.last }; }""")
+    c.ok(st['last'] == 'anchors' and st['a'] == 40 and st['l'] == 3, 'H1: the breaker is applied to the learner (anchors: easy trials and listen-only blocks)', st)
+    c.ok(st['storedA'] == 40 and st['storedLast'] == 'anchors', 'H1: the applied breaker is saved', st)
+    c.ok(pg.locator('.results').inner_text().find('The next sets bring more easy trials') >= 0, 'H1: Results states what changes and why')
     errors(c, tab, 'H1')
     pg.context.close()
 

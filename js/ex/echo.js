@@ -5,8 +5,10 @@
    replays; review(trial, result) → per-detail lines (a pick that was in the message but answers another question
    is a binding error), the message's words, and the message again in the noise after a miss.
    The pause is the shell's: the trial view keeps the answer panel out of sight while the sound plays and for
-   question.delayMs after it ("Hold it in mind…"), so the options never cue what to listen for. Shared helpers:
-   ES.ex._kit (js/ex/strategies.js), used inside functions only. */
+   question.delayMs after it ("Hold it in mind…"), so the options never cue what to listen for. 1.1: the noise is a
+   fresh mix every trial (plan A1), the wait goes on to 15 and 20 s (B5), and D9's live voices (loudness moves; an
+   uneven pace up to ±35 %) join after the first week. Shared helpers: ES.ex._kit (js/ex/strategies.js), used inside
+   functions only. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -31,10 +33,13 @@
       return {
         goal: 'A voice gives you a message in a busy place, once. After a short pause, questions ask for its details: who, what, where or when. Answer from memory.',
         dials: {
-          snr: 'How loud the message is against the café or party around it. Below 0 dB the noise is louder than the voice.',
+          snr: 'How loud the message is against the café or party around it. Below 0 dB the noise is louder than the voice. The noise is mixed fresh for every message: a babble of other talkers, a synthetic noise and a stretch of a real café or party recording, so no background repeats exactly.',
           details: 'How many details the message carries.',
           rate: 'How fast the message is spoken, as a multiple of normal speed.',
-          delay: 'How long you wait, with nothing new on screen, before the questions appear.'
+          delay: 'How long you wait, with nothing new on screen, before the questions appear.',
+          // D9 live voices (R13 §7.7; js/engine/dials.js LIMITS: 6 dB and ±20 % while the message is faster than normal)
+          swell: 'The voice rises and falls in loudness while it talks, up to this many dB between its loudest and quietest moments, with the same average; up to 6 dB while the message is faster than normal. Joins after your first week, once your level has held for two training days (or sooner, when a plateau calls for it).',
+          pace: 'The voice speeds up and slows down while it talks, by up to this much (up to ±20 % while the message is faster than normal). Joins like Loudness moves.'
         },
         why: 'Real messages come once, in noise, and you need them a moment later. Echo trains hearing and holding together on everyday content. The rest of a message can repair a blurred word when only one word fits: in studies reported in a review, listeners restored most missing sounds in everyday sentences. Names and numbers get no help from context, so tag each one as it comes.'
       };

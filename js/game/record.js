@@ -73,7 +73,8 @@
         var c = G().cast.card(id, r);
         if (c) news.lines.push({ kind: 'cast', text: 'New voice: ' + c.name + ' (' + lowerFirst(c.blurb.replace(/\.$/, '')) + ').' });
       });
-      if (c2.known > before.known) news.lines.push({ kind: 'cast', text: 'You now know ' + c2.known + ' voice' + (c2.known === 1 ? '' : 's') + ' of the cast.' });
+      // "known" = picked out by ear often enough (cast.js KNOWN_AT), not merely met (exB 2026-11-27 00:14)
+      if (c2.known > before.known) news.lines.push({ kind: 'cast', text: 'You can now pick out ' + c2.known + ' cast voice' + (c2.known === 1 ? '' : 's') + ' by ear.' });
       pendingMet = {};
       // milestones
       M.check(r, { venues: V.state({ rec: r }) }).forEach(function (m) { r.badges[m.id] = now; news.milestones.push(m); });

@@ -135,10 +135,10 @@
     'voices.snr': function (v) { return 'Who is talking at ' + v; }
   };
   function lineFor(ex, d, at, val) {
-    if (ex === 'crowd' && d.id === 'tmr') {
-      return at < 0 ? 'You follow a voice when each other voice is ' + K().num(-at, 1) + ' dB louder than it, about 7 times in 10.'
-        : at > 0 ? 'You follow a voice that is ' + K().num(at, 1) + ' dB louder than each other voice, about 7 times in 10.'
-          : 'You follow a voice as loud as each voice around it, about 7 times in 10.';
+    if (ex === 'crowd' && d.id === 'tmr' && ES.engine && typeof ES.engine.dialPhrase === 'function') {
+      // the estimate is for the other dials at their easy start (one other voice: either one the louder, plan A1)
+      var base = {}; (ES.engine.dials.crowd || []).forEach(function (x) { if (x.id !== 'tmr' && typeof x.start === 'number') base[x.id] = x.start; });
+      return 'You follow a voice about 7 times in 10 with ' + ES.engine.dialPhrase('crowd', 'tmr', at, base) + '.';
     }
     if (ex === 'far' && d.id === 'dist') return 'You catch the words from ' + val + ' away, about 7 times in 10.';
     var f = SAY[ex + '.' + d.id];

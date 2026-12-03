@@ -150,11 +150,11 @@ def longterm_suite(c, browser, base):
             # the news block between sets (rendered alone; the shell's results screen hosts it)
             p.evaluate("""() => { const n = { returns: [{ title: 'Fresh ears', text: 'Your level held after 4 days away.' }],
               opened: [{ id: 'bar', name: 'Bar', text: 'Bar is open: 2 other voices · same sex. Your earshot there: +1.5 dB.' }],
-              milestones: [{ name: 'Equal footing', text: 'You follow a voice as loud as each voice around it, about 7 times in 10.' },
+              milestones: [{ name: 'Equal footing', text: 'You follow a voice about 7 times in 10 with the two voices equally loud.' },
                 { name: 'Two at once', text: 'You follow one voice while 2 other voices talk over it, about 7 times in 10.' },
                 { name: 'Across the table', text: 'You catch the words from 3 m away, about 7 times in 10.' },
                 { name: 'Same-sex voices', text: 'You follow a voice against same-sex voices, about 7 times in 10.' }],
-              venueBest: [{ text: 'New best at the café: −5 dB (was −3.5 dB)' }], lines: [{ kind: 'up', text: 'Your voice vs the others: +2 dB → −1 dB' }],
+              venueBest: [{ text: 'New best at the café: +1.5 dB (was +3 dB)' }], lines: [{ kind: 'up', text: 'The voice you follow vs the others: +6 dB → +4 dB' }],
               weekly: null }; const b = ES.game.ui.newsBlock(n); const host = document.querySelector('[data-screen]'); host.prepend(b); }""")
             p.locator('[data-game-news]').screenshot(path=str(SHOTS / ('news_block_' + tag + '.png')))
             lines = p.locator('[data-game-news] li').all_text_contents()

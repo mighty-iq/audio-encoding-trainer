@@ -40,13 +40,14 @@ export const tests = {
     const e = V.earshot('cafe');
     assert.equal(e.status, 'in'); assert.equal(e.x, 3); assert.equal(e.capped, true); assert.equal(e.text, '+3 dB');
     assert.ok(/hardest you have heard so far/.test(V.meaning(ES.game.data.venue('cafe').head, e)), V.meaning(ES.game.data.venue('cafe').head, e));
-    heard(ES, 'crowd', 'tmr', [-12]);
+    heard(ES, 'crowd', 'tmr', [0]);                       // the hardest level Crowd plays (1.1 plan A1, ruling R4)
     const e2 = V.earshot('cafe');
     assert.ok(!e2.capped && e2.x < 3, 'uncapped once harder levels were heard: ' + JSON.stringify(e2));
-    assert.ok(e2.x >= 0, '1.0.1: one other voice (café) never below 0 dB: ' + JSON.stringify(e2));
-    // careful side and uncertainty with an earshot inside the café's scale (a player whose edge is above 0 dB)
+    assert.ok(e2.x >= 0, '1.1: Crowd never below 0 dB: ' + JSON.stringify(e2));
+    // careful side and uncertainty with an earshot inside the café's scale (a player whose edge is above 0 dB; the
+    // 1.1 model, with the guessing floor of one other voice at 1/2 (B9), puts an estimate of +9 dB at about +5.5 dB)
     const ES3 = await spawnGame(env), V3 = ES3.game.venues;
-    setDial(ES3, 'crowd.tmr', 5, 0.5, 30);
+    setDial(ES3, 'crowd.tmr', 9, 0.5, 30);
     heard(ES3, 'crowd', 'tmr', [9, 6, 3]);
     const b2 = V3.earshot('cafe');
     assert.ok(b2.status === 'in' && !b2.capped && b2.x > 0, JSON.stringify(b2));
@@ -72,8 +73,10 @@ export const tests = {
   },
   'levels in plain words for cards and stops (RV-play P10)'(ES, assert) {
     const P = ES.game.venues.plainLevel;
-    assert.equal(P('crowd', 'tmr', -3), 'the others 3 dB louder');
-    assert.equal(P('crowd', 'tmr', 2), 'the voice you follow 2 dB louder');
+    // Crowd (1.1 plan A1, R4): the engine's phrase with the setting's dials; never below 0 dB in play
+    assert.equal(P('crowd', 'tmr', 2), 'the voice you follow about 2 dB louder than the others');
+    assert.equal(P('crowd', 'tmr', 2, { talkers: 0 }), 'the two voices 2 dB apart, either one louder');
+    assert.equal(P('crowd', 'tmr', 0, { talkers: 1 }), 'the voices about level');
     assert.equal(P('far', 'noise', -2), 'noise 2 dB above the speech');
     assert.ok(/^the voice \d+(\.\d)? m away$/.test(P('far', 'dist', 4)), P('far', 'dist', 4));
     ES.game.milestones.LADDERS.forEach((row) => {

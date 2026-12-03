@@ -53,31 +53,39 @@ export const tests = {
     const e2 = ES2.game.venues.earshot('cafe');
     assert.ok(e2.status === 'below' || e1.x < e2.x, 'more right answers at +6 dB → a harder (lower) earshot: ' + e1.x + ' vs ' + e2.x);
   },
-  async '1.0.1: with one other voice (café, restaurant) the earshot stops at 0 dB, the top of what is played'(ES0, assert, env) {
+  async '1.1 (A1, R4): every Crowd venue\u2019s earshot stops at 0 dB, the top of what is played'(ES0, assert, env) {
     const ES = await spawnGame(env), V = ES.game.venues;
     crowdAt(ES, 40, 0, 1);
-    trainDial(ES, 'crowd', 'tmr', { tmr: -9, talkers: 1, similar: 1 }, Array(10).fill(1));   // heard below 0 dB with two voices
-    for (const id of ['cafe', 'restaurant']) {
-      const e = V.earshot(id);
+    trainDial(ES, 'crowd', 'tmr', { tmr: 0, talkers: 1, similar: 1 }, Array(10).fill(1));   // a strong player, heard at 0 dB
+    for (const id of ['cafe', 'restaurant', 'bar', 'party', 'club', 'concert']) {
+      const e = V.earshot(id), head = ES.game.data.venue(id).head;
       assert.ok(e.status === 'none' || e.status === 'below' || e.x >= 0, id + ' earshot below 0 dB: ' + JSON.stringify(e));
       if (e.status === 'beyond') {
         assert.equal(e.x, 0); assert.equal(e.text, '0 dB (top)');
-        assert.ok(/hardest level here \(0 dB\)/.test(V.meaning(ES.game.data.venue(id).head, e)), V.meaning(ES.game.data.venue(id).head, e));
+        assert.ok(/hardest level here \(0 dB: the (two voices equally loud|voices about level)\)/.test(V.meaning(head, e)), V.meaning(head, e));
+      }
+      if (e.status === 'in') {
+        const m = V.meaning(head, e);
+        assert.ok(head.pin.talkers === 0 ? /either one louder|equally loud/.test(m) : /louder than the others|about level/.test(m), id + ': ' + m);
       }
     }
-    assert.equal(V.earshot('cafe').status, 'beyond', 'a strong player is at the café’s top');
+    assert.equal(V.earshot('cafe').status, 'beyond', 'a strong player is at the café\u2019s top');
     const L = ES.engine.limits;
-    assert.equal(L.hardAt('crowd', 'tmr', { talkers: 0 }), 0, 'one other voice: 0 dB');
-    assert.equal(L.hardAt('crowd', 'tmr', { talkers: 1 }), null, 'two or more other voices keep the whole range');
+    for (const t of [0, 1, 2]) assert.equal(L.hardAt('crowd', 'tmr', { talkers: t }), 0, (t + 1) + ' other voice(s): 0 dB');
+    assert.equal(V.plainLevel('crowd', 'tmr', 6, { talkers: 0 }), 'the two voices 6 dB apart, either one louder');
+    assert.equal(V.plainLevel('crowd', 'tmr', 0, { talkers: 0 }), 'the two voices equally loud');
+    assert.equal(V.plainLevel('crowd', 'tmr', 3, { talkers: 2 }), 'the voice you follow about 3 dB louder than the others');
   },
   async '1.0.1: a player short of the floor sees their careful earshot; only a careful earshot at the floor reads "(top)"'(ES0, assert, env) {
-    // the release check's case: the point estimate is past 0 dB but its careful side is not (1.0 showed +4 dB there)
+    // the release check's case: the point estimate is past 0 dB but its careful side is not (1.0 showed +4 dB there);
+    // 1.1: the estimates sweep a range, since the 1.1 model (B9 floor) reads the same estimate harder than 1.0
     const ES = await spawnGame(env), V = ES.game.venues, L = ES.engine.learner;
-    trainDial(ES, 'crowd', 'tmr', { tmr: -6, talkers: 1, similar: 1 }, Array(6).fill(1));   // heard below 0 dB (two voices)
+    trainDial(ES, 'crowd', 'tmr', { tmr: 0, talkers: 1, similar: 1 }, Array(6).fill(1));   // heard at the floor
     const set = (key, m, s) => { L.state.dials[key] = { m, s, n: 30, at: Date.now() }; };
     set('crowd.talkers', 1.5, 0.3); set('crowd.similar', 2.5, 0.3);
-    const seen = { short: 0, top: 0 };
-    for (const [m, s] of [[-1, 3], [-1.5, 4], [-2, 4], [-3, 5], [-8, 0.5], [-10, 0.6]]) {
+    const seen = { short: 0, top: 0 }, sweep = [];
+    for (let m = 9; m >= -10; m -= 0.5) { sweep.push([m, 4]); sweep.push([m, 0.5]); }
+    for (const [m, s] of sweep) {
       set('crowd.tmr', m, s); if (L.save) L.save();
       for (const id of ['cafe', 'restaurant']) {
         const e = V.earshot(id), past = e.u0 > 0;            // the point solution lies below 0 dB (u = −x)

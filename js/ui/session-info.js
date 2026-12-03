@@ -52,8 +52,9 @@
     return s && s.focus && s.dials && typeof s.dials[s.focus] === 'number' ? s.dials[s.focus] : null;
   }
   /** The level line in the trial bar ("Other voices · −3 dB"). Where the trial's other dials change what the value
-      means, the engine's phrase for this trial says it (dialPhrase with the trial's dials; Crowd with one other
-      voice: "The two voices 6 dB apart, either one louder", plan A1). */
+      means, the engine's phrase for this trial says it, up to its first comma so the bar keeps room for the title
+      (dialPhrase with the trial's dials; Crowd with one other voice: "The two voices 6 dB apart", plan A1; that
+      either one may be the louder is said in Help and the tutorial). */
   function levelText(trial) {
     var s = trial && trial.setting;
     if (trial && trial.meta && trial.meta.levelText && !(trial.meta.demo)) return String(trial.meta.levelText);
@@ -64,7 +65,7 @@
     if (typeof P === 'function') {
       try {
         var own = P(trial.ex, s.focus, v, s.dials);
-        if (own && own !== P(trial.ex, s.focus, v)) return own.charAt(0).toUpperCase() + own.slice(1);
+        if (own && own !== P(trial.ex, s.focus, v)) { own = own.split(',')[0]; return own.charAt(0).toUpperCase() + own.slice(1); }
       } catch (e) { report('dialPhrase', e); }
     }
     return ES.ui.w.dialText(trial.ex, s.focus, v).replace(': ', ' · ');

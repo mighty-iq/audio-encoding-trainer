@@ -14,7 +14,7 @@
       the first). → {label, id, run:{n, len}|null, review, isNew, text, aria} */
   function of(trial, prev) {
     var s = trial && trial.setting, c = s && s.cond;
-    if (!c || !c.label || (trial.meta && trial.meta.demo)) return null;
+    if (!c || !c.label) return null;
     var label = String(c.label), d = trial.meta && trial.meta.decision, r = d && d.run;
     // blocked runs last the whole set (len 99) and random ones a single trial: only real runs show their place
     var run = r && r.len > 1 && r.len < 99 && r.n >= 1 && r.n <= r.len ? { n: r.n | 0, len: r.len | 0 } : null;

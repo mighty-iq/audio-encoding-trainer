@@ -159,6 +159,10 @@
 .tut-count { font-size: 12px; color: var(--ink-3); }
 .tut-caption { margin: 0; text-align: center; font-size: var(--fs-2); font-weight: 600; }
 .tut-next-inline { display: block; font: 400 12px/1.4 var(--mono); color: var(--ink-3); }
+/* FRESH-A p-072: once the example has played (or the answer is marked) the "Next: listen…" hint has done its job,
+   and its line goes back to the field, which stays readable on 360–390 px phones. */
+.tut-host:has(.trial-body[data-state="example"]) .tut-next-inline,
+.tut-host:has(.trial-body[data-state="feedback"]) .tut-next-inline { display: none; }
 .tut-trial { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .tut-bar .btn { flex: none; }
 

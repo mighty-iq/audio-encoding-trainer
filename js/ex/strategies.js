@@ -38,14 +38,24 @@
   }
   function nb(s) { return String(s).replace(/ /g, '\u00a0'); }   // keep "−15 dB" or "3 other voices" on one line
   function nb2(r) { return String(r).split(' → ').map(nb).join(' → '); }
-  function range(d) { return nb(fmt(d, easyEnd(d))) + ' → ' + nb(fmt(d, hardEnd(d))); }
-  /** The player's current edge on a dial in real units, once the learner has seen enough trials (else null). */
+  /** The hardest level this build plays (the engine's delivery limits: Crowd stops at 0 dB, 1.1 plan A1 and ruling
+      R4), else the dial's own hard end. */
+  function playedEnd(ex, d) {
+    var h = hardEnd(d), L = ES.engine && ES.engine.limits, lim = null;
+    try { lim = L && ex && typeof L.hardAny === 'function' ? L.hardAny(ex, d.id) : null; } catch (e) { lim = null; }
+    return typeof lim === 'number' && d.dir * (lim - h) < 0 ? lim : h;
+  }
+  function range(d, ex) { return nb(fmt(d, easyEnd(d))) + ' → ' + nb(fmt(d, playedEnd(ex, d))); }
+  /** The player's current edge on a dial in real units, once the learner has seen enough trials (else null); an
+      estimate past the hardest level played reads as that level, "(top)". */
   function edge(ex, id) {
     var L = ES.engine && ES.engine.learner;
     if (!L || typeof L.est !== 'function') return null;
     try {
-      var e = L.est(ex, id);
-      return e && e.n >= 5 && typeof e.m === 'number' && isFinite(e.m) ? fmt(dialOf(ex, id), e.m) : null;
+      var e = L.est(ex, id), d = dialOf(ex, id);
+      if (!(e && e.n >= 5 && typeof e.m === 'number' && isFinite(e.m)) || !d) return null;
+      var top = playedEnd(ex, d);
+      return d.dir * (e.m - top) > 0 ? fmt(d, top) + ' (top)' : fmt(d, e.m);
     } catch (err) { return null; }
   }
   /** Value of a dial in a trial's setting, in real units (ladders give the level's value, e.g. 8 for "8 m"). */
@@ -75,7 +85,7 @@
       defs.forEach(function (d) {
         var e = edge(mod.id, d.id), n = notes[d.id], o = n && typeof n === 'object' ? n : { text: n };
         dl.appendChild(u.el('dt', null, [u.el('span', null, o.label || d.label), d.requires === 'headphones' ? u.el('span', { class: 'help-tag' }, ' · headphones') : null]));
-        dl.appendChild(u.el('dd', null, [o.text ? o.text + ' ' : '', u.el('span', { class: 'mono help-range' }, o.range ? nb2(o.range) : range(d)),
+        dl.appendChild(u.el('dd', null, [o.text ? o.text + ' ' : '', u.el('span', { class: 'mono help-range' }, o.range ? nb2(o.range) : range(d, mod.id)),
           e ? u.el('span', { class: 'help-edge' }, [' · your edge now: ', u.el('span', { class: 'mono' }, e)]) : null]));
       });
       el.appendChild(dl);
@@ -322,5 +332,7 @@
     var hit = opts.dial ? pool.filter(function (c) { return c.dial === opts.dial; })[0] : null;
     return clone(hit || pool[0] || null);
   }
-  hide('strategies', { cards: CARDS, card: card, forEx: forEx, pick: pick });
+  /** Other modules' cards (exB's Echo, Seek, Voices; request 2026-11-26 19:12): appended once per id. */
+  function add(cards) { (cards || []).forEach(function (c) { if (c && c.id && !CARDS.some(function (x) { return x.id === c.id; })) CARDS.push(c); }); return CARDS.length; }
+  hide('strategies', { cards: CARDS, card: card, forEx: forEx, pick: pick, add: add });
 })(typeof window !== 'undefined' ? window : globalThis);

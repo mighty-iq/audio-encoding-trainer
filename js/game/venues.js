@@ -63,10 +63,10 @@
     var tested = K().testedMax(cond.ex, cond.dial);
     if (e.n < (opts.minN === undefined ? MIN_N : opts.minN) || tested === null) return out;
     var pins = pinsFor(cond, ck), easy = d.dir > 0 ? d.min : d.max, hard = d.dir > 0 ? d.max : d.min;
-    // a venue's scale ends where its sets stop: the engine's delivery limits with the venue's pins (Crowd with one
-    // other voice never goes below 0 dB: café and restaurant; 1.0.1, plan A1 interim). The earshot is solved on the
-    // dial's own axis (pAt keeps it) and moved to its careful side first, so a player short of the floor sees their
-    // own level; only a careful earshot at or past the floor reads as the top ("0 dB (top)").
+    // a venue's scale ends where its sets stop: the engine's delivery limits with the venue's pins (Crowd never goes
+    // below 0 dB, whatever the number of other voices: 1.1 plan A1 and lead ruling R4, CONTRACTS-v1.1 §7). The earshot
+    // is solved on the dial's own axis (pAt keeps it) and moved to its careful side first, so a player short of the
+    // floor sees their own level; only a careful earshot at or past the floor reads as the top ("0 dB (top)").
     var lim = E().limits ? E().limits.hardAt(cond.ex, d.id, pins) : null, top = false;
     if (lim !== null && d.dir * (lim - hard) < 0) { hard = lim; top = true; }
     out.top = hard;
@@ -201,22 +201,22 @@
     if (!e || e.status === 'none') return 'Not measured yet: play a set here and your number appears.';
     if (e.status === 'below') return 'Not within reach yet: even the easiest level here is still too hard. Your sessions start easier and build toward it.';
     var d = K().dialDef(cond.ex, cond.dial), x = e.x, so = e.capped ? ' That is the hardest you have heard so far; it can grow as harder trials come.' : '';
-    if (e.status === 'beyond') return 'Even the hardest level here (' + K().levelText(cond.ex, d, x) + ') goes right more than 7 times in 10.';
-    if (cond.ex === 'crowd' && cond.dial === 'tmr') {
-      return (x < 0 ? 'You follow the voice when each other voice is up to ' + K().num(-Math.round(x * 2) / 2, 1) + ' dB louder than it, about 7 times in 10.'
-        : x > 0 ? 'You follow the voice when it is ' + K().num(Math.round(x * 2) / 2, 1) + ' dB louder than each other voice, about 7 times in 10.'
-          : 'You follow the voice when it is as loud as each other voice, about 7 times in 10.') + so;
-    }
+    // Crowd's top is 0 dB: the voices equally loud (one other voice) or about level (two or three; plan A1, R4)
+    var tail = cond.ex === 'crowd' && cond.dial === 'tmr' ? ': ' + plainLevel(cond.ex, cond.dial, x, cond.pin) : '';
+    if (e.status === 'beyond') return 'Even the hardest level here (' + K().levelText(cond.ex, d, x) + tail + ') goes right more than 7 times in 10.';
     if (cond.ex === 'far' && cond.dial === 'dist') return 'You catch the words from up to ' + K().levelText('far', d, x) + ' away here, about 7 times in 10.' + so;
-    return 'You get about 7 in 10 right with ' + plainLevel(cond.ex, cond.dial, x) + '.' + so;
+    return 'You get about 7 in 10 right with ' + plainLevel(cond.ex, cond.dial, x, cond.pin) + '.' + so;
   }
-  /** A level in plain words, for cards and stops ("a robot voice with 6 bands", "the others 3 dB louder"). */
-  function plainLevel(ex, dial, x) {
+  /** A level in plain words, for cards and stops ("a robot voice with 6 bands", "the two voices 3 dB apart, either one
+      louder"). dials: the other dials of the setting (a venue's pins), where they change what the level means. */
+  function plainLevel(ex, dial, x, dials) {
     var d = K().dialDef(ex, dial);
     if (!d || typeof x !== 'number') return '';
     var t = K().levelText(ex, d, x), i = d.kind === 'ord' ? Math.max(d.min, Math.min(d.max, Math.floor(x + 1e-9))) : null, v = i !== null && d.values ? d.values[i] : x;
     var key = ex + '.' + dial;
-    if (key === 'crowd.tmr') return x < 0 ? 'the others ' + K().num(-x, 1) + ' dB louder' : x > 0 ? 'the voice you follow ' + K().num(x, 1) + ' dB louder' : 'all voices equally loud';
+    // Crowd (1.1 plan A1, R4): one other voice = the size of the level difference, either voice the louder one; two or
+    // three others sit about ±4 dB around the level. The engine's phrase says it with the setting's dials.
+    if (key === 'crowd.tmr' && typeof E().dialPhrase === 'function') return E().dialPhrase(ex, dial, Math.round(x * 2) / 2, dials || null);
     if (key === 'far.dist') return 'the voice ' + t + ' away';
     if (key === 'far.rt60') return t + ' of echo';
     if (key === 'far.noise' || key === 'echo.snr' || key === 'voices.snr') return speechVsNoise(x);

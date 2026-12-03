@@ -9,7 +9,9 @@
    (context after the gap helped more: Tinnemore 2025, R3 §6; only for items with words after the gap, none in the
    1.0 material, where every lost word is the last: texts about later clues follow hasLaterWords(), C9), and after a
    miss the whole sentence then the broken one again with its words (auto; the feedback that trained listeners in
-   Benard & Başkent 2013). Helpers: ES.ex._kit (js/ex/strategies.js). */
+   Benard & Başkent 2013). 1.1 (plan B5, D9; js/engine/dials.js fill levels 4–6): past silence the lost word fades
+   out into the gap (12 dB), then a second word is lost too (meta.lost2: both bracketed, only the first lost word of
+   the item is asked), then babble plays behind the sentence. Helpers: ES.ex._kit (js/ex/strategies.js). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -32,7 +34,7 @@
           gap: 'How much of the lost word is covered.',
           context: full ? 'How strongly the rest of the sentence points to the word.' : false,   // no context in call-sign phrases
           gate: 'The whole ' + (full ? 'sentence' : 'phrase') + ' switches on and off; less of it is kept.',
-          fill: 'Noise lets your hearing fill in; silence makes the cuts obvious.'
+          fill: 'Noise lets your hearing fill in; silence makes the cuts obvious. Past silence the voice fades out into the gap (by 12 dB), then a second word is lost too (only one of them is asked), then babble plays behind the sentence (speech 6 dB above it).'
         },
         why: (full ? 'Holding a sentence in mind and repairing it from context is a general listening strategy, and listening' : 'Listening') +
           ' in the gaps of a fluctuating noise improves quickly with practice. In one study, practice with one kind of gap (silent or noise-filled) carried over to the other and lasted about three months.'
@@ -75,6 +77,9 @@
   } });
 
   function lostWord(t) { var m = t.meta || {}; return m.items && m.items[0] ? String(m.items[0]) : null; }
+  /** The second lost word (fill levels 5–6), {index, word} in meta.text, or null. */
+  function lost2(t) { var l = t.meta && t.meta.lost2; return l && typeof l.index === 'number' ? l : null; }
+  function bracket(x) { return x.replace(/^([^A-Za-z0-9']*)(.*?)([^A-Za-z0-9']*)$/, '$1[$2]$3'); }
   /** "she poured the milk into a [cup]": the generator's version when it gives one, else built from meta.text. */
   function marked(t) {
     var f = t.feedback && t.feedback.text, m = t.meta || {};
@@ -87,7 +92,17 @@
         if (dd < best) { best = dd; at = i; }
       });
       else if (typeof m.key === 'number') at = m.key;
-      if (at >= 0 && at < w.length) { w[at] = w[at].replace(/^([^A-Za-z0-9']*)(.*?)([^A-Za-z0-9']*)$/, '$1[$2]$3'); return sentence(w.join(' ')); }
+      var l2 = lost2(t), at2 = -1, best2 = 1e9;
+      if (l2 && l2.word) w.forEach(function (x, i) {                              // the second lost word, nearest its index
+        if (i === at || clean(x) !== String(l2.word).toLowerCase()) return;
+        var dd = Math.abs(i - l2.index);
+        if (dd < best2) { best2 = dd; at2 = i; }
+      });
+      if (at >= 0 && at < w.length) {
+        w[at] = bracket(w[at]);
+        if (at2 >= 0) w[at2] = bracket(w[at2]);                                  // both lost words (fill levels 5–6)
+        return sentence(w.join(' '));
+      }
     }
     if (f && f.indexOf('[') >= 0) return sentence(f);   // the generator's version
     return m.text ? sentence(m.text) : null;
@@ -116,16 +131,20 @@
   function levelLine(t) {
     var k = K(), s = (t.setting && t.setting.dials) || {}, g = k.dialOf('repair', 'gap'), c = k.dialOf('repair', 'context');
     var parts = [];
+    var f = k.dialOf('repair', 'fill');
     if (g && s.gap != null) parts.push(k.fmt(g, s.gap) + ' of the word lost');
     if (c && s.context != null) parts.push(k.fmt(c, s.context));
+    if (f && s.fill != null && Math.round(s.fill) >= 4) parts.push(k.fmt(f, s.fill));          // fading out, 2 words lost, babble
     return 'Repaired' + (parts.length ? ': ' + parts.join(', ') : '') + '.';
   }
   M.prepare = function (t) {
     var k = K();
     if (!t || !k || t._exA || t.ex !== 'repair') return t;
     t._exA = true;
-    if (t.question) t.question.prompt = hasContext(t) ? 'One word is lost. Hold the whole sentence, then tap the word that was there.'
-      : 'One word is lost. Tap the word that was there.';
+    var l2 = lost2(t), key = t.meta && typeof t.meta.key === 'number' ? t.meta.key : null;
+    if (t.question) t.question.prompt = l2 && key !== null ? 'Two words are lost. Hold the whole sentence, then tap the ' + (l2.index < key ? 'second' : 'first') + ' of them.'
+      : hasContext(t) ? 'One word is lost. Hold the whole sentence, then tap the word that was there.'
+        : 'One word is lost. Tap the word that was there.';
     t.picture = { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }], maxDist: 2.4, compact: false,
       title: 'One voice ahead of you; one of its words is lost' };
     t.feedback = t.feedback || {};
@@ -180,7 +199,7 @@
         text: 'More of the word is lost now: ' + lv('gap', 2, '60 %') + '.' },
       weakClueStep(),
       { kind: 'caption', minMs: 3500, then: 'tap',
-        text: 'From here the gaps grow, the clues thin out and whole sentences break up as you improve. After each answer you can hear the sentence whole, then broken again with its words.' }
+        text: 'From here the gaps grow, the clues thin out and whole sentences break up as you improve; later a word fades out, or two are lost. After each answer you can hear the sentence whole, then broken again with its words.' }
     ];
   }
   /** While the build has only call-sign phrases ("Tyler, drum, eight."), the tutorial talks about phrases and gaps. */

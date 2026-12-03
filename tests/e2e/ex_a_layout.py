@@ -75,7 +75,7 @@ def run_one(b, url, ex, size, scheme, rep, full):
           var shown = (ES.ex[ex].helpData().dials) || {}, K = ES.ex._kit;   // rows the build cannot play are hidden (C12, C36)
           var want = ES.engine.dials[ex].filter(function (d) { return shown[d.id] !== false; }).map(function (d) {
             var n = shown[d.id];   // a row may word its range itself (the other-language voices: ST-08)
-            return n && typeof n === 'object' && n.range ? K.nb2(n.range) : K.range(d);
+            return n && typeof n === 'object' && n.range ? K.nb2(n.range) : K.range(d, ex);   // 1.1: stops at the delivery limit
           });
           var got = Array.prototype.map.call(document.querySelectorAll('.sheet-help .help-range'), function (n) { return n.textContent; });
           return { want: want, got: got };

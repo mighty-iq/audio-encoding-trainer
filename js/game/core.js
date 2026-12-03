@@ -71,8 +71,8 @@
       ps[i] = p;
       if (full[d.id] === undefined || full[d.id] === null) full[d.id] = comfortLevel(d, p, zs);
     });
-    // the setting as the generator delivers it (engine delivery limits: Crowd with one other voice stops at 0 dB;
-    // 1.0.1, plan A1 interim), so a venue's earshot never names a level its sets cannot play. opts.keep: a dial left on
+    // the setting as the generator delivers it (engine delivery limits: Crowd stops at 0 dB for any number of other
+    // voices; 1.1 plan A1, ruling R4), so a venue's earshot never names a level its sets cannot play. opts.keep: a dial left on
     // its own axis (the dial a venue's earshot is solved on; venues.condEarshot caps it at the limit afterwards)
     if (E().deliver) {
       var held = opts.keep ? full[opts.keep] : undefined;

@@ -14,13 +14,15 @@
   'use strict';
   var ES = root.ES = root.ES || {};
   ES.game = ES.game || {};
-  var VERSION = 'w1', LINK = 'https://discord.gg/chmr', ORDER = ['crowd', 'far', 'strange', 'repair'];
+  // w2 (1.1): Crowd's stops end at 0 dB for any number of voices (plan A1, lead ruling R4), so the bar's ramp changed
+  // and every week's route is new (the seed carries the version).
+  var VERSION = 'w2', LINK = 'https://discord.gg/chmr', ORDER = ['crowd', 'far', 'strange', 'repair'];
   // Candidate stops per exercise: [venue, ramp (dial units: dB, or level indices)]; Strange names its family dial.
   // Ramps span what simulated learners reach in their first sessions (first rungs) to their sixth week (last
-  // rungs), from tests/unit/game-calibrate.mjs; see docs/dev/progress/game.md. The café and the restaurant have one
-  // other voice, which never plays below 0 dB (engine delivery limits; 1.0.1, plan A1 interim): their ramps end there.
+  // rungs), from tests/unit/game-calibrate.mjs; see docs/dev/progress/game.md. Crowd never plays below 0 dB (engine
+  // delivery limits; 1.1 plan A1 and ruling R4, for any number of other voices): every Crowd ramp ends there.
   var STOPS = {
-    crowd: [['cafe', [12, 9, 6, 4, 2, 0]], ['restaurant', [9, 7, 5, 3, 1.5, 0]], ['bar', [10, 6, 3, 0, -3, -6]]],
+    crowd: [['cafe', [12, 9, 6, 4, 2, 0]], ['restaurant', [9, 7, 5, 3, 1.5, 0]], ['bar', [10, 7, 5, 3, 1.5, 0]]],
     far: [['lecture', [1, 3, 4, 5, 6, 7]], ['park', [0, 2, 3, 4, 5, 6]], ['station', [0, 1, 2, 3, 4, 5]]],
     strange: [['cafe', [0, 1, 3, 4, 5, 6], 'accent'], ['station', [0, 2, 3, 4, 5, 6], 'fast'], ['phone', [0, 1, 2, 3, 4, 5], 'phone'],
       ['party', [0, 1, 2, 3, 4, 5], 'muffled'], ['lecture', [0, 1, 2, 3, 4, 5], 'whisper'], ['concert', [0, 1, 2, 3, 4, 5], 'vocoded']],
@@ -110,7 +112,8 @@
       if (m) for (var i = 0; i < m.length; i++) if (m[i] === '1') { r++; far = i; }
       if (m) { right += r; n += m.length; }
       return { k: s.k, ex: s.ex, venue: s.venue, name: s.name, exName: s.exName, dial: s.dial, marks: m, right: r, n: m ? m.length : 0,
-        furthest: far >= 0 ? K().levelText(s.ex, s.dial, s.ramp[far]) : null, hardest: far >= 0 ? ES.game.venues.plainLevel(s.ex, s.dial, s.ramp[far]) : null, rung: far };
+        furthest: far >= 0 ? K().levelText(s.ex, s.dial, s.ramp[far]) : null, rung: far,
+        hardest: far >= 0 ? ES.game.venues.plainLevel(s.ex, s.dial, s.ramp[far], (ES.game.data.venue(s.venue) || { head: {} }).head.pin) : null };
     });
     return { week: wk, label: weekLabel(wk), identity: en.ver || identity(), stops: stops, right: right, n: n,
       complete: stops.every(function (s) { return s.marks; }), at: en.at || 0, practice: en.practice || [] };

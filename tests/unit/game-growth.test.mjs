@@ -59,7 +59,8 @@ export const tests = {
     });
     const eq = all.find((m) => m.id === 'crowd.tmr@0');
     assert.equal(eq.name, 'Equal footing');
-    assert.ok(/as loud as each voice around it/.test(eq.text));
+    assert.equal(eq.text, 'You follow a voice about 7 times in 10 with the two voices equally loud.', '1.1: one other voice at the start, either one louder');
+    assert.ok(!all.some((m) => m.ex === 'crowd' && m.dial === 'tmr' && m.at < 0), '1.1 (R4): no milestone below 0 dB');
     assert.equal(ES.game.milestones.check().length, 0, 'nothing on a fresh profile');
   },
   async 'milestones need the player’s own data and are not for time spent'(ES0, assert, env) {
@@ -130,14 +131,17 @@ export const tests = {
     const ES = await spawnGame(env);
     let writes = 0;
     ES.hooks.on('store:changed', (e) => { if (e && e.key === 'game') writes++; });
-    const p1 = runSet(ES, 'crowd', () => true, { tag: 1 });
+    // 1.1 (plan B2): a fresh player's first Crowd set may hold another dial (e.g. the number of voices) for the whole
+    // set, and only the focus dial learns, so these sets name tmr as their focus, as a venue set does
+    const TMR = { focus: 'tmr' };
+    const p1 = runSet(ES, 'crowd', () => true, { tag: 1, flow: TMR });
     const n1 = ES.game.record.settle(p1, { plan: {} });
     const rec = ES.core.store.get('game');
     assert.ok(rec.last && rec.last.crowd && rec.last.crowd.tmr, 'snapshot stored');
     assert.ok(!n1.lines.some((l) => /first estimate/.test(l.text)), 'no first-estimate lines: ' + JSON.stringify(n1.lines));
     assert.ok(rec.venues.cafe && rec.venues.cafe.h && rec.venues.cafe.h.length === 1, 'café earshot history');
     assert.ok(Object.keys(rec.cast).length >= 1, 'voices met');
-    for (let k = 2; k < 6; k++) ES.game.record.settle(runSet(ES, 'crowd', () => true, { tag: k }), { plan: {} });
+    for (let k = 2; k < 6; k++) ES.game.record.settle(runSet(ES, 'crowd', () => true, { tag: k, flow: TMR }), { plan: {} });
     const rec2 = ES.core.store.get('game');
     assert.ok(rec2.venues.restaurant && rec2.venues.restaurant.open, 'a run of right answers opens the restaurant');
     assert.ok(Object.keys(rec2.badges).length >= 1, 'milestones reached: ' + Object.keys(rec2.badges).join());

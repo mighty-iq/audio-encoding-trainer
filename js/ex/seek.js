@@ -65,7 +65,8 @@
       var lab = null;
       try { lab = ES.lab && typeof ES.lab.context === 'function' ? ES.lab.context() : ES.lab && typeof ES.lab.forPlanner === 'function' ? ES.lab.forPlanner() : null; } catch (e) { lab = null; }
       sc = E().flow.start('seek', { mode: settings.mode || 'edge', seed: (S ? S.id : 'seek') + ':' + (set.index || 0), headphones: !!settings.headphones, kind: plan.kind,
-        hint: plan.hint, avoidVoices: plan.avoidVoices, daysAway: plan.daysAway, lab: lab, trials: set.n, pin: plan.pin, focus: plan.focus });
+        hint: plan.hint, avoidVoices: plan.avoidVoices, daysAway: plan.daysAway, lab: lab, trials: set.n, pin: plan.pin, focus: plan.focus,
+        role: plan.role, check: plan.check === true ? true : undefined, family: typeof plan.family === 'string' ? plan.family : undefined });   // 1.1 planner (B1)
       if (typeof api.flow === 'function') api.flow(sc); else set.sc = sc;   // the set's log entry comes from flow.end
     }
     function done() { if (!view.dead) { view.dead = true; if (typeof api.done === 'function') api.done({}); } }

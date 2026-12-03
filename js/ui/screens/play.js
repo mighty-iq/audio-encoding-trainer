@@ -110,7 +110,7 @@
       var blk = null;
       try { blk = F.listen(s.sc); } catch (e) { reportErr(e); }
       if (!blk) return false;
-      setLevel(level, (blk.label || 'Listen only') + ' · nothing to answer');
+      setLevel(level, blk.label || 'Listen only');
       var view = ES.ui.listenBlock.run(host, { set: s, blk: blk });
       cur.view = view;
       view.done.then(function (out) { if (!cur || cur.aborted || (out && out.aborted)) return; loop(); });

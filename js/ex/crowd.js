@@ -3,9 +3,12 @@
    (js/engine/items/crowd.js); this module supplies the copy (Home, map, Help), the two-minute tutorial, the
    strategy cards and the presentation hooks: prepare(trial) → prompt, picture (who stands where), replays;
    review(trial, result) → which voice a picked word came from (the intrusion message), with the crowd replayed
-   after a miss with the words on screen (1.0.1, plan A5; "the voice you follow alone" stays a button). With one other
-   voice the level never goes below 0 dB (engine; Help says so). Shared helpers: ES.ex._kit (js/ex/strategies.js), used inside
-   functions only, so the load order among js/ex/* does not matter. */
+   after a miss with the words on screen (1.0.1, plan A5; "the voice you follow alone" stays a button). 1.1 (plan A1,
+   ruling R4): with one other voice the dial is the size of the level difference and either voice may be the louder,
+   drawn per trial; with two or three others they sit about ±4 dB around the level; the level never goes below 0 dB.
+   D9's live voices (loudness moves, uneven pace) are dials of their own; the player meets them as condition labels
+   and in Help. Shared helpers: ES.ex._kit (js/ex/strategies.js), used inside functions only, so the load order
+   among js/ex/* does not matter. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -31,11 +34,14 @@
       return {
         goal: 'One voice says a call sign, then a word and a number. Follow it through the crowd and tap what it said. The other voices say words and numbers too.',
         dials: {
-          // 1.0.1 (plan A1 interim): the one-voice floor, where the dial's range is shown (engine delivery limits)
-          tmr: 'How loud the voice you follow is against each other voice. Above 0 dB it is louder; below 0 dB the others are louder. With only one other voice it stops at 0 dB, because below that the voice to follow would always be the quieter one.',
+          // 1.1 (plan A1, ruling R4; numbers from js/engine/items/crowd.js and dials.js): the range shown stops at 0 dB
+          tmr: 'How loud the voice you follow is against the others. With one other voice it is how far apart the two are, down to equally loud, and which of them is louder is drawn anew for every trial, so loudness never tells you which voice to follow. With two or three others it is how much louder the voice you follow is; each other voice sits up to 4 dB above or below that, so the one you follow is not always the loudest.',
           talkers: 'How many other voices talk at the same time.',
           similar: 'How alike the other voices sound, from the other sex to a near-twin of the voice you follow.',
-          space: 'How far apart the voices stand around you. Unlocks with headphones (the check, or the switch in Settings).'
+          space: 'How far apart the voices stand around you. Unlocks with headphones (the check, or the switch in Settings).',
+          // D9 live voices (R13): every voice of the mix moves the same way; they join after the first week
+          swell: 'Every voice rises and falls in loudness while it talks, up to this many dB between its loudest and quietest moments, with the same average, so which voice is loudest can change within a sentence. Joins after your first week, once your level has held for two training days (or sooner, when a plateau calls for it).',
+          pace: 'Every voice speeds up and slows down while it talks, by up to this much; from ±50 % these are stress tests. Joins like Loudness moves. Even at none, each voice drifts a little in loudness and pace, so no clip sounds the same twice.'
         },
         why: 'Most of the difficulty in a crowd is choosing which talker to follow, not hearing the words. Crowd trains that choice with call signs and voices, and with headphones, places. In one study, gains from practice in babble did not carry over to babble in another language, so the crowd here keeps changing: voices, sexes, numbers of talkers and backgrounds.'
       };
@@ -167,7 +173,7 @@
     { kind: 'practice', force: { dials: { tmr: 6, talkers: 0, similar: 1 }, answerAt: [3, 1] },
       text: 'Now a voice of the same sex talks over it.' },
     { kind: 'caption', minMs: 3500, then: 'tap',
-      text: 'From here the crowd adapts to you: louder, more alike, more voices, always near your edge. After a miss the crowd plays again with the words on screen; you can also hear the voice you follow alone.' }
+      text: 'From here either voice may be the louder one, so follow the call sign, not the loudness. The crowd adapts to you: louder, more alike, more voices, always near your edge. After a miss the crowd plays again with the words on screen.' }
   ] };
 
   // Night out venues that use this exercise: read from the game's map (ES.game.venues), else this list.

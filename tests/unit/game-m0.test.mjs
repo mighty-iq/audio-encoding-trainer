@@ -31,20 +31,21 @@ export const tests = {
     assert.equal(has(F), true, 'the fixture has word clips, so the milestone exists');
     if (R.data.manifest && !R.data.__fixture) {
       assert.equal(has(R), false, 'no word clips: no one-word milestone');
-      assert.ok(R.game.milestones.all().some((m) => m.id === 'crowd.tmr@-12'), 'Crowd keeps its levels below 0 dB (two or more other voices)');
+      assert.ok(!R.game.milestones.all().some((m) => /^crowd\.tmr@-/.test(m.id)), '1.1 (R4): no Crowd milestone below 0 dB, which is never played');
+      assert.ok(R.game.milestones.all().some((m) => m.id === 'crowd.tmr@0'), 'the 0 dB milestone stays');
     }
     const labels = JSON.stringify(R.game.data.VENUES) + JSON.stringify(R.engine.path.STAGES);
     assert.ok(!/short clips/.test(labels), 'no venue or Path label promises short clips');
   },
-  'M0.1 weekly: the one-voice stops (café, restaurant) never ask for a level below 0 dB, so every rung is played as named'(ES, assert) {
+  '1.1 weekly: no Crowd stop asks for a level below 0 dB (plan A1, ruling R4), so every rung is played as named'(ES, assert) {
     const W = ES.game.weekly;
+    assert.equal(W.VERSION, 'w2', 'the routes changed with the ramps');
     W.STOPS.crowd.forEach(([venue, ramp]) => {
-      const pin = ES.game.data.venue(venue).head.pin;
-      if (pin.talkers === 0) assert.ok(Math.min(...ramp) >= 0, venue + ': ' + ramp);
+      assert.ok(Math.min(...ramp) >= 0, venue + ': ' + ramp);
       ramp.forEach((x, i) => { if (i) assert.ok(x < ramp[i - 1], venue + ' rungs get harder'); });
     });
-    const hits = weeksWith(ES, (s) => s.ex === 'crowd' && (s.venue === 'cafe' || s.venue === 'restaurant'));
-    assert.ok(hits.length >= 2, 'weeks with a one-voice Crowd stop: ' + hits.length);
+    const hits = weeksWith(ES, (s) => s.ex === 'crowd');
+    assert.ok(hits.length >= 2, 'weeks with a Crowd stop: ' + hits.length);
     hits.forEach(({ wk, s }) => W.trials(wk, s.k).forEach((t, i) => {
       assert.equal(t.setting.dials.tmr, s.ramp[i], wk + ' rung ' + i + ' played as named');
       assert.ok(!t.meta.limited, wk + ' rung ' + i + ' floored');

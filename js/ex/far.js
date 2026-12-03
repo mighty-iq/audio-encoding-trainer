@@ -33,7 +33,10 @@
         dials: {
           dist: 'How far away the talker stands. Each doubling of distance makes the direct sound 6 dB weaker against the room’s echo.',
           rt60: 'How long the room rings after a sound: about 0.35 s in an office, 0.6 s in a cafeteria, 2.5 to 3 s in a very echoey hall.',
-          noise: 'How loud the voice is against the room’s own noise, from a quiet room to noise louder than the voice.'
+          // 1.1 plan A1 (js/engine/items/data.js noiseMix): a fresh mix every trial
+          noise: 'How loud the voice is against the room’s noise, from a quiet room to noise louder than the voice. The noise is mixed fresh for every trial: a babble of other talkers, a synthetic noise (steady, rippling or speech played backwards) and a stretch of a real room recording at 10 to 30 % of it, its tone tilted a little, so no background repeats exactly.',
+          // D9 live voices (R13): in Far only the talker's direct sound moves, as when someone turns away or steps back
+          swell: 'The talker’s direct sound rises and falls while they speak, as when someone turns away or steps back, up to this many dB between the loudest and quietest moments, with the same average. Joins after your first week, once your level has held for two training days (or sooner, when a plateau calls for it).'
         },
         why: 'Ears adjust to a room within seconds, but to that room. In one study, practice spread over three rooms carried over to rooms never trained. So Far keeps changing rooms as you improve, and the Lab checks you in rooms you never trained in.'
       };
