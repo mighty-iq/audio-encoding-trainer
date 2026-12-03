@@ -244,6 +244,16 @@
     return t.replace(/\{over:([^}]*)\}/, function (m, w) { return over(v, w); }).replace(/\{louder:([^}]*)\}/, function (m, w) { return louder(v, w); })
       .replace('{l}', lvl === null ? signed(v) + (d.unit ? ' ' + d.unit : '') : lvl);
   }
+  /** The phrase where the trial's other dials are not known yet (the planner's overnight text): true whatever they turn
+      out to be. Crowd's level difference reads "the voice you follow and the others about 6 dB apart" (one other voice:
+      either one the louder; two or three: the others about that much below); other dials mean the same at any setting. */
+  function phraseAny(ex, id, v) {
+    if (ex === 'crowd' && id === 'tmr' && typeof v === 'number') {
+      var m = mag(Math.max(0, v));
+      return m === 0 ? 'the voices about level' : 'the voice you follow and the others about ' + m + ' dB apart';
+    }
+    return ES.engine.dialPhrase(ex, id, v);
+  }
   /* Delivery limits (1.0.1: plan A1 interim and C9). The hardest value a generator delivers can depend on the
      other dials or on the build, and every prediction, plan and record uses the delivered value:
      - Crowd: never below 0 dB, for any number of other voices. With one other voice the dial is the size of the level
@@ -283,6 +293,7 @@
   ES.engine.limits = { hardAt: hardAt, hardAny: hardAny, deliver: deliver, LIMITS: LIMITS };
   ES.engine.deliver = deliver;
   ES.engine.dialPhrase = phrase;
+  ES.engine.dialPhraseAny = phraseAny;
   ES.engine.dials = D;
   ES.engine.dialMeta = META;
   ES.engine.model = MODEL;

@@ -128,7 +128,11 @@
       if (!sc.learn) setting.learn = false;
       if (sc.answer) setting.answer = { mode: sc.answer.mode, n: sc.answer.n || null, step: sc.answer.step, why: sc.answer.why || null };
       extra11(sc, dec, setting);
-      var ctx = { breadth: dec.breadth !== undefined ? dec.breadth : breadthFor(sc), headphones: sc.headphones, set: sc.set, recentVoices: sc.recentVoices, avoidVoices: sc.set.kind === 'overnight' && sc.i < 3 ? sc.avoidVoices : null,
+      // the overnight check's first three trials leave that set's voices out: generators that pool voices read
+      // ctx.avoidVoices, Strange voices and Voices skip ctx.recentVoices (planner.overnight's words)
+      var night = sc.set.kind === 'overnight' && sc.i < 3 && sc.avoidVoices && sc.avoidVoices.length;
+      var ctx = { breadth: dec.breadth !== undefined ? dec.breadth : breadthFor(sc), headphones: sc.headphones, set: sc.set, recentVoices: night ? (sc.recentVoices || []).concat(sc.avoidVoices) : sc.recentVoices,
+        avoidVoices: night ? sc.avoidVoices : null,
         playerSeed: sc.playerSeed, lastRoom: sc.lastRoom, learner: lr, met: sc.met, family: dec.family, packs: sc.packs || 'all' };
       talkerBlock(sc, dec, ctx);
       spec = sc.synth ? sc.synth(ex, setting, ctx, sc) : E.items[ex].make(sc.rng.fork('m' + tag), setting, ctx);

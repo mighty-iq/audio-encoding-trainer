@@ -61,7 +61,9 @@
     'conversation.similar': ['Women and men', 'Same-sex voices', 'Same sex, similar pitch']
   };
   var PREFIX = { 'crowd.space': 'Voices ', 'far.rt60': 'Echo ', 'echo.details': '', 'seek.decoys': '', 'voices.cast': '' };
-  var FAMILY = { accent: 'Accented voice', fast: 'Fast speech', whisper: 'Whisper', phone: 'Phone line', muffled: 'Through a wall', vocoded: 'Robot voice',
+  // the accent family is voices from speech models built for other languages reading English (RV-stimuli ST-08): its
+  // label is the Strange exercise's own name for it (js/ex/strange.js), short enough for the one-line label
+  var FAMILY = { accent: 'Other-language model', fast: 'Fast speech', whisper: 'Whisper', phone: 'Phone line', muffled: 'Through a wall', vocoded: 'Robot voice',
     uneven: 'An uneven talker' };
   var LIVE = { swell: 'Loudness moves', pace: 'Uneven pace' };
   // Strange families that are a live kind (dials.js: 'uneven' is D9's pace as a family): they enter like a kind.

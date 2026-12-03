@@ -13,6 +13,8 @@
   var E = ES.engine = ES.engine || {};
   var W = { crowd: 0.20, repair: 0.12, seek: 0.08, far: 0.22, strange: 0.18, echo: 0.12, voices: 0.08, conversation: 0.12 };
   var INTERLUDE = { strange: 1, far: 1, repair: 1 };
+  // exercises whose overnight check leaves the last set's voices out (their generators draw voices from a pool)
+  var NEW_VOICES = { crowd: 1, far: 1, strange: 1, repair: 1, echo: 1, seek: 1 };
   var DAY = 86400000;
 
   function dayKey(t) { return new Date(t).toDateString(); }
@@ -72,10 +74,15 @@
     if (!best) return null;
     var d = E.dialDef(best.ex, best.focus), dials = {};
     dials[best.focus] = d.kind === 'ord' ? Math.max(d.min, Math.min(d.max, Math.round(best.end[best.focus]))) : lr.snap(d, best.end[best.focus]);
-    // "Yesterday" only when the last training day was the previous calendar day (it can be up to 48 h back)
+    // "Yesterday" only when the last training day was the previous calendar day (it can be up to 48 h back). The
+    // words hold whatever the check's other dials turn out to be (they are chosen at trial time: dialPhraseAny); the
+    // first three trials re-test the level (controller.js), with that set's voices left out where the exercise draws
+    // its voices from a pool (flow.js; not Voices, whose cast is the point, nor Conversation, whose exchanges have
+    // their own voices) (fix-2 task 5)
     var when = lastDay === dayKey(now - DAY) ? 'Yesterday\'s hardest: ' : 'Your last day\'s hardest: ';
+    var said = (E.dialPhraseAny || E.dialPhrase)(best.ex, best.focus, dials[best.focus]);
     return { exId: best.ex, hint: { focus: best.focus, family: d.family || null, dials: dials, p: E.model.target }, avoidVoices: best.voices || [],
-      text: when + E.dialPhrase(best.ex, best.focus, dials[best.focus]) + ', now with a voice that was not in that set.' };
+      text: when + said + '. The first three trials check it again after a night\'s sleep' + (NEW_VOICES[best.ex] ? ', with voices that were not in that set.' : '.') };
   }
   function freshEars(opts) {
     opts = opts || {};

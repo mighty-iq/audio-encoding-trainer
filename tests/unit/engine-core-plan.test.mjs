@@ -69,7 +69,13 @@ export const tests = [
     const E = ES.engine, lr = E.learner.create(null, () => T0), L = log('crowd', 1, 0, T0 - DAY);
     let p = E.planner.session({ learner: lr, log: L, now: T0 + 3600000 });
     assert.equal(p.sets[0].kind, 'overnight');
-    assert.ok(/^Yesterday's hardest: .*now with a voice that was not in that set\.$/.test(p.sets[0].text), p.sets[0].text);
+    // fix-2 task 5: words true whatever the check's other dials turn out to be, and voices left out where the exercise
+    // pools them (Crowd: one other voice or several, so the level difference is "apart", not "louder")
+    assert.ok(/^Yesterday's hardest: .+\. The first three trials check it again after a night's sleep, with voices that were not in that set\.$/.test(p.sets[0].text), p.sets[0].text);
+    if (p.sets[0].exId === 'crowd' && p.sets[0].hint.focus === 'tmr') assert.ok(/apart|about level/.test(p.sets[0].text) && !/louder/.test(p.sets[0].text), p.sets[0].text);
+    assert.equal(E.dialPhraseAny('crowd', 'tmr', 6), 'the voice you follow and the others about 6 dB apart');
+    assert.equal(E.dialPhraseAny('crowd', 'tmr', 0), 'the voices about level');
+    assert.equal(E.dialPhraseAny('far', 'dist', 4), E.dialPhrase('far', 'dist', 4));
     const L2 = { sessions: L.sessions.concat([{ id: 'today', start: T0, end: T0 + 900000, sets: [{ ex: 'far', n: 4 }] }]) };
     const L2e = { sessions: L.sessions.concat([{ id: 'opened', start: T0, end: T0 + 60000, sets: [] }]) };
     assert.ok(E.planner.overnight({ learner: lr, log: L2e, now: T0 + 3600000 }), 'an empty session does not count as the day\'s first');

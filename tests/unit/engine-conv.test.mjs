@@ -222,5 +222,12 @@ export const tests = [
     assert.equal(G.ready(), false);
     assert.throws(() => G.make(FX.core.rng('x'), { dials: {} }, {}), /no exchanges/);
     assert.ok(FX.engine.dials.conversation.length === 6);
+  } },
+  { name: 'overnight check of a Conversation level: words true at any setting, and no promise of new voices (its exchanges have their own)', fn(ES, assert) {
+    const E = ES.engine, DAY = 864e5, lr = E.learner.create(null, () => T0);
+    const log = { sessions: [{ id: 'y', start: T0 - DAY, end: T0 - DAY + 900000, answered: 40, sets: [{ ex: 'conversation', n: 20, focus: 'snr', end: { snr: -1 }, foci: { snr: 18 }, voices: [] }] }] };
+    const o = E.planner.overnight({ learner: lr, log, now: T0 + 3600000 });
+    assert.ok(o && o.exId === 'conversation', JSON.stringify(o));
+    assert.equal(o.text, "Yesterday's hardest: speech 1 dB under the party. The first three trials check it again after a night's sleep.");
   } }
 ];
