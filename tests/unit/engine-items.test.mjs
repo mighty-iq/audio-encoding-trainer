@@ -1,9 +1,8 @@
-// Engine: item generators against the independent solver, determinism, foil types, dial phrases (the planner,
-// plateau and path tests moved to m1-engine's tests/unit/engine-core-plan.test.mjs, 2026-12-03). 1.1 item rules:
-// engine-items-m2.test.mjs. Run: node tests/unit/run.mjs engine-items
+// Engine: item generators against the independent solver (which knows the 1.1 M2 rules), determinism, foil types,
+// dial phrases (the planner, plateau and path tests moved to m1-engine's tests/unit/engine-core-plan.test.mjs,
+// 2026-12-03). 1.1 item rules: engine-items-m2.test.mjs. Run: node tests/unit/run.mjs engine-items
 import { buildIndex, checkSpec, randomSetting } from '../sim/solver.mjs';
 import { loadEngine } from '../sim/load.mjs';
-import { solverErrors } from './engine-items-lib.mjs';
 
 function specs(ES, ex, n) {
   const out = [], cast = ES.engine.items.voices.cast();
@@ -18,7 +17,7 @@ export const tests = [
   { name: 'every generator passes the independent solver on 300 seeds', fn(ES, assert) {
     const X = buildIndex(ES);
     for (const ex of ES.engine.exercises) for (const sp of specs(ES, ex, 300)) {
-      const errs = solverErrors(ES, X, checkSpec, sp);
+      const errs = checkSpec(ES, X, sp);
       assert.equal(errs.length, 0, errs.join('; '));
     }
   } },
@@ -58,7 +57,7 @@ export const tests = [
     const X = buildIndex(R);
     for (const ex of R.engine.exercises) {
       if (!R.engine.items[ex].ready()) continue;
-      for (const sp of specs(R, ex, 150)) { const errs = solverErrors(R, X, checkSpec, sp); assert.equal(errs.length, 0, ex + ': ' + errs.join('; ')); }
+      for (const sp of specs(R, ex, 150)) { const errs = checkSpec(R, X, sp); assert.equal(errs.length, 0, ex + ': ' + errs.join('; ')); }
     }
   } },
   { name: 'dials: plain phrases (P10, P11, ST-08)', fn(ES, assert) {

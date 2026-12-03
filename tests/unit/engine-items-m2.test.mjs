@@ -4,7 +4,6 @@
 // when present, the data as built. Run: node tests/unit/run.mjs engine-items
 import { loadEngine } from '../sim/load.mjs';
 import { buildIndex, checkSpec, randomSetting } from '../sim/solver.mjs';
-import { solverErrors } from './engine-items-lib.mjs';
 
 function load(real) { const ES = loadEngine({ realData: real }); return real && ES.data.__fixture ? null : ES; }
 function both(ES) { const R = load(true); return R ? [ES, R] : [ES]; }
@@ -334,18 +333,22 @@ export const tests = [
     D0.installLive(); D0.installLive();
     assert.deepEqual(D0.dials.crowd.filter((d) => d.live).map((d) => d.id), ['swell', 'pace']);
     const ES = loadEngine({}), E = ES.engine;
-    E.installLive(); E.installLive();   // the learner may have called it already (handshake, requests 2026-12-03 15:36)
+    // the learner installs them at load (handshake, requests 2026-12-03 15:36) and keeps them out of its active set
+    // until a context's kind has entered (m1-engine's stage machine)
+    assert.ok(E.live.installed(), 'installed by the learner at load');
+    if (E.learner && typeof E.learner.active === 'function') assert.ok(!E.learner.active('crowd', { ctxKey: 'crowd' }).some((d) => d.live), 'live dials out of the active set');
+    E.installLive();
     assert.deepEqual(E.dials.crowd.filter((d) => d.live).map((d) => d.id), ['swell', 'pace']);
     assert.deepEqual(E.dials.far.filter((d) => d.live).map((d) => d.id), ['swell']);
     assert.deepEqual(E.dials.echo.filter((d) => d.live).map((d) => [d.id, d.max]), [['swell', 5], ['pace', 2]]);
     E.dials.crowd.filter((d) => d.live).forEach((d) => { assert.ok(d.start === 0 && d.comfort === 0 && d.margin > 0 && d.kind === 'ord' && d.dir === 1, d.id); });
     assert.deepEqual(E.deliver('echo', { snr: 3, details: 0, rate: 1, delay: 0, swell: 4, pace: 2 }), { snr: 3, details: 0, rate: 1, delay: 0, swell: 2, pace: 1 });
     assert.deepEqual(E.deliver('crowd', { tmr: -4, talkers: 0, similar: 1, swell: 5, pace: 5 }), { tmr: 0, talkers: 0, similar: 1, swell: 5, pace: 5 });
-    // with the dials installed, trials through the solver still pass (apart from the checks 1.1 retires)
+    // with the dials installed, trials with every live level pass the solver
     const X = buildIndex(ES);
     for (const ex of ['crowd', 'far', 'echo']) for (let s = 0; s < 60; s++) {
       const r = randomSetting(ES, ex, ES.core.rng('il:' + ex + s)), sp = make(ES, ex, 'il:' + ex + s, r.dials, { breadth: r.breadth, headphones: r.hp });
-      const errs = solverErrors(ES, X, checkSpec, sp); assert.equal(errs.length, 0, ex + ': ' + errs.join('; '));
+      const errs = checkSpec(ES, X, sp); assert.equal(errs.length, 0, ex + ': ' + errs.join('; '));
     }
   } }
 ];

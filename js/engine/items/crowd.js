@@ -99,6 +99,8 @@
           // another voice of the same kind (same sex from level 1 up, other sex at level 0)
           if (fx) twinLost = true;
           var alt = C.shuffle(rng, allVoices.filter(function (v) { return v !== target && !tal.some(function (t) { return t.v === v; }) && !mk.list.some(function (o) { return o.v === v && o !== m; }) && ((X.voice(v).sex === tv0.sex) === (mk.level >= 1)); }));
+          // B10: at the same-sex level the stand-in is 2–6 semitones away too when one is (nearest to that band first)
+          if (mk.level === 1) { var bd = function (v) { return X.bandDist(X.semis(X.voice(v).f0, tv0.f0)); }; alt.sort(function (a, b) { return bd(a) - bd(b); }); }
           for (var q = 0; q < alt.length && !p; q++) { p = phraseFor(rng, alt[q], used, askNum); if (p) { mv = alt[q]; fx = null; } }
           if (!p) return;
         }

@@ -2,7 +2,9 @@
 // it builds its own index of ES.data and derives each answer from the audio parts, the manifest and the vocab,
 // then checks: exactly one correct option per slot, answer among options, options unique, no homophone of the
 // answer, masker words differ from target words, foil labels true, no probe content, dial levels in range, and
-// that the audio matches the dial settings.
+// that the audio matches the dial settings. 1.1 M2 rules (A1 level roving and noise mixes, the always-on floor, D9
+// live dials, B5 steps, B10): the Crowd/Far/Echo/Strange/Repair blocks and checkLive() (written by m2-items with
+// m1-engine's agreement, docs/dev/requests.md 2026-12-03).
 const HOMO = [['two', 'to', 'too'], ['four', 'for', 'fore'], ['eight', 'ate'], ['one', 'won'], ['night', 'knight'], ['sail', 'sale'],
   ['tail', 'tale'], ['pear', 'pair'], ['bear', 'bare'], ['tea', 'tee'], ['knows', 'nose'], ['hole', 'whole'], ['road', 'rode'],
   ['plain', 'plane'], ['cent', 'scent', 'sent'], ['hear', 'here'], ['meet', 'meat'], ['son', 'sun'], ['whine', 'wine'], ['mail', 'male']];
@@ -73,9 +75,9 @@ export function checkSpec(ES, X, spec) {
   const bedsOf = (a) => (a ? (a.beds || []).concat(a.live && a.live.bed ? [a.live.bed] : []) : []);
   [spec.audio, ...(spec.feedback.replays || []).map((r) => r.audio)].flatMap(bedsOf).forEach((b) => {
     if (b.bed !== undefined && b.kind !== 'ambience') E('bed id on a ' + b.kind + ' bed');
-    if (b.kind !== 'babble') return;
+    if (b.kind !== 'babble' && !((b.kind === 'rev' || b.kind === 'mod') && b.clips)) return;
     const cl = b.clips || [], vs = cl.map((id) => C[id] && C[id].voice);
-    if (cl.length < 3) E('babble bed with ' + cl.length + ' talkers');
+    if (cl.length < 3) E(b.kind + ' bed with ' + cl.length + ' talkers');
     if (new Set(vs).size !== cl.length) E('babble bed repeats a talker');
     if (cl.some((id) => !C[id] || C[id].kind !== 'sentence')) E('babble talker clip is not a sentence');
     if (vs.some((v) => tVoices.has(v))) E('babble bed contains the target voice');
@@ -145,16 +147,29 @@ export function checkSpec(ES, X, spec) {
     const askedNum = !!slots[1];
     groups.forEach((g) => {
       g.forEach((p) => said(p).forEach((t) => { if (t === norm(tWord) || (askedNum && t === norm(tNum)) || t === norm(tName)) E('masker says a target word ' + t); }));
-      if (Math.abs(g[0].db + dset.tmr) > 1e-9) E('masker level ' + g[0].db + ' does not match tmr ' + dset.tmr);
+      if (g.some((p) => p.db !== g[0].db)) E('one other voice at two levels');
     });
+    // 1.1 A1 level roving: one other voice louder or quieter by the dial (|ΔL|, levelSign), two or three within ±4 dB of
+    // −tmr; the target's rank among the voices (1 = loudest, ties not louder); the bed 10 dB under the quieter voice
+    // (one other voice) or under −tmr (more)
+    if (groups.length === 1) {
+      const db = groups[0][0].db, sign = dset.tmr === 0 ? 0 : db < 0 ? 1 : -1;
+      if (Math.abs(Math.abs(db) - dset.tmr) > 1e-9) E('one other voice at ' + db + ' dB vs a level difference of ' + dset.tmr);
+      if (spec.meta.levelSign !== sign) E('meta.levelSign ' + spec.meta.levelSign + ' vs ' + sign);
+      if (spec.meta.cue !== undefined && (spec.meta.relaxed || []).length === 0 && spec.audio.beds.length && Math.abs(spec.audio.beds[0].db - (Math.min(0, db) - 10)) > 1e-9) E('bed ' + spec.audio.beds[0].db + ' not 10 dB under the quieter voice');
+    } else if (groups.length >= 2) {
+      groups.forEach((g) => { const o = g[0].db + dset.tmr; if (o < -4 - 1e-9 || o > 4 + 1e-9) E('other voice ' + o + ' dB off −tmr (±4 allowed)'); });
+      if (spec.audio.beds.length && Math.abs(spec.audio.beds[0].db - (-dset.tmr - 10)) > 1e-9) E('bed not 10 dB under −tmr');
+    }
+    if (spec.meta.levelRank !== 1 + groups.filter((g) => g[0].db > 1e-9).length) E('meta.levelRank ' + spec.meta.levelRank);
     const wantMaskers = val(ES, 'crowd', 'talkers', dset.talkers), lone = (spec.meta.relaxed || []).includes('no other talker');
     if (lone ? groups.length !== 0 || !spec.setting.noUpdate : groups.length !== wantMaskers) E('masker count ' + groups.length + ' vs talkers ' + wantMaskers);
     if (spec.meta.cue === 'callsign' && !norm(spec.question.prompt).includes(norm(tName))) E('prompt lacks the call sign');
     const nums = new Set(ES.data.vocab.numbers.map(norm)), allW = maskers.flatMap(said).filter((w) => askedNum || !nums.has(w));
     if (new Set(allW).size !== allW.length) E('two maskers say the same word');
     if (dset.similar === 3 && !maskers.some((p) => C[p.clip].voice === tv && p.fx)) E('near-twin level without a shifted copy of the target voice');
-    // 1.0.1 (M0.1): one other voice never louder than the target (0 dB floor; the planned level in meta.limited)
-    if (groups.length === 1 && (dset.tmr < -1e-9 || groups[0][0].db > 1e-9)) E('one other voice above the target: tmr ' + dset.tmr);
+    // with one other voice the dial is the level difference, never below 0 dB (the planned value in meta.limited)
+    if (groups.length === 1 && dset.tmr < -1e-9) E('one other voice with a negative level difference ' + dset.tmr);
     if (spec.meta.limited && spec.meta.limited.tmr !== undefined && !(spec.meta.limited.tmr < 0 && dset.tmr === 0 && groups.length === 1)) E('meta.limited.tmr without a floored one-voice trial');
     // M0.2: near-twins are the target resampled by 0.94 or 1.06; two twins go opposite ways; meta.f0gap is the pitch
     // gap (semitones, + = higher) of the closest other voice from the voices' median F0 and the resample ratio
@@ -166,6 +181,13 @@ export function checkSpec(ES, X, spec) {
     const want = gaps.length ? gaps.reduce((a, x) => (Math.abs(x) < Math.abs(a) ? x : a)) : null;
     if (want === null ? spec.meta.f0gap !== null : !(Math.abs(spec.meta.f0gap - want) <= 0.006)) E('meta.f0gap ' + spec.meta.f0gap + ' vs ' + want);
     if (dset.similar === 0 && groups.some((g) => X.voices[C[g[0].clip].voice].sex === X.voices[tv].sex)) E('other-sex level with a same-sex masker');
+    // B10: similarity level 1 = same sex 2–6 semitones apart whenever the build has such a voice for this target
+    if (dset.similar === 1) groups.forEach((g) => {
+      const v = C[g[0].clip].voice; if (v === tv) return;
+      if (X.voices[v].sex !== X.voices[tv].sex) { E('same-sex level with an other-sex voice'); return; }
+      const st = Math.abs(12 * Math.log2(X.voices[v].f0 / X.voices[tv].f0));
+      if ((st < 2 - 1e-9 || st > 6 + 1e-9) && bandVoices(X, tv).some((u) => !groups.some((h) => C[h[0].clip].voice === u))) E('level-1 voice ' + st.toFixed(1) + ' st away while the build has one 2–6 st away');
+    });
     if (dset.space !== undefined && dset.space !== null && groups.length) {
       const sep = val(ES, 'crowd', 'space', dset.space), tAz = target[0].az;
       const far = Math.max(...groups.map((g) => Math.abs(g[0].az - tAz)));
@@ -185,13 +207,21 @@ export function checkSpec(ES, X, spec) {
       if (Math.abs(room.rt60 - val(ES, 'far', 'rt60', dset.rt60)) > 1e-9) E('rt60 mismatch');
       if (Math.abs(room.dist - val(ES, 'far', 'dist', dset.dist)) > 1e-9) E('distance mismatch');
       if (room.dist > 0.8 * ROOM_LEN[room.size] + 1e-9) E('distance ' + room.dist + ' does not fit a ' + room.size + ' room');
-      if (Math.abs(spec.audio.beds[0].db + dset.noise) > 1e-9) E('noise level mismatch');
+      checkMix(spec, -dset.noise, E, true);
     } else {
       const fam = Object.keys(dset);
       if (fam.length !== 1) E('strange trial with ' + fam.length + ' family dials');
-      const f = fam[0], v = val(ES, 'strange', f, dset[f]), fx = t.fx || [];
-      const want = { fast: ['wsola', 'rate', v], whisper: ['whisper'], phone: ['band', 'lo', v && v.lo], muffled: ['lowpass', 'f', v], vocoded: ['vocode', 'bands', v] }[f];
+      const f = fam[0], v = val(ES, 'strange', f, dset[f]), fx = t.fx || [], o = v && typeof v === 'object' ? v : null;
+      // 1.0 levels are plain values; B5's combined top steps are objects (the family's field plus a second condition)
+      const want = { fast: ['wsola', 'rate', o ? o.rate : v], whisper: ['whisper'], phone: ['band', 'lo', v && v.lo], muffled: ['lowpass', 'f', o ? o.f : v], vocoded: ['vocode', 'bands', o ? o.bands : v] }[f];
       if (want && !fx.some((x) => x.type === want[0] && (want.length < 3 || x[want[1]] === want[2]))) E('family ' + f + ' fx mismatch');
+      const second = o && ((f === 'fast' && o.lo && !fx.some((x) => x.type === 'band' && x.lo === o.lo && x.hi === o.hi)) || (f === 'phone' && o.rate && !fx.some((x) => x.type === 'wsola' && x.rate === o.rate)));
+      if (second) E('combined step ' + f + ' lacks its second condition');
+      const snr = f === 'whisper' ? (o ? o.snr : v) : o && o.snr !== undefined ? o.snr : null;
+      if (snr !== null && snr !== undefined && f !== 'accent' && !(spec.audio.beds[0] && Math.abs(spec.audio.beds[0].db + snr) < 1e-9 && spec.audio.beds[0].kind === (f === 'phone' ? 'pink' : 'babble'))) E('family ' + f + ' noise level mismatch');
+      if (o && o.room && !(spec.audio.room && spec.audio.room.rt60 === o.room && t.room)) E('family ' + f + ' without its room');
+      if (f === 'uneven' && !(t.live && t.live.pace && t.live.pace.m === v.m)) E('uneven talker without its pace');
+      if ((spec.meta.stress === true) !== (f === 'uneven' && v.m >= 0.5)) E('meta.stress ' + spec.meta.stress);
       if (f === 'accent') { const vo = X.voices[C[t.clip].voice], a = String(vo.accent || '').toLowerCase(); if (['us', 'gb', 'au', 'ca', 'ie', 'nz'].includes(a) || (/english/.test(a) && !/accent|l1|non-?native/.test(a))) E('accent trial with a native voice'); }
       if (f === 'accent' && v.snr !== null && Math.abs(spec.audio.beds[0].db + v.snr) > 1e-9) E('accent babble level mismatch');
     }
@@ -210,9 +240,24 @@ export function checkSpec(ES, X, spec) {
     else if (Math.abs(frac - gw) > 0.02) E('gap fraction ' + frac.toFixed(2) + ' vs dial');
     const item = X.repairByText.get(norm(c.text));
     slots[0].options.forEach((o) => { if (norm(o) !== norm(slots[0].answer) && has(c.text, o)) E('foil ' + o + ' occurs in the sentence'); });
+    // 1.1 fill steps past silence: the voice fades out into the gap (12 dB; a trail on a last word, else a dip on it),
+    // a second word lost (one other word under a second mask), babble at +6 dB
+    const fv = val(ES, 'repair', 'fill', dset.fill), masks = (t.fx || []).filter((x) => x.type === 'mask'), sw = t.live && t.live.swell;
+    if (fv.fade) { if (!sw || sw.range !== fv.fade || sw.shape !== (k === c.words.length - 1 ? 'trail' : 'dip') || (sw.shape === 'dip' && !(sw.at >= w[0] && sw.at <= w[1]))) E('fill ' + dset.fill + ' without its fade'); }
+    else if (sw) E('a fade below its fill step');
+    if (fv.lost2) {
+      const m2 = masks[1], hit2 = m2 ? c.words.filter((x, i) => c.wt[i][0] < m2.t1 && c.wt[i][1] > m2.t0) : [];
+      if (masks.length !== 2 || hit2.length !== 1 || norm(hit2[0]) === norm(slots[0].answer)) E('second lost word: ' + masks.length + ' masks, covering ' + hit2.length);
+      else if (slots[0].options.some((o) => norm(o) === norm(hit2[0]))) E('the second lost word is an option');
+    } else if (masks.length !== 1) E(masks.length + ' masks below the second-word step');
+    if (fv.snr !== undefined ? !(spec.audio.beds.length === 1 && spec.audio.beds[0].kind === 'babble' && spec.audio.beds[0].db === -fv.snr) : spec.audio.beds.length) E('fill ' + dset.fill + ' babble mismatch');
     labelCheck(slots[0], 0, { context: (kk) => !!item && (item.alts || []).map(norm).includes(kk) });
   }
   if (ex === 'echo') {
+    checkMix(spec, -dset.snr, E, false);
+    const lv0 = (target[0] && target[0].live) || {};
+    if (lv0.pace && lv0.pace.m > 0.35 + 1e-9) E('Echo pace above ±35 %');
+    if (dset.rate > 0 && ((lv0.swell && lv0.swell.range > 6) || (lv0.pace && lv0.pace.m > 0.2 + 1e-9))) E('Echo moves more than 6 dB / ±20 % while fast');
     const t = target[0], text = textOf(t), item = X.echoByText.get(norm(text));
     if (!item) {
       // a message made from a call-sign phrase: every answer is a word of it, no foil is, one slot per word
@@ -294,7 +339,61 @@ export function checkSpec(ES, X, spec) {
       labelCheck(sl, 0);
     } else E('unknown voices task ' + task);
   }
+  if (ex !== 'seek') checkLive(ES, X, spec, E);
   return err;
+}
+
+// 1.1 A1 floor and D9 live dials: every voice of a training trial has the floor (not on yardstick sets), cues the floor
+// only; the swell and pace the dials name, alike for every voice of the mix (each voice draws its own shape); a dip or
+// a lean sits on a word of its clip; Far moves the direct sound; meta.stress from ±50 % pace.
+const SHAPES = ['drift', 'trail', 'dip', 'lean'];
+function checkLive(ES, X, spec, E) {
+  const parts = spec.audio.parts || [], C = X.clips, yard = spec.setting.yardstick === true || spec.meta.yardstick === true || (spec.setting.live && spec.setting.live.floor === null);
+  const L = ES.engine.live, dset = spec.setting.dials, lv = (id) => { const d = L && L.def(spec.ex, id); return d && typeof dset[id] === 'number' ? d.values[dset[id]] : 0; };
+  const sw = lv('swell'), pc = lv('pace');
+  parts.forEach((p, i) => {
+    const f = p.live && p.live.floor, voice = p.role === 'target' || p.role === 'masker';
+    if (yard) { if (f) E('floor on a yardstick set'); }
+    else if (!f || f.db !== 1.5 || f.m !== 0.1) E('part ' + i + ' (' + p.role + ') without the always-on floor');
+    if (p.role === 'cue' && p.live && (p.live.swell || p.live.pace)) E('a cue moves beyond the floor');
+    if (!voice || !p.live) return;
+    if (sw && !(p.live.swell && p.live.swell.range === sw && SHAPES.includes(p.live.swell.shape))) E('voice ' + i + ' without the swell ' + sw);
+    if (pc && !(p.live.pace && p.live.pace.m === pc)) E('voice ' + i + ' without the pace ' + pc);
+    const s = p.live.swell;
+    if (s && s.at !== undefined) { const c = C[p.clip]; if (!c.wt || !c.wt.some((w) => s.at >= w[0] - 1e-9 && s.at <= w[1] + 1e-9)) E('a dip or lean off the words of its clip'); }
+    if (spec.ex === 'far' && s && sw && p.role === 'target' && !s.direct) E('Far swell not on the direct sound');
+  });
+  if (pc && (spec.meta.stress === true) !== (pc >= 0.5)) E('meta.stress ' + spec.meta.stress + ' at pace ' + pc);
+}
+// A1 noise mix (Far, Echo): beds whose powers add up to `want` (dB re the target), one tilt within ±3 dB/octave, one
+// synthetic noise (ssn | mod | rev), at most one recording at a 10–30 % share from an offset within it (meta.bed);
+// Far's babble and synthetic noise sound in the room, the recording does not.
+function checkMix(spec, want, E, room) {
+  const b = spec.audio.beds || [], tot = 10 * Math.log10(b.reduce((a, x) => a + Math.pow(10, x.db / 10), 0));
+  if (!(Math.abs(tot - want) <= 0.02)) E('noise mix at ' + tot.toFixed(2) + ' dB vs ' + want);
+  if (!b.every((x) => x.tilt === b[0].tilt) || Math.abs(b[0].tilt) > 3) E('noise tilts ' + b.map((x) => x.tilt));
+  if (b.filter((x) => ['ssn', 'mod', 'rev'].includes(x.kind)).length !== 1) E('noise mix without exactly one synthetic noise');
+  const amb = b.filter((x) => x.kind === 'ambience');
+  if (amb.length > 1) E('two recordings in one mix');
+  if (amb.length) {
+    const sh = Math.pow(10, (amb[0].db - want) / 10);
+    if (sh < 0.1 - 0.002 || sh > 0.3 + 0.002) E('recording share ' + sh.toFixed(3));
+    if (!(typeof amb[0].offset === 'number' && amb[0].offset >= 0) || !spec.meta.bed || spec.meta.bed.id !== amb[0].bed || spec.meta.bed.offset !== amb[0].offset) E('recording offset or meta.bed');
+    if (room && amb[0].room) E('recording put in the room');
+  } else if (spec.meta.bed) E('meta.bed without a recording');
+  if (room && b.some((x) => x.kind !== 'ambience' && !x.room)) E('Far noise outside the room');
+}
+// Same-sex voices 2–6 semitones from v that have Crowd material (call-sign phrases or name/word/number clips).
+function bandVoices(X, v) {
+  X.band = X.band || {};
+  if (X.band[v]) return X.band[v];
+  if (!X.crowdVoices) {
+    const m = {};
+    Object.values(X.clips).forEach((c) => { if (c.set === 'train' && c.voice && ((c.kind === 'phrase' && (c.words || []).length === 3) || c.kind === 'word')) m[c.voice] = 1; });
+    X.crowdVoices = Object.keys(m).filter((u) => X.voices[u] && X.voices[u].set === 'train');
+  }
+  const tv = X.voices[v];
+  return (X.band[v] = X.crowdVoices.filter((u) => { if (u === v || X.voices[u].sex !== tv.sex || !X.voices[u].f0 || !tv.f0) return false; const st = Math.abs(12 * Math.log2(X.voices[u].f0 / tv.f0)); return st >= 2 && st <= 6; }));
 }
 
 // Random settings across every dial range, then generate and check `seeds` trials per generator.
