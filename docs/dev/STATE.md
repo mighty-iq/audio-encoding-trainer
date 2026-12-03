@@ -1,17 +1,26 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-03 13:49 UTC
+Updated: 2026-12-03 15:53 UTC
 
 ## Phase
 1.1 — phase 2 (build). The owner said go on 2026-12-03 13:46 UTC (all recommendations kept). Contracts:
 docs/dev/CONTRACTS-v1.1.md. Now M0 = Earshot 1.0.1 (fix release; merging to `main` needs the owner's yes), then M1–M7.
 
 ## Running subagents
-- m0-app (js/engine, js/ex, js/game, tests/sim; brief docs/dev/briefs/m0-app.md), m0-shell (shell paths; brief
-  m0-shell.md), m0-guide (docs/guide; waits for the lead's message before checking app passages and rebuilding the
-  PDF). Each appends to docs/dev/progress/<area>.md and commits its own paths.
+- m1-engine (dose, stages, mastery, plateau, sims; brief docs/dev/briefs/m1-engine.md) and m2-items (dials, generators:
+  noise mixes, level-rank roving, live dials, ladder, ceilings; brief m2-items.md), both on `build` in this checkout.
+- m3-stimuli on branch m3-stimuli in a separate worktree (container folder wt-stimuli): bigger pools, natural voices,
+  measured rooms, pack layout. Merge into `build` after 1.0.1 is out (rebase onto 6604eba first: its base commit was
+  rewritten for a privacy fix).
+- m0-guide finishing the 1.0.1 PDF on branch release-1.0.1 (worktree wt-release); full browser suites running there.
 
 ## Done since the last milestone
+- M0 (1.0.1) built on branch release-1.0.1: one-voice Crowd floor at 0 dB, random near-twin direction + f0gap,
+  claim fixes, options after the sound, replay with the words after a miss, version 1.0.1, venue earshot fix, guide
+  1.0.1 (35 pp, 193 facts). Candidate checks: unit 242/242; sims as 1.0 (quieter-voice responder: no one-voice trial
+  with the target quieter); shell 1,013/1,013; game 110/110; ex_a passing.
+- M2 audio merged into `build` (live voices swell/pace/floor, beds mod/rev/tilt/offset/jitter, gated lilt, lazy-pack
+  wait); unit 265/265 on build after the merge.
 - Owner's idea (2026-11-30): voices that change while speaking → R13 → plan D9 "Live voices" (swell, pace, lilt
   behind a gate) + A1 always-on floor; board 1.1 republished with a Live voices card and a playable sketch (both
   voices move; DSP prototype of varying-speed WSOLA, TD-PSOLA and gain curves kept outside the repository in the
@@ -40,11 +49,11 @@ docs/dev/CONTRACTS-v1.1.md. Now M0 = Earshot 1.0.1 (fix release; merging to `mai
   fits 360×640. privacy_check clean on every push.
 
 ## Next three steps
-1. Collect M0 reports; message m0-guide; run all suites; build the 1.0.1 candidate (single file, test build with
-   playtest at the same slug); ask the owner's yes to merge 1.0.1 into `main`.
-2. Meanwhile write the M1 (engine) and M2 (audio) contract sections and the M3 stimuli brief (check which natural
-   voice and room sources are reachable first).
-3. Launch M1/M2/M3 builders as soon as M0's paths are free.
+1. Finish 1.0.1: guide PDF, full browser suites, release single file + sw.js on release-1.0.1, test build and the
+   1.0.1 checklist page; ask the owner's yes; then fast-forward `main` to release-1.0.1 and merge it into `build`.
+2. Before the next push of `build`: rewrite commit times to UTC where a builder committed without TZ=UTC (764a1dc).
+3. Collect m1-engine / m2-items / m3-stimuli; brief the shell for the new UI bits (condition labels, listen-only
+   blocks, today's amount) and write the M4 (answers) contract.
 
 ## Open questions
 - Owner may rename the repo (Pages URL changes with it; the guide and announcement then need a rebuild).
