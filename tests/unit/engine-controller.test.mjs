@@ -43,8 +43,9 @@ export const tests = [
     assert.equal(new Set(out.slice(0, 8).map((s) => s.meta.family)).size, 1, 'first family blocked');
   } },
   { name: 'free mode keeps the caller’s dials and suggests a level', fn(ES, assert) {
-    const { out } = runSet(ES, 'crowd', { trials: 3, mode: 'free', overrides: { tmr: -9, talkers: 2 } });
-    assert.equal(out[2].setting.dials.tmr, -9); assert.equal(out[2].setting.dials.talkers, 2);
+    // a value every delivery limit allows (1.1 A1 may stop the ratio at 0 dB: dials.js LIMITS)
+    const { out } = runSet(ES, 'crowd', { trials: 3, mode: 'free', overrides: { tmr: 4, talkers: 2 } });
+    assert.equal(out[2].setting.dials.tmr, 4); assert.equal(out[2].setting.dials.talkers, 2);
     assert.ok(out[2].meta.decision.coach && typeof out[2].meta.decision.coach.value === 'number');
   } },
   { name: 'pinned dials hold and the focus dial adapts', fn(ES, assert) {
