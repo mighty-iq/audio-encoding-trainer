@@ -237,6 +237,8 @@
     if (key === 'seek.size') return 'a ' + t + ' target';
     if (key === 'seek.gap') return 'a call every ' + t;
     if (key === 'voices.cast') return t + ' to choose from';
+    // Conversation (D7): the engine's own phrases ("speech 6 dB over the party", "quick replies")
+    if (ex === 'conversation' && typeof E().dialPhrase === 'function') { var cp = E().dialPhrase(ex, dial, i !== null ? i : Math.round(x * 2) / 2); if (cp) return cp; }
     return t;
   }
 
@@ -258,11 +260,17 @@
   }
   function exName(ex) {
     var X = ES.ex && ES.ex[ex];
-    return (X && X.name) || { crowd: 'Crowd', far: 'Far', strange: 'Strange voices', repair: 'Repair', echo: 'Echo', seek: 'Seek', voices: 'Voices' }[ex] || ex;
+    return (X && X.name) || { crowd: 'Crowd', far: 'Far', strange: 'Strange voices', repair: 'Repair', echo: 'Echo', seek: 'Seek', voices: 'Voices',
+      conversation: 'Conversation' }[ex] || ex;
   }
   /** Can this build make the condition? Strange's accent family needs accented training voices (RV-claims C12:
-      without them the generator plays another family, so the row and the weekly stop would promise accents). */
+      without them the generator plays another family, so the row and the weekly stop would promise accents);
+      Conversation (D7) needs its exchanges. */
   function condAvailable(cond) {
+    if (cond && cond.ex === 'conversation') {
+      var G = (E().items || {}).conversation;
+      try { return !!G && (typeof G.ready !== 'function' || G.ready()); } catch (e) { return false; }
+    }
     if (!cond || cond.ex !== 'strange' || cond.dial !== 'accent') return true;
     var I = E().items || {}, A = I.adapt, X = I.data;
     try {

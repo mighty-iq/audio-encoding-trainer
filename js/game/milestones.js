@@ -47,7 +47,12 @@
     ['voices', 'cast', [2, 4], {}],
     ['voices', 'similar', [2], {}],
     ['voices', 'snr', [18, 12, 6, 0], {}],
-    ['voices', 'length', [2], { 2: 'A voice from one word' }]
+    ['voices', 'length', [2], { 2: 'A voice from one word' }],
+    // Conversation (1.1 D7)
+    ['conversation', 'snr', [15, 10, 5, 0, -5], {}],
+    ['conversation', 'talkers', [1], { 1: 'Three-way talk' }],
+    ['conversation', 'overlap', [2, 4, 5], {}],
+    ['conversation', 'similar', [1, 2], {}]
   ];
   var CAST = [5, 10, 20];
 
@@ -113,7 +118,11 @@
     'voices.cast': function (v) { return 'You tell who is talking among ' + v; },
     'voices.similar': function (v) { return 'You tell ' + (v === 'mixed' ? 'mixed voices' : simWords(v)) + ' apart'; },
     'voices.snr': function (v, at) { return 'You tell who is talking with ' + ES.game.venues.speechVsNoise(at); },
-    'voices.length': function (v) { return 'You tell who is talking from ' + v; }
+    'voices.length': function (v) { return 'You tell who is talking from ' + v; },
+    'conversation.snr': function (v, at) { return 'You follow a conversation with ' + ES.game.venues.speechVsNoise(at); },
+    'conversation.talkers': function (v) { return 'You follow a conversation of ' + v; },
+    'conversation.overlap': function (v) { return 'You follow a conversation with ' + (v === 'some overlap' ? 'turns overlapping now and then' : v === 'frequent overlap' ? 'turns often overlapping' : v); },
+    'conversation.similar': function (v) { return 'You tell who said what among ' + (v === 'same sex, similar pitch' ? 'same-sex voices of similar pitch' : v); }
   };
   function simWords(v) {
     return v === 'other sex' ? 'voices of the other sex' : v === 'near-twin voice' ? 'near-twin voices' : v === 'same sex' ? 'same-sex voices'
@@ -136,7 +145,9 @@
     'seek.snr': function (v) { return 'Found at ' + v; }, 'seek.decoys': function (v) { return 'Among ' + v; },
     'seek.size': function (v) { return cap(v) + ' target'; }, 'seek.gap': function (v) { return 'Calls every ' + v; },
     'voices.cast': function (v) { return 'Among ' + v; }, 'voices.similar': function () { return 'Close voices'; },
-    'voices.snr': function (v) { return 'Who is talking at ' + v; }
+    'voices.snr': function (v) { return 'Who is talking at ' + v; },
+    'conversation.snr': function (v) { return 'A conversation at ' + v; }, 'conversation.overlap': function (v) { return cap(v); },
+    'conversation.similar': function (v) { return cap(v); }
   };
   function lineFor(ex, d, at, val) {
     if (ex === 'crowd' && d.id === 'tmr' && ES.engine && typeof ES.engine.dialPhrase === 'function') {

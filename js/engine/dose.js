@@ -22,8 +22,9 @@
   // Exercises whose daily amount counts listen-only items (accent and talker work; Wright et al. 2015 Exp 2).
   var KIND = { strange: 'accent' };
   // Items per trial where one trial holds several (Echo: 2–3 questions on a 4–5-s message; Seek: a 20–40-s search
-  // with repeated calls), so an amount in items fits a sitting. A working rule like the amounts themselves.
-  var UNIT = { echo: 2, seek: 3 };
+  // with repeated calls; Conversation: a gist question and who said it after a 10–15-s exchange), so an amount in items
+  // fits a sitting. A working rule like the amounts themselves.
+  var UNIT = { echo: 2, seek: 3, conversation: 2 };
   var ARMS = { schedule: ['blocked-first', 'serial-first'], amount: [40, 80] };
 
   function dayKey(t) { return new Date(t).toDateString(); }

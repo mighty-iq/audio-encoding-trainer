@@ -11,6 +11,7 @@ export const ENGINE_FILES = [
   'js/engine/dials.js', 'js/engine/learner.js', 'js/engine/items/common.js', 'js/engine/items/data.js', 'js/engine/items/adapt.js', 'js/engine/items/beds.js',
   'js/engine/items/crowd.js', 'js/engine/items/far.js', 'js/engine/items/strange.js', 'js/engine/items/repair.js',
   'js/engine/items/echo.js', 'js/engine/items/seek.js', 'js/engine/items/voices.js',
+  'js/engine/items/conversation-pick.js', 'js/engine/items/conversation.js',
   'js/engine/score.js', 'js/engine/controller.js', 'js/engine/path.js', 'js/engine/plateau.js',
   'js/engine/planner.js', 'js/engine/flow.js',
   // 1.1 core files (build-index appends them after flow.js; nothing in the files above uses them at load time)

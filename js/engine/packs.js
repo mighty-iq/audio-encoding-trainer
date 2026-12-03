@@ -56,19 +56,26 @@
     opts = opts || {};
     var P = (ES.data && ES.data.packs) || {}, exs = exercisesOf(plan), want = {}, lab = exs.indexOf('lab') >= 0;
     exs.forEach(function (ex) { want[ex] = 1; });
-    var ph = opts.phase !== undefined ? opts.phase : phase(opts.learner, opts.now);
+    var ph = opts.phase !== undefined ? opts.phase : phase(opts.learner, opts.now), own = {};
+    // an exercise that no 'first' pack serves (Conversation, D7: its turns are all in a later pack) reads its own later
+    // packs on a first day too: the planner keeps it out of day 1 (runnable), but the Exercises list can open it
+    // (requests 2026-12-03 21:28 UTC, m6-conv)
+    if (ph === 'first') exs.forEach(function (ex) {
+      if (!Object.keys(P).some(function (n) { var p = P[n] || {}; return (p.stage || 'later') === 'first' && (p.exercises || []).indexOf(ex) >= 0; })) own[ex] = 1;
+    });
     return Object.keys(P).filter(function (name) {
-      var p = P[name] || {}, st = p.stage || 'later', uses = (p.exercises || []).some(function (ex) { return want[ex]; });
+      var p = P[name] || {}, st = p.stage || 'later', exs2 = p.exercises || [], uses = exs2.some(function (ex) { return want[ex]; });
       if (st === 'lab') return lab;
       if (!uses) return false;
-      return ph !== 'first' || st === 'first';
+      return ph !== 'first' || st === 'first' || exs2.some(function (ex) { return own[ex]; });
     }).sort();
   }
   /* The recorded beds a plan will most likely play first, for the shell to decode before the session starts (a bed's
      first decode delays a trial by 110–160 ms on a slow phone: requests 2026-12-03, m23-audio). The bed scheduler
      (items/beds.js) plays this player's least-heard stretches, so the beds with the fewest hearings over the last three
      weeks come first. opts: {learner, now, phase, limit (default 4)}. Returns clip ids (kind 'bed'). */
-  var BED_USE = { far: null, echo: null, crowd: ['cafe', 'hum', 'party', 'street'], voices: ['cafe'] };   // null: every kind
+  // null: every kind; Conversation's party noise plays a party or café recording (items/conversation.js)
+  var BED_USE = { far: null, echo: null, crowd: ['cafe', 'hum', 'party', 'street'], voices: ['cafe'], conversation: ['party', 'cafe'] };
   function bedsNeeded(plan, opts) {
     opts = opts || {};
     var exs = exercisesOf(plan).filter(function (ex) { return BED_USE.hasOwnProperty(ex); });

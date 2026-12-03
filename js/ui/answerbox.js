@@ -239,8 +239,11 @@
   function intro(exId, answer) {
     if (!answer) return null;
     if (answer.mode === 'type') {
-      var each = exId === 'echo', top = answer.why === 'top';
-      return { eyebrow: top ? 'Top step: type it' : 'Type it', text: (each ? 'This set, type each answer' : 'This set, type what you heard') +
+      // one line per question (Echo; Conversation, D7: questions about what was said, and no "Who said it?" in these sets)
+      var each = exId === 'echo' || exId === 'conversation', top = answer.why === 'top';
+      var lead = exId === 'conversation' ? 'This set, type the answer to each question about what was said, one line each,'
+        : each ? 'This set, type each answer' : 'This set, type what you heard';
+      return { eyebrow: top ? 'Top step: type it' : 'Type it', text: lead +
         ' instead of tapping' + (each ? '' : ', in any order') + '. A typo still counts; a different word does not.' +
         (tapAllowed() ? ' Tap instead is there if typing is hard (Settings).' : ''), seen: function () {} };
     }

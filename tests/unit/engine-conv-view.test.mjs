@@ -4,7 +4,7 @@
 // right answer in a new key, every kind of option in the example) and Help texts that cover every dial.
 // Run: node tests/unit/run.mjs engine-conv
 import { loadEngine, ENGINE_FILES } from '../sim/load.mjs';
-const FILES = ENGINE_FILES.concat(['js/engine/items/conversation.js', 'js/ex/strategies.js', 'js/ex/conversation.js']);
+const FILES = ENGINE_FILES.concat(['js/ex/strategies.js', 'js/ex/conversation.js']);
 export function setup() { return loadEngine({ realData: true, files: FILES }); }
 
 function trial(ES, seed, setting = {}, ctx = {}) {

@@ -24,7 +24,7 @@
      at most one card per session; each text promises only what its lever does. */
   var ORDER11 = ['dose', 'stage', 'material', 'anchors', 'strategy', 'sleep', 'rest', 'focus'];
   function v11() { return E.SCHEDULE !== '1.0' && !!E.stage && !!E.dose; }
-  var NAMES = { crowd: 'Crowd', far: 'Far', strange: 'Strange voices', repair: 'Repair', echo: 'Echo', seek: 'Seek', voices: 'Voices' };
+  var NAMES = { crowd: 'Crowd', far: 'Far', strange: 'Strange voices', repair: 'Repair', echo: 'Echo', seek: 'Seek', voices: 'Voices', conversation: 'Conversation' };
   var STRATEGY = {
     crowd: 'Lock on to the call sign first, then stay with that voice: its pitch, its pace, where it sits. Let the other words go past.',
     far: 'Use the first sentence to tune in to the room. Listen for the start of each word, where the echo blurs least.',
@@ -32,7 +32,8 @@
     repair: 'Hold the whole sentence in mind, then pick the word that fits both what you caught of it and what the sentence means.',
     echo: 'Picture each detail as it arrives: a face for the name, the place, a clock for the time.',
     seek: 'Move in small steps and compare: louder means closer. With headphones, turn so the voice sits about 30° to one side.',
-    voices: 'Give each voice one feature you can name: pitch, pace, accent, or how its sentences end.'
+    voices: 'Give each voice one feature you can name: pitch, pace, accent, or how its sentences end.',
+    conversation: 'As each voice starts, give it a label (higher or lower, quicker or slower) and tie its key words to it; follow who asked and who answered.'
   };
   var Z80 = 1.2816;
   // Operating point tuned on simulated learners (tests/sim; docs/dev/progress/engine.md): 10-session windows, the

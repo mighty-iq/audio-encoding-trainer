@@ -84,7 +84,7 @@
   /** Where to find each exercise (FRESH-B C1): open venues first. Sessions bring in every exercise whatever is open. */
   function exerciseHomes(st) {
     var open = {}; st.forEach(function (s) { open[s.id] = s.open; });
-    var rows = ['crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices'].map(function (ex) {
+    var rows = ['crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices', 'conversation'].map(function (ex) {
       var vs = G.venues.forExercise(ex);
       if (!vs.length) return null;
       vs.sort(function (a, b) { return (open[b.id] ? 1 : 0) - (open[a.id] ? 1 : 0) || a.order - b.order; });

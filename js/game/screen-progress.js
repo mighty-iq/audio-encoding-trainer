@@ -10,7 +10,7 @@
   var G = ES.game;
   function U() { return ES.core.util; }
   function el(t, a, c) { return U().el(t, a, c); }
-  var ORDER = ['crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices'];
+  var ORDER = ['crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices', 'conversation'];
 
   function logRec() { try { return ES.core.store.peek('log'); } catch (e) { return { sessions: [] }; } }
   function exSection(ex, byCk) {

@@ -5,7 +5,7 @@
 (function (ES) {
   'use strict';
   var U = ES.core.util;
-  var ORDER = ['crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices', 'missions'];
+  var ORDER = ['crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices', 'conversation', 'missions'];
 
   /** How it works: the exercise's own sheet, else its help body in ours, else short text, tips and the bet.
       actions: sheet actions ([] → Close). → Promise of the action value. */

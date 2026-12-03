@@ -27,7 +27,8 @@ export const tests = [
     assert.ok(idx > 0 && idx <= 6, 'anchor at ' + idx);
   } },
   { name: 'no trial is planned below p = 0.65 unless flagged as the floor', fn(ES, assert) {
-    for (const ex of ES.engine.exercises) {
+    // exercises with material in this world (the fixture has no Conversation exchanges)
+    for (const ex of ES.engine.exercises.filter((ex) => !ES.engine.items[ex].ready || ES.engine.items[ex].ready())) {
       const { out } = runSet(ES, ex, { trials: 30, headphones: ex === 'crowd' }, () => false);
       out.forEach((s) => { if (!s.setting.warmup && s.meta.decision.p < 0.65 - 1e-9) assert.ok(s.meta.decision.floor, ex + ' p ' + s.meta.decision.p); });
     }

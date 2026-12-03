@@ -172,16 +172,17 @@
   // generators may rebuild the setting object: keep the 1.1 fields on the spec
   function copy11(dst, src) { if (dst && dst !== src) ['cond', 'stage', 'review', 'rotate', 'live', 'assign', 'dose', 'answer'].forEach(function (k) { if (src[k] !== undefined && dst[k] === undefined) dst[k] = src[k]; }); }
   /* M4 question fields (CONTRACTS-v1.1 §8; answers.js): question.mode 'type' | 'tap' (typed sets: typeLayout 'one' =
-     one line for the whole question, 'each' = one line per question, Echo); question.notThere = the "Not there" key
+     one line for the whole question, 'each' = one line per question: Echo, Conversation); question.notThere = the "Not there" key
      (Crowd and Far, on every trial once "not there" trials can come); question.again = "I didn't catch it" (Crowd and
      Far: the same mix with the voice 3 dB louder, played once; the trial is then a miss without a guess). A "not
      there" trial leaves the voice out (meta.catch). */
+  var EACH = { echo: 1, conversation: 1 };
   function answer11(sc, dec, spec) {
     var A = E.answers, q = spec.question || (spec.question = {});
     if (!A) return;
     var locate = (q.slots || []).some(function (sl) { return sl.kind === 'locate'; });
     q.mode = sc.answer && sc.answer.mode === 'type' && !locate ? 'type' : 'tap';
-    if (q.mode === 'type') q.typeLayout = sc.ex === 'echo' ? 'each' : 'one';
+    if (q.mode === 'type') q.typeLayout = EACH[sc.ex] ? 'each' : 'one';
     if (A.P.catchEx[sc.ex] && A.eligible(sc) && A.firstWeekOver(sc.lr, sc.lr.clock())) q.notThere = true;
     if (A.P.catchEx[sc.ex]) q.again = { label: 'I didn’t catch it', audio: A.againAudio(spec), db: A.P.againDb };
     if (q.notThere && A.catchDue(sc, dec, sc.rng.fork('catch' + sc.i)) && A.makeCatch(spec)) sc.catchN = (sc.catchN || 0) + 1;

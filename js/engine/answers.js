@@ -37,7 +37,9 @@
     tipMin: 5, tipShare: 0.5, profKeep: 0.98, confKeep: 6
   };
   // the format ladder of each exercise ('tap' = the exercise's own option count)
-  var STEPS = { crowd: ['tap', 'six'], far: ['tap', 'six'], strange: ['tap', 'six'], repair: ['tap', 'six', 'type'], echo: ['tap', 'type'], seek: ['tap'], voices: ['tap'] };
+  // Conversation (D7): its typed top step asks two questions about what was said, one line each (no "who said it")
+  var STEPS = { crowd: ['tap', 'six'], far: ['tap', 'six'], strange: ['tap', 'six'], repair: ['tap', 'six', 'type'], echo: ['tap', 'type'], seek: ['tap'], voices: ['tap'],
+    conversation: ['tap', 'type'] };
   var TYPE_IT = { crowd: 1, far: 1, strange: 1, voices: 1 };
   var SIX = { crowd: 1, far: 1, strange: 1, repair: 1 };
 
@@ -157,7 +159,9 @@
   }
 
   // ---- error profiles, confusions, tips
-  var KIND_OF = { masker: 'voice', neighbour: 'soundalike', context: 'binding', number: 'number', random: 'other', none: 'none', absent: 'notthere', again: 'again', typed: 'typed' };
+  // talker: Conversation's "Who said it?" given to another voice (the right word, the wrong talker)
+  var KIND_OF = { masker: 'voice', neighbour: 'soundalike', context: 'binding', number: 'number', random: 'other', none: 'none', absent: 'notthere', again: 'again', typed: 'typed',
+    talker: 'talker' };
   function noteErrors(lr, ex, spec, res) {
     var st = lrOf(lr).state; st.ep = st.ep || {}; st.conf = st.conf || {};
     var e = st.ep[ex] = st.ep[ex] || { n: 0 };
@@ -193,7 +197,8 @@
     number: { title: 'The number at the end', text: 'Most misses were the number. Keep some attention for the end of the phrase, where the number comes.' },
     notthere: { title: 'Not there is an answer', text: 'You picked a word when the voice never called. When you did not hear the call, "Not there" is the right answer.' },
     fast: { title: 'A breath before the tap', text: 'Some answers came before you could have heard much, so they were set aside. Waiting a moment after the sound costs nothing.' },
-    again: { title: 'Hear it again', text: 'You asked to hear several trials again. That is what the key is for; the louder replay shows what was said.' }
+    again: { title: 'Hear it again', text: 'You asked to hear several trials again. That is what the key is for; the louder replay shows what was said.' },
+    talker: { title: 'Who said it', text: 'Most misses were a right word given to the wrong voice. As each voice starts, give it a label and tie its key words to it.' }
   };
   /** One tip for the set just played, from its misses (and fast answers), or null. */
   function tipFor(results) {
@@ -212,7 +217,7 @@
     var p = profile(lr, ex);
     if (!p || !p.top) return '';
     var what = { voice: 'another voice’s words', soundalike: 'sound-alikes of the right word', binding: 'details given to the wrong question', number: 'the number',
-      notthere: 'a word picked when the voice never called', again: 'trials you asked to hear again' }[p.top];
+      notthere: 'a word picked when the voice never called', again: 'trials you asked to hear again', talker: 'a right word given to the wrong voice' }[p.top];
     return what ? 'About ' + Math.round(p.kinds[p.top] * 100) + ' % of your recent misses here were ' + what + '.' : '';
   }
   function noteCatch(lr, ex, fa) {

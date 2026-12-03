@@ -1,6 +1,7 @@
 /* Earshot engine — session planner (PLAN §7). A session is ~3-minute sets from different exercises (default
    15 min → 5 sets). Default weights follow the owner's priorities: loud places (Crowd, Repair, Seek) > distance
-   (Far) > unusual speech (Strange) > memory (Echo) > Voices. Listen-only exposure interludes (20–30 s, with the
+   (Far) > unusual speech (Strange) > memory (Echo) > Voices; Conversation (1.1 D7: following talkers at a party) weighs
+   as much as Repair and Echo, and joins from a player's second day (its sounds are all in a later pack: packs.js). Listen-only exposure interludes (20–30 s, with the
    words) follow some Strange, Far and Repair sets (practice plus exposure: Wright 2010/2015). The first set of the
    first session of a calendar day re-tests the last training day's hardest condition with voices not in that set
    (overnight gains: Xie, Earle & Myers 2018); after ≥ 2 days away a "fresh ears" set opens instead. Absence is
@@ -10,7 +11,7 @@
   'use strict';
   var ES = root.ES = root.ES || {};
   var E = ES.engine = ES.engine || {};
-  var W = { crowd: 0.20, repair: 0.12, seek: 0.08, far: 0.22, strange: 0.18, echo: 0.12, voices: 0.08 };
+  var W = { crowd: 0.20, repair: 0.12, seek: 0.08, far: 0.22, strange: 0.18, echo: 0.12, voices: 0.08, conversation: 0.12 };
   var INTERLUDE = { strange: 1, far: 1, repair: 1 };
   var DAY = 86400000;
 
@@ -272,7 +273,7 @@
     Object.keys(lr.state.plat).forEach(function (ex) { var p = lr.state.plat[ex]; if (p.rest > 0) p.rest--; if (order.indexOf(ex) >= 0 && p.doseN > 0) p.doseN--; });
     return sets;
   }
-  var NAMES = { crowd: 'Crowd', far: 'Far', strange: 'Strange voices', repair: 'Repair', echo: 'Echo', seek: 'Seek', voices: 'Voices' };
+  var NAMES = { crowd: 'Crowd', far: 'Far', strange: 'Strange voices', repair: 'Repair', echo: 'Echo', seek: 'Seek', voices: 'Voices', conversation: 'Conversation' };
   function planText(a) {
     var parts = a.map(function (x) { return NAMES[x.ex] + ' (' + (x.total > x.scored ? x.scored + ' answered and ' + (x.total - x.scored) + ' heard' : x.scored + ' trials') + ')'; });
     return 'Today: ' + (parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1]) +

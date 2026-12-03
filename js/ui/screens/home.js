@@ -4,7 +4,7 @@
   'use strict';
   var U = ES.core.util, W = function () { return ES.ui.w; };
   var INDEX = [
-    ['exercises', 'Exercises', 'All eight by name: play a set of one, or see how it works'],
+    ['exercises', 'Exercises', '{n} by name: play a set of one, or see how it works'],
     ['map', 'Map', 'The night out: venues that open as your ear grows'],
     ['lab', 'Lab', 'Check-ins that measure what carries over'],
     ['cast', 'Cast', 'The voices you have met'],
@@ -80,6 +80,12 @@
     });
     return out;
   }
+  // "All nine by name": the Exercises screen's own list, as this build has it
+  var COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  function exCount() {
+    var L = ES.ui.exercises && ES.ui.exercises.ORDER, n = L ? L.filter(function (id) { return ES.ex[id]; }).length : 0;
+    return n ? 'All ' + (COUNT[n] || String(n)) : 'Every exercise';
+  }
   function mount(root) {
     var w = W();
     var today = w.sessionsToday();
@@ -102,7 +108,7 @@
       U.el('nav', { class: 'index', 'aria-label': 'Sections' }, U.el('ul', null, INDEX.filter(function (it) { return it[3] !== 'game' || !!ES.ui.screens[it[0]]; }).map(function (it) {
         var later = !ES.ui.screens[it[0]] && ES.ui.placeholders[it[0]];
         return U.el('li', null, U.el('a', { href: '#' + it[0], class: 'index-row', 'data-index-link': it[0] }, [
-          U.el('span', { class: 'index-name' }, it[1]), U.el('span', { class: 'index-desc' }, it[2]),
+          U.el('span', { class: 'index-name' }, it[1]), U.el('span', { class: 'index-desc' }, it[2].replace('{n}', exCount())),
           later ? U.el('span', { class: 'chip' }, 'later build') : U.el('span', { class: 'index-arrow', 'aria-hidden': 'true' }, '›')]));
       }))),
       w.footer()

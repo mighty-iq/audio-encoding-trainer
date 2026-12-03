@@ -286,7 +286,8 @@
   ES.engine.dials = D;
   ES.engine.dialMeta = META;
   ES.engine.model = MODEL;
-  ES.engine.exercises = ['crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices'];
+  // Conversation (D7) registers its own dials and model constants from js/engine/items/conversation.js
+  ES.engine.exercises = ['crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices', 'conversation'];
   ES.engine.liveDials = LIVE;
   ES.engine.installLive = installLive;
   /* The always-on floor (A1, R13 §7.2: every voice of every training trial, never Lab probes or yardstick sets), the

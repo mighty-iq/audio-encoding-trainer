@@ -60,7 +60,7 @@ export const tests = {
   },
   'every exercise has a place at a venue open from the start; Seek is at the lecture hall (FRESH-B C1)'(ES, assert) {
     const D = ES.game.data, V = ES.game.venues, start = D.VENUES.filter((v) => !v.opens);
-    ['crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices'].forEach((ex) => {
+    ['crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices', 'conversation'].forEach((ex) => {
       assert.ok(start.some((v) => [v.head].concat(v.also).some((c) => c.ex === ex)), ex + ' at a start venue');
     });
     assert.ok(V.forExercise('seek').map((v) => v.id).includes('lecture'));

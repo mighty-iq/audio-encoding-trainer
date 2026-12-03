@@ -41,18 +41,24 @@
     repair: { gap: 'level', context: 'distinct', gate: 'level', fill: 'distinct' },
     echo: { snr: 'level', details: 'distinct', rate: 'level', delay: 'level' },
     seek: { snr: 'level', decoys: 'distinct', size: 'level', gap: 'level' },
-    voices: { cast: 'distinct', similar: 'confusable', snr: 'level', length: 'level' }
+    voices: { cast: 'distinct', similar: 'confusable', snr: 'level', length: 'level' },
+    // D7: the party noise and the turn timing are ladders; two or three voices are nameable; voice similarity steps are
+    // neighbours, except women-and-men (as Crowd's other-sex step)
+    conversation: { snr: 'level', talkers: 'distinct', overlap: 'level', similar: 'confusable' }
   };
-  var DISTINCT_AT = { 'crowd.similar': [0], 'voices.similar': [0] };   // other-sex / mixed voices: a distinct step
+  var DISTINCT_AT = { 'crowd.similar': [0], 'voices.similar': [0], 'conversation.similar': [0] };   // other-sex / mixed voices: a distinct step
   var NAME = { 'crowd.tmr': 'Level difference', 'far.dist': 'Distance', 'far.noise': 'Room noise', 'repair.gap': 'Lost part of the word',
     'repair.gate': 'Broken-up sentence', 'echo.snr': 'Speech in noise', 'echo.rate': 'Speech rate', 'echo.delay': 'Wait before the questions',
-    'seek.snr': 'Voice in noise', 'seek.size': 'Target size', 'seek.gap': 'Pause between calls', 'voices.snr': 'Speech in noise', 'voices.length': 'Clip length' };
+    'seek.snr': 'Voice in noise', 'seek.size': 'Target size', 'seek.gap': 'Pause between calls', 'voices.snr': 'Speech in noise', 'voices.length': 'Clip length',
+    'conversation.snr': 'Party noise', 'conversation.overlap': 'Turn-taking' };
   var LEVELS = {
     'crowd.talkers': ['One other voice', 'Two other voices', 'Three other voices'],
     'crowd.similar': ['Other-sex voices', 'Same-sex voice', 'Same sex, similar pitch', 'Near-twin voice'],
     'repair.context': ['Strong context', 'Some context', 'Little context'],
     'repair.fill': ['Gap filled with loud noise', 'Gap filled with noise', 'Gap filled with soft noise', 'Silent gap'],
-    'voices.similar': ['Mixed voices', 'Same-sex voices', 'Same sex, similar pitch']
+    'voices.similar': ['Mixed voices', 'Same-sex voices', 'Same sex, similar pitch'],
+    'conversation.talkers': ['Two voices', 'Three voices'],
+    'conversation.similar': ['Women and men', 'Same-sex voices', 'Same sex, similar pitch']
   };
   var PREFIX = { 'crowd.space': 'Voices ', 'far.rt60': 'Echo ', 'echo.details': '', 'seek.decoys': '', 'voices.cast': '' };
   var FAMILY = { accent: 'Accented voice', fast: 'Fast speech', whisper: 'Whisper', phone: 'Phone line', muffled: 'Through a wall', vocoded: 'Robot voice',

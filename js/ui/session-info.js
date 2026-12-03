@@ -3,7 +3,8 @@
    helpers for trials and set records (level text, fallback set record, plain plan copies). */
 (function (ES, win) {
   'use strict';
-  var NAMES = { crowd: 'Crowd', far: 'Far', strange: 'Strange voices', repair: 'Repair', echo: 'Echo', seek: 'Seek', voices: 'Voices', missions: 'Missions' };
+  var NAMES = { crowd: 'Crowd', far: 'Far', strange: 'Strange voices', repair: 'Repair', echo: 'Echo', seek: 'Seek', voices: 'Voices', conversation: 'Conversation',
+    missions: 'Missions' };
   function report(where, e) {
     if (win.console) console.error('[session ' + where + ']', e);
     if (ES._keepError) ES._keepError({ at: Date.now(), kind: 'session', msg: where + ': ' + String(e && e.message || e), stack: String(e && e.stack || '').slice(0, 800) });

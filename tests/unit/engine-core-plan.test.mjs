@@ -93,7 +93,8 @@ export const tests = [
         fresh.forEach((ex) => met.add(ex));
         L.sessions.push({ id: 's' + k, start: T0 + k * DAY, end: T0 + k * DAY + 900000, sets: p.sets.map((x) => ({ ex: x.exId, n: 10 })) });
       }
-      assert.deepEqual([...met].sort(), E.exercises.slice().sort(), mode + ' ' + amount);
+      // every exercise with material in this world (the fixture has no Conversation exchanges, so it is never planned)
+      assert.deepEqual([...met].sort(), E.exercises.filter((ex) => !E.items[ex].ready || E.items[ex].ready()).sort(), mode + ' ' + amount);
     }
   } },
   { name: 'Focus without a Lab target plans and chooses exactly like Edge; with a target it is unchanged (FC-02)', fn(ES, assert) {

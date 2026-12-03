@@ -16,7 +16,8 @@ function specs(ES, ex, n) {
 export const tests = [
   { name: 'every generator passes the independent solver on 300 seeds', fn(ES, assert) {
     const X = buildIndex(ES);
-    for (const ex of ES.engine.exercises) for (const sp of specs(ES, ex, 300)) {
+    // exercises with material in this world (the fixture has no Conversation exchanges: its own tests cover it)
+    for (const ex of ES.engine.exercises.filter((ex) => !ES.engine.items[ex].ready || ES.engine.items[ex].ready())) for (const sp of specs(ES, ex, 300)) {
       const errs = checkSpec(ES, X, sp);
       assert.equal(errs.length, 0, errs.join('; '));
     }
@@ -49,7 +50,7 @@ export const tests = [
     assert.ok(withPreview > 100, 'previews ' + withPreview);
   } },
   { name: 'generators are deterministic by seed', fn(ES, assert) {
-    for (const ex of ES.engine.exercises) assert.deepEqual(specs(ES, ex, 3), specs(ES, ex, 3));
+    for (const ex of ES.engine.exercises.filter((ex) => !ES.engine.items[ex].ready || ES.engine.items[ex].ready())) assert.deepEqual(specs(ES, ex, 3), specs(ES, ex, 3));
   } },
   { name: 'real data when present: ready exercises pass the solver', fn(ES, assert) {
     const R = loadEngine({ realData: true });

@@ -80,11 +80,17 @@ export const tests = [
     assert.ok(plan.sets.length && plan.sets.every((s) => ['far', 'crowd', 'strange', 'seek', 'voices'].includes(s.exId)), plan.sets.map((s) => s.exId).join());
     assert.ok(plan.packs.length && plan.packs.every((p) => P[p].stage === 'first'), 'first-day packs: ' + plan.packs);
     assert.deepEqual(E.packs.runnable(E.exercises, 'first').sort(), ['crowd', 'far', 'seek', 'strange', 'voices']);
+    // Conversation (D7) is never planned on a first day; opened from the Exercises list its turns come from its own
+    // (later) pack, which packsNeeded names, while its party noise stays in the first packs
+    assert.deepEqual(E.packsNeeded(['conversation'], { phase: 'first' }), ['conversation']);
+    assert.deepEqual(E.packsNeeded(['far'], { phase: 'first' }).filter((p) => P[p].stage !== 'first'), [], 'Far needs no later pack on a first day');
     for (const ex of E.exercises) {
       const sc = E.flow.start(ex, { learner: lr, mode: 'edge', seed: 'd1:' + ex, trials: 12 });
       let spec;
       while ((spec = E.flow.next(sc))) {
-        E.flow.clipsOf(spec).forEach((id) => assert.equal(stage(ES, id), 'first', ex + ' plays ' + id + ' on the first day'));
+        const turns = ex === 'conversation' ? new Set(spec.audio.parts.map((p) => p.clip)) : new Set();
+        turns.forEach((id) => assert.equal(ES.data.manifest.clips[id].pack, 'conversation', 'a turn ' + id));
+        E.flow.clipsOf(spec).forEach((id) => { if (!turns.has(id)) assert.equal(stage(ES, id), 'first', ex + ' plays ' + id + ' on the first day'); });
         E.flow.answer(sc, spec, { picks: spec.question.slots.map((s) => s.answer) });
         now += 8000;
       }

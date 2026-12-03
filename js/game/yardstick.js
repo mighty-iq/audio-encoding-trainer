@@ -24,10 +24,12 @@
     far: [{ dist: 2, rt60: 2, noise: 15 }, { dist: 4, rt60: 3, noise: 9 }, { dist: 6, rt60: 5, noise: 6 }],
     strange: [{ phone: 2 }, { phone: 4 }, { phone: 6 }],
     repair: [{ gap: 2, context: 0, gate: 0, fill: 1 }, { gap: 3, context: 1, gate: 1, fill: 2 }, { gap: 4, context: 2, gate: 2, fill: 3 }],
-    echo: [{ snr: 12, details: 1, rate: 0, delay: 1 }, { snr: 6, details: 2, rate: 1, delay: 2 }, { snr: 0, details: 3, rate: 2, delay: 3 }]
+    echo: [{ snr: 12, details: 1, rate: 0, delay: 1 }, { snr: 6, details: 2, rate: 1, delay: 2 }, { snr: 0, details: 3, rate: 2, delay: 3 }],
+    // Conversation (1.1 D7): two slots a trial (what was said, who said it), so 8 trials give 16 answers
+    conversation: [{ snr: 12, talkers: 0, overlap: 1, similar: 0 }, { snr: 6, talkers: 0, overlap: 3, similar: 1 }, { snr: 2, talkers: 1, overlap: 4, similar: 1 }]
   };
   var FAMILY = { strange: 'phone' };
-  var TRIALS = { crowd: 12, far: 12, strange: 12, repair: 14, echo: 6 };
+  var TRIALS = { crowd: 12, far: 12, strange: 12, repair: 14, echo: 6, conversation: 8 };
 
   function K() { return ES.game.core; }
   function E() { return ES.engine || {}; }
@@ -36,7 +38,14 @@
   function YP() { var o = {}, b = MK().P; Object.keys(b).forEach(function (k) { o[k] = b[k]; }); o.windowDays = 45; return o; }
   function obj(x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; }
   function exName(ex) { return ES.game.venues ? ES.game.venues.exName(ex) : ex; }
-  function exercises() { return Object.keys(TIERS).filter(function (ex) { var I = E().items; return !I || (I[ex] && typeof I[ex].make === 'function'); }); }
+  // exercises whose generator this build can run (Conversation needs its exchanges: ready())
+  function exercises() {
+    return Object.keys(TIERS).filter(function (ex) {
+      var I = E().items, g = I && I[ex];
+      if (!I) return true;
+      try { return !!g && typeof g.make === 'function' && (typeof g.ready !== 'function' || g.ready()); } catch (e) { return false; }
+    });
+  }
   function yrec(r, ex) { return obj(obj(r).yard)[ex] || null; }
   /** The setting of a tier in words ("2 other voices · same sex · the voice you follow 6 dB …"). */
   function tierText(ex, t) {

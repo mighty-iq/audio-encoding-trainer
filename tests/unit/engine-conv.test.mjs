@@ -9,7 +9,7 @@ import { loadEngine, ENGINE_FILES } from '../sim/load.mjs';
 import { buildIndex, checkSpec, randomSetting, norm } from './engine-conv-solver.mjs';
 import { makeShortcutState, scoreSpec, summarise, binsOf } from '../sim/shortcuts.mjs';
 
-const FILES = ENGINE_FILES.concat(['js/engine/items/conversation.js']);
+const FILES = ENGINE_FILES;
 const SEEDS = 10000, T0 = Date.UTC(2026, 11, 1, 17);
 export function setup() { return loadEngine({ realData: true, files: FILES }); }
 
@@ -144,7 +144,7 @@ export const tests = [
     assert.equal(rec.n, 12); assert.equal(rec.ex, 'conversation');
     assert.ok(lr.state.dials['conversation.snr'] && lr.state.dials['conversation.snr'].n > 0, 'snr learned');
     assert.equal(lr.state.cond['conversation:' + E.items.conversation.classFor(E.items.conversation.content(), 0, 0, []).cls].n, 12);
-    assert.ok(rec.dose && rec.dose.scored === 12, 'counted toward today');
+    assert.ok(rec.dose && rec.dose.scored === 24, 'counted toward today: two items a trial (dose.UNIT)');
     const row = E.features.row(t || E.items.conversation.make(ES.core.rng('row'), { dials: {} }, {}), { correct: true, prop: 1, slots: [] }, T0);
     assert.equal(row.length, E.features.ROW_V2.length);
   } },

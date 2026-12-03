@@ -121,7 +121,7 @@ function simMode(mode, sopt = {}) {
           const metBefore = new Set(log.sessions.flatMap((x) => x.sets.map((t) => t.ex)));
           const nNew = new Set(plan.sets.map((x) => x.exId).filter((ex) => !metBefore.has(ex))).size;
           out.first.maxNew = Math.max(out.first.maxNew, nNew);
-          if (log.sessions.length === 2) { const met = new Set([...metBefore, ...plan.sets.map((x) => x.exId)]); out.first.n++; if (E.exercises.every((ex) => met.has(ex))) out.first.all++; }
+          if (log.sessions.length === 2) { const met = new Set([...metBefore, ...plan.sets.map((x) => x.exId)]); out.first.n++; if (E.exercises.filter((ex) => !E.items[ex].ready || E.items[ex].ready()).every((ex) => met.has(ex))) out.first.all++; }
         }
         const sess = { id: 's' + sid++, start: now, end: now, activeMs: 0, mode, sets: [] };
         out.runs.exPerSession.push(new Set(plan.sets.filter((x) => !x.check).map((x) => x.exId)).size);

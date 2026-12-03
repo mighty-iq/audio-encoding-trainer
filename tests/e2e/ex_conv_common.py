@@ -17,7 +17,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tests' / 'out' / 'conv'
 URL_PATH = '/tests/out/conv/page.html'
-MINE = {'js/engine/items/conversation.js': 'js/engine/items/', 'js/ex/conversation.js': 'js/ex/'}
+MINE = {'js/engine/items/conversation-pick.js': 'js/engine/items/', 'js/engine/items/conversation.js': 'js/engine/items/', 'js/ex/conversation.js': 'js/ex/'}
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import harness  # noqa: E402
 
