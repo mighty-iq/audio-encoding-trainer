@@ -16,7 +16,9 @@
      for it is a miss without a guess, learned as wrong at the planned level.
    - Fast answers (A7; R9 §6: rapid-guess thresholds, Soland 2021): a tap faster than the player's own threshold — the
      1st percentile of their response times on correct trials over the last 200 (all of them, set aside or not), and
-     never under 600 ms after the sound ends — is set aside: not scored, no learner update; the set goes on.
+     never under 400 ms after the answers open (ruling R8 as amended by the lead, 2026-12-03: a genuine fast listener
+     takes about half a second to choose among four to six visible options) — is set aside: not scored, no learner
+     update; the set goes on.
    - Error profiles (A7): misses by kind (another voice's word, a sound-alike, a detail of the wrong question, a
      number, a false "not there"…) per exercise, a tip between sets when one kind dominates the set's misses, and the
      plateau card's reason. The player's own confusions (answer → what was picked) feed the options (A2). */
@@ -29,7 +31,7 @@
   var P = {
     catchP: 0.035, catchEx: { crowd: 1, far: 1 }, catchMax: 1, catchFrom: 3,
     lateP: 0.1, lateMin: 0.5, lateMax: 1.0,
-    typeItEvery: 4, againDb: 3, fastFloor: 600, fastPct: 0.01, fastKeep: 200, fastMin: 40,
+    typeItEvery: 4, againDb: 3, fastFloor: 400, fastPct: 0.01, fastKeep: 200, fastMin: 40,
     firstWeekDays: 7, heldDays: 2, dayTrials: 40,
     zPrior: { six: 0.15, type: 0.5 }, zMax: 2.5, eta: 0.08, typedGamma: 0.02,
     tipMin: 5, tipShare: 0.5, profKeep: 0.98, confKeep: 6
@@ -144,8 +146,8 @@
   function threshold(lr, ex) {
     var a = (((lrOf(lr).state.rt || {})[ex]) || []).filter(function (x) { return typeof x === 'number'; });
     if (a.length < P.fastMin) return P.fastFloor;
-    var b = a.slice().sort(function (x, y) { return x - y; }), p5 = b[Math.floor(P.fastPct * (b.length - 1))];
-    return Math.max(P.fastFloor, p5);
+    var b = a.slice().sort(function (x, y) { return x - y; }), pq = b[Math.floor(P.fastPct * (b.length - 1))];
+    return Math.max(P.fastFloor, pq);
   }
   function noteRT(lr, ex, rt) {
     var st = lrOf(lr).state; st.rt = st.rt || {};

@@ -46,13 +46,17 @@
   var DEFAULTS11 = { window: 6, persist: 3, minTrials: 160, setsMin: 10, maxWindow: 10, pbSessions: 3 };
   function config(extra) { return Object.assign({}, DEFAULTS, E.SCHEDULE !== '1.0' && E.stage && E.dose ? DEFAULTS11 : {}, extra || {}); }
 
+  // A set's trials that trained its dials. A Seek set holds mostly Trace boards (plan D8: their ratchet and stall rule
+  // are their own, js/engine/items/seek.js; the log entry carries trace.b boards): they never move the Search dials, so
+  // only the Search part counts here, and a set without Search trials is left out (requests 2026-12-03 18:53 UTC).
+  function dialTrials(t) { return (t.n || 0) - (t.trace && t.trace.b > 0 ? t.trace.b : 0); }
   function sessionsWith(log, ex) {
     var out = [];
     ((log && log.sessions) || []).forEach(function (s) {
-      var sets = (s.sets || []).filter(function (t) { return t.ex === ex && typeof t.idx === 'number' && !t.partial && t.learn !== false; });
+      var sets = (s.sets || []).filter(function (t) { return t.ex === ex && typeof t.idx === 'number' && !t.partial && t.learn !== false && dialTrials(t) > 0; });
       if (!sets.length) return;
       var foci = {}, trials = 0;
-      sets.forEach(function (t) { trials += (t.n || 0) - (t.warmups || 0); Object.keys(t.foci || {}).forEach(function (k) { foci[k] = (foci[k] || 0) + t.foci[k]; }); });
+      sets.forEach(function (t) { trials += dialTrials(t) - (t.warmups || 0); Object.keys(t.foci || {}).forEach(function (k) { foci[k] = (foci[k] || 0) + t.foci[k]; }); });
       out.push({ s: s, last: sets[sets.length - 1], pb: sets.some(function (t) { return t.pb; }), foci: foci, trials: trials });
     });
     return out;
@@ -248,7 +252,7 @@
   function leastFocused(ss, lr, ex, hp) {
     var cnt = {}, ck = lr.ctxKey(ex, !!hp);
     lr.active(ex, { ctxKey: ck }).filter(function (d) { return !d.family; }).forEach(function (d) { cnt[d.id] = 0; });
-    ss.slice(-6).forEach(function (x) { (x.s.sets || []).forEach(function (t) { if (t.ex === ex && t.focus && cnt[t.focus] !== undefined) cnt[t.focus] += t.n; }); });
+    ss.slice(-6).forEach(function (x) { (x.s.sets || []).forEach(function (t) { if (t.ex === ex && t.focus && cnt[t.focus] !== undefined) cnt[t.focus] += Math.max(0, dialTrials(t)); }); });
     return Object.keys(cnt).sort(function (a, b) { return cnt[a] - cnt[b]; })[0] || null;
   }
   function ordinal(n) { return n === 1 ? 'first' : n === 2 ? 'second' : n === 3 ? 'third' : n + 'th'; }

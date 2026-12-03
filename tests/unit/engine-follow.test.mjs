@@ -1,7 +1,7 @@
 // Earshot 1.1 engine follow-ups (brief m4-engine part 1): R7 recorded beds (least-heard stretch per player, about 45 %
 // of Far and Echo trials, the record and its counts) and D1 first days (only 'first' packs, packsNeeded). Fixture,
 // and the data as built where packs and beds matter. Run: node tests/unit/run.mjs engine-follow
-import { loadEngine } from '../sim/load.mjs';
+import { loadEngine, ENGINE_FILES } from '../sim/load.mjs';
 import { buildIndex, checkSpec, randomSetting } from '../sim/solver.mjs';
 
 const T0 = Date.UTC(2026, 0, 5, 17), DAY = 86400000;
@@ -109,7 +109,10 @@ export const tests = [
     // a 1.0 player (trials before 1.1) never has a first phase
     const old = E.learner.create({ n: 300, dials: {} }, () => now);
     assert.equal(E.packs.phase(old), null);
-    assert.deepEqual(E.packsNeeded(['lab']), ['probe', 'probe-open']);
+    // 'lab' asks for every pack staged 'lab' (probe, probe-open, and since M6 probe-weekly), nothing else
+    const labPacks = Object.keys(P).filter((n) => P[n].stage === 'lab').sort();
+    assert.ok(labPacks.includes('probe') && labPacks.includes('probe-open'), 'lab packs: ' + labPacks);
+    assert.deepEqual(E.packsNeeded(['lab']), labPacks);
     assert.ok(E.packsNeeded(['voices'], { phase: null }).includes('cast') && !E.packsNeeded(['voices'], { phase: 'first' }).includes('cast'));
   } },
   { name: 'D4/D5 Voices: who-trials play a line every voice on offer says (the words never name the talker); the cast keeps growing past six', fn(ES0, assert) {
@@ -236,5 +239,48 @@ tests.push(
     const r2 = F.row(sp, tap, T0);
     assert.ok(r2[F.ROW_V2.indexOf('src')] === null || /pool|neighbour|error|phoneme|masker|context/.test(r2[F.ROW_V2.indexOf('src')]));
     assert.equal(E.migrate.row(row.slice(0, F.ROW_V2.length - 7)).length, F.ROW_V2.length, 'an earlier v2 row pads');
+  } }
+);
+// fix-1 (2026-12-03): Seek Trace follow-ups (requests 18:53 and 19:15 UTC, m6-seek) and the typed scorer reading
+// data/phon.js by its published names (19:17 UTC, m6-stimuli)
+tests.push(
+  { name: 'D8 Seek Trace: the learner keeps state.trace on reload (junk dropped; kept as stored before items/seek.js loads); a Seek slot is budgeted 45 s', fn(ES, assert) {
+    const E = ES.engine, TR = E.items.seek.trace, now = T0;
+    const lr = E.learner.create(null, () => now);
+    assert.deepEqual(lr.state.trace, {}, 'a fresh learner has an empty trace map');
+    const st = TR.fresh(); st.at = T0; st.n = 5; st.fin = 3; st.ceil = 5; st.weeks = { on: true, goal: 120, since: '2026-01-05' };
+    TR.save(lr, st);
+    const saved = JSON.parse(JSON.stringify(lr.state)), back = E.learner.create(saved, () => now);
+    assert.deepEqual(JSON.parse(JSON.stringify(TR.load(back))), JSON.parse(JSON.stringify(TR.clean(st))), 'the ratchet record survives a reload');
+    assert.equal(back.state.trace.seek.weeks.goal, 120, 'Seek weeks stay on with their goal');
+    const junk = E.learner.create(Object.assign({}, saved, { trace: { seek: { v: 9, at: 3 }, other: 'x' } }), () => now);
+    assert.deepEqual(junk.state.trace, {}, 'a record that is not v1 is dropped, never the learner');
+    const early = loadEngine({ files: ENGINE_FILES.filter((f) => !f.includes('items/seek.js')) }).engine.learner.create(saved, () => now);
+    assert.equal(early.state.trace.seek && early.state.trace.seek.ceil, 5, 'before the Seek file loads, a v1 record is kept as stored');
+    assert.equal(E.dialMeta.seek.secPerTrial, 45, 'about four Trace boards and two Search scenes in six slots: 45 s a slot');
+  } },
+  { name: 'D8 Seek plateau: only the Search part of a Seek set counts (n − trace.b), trace-only sets are left out, so a stall of Trace boards never calls a Search plateau', fn(ES, assert) {
+    const E = ES.engine, P = E.plateau;
+    const set = (i, trace) => Object.assign({ ex: 'seek', n: 6, correct: 4, acc: 0.7, idx: 0, focus: 'snr', foci: { snr: 2 }, end: { snr: 5 }, avg: { snr: 5 }, warmups: 0 }, trace ? { trace } : {});
+    const logOf = (trace) => ({ sessions: Array.from({ length: 14 }, (_, i) => ({ id: 's' + i, start: T0 + i * DAY, end: T0 + i * DAY + 600000, answered: 6, sets: [set(i, trace)] })) });
+    const mixed = logOf({ b: 4, f: 3 }), traceOnly = logOf({ b: 6, f: 5 }), search = logOf(null);
+    assert.deepEqual(P.sessionsWith(mixed, 'seek').map((x) => x.trials).slice(0, 3), [2, 2, 2], 'four boards of six slots: two Search trials a set');
+    assert.equal(P.sessionsWith(traceOnly, 'seek').length, 0, 'a set of Trace boards only is no Search session');
+    assert.deepEqual(P.sessionsWith(search, 'seek').map((x) => x.trials).slice(0, 2), [6, 6], 'a Search-only set counts all its trials');
+    const chk = (log) => P.check('seek', { learner: E.learner.create(null, () => T0 + 15 * DAY), log, now: T0 + 15 * DAY, mode: 'edge', lab: null });
+    assert.ok(chk(search), 'sensitivity: the same flat Search values without Trace boards make a plateau');
+    assert.equal(chk(mixed), null, 'two Search trials a set stay under the window’s trial minimum');
+    assert.equal(chk(traceOnly), null, 'Trace boards never make a Search plateau');
+  } },
+  { name: 'A4 typed scorer: data/phon.js read by its published names (real, hom) and the shape first requested (words, homo)', fn(ES0, assert) {
+    const ES = real() || ES0, T = ES.engine.typed, saved = ES.data.phon;
+    try {
+      ES.data.phon = { v: 1, real: ['kit', 'malt'], hom: { tail: ['tale'] } };
+      assert.equal(T.typed('kit', { answer: 'kite' }).kind, 'other-real-word', 'a real word from phon.real is a mishearing');
+      assert.equal(T.typed('tale', { answer: 'tail' }).kind, 'homophone', 'phon.hom: same-sounding spellings count');
+      ES.data.phon = { v: 1, words: ['malt'], homo: { tail: ['tale'] } };
+      assert.equal(T.typed('malt', { answer: 'salt' }).kind, 'other-real-word', 'the first-requested names still read');
+      assert.equal(T.typed('tale', { answer: 'tail' }).kind, 'homophone');
+    } finally { ES.data.phon = saved; }
   } }
 );

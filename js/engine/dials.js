@@ -182,7 +182,9 @@
     strange: { gamma: 0.25, slots: 2, primary: null, families: true, setTrials: 20, secPerTrial: 9 },
     repair: { gamma: 0.25, slots: 1, primary: null, setTrials: 22, secPerTrial: 8 },
     echo: { gamma: 0.25, slots: 3, primary: 'snr', setTrials: 10, secPerTrial: 18 },
-    seek: { gamma: 0.155, slots: 2, primary: 'snr', setTrials: 6, secPerTrial: 30 },
+    // Seek: a set's six slots hold about four Trace boards (20–90 s each) and two Search scenes (about 30 s): 45 s a
+    // slot on average (requests 2026-12-03 19:15 UTC, m6-seek; plan D8)
+    seek: { gamma: 0.155, slots: 2, primary: 'snr', setTrials: 6, secPerTrial: 45 },
     voices: { gamma: 0.25, slots: 1, primary: 'snr', setTrials: 22, secPerTrial: 8,
       gammaOf: function (dials) { var v = D.voices[0].values[Math.round(dials.cast || 0)] || 4; return 1 / v; } },
     missions: { gamma: 0, slots: 0, primary: null, setTrials: 0, secPerTrial: 0 }

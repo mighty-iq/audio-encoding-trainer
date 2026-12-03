@@ -133,11 +133,14 @@
     walk(words, V, 0);
     ONES.concat(TENS).forEach(function (w) { if (w) words[w] = 1; });
     'and the a an of to in on at for with is was are were be it you he she we they this that what which who'.split(' ').forEach(function (w) { words[w] = 1; });
-    if (L && Array.isArray(L.words)) L.words.forEach(function (w) { words[String(w).toLowerCase()] = 1; });
+    // data/phon.js names its lists `real` (real words near the keys) and `hom` (word → same-sounding spellings); the
+    // shape first requested called them `words` and `homo` (requests 2026-12-03 19:17 UTC): either is read
+    var real = L && (Array.isArray(L.real) ? L.real : Array.isArray(L.words) ? L.words : null), hom = L && (L.hom || L.homo);
+    if (real) real.forEach(function (w) { words[String(w).toLowerCase()] = 1; });
     var C = E.items && E.items.common;
     function link(g) { g.forEach(function (a) { homo[a] = homo[a] || {}; g.forEach(function (b) { if (a !== b) homo[a][b] = 1; }); }); }
     if (C && C.HOMO) C.HOMO.forEach(link);
-    if (L && L.homo) Object.keys(L.homo).forEach(function (w) { link([String(w).toLowerCase()].concat((L.homo[w] || []).map(function (x) { return String(x).toLowerCase(); }))); });
+    if (hom && typeof hom === 'object') Object.keys(hom).forEach(function (w) { link([String(w).toLowerCase()].concat((Array.isArray(hom[w]) ? hom[w] : []).map(function (x) { return String(x).toLowerCase(); }))); });
     LEX = { vocab: V, lex: L, words: words, homo: homo, n: Object.keys(words).length };
     return LEX;
   }

@@ -671,3 +671,32 @@ Open
 - m4-ui: the fields above (requests.md 2026-12-03 18:2x), index.html for beds.js, packs.js, typed.js, answers.js, and
   store merge rules for bedx, d0, fmt, rt, fa, ep, conf.
 - exB/game texts for D5 (no "up to six"; the "know N voices" milestones can come back).
+
+## 2026-12-03 20:25 UTC — fix-1 (brief docs/dev/briefs/fix-1.md; integration follow-ups; owner of js/engine/** for this task)
+- Seek Trace (requests 18:53, 19:15 UTC, m6-seek): learner.js keeps `state.trace` on load (fresh() `trace: {}`; CLEAN
+  `trace` calls items/seek.js trace.clean, and keeps a v1 record as stored when that file has not loaded yet, so no
+  load order drops it); plateau.js counts only the Search part of a Seek set (dialTrials = n − trace.b), leaves sets
+  without Search trials out of the windows and of the focus count (leastFocused); dials.js META.seek.secPerTrial 45.
+- R8 as amended by the lead: answers.js fastFloor 400 ms after the answers open (was 600); the 1st percentile stays.
+- typed.js reads data/phon.js by its published names (`real`, `hom`) and the first-requested ones (`words`, `homo`)
+  (requests 19:17 UTC, m6-stimuli). tests/sim/load.mjs loads data/phon.js with the real data (as index.html does), and
+  tests/sim/solver.mjs counts phon.js phoneme neighbours (answer → foil, as the generators read them) as sound-alikes;
+  without that, every real-data Strange check failed on 'neighbour' foils drawn from phon.js.
+- Tests: tests/unit/engine-follow.test.mjs +3 (the trace record across a reload, junk dropped, kept before the Seek file
+  loads, 45 s a slot; Seek plateau counting with a sensitivity check; phon.js names), engine-m4 (floor 400 ms).
+  Unit 408/408. Typed scorer with data/phon.js: 308/309 (99.7 %; the one left: "hunny" for honey).
+  Real-data generator checks (`run.mjs --real --skip-checks --skip-sim --seeds 3000`, phon.js loaded): solver 0
+  failures × 7; option-only flags Far 1/31 and Echo 1/28 (noise level, as in M4); level and moving-voice responders at
+  or under the B9 floor in every bin. Learners, Edge 120 × 40 days, this tree vs HEAD (git archive, same command):
+  edge accuracy 0.782 vs 0.783, calibration 0.363 both, trials per learner 2,586 vs 2,670 (Seek's sets now take their
+  real time), days reaching the amount 76.5 vs 79 %, plateau detection 32 vs 39 % of 71 stalled pairs and false alarms
+  3.1 vs 2.2 % (both within sampling noise at this size; Edge+Focus 40 × 40 gave the same picture).
+- Open, left to the lead (requests.md 20:5x): planner-included yardsticks (m5-game 19:19) would make a session with
+  a make() set non-resumable after a reload; delivered DRR of measured rooms in the model (m23 18:02); Search's 8.2-s
+  live babble loop (m23/m4-engine); planner's overnight phrase without the trial's dials (m2-items 16:35).
+- 20:56 UTC, after m6-stimuli's M6 data (70ef4aa, a1b97bf; lead's items of 20:29): packs.js runs a first-day call
+  for an exercise with no material at all in the 'first' packs on every pack (its ready() under 'first' is false):
+  engine-realdata's one-voice-per-sex subset (kokoro.af_alloy, kokoro.am_echo: clips only in later packs) threw
+  "crowd: no voice material" in tutorials; the full build is ready in 'first' for every exercise (Repair and Echo
+  through the call-sign fallback), so nothing changes there. engine-follow's D1 test now expects every pack staged
+  'lab' (probe-weekly joined). ES.audio.native.liltOk untouched (false). Unit 409/409 with the new data.

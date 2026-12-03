@@ -25,9 +25,13 @@ export function buildIndex(ES) {
   Object.entries(V.neighbours || {}).forEach(([k, a]) => a.forEach((x) => link(norm(k), norm(x))));
   // Repair items' authored sound-alikes are neighbours of their keyword, both ways (review ST-02)
   (V.repair || []).forEach((it) => { const kw = norm(it.keyword || (it.words || [])[it.key]); (it.foils || []).forEach((f) => link(kw, norm(f))); });
+  // A2: the phoneme neighbours of data/phon.js (nb: word → sound-alikes, as the generators read them: from the answer
+  // to the foil only, the lists being capped at 8 and so not always both ways)
+  const phonNb = {};
+  Object.entries((D.phon && D.phon.nb) || {}).forEach(([k, a]) => { phonNb[norm(k)] = new Set((a || []).map(norm)); });
   const echoByText = new Map((V.echo || []).map((it) => [norm(it.text), it]));
   const repairByText = new Map((V.repair || []).map((it) => [norm(it.text), it]));
-  return { clips, voices, V, probeWords, nb, echoByText, repairByText };
+  return { clips, voices, V, probeWords, nb, phonNb, echoByText, repairByText };
 }
 
 function dialsOf(ES, ex) { return ES.engine.dials[ex]; }
@@ -116,7 +120,7 @@ export function checkSpec(ES, X, spec) {
       if (numSlot && !['masker', 'context', 'number'].includes(type)) E('slot ' + i + ' number foil ' + f + ' labelled ' + type);
       if (!['masker', 'neighbour', 'context', 'number', 'random'].includes(type)) E('slot ' + i + ' unknown foil type ' + type);
       const k = norm(f), isMask = spoken.has(k) || (extra.decoys && extra.decoys.has(k));
-      const isNb = (X.nb[norm(sl.answer)] || new Set()).has(k);
+      const isNb = (X.nb[norm(sl.answer)] || new Set()).has(k) || !!(X.phonNb && X.phonNb[norm(sl.answer)] && X.phonNb[norm(sl.answer)].has(k));
       const isCtx = extra.context ? extra.context(k) : false;
       if (type === 'masker' && !isMask) E('slot ' + i + ' foil ' + f + ' labelled masker but not spoken');
       if (isMask && type !== 'masker' && type !== 'context') E('slot ' + i + ' spoken foil ' + f + ' labelled ' + type);

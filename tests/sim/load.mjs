@@ -31,7 +31,8 @@ export function loadEngine(opts = {}) {
   if (exists('js/core/ns.js') && opts.realCore !== false) run('js/core/ns.js');
   if (exists('js/core/rng.js') && opts.realCore !== false) run('js/core/rng.js');
   run('tests/fixtures/rng.js'); // no-op when the real rng is present
-  if (useRealData) { for (const f of ['data/voices.js', 'data/vocab.js', 'data/manifest.js', 'data/packs.js']) if (exists(f)) run(f); }
+  // data/phon.js (A2/A4: real words, homophones, phoneme neighbours) loads with the other data files, as in index.html
+  if (useRealData) { for (const f of ['data/voices.js', 'data/vocab.js', 'data/manifest.js', 'data/packs.js', 'data/phon.js']) if (exists(f)) run(f); }
   else run('tests/fixtures/data-fixture.js');
   for (const f of opts.files || ENGINE_FILES) if (exists(f)) run(f);
   return ctx.ES;

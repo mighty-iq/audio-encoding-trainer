@@ -99,6 +99,10 @@
         if (typeof f !== 'function') return;
         g[fn] = function (rng, setting, ctx) {
           var st = stageFor(ctx), C = I.common;
+          // a first-day call for an exercise with no material at all in the 'first' packs (a build or a subset of
+          // voices without them) draws from every pack instead of failing; ES.audio.assets waits for a later pack
+          // (requests 2026-12-03 20:29 UTC, m6-stimuli). The full build is ready in 'first' everywhere (fallbacks).
+          if (st === 'first' && typeof g.ready === 'function' && !X().using('first', function () { return g.ready(); })) st = null;
           // the generation in progress, for the option builder (answer format, the player's confusions: A2)
           var run = function () { return C && C.using ? C.using({ ex: ex, setting: setting || {}, ctx: ctx || {} }, function () { return f.call(g, rng, setting, ctx); }) : f.call(g, rng, setting, ctx); };
           return st === undefined ? run() : X().using(st, run);

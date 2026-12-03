@@ -136,6 +136,14 @@
       var c = r.c.slice(0, 3).map(function (x) { return typeof x === 'string' ? x.replace(/[^0-9a-z]/g, '').slice(0, 400) : ''; });
       while (c.length < 3) c.push('');
       return { w: Math.floor(r.w), c: c, at: nn(r.at) };
+    },
+    // D8 Seek Trace: the ratchet's record per game (state.trace.seek), cleaned by its owner (items/seek.js trace.clean;
+    // null for anything that is not a v1 record). Before that file has loaded, a v1 record is kept as stored, so a
+    // learner read early never drops it (requests 2026-12-03 18:53 UTC, m6-seek).
+    trace: function (r) {
+      var S = E.items && E.items.seek && E.items.seek.trace;
+      if (S && typeof S.clean === 'function') return S.clean(r);
+      return r && typeof r === 'object' && r.v === 1 ? JSON.parse(JSON.stringify(r)) : null;
     }
   };
   function str(x) { return typeof x === 'string' ? x : ''; }
@@ -149,7 +157,7 @@
 
     function fresh() { return { v: VERSION, n: 0, dials: {}, breadth: {}, recent: {}, edge: {}, cond: {}, path: {}, best: {}, plat: {}, cast: {},
       days: {}, stage: {}, sched: {}, lvl: {}, live: {}, mast: {}, cseen: {}, tvoice: {}, bday: {}, unlock: {}, v1days: {}, bedx: {},
-      fmt: {}, rt: {}, fa: {}, ep: {}, conf: {} }; }
+      fmt: {}, rt: {}, fa: {}, ep: {}, conf: {}, trace: {} }; }
     // A 1.0 (v1) record loads without loss: every v1 field is kept as it was, v2 maps start empty (the store's
     // migration, E.migrate.learner, adds the 1.0 training days from the log); fields a v2 record carries are kept.
     function load(obj) {
