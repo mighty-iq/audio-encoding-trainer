@@ -1,10 +1,33 @@
 {
+ "conversation": {
+  "clip": null,
+  "file": "figures/conversation.png",
+  "screen": "play",
+  "state": "answer",
+  "trial": {
+   "dials": {
+    "overlap": 0,
+    "similar": 0,
+    "snr": 11.5,
+    "talkers": 0
+   },
+   "ex": "conversation",
+   "focus": "snr",
+   "level": null,
+   "prompt": "Listen to the whole conversation.",
+   "title": "A conversation of 2 voices at a party, numbered in the order they speak, all from the same place; the questions come after it"
+  },
+  "viewport": [
+   390,
+   844
+  ]
+ },
  "crowd-feedback": {
   "clip": null,
   "file": "figures/crowd-feedback.png",
   "screen": "play",
   "state": "feedback",
-  "text": "1 m\n2 m\n3 m\nyou\nVictor\n\nAgain, with the words…\n\nNot quite\n\n“lock, four” came from another voice; Victor said “rat, eight”. Real words, from the wrong voice: lock on at the call sign.\n\nVictor (red) said “rat, eight”.\n\nNot quite“lock, four” came from another voice; Victor said “rat, eight”. Real words, from the wrong voice: lock on at the call sign.Victor (red) said “rat, eight”.\n\nWord\nrat\n(the righ",
+  "text": "1 m\n2 m\n3 m\nyou\nNora\n\nAgain, with the words…\n\nNot quite\n\n“fish, seven” came from another voice; Nora said “king, five”. Real words, from the wrong voice: lock on at the call sign.\n\nNora (red) said “king, five”.\n\nNot quite“fish, seven” came from another voice; Nora said “king, five”. Real words, from the wrong voice: lock on at the call sign.Nora (red) said “king, five”.\n\nWord\nfish\n(your answer, wr",
   "trial": {
    "dials": {
     "similar": 1,
@@ -14,8 +37,8 @@
    "ex": "crowd",
    "focus": "tmr",
    "level": null,
-   "prompt": "Follow Victor: tap its word and number.",
-   "title": "Voice to follow: Victor; 2 other voices, all from the same place"
+   "prompt": "Follow Nora: tap its word and number.",
+   "title": "Voice to follow: Nora; 2 other voices, all from the same place"
   },
   "viewport": [
    390,
@@ -38,7 +61,7 @@
    "focus": "snr",
    "level": null,
    "prompt": "Listen once, then answer from memory.",
-   "title": "A message from the voice ahead, in a party; the questions come after it"
+   "title": "A message from the voice ahead, in a crowd; the questions come after it"
   },
   "viewport": [
    390,
@@ -79,7 +102,7 @@
    "focus": "dist",
    "level": null,
    "prompt": "Listen to the room, then tap two words from the second phrase.",
-   "title": "A talker 11 m ahead in a large room with 1.7 s of echo"
+   "title": "A talker 11 m ahead in a hall with 1.7 s of echo"
   },
   "viewport": [
    390,
@@ -89,7 +112,9 @@
  "home": {
   "clip": null,
   "file": "figures/home.png",
+  "level": "38",
   "screen": "home",
+  "text": "Earshot\nSettings\n\nTONIGHT\n\nReady when you are.\n\nAbout 15 minutes of short mixed sets, each held at the edge of what you can hear.\n\nStart session\n3\nThis week · 3 sessions\n\nFour or five sessions a week make a good rhythm. Missed days cost nothing.\n\nYOUR EAR\n\nEARSHOT LEVEL\n38 ± 1\n\nSeason 1 · 42 days left · no goal picked yet\n\nYour marks and meters\nSet a weekly plan\nSeason 1\n\nYARDSTICK · CROWD\n\nA short set at a fixed setting (about two minutes). In two weeks the same setting returns with new items: more right then means a sharper ear there.\n\nPlay the yardstick\n\nDAILY MINUTE · THURSDAY 3 DECEMBER\n\n",
   "viewport": [
    390,
    844
@@ -97,7 +122,7 @@
  },
  "lab-trend": {
   "clip": {
-   "height": 529.4375,
+   "height": 574.4375,
    "width": 390,
    "x": 0,
    "y": 48
@@ -117,7 +142,7 @@
    -7.13
   ],
   "screen": "report",
-  "text": "‹ Back\nMatrix\nSettings\n\nMATRIX · CLOSE TO TRAINING\n\nA clear gain\n+1.6 dB\nclear gain\nvs your baseline · likely range +0.6 dB to +2.5 dB\n\nOver 4.1 weeks your trend moved 1.6 dB in the better direction. The likely range is where the true change lies, 90 % sure. With your runs so far, a change counts as clear once it reaches about 1.1 dB, about twice its own uncertainty. Chance that you improved at all: 99 %. The model s",
+  "text": "‹ Back\nMatrix\nSettings\n\nMATRIX · CLOSE TO TRAINING\n\nA clear gain\n+1.4 dB\nclear gain\nvs your baseline · likely range +0.5 dB to +2.3 dB\n\nOver 3.5 weeks your trend moved 1.4 dB in the better direction. The likely range is where the true change lies, 90 % sure. With your runs so far, a change counts as clear once it reaches about 1.3 dB: about twice its own uncertainty, plus 0.2 dB for the small gain that repeating any ",
   "verdict": "clear",
   "viewport": [
    390,
@@ -134,6 +159,21 @@
   "file": "figures/map.png",
   "open": 10,
   "screen": "map",
+  "viewport": [
+   390,
+   844
+  ]
+ },
+ "progress": {
+  "clip": null,
+  "file": "figures/progress.png",
+  "level": {
+   "band": 1,
+   "level": 38
+  },
+  "meters": 7,
+  "screen": "progress",
+  "text": "‹ Back\nProgress\nSettings\n\nPROGRESS\n\nYour ear\n\nEARSHOT LEVEL\n38 ± 1\n\nOne mark for each ability you have shown on two different days: a rung of a ladder in real units (decibels, metres, line quality), a step beyond your own start, a yardstick gain or a mastered venue. Marks are never lost. The ± says how sure the number is today; it widens after time away and never lowers the number.\n\nThis week: 3 of 4 sittings · sittings in all: 37\nSeason 1 · pick a goal\nSkill meters\n\nEach meter shows your own st",
   "viewport": [
    390,
    844
@@ -164,30 +204,37 @@
  },
  "results": {
   "clip": {
-   "height": 518.484375,
+   "height": 158.734375,
    "width": 390,
    "x": 0,
-   "y": 0
+   "y": 16
   },
+  "crop": "headline and marks",
   "file": "figures/results.png",
   "pattern": "RRPRWR",
   "screen": "results",
-  "text": "SET 1 OF 1 · CROWD\n\n9 of 12 answers right\n\n4 of 6 trials fully right, 1 partly right.\n\nActive 0:25 · The voice you follow vs the others: −6 dB · Other voices: 3 other voices (top) · Voice similarity: same sex\n\nAfter this set\nNew voice: Lotte (delivers the coffee beans to every cafe in town).\nNew voice: Mei (sells insurance on the phone, sorry).\nFinish session",
+  "text": "SET 1 OF 1 · CROWD\n\n9 of 12 answers right\n\n4 of 6 trials fully right, 1 partly right.\n\nActive 0:32 · The voice you follow vs the others: −6 dB · Other voices: 3 other voices (top) · Voice similarity: same sex\n\nToday\n\nA full block of up to 3 exercises a day; the others come on other days.\n\nCrowd\n0 of",
   "viewport": [
    390,
    844
   ]
  },
  "seek": {
+  "board": {
+   "ceil": 9,
+   "corners": 1
+  },
   "clip": null,
   "file": "figures/seek.png",
+  "finished": true,
+  "game": "trace",
+  "head": [
+   "1",
+   "0.34"
+  ],
   "screen": "play",
   "state": "feedback",
-  "target": [
-   0.29,
-   0.721
-  ],
-  "text": "5 m\nnest\n\nFound\n: yes\n·\nNamed\n: yes\n\nFound: you stopped 1.1 m from the voice. It was calling “nest”.\n\nAnswer\nbone\nrose\nvest\nnest\n(your answer, right)\nThe voice alone\nUp close, in the noise\nNext",
+  "text": "5 m\n\nFinished\n: yes\n·\n0.3 m\n\nYou traced the whole path in 12 s, on average 0.3 m from it. Next board: the voice 7 dB over the crowd on the path (this one: +9 dB).\n\nNext",
   "viewport": [
    390,
    844
@@ -200,13 +247,13 @@
   "state": "answer",
   "trial": {
    "dials": {
-    "phone": 2
+    "accent": 2
    },
    "ex": "strange",
-   "focus": "phone",
+   "focus": "accent",
    "level": null,
-   "prompt": "Phone line, thin line: tap the words you heard.",
-   "title": "Phone line, thin line"
+   "prompt": "A voice from a Hindi model reading English, in babble at +10 dB: tap the words you heard.",
+   "title": "A voice from a Hindi model reading English, in babble at +10 dB, with babble around you"
   },
   "viewport": [
    390,
@@ -228,7 +275,7 @@
    "ex": "voices",
    "focus": "cast",
    "level": null,
-   "prompt": "Meet Hana: brings the snacks to every party. Listen for about 7 s, then tap the name.",
+   "prompt": "Meet Hana: brings the snacks to every party. Listen for about 6 s, then tap the name.",
    "title": "A new voice: Hana"
   },
   "viewport": [

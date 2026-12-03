@@ -451,3 +451,54 @@ Worktree branch release-1.0.1 (the 1.0.1 candidate: shell 1f1c2cb, app 2bc5cf9).
   0 dB (top). No other guide passage depends on the venue change; the Repair card now matches the guide.
 - New FACTS row: venue earshot careful side first, then capped at the venue top (`js/game/venues.js:68-69`).
   FACTS 194/194. Built with the release addresses: 35 pages, 2,097 KiB, all checks pass; page 26 looked at.
+
+## 2026-12-03 22:35 UTC — 1.1 guide (M7, brief docs/dev/briefs/m7-guide.md): full draft; waiting for the frozen release commit (status: draft, resumable)
+Built from `build` at 2bc880e with fix-2's Conversation integration still in progress in the shared tree. Version
+1.1.0 · 3 December 2026 on the cover, contents note and back page; author the Chimera community; CC BY-SA 4.0.
+- Ch 1: Lin & Carlile (turn switches) in section 1; Table 1 with "Answers that need no hearing", Agus, Yund & Woods,
+  Wright & Sabin; new section 6 "Hear it, don't guess it" (R0 audit: 77-99 % replays by week 4, rhyme singles out
+  88-100 %); Table 2 with Conversation, Seek (Trace), Voices (growing cast) and Live voices as new bets.
+- Ch 2: lazy packs (about 3.5 MB first session, Loading sounds card), first-day exercises, tutorials always tap,
+  headphones for Conversation and Space, Seek sittings up to about 55 min.
+- Ch 3 rewritten: a sitting and today's amount (B1, the two B7 arms), listen-only blocks, named conditions, runs and
+  stages (B2) with mastery and reviews (B3), answering (A2, A4, A6, A7), feedback, fresh sound and live voices (A1,
+  R4, floor, swell, pace; Melody gated off: liltOk false), modes, overnight check as a full set or a 6-trial check,
+  dose and keep-it, plateau diagnosis in 1.1 order (window 6, earliest 8th session, sims 32-40 % / 2-3 %).
+- Ch 4: nine exercises; new Conversation page; Seek page around Trace, the ratchet, yardstick boards and Seek weeks;
+  updated ladders (Strange combined steps and the uneven talker, Repair fill to babble, Echo wait to 20 s, live
+  dials), pool sizes, measured rooms, Voices lines and the growing cast. Each exercise still fits one page.
+- Ch 5: nine check-ins (Open sentences, Space), six baseline blocks with two practice runs for sentence probes,
+  rotation by longest wait, 7 in 10 vs 5 in 10, sentences never heard twice, drift allowance, answer speed, Lab and
+  diary side by side. Ch 6 rewritten: level and marks, meters, honest start, yardsticks, seasons, weekly plan and
+  gift, daily minute, ghost race and crew card, encores, surprise firsts. Ch 7: v2 rows and the B7 arm in the pool
+  file, share codes. Ch 8: AIR rooms, LibriVox 42 readers, held-out Piper speakers, 60-s loops, SCOWL, wordfreq,
+  data/phon.js. Ch 9: 22 new references with read levels (titles checked by search where the notes had none).
+- Figures (simulated players only): tools/shots.py, unchanged, run in a detached worktree of 2bc880e whose
+  index.html was rebuilt so the committed Conversation scripts load; new shooters in docs/guide/shots11.py (Home and
+  Progress with the game's set-ends applied on two days, a Trace board traced by a simulated finger, a Conversation
+  trial, Results cropped to the headline and marks). All figures must be re-shot at the frozen commit.
+- FACTS: 372 rows; 370 match the current tree; 2 wait (ES.VERSION '1.1.0'; Home "All nine"). PDF built with the
+  release addresses and --force: 41 pages, 2,547 KiB, 107 URLs / 158 URI annotations / 252 internal links, only
+  Archivo and JetBrains Mono, UTC metadata, privacy scan clean, no nearly empty page.
+
+### To re-check at the frozen commit (may still move)
+1. Conversation in the app: Exercises ORDER and Home's "All nine", planner weight (Table 4 shows "—"), NAMES, packs
+   ('later': joins from day 2), dose unit 2, typed top step with one line per question, the who-said-it balance
+   (R13) and returns asking a new question; exercise order in ch 4 (Conversation placed after Echo).
+2. Overnight phrase and the "Accented voice" label (fix-2 task 5): the guide quotes neither.
+3. Measured rooms' delivered DRR/RT60 in the record (fix-2 task 3) and Seek Search's babble loop (task 4): the guide
+   says neither in numbers.
+4. ES.VERSION '1.1.0'; the date (UTC) on the cover and back page.
+5. Melody: off (liltOk false) unless the owner's blind check passes before release; then ch 3 section 6 and Table 2.
+6. Re-shoot every figure (tools/shots.py and docs/guide/shots11.py) and re-read captions against figures.json.
+
+### Findings for the lead (not guide files)
+- js/lab/probes.js:195 Two voices' short text "One real voice to follow…" while its weekly form (twovoices-2) plays
+  held-out synthetic Piper speakers; the guide says "one voice you never train with".
+- Plan D9 says pace steps of ±50 % and beyond are excluded from marks; js/game/marks.js dialsOf() includes entered
+  live dials and nothing reads meta.stress. The guide only says they are labelled stress tests.
+- Results' levels line shows a migrated 1.0 Crowd estimate below 0 dB ("−6 dB") although Crowd never plays below
+  0 dB (simulated long-term player); the guide's Results figure is cropped above that line.
+- Plan A3 (least-heard-first items) exists in Conversation only; other generators rely on the larger pools, and no
+  week-4 repeat rate was measured after M3; the guide states pool sizes, not a repeat rate.
+- At 390 px the play bar shortens Conversation's title to "Convers…" (Figure 9).
