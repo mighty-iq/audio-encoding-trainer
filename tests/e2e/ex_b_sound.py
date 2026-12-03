@@ -16,6 +16,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ex_b_common as C  # noqa: E402
+import ex_b_trace as TRC  # noqa: E402
 
 PREP = """() => {
   ES.core.store.update('profile', function (r) { r.tutorials = r.tutorials || {}; r.tutorials.seek = true; });
@@ -41,13 +42,13 @@ def counts(page):
 
 def main():
     rep = C.Report('ex_b_sound')
-    url = C.build_page('sound.html')
+    url = TRC.fix_page(C.build_page('sound.html'))
     with sync_playwright() as p:
         b = C.launch(p)
         ctx, page = C.new_page(b, 'phone-s')
         C.boot(page, url)
         page.evaluate(PREP)
-        C.start_set(page, 'seek', 3)
+        C.start_set(page, 'seek', 3, {'board': 'search'})   # 1.1: a mixed set traces first
         pk = wait_phase(page, 'search')
         before = counts(page)
         state = page.evaluate(BLOCK)

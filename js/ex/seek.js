@@ -1,12 +1,14 @@
-/* Earshot — Seek (custom exercise view; CONTRACTS §11, PLAN §6.6). A faint voice keeps calling one word somewhere in
-   a noisy room; find it by ear (drag yourself toward it, let go where it is loudest), then name its word. Later
-   levels add decoy voices (a preview says which voice to find) and, with headphones, the head-turn view. The
-   scene itself lives in js/ex/seek-scene.js (ES.ex._seekScene); this file holds the exercise module (copy, Help,
-   tutorial, strategy cards, venues) and the set loop. Seek has no offline trial to render, so the view drives
-   ES.engine.flow itself (flow.start → next → answer) and hands Play its flow context (api.flow, so finishSet()
-   logs flow.end), each answer (api.record: no second learner update) and the trial bar (api.level/progress).
-   Play keeps the handle custom() returns as its view: Pause, Help, a hidden tab and unmount stop the sound.
-   The first Seek ever starts with one guided practice scene (plain score, not counted, Try again ×3). */
+/* Earshot — Seek (custom exercise view; CONTRACTS §11, PLAN §6.6; 1.1 plan D8). Two games. Trace (1.1, the main
+   game): a voice talks in a crowd and is clearest along a hidden path; keep a finger on the path by ear
+   (js/ex/seek-trace.js; the engine's ES.engine.items.seek.trace holds the path, the law, the score and the ratchet).
+   Search (1.0, the second game): find a faint voice by ear, then name its word (js/ex/seek-scene.js). A set traces
+   first; each finished board earns one of the set's search scenes (a third of the set; unearned ones become more
+   boards), as tracing bought time for the sub-games in the study (R10 §4). Sets the planner pins to Search dials
+   (venues, overnight checks, Free mode's hand-set dials) and plan.board 'search' are Search only. This file holds
+   the module (copy, Help with the study's dose, tutorial, cards, venues), the set loop, Seek weeks (an opt-in plan
+   of Seek sittings) and the Trace record's keeping. Seek has no offline trial to render, so the view drives
+   ES.engine.flow itself for Search and hands Play its flow context (api.flow), each answer (api.record: no second
+   learner update) and the trial bar (api.level/progress). Play keeps the handle custom() returns as its view. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -15,26 +17,34 @@
   function U() { return ES.core.util; }
   function E() { return ES.engine; }
   function SC() { return ES.ex._seekScene; }
+  function TV() { return ES.ex._seekTrace; }
+  function TR() { var s = ES.engine && ES.engine.items && ES.engine.items.seek; return s && s.trace ? s.trace : null; }
   function fmtM(m) { return SC() ? SC().fmtM(m) : Math.round(m * 10) / 10 + ' m'; }
   function report(where, e) { var k = K(); if (k) k.report(where, e); else if (root.console) console.error('[seek ' + where + ']', e); }
+  function voice(db) { return TV() ? TV().voice(db) : db + ' dB'; }
+  function ord(n) { var t = n % 100, d = n % 10; return n + (t > 10 && t < 14 ? 'th' : d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th'); }
+  function hm(sec) { var m = Math.round(sec / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
 
   var M = {
     id: 'seek', name: 'Seek',
-    short: 'Find a faint voice in a noisy room by ear, then name its word.',
-    card: { trains: 'Drag through a noisy room to find a faint voice; it gets clearer as you close in. Later: turn the listener on screen to hear better.',
-      bet: 'sound-guided movement and head-turn practice' },
-    bet: 'Sound-guided movement: closing in on a voice by ear, and turning so one ear faces it. Both are under-tested; Seek is our test.',
+    short: 'Trace a hidden path by ear: a voice is clearest along it. Then find a faint voice in a noisy room.',
+    card: { trains: 'Keep a finger on a hidden path where a voice in a crowd sounds clearest; later, find a faint voice and turn toward it.',
+      bet: 'sound-guided movement: closed-loop tracing and head-turn practice' },
+    bet: 'Sound-guided movement: steering a finger by how clear a voice sounds in a crowd, and finding a voice and turning one ear to it. One placebo-controlled study found gains in sentences in noise after tracing by sound; we found no replication, and the gains faded without play. Seek is our test.',
     betNew: true, view: 'custom', feedback: 'standard',
     strategies: ['seek.halve', 'seek.voice', 'seek.ear'],
     tips: [
-      'Move in one direction for a moment and compare: louder means keep going, quieter means turn back.',
-      'With decoys, the voice you want is the one from the preview. The others call other words.',
+      'Trace: when the voice starts to fade, stop and sweep a little to each side. The side where it comes back is the path.',
+      'Trace: slow down where a corner might come. Fast moves overshoot it.',
+      'Search: move in one direction for a moment and compare. Louder means keep going, quieter means turn back.',
+      'Search with decoys: the voice you want is the one from the preview. The others call other words.',
       'With headphones, turn so the voice sits a little to one side: the ear facing it gets the clearer copy.'
     ],
     helpData: function () {
       var d = K() && K().dialOf('seek', 'size'), v = d && d.values;
       return {
-        goal: 'A voice keeps calling one word somewhere in a noisy room. Press on your dot (marked “you”) and drag. The voice gets louder as you get closer. Stop with the voice inside the ring around your dot, then tap the word it was calling. A scene counts when both are right.',
+        goal: 'Two games. Trace: a voice talks in a crowd and is clearest along a hidden path. Put your finger on the start ring and follow the path by ear to its end. Search: a voice keeps calling one word somewhere in a noisy room. Press on your dot (marked “you”), drag toward the voice, stop with it inside the ring around your dot, then tap its word.',
+        dialsTitle: 'Search: what gets harder as you improve',
         dials: {
           snr: 'How loud the voice is against the noise when you stand 1 m from it. From farther away it is quieter: about 6 dB less each time the distance doubles.',
           decoys: 'Other voices calling other words. A preview tells you which voice to find.',
@@ -42,18 +52,52 @@
           size: 'How close you must stop for it to count, shown as the ring around you' + (v ? ': from within ' + fmtM(Math.round(v[0] * 1.15 * mpu() * 10) / 10) + ' down to within ' + fmtM(Math.round(v[v.length - 1] * 1.15 * mpu() * 10) / 10) + '.' : '.'),
           gap: 'The pause between calls. Longer pauses give you less to steer by.'
         },
-        why: 'Seek turns listening into movement: you steer by the sound and hear the result of each step. In one placebo-controlled study, older adults who steered a fingertip through a sound scene gained in speech in noise; we found no replication, and the gains faded without practice. Seek is our own take on that idea, plus turning one ear to the talker, worth 1 to 3 dB in a virtual restaurant in another study.'
+        why: 'Search adds turning one ear to the talker, worth 1 to 3 dB in a virtual restaurant in another study.'
       };
     }
   };
   function mpu() { return SC() ? SC().M_PER_UNIT : 10; }
 
-  /* ---- the set (custom view in Play): one practice scene the first time, then the set's scenes through
-     ES.engine.flow. Play keeps the returned handle as its view (Pause, Help, a hidden tab, unmount). ---- */
+  /* ---- the Trace record: learner.state.trace.seek (the engine's clean() keeps it valid). Two fallbacks keep it while
+     the learner does not reload that field yet (requests 2026-12-03): the stored learner record as written, and the
+     newest Seek set in the log (set:done copies the record there). The newest `at` wins. ---- */
+  function lrn() { return E().learner; }
+  function fromLog() {
+    var T = TR(), lg = null;
+    try { lg = ES.core.store.peek('log'); } catch (e) { return null; }
+    var ss = (lg && lg.sessions) || [];
+    for (var i = ss.length - 1; i >= 0; i--) {
+      var sets = (ss[i] && ss[i].sets) || [];
+      for (var j = sets.length - 1; j >= 0; j--) { var t = sets[j] && sets[j].ex === 'seek' && sets[j].trace; if (t && t.st) return T.clean(t.st); }
+    }
+    return null;
+  }
+  function traceState() {
+    var T = TR(), lr = lrn(), st = T.load(lr), best = st, raw = null;
+    try { raw = ES.core.store.peek('learner'); } catch (e) { raw = null; }
+    [raw && raw.trace ? T.clean(raw.trace.seek) : null, fromLog()].forEach(function (x) { if (x && x.at > best.at) best = x; });
+    if (best !== st) T.save(lr, best);
+    return best;
+  }
+  function keep(st) { var c = JSON.parse(JSON.stringify(st)); c.h = c.h.slice(-8); c.y = c.y.slice(-8); return c; }   // the copy a log entry carries
+  function saveL() { var L = lrn(); try { if (L && typeof L.save === 'function') L.save(); } catch (e) { report('save', e); } }
+
+  /* ---- the set (custom view in Play) ---- */
   function needsPractice(set) {
     if (set && set.practiced) return false;
-    var L = E().learner, c = L && L.state && L.state.cond;
+    var L = lrn(), c = L && L.state && L.state.cond;
     return !(c && ((c['seek:base'] && c['seek:base'].n) || (c['seek:hp'] && c['seek:hp'].n)));
+  }
+  function boardMode(plan, sc) {
+    if (plan.board === 'search' || plan.board === 'trace' || plan.board === 'mix') return plan.board;
+    if (plan.pin || typeof plan.focus === 'string' || plan.hint || plan.check === true || plan.kind === 'overnight' || plan.kind === 'fresh') return 'search';
+    if (sc && sc.overrides && Object.keys(sc.overrides).length) return 'search';
+    return 'mix';
+  }
+  function traceLevel(b) {
+    if (b.practice) return 'Practice';
+    if (b.yard) return 'Trace · yardstick board';
+    return 'Trace · ' + U().fmtDb(b.ceil, 1);   // short for a phone's bar; the board's status line says the rest
   }
   M.custom = function (host, api) {
     if (SC()) SC().css();
@@ -61,72 +105,233 @@
     var sess = ES.ui.session, set = sess && sess.currentSet ? sess.currentSet() : null, S = sess && sess.state ? sess.state() : null;
     var plan = (api.set && api.set.plan) || (set && set.plan) || {}, settings = (ES.core.store.peek('profile') || {}).settings || {};
     var view = { cur: null, dead: false }, sc = set && set.sc;
+    var mode = TR() && TV() && set ? boardMode(plan, sc) : 'search', nAll = set ? set.n : 0, nS = mode === 'search' ? nAll : mode === 'trace' ? 0 : Math.floor(nAll / 3);
     if (set && !sc && E().flow) {
       var lab = null;
       try { lab = ES.lab && typeof ES.lab.context === 'function' ? ES.lab.context() : ES.lab && typeof ES.lab.forPlanner === 'function' ? ES.lab.forPlanner() : null; } catch (e) { lab = null; }
       sc = E().flow.start('seek', { mode: settings.mode || 'edge', seed: (S ? S.id : 'seek') + ':' + (set.index || 0), headphones: !!settings.headphones, kind: plan.kind,
-        hint: plan.hint, avoidVoices: plan.avoidVoices, daysAway: plan.daysAway, lab: lab, trials: set.n, pin: plan.pin, focus: plan.focus,
+        hint: plan.hint, avoidVoices: plan.avoidVoices, daysAway: plan.daysAway, lab: lab, trials: mode === 'search' ? set.n : Math.max(1, nS), pin: plan.pin, focus: plan.focus,
         role: plan.role, check: plan.check === true ? true : undefined, family: typeof plan.family === 'string' ? plan.family : undefined });   // 1.1 planner (B1)
       if (typeof api.flow === 'function') api.flow(sc); else set.sc = sc;   // the set's log entry comes from flow.end
     }
+    var learn = !(sc && sc.learn === false), recentTV = [];
     function done() { if (!view.dead) { view.dead = true; if (typeof api.done === 'function') api.done({}); } }
+    function counts() {
+      var r = (set && set.results) || [], t = r.filter(function (x) { return x.focus === 'ceil'; });
+      return { trace: t.length, fin: t.filter(function (x) { return x.correct; }).length, search: r.length - t.length };
+    }
     function next() {
       if (view.dead) return;
-      if (!set || !sc || set.results.length >= set.n) { done(); return; }
+      if (!set) { done(); return; }
+      var c = counts();
+      if (c.trace + c.search >= nAll) { done(); return; }
+      if (mode === 'search') { search(); return; }
+      if (mode === 'trace' || c.trace < nAll - nS || c.search >= Math.min(nS, c.fin)) { trace(); return; }
+      search();
+    }
+    function show(h) { view.cur = h; h.done.then(function (out) { if (out && !out.aborted) next(); }); }
+    /* -- Trace -- */
+    function trace() {
+      var T = TR(), lr = sc ? sc.lr : lrn(), st = traceState();
+      if (learn && !st.prac && !st.n) { practiceTrace(1); return; }
+      var seed = (sc ? sc.seed : 'seek') + ':T' + counts().trace + (set.replacements ? ':' + set.replacements : ''), b = null;
+      try {
+        b = T.board(ES.core.rng(seed), st, { seed: seed, fixed: !learn, breadth: (lr.state.breadth || {}).seek, playerSeed: lr.state.seed, recentVoices: recentTV,
+          headphones: !!settings.headphones, learner: lr, packs: sc && sc.packs });
+      } catch (e) { report('trace.board', e); }
+      if (!b || !b.live) { mode = 'search'; nS = nAll; search(); return; }   // no material for a board: Search instead
+      recentTV.unshift(b.voice); if (recentTV.length > 3) recentTV.pop();
+      var spec = T.spec(b);
+      try { if (api.level) api.level(traceLevel(b)); if (api.progress) api.progress(); } catch (e) { /* the bar is optional */ }
+      show(TV().run(host, b, { onResult: function (res, resp) {
+        var out = { notes: [], meter: null }, t = tallyOf(set.index);
+        if (t.low0 === undefined) t.low0 = st.low;
+        if (learn) {
+          var r = T.after(traceState(), b, res.trace, Date.now());
+          T.save(lr, r.st); out.notes = r.notes; out.meter = T.meter(r.st);
+          if (E().dose && E().SCHEDULE !== '1.0' && !(sc && sc.check)) E().dose.note(lr, 'seek', 's', 1);   // one board = one trial of today's amount (B1)
+          r.notes.forEach(function (n) { if (n.kind === 'stall') t.stall = n; });
+        }
+        t.tb++; if (res.correct) { t.tf++; t.te.push(res.trace.err); } if (b.yard) t.ty = res.trace.err;
+        if (typeof api.record === 'function') api.record(spec, res, resp); else sess.record(spec, res, resp, { learned: true });
+        return out;
+      } }));
+    }
+    function practiceTrace(attempt) {
+      var T = TR(), seed = 'seek-trace-practice:' + attempt, b = null;
+      try { b = T.board(ES.core.rng(seed), T.fresh(), { practice: true, seed: seed, headphones: !!settings.headphones, learner: sc ? sc.lr : lrn(), packs: sc && sc.packs }); } catch (e) { report('trace.practice', e); }
+      function passed() { var st = traceState(); st.prac = Math.max(1, st.prac); st.at = Date.now(); T.save(lrn(), st); saveL(); }
+      if (!b || !b.live) { passed(); next(); return; }
+      if (api.level) api.level('Practice');
+      var h = TV().run(host, b, { practice: true, onResult: function (res) { if (res.correct || attempt >= 3) passed(); return { notes: [] }; },
+        nextLabelFor: function (res) { return !res.correct && attempt < 3 ? 'Try again' : 'Start the set'; } });
+      view.cur = h;
+      h.done.then(function (out) { if (!out || out.aborted) return; if (out.result && !out.result.correct && attempt < 3) { practiceTrace(attempt + 1); return; } next(); });
+    }
+    /* -- Search -- */
+    function search() { if (needsPractice(set)) practice(1); else searchScene(); }
+    function searchScene() {
       var spec = null;
       try { spec = sc.pending || E().flow.next(sc); } catch (e) { report('flow.next', e); }
-      if (!spec) { done(); return; }
+      if (!spec) { if (mode === 'mix') { nS = 0; next(); } else done(); return; }
       if (spec.seed == null) spec.seed = sc.seed + ':' + sc.i;
       spec.ex = 'seek';
       try { if (api.level) api.level(sess.levelText(spec)); if (api.progress) api.progress(); } catch (e) { /* the bar is optional */ }
-      view.cur = SC().run(host, spec, { score: function (t, r) { return E().flow.answer(sc, t, r).result; },
+      show(SC().run(host, spec, { score: function (t, r) { return E().flow.answer(sc, t, r).result; },
         onResult: function (res, resp) {
-          var k = setKey(set.index), t = tally[k] = tally[k] || { n: 0, found: 0, named: 0, both: 0 }, sl = res.slots || [];
+          var t = tallyOf(set.index), sl = res.slots || [];
           t.n++; if (sl[0] && sl[0].correct) t.found++; if (sl[1] && sl[1].correct) t.named++; if (res.correct) t.both++;
           if (typeof api.record === 'function') api.record(spec, res, resp); else sess.record(spec, res, resp, { learned: true });
-        } });
-      view.cur.done.then(function (out) { if (out && !out.aborted) next(); });
+        } }));
     }
     function practice(attempt) {
       var rng = ES.core.rng('seek-practice:' + attempt), spec = null;
       try { spec = K() ? K().tutorialTrial(M, { force: { dials: { snr: 15, decoys: 0, size: 0, gap: 0 } } }, 0, rng) : null; } catch (e) { report('practice', e); }
-      if (!spec) { if (set) set.practiced = true; next(); return; }
+      if (!spec) { if (set) set.practiced = true; searchScene(); return; }
       spec.ex = 'seek';
       if (spec.seed == null) spec.seed = rng.seed;
       if (api.level) api.level('Practice');
       view.cur = SC().run(host, spec, { practice: true, score: function (t, r) { return E().score(t, r); },
-        nextLabelFor: function (res) { return !res.correct && attempt < 3 ? 'Try again' : 'Start the set'; } });
+        nextLabelFor: function (res) { return !res.correct && attempt < 3 ? 'Try again' : mode === 'search' ? 'Start the set' : 'Go on'; } });
       view.cur.done.then(function (out) {
         if (!out || out.aborted) return;
         if (out.result && !out.result.correct && attempt < 3) { practice(attempt + 1); return; }
         if (set) set.practiced = true;
-        next();
+        searchScene();
       });
     }
-    if (needsPractice(set)) practice(1); else next();
+    next();
     return { pause: function () { if (view.cur) view.cur.pause(); }, resume: function () { if (view.cur) view.cur.resume(); },
       abort: function () { view.dead = true; if (view.cur) view.cur.abort(); },
       state: function () { return view.dead ? 'done' : view.cur ? view.cur.state() : 'loading'; }, peek: function () { return view.cur ? view.cur.peek() : null; } };
   };
-  /* FRESH-B C2: the summary says how the set's scenes split, next to its "N of M right" (both parts right). */
-  var tally = {};
-  function setKey(index) { var S = ES.ui.session && ES.ui.session.state ? ES.ui.session.state() : null; return (S ? S.id : 's') + ':' + index; }
-  if (ES.hooks && typeof ES.hooks.on === 'function') ES.hooks.on('results:news', function (p) {
-    var t = p && p.exId === 'seek' && !p.done ? tally[setKey(p.index)] : null;
-    if (!t || !t.n || !p.el) return;
-    p.el.appendChild(ES.core.util.el('p', { class: 'hint', 'data-seek-tally': '' }, 'A scene counts when both are right. Found the spot in ' + t.found + ' of ' + t.n +
-      ' · named the word in ' + t.named + ' of ' + t.n + ' · both in ' + t.both + '.'));
-  });
-  M.run = function (host, spec, cfg) { return SC().run(host, spec, cfg); };   // one scene outside a set (tests, previews)
+  M.run = function (host, spec, cfg) { return SC().run(host, spec, cfg); };   // one Search scene outside a set (tests, previews)
+  M.runTrace = function (host, board, cfg) { return TV().run(host, board, cfg); };
 
-  /* ---- help, tutorial (captions; the practice scene follows in the view), strategy cards, venues ---- */
-  M.helpBody = function (el) { addCards(); return K().helpBody(M, el); };
-  M.openHelp = function (opts) { addCards(); return K().openHelp(M, opts); };
+  /* ---- per set: what Results says (FRESH-B C2 for Search), the log entry's copy of the Trace record, milestones ---- */
+  var tally = {};
+  function setKey(index, sid) { var S = ES.ui.session && ES.ui.session.state ? ES.ui.session.state() : null; return (sid || (S ? S.id : 's')) + ':' + index; }
+  function tallyOf(index) { var k = setKey(index); return tally[k] = tally[k] || { n: 0, found: 0, named: 0, both: 0, tb: 0, tf: 0, te: [], ty: null }; }
+  var MARKS = [0, -3, -6, -9, -12, -15, -18];
+  if (ES.hooks && typeof ES.hooks.on === 'function') {
+    ES.hooks.on('results:news', function (p) {
+      var t = p && p.exId === 'seek' && !p.done ? tally[setKey(p.index)] : null, el = p && p.el, u = U();
+      if (!t || !el) return;
+      if (t.tb && TR()) {
+        var st = traceState(), err = t.te.length ? t.te.reduce(function (a, x) { return a + x; }, 0) / t.te.length : null;
+        el.appendChild(u.el('p', { class: 'hint', 'data-seek-trace-tally': '' }, 'Trace: finished ' + t.tf + ' of ' + t.tb + (t.tb === 1 ? ' board' : ' boards') +
+          (err !== null ? ' · on average ' + fmtM(Math.round(err * 100) / 100) + ' from the path' : '') + ' · next: ' + voice(st.ceil) + ' on the path.'));
+        if (t.stall) el.appendChild(u.el('p', { class: 'hint', 'data-seek-stall': '' }, 'Your lowest level has held for ' + t.stall.boards + ' boards, so the next ' + t.stall.ease + ' boards ' +
+          (t.stall.how === 'corner' ? 'have one corner fewer' : 'widen the band where the voice clears') + ' at this level. Then the boards are as before.'));
+        if (st.weeks.on) el.appendChild(u.el('p', { class: 'hint', 'data-seek-weeks': '' }, weekLine(st)));
+      }
+      if (t.n) el.appendChild(u.el('p', { class: 'hint', 'data-seek-tally': '' }, (t.tb ? 'Search: ' : 'A scene counts when both are right. ') + 'Found the spot in ' + t.found + ' of ' + t.n +
+        ' · named the word in ' + t.named + ' of ' + t.n + ' · both in ' + t.both + '.'));
+    });
+    // between sets: Seek time for Seek weeks, the record's copy in the log entry (kept when the learner is reloaded),
+    // and a milestone when the set reached a new round level (shown with the Chimera invitation on Results)
+    ES.hooks.on('set:done', function (p) {
+      var e = p && p.set, T = TR();
+      if (!e || e.ex !== 'seek' || p.demo || !T || e.learn === false) return;
+      var t = tally[setKey(p.index, p.session)], st = traceState(), wk = U().weekKey(Date.now()), sec = Math.round((e.activeMs || 0) / 1000);
+      st.sec += sec; if (st.wk.k !== wk) st.wk = { k: wk, s: 0 }; st.wk.s += sec; st.at = Date.now();
+      T.save(lrn(), st); saveL();
+      e.trace = t && t.tb ? { b: t.tb, f: t.tf, err: t.te.length ? Math.round(t.te.reduce(function (a, x) { return a + x; }, 0) / t.te.length * 100) / 100 : null,
+        y: t.ty, ceil: st.ceil, k: st.k, st: keep(st) } : { b: 0, st: keep(st) };
+      var m = t && t.low0 !== undefined ? MARKS.filter(function (x) { return t.low0 > x && st.low <= x; }).pop() : undefined;
+      if (m !== undefined) ES.hooks.emit('milestone', { title: 'Trace: a new level', text: 'You finished a Trace board with ' + voice(m) + ' on the path.' });
+      if (t && t.stall) ES.hooks.emit('plateau', { exId: 'seek', reason: 'trace-stall', text: 'Trace: the next boards ease off at your level for a while.' });
+    });
+  }
+
+  /* ---- Help: both games, the study behind Trace with its dose, the Trace meter now, Seek weeks ---- */
+  M.helpBody = function (el) { addCards(); K().helpBody(M, el); traceHelp(el); return el; };
+  var helpSheet = null;
+  M.openHelp = function (opts) {
+    addCards();
+    if (!ES.ui || typeof ES.ui.sheet !== 'function') return null;
+    var acts = opts && opts.actions && opts.actions.length ? opts.actions : [{ label: 'Got it', kind: 'primary', value: 'ok' }];
+    helpSheet = ES.ui.sheet({ title: M.name + ': how it works', cls: 'sheet-help', label: M.name + ' help', body: function (b) { M.helpBody(b); }, actions: acts });
+    if (helpSheet && helpSheet.closed) helpSheet.closed.then(function () { helpSheet = null; });
+    return helpSheet;
+  };
+  function traceHelp(el) {
+    var T = TR(), u = U();
+    if (!T || !TV()) return;
+    var R = T.TR.R, Y = T.TR.YARD, L = T.TR.LAW, st = traceState(), mt = T.meter(st);
+    el.appendChild(u.el('h3', { class: 'help-h' }, 'Trace, the main game'));
+    el.appendChild(u.el('p', null, 'A voice talks in a crowd. Along a hidden path it is at its clearest; the farther your finger strays, the fainter it gets, down to ' + L.span +
+      ' dB fainter ' + L.sat + ' m away (on some boards it turns muffled and fades less). Follow the path to its end by ear. Your score is how far from the path you were on average: lower is better.'));
+    el.appendChild(u.el('p', null, 'Each board you finish makes the crowd louder: the voice on the path drops ' + R.stepHi + ' dB a board while it is more than ' + R.hiAbove +
+      ' dB over the crowd, then ' + R.stepLo + ' dB, down to ' + Math.abs(R.floor) + ' dB under it. Every ' + R.cornerEvery + ' finished boards a path gains a corner, up to ' + R.maxCorners +
+      '. ' + R.catchAfter + ' unfinished boards in a row make the next one ' + R.catchUp + ' dB easier. The ' + ord(Y.first + 1) + ' board and every ' + ord(Y.every) +
+      ' after it is a yardstick board, always ' + U().fmtDb(Y.ceil, 0) + ' with ' + Y.corners + ' corners, so you can compare your tracking over the weeks.'));
+    el.appendChild(u.el('p', { class: 'mono help-trace-now', 'data-trace-now': '' }, mt.boards ? 'Now: ' + voice(mt.ceil) + ' on the path · ' + mt.corners + (mt.corners === 1 ? ' corner' : ' corners') +
+      ' · ' + mt.boards + ' boards, ' + mt.finished + ' finished' + (mt.recent !== null ? ' · tracking ' + fmtM(mt.recent) + ' (median of the last ' + mt.recentN + ')' : '') +
+      (mt.yardN ? ' · yardstick ' + (mt.yardN > 2 ? fmtM(mt.yardFirst) + ' → ' : '') + fmtM(mt.yardNow) : '') + '.' : 'Your first boards start with ' + voice(R.start) + ' on the path and one corner.'));
+    el.appendChild(u.el('h3', { class: 'help-h' }, 'Where Trace comes from'));
+    el.appendChild(u.el('p', { 'data-trace-study': '' }, 'In one placebo-controlled study, older adults with hearing aids traced the outlines of hidden shapes on a tablet, steered by a sound that changed with their distance from the outline, under babble. They played a median of 35 hours, in sittings of 30 to 60 minutes over eight weeks. Their scores for sentences in noise rose by about 25 % (about 1.5 dB), against about 4 % for a group who played a memory game; single words did not improve, and two months after play stopped the gain was gone. How much a player’s tracing improved predicted how much they gained.'));
+    el.appendChild(u.el('p', null, 'Earshot 1.0’s Seek copied only the study’s search part (finding a spot by ear). Trace adds the tracing, with a voice in place of tones. Earshot’s normal plan gives Seek far less time than the study’s players spent (a goal of 3.5 hours a week), so Seek weeks are there for players who want to test the bet nearer that dose. We found no replication of the study: this is a bet we test together.'));
+    weeksBox(el);
+  }
+
+  /* ---- Seek weeks: an opt-in weekly amount of Seek and a button for a Seek sitting. Weekly totals only: nothing counts
+     weeks in a row, and a short week loses nothing (C5). The time is Seek sets' active time (set:done). ---- */
+  var SITTING = { 60: 6, 120: 9, 210: 12 };
+  function weekSec(st) { return st.wk && st.wk.k === U().weekKey(Date.now()) ? st.wk.s : 0; }
+  function weekLine(st) { return 'Seek weeks: ' + Math.round(weekSec(st) / 60) + ' of ' + st.weeks.goal + ' min this week · ' + hm(st.sec) + ' in all (the study’s players: a median of 35 h).'; }
+  function setWeeks(fn) { var T = TR(), st = traceState(); fn(st.weeks); st.at = Date.now(); T.save(lrn(), st); saveL(); return st; }
+  function weeksBox(el) {
+    var u = U(), box = u.el('div', { class: 'seek-weeks', 'data-seek-weeks-box': '' });
+    function draw() {
+      var st = traceState(), w = st.weeks, S = ES.ui.session, busy = !!(ES.ui.inSet || (S && S.active && S.active()));
+      u.clear(box);
+      box.appendChild(u.el('h3', { class: 'help-h' }, 'Seek weeks (optional)'));
+      box.appendChild(u.el('p', null, 'For players who want to test this bet at a dose nearer the study’s: pick a weekly amount and play Seek sittings of mostly tracing whenever you like. Weekly totals only: a short week loses nothing.'));
+      if (!w.on) { box.appendChild(ES.ui.button('Start Seek weeks', { kind: 'secondary', attrs: { 'data-seek-weeks': 'on' }, onClick: function () { setWeeks(function (x) { x.on = true; x.since = U().dayKey(Date.now()); }); draw(); } })); return; }
+      box.appendChild(u.el('p', { class: 'mono', 'data-seek-weeks-line': '' }, weekLine(st)));
+      box.appendChild(u.el('div', { class: 'row-buttons', role: 'group', 'aria-label': 'Seek a week' }, [[60, '1 h a week'], [120, '2 h a week'], [210, '3.5 h a week (the study’s goal)']].map(function (g) {
+        return ES.ui.button(g[1], { small: true, kind: w.goal === g[0] ? 'primary' : 'ghost', attrs: { 'aria-pressed': w.goal === g[0] ? 'true' : 'false', 'data-seek-goal': String(g[0]) },
+          onClick: function () { setWeeks(function (x) { x.goal = g[0]; }); draw(); } });
+      })));
+      var n = SITTING[w.goal] || 6;
+      if (busy) box.appendChild(u.el('p', { class: 'hint' }, 'Start a Seek sitting from Exercises when no session is running.'));
+      else box.appendChild(ES.ui.button('Start a Seek sitting (about ' + Math.round(n * 3.5 / 5) * 5 + ' minutes)', { kind: 'primary', attrs: { 'data-seek-sitting': '' }, onClick: function () { sitting(n); } }));
+      box.appendChild(ES.ui.button('Stop Seek weeks', { small: true, kind: 'ghost', attrs: { 'data-seek-weeks': 'off' }, onClick: function () { setWeeks(function (x) { x.on = false; }); draw(); } }));
+    }
+    draw();
+    el.appendChild(box);
+  }
+  function sitting(n) {
+    var S = ES.ui.session;
+    if (!S || typeof S.start !== 'function') return false;
+    if (S.active && S.active()) { if (ES.ui.toast) ES.ui.toast('Finish or end the session that is running first.'); return false; }
+    if (helpSheet) { try { helpSheet.close('sitting'); } catch (e) { /* closed already */ } }
+    try { if (ES.ui.sound && ES.ui.sound.unlock) ES.ui.sound.unlock(); } catch (e) { /* sound unlocks on the next tap */ }
+    var sets = [];
+    for (var i = 0; i < n; i++) sets.push({ exId: 'seek', trials: (E().dialMeta.seek || {}).setTrials || 6, kind: 'normal', role: 'edge', board: 'mix', sitting: true });
+    S.start({ sets: sets, kind: 'seek-sitting', title: 'Seek sitting' });
+    return true;
+  }
+  /** A Home card while Seek weeks are on (null otherwise): this week's Seek and a button for a sitting. */
+  M.homeCard = function () {
+    if (!TR() || !TV()) return null;
+    var st = traceState(), u = U();
+    if (!st.weeks.on) return null;
+    var n = SITTING[st.weeks.goal] || 6;
+    return u.el('div', { class: 'card home-card', 'data-seek-weeks-card': '' }, [u.el('h2', { class: 'h-small' }, 'Seek weeks'), u.el('p', null, weekLine(st)),
+      ES.ui.button('Start a Seek sitting', { kind: 'primary', small: true, onClick: function () { sitting(n); } })]);
+  };
+  /** Seek's skill meter (plan D8): tracking error in m, lower is better; yardstick boards apart from the ratchet. */
+  M.meter = function () { var T = TR(); return T ? Object.assign({ name: 'Tracking error', unit: 'm', lowerBetter: true }, T.meter(traceState())) : null; };
+  M.weeks = { state: function () { return TR() ? traceState().weeks : null; }, line: function () { return TR() ? weekLine(traceState()) : ''; }, sitting: sitting };
+
+  /* ---- tutorial (captions; the practice board follows in the view), strategy cards, venues ---- */
   M.tutorial = { steps: [
-    { kind: 'caption', minMs: 3000, then: 'tap', text: 'Somewhere in a noisy room a voice keeps calling one word. You cannot see it: find it by ear.' },
-    { kind: 'caption', minMs: 3000, then: 'tap', text: 'Press on your dot (marked “you”) and drag. The voice gets louder as you get closer. On a keyboard: arrow keys walk, Enter answers.' },
-    { kind: 'caption', minMs: 3000, then: 'tap', text: 'Stop with the voice inside the ring around your dot, then tap the word it was calling. A scene counts when both are right.' },
-    { kind: 'caption', minMs: 3000, then: 'tap', text: 'First comes a practice scene with a big ring. It starts over until you find the voice (three tries at most).' }
+    { kind: 'caption', minMs: 3000, then: 'tap', text: 'Seek has two games. First, Trace: a voice talks in a noisy crowd, and it sounds clearest along a hidden path.' },
+    { kind: 'caption', minMs: 3000, then: 'tap', text: 'Put your finger on the start ring and slide. Where the voice fades, you have left the path: feel your way back to where it is clearest.' },
+    { kind: 'caption', minMs: 3000, then: 'tap', text: 'Follow the path to its end. Your score is how far from it you were on average. On a keyboard, the arrow keys move you.' },
+    { kind: 'caption', minMs: 3000, then: 'tap', text: 'Boards you finish earn the second game, Search: find a voice calling one word, then tap the word. A practice board comes first.' }
   ] };
   // Sources: R3 §10 (free field −6 dB per doubling of distance; the scene uses exactly 1/distance), §3 (Grange &
   // Culling 2016: after instruction everyone turned, ~3 dB; ~30° keeps lips visible, Grange 2018 §11).

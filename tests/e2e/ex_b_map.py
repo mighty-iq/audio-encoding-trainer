@@ -13,6 +13,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ex_b_common as C  # noqa: E402
+import ex_b_trace as TRC  # noqa: E402
 
 PREP = """() => {
   ES.core.store.update('profile', function (r) { r.tutorials = r.tutorials || {}; ['echo', 'voices', 'seek'].forEach(function (x) { r.tutorials[x] = true; }); });
@@ -67,7 +68,7 @@ def play_from_venue(page, rep, venue, ex):
 
 def main():
     rep = C.Report('ex_b_map')
-    url = C.build_page('map.html')
+    url = TRC.fix_page(C.build_page('map.html'))
     with sync_playwright() as p:
         b = C.launch(p)
         ctx, page = C.new_page(b, 'phone')

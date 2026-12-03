@@ -2,8 +2,9 @@
 """exB browser test: a fresh profile goes Home → Start → the exercise's tutorial → its first set, for Echo, Voices
 and Seek, at 360×640 (light). A simulated player taps Continue as soon as it is enabled, answers every practice
 trial correctly (one deliberate miss on the first practice with --miss, to check that a wrong answer does not
-advance), plays Seek's practice scene by dragging itself to the voice, then plays the set.
-Checks: the tutorial (Seek: the tutorial and its practice scene) is played correctly within 120 s of simulated
+advance), traces Seek's practice board (1.1: Trace, plan D8; --miss: gives up once and tries again), then plays the
+set (Seek: Trace boards, then the search scene they earn, with its practice scene the first time).
+Checks: the tutorial (Seek: the tutorial and its practice board) is played correctly within 120 s of simulated
 play; the end card carries the Chimera link; every trial fits 360×640 while answering and in feedback; Echo holds
 its questions back while the message plays; the set ends on the Results screen with its trials counted; the set's
 log entry exists; no page errors.
@@ -17,6 +18,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ex_b_common as C  # noqa: E402
+import ex_b_trace as TRC  # noqa: E402
 
 LIMIT_S = 120
 
@@ -141,14 +143,13 @@ def run_one(browser, url, ex, rep, miss=False):
         rep.check('echo: every tutorial step plays a new message', len(texts) >= 3 and len(set(texts)) == len(texts), texts)
     if ex == 'seek':
         page.wait_for_function("() => (ES.core.router.current() || {}).name === 'play'", timeout=10000)
-        pk = seek_scene(page, ex, rep, 'practice', wrong=miss)
+        pk = TRC.trace_board(page, rep, 'seek: practice board', fail=miss)
+        rep.check('seek: the first board is the practice line', bool(pk) and pk['practice'] and pk['board']['corners'] == 0, pk and pk.get('board'))
         if miss and pk:
-            rep.check('seek: a missed practice scene offers Try again', page.locator('[data-next]').first.inner_text().strip() == 'Try again')
+            rep.check('seek: an unfinished practice board offers Try again', page.locator('[data-next]').first.inner_text().strip() == 'Try again')
             click(page, '[data-next]')
-            pk = seek_scene(page, ex, rep, 'practice again')
-        rep.check('seek: the practice scene is found and named', page.locator('.fb-head.is-right').count() == 1)
-        head = page.evaluate("() => { var h = document.querySelector('.sk-head'); return h ? [h.getAttribute('data-found'), h.getAttribute('data-named'), h.innerText] : null; }")
-        rep.check('seek: feedback marks Found and Named separately', bool(head) and head[:2] == ['1', '1'] and 'Found' in head[2] and 'Named' in head[2], head)
+            pk = TRC.trace_board(page, rep, 'seek: practice board again')
+        rep.check('seek: the practice board is finished', page.evaluate("() => (document.querySelector('.tr-body .fb-head') || {}).getAttribute ? document.querySelector('.tr-body .fb-head').getAttribute('data-finished') : null") == '1')
         C.shot(page, 'seek-practice-feedback')
         dt = time.time() - t0
         click(page, '[data-next]')
@@ -162,9 +163,17 @@ def run_one(browser, url, ex, rep, miss=False):
             break
         if ex == 'seek':
             pk = C.seek_peek(page)
-            if pk and pk['phase'] in ('preview', 'search') and not pk['practice']:
-                seek_scene(page, ex, rep, 'set scene %d' % (done + 1))
+            if pk and pk.get('board') and pk['phase'] == 'ready':
+                TRC.trace_board(page, rep, 'seek: set board %d' % (done + 1))
                 done += 1
+                C.shot(page, 'seek-set-board-%d' % done)
+                click(page, '[data-next]')
+                time.sleep(0.3)
+            elif pk and pk['phase'] in ('preview', 'search'):
+                practice = pk['practice']
+                seek_scene(page, ex, rep, 'search practice' if practice else 'set scene %d' % (done + 1))
+                if not practice:
+                    done += 1
                 C.shot(page, 'seek-set-feedback-%d' % done)
                 click(page, '[data-next]')
                 time.sleep(0.3)
@@ -187,9 +196,9 @@ def run_one(browser, url, ex, rep, miss=False):
             click(page, '[data-next]')
         time.sleep(0.15)
     rep.check(ex + ': the set ends on Results', C.route(page) == 'results', C.route(page))
-    if ex == 'seek':   # fix round 2: the summary counts found and named the same way as the feedback
-        tally = page.evaluate("() => (document.querySelector('[data-seek-tally]') || {}).textContent || ''")
-        rep.check('seek: Results count found, named and both', ('of %d' % n) in tally and 'both in %d' % n in tally, tally)
+    if ex == 'seek':   # fix round 2 and 1.1: the boards, then the search scene counted found, named and both
+        tally = page.evaluate("() => [(document.querySelector('[data-seek-trace-tally]') || {}).textContent || '', (document.querySelector('[data-seek-tally]') || {}).textContent || '']")
+        rep.check('seek: Results count the boards and the search scene (found, named and both)', 'finished 2 of 2 boards' in tally[0] and 'of 1' in tally[1] and 'both in 1' in tally[1], tally)
     C.shot(page, '%s-results' % ex)
     entry = page.evaluate("() => { var S = ES.ui.session.state(); return S && S.log.sets.length ? S.log.sets[S.log.sets.length - 1] : null; }")
     rep.check(ex + ': the set is logged with its trials', bool(entry) and entry.get('ex') == ex and entry.get('n', 0) >= n, entry and {k: entry.get(k) for k in ('ex', 'n', 'correct')})
@@ -204,7 +213,7 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     exs = args or ['echo', 'voices', 'seek']
     rep = C.Report('ex_b_tutorial' + ('_miss' if '--miss' in sys.argv else '') + ('_real' if '--real' in sys.argv else ''))
-    url = C.build_page('tutorial.html', real='--real' in sys.argv)
+    url = TRC.fix_page(C.build_page('tutorial.html', real='--real' in sys.argv))
     with sync_playwright() as p:
         b = C.launch(p)
         for ex in exs:

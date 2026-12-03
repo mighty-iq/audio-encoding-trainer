@@ -141,3 +141,55 @@ Open: index.html lacks js/ex/missions.js and voices-own.js until build-index rer
 - Tests: tests/e2e/ex_b_layout.py expects '1 s → 20 s', 'none → 15 dB' and 'none → ±35 %' in Echo's Help
   (m2-items 17:13). Runs (shared tree after the M3 merge): ex_b_tutorial 61/61, ex_b_layout --quick 99/99,
   ex_b_map 15/15, ex_b_own 21/21, ex_b_sound 12/12.
+
+## 2026-12-03 19:12 UTC — m6-seek: Seek Trace (plan D8; brief docs/dev/briefs/m6-seek.md)
+What changed (CONTRACTS-v1.1 §10 D8; R10 §4, Whitton 2017):
+- Trace board, the new main game (js/ex/seek-trace.js): put a finger on the start ring and slide; the live scene plays a
+  voice in a crowd at the board's ceiling on the hidden path and fainter away from it; the board ends at the path's end,
+  at its time limit (25 s + 3 s per m, 45–150 s) or on "Show the path"; then the reveal (path, its 1.5-m clear band, your
+  trail) and what the ratchet does next. Nothing on screen moves while the sound plays except your finger dot and trail;
+  no progress or timer shows. Lifting pauses (sound fades, clock stops); a touch at the trail's end goes on; a touch
+  elsewhere does not. Keys: arrows (Shift ×3), the first one starts. No sound → the clock never starts; the sound stopping
+  pauses the board. Playtest builds log frame and input timing per board (frames, where 'seek-trace', with `input`).
+- Engine (js/engine/items/seek.js, ES.engine.items.seek.trace; make() unchanged): paths with 0–6 corners (segments
+  4.2–8 m, turns 50–125°, parts that do not meet ≥ 4.2 m apart; 0 failures in 14,000 draws); the clarity law (ceiling on
+  the path, −15 dB by 3 m, logarithmic with d0 0.4 m; from the 9th board about a third of boards are 'muffle': low-pass
+  8 kHz → 550 Hz and −6 dB); the tracker (error time-weighted, capped at 5 m a sample; progress within 1.5 m in steps
+  ≤ 2 m, so a jump ahead does not count; finished within 0.8 m of the end; paused time excluded); the ratchet (start
+  +9 dB and 1 corner; −2 dB per finished board while above +3 dB, then −1 dB, floor −20 dB; a corner every 4 finished
+  boards up to 6); ours: a catch (3 unfinished in a row → +2 dB, top +12 dB), a stall rule (10 boards without a new
+  lowest level → the next 3 boards have one corner fewer, or a 4.5-m band on one-corner paths, and the player is told
+  why), a yardstick board as the 3rd board and every 8th after (+6 dB, 3 corners, level cue; the clean meter); the
+  record learner.state.trace.seek (clean/load/save, merges by `at`), meter() (median error of the last 5 boards,
+  yardstick first and now), board() (a talker's playlist ≤ 40 s / 16 clips against a seated crowd of 3–6 talkers reading
+  their own clip lists, 24-s loop, the player's pack phase), spec() (the trial row: focus 'ceil', level = ceiling).
+- Live scene (js/audio/live.js): target playlists, bed kind 'seats', bed.loopSec, the balanced mix (constant total power,
+  target centred; mix(snrDb, lpHz)), mute(), prepare(), start() again after stop(). Search scenes build identical
+  samples: 5 configurations (babble, pink, ssn + hrtf, rev, mod) compared with the 1.0 code through a stub context.
+- Module (js/ex/seek.js): two games. A mixed set traces first (n − ⌊n/3⌋ boards); each finished board earns one of ⌊n/3⌋
+  search scenes and unearned slots become boards (tracing bought time for the sub-games in the study). Search only:
+  plan.board 'search', venue pins, focus, hints, overnight/fresh/check sets, Free mode's hand-set dials; plan.board
+  'trace' traces only. The practice line before the first board ever (0 corners, +12 dB, 3 tries); the search practice
+  before the first search ever. One board = one trial of today's amount (dose.note). Results: "Trace: finished b of n
+  boards · on average x m from the path · next: …" plus the Search line; the stall reason when it happens. set:done copies
+  the record into the log entry (`trace: {b, f, err, y, ceil, k, st}`), adds Seek time for Seek weeks, raises a milestone
+  at 0, −3 … −18 dB. Help: both games, the ratchet's numbers from the code, the meter now, the study (median 35 h in
+  30–60-minute sittings over eight weeks; ≈ 25 % / 1.5 dB in sentences vs ≈ 4 %; not single words; gone two months
+  after; tracing gains predicted gains) and that 1.0's Seek copied only its search part. Seek weeks (opt-in): 1 h, 2 h or
+  3.5 h a week (the study's goal), "Start a Seek sitting" (6, 9 or 12 sets, about 20/30/40 min), weekly totals only.
+  M.meter() for the game, M.homeCard() for Home (null unless Seek weeks are on). Tutorial: 4 captions for both games.
+Tests: `node tests/unit/run.mjs seek-trace` 11/11 (paths, near(), the law, the tracker, the ratchet with catch, stall
+and yardsticks, the record, boards on the fixture world, a simulated tracer settling near its threshold, the live
+helpers); all units 373/374 (the failure: game-m0's in-progress six-voice test). Browser: tests/e2e/ex_b_trace.py 39/39
+(practice, the law at 2 m, the balanced mix, the ratchet, the trial record and today's amount, touch with lift and
+resume, the earned search scene, Results, the log entry, playtest frames, Help, Seek weeks, desktop keys, "Show the
+path", fits at 360×640 and 1366×768); ex_b_tutorial 59/59 and seek --miss 27/27 (Seek's part now traces), ex_b_sound
+12/12 and ex_b_map 15/15 (Search-only sets), ex_b_layout --quick 99/99, ex_b_own 21/21; audio suite 94/95 (the
+failure: render-live's 30-ms timing check at 30.9 ms under load 3.3; the live scene checks pass). Measured (real data,
+http, 4× CPU throttling): the first board's 84 clips prepare in 0.9 s while its prompt shows; the sound starts 40–100 ms
+after the touch.
+Open: requests 18:53 (shell: commit index.html with seek-trace.js, run_all STANDALONE ex_b_trace.py, Home card, learner
+merge rule `trace`; m4-engine: learner CLEAN `trace`, Seek's plateau counting n − trace.b; game: Seek's meter) and 19:12
+(m4-ui: the fixture pack gate). A fresh-agent two-minute test of Seek is the lead's M6 check. Decisions for the lead's
+DECISIONS.md: the law (15 dB by 3 m, d0 0.4 m), the ratchet steps, the catch and stall rules, yardstick 3rd and every
+8th, ⌊n/3⌋ earned search scenes, the balanced mix, the 24-s seated bed, a board = one trial of the day's amount.

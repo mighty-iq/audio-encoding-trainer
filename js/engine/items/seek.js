@@ -126,5 +126,256 @@
     if (b0 < 0.4 && b1 >= 0.4) out.push('backgrounds of reversed and pulsing babble');
     return out;
   }
-  I.seek = { make: make, variety: variety, ready: function () { return I.adapt.ready('seek'); } };
+  /* ---- 1.1 D8: the Trace board (PLAN-v1.1 D8; CONTRACTS-v1.1 §10; R10 §4, Whitton et al. 2017). The study's closed
+     loop: keep a fingertip on a hidden path while a sound tells how far you are from it. Here the sound is a voice in
+     a crowd: on the path it plays at the board's ceiling (its level over the crowd); off the path it fades with the
+     log of the distance until `sat` m, where it stops fading (the study's gradient saturated about 2 cm from the
+     outline, so the fine information was near it). Score = the mean tracking error (m, time-weighted while the finger
+     is down and the sound plays): Seek's skill meter. Progression is the study's ratchet, not a staircase: the
+     ceiling drops after every finished board (2 dB while above +3 dB, then 1 dB) and paths gain a corner every 4
+     finished boards, up to 6. Ours: three unfinished boards in a row raise the ceiling 2 dB (a safety catch: no one
+     supervises this ratchet); 10 boards without a new lowest ceiling ease the next 3 (one corner fewer, or a wider
+     clear band on a one-corner path) and the player is told why; a yardstick board (fixed +6 dB, 3 corners) as the
+     3rd board and every 8th after measures tracking apart from the ratchet (the study's fixed yardstick board).
+     Field units −1…1, 10 m per unit (Search's room). The state lives in learner.state.trace.seek (clean()). */
+  var MU = 10;
+  var TR = {
+    LAW: { span: 15, d0: 0.4, sat: 3, mSpan: 6, lpTop: 8000, lpLow: 550 },
+    R: { start: 9, top: 12, floor: -20, stepHi: 2, stepLo: 1, hiAbove: 3, catchAfter: 3, catchUp: 2, cornerEvery: 4, maxCorners: 6, stall: 10, ease: 3 },
+    YARD: { ceil: 6, corners: 3, first: 2, every: 8 },
+    PRACTICE: { ceil: 12, corners: 0, sat: 3.5 },
+    GEOM: { lim: 0.84, lenMin: 0.42, lenMax: 0.8, turnMin: 50, turnMax: 125, gap: 0.42, capture: 1.5, jump: 2, endTol: 0.8, errCap: 5 },
+    LIMIT: { base: 25, perM: 3, min: 45, max: 150 },
+    SOUND: { loopSec: 24, targetSec: 40, seatMin: 3, seatMax: 6, gapMs: [250, 450] },
+    MUFFLE: { from: 8, share: 1 / 3 }, GOALS: [60, 120, 210], HIST: 40, YHIST: 30
+  };
+  function r3(x) { return Math.round(x * 1000) / 1000; }
+  function clampN(x, a, b) { return x < a ? a : x > b ? b : x; }
+  function pd(px, py, a, b) {
+    var vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy, t = L2 ? ((px - a[0]) * vx + (py - a[1]) * vy) / L2 : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    var dx = a[0] + t * vx - px, dy = a[1] + t * vy - py;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function side(a, b, c) { return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); }
+  function segDist(a, b, c, d) {
+    if ((side(a, b, c) > 0) !== (side(a, b, d) > 0) && (side(c, d, a) > 0) !== (side(c, d, b) > 0)) return 0;
+    return Math.min(pd(a[0], a[1], c, d), pd(b[0], b[1], c, d), pd(c[0], c[1], a, b), pd(d[0], d[1], a, b));
+  }
+  /** A hidden path with `corners` turns (field units): segments 4.2–8 m (shorter as corners grow), turns of 50–125°,
+      inside the board, and every two segments that do not meet at least `gap` apart (so the clear bands of different
+      parts of the path never run into each other). null when no such path turned up. */
+  function genPath(rng, corners, G) {
+    G = G || TR.GEOM;
+    var segs = corners + 1, lenMax = Math.max(G.lenMin + 0.12, G.lenMax - 0.05 * Math.max(0, corners - 2)), lim = G.lim, s0 = lim * 0.75;
+    for (var t = 0; t < 200; t++) {
+      var p = [[r3(rng.next() * 2 * s0 - s0), r3(rng.next() * 2 * s0 - s0)]], h = rng.next() * 2 * Math.PI, ok = true;
+      for (var k = 0; k < segs && ok; k++) {
+        ok = false;
+        for (var a = 0; a < 40 && !ok; a++) {
+          var hk = k > 0 ? h + (G.turnMin + rng.next() * (G.turnMax - G.turnMin)) * (rng.next() < 0.5 ? -1 : 1) * Math.PI / 180 : a > 0 ? rng.next() * 2 * Math.PI : h;
+          var L = G.lenMin + rng.next() * (lenMax - G.lenMin), q = [r3(p[k][0] + L * Math.sin(hk)), r3(p[k][1] + L * Math.cos(hk))];
+          if (Math.abs(q[0]) > lim || Math.abs(q[1]) > lim) continue;
+          var clear = true;
+          for (var j = 0; j + 1 < k && clear; j++) if (segDist(p[j], p[j + 1], p[k], q) < G.gap) clear = false;
+          if (clear) { p.push(q); h = hk; ok = true; }
+        }
+      }
+      if (ok) return p;
+    }
+    return null;
+  }
+  function pathLen(pts) { var s = 0; for (var i = 0; i + 1 < pts.length; i++) s += Math.sqrt(Math.pow(pts[i + 1][0] - pts[i][0], 2) + Math.pow(pts[i + 1][1] - pts[i][1], 2)); return s * MU; }
+  /** The point of the path nearest to (x, y) (field units): {d: distance (m), s: arc length from the start (m), seg}. */
+  function near(pts, x, y) {
+    var best = Infinity, bs = 0, acc = 0, seg = 0;
+    for (var i = 0; i + 1 < pts.length; i++) {
+      var a = pts[i], vx = pts[i + 1][0] - a[0], vy = pts[i + 1][1] - a[1], L2 = vx * vx + vy * vy, L = Math.sqrt(L2);
+      var t = L2 ? ((x - a[0]) * vx + (y - a[1]) * vy) / L2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      var dx = a[0] + t * vx - x, dy = a[1] + t * vy - y, d = Math.sqrt(dx * dx + dy * dy);
+      if (d < best - 1e-12) { best = d; bs = acc + t * L; seg = i; }
+      acc += L;
+    }
+    return { d: best * MU, s: bs * MU, seg: seg };
+  }
+  /** The clarity law: 0 on the path, 1 from `sat` m away, logarithmic in between. */
+  function fade(dM, law) { if (!(dM > 0)) return 0; var v = Math.log(1 + dM / law.d0) / Math.log(1 + law.sat / law.d0); return v > 1 ? 1 : v; }
+  /** What the scene plays at dM metres from the path: the voice's level over the crowd and, on 'muffle' boards, a
+      low-pass (8 kHz → 550 Hz, log steps) with a smaller level change. */
+  function mixAt(board, dM) {
+    var law = board.law, f = fade(dM, law);
+    if (board.cue === 'muffle') return { snrDb: Math.round((board.ceil - law.mSpan * f) * 10) / 10, lpHz: Math.round(law.lpTop * Math.pow(law.lpLow / law.lpTop, f)) };
+    return { snrDb: Math.round((board.ceil - law.span * f) * 10) / 10, lpHz: null };
+  }
+  /** Scoring as the finger moves (pure). add(x, y, tMs) while the finger is down and the sound plays; pause(tMs)
+      when it lifts or the sound stops (paused time never counts). Error = distance (capped at 5 m) weighted by time;
+      progress = the furthest point of the path reached within `capture` m, in steps of at most `jump` m (a jump
+      further along the path does not count), finished within `endTol` m of the end. */
+  function tracker(board) {
+    var G = TR.GEOM, pts = board.path.pts, L = board.path.len, cap = board.capture || G.capture, end = Math.max(0, L - (board.endTol || G.endTol));
+    var st = { prog: 0, sum: 0, ms: 0, off: 0, last: null, d: 0, n: 0, done: false, worst: 0 };
+    function close(t) {
+      if (st.last === null) return;
+      var dt = t - st.last;
+      dt = dt > 0 ? Math.min(dt, 5000) : 0;
+      st.sum += Math.min(st.d, G.errCap) * dt; st.ms += dt;
+      if (st.d > cap) st.off += dt;
+      st.last = t;
+    }
+    return {
+      add: function (x, y, t) {
+        close(t);
+        if (st.last === null) st.last = t;
+        var q = near(pts, x, y);
+        st.d = q.d; st.n++;
+        if (q.d > st.worst) st.worst = q.d;
+        if (q.d <= cap && q.s > st.prog && q.s <= st.prog + G.jump) st.prog = q.s;
+        if (!st.done && st.prog >= end) st.done = true;
+        return { d: q.d, s: q.s, prog: st.prog, done: st.done };
+      },
+      pause: function (t) { close(t); st.last = null; },
+      activeMs: function (t) { return st.ms + (st.last !== null && t > st.last ? Math.min(t - st.last, 5000) : 0); },
+      peek: function () { return { prog: Math.round(st.prog * 100) / 100, d: Math.round(st.d * 100) / 100, n: st.n, done: st.done, ms: Math.round(st.ms) }; },
+      result: function (t) {
+        close(t); st.last = null;
+        var err = st.ms > 0 ? st.sum / st.ms : st.d;
+        return { err: Math.round(err * 100) / 100, prog: end > 0 ? Math.min(1, Math.round(st.prog / end * 1000) / 1000) : 1, finished: st.done,
+          ms: Math.round(st.ms), off: Math.round(st.off), n: st.n, worst: Math.round(st.worst * 100) / 100, len: Math.round(L * 10) / 10 };
+      }
+    };
+  }
+
+  // ---- the ratchet's record (learner.state.trace.seek; merges by `at`)
+  function fresh() {
+    var R = TR.R;
+    return { v: 1, at: 0, ceil: R.start, low: R.start + 1, k: 1, n: 0, fin: 0, miss: 0, stall: 0, ease: 0, prac: 0, ms: 0, sec: 0, wk: { k: '', s: 0 }, h: [], y: [],
+      weeks: { on: false, goal: 60, since: '' } };
+  }
+  function num(x) { return typeof x === 'number' && isFinite(x); }
+  /** A stored record repaired entry by entry (null when it is not one). */
+  function clean(r) {
+    if (!r || typeof r !== 'object' || r.v !== 1) return null;
+    var R = TR.R, o = fresh();
+    if (num(r.at) && r.at > 0) o.at = r.at;
+    if (num(r.ceil)) o.ceil = clampN(Math.round(r.ceil * 2) / 2, R.floor, R.top);
+    if (num(r.low)) o.low = clampN(r.low, R.floor, R.start + 1);
+    if (num(r.k)) o.k = clampN(Math.round(r.k), 1, R.maxCorners);
+    ['n', 'fin', 'miss', 'stall', 'ease', 'prac', 'ms', 'sec'].forEach(function (f) { if (num(r[f]) && r[f] >= 0) o[f] = Math.floor(r[f]); });
+    if (r.wk && typeof r.wk === 'object' && typeof r.wk.k === 'string' && num(r.wk.s) && r.wk.s >= 0) o.wk = { k: r.wk.k.slice(0, 10), s: Math.floor(r.wk.s) };
+    o.ease = Math.min(o.ease, R.ease); o.miss = Math.min(o.miss, R.catchAfter - 1); o.fin = Math.min(o.fin, o.n);
+    if (Array.isArray(r.h)) o.h = r.h.filter(function (x) { return Array.isArray(x) && x.length >= 5 && x.slice(0, 5).every(num); })
+      .map(function (x) { return x.slice(0, 7).map(function (v) { return num(v) ? v : 0; }); }).slice(-TR.HIST);
+    if (Array.isArray(r.y)) o.y = r.y.filter(function (x) { return Array.isArray(x) && x.length >= 2 && num(x[0]) && num(x[1]); })
+      .map(function (x) { return x.slice(0, 3).map(function (v) { return num(v) ? v : 0; }); }).slice(-TR.YHIST);
+    var w = r.weeks;
+    if (w && typeof w === 'object') o.weeks = { on: w.on === true, goal: TR.GOALS.indexOf(w.goal) >= 0 ? w.goal : 60, since: typeof w.since === 'string' ? w.since.slice(0, 10) : '' };
+    return o;
+  }
+  function load(lr) { var t = lr && lr.state && lr.state.trace; return clean(t && t.seek) || fresh(); }
+  function save(lr, st) { if (!lr || !lr.state) return; lr.state.trace = lr.state.trace && typeof lr.state.trace === 'object' ? lr.state.trace : {}; lr.state.trace.seek = st; }
+  function isYard(n) { var Y = TR.YARD; return n === Y.first || (n > Y.first && (n - Y.first) % Y.every === 0); }
+  /** The record after a board: {st, notes:[{kind, …}]} (kinds: low, down, floor, corner, hold, catch, stall, yard). */
+  function after(st0, board, res, now) {
+    var st = clean(JSON.parse(JSON.stringify(st0 || fresh()))) || fresh(), R = TR.R, notes = [];
+    st.at = now || st.at;
+    if (board.practice) { if (res.finished) st.prac++; return { st: st, notes: notes }; }
+    st.n++; st.ms += Math.max(0, res.ms || 0);
+    st.h.push([now || 0, Math.round(res.err * 100), board.ceil, board.corners, res.finished ? 1 : 0, board.yard ? 1 : 0, board.cue === 'muffle' ? 1 : 0]);
+    if (st.h.length > TR.HIST) st.h.splice(0, st.h.length - TR.HIST);
+    if (board.yard) {
+      st.y.push([now || 0, Math.round(res.err * 100), res.finished ? 1 : 0]);
+      if (st.y.length > TR.YHIST) st.y.splice(0, st.y.length - TR.YHIST);
+      notes.push({ kind: 'yard', err: res.err, first: st.y.length > 1 ? st.y[0][1] / 100 : null });
+      return { st: st, notes: notes };
+    }
+    if (board.eased && st.ease > 0) st.ease--;
+    if (res.finished) {
+      st.fin++; st.miss = 0;
+      if (board.ceil < st.low) { st.low = board.ceil; st.stall = 0; notes.push({ kind: 'low', ceil: board.ceil }); } else st.stall++;
+      var c1 = Math.max(R.floor, st.ceil - (st.ceil > R.hiAbove ? R.stepHi : R.stepLo));
+      notes.push(c1 < st.ceil ? { kind: 'down', from: st.ceil, to: c1 } : { kind: 'floor', ceil: st.ceil });
+      st.ceil = c1;
+      if (st.fin % R.cornerEvery === 0 && st.k < R.maxCorners) { st.k++; notes.push({ kind: 'corner', k: st.k }); }
+    } else {
+      st.miss++; st.stall++;
+      if (st.miss >= R.catchAfter) { var c2 = Math.min(R.top, st.ceil + R.catchUp); notes.push({ kind: 'catch', from: st.ceil, to: c2, n: R.catchAfter }); st.ceil = c2; st.miss = 0; }
+      else notes.push({ kind: 'hold', ceil: st.ceil, left: R.catchAfter - st.miss });
+    }
+    if (st.stall >= R.stall && !st.ease) { st.ease = R.ease; st.stall = 0; notes.push({ kind: 'stall', ceil: st.ceil, boards: R.stall, ease: R.ease, how: st.k > 1 ? 'corner' : 'wide' }); }
+    return { st: st, notes: notes };
+  }
+  function median(a) { if (!a.length) return null; var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+  function mean(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; }
+  /** Seek's skill meter: tracking error (m; lower is better) on recent boards and on the yardstick boards. */
+  function meter(st) {
+    st = st || fresh();
+    var rows = st.h.filter(function (r) { return !r[5]; }), last5 = rows.slice(-5).map(function (r) { return r[1] / 100; }), y = st.y.map(function (r) { return r[1] / 100; });
+    var r2 = function (x) { return x === null ? null : Math.round(x * 100) / 100; };
+    return { boards: st.n, finished: st.fin, ceil: st.ceil, low: st.low <= TR.R.start ? st.low : null, corners: st.k, recent: r2(median(last5)), recentN: last5.length,
+      yard: y, yardFirst: r2(mean(y.slice(0, 2))), yardNow: r2(mean(y.slice(-2))), yardN: y.length, ms: st.ms };
+  }
+
+  // ---- a board: the path, the ceiling and the sounds (a talker's playlist against a seated crowd)
+  function speechOf(v) { return X.kindsOf(v, 'sentence').concat(X.kindsOf(v, 'phrase')); }
+  function durOf(id) { var c = X.clip(id); return c && c.dur > 0 ? c.dur : 2; }
+  function sounds(rng, ctx, nSeats) {
+    var S = TR.SOUND, sum = function (ids) { return ids.reduce(function (a, id) { return a + durOf(id); }, 0); };
+    var pool = X.voicePool({ filter: function (vo, v) { return sum(speechOf(v)) >= 12; }, breadth: ctx.breadth === undefined ? 0.4 : ctx.breadth, order: ctx.playerSeed || 'p', minN: 6, avoid: ctx.avoidVoices });
+    if (!pool.length) pool = X.voicePool({ filter: function (vo, v) { return speechOf(v).length > 0; } });
+    if (!pool.length) return null;
+    var recent = ctx.recentVoices || [], fresh1 = pool.filter(function (v) { return recent.indexOf(v) < 0; });
+    var tv = C.pick(rng, fresh1.length ? fresh1 : pool), tc = [], ts = 0;
+    C.shuffle(rng, X.kindsOf(tv, 'sentence')).concat(C.shuffle(rng, X.kindsOf(tv, 'phrase'))).forEach(function (id) { if (ts < S.targetSec && tc.length < 16) { tc.push(id); ts += durOf(id) + 0.35; } });
+    var others = C.shuffle(rng, X.idx().voices.filter(function (v) { return v !== tv && speechOf(v).length > 0; })), seats = [], vi = 0;
+    for (var k = 0; k < nSeats && others.length; k++) {
+      var ids = [], dur = 0, guard = 0;
+      while (dur < S.loopSec + 2 && guard++ < 40) {
+        C.shuffle(rng, speechOf(others[vi++ % others.length])).forEach(function (id) { if (dur < S.loopSec + 2 && ids.length < 24) { ids.push(id); dur += durOf(id) + 0.3; } });
+      }
+      seats.push(ids);
+    }
+    return { voice: tv, clips: tc, seats: seats };
+  }
+  function phaseOf(ctx) {
+    if (ctx.packs === 'first' || ctx.packs === 'all') return ctx.packs === 'first' ? 'first' : null;
+    return E.packs && E.packs.phase(ctx.learner || E.learner) === 'first' ? 'first' : null;
+  }
+  /** One board for the record `st`. ctx: {practice, fixed (a set that does not teach: yardstick settings), seed,
+      breadth, playerSeed, avoidVoices, recentVoices, headphones, packs, learner}. */
+  function traceBoard(rng, st, ctx) {
+    ctx = ctx || {}; st = st || fresh();
+    var Y = TR.YARD, PR = TR.PRACTICE, practice = !!ctx.practice, fixed = !!ctx.fixed, yard = !practice && (fixed || isYard(st.n));
+    var eased = !practice && !yard && st.ease > 0, ceil = practice ? PR.ceil : yard ? Y.ceil : st.ceil;
+    var want = practice ? PR.corners : yard ? Y.corners : st.k - (eased && st.k > 1 ? 1 : 0), law = JSON.parse(JSON.stringify(TR.LAW));
+    if (practice) law.sat = PR.sat; else if (eased && st.k <= 1) law.sat = Math.round(TR.LAW.sat * 15) / 10;
+    var cue = practice || yard || st.n < TR.MUFFLE.from || rng.fork('cue').next() >= TR.MUFFLE.share ? 'level' : 'muffle';
+    var pts = null, G = practice ? Object.assign({}, TR.GEOM, { lenMin: 0.6, lenMax: 0.95 }) : TR.GEOM;   // the practice line: 6–9.5 m
+    for (var k = want; k >= 0 && !pts; k--) pts = genPath(rng.fork('path:' + k), k, G);
+    var len = pathLen(pts), S = TR.SOUND, nSeats = practice ? 4 : S.seatMin + C.ri(rng.fork('seats'), S.seatMax - S.seatMin + 1);
+    var snd = X.using(phaseOf(ctx), function () { return sounds(rng.fork('sound'), ctx, nSeats); });
+    var sid = C.seedOf(rng), seed = ctx.seed != null ? String(ctx.seed) : 'trace-' + sid.toString(36);
+    return { id: 'trace-' + sid.toString(36), kind: 'trace', seed: seed, practice: practice, yard: yard, fixed: fixed, eased: eased,
+      ceil: ceil, corners: pts.length - 2, cue: cue, law: law, path: { pts: pts, len: Math.round(len * 100) / 100 }, start: pts[0],
+      capture: TR.GEOM.capture, endTol: TR.GEOM.endTol, limitS: Math.round(clampN(TR.LIMIT.base + TR.LIMIT.perM * len, TR.LIMIT.min, TR.LIMIT.max)),
+      voice: snd ? snd.voice : null,
+      live: snd ? { target: { clips: snd.clips, gapMs: S.gapMs.slice(), db: 0 }, bed: { kind: 'seats', seats: snd.seats, db: 0, loopSec: S.loopSec },
+        spatial: ctx.headphones ? 'hrtf' : 'ild', seed: seed, mix: { snrDb: ceil, lp: cue === 'muffle' }, smoothMs: 50 } : null };
+  }
+  /** The board as a TrialSpec for the session's record and trial rows (no learner update: the ratchet is its own). */
+  function traceSpec(b) {
+    return { id: b.id, ex: 'seek', seed: b.seed,
+      setting: { dials: { ceil: b.ceil, corners: b.corners }, focus: 'ceil', anchor: false, warmup: !!b.practice, cond: { id: 'trace', label: 'Trace', family: 'trace', kind: 'distinct' } },
+      audio: { out: { db: -20 }, spatial: b.live ? b.live.spatial : 'mono', parts: [], beds: [], room: null, live: b.live },
+      question: { prompt: 'Trace the hidden path by ear.', slots: [{ label: 'Trace the path', kind: 'trace', answer: null, options: [], foils: {} }] },
+      feedback: { text: '', replays: [] }, picture: { voices: [], reveal: false },
+      meta: { items: [], voices: b.voice ? [b.voice] : [], family: null, probe: false, ctxKey: 'seek', cond: 'trace', board: 'trace', traceYard: !!b.yard,
+        trace: { ceil: b.ceil, corners: b.corners, cue: b.cue, len: b.path.len, eased: !!b.eased, practice: !!b.practice }, relaxed: [] } };
+  }
+  /** Every clip a board plays (to preload while the previous board's feedback is on screen). */
+  function traceClips(b) { var L = b && b.live; return L ? L.target.clips.concat([].concat.apply([], L.bed.seats || [])).filter(function (x, i, a) { return a.indexOf(x) === i; }) : []; }
+
+  I.seek = { make: make, variety: variety, ready: function () { return I.adapt.ready('seek'); },
+    trace: { TR: TR, genPath: genPath, pathLen: pathLen, near: near, fade: fade, mixAt: mixAt, tracker: tracker, fresh: fresh, clean: clean, load: load,
+      save: save, isYard: isYard, after: after, meter: meter, board: traceBoard, spec: traceSpec, clips: traceClips, M_PER_UNIT: MU } };
 })(typeof window !== 'undefined' ? window : globalThis);
