@@ -8,8 +8,10 @@
    1.0.1, plan A5 (M0.5): after every miss the first replay marked showText (the same mix) plays by itself while the
    words are on screen (the review's words line, else feedback.text on a line of its own), the words first by
    WORDS_LEAD_MS; Next stays available and stops it. A trial without such a replay keeps the 1.0 behaviour.
+   1.1, plan B2: cfg.cue (ES.ui.trialCue.of) names the trial's condition above the prompt, static while the sound
+   plays; a new condition is on screen for LEAD_MS before the sound starts (state 'cue').
    cfg = { trial, mode:'set'|'practice'|'demo', score(trial, resp)→result, onResult?(result, resp), autoNext,
-           autoMs, nextLabel, nextLabelFor?(result), answerNote, foilWords?, autoReplays?(result)→[idx] }
+           autoMs, nextLabel, nextLabelFor?(result), answerNote, foilWords?, autoReplays?(result)→[idx], cue? }
    → { done: Promise<{result, response, trial}|{skipped}|{aborted}>, pause(), resume(), abort(), state() }
    Optional exercise hooks (requests from exA; all guarded): ES.ex[id].prepare(trial) → trial at the start;
    trial.prime = {text, ms} shows the words for ≥ 1 s before playback (static during it); ES.ex[id].review(trial,
@@ -38,9 +40,10 @@
     var primed = false, primeT = null, holdT = null, needsHold = false, listenPauses = 0, replayTok = 0, voided = false;
     // Echo: question.delayMs keeps the options out of sight for a delay after the sound too (seeing them would cue
     // what to listen for); the status stays a neutral "Hold it in mind…". A demo example shows them at once.
-    var delayMs = Math.max(0, Math.min(15000, +(q.delayMs) || 0)), delayLeft = delayMs > 0 && mode !== 'demo';
+    var delayMs = Math.max(0, Math.min(30000, +(q.delayMs) || 0)), delayLeft = delayMs > 0 && mode !== 'demo';   // Echo waits up to 20 s (B5)
     var state = 'loading', player = null, playTok = 0, panel, result = null, resp = null, autoT = null, aborted = false;
     var needsReplay = false, cache = {}, t0 = 0, resolveDone, nextBtn = null, keyBound = false, wordsEl = null;
+    var cue = cfg.cue || null, cueAt = Date.now(), cueT = null, CUE_MS = ES.ui.trialCue ? ES.ui.trialCue.LEAD_MS : 1000;
     var done = new Promise(function (r) { resolveDone = r; });
 
     U.clear(host);
@@ -55,7 +58,8 @@
     var answerBox = U.el('div', { class: 'trial-answer' });
     var actions = U.el('div', { class: 'trial-actions' });
     var body = U.el('div', { class: 'trial-body', 'data-state': 'loading', 'data-mode': mode }, [
-      U.el('div', { class: 'trial-field' }, svg), U.el('div', { class: 'trial-text' }, [primeEl, prompt, status, fb, live]), answerBox, actions]);
+      U.el('div', { class: 'trial-field' }, svg), U.el('div', { class: 'trial-text' }, [cue && ES.ui.trialCue ? ES.ui.trialCue.el(cue) : null, primeEl, prompt, status, fb, live]),
+      answerBox, actions]);
     host.appendChild(body);
     panel = ES.ui.answerPanel(q.slots, onAnswer, { enabled: false });
     answerBox.appendChild(panel.el);
@@ -110,6 +114,9 @@
     }
     function start() { load('Getting the sound ready…'); }
     function listen(buf) {
+      // a new condition: its name has been on screen for CUE_MS before the sound starts (plan B2)
+      var wait = cue && cue.isNew && state !== 'cue' ? cueAt + CUE_MS - Date.now() : 0;
+      if (wait > 30) { setState('cue', 'Get ready…'); cueT = setTimeout(function () { cueT = null; if (!aborted && state === 'cue') listen(buf); }, wait); return; }
       clearCaption();
       setState('listen', mode === 'demo' ? 'Listen to the example…' : 'Listen…');
       playBuf(buf, function (r) {
@@ -335,7 +342,8 @@
         if (primeT) { clearTimeout(primeT); primeT = null; }
         if (state === 'hold') { if (holdT) { clearTimeout(holdT); holdT = null; } needsHold = true; setState('paused', 'Paused'); return; }
         if (state === 'listen') { listenPauses++; if (listenPauses >= 2) voided = true; }
-        if (state === 'listen' || state === 'loading' || state === 'prime') { loadTok++; stopPlayer(); needsReplay = true; setState('paused', 'Paused'); }
+        if (cueT) { clearTimeout(cueT); cueT = null; }
+        if (state === 'listen' || state === 'loading' || state === 'prime' || state === 'cue') { loadTok++; stopPlayer(); needsReplay = true; setState('paused', 'Paused'); }
         else if ((state === 'feedback' || state === 'example') && (player || body.hasAttribute('data-playing'))) {   // a replay: stop it
           stopPlayer();
           body.removeAttribute('data-playing');
@@ -358,6 +366,7 @@
         cancelAuto(); stopPlayer(); unbindKeys();
         if (primeT) { clearTimeout(primeT); primeT = null; }
         if (holdT) { clearTimeout(holdT); holdT = null; }
+        if (cueT) { clearTimeout(cueT); cueT = null; }
         panel.destroy();
         state = 'done';
         resolveDone({ aborted: true });

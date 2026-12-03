@@ -1,7 +1,9 @@
 /* Screen 'play' — runs the current set of the session (CONTRACTS §11). 'keyword' exercises (and the demo) run
    trial after trial through ES.ui.trialView; 'custom' ones get ES.ex[id].custom(root, api). The chrome is
    hidden: a slim bar with Pause, the exercise and its level, progress dots (progress only, never a score),
-   Help, and a playtest Note in test builds. A hidden tab stops the sound and opens the pause sheet. */
+   Help, and a playtest Note in test builds. A hidden tab stops the sound and opens the pause sheet.
+   1.1: each trial names its condition (ES.ui.trialCue, plan B2), and the listen-only blocks the set's flow asks for
+   run between trials (ES.ui.listenBlock, plan B1) before the set goes on or ends. */
 (function (ES, win) {
   'use strict';
   var U = ES.core.util;
@@ -71,6 +73,7 @@
       if (!cur || cur.aborted || !sess.active()) return;
       var s = sess.currentSet();
       if (s !== set) return;
+      if (listenNow(set)) return;                                  // a listen-only block is due (after its trials)
       if (set.results.length >= set.n) { sess.finishSet(); return; }
       paintDots(dots, set);
       if (!set.results.length && set.plan && set.plan.text && !set.introShown) { intro(set); return; }
@@ -85,7 +88,11 @@
         setLevel(level, 'Path step ' + place.pos + ' of ' + place.of + ' · ' + (j >= 0 ? lv.slice(j + 3) : lv));
       } else setLevel(level, sess.levelText(trial));
       root.querySelector('.trial').setAttribute('data-index', String(set.results.length));
-      var view = ES.ui.trialView.run(host, { trial: trial, mode: 'set', score: sess.scorer(trial),
+      // the condition's name, before the sound and static during it; Path's stage is already the title (plan B2)
+      var cue = ES.ui.trialCue ? ES.ui.trialCue.of(trial, set.lastCond === undefined ? null : set.lastCond) : null;
+      if (cue && place && cue.label === place.stage) cue = null;
+      set.lastCond = cue ? cue.label : null;
+      var view = ES.ui.trialView.run(host, { trial: trial, mode: 'set', score: sess.scorer(trial), cue: cue,
         onResult: function (result, resp, prepared) { sess.record(prepared || trial, result, resp); } });
       cur.view = view;
       view.done.then(function (out) {
@@ -94,6 +101,20 @@
         if (out && (out.skipped || out.voided) && !sess.replaceTrial(trial, out.voided ? 'voided' : out.error)) return;
         loop();
       });
+    }
+    /** A listen-only block the set's flow asks for (plan B1): run it, then go on. False when none is due. */
+    function listenNow(s) {
+      var F = ES.engine && ES.engine.flow;
+      if (!s.sc || !ES.ui.listenBlock || !F || typeof F.listen !== 'function') return false;
+      if (typeof F.listenDue === 'function' ? !F.listenDue(s.sc) : !(s.lastOut && s.lastOut.listen)) return false;
+      var blk = null;
+      try { blk = F.listen(s.sc); } catch (e) { reportErr(e); }
+      if (!blk) return false;
+      setLevel(level, (blk.label || 'Listen only') + ' · nothing to answer');
+      var view = ES.ui.listenBlock.run(host, { set: s, blk: blk });
+      cur.view = view;
+      view.done.then(function (out) { if (!cur || cur.aborted || (out && out.aborted)) return; loop(); });
+      return true;
     }
     /** Overnight check or fresh-ears set: say what this set is before it starts (static; no sound yet). */
     function intro(s) {
@@ -144,7 +165,8 @@
     if (cur.view) cur.view.pause();
     ES.core.clock.pause('menu');
     var h = ES.ui.sheet({ title: 'Paused', cls: 'sheet-pause', body: function (b) {
-      b.appendChild(U.el('p', null, 'Trial ' + i + ' of ' + n + ' in this set. Nothing is lost while you pause.'));
+      b.appendChild(U.el('p', null, cur.view && cur.view.isListen ? 'Listen-only sentences after trial ' + set.results.length + ' of ' + n +
+        '. What you heard so far counts; nothing is lost while you pause.' : 'Trial ' + i + ' of ' + n + ' in this set. Nothing is lost while you pause.'));
     }, actions: [
       { label: 'End set', value: 'end', attrs: { 'data-end-set': '' } },
       { label: 'Help', value: 'help' },

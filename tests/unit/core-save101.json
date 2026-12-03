@@ -1,0 +1,428 @@
+{
+ "about": "A 1.0.1 save: the records Earshot 1.0.1 (single file of the release commit beec573) wrote for a simulated player after one short session (Crowd 5, Far 4, Repair 4 trials), and the backup it exported. Made by tests/e2e/make_save101.py.",
+ "version": "1.0.1",
+ "storage": {
+  "earshot.v1.profile": "{\"rev\":2,\"at\":1796316398585,\"by\":\"tab_mx7sej521dngack\",\"rec\":{\"createdAt\":1796000000000,\"nickname\":\"sim-player-101\",\"settings\":{\"theme\":\"dark\",\"mode\":\"edge\",\"sessionMin\":15,\"headphones\":false,\"hpCheck\":null,\"volumeSet\":0,\"playtest\":false,\"captions\":false,\"free\":null},\"welcomeSeen\":1,\"tutorials\":{\"crowd\":true,\"far\":true,\"strange\":true,\"repair\":true,\"echo\":true,\"voices\":true,\"seek\":true,\"demo\":true},\"cards\":{},\"v\":1}}",
+  "earshot.v1.learner": "{\"rev\":16,\"at\":1796316453503,\"by\":\"tab_mx7sej521dngack\",\"rec\":{\"dials\":{\"crowd.talkers\":{\"m\":1.614,\"s\":1.012,\"n\":1,\"at\":1796316414399,\"h\":[],\"f\":1,\"lf\":5,\"u\":1}},\"breadth\":{\"crowd\":0.2},\"recent\":{\"crowd\":[1,0,1,1,0],\"far\":[1,1,0,1],\"repair\":[1,0,1,1]},\"edge\":{\"crowd\":[0]},\"cond\":{\"crowd:base\":{\"n\":5,\"acc\":0.6795803125,\"at\":1796316414399},\"_b:crowd\":{\"n\":1,\"acc\":0,\"at\":0},\"far:room:small\":{\"n\":4,\"acc\":0.78038125,\"at\":1796316438858},\"repair:base\":{\"n\":4,\"acc\":0.79950625,\"at\":1796316453153}},\"path\":{},\"best\":{\"crowd.talkers\":1.1298},\"plat\":{},\"cast\":{},\"n\":13,\"seed\":\"p3510691941\",\"v\":1}}",
+  "earshot.v1.log": "{\"rev\":4,\"at\":1796316453550,\"by\":\"tab_mx7sej521dngack\",\"rec\":{\"sessions\":[{\"id\":\"s_mx7sejup21n2ro4\",\"start\":1796316398593,\"end\":1796316453550,\"activeMs\":54957,\"mode\":\"edge\",\"sets\":[{\"ex\":\"crowd\",\"n\":5,\"correct\":3,\"acc\":0.6,\"focus\":\"talkers\",\"foci\":{\"talkers\":1},\"end\":{\"talkers\":1.61},\"avg\":{\"talkers\":1.61},\"sd\":{\"talkers\":1.01},\"pb\":false,\"pbs\":[],\"idx\":-1.5,\"startIdx\":0,\"mode\":\"edge\",\"ctxKey\":\"crowd\",\"anchors\":0,\"warmups\":4,\"breadth\":0.2,\"voices\":[\"kokoro.am_puck\",\"piper-libritts.p4434\",\"piper-libritts.p7484\",\"piper-libritts.p5123\",\"piper-libritts.p708\",\"piper-libritts.p93\",\"kokoro.am_echo\",\"piper-libritts.p2577\"],\"activeMs\":16141},{\"ex\":\"far\",\"n\":4,\"correct\":3,\"acc\":0.75,\"focus\":null,\"foci\":{},\"end\":{},\"avg\":{},\"sd\":{},\"pb\":false,\"pbs\":[],\"idx\":0,\"startIdx\":0,\"mode\":\"edge\",\"ctxKey\":\"far\",\"anchors\":0,\"warmups\":4,\"breadth\":0.2,\"voices\":[\"piper-libritts.p7169\",\"piper-libritts.p8684\",\"piper-libritts.p3094\",\"piper-libritts.p2577\"],\"activeMs\":24449},{\"ex\":\"repair\",\"n\":4,\"correct\":3,\"acc\":0.75,\"focus\":null,\"foci\":{},\"end\":{},\"avg\":{},\"sd\":{},\"pb\":false,\"pbs\":[],\"idx\":0,\"startIdx\":0,\"mode\":\"edge\",\"ctxKey\":\"repair\",\"anchors\":0,\"warmups\":4,\"breadth\":0.2,\"voices\":[\"piper-libritts.p3094\",\"piper-libritts.p2592\",\"piper-libritts.p8725\",\"piper-libritts.p7383\"],\"activeMs\":14222}],\"answered\":13}],\"v\":1}}",
+  "earshot.v1.trials": "{\"rev\":3,\"at\":1796316453506,\"by\":\"tab_mx7sej521dngack\",\"rec\":{\"rows\":[[1796316401470,\"crowd\",\"tmr\",8.5,1,1,0],[1796316404783,\"crowd\",\"tmr\",8.5,0,0,2],[1796316408016,\"crowd\",\"tmr\",8.5,1,1,0],[1796316411054,\"crowd\",\"tmr\",8.5,1,1,0],[1796316414400,\"crowd\",\"talkers\",2,0,0,2],[1796316420450,\"far\",\"dist\",0,1,1,0],[1796316425869,\"far\",\"dist\",0,1,1,0],[1796316431648,\"far\",\"dist\",0,0,0,0],[1796316438858,\"far\",\"dist\",0,1,1,0],[1796316442581,\"repair\",\"gap\",0,1,1,0],[1796316445782,\"repair\",\"gap\",0,0,0,0],[1796316449847,\"repair\",\"gap\",0,1,1,0],[1796316453154,\"repair\",\"gap\",0,1,1,0]],\"v\":1}}",
+  "earshot.v1.game": "{\"rev\":3,\"at\":1796316453505,\"by\":\"tab_mx7sej521dngack\",\"rec\":{\"venues\":{\"cafe\":{\"open\":1796316414735},\"restaurant\":{},\"bar\":{},\"party\":{},\"club\":{},\"concert\":{},\"lecture\":{\"open\":1796316414735},\"phone\":{\"open\":1796316414735},\"park\":{},\"station\":{},\"stadium\":{},\"cathedral\":{}},\"cast\":{\"kokoro.am_puck\":{\"met\":1796316401471,\"n\":2,\"id\":0,\"at\":1796316414401},\"piper-libritts.p708\":{\"met\":1796316408017,\"n\":1,\"id\":0,\"at\":1796316408017},\"piper-libritts.p8684\":{\"met\":1796316425882,\"n\":1,\"id\":0,\"at\":1796316425882},\"piper-libritts.p2577\":{\"met\":1796316438860,\"n\":1,\"id\":0,\"at\":1796316438860}},\"badges\":{},\"pbs\":{},\"weekly\":{},\"v\":1,\"last\":{\"crowd\":{\"talkers\":{\"m\":1.614,\"s\":1.012,\"n\":1}},\"far\":{},\"repair\":{}}}}"
+ },
+ "backup": {
+  "format": "earshot-backup",
+  "fv": 1,
+  "app": "Earshot",
+  "appVersion": "1.0.1",
+  "exportedAt": "2026-12-03T16:47:33.588Z",
+  "records": {
+   "profile": {
+    "createdAt": 1796000000000,
+    "nickname": "sim-player-101",
+    "settings": {
+     "theme": "dark",
+     "mode": "edge",
+     "sessionMin": 15,
+     "headphones": false,
+     "hpCheck": null,
+     "volumeSet": 0,
+     "playtest": false,
+     "captions": false,
+     "free": null
+    },
+    "welcomeSeen": 1,
+    "tutorials": {
+     "crowd": true,
+     "far": true,
+     "strange": true,
+     "repair": true,
+     "echo": true,
+     "voices": true,
+     "seek": true,
+     "demo": true
+    },
+    "cards": {},
+    "v": 1
+   },
+   "learner": {
+    "dials": {
+     "crowd.talkers": {
+      "m": 1.614,
+      "s": 1.012,
+      "n": 1,
+      "at": 1796316414399,
+      "h": [],
+      "f": 1,
+      "lf": 5,
+      "u": 1
+     }
+    },
+    "breadth": {
+     "crowd": 0.2
+    },
+    "recent": {
+     "crowd": [
+      1,
+      0,
+      1,
+      1,
+      0
+     ],
+     "far": [
+      1,
+      1,
+      0,
+      1
+     ],
+     "repair": [
+      1,
+      0,
+      1,
+      1
+     ]
+    },
+    "edge": {
+     "crowd": [
+      0
+     ]
+    },
+    "cond": {
+     "crowd:base": {
+      "n": 5,
+      "acc": 0.6795803125,
+      "at": 1796316414399
+     },
+     "_b:crowd": {
+      "n": 1,
+      "acc": 0,
+      "at": 0
+     },
+     "far:room:small": {
+      "n": 4,
+      "acc": 0.78038125,
+      "at": 1796316438858
+     },
+     "repair:base": {
+      "n": 4,
+      "acc": 0.79950625,
+      "at": 1796316453153
+     }
+    },
+    "path": {},
+    "best": {
+     "crowd.talkers": 1.1298
+    },
+    "plat": {},
+    "cast": {},
+    "n": 13,
+    "seed": "p3510691941",
+    "v": 1
+   },
+   "log": {
+    "sessions": [
+     {
+      "id": "s_mx7sejup21n2ro4",
+      "start": 1796316398593,
+      "end": 1796316453550,
+      "activeMs": 54957,
+      "mode": "edge",
+      "sets": [
+       {
+        "ex": "crowd",
+        "n": 5,
+        "correct": 3,
+        "acc": 0.6,
+        "focus": "talkers",
+        "foci": {
+         "talkers": 1
+        },
+        "end": {
+         "talkers": 1.61
+        },
+        "avg": {
+         "talkers": 1.61
+        },
+        "sd": {
+         "talkers": 1.01
+        },
+        "pb": false,
+        "pbs": [],
+        "idx": -1.5,
+        "startIdx": 0,
+        "mode": "edge",
+        "ctxKey": "crowd",
+        "anchors": 0,
+        "warmups": 4,
+        "breadth": 0.2,
+        "voices": [
+         "kokoro.am_puck",
+         "piper-libritts.p4434",
+         "piper-libritts.p7484",
+         "piper-libritts.p5123",
+         "piper-libritts.p708",
+         "piper-libritts.p93",
+         "kokoro.am_echo",
+         "piper-libritts.p2577"
+        ],
+        "activeMs": 16141
+       },
+       {
+        "ex": "far",
+        "n": 4,
+        "correct": 3,
+        "acc": 0.75,
+        "focus": null,
+        "foci": {},
+        "end": {},
+        "avg": {},
+        "sd": {},
+        "pb": false,
+        "pbs": [],
+        "idx": 0,
+        "startIdx": 0,
+        "mode": "edge",
+        "ctxKey": "far",
+        "anchors": 0,
+        "warmups": 4,
+        "breadth": 0.2,
+        "voices": [
+         "piper-libritts.p7169",
+         "piper-libritts.p8684",
+         "piper-libritts.p3094",
+         "piper-libritts.p2577"
+        ],
+        "activeMs": 24449
+       },
+       {
+        "ex": "repair",
+        "n": 4,
+        "correct": 3,
+        "acc": 0.75,
+        "focus": null,
+        "foci": {},
+        "end": {},
+        "avg": {},
+        "sd": {},
+        "pb": false,
+        "pbs": [],
+        "idx": 0,
+        "startIdx": 0,
+        "mode": "edge",
+        "ctxKey": "repair",
+        "anchors": 0,
+        "warmups": 4,
+        "breadth": 0.2,
+        "voices": [
+         "piper-libritts.p3094",
+         "piper-libritts.p2592",
+         "piper-libritts.p8725",
+         "piper-libritts.p7383"
+        ],
+        "activeMs": 14222
+       }
+      ],
+      "answered": 13
+     }
+    ],
+    "v": 1
+   },
+   "trials": {
+    "rows": [
+     [
+      1796316401470,
+      "crowd",
+      "tmr",
+      8.5,
+      1,
+      1,
+      0
+     ],
+     [
+      1796316404783,
+      "crowd",
+      "tmr",
+      8.5,
+      0,
+      0,
+      2
+     ],
+     [
+      1796316408016,
+      "crowd",
+      "tmr",
+      8.5,
+      1,
+      1,
+      0
+     ],
+     [
+      1796316411054,
+      "crowd",
+      "tmr",
+      8.5,
+      1,
+      1,
+      0
+     ],
+     [
+      1796316414400,
+      "crowd",
+      "talkers",
+      2,
+      0,
+      0,
+      2
+     ],
+     [
+      1796316420450,
+      "far",
+      "dist",
+      0,
+      1,
+      1,
+      0
+     ],
+     [
+      1796316425869,
+      "far",
+      "dist",
+      0,
+      1,
+      1,
+      0
+     ],
+     [
+      1796316431648,
+      "far",
+      "dist",
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1796316438858,
+      "far",
+      "dist",
+      0,
+      1,
+      1,
+      0
+     ],
+     [
+      1796316442581,
+      "repair",
+      "gap",
+      0,
+      1,
+      1,
+      0
+     ],
+     [
+      1796316445782,
+      "repair",
+      "gap",
+      0,
+      0,
+      0,
+      0
+     ],
+     [
+      1796316449847,
+      "repair",
+      "gap",
+      0,
+      1,
+      1,
+      0
+     ],
+     [
+      1796316453154,
+      "repair",
+      "gap",
+      0,
+      1,
+      1,
+      0
+     ]
+    ],
+    "v": 1
+   },
+   "lab": {
+    "runs": [],
+    "v": 1
+   },
+   "game": {
+    "venues": {
+     "cafe": {
+      "open": 1796316414735
+     },
+     "restaurant": {},
+     "bar": {},
+     "party": {},
+     "club": {},
+     "concert": {},
+     "lecture": {
+      "open": 1796316414735
+     },
+     "phone": {
+      "open": 1796316414735
+     },
+     "park": {},
+     "station": {},
+     "stadium": {},
+     "cathedral": {}
+    },
+    "cast": {
+     "kokoro.am_puck": {
+      "met": 1796316401471,
+      "n": 2,
+      "id": 0,
+      "at": 1796316414401
+     },
+     "piper-libritts.p708": {
+      "met": 1796316408017,
+      "n": 1,
+      "id": 0,
+      "at": 1796316408017
+     },
+     "piper-libritts.p8684": {
+      "met": 1796316425882,
+      "n": 1,
+      "id": 0,
+      "at": 1796316425882
+     },
+     "piper-libritts.p2577": {
+      "met": 1796316438860,
+      "n": 1,
+      "id": 0,
+      "at": 1796316438860
+     }
+    },
+    "badges": {},
+    "pbs": {},
+    "weekly": {},
+    "v": 1,
+    "last": {
+     "crowd": {
+      "talkers": {
+       "m": 1.614,
+       "s": 1.012,
+       "n": 1
+      }
+     },
+     "far": {},
+     "repair": {}
+    }
+   },
+   "diary": {
+    "entries": [],
+    "events": [],
+    "v": 1
+   },
+   "missions": {
+    "weeks": {},
+    "v": 1
+   }
+  }
+ }
+}

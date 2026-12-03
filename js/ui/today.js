@@ -1,0 +1,58 @@
+/* ES.ui.today — today's amount per exercise (plan B1), for the Results screens and Home. A sitting trains a few
+   exercises, each to an amount for the day (ES.engine.planner.today / ES.engine.dose: the exercise at its edge 60,
+   the others 40, accent work 80 of which 40 answered and the rest heard in listen-only blocks; B7 may raise an arm's
+   amount). The card shows how far each exercise is and marks "Today's amount reached"; it never counts minutes, and
+   nothing rewards play past the amount (hours played did not predict gains: Reynard 2022, R8). Static: no motion. */
+(function (ES, win) {
+  'use strict';
+  var U = ES.core.util;
+  function E() { return ES.engine || {}; }
+  function name(ex) { return ES.ui.sessionInfo.exInfo(ex).name; }
+  function cap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+
+  /** One row per exercise: {ex, name, scored, need, heard, heardNeed, total, reached, unit} (need null: no amount). */
+  function rows(exIds) {
+    var seen = {};
+    return (exIds || []).filter(function (ex) { if (!ex || seen[ex] || ex === 'demo') return false; seen[ex] = 1; return true; }).map(function (ex) {
+      var t = ES.ui.sessionInfo.today(ex), a = t.amount || null, unit = (E().dose && E().dose.UNIT && E().dose.UNIT[ex]) || 1;
+      var heardNeed = a ? Math.max(0, a.total - a.scored) : 0;
+      return { ex: ex, name: name(ex), scored: t.scored | 0, need: a ? a.scored : null, heard: t.heard | 0, heardNeed: heardNeed,
+        total: a ? a.total : null, reached: !!t.reached, unit: unit };
+    }).filter(function (r) { return r.need !== null; });
+  }
+  /** Exercises with practice today (scored or heard), in the engine's order. */
+  function trainedToday() {
+    var list = E().exercises || [];
+    return list.filter(function (ex) { var t = ES.ui.sessionInfo.today(ex); return t && !t.none && ((t.scored | 0) > 0 || (t.heard | 0) > 0); });
+  }
+  function bar(done, of) {
+    var f = of > 0 ? Math.max(0, Math.min(1, done / of)) : 0;
+    return U.el('span', { class: 't-bar', 'aria-hidden': 'true' }, U.el('i', { style: 'width:' + Math.round(f * 100) + '%' }));
+  }
+  /** The card, or null when no listed exercise has an amount. opts: {title, lead}. */
+  function card(exIds, opts) {
+    opts = opts || {};
+    var rs = rows(exIds);
+    if (!rs.length) return null;
+    var units = rs.filter(function (r) { return r.unit > 1; }).map(function (r) { return 'a' + (r.ex === 'echo' ? 'n ' : ' ') + r.name + ' trial counts as ' + r.unit; });
+    var maxEx = E().dose && E().dose.DOSE ? E().dose.DOSE.maxEx : 3;
+    return U.el('section', { class: 'card today', 'data-today': '', 'aria-label': 'Today’s amount' }, [
+      U.el('h2', { class: 'h-small' }, opts.title || 'Today'),
+      opts.lead === false ? null : U.el('p', { class: 'hint' }, opts.lead || 'A full block of up to ' + maxEx + ' exercises a day; the others come on other days.'),
+      U.el('ul', { class: 'today-list' }, rs.map(function (r) {
+        var accent = r.heardNeed > 0, got = accent ? r.scored + Math.min(r.heard, r.heardNeed) : r.scored, of = accent ? r.total : r.need;
+        var nums = accent ? r.scored + ' of ' + r.need + ' answered · ' + Math.min(r.heard, r.heardNeed) + ' of ' + r.heardNeed + ' heard' : r.scored + ' of ' + r.need;
+        return U.el('li', { class: 'today-row' + (r.reached ? ' is-reached' : '') + (accent ? ' is-accent' : ''), 'data-today-ex': r.ex, 'data-reached': r.reached ? '1' : '0' }, [
+          U.el('span', { class: 't-name' }, r.name), bar(got, of), U.el('span', { class: 't-num mono' }, nums),
+          r.reached ? U.el('span', { class: 't-ok' }, [ES.ui.glyph('right'), ' Today’s amount reached']) : null]);
+      })),
+      units.length ? U.el('p', { class: 'hint t-units' }, cap(units.join('; ')) + '.') : null
+    ]);
+  }
+  /** "Today's amount reached for Far." on the screen of the set in which it happened. */
+  function reachedLine(exId) {
+    return U.el('p', { class: 'lead today-reached', 'data-reached-now': exId }, [ES.ui.glyph('right'), ' Today’s amount reached for ' + name(exId) + '.']);
+  }
+
+  ES.ui.today = { rows: rows, card: card, reachedLine: reachedLine, trainedToday: trainedToday };
+})(window.ES, window);

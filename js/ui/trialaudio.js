@@ -1,7 +1,10 @@
 /* ES.ui.trialAudio — the trial view's sound helpers (split out of js/ui/trialview.js on 2026-12-03, 1.0.1):
    render(trial, which) → Promise<buffer>: the stimulus (which = null) or replay `which`, always with the trial's own
    seed; play(buf) → { stop(), ended: Promise<{silent?, stopped?, reason?}> } plays it once; withTimeout(p, ms) and
-   renderMs() end a render that hangs (RV L7). Demo trials (meta.demo) are tone mixes made by ES.ui.demo. */
+   renderMs() end a render that hangs (RV L7). Demo trials (meta.demo) are tone mixes made by ES.ui.demo.
+   1.1 (m2-items, CONTRACTS-v1.1 §6): after the trial's own render (never a replay's) and before its answer is scored,
+   ES.engine.items.annotate(trial, report) writes what the renderer delivered into the trial: each scored slot's level
+   offset from the live movement (meta.offsets), the recorded bed and its offset (meta.bed), what each voice drew. */
 (function (ES, win) {
   'use strict';
 
@@ -14,7 +17,15 @@
     // The trial's own seed for every replay: "again" is the identical sound, and "target alone" processes the
     // target exactly as in the mix (the renderer keys its random streams by role and clip).
     return Promise.resolve(ES.audio.render(spec, { seed: String(trial.seed) }))
-      .then(function (r) { return r && r.buffer ? r.buffer : r; });
+      .then(function (r) { if (which == null) annotate(trial, r && r.report); return r && r.buffer ? r.buffer : r; });
+  }
+  function annotate(trial, report) {
+    var I = ES.engine && ES.engine.items;
+    if (!report || !I || typeof I.annotate !== 'function') return;
+    try { I.annotate(trial, report); } catch (e) {
+      if (win.console) console.error('[trial annotate]', e);
+      if (ES._keepError) ES._keepError({ at: Date.now(), kind: 'trial', msg: 'annotate: ' + String(e && e.message || e), stack: String(e && e.stack || '').slice(0, 800) });
+    }
   }
   /** Wait (briefly) for a running audio context; resolves true when sound can come out. */
   function audioReady(real) {
@@ -54,5 +65,5 @@
     });
   }
 
-  ES.ui.trialAudio = { isDemo: isDemo, replay: replay, replaySpec: replaySpec, render: render, play: play, renderMs: renderMs, withTimeout: withTimeout };
+  ES.ui.trialAudio = { isDemo: isDemo, replay: replay, replaySpec: replaySpec, render: render, play: play, renderMs: renderMs, withTimeout: withTimeout, annotate: annotate };
 })(window.ES, window);

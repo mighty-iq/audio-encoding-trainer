@@ -18,7 +18,7 @@
   function settings() { return store().peek('profile').settings || {}; }
   var I = ES.ui.sessionInfo, NAMES = I.NAMES, flowOk = I.flowOk, engineReady = I.engineReady, runnable = I.runnable,
     realAvailable = I.realAvailable, exInfo = I.exInfo, labInfo = I.labInfo, focusLevel = I.focusLevel, levelText = I.levelText,
-    pbText = I.pbText, fallbackEntry = I.fallbackEntry, planCopy = I.planCopy;
+    pbText = I.pbText, fallbackEntry = I.fallbackEntry, needsTutorial = I.needsTutorial;
   function E() { return ES.engine; }
   /** The engine's learner follows the stored record (other tabs may have trained); call outside sets. */
   function syncLearner() {
@@ -78,15 +78,12 @@
     persist();
     return S;
   }
-  function needsTutorial(exId) {
-    var info = exInfo(exId), steps = info.tutorial && info.tutorial.steps;
-    if (!steps || !steps.length) return false;
-    return !(store().peek('profile').tutorials || {})[exId];
-  }
   /** The set's engine context. A set that must not teach the learner (RV M8) runs a learn:false flow. After a
       reload the stored snapshot is resumed (same trial count, anchors and replacement cap; RV M11). */
   function openFlow(set) {
     var p = set.plan;
+    // "today's amount reached" (B1) is shown on the screen of the set in which it turns true (custom views too)
+    if (!set.demo && typeof set.doseBefore !== 'boolean' && typeof p.make !== 'function') set.doseBefore = !!I.today(set.exId).reached;
     if (set.demo || set.sc || !flowOk() || typeof p.make === 'function') return;
     try {
       if (set.snap && typeof E().flow.resume === 'function') {     // custom views (Seek) pick up set.sc too
@@ -100,8 +97,8 @@
       set.sc = E().flow.start(set.exId, { mode: S.mode, seed: S.id + ':' + set.index, headphones: !!settings().headphones, kind: p.kind,
         hint: p.hint, avoidVoices: p.avoidVoices, daysAway: p.daysAway, lab: labInfo(), trials: Math.max(1, set.n - set.results.length),
         pin: p.pin, focus: typeof p.focus === 'string' ? p.focus : undefined, family: typeof p.family === 'string' ? p.family : undefined,
-        overrides: free && Object.keys(free).length ? free : null,
-        learn: noLearn(set) ? false : undefined });
+        overrides: free && Object.keys(free).length ? free : null, role: p.role, check: p.check === true ? true : undefined,
+        listen: p.listen === false ? false : undefined, learn: noLearn(set) ? false : undefined });
     } catch (e) { report('flow.start', e); set.sc = null; }
   }
   function beginSet(i) {
@@ -195,7 +192,7 @@
     var rec = { correct: !!result.correct, prop: +result.prop || 0, intrusions: result.intrusions | 0, focus: trial.setting && trial.setting.focus || '', level: focusLevel(trial),
       slots: (trial.question && trial.question.slots && trial.question.slots.length) || 1 };
     set.results.push(rec);
-    S.rows.push([Date.now(), trial.ex || set.exId, rec.focus, rec.level, rec.correct ? 1 : 0, U.round(rec.prop, 3), rec.intrusions]);
+    S.rows.push(I.rowOf(trial, set.exId, rec, result));
     if (trial.meta && trial.meta.demo) S.demoTmr = ES.ui.demo.nextTmr(S.demoTmr, rec.correct);
     else if (!noLearn(set, trial)) {
       var L = E().learner;
@@ -270,6 +267,7 @@
     ['venue', 'week', 'stop'].forEach(function (k) { if (set.plan[k] != null) entry[k] = set.plan[k]; });
     set.entry = entry;
     set.partial = partial;
+    set.reached = !!(entry.dose && entry.dose.reached && set.doseBefore === false);   // B1: shown once, on this set's screen
     if (extra.reason) set.endReason = extra.reason;      // 'sounds' or 'voided': Results says why the set ended
     ES.ui.inSet = false;
     var learns = !set.demo && !noLearn(set);
@@ -286,11 +284,12 @@
       ES.core.playtest.setDone({ ex: set.exId, n: entry.n, correct: entry.correct, activeMs: set.activeMs, level: lr ? lr.level : null, demo: !!set.demo, partial: partial });
     }
     if (entry.pb && !partial) ES.hooks.emit('pb', { exId: set.exId, pbs: entry.pbs || [], title: 'New personal best', text: pbText(set.exId, entry.pbs) });
-    if (learns && !partial && E().plateau && typeof E().plateau.check === 'function') {
+    // plan B4: at most one plateau card a session (the engine's check says so too; the session never asks again)
+    if (learns && !partial && !S.plateauShown && E().plateau && typeof E().plateau.check === 'function') {
       try {
         var logNow = store().peek('log'), pl = E().plateau.check(set.exId, { log: logNow, headphones: !!settings().headphones });
         if (pl) {
-          set.plateau = pl;
+          set.plateau = pl; S.plateauShown = true;
           // RV H1: the breaker is applied, not only announced (breadth, forced focus, anchors or a rest), then saved.
           if (typeof E().plateau.apply === 'function') E().plateau.apply(set.exId, pl, { log: logNow });
           saveLearner();
@@ -358,18 +357,7 @@
     if (S && !S.done) return false;
     var r = SS.load();
     if (!r) return false;
-    S = { id: r.id, start: r.start, mode: r.mode || 'edge', demo: !!r.demo, setIndex: Math.min(r.setIndex | 0, r.sets.length - 1), done: false,
-      demoTmr: typeof r.demoTmr === 'number' ? r.demoTmr : 6, rows: Array.isArray(r.rows) ? r.rows : [], notes: Array.isArray(r.notes) ? r.notes : [],
-      kind: r.kind || null, title: r.title || null, doneRoute: r.done || null, learn: r.learn === false ? false : undefined, restored: true,
-      sets: r.sets.map(function (x, i) {
-        return { index: i, exId: x.exId, n: x.n || 1, planned: x.planned, plan: x.plan || { exId: x.exId }, results: Array.isArray(x.results) ? x.results : [],
-          pb: false, activeStart: 0, activeSoFar: x.activeMs || 0, plateau: null, demo: !!x.demo, sc: null, finished: !!x.finished,
-          activeMs: x.activeMs || 0, entry: x.entry || null, partial: !!x.partial, replacements: x.replacements || 0, salt: x.salt || 0, introShown: !!x.introShown,
-          snap: x.snap && typeof x.snap === 'object' ? x.snap : null, skipped: x.skipped || undefined, endReason: x.endReason || undefined,
-          pathAt: x.pathAt || undefined, pathMoves: Array.isArray(x.pathMoves) ? x.pathMoves : undefined };
-      }) };
-    S.log = r.log && typeof r.log === 'object' ? r.log : { id: S.id, start: S.start, end: S.start, activeMs: 0, mode: S.mode, sets: [] };
-    S.activeBase = S.log.activeMs || 0;
+    S = SS.rebuild(r);
     return true;
   }
   /** Continue the session: its results screen when the current set is finished, else the set (a new flow context

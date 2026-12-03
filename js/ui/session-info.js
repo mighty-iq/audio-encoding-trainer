@@ -51,14 +51,23 @@
     var s = trial && trial.setting;
     return s && s.focus && s.dials && typeof s.dials[s.focus] === 'number' ? s.dials[s.focus] : null;
   }
-  /** The level line in the trial bar ("Other voices · −3 dB"). */
+  /** The level line in the trial bar ("Other voices · −3 dB"). Where the trial's other dials change what the value
+      means, the engine's phrase for this trial says it (dialPhrase with the trial's dials; Crowd with one other
+      voice: "The two voices 6 dB apart, either one louder", plan A1). */
   function levelText(trial) {
     var s = trial && trial.setting;
     if (trial && trial.meta && trial.meta.levelText && !(trial.meta.demo)) return String(trial.meta.levelText);
     if (!s || !s.focus) return '';
     if (trial.meta && trial.meta.demo) return ES.ui.demo.levelText(s.dials.tmr);
-    var v = s.dials ? s.dials[s.focus] : null;
-    return v == null ? '' : ES.ui.w.dialText(trial.ex, s.focus, v).replace(': ', ' · ');
+    var v = s.dials ? s.dials[s.focus] : null, P = E().dialPhrase;
+    if (v == null) return '';
+    if (typeof P === 'function') {
+      try {
+        var own = P(trial.ex, s.focus, v, s.dials);
+        if (own && own !== P(trial.ex, s.focus, v)) return own.charAt(0).toUpperCase() + own.slice(1);
+      } catch (e) { report('dialPhrase', e); }
+    }
+    return ES.ui.w.dialText(trial.ex, s.focus, v).replace(': ', ' · ');
   }
   function pbText(exId, pbs) {
     return (pbs || []).map(function (p) { return ES.ui.w.dialText(exId, p.dial, p.m); }).filter(Boolean).join(' · ');
@@ -72,6 +81,25 @@
     return { ex: set.exId, n: extra.n != null ? extra.n | 0 : set.results.length,
       correct: extra.correct != null ? extra.correct | 0 : set.results.filter(function (r) { return r.correct; }).length,
       focus: Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0] || '', end: end, pb: false };
+  }
+  /** The trial's compact row for the `trials` record: the engine's v2 row (plan B6: condition, stage, planned accuracy,
+      clips, maskers and their words, noise mix, bed, level rank, pitch gap, answer mode, arm), else the 1.0 columns. */
+  function rowOf(trial, exId, rec, result) {
+    var F = E().features;
+    if (F && typeof F.row === 'function' && !(trial.meta && trial.meta.demo)) { try { return F.row(trial, result, Date.now()); } catch (e) { report('row', e); } }
+    return [Date.now(), trial.ex || exId, rec.focus, rec.level, rec.correct ? 1 : 0, ES.core.util.round(rec.prop, 3), rec.intrusions];
+  }
+  /** Today's amount for an exercise (plan B1: planner.today → {scored, heard, amount, reached, role, kind}); a stand-in
+      that is never reached when the engine has no daily amounts (the 1.0 schedule). */
+  function today(exId) {
+    var P = E().planner;
+    if (P && typeof P.today === 'function') { try { var t = P.today(exId); if (t) return t; } catch (e) { report('today', e); } }
+    return { ex: exId, scored: 0, heard: 0, amount: null, reached: false, none: true };
+  }
+  function needsTutorial(exId) {
+    var info = exInfo(exId), steps = info.tutorial && info.tutorial.steps;
+    if (!steps || !steps.length) return false;
+    return !(ES.core.store.peek('profile').tutorials || {})[exId];
   }
   /** A planner set without its functions (make), as plain JSON for the stored session. */
   function planCopy(p) {
@@ -93,5 +121,5 @@
   }
   ES.ui.sessionInfo = { NAMES: NAMES, pathPlace: pathPlace, flowOk: flowOk, engineReady: engineReady, runnable: runnable, audioData: audioData,
     realAvailable: realAvailable, exInfo: exInfo, labInfo: labInfo, focusLevel: focusLevel, levelText: levelText, pbText: pbText,
-    fallbackEntry: fallbackEntry, planCopy: planCopy };
+    fallbackEntry: fallbackEntry, planCopy: planCopy, rowOf: rowOf, today: today, needsTutorial: needsTutorial };
 })(window.ES, window);

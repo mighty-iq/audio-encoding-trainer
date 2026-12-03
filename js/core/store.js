@@ -7,12 +7,15 @@
    - Two tabs: before each write the stored text is compared with the last one this tab saw; if another tab
      wrote meanwhile, the records are merged field by field (store-schema.js rules), as are `storage` events
      that arrive while this tab holds unsaved changes.
-   - hold()/release(): writes wait while a stimulus plays (CONTRACTS §0) and flush on release or page hide. */
+   - hold()/release(): writes wait while a stimulus plays (CONTRACTS §0) and flush on release or page hide.
+   - Older records are migrated when read (store-merge.js: 1.1's v2 learner, log and trials); a learner record is
+     migrated with the log that belongs with it (this device's, or the backup's on import), so the log loads first. */
 (function (ES, win) {
   'use strict';
   var U = ES.core.util, SC = ES.core.storeSchema;
   var PREFIX = 'earshot.v1.';
   var KEYS = Object.keys(SC.SCHEMAS);
+  var LOAD_ORDER = KEYS.filter(function (k) { return k === 'log'; }).concat(KEYS.filter(function (k) { return k !== 'log'; }));
   var EXPORT_KEYS = KEYS.filter(function (k) { return k !== 'playtest' && k !== 'session'; });
   var NEAR_FULL_CHARS = 3500000, PROBE_CHARS = 262144, MAX_IMPORT_CHARS = 40000000;
   var TAB = U.uid('tab');
@@ -47,8 +50,12 @@
   function changed(key, source) { ES.hooks.emit('store:changed', { key: key, source: source }); }
 
   var newerRecs = {};
+  /** What a migration needs besides the record: the learner's v1 → v2 step reads the log (this device's by default). */
+  function mctx(logRec) {
+    return { log: function () { return logRec !== undefined ? logRec : cache.log ? cache.log.rec : null; } };
+  }
   function adopt(key, raw, env) {
-    var m = SC.migrate(key, env.rec);
+    var m = SC.migrate(key, env.rec, mctx());
     if (m.newer) { newerRecs[key] = env; cache[key] = fresh(key); goNewer(); return false; }   // readers get v1 defaults
     var rec = SC.sanitizeRecord(key, m.rec);
     cache[key] = { rev: env.rev, at: env.at, by: env.by, rec: rec };
@@ -122,7 +129,7 @@
     }
     if (ls) {
       scanNewer();
-      KEYS.forEach(load);
+      LOAD_ORDER.forEach(load);
       if (S.newerVersion) { S.readOnly = false; goNewer(); }
       measure();
       if (!S.readOnly && S.lastError !== 'quota') probeHeadroom();
@@ -168,7 +175,7 @@
     if (raw != null && raw !== baseRaw[key]) {          // another tab wrote since this tab last looked
       var theirs = parseEnv(raw);
       if (theirs) {
-        var m = SC.migrate(key, theirs.rec);
+        var m = SC.migrate(key, theirs.rec, mctx());
         if (m.newer) { goNewer(); return false; }
         var trec = SC.sanitizeRecord(key, m.rec);
         var merged = SC.mergeRecord(key, baseRec[key], e.rec, trec, { oursNewer: true });
@@ -199,7 +206,8 @@
   /** Replace a record (repaired to its schema). Returns true when it reached persistent storage. */
   function set(key, obj) {
     if (!U.isObj(obj)) return false;
-    var rec = SC.sanitizeRecord(key, obj);
+    var mg = SC.migrate(key, obj, mctx());                    // an older record given whole (tests, tools) is brought up to date
+    var rec = SC.sanitizeRecord(key, mg.newer ? obj : mg.rec);
     var e = entry(key), sch = SC.SCHEMAS[key];
     // A record saved from a long-lived copy (the engine's learner) merges per record with what other tabs wrote.
     if (sch && typeof sch.onSet === 'function' && e.rev > 0) rec = SC.sanitizeRecord(key, sch.onSet(e.rec, rec));
@@ -246,7 +254,7 @@
     var theirs = parseEnv(raw);
     if (!theirs) return;
     if (!dirty[key]) { if (adopt(key, raw, theirs)) changed(key, 'remote'); return; }
-    var mg = SC.migrate(key, theirs.rec);
+    var mg = SC.migrate(key, theirs.rec, mctx());
     if (mg.newer) { goNewer(); return; }
     var trec = SC.sanitizeRecord(key, mg.rec), e = cache[key];
     var merged = SC.mergeRecord(key, baseRec[key], e.rec, trec, { oursNewer: e.at >= theirs.at });
@@ -300,12 +308,15 @@
       });
     }
     var plan = [], damaged = [], newer = [];
+    // a 1.0 backup's learner is migrated with that backup's log (its training days), not with this device's
+    var bLog = U.isObj(records.log) ? records.log : typeof records.log === 'string' ? parseLoose(records.log) : null;
+    var bm = U.isObj(bLog) ? SC.migrate('log', bLog) : null, ictx = mctx(bm && !bm.newer ? bm.rec : null);
     EXPORT_KEYS.forEach(function (key) {
       if (!has(records, key)) return;
       var rec = records[key];
       if (typeof rec === 'string') rec = parseLoose(rec);
       if (!U.isObj(rec)) { damaged.push({ key: key, fixed: 0, dropped: 1 }); return; }
-      var m = SC.migrate(key, rec);
+      var m = SC.migrate(key, rec, ictx);
       if (m.newer) { newer.push(key); return; }
       var r = { fixed: 0, dropped: 0 };
       var clean = SC.sanitizeRecord(key, m.rec, r);

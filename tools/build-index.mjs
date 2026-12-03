@@ -26,7 +26,8 @@ export const AREAS = [
   { dir: 'js/lab' },
   { dir: 'js/game' },
   { dir: 'js/ex' },
-  { dir: 'js/ui', order: ['sound.js', 'demo.js', 'widgets.js', 'trialaudio.js', 'trialview.js', 'session-info.js', 'session-store.js', 'session.js', 'tutorial.js', 'interlude.js', '*', 'screens/*'] },
+  { dir: 'js/ui', order: ['sound.js', 'demo.js', 'widgets.js', 'trialaudio.js', 'trialcue.js', 'trialview.js', 'session-info.js', 'session-store.js', 'session.js', 'tutorial.js',
+    'listen.js', 'today.js', '*', 'screens/*'] },
   { file: 'js/app.js' }
 ];
 

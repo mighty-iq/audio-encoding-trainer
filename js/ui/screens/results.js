@@ -1,5 +1,7 @@
-/* Screen 'results' — between sets: the set summary, an interlude slot, plateau news, Chimera invitations,
-   playtest ratings; and, with params.done, the session summary. Invitations only appear here, never in a set. */
+/* Screen 'results' — between sets: the set summary, today's amount per exercise (plan B1: "Today's amount reached",
+   never minutes), plateau news (one card a session, B4), Chimera invitations, playtest ratings; and, with
+   params.done, the session summary. Invitations only appear here, never in a set. The 1.0 exposure interludes are
+   retired (1.1: listen-only blocks run inside the sets); the `results:interlude` slot stays for modules. */
 (function (ES, win) {
   'use strict';
   var U = ES.core.util;
@@ -76,6 +78,12 @@
       } }) : null
     ]);
   }
+  /** The exercises of this session's plan (the planner's 'plan' note, else the session's sets). */
+  function planned(S) {
+    var note = (S.notes || []).filter(function (n) { return n && n.kind === 'plan' && Array.isArray(n.exercises); })[0];
+    return note ? note.exercises.map(function (x) { return x.ex; }) : S.sets.map(function (x) { return x.exId; });
+  }
+  function notesOf(S) { return (S.notes || []).filter(function (n) { return n && n.kind !== 'plan' && n.text; }); }
   function setSummary(root, S, set) {
     if (set.skipped) { skippedSummary(root, S, set); return; }
     var info = ES.ui.session.exInfo(set.exId), entry = S.log.sets[S.log.sets.length - 1] || {};
@@ -95,8 +103,10 @@
       set.demo ? U.el('p', { class: 'hint' }, 'A demo set: tone trials stand in until the voice exercises are installed. Nothing here counts toward your levels.') : null,
       set.endReason && ENDED[set.endReason] ? U.el('p', { class: 'lead', 'data-end-reason': set.endReason }, ENDED[set.endReason]) : null,
       set.partial ? U.el('p', { class: 'hint', 'data-partial': '' }, 'Ended early, so this set is logged as partial: it sets no personal best and does not count as a completed set.') : null,
-      set.index === 0 && S.notes && S.notes.length ? U.el('div', { class: 'plan-notes' }, S.notes.map(function (n) { return U.el('p', { class: 'hint' }, n.text || ''); })) : null,
+      set.reached ? ES.ui.today.reachedLine(set.exId) : null,
+      set.index === 0 && notesOf(S).length ? U.el('div', { class: 'plan-notes' }, notesOf(S).map(function (n) { return U.el('p', { class: 'hint' }, n.text); })) : null,
       pathCard(set),
+      set.demo || !ES.ui.today ? null : ES.ui.today.card(planned(S), { lead: set.index === 0 ? undefined : false }),
       interlude,
       set.plateau ? plateauCard(set) : null,
       news,
@@ -104,10 +114,6 @@
     ]);
     ES.hooks.emit('results:news', { el: news, set: set.plan, exId: set.exId, index: set.index, entry: set.entry || null });
     ES.hooks.emit('results:interlude', { el: interlude, set: set.plan, exId: set.exId, index: set.index });
-    if (!interlude.childNodes.length && ES.ui.interlude) ES.ui.interlude.mount(interlude, set);
-    if (!interlude.childNodes.length && set.plan && set.plan.interlude && !set.demo) {
-      interlude.appendChild(ES.ui.w.placeholderCard('Listen-only examples of the condition you just trained will play here; they arrive with the audio build.'));
-    }
     if (ES.core.playtest.enabled()) wrap.appendChild(ES.core.playtest.ratingEl(set.exId, { set: set.index }));
     wrap.appendChild(actionsFor(S, set));
     root.appendChild(wrap);
@@ -129,6 +135,7 @@
           U.el('span', { class: 'mono' }, s.skipped ? 'passed over' : score + ' · ' + U.fmtClock(s.activeMs || 0))]);
       })),
       U.el('p', { class: 'facts mono' }, 'Active time ' + U.fmtClock(total)),
+      S.demo ? null : ES.ui.today.card(planned(S), { lead: false }),
       ES.ui.w.weekCard(),
       today >= 3 ? U.el('p', { class: 'hint sleep-note' }, 'That is ' + today + ' sessions today. Sleep consolidates practice, so tomorrow is a good time for the next session.') : null,
       news,
@@ -149,5 +156,5 @@
     setSummary(root, S, set);
   }
 
-  if (!ES.ui.screens.results) ES.ui.screens.results = { mount: mount, unmount: function () { if (ES.ui.interlude) ES.ui.interlude.stop(); }, deepLink: false };
+  if (!ES.ui.screens.results) ES.ui.screens.results = { mount: mount, unmount: function () {}, deepLink: false };
 })(window.ES, window);

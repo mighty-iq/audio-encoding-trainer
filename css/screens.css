@@ -130,8 +130,6 @@
 .facts { font-size: var(--fs-1); color: var(--ink-2); }
 .interlude:empty, .news:empty, .after:empty { display: none; }
 .interlude, .plateau, .rating, .invites > * { margin: 14px 0; }
-.interlude-words { min-height: 2.6em; margin: 8px 0 4px; font-size: var(--fs-3); font-weight: 600; line-height: 1.3; }
-.interlude-words:empty { min-height: 0; margin: 0; }
 .strategy { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 .actions .btn { flex: 1 1 150px; }
@@ -165,6 +163,40 @@
 .tut-bar .btn { flex: none; }
 
 .trial-answer.is-held { visibility: hidden; }
+
+/* 1.1 plan B2: the trial's condition, above the prompt, static while the sound plays; hidden in feedback. */
+.trial-cond { display: flex; justify-content: center; align-items: baseline; gap: 6px; margin: 0 0 2px; min-width: 0;
+  font: 500 12px/1.4 var(--mono); color: var(--ink-2); white-space: nowrap; }
+.trial-cond .cond-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.trial-cond .cond-run { flex: none; color: var(--ink-3); }
+.trial-cond .cond-new { flex: none; padding: 0 6px; border-radius: 999px; background: var(--blue-wash); color: var(--ink); font-weight: 600; }
+.trial-body[data-state="feedback"] .trial-cond, .trial-body[data-state="example"] .trial-cond { display: none; }
+@media (orientation: landscape) and (min-width: 560px) { .trial-cond { justify-content: flex-start; } }
+
+/* 1.1 plan B1: listen-only blocks between trials (static words; nothing to answer). */
+.listen-host { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; padding: 8px 0 10px; }
+.listen-card { display: flex; flex-direction: column; gap: 8px; }
+.listen-card .hint { margin: 0; }
+.listen-words { min-height: 2.6em; margin: 6px 0 0; font-size: var(--fs-4); font-weight: 600; line-height: 1.25; }
+.listen-status { margin: 0; min-height: 1.4em; font-size: var(--fs-1); color: var(--ink-3); }
+
+/* 1.1 plan B1: today's amount per exercise (never minutes). */
+.today { margin: 14px 0; }
+.today .h-small { margin: 0 0 4px; }
+.today-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.today-row { display: grid; grid-template-columns: minmax(84px, auto) minmax(40px, 1fr) auto; align-items: center; gap: 4px 10px; padding: 7px 0;
+  border-top: 1px solid var(--rule); }
+.t-name { font-weight: 600; }
+.t-bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.t-bar > i { display: block; height: 100%; background: var(--ink-3); }
+.today-row.is-reached .t-bar > i { background: var(--ok); }
+.t-num { font-size: var(--fs-1); color: var(--ink-2); white-space: nowrap; }
+.today-row.is-accent .t-num { grid-column: 1 / -1; }
+.t-ok { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-1); color: var(--ok); }
+.t-ok .glyph { width: 13px; height: 13px; }
+.t-units { margin: 6px 0 0; font-size: var(--fs-1); }
+.today-reached { display: flex; align-items: center; gap: 6px; color: var(--ok); }
+.today-reached .glyph { width: 16px; height: 16px; }
 
 /* Exercise help bodies (ES.ex[id].helpBody): goal, dials with live ranges, tips, the bet. */
 .help-h { margin: 14px 0 4px; font-size: var(--fs-2); font-weight: 600; }

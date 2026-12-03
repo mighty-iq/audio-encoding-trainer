@@ -40,10 +40,29 @@
         return { index: x.index, exId: x.exId, n: x.n, planned: x.planned, plan: planCopy(x.plan), results: x.results, finished: !!x.finished,
           activeMs: x.finished ? x.activeMs || 0 : Math.max(0, now - x.activeStart), entry: x.entry || null, partial: !!x.partial,
           replacements: x.replacements || 0, salt: x.salt || 0, introShown: !!x.introShown, demo: !!x.demo, snap: snapOf(x),
-          skipped: x.skipped || undefined, endReason: x.endReason || undefined, pathAt: x.pathAt || undefined, pathMoves: x.pathMoves || undefined };
-      }) };
+          skipped: x.skipped || undefined, endReason: x.endReason || undefined, pathAt: x.pathAt || undefined, pathMoves: x.pathMoves || undefined,
+          doseBefore: typeof x.doseBefore === 'boolean' ? x.doseBefore : undefined, reached: x.reached || undefined };
+      }), plateauShown: S.plateauShown || undefined };
     store().set('session', rec);
     tabMark(rec);
+  }
+  /** The session object (js/ui/session.js S) rebuilt from a stored record r (load()): its sets wait for a tap to go on. */
+  function rebuild(r) {
+    var S = { id: r.id, start: r.start, mode: r.mode || 'edge', demo: !!r.demo, setIndex: Math.min(r.setIndex | 0, r.sets.length - 1), done: false,
+      demoTmr: typeof r.demoTmr === 'number' ? r.demoTmr : 6, rows: Array.isArray(r.rows) ? r.rows : [], notes: Array.isArray(r.notes) ? r.notes : [],
+      kind: r.kind || null, title: r.title || null, doneRoute: r.done || null, learn: r.learn === false ? false : undefined, restored: true,
+      plateauShown: !!r.plateauShown,
+      sets: r.sets.map(function (x, i) {
+        return { index: i, exId: x.exId, n: x.n || 1, planned: x.planned, plan: x.plan || { exId: x.exId }, results: Array.isArray(x.results) ? x.results : [],
+          pb: false, activeStart: 0, activeSoFar: x.activeMs || 0, plateau: null, demo: !!x.demo, sc: null, finished: !!x.finished,
+          activeMs: x.activeMs || 0, entry: x.entry || null, partial: !!x.partial, replacements: x.replacements || 0, salt: x.salt || 0, introShown: !!x.introShown,
+          snap: x.snap && typeof x.snap === 'object' ? x.snap : null, skipped: x.skipped || undefined, endReason: x.endReason || undefined,
+          pathAt: x.pathAt || undefined, pathMoves: Array.isArray(x.pathMoves) ? x.pathMoves : undefined,
+          doseBefore: typeof x.doseBefore === 'boolean' ? x.doseBefore : undefined, reached: !!x.reached };
+      }) };
+    S.log = r.log && typeof r.log === 'object' ? r.log : { id: S.id, start: S.start, end: S.start, activeMs: 0, mode: S.mode, sets: [] };
+    S.activeBase = S.log.activeMs || 0;
+    return S;
   }
   /** The stored session to offer after a reload, or null. */
   function load() {
@@ -60,5 +79,5 @@
     try { var cur = store().peek('session').id; if (cur && (!id || cur === id)) store().set('session', { v: 1, id: '' }); } catch (e) { /* ignore */ }
   }
 
-  ES.ui.sessionStore = { save: save, load: load, clear: clear, RESUME_MS: RESUME_MS };
+  ES.ui.sessionStore = { save: save, load: load, clear: clear, rebuild: rebuild, RESUME_MS: RESUME_MS };
 })(window.ES, window);

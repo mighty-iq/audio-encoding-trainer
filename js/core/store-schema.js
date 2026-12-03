@@ -101,7 +101,7 @@
     rows.forEach(function (r) { var k = rowKey(r); if (seen.has(k)) out[seen.get(k)] = r; else { seen.set(k, out.length); out.push(r); } });
     out = sortBy(out, function (r) { return r[0]; });
     if (desc.cap && out.length > desc.cap) out = out.slice(out.length - desc.cap);
-    return out;
+    return typeof desc.finish === 'function' ? desc.finish(out) : out;
   }
 
   /** Repair `val` to fit `desc`. rep counts {fixed, dropped}. Never throws. */
@@ -215,6 +215,7 @@
     if (rule === 'max' && typeof a === 'number' && typeof b === 'number') return Math.max(a, b);
     if (rule === 'min' && typeof a === 'number' && typeof b === 'number') return Math.min(a, b);
     if (rule === 'or') return a || b;
+    if (rule === 'fn' && typeof desc.fn === 'function') return desc.fn(a, b, ctx);   // a record's own rule (store-merge.js)
     if (rule === 'newest') {
       var by = desc.by || 'at';
       var ta = U.isObj(a) ? +a[by] : NaN, tb = U.isObj(b) ? +b[by] : NaN;
@@ -357,20 +358,21 @@
     }) }
   };
 
-  // Migrations: MIGRATIONS[key][fromV] = function (rec) → record at fromV + 1. None yet (v1 is the first).
+  // Migrations: MIGRATIONS[key][fromV] = function (rec, ctx) → record at fromV + 1 (1.1's v1 → v2 steps for learner,
+  // log and trials are registered in store-merge.js; ctx.log() gives the log that belongs with a learner record).
   var MIGRATIONS = {};
 
   function current(key) { return SCHEMAS[key] ? SCHEMAS[key].v : 1; }
   function descOf(key) { return SCHEMAS[key] ? SCHEMAS[key].desc : T.obj({}); }
   /** Bring an older record up to the current schema version. Returns { rec, newer }. */
-  function migrate(key, rec) {
+  function migrate(key, rec, ctx) {
     if (!U.isObj(rec)) return { rec: rec, newer: false };
     var v = typeof rec.v === 'number' && isFinite(rec.v) ? Math.floor(rec.v) : current(key);
     if (v > current(key)) return { rec: rec, newer: true };
     var r = rec, guard = 0;
     while (v < current(key) && guard++ < 50) {
       var fn = MIGRATIONS[key] && MIGRATIONS[key][v];
-      if (typeof fn === 'function') { try { r = fn(U.copy(r)) || r; } catch (e) { /* keep r; sanitize repairs */ } }
+      if (typeof fn === 'function') { try { r = fn(U.copy(r), ctx || {}) || r; } catch (e) { /* keep r; sanitize repairs */ } }
       v++;
     }
     return { rec: r, newer: false };
