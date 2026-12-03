@@ -28,7 +28,8 @@ Earshot level built only from confirmed ability marks, never lost, with skill me
   is the quietest voice and "follow the quieter voice" wins (Brungart 2001: with a similar voice, scores stop falling below 0 dB). In 1.1 the target's
   level rank among the voices is drawn at random each trial and enters the model as a trial feature; with one other
   voice, which voice is louder is drawn at random and the dial becomes the size of the level difference
-  (12 → 0 dB); with more, each other voice is spread around the planned level (about ±4 dB). A recurring
+  (12 → 0 dB); with more, the ratio stops at 0 dB and each other voice is spread around the planned level (about
+  ±4 dB), because below 0 dB no spread hid the target's rank in simulation (ruling R4). A recurring
   noise is recognised after about 4–10 hearings, without feedback, and remembered for weeks (Agus 2010), so no
   0.5–2-s stretch of a recorded bed is heard more than about 4 times per player per fortnight (needs D4's longer
   beds). Always-on floor: every voice in every mix gets a small loudness drift (about ±1.5 dB, slower than 2 Hz)

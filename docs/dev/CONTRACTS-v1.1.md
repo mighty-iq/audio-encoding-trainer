@@ -156,3 +156,12 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
 - B10 Crowd's voice ladder evened (step 1 = same sex at 2–6 st; near-twin as in M0); B5 raised ceilings where a dial
   sits at its maximum (Repair two lost words or background noise, Strange combined families, Echo longer delays).
 - Unit tests for every generator change; solvers and shortcut responders still pass on 10,000 trials per generator.
+
+## 7. Lead rulings for 1.1 (binding)
+- R4 (2026-12-03 16:28 UTC; answers m1-engine 16:17) Crowd level rank with two or three other voices: the ratio stops at
+  0 dB for any number of other voices (the target is never planned below the others' level), and the others keep their
+  ±4 dB spread around the planned level, so near 0 dB the target is not always the loudest. Below 0 dB the spread
+  cannot hide the rank (sim: the quietest-voice responder wins 86–100 %), and at a party a talker is followed by voice,
+  not by being the quietest. Difficulty beyond 0 dB comes from more voices, closer voices, live movement (swell flips
+  the rank inside a trial), noise beds and space. Check: every level responder within chance + 0.05 in every bin
+  except bins where the target is ≥ 4 dB louder than every other voice (the audible easy end, reported, not failed).
