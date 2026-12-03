@@ -268,3 +268,7 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
 - R8 amended (2026-12-03 21:02 UTC by fix-1 on the lead's instruction): the floor is 400 ms after the answers open.
 - R12 (2026-12-03 21:29 UTC; answers fix-1) Yardstick sets stay outside planned sessions: Home offers a due yardstick as
   its own card, like a Lab check-in; a reload during one restarts it; they never count toward the day's amount.
+- R13 (2026-12-03 21:48 UTC; answers m6-conv) Conversation's "Who said it?" must not be answerable by "whoever talked
+  longest": choose the question's turn so that the talker with the most speech is the answer in about 1/k of trials
+  (k talkers); check with the longest-talker responder within chance + 0.05 in every bin. Item memory: returns of an
+  exchange ask a different question or turn where one is left; the 69-exchange pool is a known 1.1 limit (more in 1.2).
