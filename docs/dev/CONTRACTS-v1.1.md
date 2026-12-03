@@ -229,3 +229,26 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
   to post with the Chimera link, no streak.
 - Store: game record v2 with migration from v1 (venues, cast, badges, pbs, weekly kept). Chimera invitations at
   personal bests, marks, season ends and exports only, never during a set.
+
+## 10. M6 — Conversation, Seek Trace, lilt gate, Lab (builders m6-content, m6-seek, m6-lab; paths per §1)
+- D7 Conversation (new exercise `conversation`): two or three talkers take turns (and sometimes overlap by up to
+  0.5 s) in party noise; the player follows who is speaking (tap the speaker on the field after each turn, or at the
+  end) and answers gist questions about what was said (closed set below the top step, typed at the top step). Dials:
+  noise level, talkers (2–3), overlap, similarity of voices, live movement once unlocked. Content: original scripted
+  exchanges (≥ 60, each 3–5 turns of one sentence, everyday topics), synthesised with the cast's voices and natural
+  voices; recogniser pass on every turn. Two-minute start with its own tutorial. Bet tag: following a conversation
+  (attention switching between talkers; under-tested as training).
+- D8 Seek Trace (bet): a board where the player keeps a finger on a hidden path; the target voice is clearest on the
+  path and degrades with distance from it (continuous audio feedback through ES.audio.live); score = mean tracking
+  error; a ratchet lowers the noise ceiling after each finished board; paths gain corners with level; the search
+  board stays. "Seek weeks" opt-in plan; the help text states the study's dose (median 35 h in 30–60-minute sittings)
+  and that 1.0's Seek copied only the search part.
+- D9 lilt gate: `ES.audio.native.liltOk` stays false until (1) the recogniser passes ≥ 98 % of training clips at
+  ×1.5 and ×0.25 (build-time run in tools/audio, clips failing are flagged per clip and excluded) and (2) the owner
+  marks 20 random processed clips blind on a private check page with ≤ 1 "broken". Then the engine may use the lilt
+  conditions (everyone natural, everyone lively, everyone flat, target apart).
+- Lab E1–E5 (lab builder): E1 open-set check (typed sentences, the 8 held-out natural voices, level rank roved from
+  the start; new form id); E2 Two voices draws new sentences each week; E3 response-time trend on correct trials (same
+  device only); E4 headphone spatial-release check (co-located vs ±90°, difference score); E5 probe items never repeat
+  for a player, sentence probes count from the third run and digits from the second; Lab and diary side by side.
+  Existing probes keep their forms so 1.0 baselines stay comparable.
