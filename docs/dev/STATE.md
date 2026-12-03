@@ -1,20 +1,28 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-03 15:53 UTC
+Updated: 2026-12-03 18:14 UTC
 
 ## Phase
-1.1 — phase 2 (build). The owner said go on 2026-12-03 13:46 UTC (all recommendations kept). Contracts:
-docs/dev/CONTRACTS-v1.1.md. Now M0 = Earshot 1.0.1 (fix release; merging to `main` needs the owner's yes), then M1–M7.
+1.1 — phase 2 (build). Go 2026-12-03 13:46 UTC. 1.0.1 candidate on branch release-1.0.1 waits for the owner's yes
+(test build and checklist published; merged into `build` already). First playable 1.1 test build published
+2026-12-03 18:14 UTC (new artifact; link in BRIEF.md and the status note). Milestones: M0 done (pending release),
+M1 + M2 done and integrated, M3 content merged; M4, M5, M6 in progress.
 
 ## Running subagents
-- m1-engine (dose, stages, mastery, plateau, sims; brief docs/dev/briefs/m1-engine.md) and m2-items (dials, generators:
-  noise mixes, level-rank roving, live dials, ladder, ceilings; brief m2-items.md), both on `build` in this checkout.
-- m3-stimuli on branch m3-stimuli in a separate worktree (container folder wt-stimuli): bigger pools, natural voices,
-  measured rooms, pack layout. Merge into `build` after 1.0.1 is out (rebase onto 6604eba first: its base commit was
-  rewritten for a privacy fix).
-- m0-guide finishing the 1.0.1 PDF on branch release-1.0.1 (worktree wt-release); full browser suites running there.
+- m4-engine (engine follow-ups R7/D1/D2–D5 done; M4 engine side: typed scorer, confusion options, catch trials,
+  strategy fields; plus tmr-dial-in-blocked-sets fix, nearest measured room, bed preload list).
+- m4-ui (shell + js/ex: D1 lazy loader, typed answers UI, Not there, I didn't catch it, version 1.1.0-dev).
+- m5-game (js/game: level, meters, yardsticks, seasons, weekly plan, ghost race, daily minute, keep-it).
+- m6-lab (js/lab: E1–E5). m6-stimuli (data/audio: phon table done; conversations; lilt gate build run; blind-check
+  files outside the repository).
+Not yet briefed: D7 Conversation engine/view, D8 Seek Trace (exB + audio), lilt blind-check page (lead), M7.
 
 ## Done since the last milestone
+- M1/M2 (engine dose, stages, mastery, plateau, B9; items: noise mixes, level-rank roving, floor, swell/pace dials,
+  B5, B10), M2 audio, M3 content (2,030 clips, 138 voices, 42 LibriVox readers, 20 measured rooms, 60-s beds) and the
+  interface (store v2, condition labels, listen-only blocks, Today card) are on `build`. Rulings R4–R7. Unit 320/321
+  at ce747a8 (game-m0 test premise changed by the growing cast); shell real-session suite passes; single test file
+  25.75 MB loads in 4.4 s headless.
 - M0 (1.0.1) built on branch release-1.0.1: one-voice Crowd floor at 0 dB, random near-twin direction + f0gap,
   claim fixes, options after the sound, replay with the words after a miss, version 1.0.1, venue earshot fix, guide
   1.0.1 (35 pp, 193 facts). Candidate checks: unit 242/242; sims as 1.0 (quieter-voice responder: no one-voice trial
@@ -49,15 +57,14 @@ docs/dev/CONTRACTS-v1.1.md. Now M0 = Earshot 1.0.1 (fix release; merging to `mai
   fits 360×640. privacy_check clean on every push.
 
 ## Next three steps
-1. Finish 1.0.1: guide PDF, full browser suites, release single file + sw.js on release-1.0.1, test build and the
-   1.0.1 checklist page; ask the owner's yes; then fast-forward `main` to release-1.0.1 and merge it into `build`.
-2. Before the next push of `build`: rewrite commit times to UTC where a builder committed without TZ=UTC (764a1dc).
-3. Collect m1-engine / m2-items / m3-stimuli; brief the shell for the new UI bits (condition labels, listen-only
-   blocks, today's amount) and write the M4 (answers) contract.
+1. On the owner's yes: fast-forward `main` to release-1.0.1 (from the wt-release worktree) and check Pages.
+2. Collect M4/M5/M6 builders; brief D7 Conversation (engine items + exA view), D8 Seek Trace (exB + audio), the lilt
+   blind-check page; republish the 1.1 test build after each milestone.
+3. M7: independent reviews (stimuli, play/a11y, fresh-player two-minute start, claims), guide 1.1, release prep.
 
 ## Open questions
 - Owner may rename the repo (Pages URL changes with it; the guide and announcement then need a rebuild).
-- Single file 12.98 MB vs the 12 MB target (lazy packs in docs/dev/PLAN-v1.1.md).
+- Single file ~26 MB (R6 allows up to ~28–32 MiB): watch the owner's phone report.
 
 ## Dead ends
 - gh CLI token invalid; api.github.com refused → no repo rename or Pages switch by API (owner taps).
