@@ -373,3 +373,19 @@ incidental draws only from loaded packs, at draw time). Order of work (commit af
    drag after keys; seek.js: progress only inside the band + honest text; loaded-pack draws (fix3-core).
 5. Home/Exercises reach, "1 of 40" explained. 6. Lab M3/M4/Lows, C11-07. 7. Texts C11-03/05/06/08/10, jargon,
    headers at 360/390. 8. Licences (S11-04). 9. L5 logged n/correct. 10. Screenshots, suites, notes.
+
+## 2026-12-04 01:46 UTC — fix3-core: H1, L1, L2, L6 done (M1, L7 next)
+- H1 (d7e8554 + this commit): js/engine/packs.js TARGETS (conversation: beds, natural; far, seek: natural) from the
+  second day, clipsOf/packsOf; js/ui/packgate.js unions clipPacks (fixed sets) or the packs of plan.make's trials;
+  js/core/loader.js emits 'pack:start'. Incidental draws: fix3-items' packOk/fromPacks (d49cee2), Seek's (7d95f35).
+  tests/unit/engine-packs (every exercise × phase: flow, listen-only, make, exposure, tutorials, Trace with a loader
+  that holds only first ∪ packsNeeded: 0 clips outside), core.packgate. tests/e2e/shell_packs.py part 7 (midset;
+  run alone: `tools/with-browser.sh python3 tests/e2e/shell_packs.py --part=midset`, ~4.5 min): returning player,
+  8 exercises + Daily minute + yardstick, packs held 0.4 s, no worker: loads that start inside a set before (07caae4,
+  same test in a scratch worktree) 4 of 13 (far, cast, repair at Crowd's first trial, echo at its third); now 0 of 10.
+- L1: sw.js fill takes no new file after {type:'pause'} and answers paused; pwa.js pauses on route/lab:run/trial:done
+  when not free and asks again when free (state: paused, pauses, resumed). tests/e2e/pwa.py 67/67 (L1: 2 of 13 lazy
+  packs before the set, none during it, completed after).
+- L2: flow.js keeps blockSpecs (fix3-engine ce47e15); tests/unit/core.session-store.test.mjs: same 8-item block after
+  a save/load/rebuild/resume. L6: `node tests/unit/run.mjs --release` (run.mjs ignores -- flags as filters) fails on a
+  stale sw.js; without it a warning.

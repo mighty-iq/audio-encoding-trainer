@@ -10,6 +10,9 @@
   5. After the first session ends, the worker keeps every lazy pack (cache), and a later visit loads one offline.
   6. file:// multi-file build: a lazy pack arrives by script tag; the single file has every pack at load and the
      loader never injects a script.
+  7. RV11-code H1: a returning player's session through every exercise, then a Daily minute and a yardstick, on a
+     server that holds every lazy pack 0.4 s and with no service worker: every pack load that starts while a set runs
+     with a trial on screen (or after its first trial) is counted, and there must be none; the gate loads before.
 Run: tools/with-browser.sh python3 tests/e2e/run_all.py packs     Outputs: tests/out/packs/*.png. MIT licence."""
 import email.utils
 import functools
@@ -343,6 +346,108 @@ def files(h, c, lazy):
     pg.context.close()
 
 
+MIDSET = [('crowd', 3), ('far', 3), ('strange', 2), ('repair', 3), ('echo', 1), ('voices', 3), ('conversation', 3), ('seek', 1)]
+WATCH = """() => { window.__mid = { first: {}, loads: [] };
+  const S = ES.ui.session;
+  const cur = () => { try { return S.active() ? S.state().setIndex + ':' + S.state().id : null; } catch (e) { return null; } };
+  const mark = () => { const i = cur(); if (i !== null && ES.ui.inSet && document.querySelector('.trial-body') && __mid.first[i] === undefined) __mid.first[i] = performance.now(); };
+  new MutationObserver(mark).observe(document.body, { childList: true, subtree: true });
+  ES.hooks.on('pack:start', (e) => { mark(); const i = cur(), b = document.querySelector('.trial-body'), s = S.active() ? S.currentSet() : null;
+    __mid.loads.push({ name: e.name, set: i, ex: s ? s.exId : null, trials: s ? s.results.length : null, inSet: !!ES.ui.inSet,
+      body: b ? b.getAttribute('data-state') : null, mid: !!(ES.ui.inSet && i !== null && (b || __mid.first[i] !== undefined)) }); });
+}"""
+
+
+def drive(pg, limit_s=420):
+    """Play the running session to its end: right answers, Next, set intros, listen-only blocks, Next set; a Seek set
+    is left from the pause sheet once its scene has shown for 3 s (or after 25 s). Returns {trials, sets, gate_failed}."""
+    t0, here, out = time.time(), {'key': None, 't': 0, 'seek': None}, {'trials': 0, 'sets': 0, 'gate_failed': False, 'timeout': False}
+    while True:
+        if time.time() - t0 > limit_s:
+            out['timeout'] = True
+            return out
+        st = pg.evaluate("""() => { const S = ES.ui.session, b = document.querySelector('.trial-body'), a = S.active(), cs = a ? S.currentSet() : null;
+          return { active: a, key: a ? S.state().id + ':' + S.state().setIndex : null, ex: cs ? cs.exId : null, route: ES.core.router.current().name,
+            body: b ? b.getAttribute('data-state') : null, seek: !!document.querySelector('.trial-body.sk-body'),
+            intro: !!document.querySelector('[data-intro-start]'), listen: !!document.querySelector('[data-listen-next]'),
+            nextSet: !!document.querySelector('[data-next-set]'), next: !!document.querySelector('[data-next]:not([disabled])'),
+            endSet: !!document.querySelector('[data-end-set]'), failed: !!document.querySelector('[data-pack-gate="failed"]'),
+            sheet: !!document.querySelector('.sheet') }; }""")
+        if st['failed']:
+            out['gate_failed'] = True
+            return out
+        if not st['active'] and not st['nextSet']:
+            return out
+        if st['key'] != here['key']:
+            here.update(key=st['key'], t=time.time(), seek=None)
+        try:
+            if st['endSet']:
+                pg.click('[data-end-set]')
+            elif st['nextSet']:
+                pg.click('[data-next-set]')
+                out['sets'] += 1
+            elif st['ex'] == 'seek' and st['route'] == 'play':
+                if st['seek'] and not here['seek']:
+                    here['seek'] = time.time()
+                if (here['seek'] and time.time() - here['seek'] > 3) or time.time() - here['t'] > 25:
+                    pg.click('[data-pause]')
+            elif st['sheet'] and not st['body']:
+                close_sheets(pg)
+            elif st['intro']:
+                pg.click('[data-intro-start]')
+            elif st['listen']:
+                pg.click('[data-listen-next]')
+            elif st['body'] == 'answer':
+                answer_current(pg, True)
+                out['trials'] += 1
+            elif st['body'] == 'feedback' and st['next']:
+                pg.click('[data-next]')
+        except Exception:
+            pass                                     # the screen moved on between the look and the tap: look again
+        pg.wait_for_timeout(200)
+
+
+def midset(h, c, lazy):
+    """7: no pack loads inside a set (RV11-code H1)."""
+    srv = Pages()
+    try:
+        for p in lazy.values():
+            srv.hold[p] = 0.4
+        tab = new_tab(h.browser, viewport=(390, 844), real=True, touch=True,
+                      init=preset({'profile': {'v': 1, 'welcomeSeen': 1, 'tutorials': dict(TUTORIALS, conversation=True)}}))
+        pg = tab.page
+        pg.goto(srv.base + '/index.html', wait_until='domcontentloaded', timeout=90000)
+        wait_ready(pg, 60000)
+        close_sheets(pg)
+        # a returning player (began on an earlier day): every set reads its own later packs
+        pg.evaluate("() => { const st = ES.engine.learner.state; st.n = 160; st.d0 = 'Sun Nov 29 2026'; ES.engine.learner.save(); }")
+        c.eq(pg.evaluate("() => ES.engine.packs.phase(ES.engine.learner)"), None, 'mid-set: the player is past the first day')
+        pg.evaluate(WATCH)
+        sets = [{'exId': ex, 'trials': n, 'packs': 'all', 'answer': {'force': True, 'mode': 'tap', 'n': 4}} for ex, n in MIDSET]
+        pg.evaluate("(sets) => { ES.ui.sound.unlock(); ES.ui.session.start({ sets }); }", sets)
+        r = drive(pg)
+        c.ok(not r['timeout'] and not r['gate_failed'] and r['trials'] >= 15, f"mid-set: a session through {len(MIDSET)} exercises played ({r['trials']} trials)", r)
+        # the Daily minute and a yardstick: fixed trials, their packs named by the game (clipPacks)
+        for label, js in (('Daily minute', "() => ES.game && ES.game.daily ? ES.game.daily.plan() : null"),
+                          ('yardstick', "() => ES.game && ES.game.yardstick ? ES.game.yardstick.plan('far') : null")):
+            has = pg.evaluate("(js) => { const p = (0, eval)(js)(); if (!p) return false; ES.ui.session.start(p); return true; }", js)
+            if not has:
+                c.warn(f'mid-set: no {label} plan in this build')
+                continue
+            r2 = drive(pg, 240)
+            c.ok(not r2['timeout'] and not r2['gate_failed'] and r2['trials'] >= 5, f"mid-set: a {label} played ({r2['trials']} trials)", r2)
+        loads = pg.evaluate('window.__mid.loads')
+        mid = [x for x in loads if x['mid']]
+        gate = sorted({x['name'] for x in loads if not x['mid']})
+        c.ok(not mid, f'mid-set: no pack load started inside a set ({len(loads)} loads, all before their sets: {", ".join(gate)})', mid[:8])
+        st = pg.evaluate("() => ES.core.loader.stats()")
+        c.ok(st['failures'] == 0, 'mid-set: no pack failed to load', st)
+        errors(c, tab, 'mid-set')
+        pg.context.close()
+    finally:
+        srv.stop()
+
+
 def run(h):
     c = Checks('packs')
     (OUT / 'packs').mkdir(parents=True, exist_ok=True)
@@ -350,7 +455,10 @@ def run(h):
     if not lazy:
         c.warn('data/packs.js stages no lazy pack: D1 checks skipped')
         return c
-    for part in (first_session, returning, files):
+    only = [a[len('--part='):] for a in getattr(h, 'args', ()) if str(a).startswith('--part=')]
+    for part in (first_session, returning, files, midset):
+        if only and part.__name__ not in only:
+            continue
         try:
             part(h, c, lazy)
         except Exception as e:  # one part crashing is one failure with its reason; the others still run

@@ -8,6 +8,7 @@
    - ensure(names, {onProgress}) → Promise<{ok:[names], failed:[{name, error}]}>: every pack, in parallel; never
      rejects. onProgress({done, total, bytes, bytesTotal, name}) after each pack.
    - missing(names) → the names not loaded yet; present(name); fileOf(name); bytesOf(names); stats().
+   - hooks: 'pack:start' {name} when a load begins, 'pack:loaded' {name, ms, bytes, cached}, 'pack:failed' {name, error}.
    The single offline file inlines every pack (tools/build-single.mjs sets ES_CONFIG.packsInline), so nothing here
    ever injects a script there: every pack is present, and a pack that is not rejects at once.
    ES.audio.assets waits for a clip's pack through pack() (js/audio/assets.js); the shell's "Loading sounds…" card
@@ -60,6 +61,7 @@
     if (present(name)) return Promise.resolve({ name: name, ms: 0, bytes: 0, cached: true });
     if (inline()) return Promise.reject(new Error('pack ' + name + ' is not in this file'));
     if (!jobs[name]) {
+      ES.hooks.emit('pack:start', { name: name });      // a load begins (tests count loads that start inside a set)
       jobs[name] = inject(name).then(function (r) {
         delete jobs[name];
         ES.hooks.emit('pack:loaded', r);

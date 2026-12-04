@@ -5,6 +5,8 @@ A copy of the site (the files of the precache list, with sw.js regenerated for t
 --root) is served from a local http server like GitHub Pages serves the repository. Checks:
   1. the worker installs and every precached URL is in its cache, which is named after the version; the packs that
      load on demand (LAZY, PLAN-v1.1 D1) are not fetched at install, and a fill puts every one of them in the cache;
+     a set that starts during the fill pauses it (no lazy pack requested while the set plays) and it resumes after
+     the set (RV11-code L1);
   2. Chromium parses the manifest without errors, and its icons load with the sizes it states;
   3. an update (a changed file, sw.js rewritten for it) installs and waits; its banner never shows during a set,
      shows after it, and Reload brings in the new version and deletes the old cache; the lazy packs come along;
@@ -57,11 +59,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_GET(self):
+        # every request's start is logged; paths in `hold` answer after a delay (a slow connection for one file)
+        rel = self.path.split('?', 1)[0].lstrip('/')
+        self.server.reqlog.append((time.time(), rel))
+        delay = self.server.hold.get(rel, 0)
+        if delay:
+            time.sleep(delay)
+        return super().do_GET()
+
 
 class Server:
     """A static server on a free local port (normal caching headers, like a static host)."""
     def __init__(self, root):
         self.srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=str(root)))
+        self.srv.hold, self.srv.reqlog = {}, []
         self.base = f'http://127.0.0.1:{self.srv.server_address[1]}'
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
 
@@ -143,8 +155,8 @@ def banner(page, bid):
     return page.locator(f'#banners [data-banner="{bid}"]')
 
 
-def check_install(c, page, site, base, files, lazy):
-    v1 = version_of(site)
+def check_install(c, page, site, server, files, lazy):
+    v1, base = version_of(site), server.base
     st = until(lambda: (sw_state(page) or {}).get('active') == 'activated' and sw_state(page), timeout=40)
     c.ok(st, 'the worker installs and activates', sw_state(page))
     c.eq(page.evaluate('() => ES.core.pwa.state().reason'), 'ok', 'pwa.js registered it (reason ok)')
@@ -161,13 +173,37 @@ def check_install(c, page, site, base, files, lazy):
     H.close_sheets(page)
     c.ok(until(lambda: sw_state(page)['controlled'], timeout=10), 'after a reload the page is controlled by the worker')
     c.eq(worker_version(page), v1, 'the worker reports the version of sw.js')
-    # plan D1: after the first visit the worker keeps the lazy packs too (pwa.js asks after a session)
-    c.ok(page.evaluate("() => ES.core.pwa.fill('test')"), 'fill: pwa.js asks the worker for the lazy packs')
-    filled = until(lambda: page.evaluate('() => ES.core.pwa.state().filled'), timeout=60)
-    c.ok(filled and filled['ok'] == len(lazy) and filled['failed'] == 0, 'fill: the worker answers with every lazy pack fetched', filled)
+    # plan D1: after the first visit the worker keeps the lazy packs too (pwa.js asks after a session); RV11-code L1:
+    # a set that starts meanwhile pauses it (the files in flight finish, no new one starts) until the set is over
+    check_pause(c, page, server, lazy)
     have = set(next(iter(caches_now(page).values()), []))
     c.ok({base + '/' + f for f in lazy} <= have, 'fill: every lazy pack is in the cache', sorted({base + '/' + f for f in lazy} - have)[:5])
     return v1
+
+
+def check_pause(c, page, server, lazy):
+    srv = server.srv
+    srv.hold = {f: 1.2 for f in lazy}                                # a slow connection: the fill takes several seconds
+    page.evaluate("""() => ES.core.store.update('profile', (p) => { p.welcomeSeen = p.welcomeSeen || 1;
+      p.tutorials = Object.assign({}, p.tutorials, { crowd: true }); })""")
+    n0 = len(srv.reqlog)
+    lazy_reqs = lambda: [(t, p) for t, p in srv.reqlog[n0:] if p in lazy]
+    c.ok(page.evaluate("() => ES.core.pwa.fill('test')"), 'fill: pwa.js asks the worker for the lazy packs')
+    c.ok(until(lambda: len(lazy_reqs()) >= 2, timeout=20), 'L1: the worker is fetching lazy packs', len(lazy_reqs()))
+    page.evaluate("() => { ES.ui.session.start({ sets: [{ exId: 'crowd', trials: 3, packs: 'first' }] }); }")
+    page.wait_for_function("() => ES.ui.inSet && ES.core.pwa.state().pauses >= 1", timeout=10000)
+    t_pause, n_at = time.time(), len(lazy_reqs())
+    st = until(lambda: (lambda s: s if not s['filling'] else None)(page.evaluate('() => ES.core.pwa.state()')), timeout=20)
+    c.ok(st and st['wantFill'] == 'resume' and not st['filled'], 'L1: the set paused the fill; the worker finished the files in flight and stopped', st)
+    time.sleep(3.0)
+    late = [p for t, p in lazy_reqs() if t > t_pause + 0.5]
+    c.ok(not late and n_at < len(lazy), f'L1: no lazy pack was requested while the set played ({n_at} of {len(lazy)} before it)', late)
+    c.ok(page.evaluate('() => ES.ui.inSet'), 'L1: the set was still running')
+    page.evaluate("() => { ES.ui.session.endSetEarly(); ES.ui.session.finish(); }")
+    filled = until(lambda: page.evaluate('() => ES.core.pwa.state().filled'), timeout=90)
+    st = page.evaluate('() => ES.core.pwa.state()')
+    c.ok(filled and filled['failed'] == 0 and st['resumed'] >= 1, 'L1: after the set the fill carried on and completed', st)
+    srv.hold = {}
 
 
 def check_manifest(c, ctx, page, base):
@@ -363,7 +399,7 @@ def main():
             tab = H.Tab(ctx.new_page())
             page = tab.page
             open_app(page, server.base + '/')
-            v1 = check_install(c, page, site, server.base, files, lazy)
+            v1 = check_install(c, page, site, server, files, lazy)
             check_manifest(c, ctx, page, server.base)
             v2 = check_update(c, page, site, v1)
             check_mismatch(c, page, site, v2)

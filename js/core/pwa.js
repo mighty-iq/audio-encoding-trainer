@@ -11,7 +11,9 @@
    1.1 plan D1: the worker installs with the files index.html loads (the packs staged 'first' among them); the packs
    that load on demand are fetched by the worker for offline use after the first visit: a {type:'fill'} message after
    a session ends, or FILL_DELAY_MS into a later visit of a player who has trained before, never during a set (the
-   worker answers {type:'filled'}; state().filled).
+   worker answers {type:'filled'}; state().filled). RV11-code L1: a fill still running when a set (a trial screen, a
+   Lab run, quiet mode) starts is paused ({type:'pause'}: the files in flight finish, no new one starts) and asked
+   again once the player is free; state() reports paused, pauses and resumed.
    In-app browsers (Discord, Instagram, Facebook/Messenger, TikTok, Snapchat, LINE, X/Twitter; known by their user
    agent, never a generic Android webview such as the Claude app's) may drop storage and block downloads: a lasting
    banner asks the player to open Earshot in their browser, with Dismiss. The dismissal is kept per device in
@@ -99,7 +101,7 @@
 
   // ---- the service worker ----
   var S = { started: false, reason: null, registered: false, waiting: false, offered: false, version: null, error: null, notice: null, app: null,
-    lazy: null, lazyCached: null, filling: null, filled: null, wantFill: null };
+    lazy: null, lazyCached: null, filling: null, filled: null, wantFill: null, paused: false, pauses: 0, resumed: 0, fillId: 0 };
   var FILL_DELAY_MS = 15000;
   var reg = null, lastCheck = 0, reloading = false, reloaded = false;
   function reload() {
@@ -153,7 +155,7 @@
     sw.addEventListener('message', function (ev) {
       var d = ev.data || {};
       if (d.type === 'version') { S.version = d.version; if (typeof d.lazy === 'number') { S.lazy = d.lazy; S.lazyCached = d.lazyCached; } }
-      if (d.type === 'filled') { S.filling = null; S.filled = { at: Date.now(), ok: (d.ok || []).length, failed: (d.failed || []).length, version: d.version }; }
+      if (d.type === 'filled') filled(d);
     });
     sw.register(root + 'sw.js', { scope: root, updateViaCache: 'none' }).then(function (r) {
       reg = r;
@@ -178,14 +180,35 @@
     if (S.filling || S.filled || ES.ui.inSet) return false;
     if (!reg) { if (S.reason === 'ok' || !S.reason) S.wantFill = reason || 'asked'; return !!S.wantFill; }   // once registered
     S.wantFill = null;
-    var sw = win.navigator.serviceWorker;
-    S.filling = reason || 'asked';
+    var sw = win.navigator.serviceWorker, id = ++S.fillId;
+    S.filling = reason || 'asked'; S.paused = false;
     Promise.resolve(reg.active || (sw && sw.ready && sw.ready.then(function (r) { return r.active; }))).then(function (w) {
-      if (!w) { S.filling = null; return; }
-      try { w.postMessage({ type: 'fill' }); } catch (e) { S.filling = null; }
-    }, function () { S.filling = null; });
+      if (!w) { if (S.fillId === id) S.filling = null; return; }
+      try { w.postMessage({ type: 'fill', id: id }); } catch (e) { if (S.fillId === id) S.filling = null; }
+    }, function () { if (S.fillId === id) S.filling = null; });
     return true;
   }
+  /** A set (or a trial screen, a Lab run, quiet mode) started while the worker fills: it finishes the files in flight
+      and takes no new one until the player is free again (RV11-code L1). */
+  function pauseFill() {
+    if (!S.filling || S.paused || !reg || !reg.active) return false;
+    try { reg.active.postMessage({ type: 'pause' }); } catch (e) { return false; }
+    S.paused = true; S.pauses++;
+    return true;
+  }
+  /** The worker's answer to the latest fill: done, or paused with files left (asked again once the player is free). */
+  function filled(d) {
+    if (typeof d.id === 'number' && d.id !== S.fillId) return;            // an earlier request's answer
+    S.filling = null;
+    if (d.paused) {
+      S.paused = false; S.wantFill = 'resume';
+      whenFree(function () { if (S.wantFill === 'resume' && fill('resume')) S.resumed++; });
+      return;
+    }
+    S.paused = false;
+    S.filled = { at: Date.now(), ok: (d.ok || []).length, failed: (d.failed || []).length, version: d.version };
+  }
+  function busyNow() { if (S.filling && !S.paused && !free()) pauseFill(); }
 
   // ---- the in-app browser notice ----
   function dismissed() { try { return !!win.localStorage.getItem(KEY); } catch (e) { return false; } }
@@ -216,11 +239,13 @@
 
   ES.core.pwa = {
     KEY: KEY, TEXT: TEXT, APPS: APPS, inApp: inApp, canRegister: canRegister, noticeAllowed: noticeAllowed,
-    env: readEnv, start: start, update: update, applyUpdate: applyUpdate, fill: fill, FILL_DELAY_MS: FILL_DELAY_MS,
+    env: readEnv, start: start, update: update, applyUpdate: applyUpdate, fill: fill, pause: pauseFill, FILL_DELAY_MS: FILL_DELAY_MS,
     state: function () { var o = {}; Object.keys(S).forEach(function (k) { o[k] = S[k]; }); o.pending = pending.length; return o; }
   };
   if (doc) {
     ['app:ready', 'set:done', 'session:done', 'route', 'lab:run'].forEach(function (h) { ES.hooks.on(h, soon); });
+    // L1: a set, a trial screen or a Lab run begins (play and the Lab's run mount through the router; trials report)
+    ['route', 'lab:run', 'trial:done'].forEach(function (h) { ES.hooks.on(h, busyNow); });
     ES.hooks.on('app:ready', start);
     ES.hooks.on('session:done', function (ev) { if (ev && !ev.demo && !ev.empty) whenFree(function () { fill('session'); }); });
   }

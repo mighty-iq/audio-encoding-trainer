@@ -12,9 +12,10 @@
      installed worker then waits.
    - message {type:'skipWaiting'}: the player tapped Reload on "A new version of Earshot is ready".
      {type:'version'}: answers {type:'version', version, cache, files, lazy, lazyCached} (for tests and support).
-     {type:'fill'}: fetch the LAZY files this cache lacks, two at a time, so everything works offline after the first
-     visit (js/core/pwa.js sends it after a session or on a later visit, never during a set); answers {type:'filled',
-     version, ok, failed}.
+     {type:'fill', id}: fetch the LAZY files this cache lacks, two at a time, so everything works offline after the
+     first visit (js/core/pwa.js sends it after a session or on a later visit, never during a set); answers
+     {type:'filled', version, id, ok, failed, paused}. {type:'pause'}: a set started (RV11-code L1): the files in flight
+     finish, no new one starts, and the run answers paused: true; the next {type:'fill'} carries on.
    - activate: delete this scope's older Earshot caches (other apps on the same origin are left alone).
    - fetch: FILES and LAZY files cache-first; a LAZY file not cached yet comes from the network and is kept when its
      bytes match; loading the app's folder or index.html (any query string) gets the cached index.html; everything
@@ -306,21 +307,26 @@ function precache() {
     });
   });
 }
-/** The LAZY files this version's cache lacks, fetched two at a time; a file that fails is reported, not fatal. */
-var filling = null;
+/** The LAZY files this version's cache lacks, fetched two at a time; a file that fails is reported, not fatal.
+    While `paused` (a set is playing: RV11-code L1) no new file is taken: the files in flight finish, the rest wait,
+    and the run ends with paused: true; the page asks again after the set. */
+var filling = null, paused = false;
 function fill() {
   if (filling) return filling;
-  var ok = [], failed = [];
+  var ok = [], failed = [], waiting = 0;
   filling = caches.open(CACHE).then(function (cache) {
     return pool(LAZY, 2, function (f) {
+      if (paused) { waiting++; return Promise.resolve(null); }
       var url = new URL(f[0], BASE).href;
       return cache.match(url).then(function (have) {
         if (have) return null;
+        if (paused) { waiting++; return null; }
         return fromNetwork(url, f[1]).then(function (r) { return cache.put(url, r).then(function () { ok.push(f[0]); }); },
           function () { failed.push(f[0]); });
       });
     });
-  }).then(function () { filling = null; return { ok: ok, failed: failed }; }, function (e) { filling = null; return { ok: ok, failed: failed.concat([String(e && e.message || e)]) }; });
+  }).then(function () { filling = null; return { ok: ok, failed: failed, paused: waiting > 0 }; },
+    function (e) { filling = null; return { ok: ok, failed: failed.concat([String(e && e.message || e)]), paused: waiting > 0 }; });
   return filling;
 }
 function lazyCached() {
@@ -345,9 +351,13 @@ self.addEventListener('message', function (ev) {
     ev.waitUntil(lazyCached().then(function (n) {
       src.postMessage({ type: 'version', version: VERSION, cache: CACHE, files: FILES.length, lazy: LAZY.length, lazyCached: n });
     }));
+  } else if (d.type === 'pause') {
+    paused = true;                                   // a set started: finish the files in flight, take no new one
   } else if (d.type === 'fill') {
-    ev.waitUntil(fill().then(function (r) {
-      if (src) src.postMessage({ type: 'filled', version: VERSION, ok: r.ok, failed: r.failed });
+    paused = false;                                  // the page is free: a paused run still draining is followed by a new one
+    var run = filling ? filling.then(function (r) { return r.paused && !paused ? fill() : r; }) : fill();
+    ev.waitUntil(run.then(function (r) {
+      if (src) src.postMessage({ type: 'filled', version: VERSION, id: d.id, ok: r.ok, failed: r.failed, paused: !!r.paused });
     }));
   }
 });
