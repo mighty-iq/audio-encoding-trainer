@@ -65,6 +65,7 @@
       U.el('div', { class: 'trial-field' }, svg), U.el('div', { class: 'trial-text' }, [cue && ES.ui.trialCue ? ES.ui.trialCue.el(cue) : null, primeEl, prompt, status, fb, live]),
       answerBox, actions]);
     host.appendChild(body);
+    watchTiny(body.firstChild);
     panel = ES.ui.answerBox ? ES.ui.answerBox(trial, onAnswer, { plain: mode !== 'set', onAgain: onAgain, onPick: onPick }) : ES.ui.answerPanel(q.slots, onAnswer, { enabled: false, onPick: onPick });
     answerBox.appendChild(panel.el);
     // Hear first, then choose (M0.4): hidden (visibility), not removed, so nothing moves when the options appear.
@@ -409,6 +410,16 @@
     };
     ES.ui.trialView.current = handle;     // the running trial (tests and playtest reports read it)
     return handle;
+  }
+  /* fix4-ui (FRESH-C 8): on a short phone the answer panel squeezes the field to a thumbnail, where its words (ring
+     distances, voice labels, "you") would be a few pixels tall: below TINY_PX they step aside (the condition line and the
+     bar say the same). One observer, watching the field of the trial on screen. */
+  var tinyRO = null, TINY_PX = 160;
+  function watchTiny(el) {
+    if (!el || !win.ResizeObserver) return;
+    if (!tinyRO) tinyRO = new win.ResizeObserver(function (en) { en.forEach(function (e) { var r = e.contentRect; e.target.classList.toggle('is-tiny', Math.min(r.width, r.height) < TINY_PX); }); });
+    tinyRO.disconnect();
+    tinyRO.observe(el);
   }
 
   ES.ui.trialView = { run: run, renderAudio: TA.render, FOIL_WORDS: FOIL_WORDS, WORDS_LEAD_MS: WORDS_LEAD_MS,

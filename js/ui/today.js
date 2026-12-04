@@ -31,8 +31,9 @@
   }
   /** fix4-ui (RV11b-C3, FRESH-C 7): the example is a row whose numbers are trials when the card has one; an Echo, Seek or
       Conversation row counts each trial as 2 or 3, so its example says how many trials its count holds. */
+  function exampleRow(rs) { var plain = rs.filter(function (x) { return x.heardNeed <= 0; }); return plain.filter(function (x) { return x.unit === 1; })[0] || plain[0] || null; }
   function explain(rs) {
-    var plain = rs.filter(function (x) { return x.heardNeed <= 0; }), r = plain.filter(function (x) { return x.unit === 1; })[0] || plain[0];
+    var r = exampleRow(rs);
     if (!r) return 'Trials done today, of the amount that makes a full day for each exercise.';
     var n = Math.min(r.scored, r.need), head = '“' + n + ' of ' + r.need + '”: ';
     if (r.unit > 1) {
@@ -46,7 +47,8 @@
     opts = opts || {};
     var rs = rows(exIds);
     if (!rs.length) return null;
-    var units = rs.filter(function (r) { return r.unit > 1; }).map(function (r) { return 'a' + (r.ex === 'echo' ? 'n ' : ' ') + r.name + ' trial counts as ' + r.unit; });
+    var ex0 = exampleRow(rs);                                // its example already says how its trials count
+    var units = rs.filter(function (r) { return r.unit > 1 && r !== ex0; }).map(function (r) { return 'a' + (r.ex === 'echo' ? 'n ' : ' ') + r.name + ' trial counts as ' + r.unit; });
     var maxEx = E().dose && E().dose.DOSE ? E().dose.DOSE.maxEx : 3;
     return U.el('section', { class: 'card today', 'data-today': '', 'aria-label': 'Today’s amount' }, [
       U.el('h2', { class: 'h-small' }, opts.title || 'Today'),

@@ -69,7 +69,8 @@ html.in-trial #banners { display: none; }
 .f-ring-outer { stroke: var(--ink-3); }
 /* fix4-ui (FRESH-C 8): ring labels a little larger, with a knockout halo in the page colour so a room outline or an
    axis that crosses one never runs through its letters */
-.f-dist { font: 600 8.5px var(--mono); fill: var(--ink-3); paint-order: stroke; stroke: var(--bg); stroke-width: 2.6px; stroke-linejoin: round; }
+.f-dist { font: 500 8px var(--mono); fill: var(--ink-3); paint-order: stroke; stroke: var(--bg); stroke-width: 2.6px; stroke-linejoin: round; }
+.trial-field.is-tiny .f-dist, .trial-field.is-tiny .f-label, .trial-field.is-tiny .f-you-label { display: none; }   /* js/ui/trialview.js watchTiny */
 .f-room { fill: none; stroke: var(--ink-2); stroke-width: 1.3; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
 .f-you { fill: var(--ink); }
 .f-you-tick { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
