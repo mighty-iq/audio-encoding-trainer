@@ -219,3 +219,16 @@ DECISIONS.md: the law (15 dB by 3 m, d0 0.4 m), the ratchet steps, the catch and
   (new, 17/17; 4x CPU): prepare 510 ms cold (1.0: 214), later median 144 ms, start ≤ 25 ms once prepared.
 - Voices (a703ce5): own-voices practice bar splits "level" (gives way) from its value (kept whole).
 - Runs: ex_b_tutorial, ex_b_own, ex_b_trace 44/44, ex_b_layout --quick, ex_b_map, ex_b_sound pass.
+
+## 2026-12-04 02:36 UTC — fix3-ui (brief docs/dev/briefs/fix3-ui.md)
+- Seek: tutorial with a marked example (ES.ex._seekTrace.example: the voice on the path, 2.5 m off, back on; picture
+  and words change only in silences), how a board ends, finger/mouse/keys wording; Trace: "Hear the voice alone
+  (optional)" with a playing state, a 1-s-step time bar while tracing, "1 corner: the path turns once", status not a
+  live region (announced before and after the sound), a press on the dot takes over from the keys, keyboard pause
+  text, honest results (share of time in the band), practice not counted (api.practice) and "Start the set" after an
+  unfinished practice. Engine (js/engine/items/seek.js): loaded packs only (clipOk via data.packOk), progress only
+  inside the band (ride/back rules), practice line 5–7.5 m in 40 s, R14 search scenes (cohort decoys, cue answers,
+  crossed preview). Echo: "Which name did you hear?", sound-alike wording. Voices: the first two voices ≥ 40 Hz apart.
+  voices-own: 44 px consent row.
+- Measured: Echo's first scored trial 35.8 s (machine); Seek's first scored board 21.2 s after the tutorial opens
+  (immediate taps, the practice traced in 7 s).

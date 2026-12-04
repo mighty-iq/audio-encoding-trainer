@@ -216,3 +216,15 @@ Next: rerun ex_a_tutorial.py --miss once the shell fix lands; then final report.
 - js/ex/conversation.js Help: the conversation may be joined late or left early (R13 versions, 325da44).
 - js/ex/far.js Help: a recorded room counts by the distance it sounds like (62aa9c6).
 - tests/e2e/run_all.py runs ex_conv.py (41/41); ex_a_tutorial (both) and ex_a_layout --quick pass after the bar change.
+
+## 2026-12-04 02:36 UTC — fix3-ui (brief docs/dev/briefs/fix3-ui.md)
+- Far: tutorial = example + two practice steps (1.5 m; 6 m with 0.8 s echo and noise) + a one-line ending (C11-08 "that
+  is Far's bet"); a miss replays the second phrase alone with its words; feedback plain words first ("the echo is much
+  louder than the voice itself (…)"); Help: a recording joins about half the trials (C11-03).
+- Conversation: one practice conversation (2 tries), shorter captions; talkers' dots apart on the map (FRESH-A L12);
+  sound-alike lines only for real sound-alikes; Help: recordings on about half, typed answers to the questions.
+- Crowd: "a name first, its call sign"; short ending. Strange: plain accent wording. Repair: R14 wording (the sentence
+  narrows the word to a kind of thing; the sound decides), textFor per drawn item, "doesn't fit here", no context
+  named for call-sign phrases, short ending. Kit: verb() 'pick' with a mouse, alike(), a run's items remembered.
+- Measured (390×844, immediate taps, one near miss and one full miss where there are steps): first scored trial's
+  answers open at Far 44.5 s, Crowd 29.5 s, Strange 31.9 s, Repair 28.0 s, Conversation 50.9 s (one near miss).

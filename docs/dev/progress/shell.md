@@ -389,3 +389,35 @@ incidental draws only from loaded packs, at draw time). Order of work (commit af
 - L2: flow.js keeps blockSpecs (fix3-engine ce47e15); tests/unit/core.session-store.test.mjs: same 8-item block after
   a save/load/rebuild/resume. L6: `node tests/unit/run.mjs --release` (run.mjs ignores -- flags as filters) fails on a
   stale sw.js; without it a warning.
+- 2026-12-04 01:54 UTC — fix3-ui status: committed 7d95f35 (Seek engine), d524d9c (tasks 1–8 main work). Done since: toast.clear on set
+  start (P11), Today "40 of 40 (+8)" (P10), Results "Played:" levels and minutes only in playtest (P13, P14), no Today
+  card after fixed sets (P20), listen block "Skip the rest" (P15), bar value fallbacks, shorter extra-key tips. Open:
+  run shell/ex_a/ex_b/lab suites and fix; desktop + 360 screenshots of Seek, Lab, Credits; final notes per file.
+
+## 2026-12-04 02:36 UTC — fix3-ui: done (brief docs/dev/briefs/fix3-ui.md; commits 7d95f35 d524d9c d11ca4d 2acd15b e430b2c eeaf453)
+- Tutorial runner (js/ui/tutorial.js): step.tries (default 3), a partly right answer moves on (step.partOk), retries say
+  "Try a new one" and "A new one." (the kit remembers a whole run: never words just shown), step.textFor(trial), kind
+  'show' (an exercise's own example: Seek), Chimera link a 44 px target (.chimera-tap; footer too), click/pick wording
+  with a mouse.
+- Trials (answer.js, answerbox.js, trialview.js, trialcue.js, play.js): a picked key is filled and "Your answers: lamp ·
+  …" echoes picks (desktop: "keys 1–4, top row first"); extra keys explained once (profile.cards x-again, x-notthere)
+  and keep focus (aria-disabled); typing layout holds while focus is in the answer box; hedge note on typed slots;
+  live region: short verdict + typed counts; the condition in the hidden heading and the "Answer now" announcement;
+  condition label wraps, "Condition:" hidden word, "New" only on a change, explained once (cue-new); a right answer
+  moves on after 2–5 s (1.2 s + 0.22 s a word), a tap holds it, Settings "Wait for me after each answer" (waitNext);
+  sideways: extras hidden in feedback, typing drops the picture column; viewport interactive-widget=resizes-content.
+- Play bar: dial names that do not fit step aside, values fall back to after the last comma or the first number;
+  Path keeps its step; practice boards (api.practice) are not trial 1; dots, heading and Pause agree (onScreen).
+- Home "Play one exercise"; Exercises jump chips; Today explains its counts and stops at the amount (+n); Results
+  "Played:" levels, labelled trial marks, minutes only in playtest builds, no Today card after fixed sets; toasts
+  cleared at a set's start; listen-only "Skip the rest"; About, Results, widgets texts (C11-05, C11-06, C11-10);
+  storage banner for a record kept un-migrated (fix3-core L7); licences/ + build-licences (S11-04); session log n and
+  correct = scored trials (L5); harness knows three browser slots.
+- Tests: unit 30 new (ex-seek-fix3 3, ex-fix3 5, lab-fix3 3; exa-views updated); shell_fix3.py (new, 30 checks).
+  Browser: shell 1,212/1,220 then the 8 updated checks 366/366 on rerun (m0, m12, m4, round1, round2, fix3); ex_a
+  tutorial 66/66 and --miss 74/74; ex_a_layout 35/35; ex_b_tutorial (seek) 26/26 and --miss 29/29; ex_b_trace 44/44,
+  ex_b_layout 99/99, map 15/15, own 21/21, sound 12/12, crowd 17/17; ex_conv 38/38.
+- Open: tests/unit/engine-conv-view.test.mjs:19 expects the five-step Conversation tutorial (now four; requests);
+  FRESH-B M6/FRESH-A L14 (a set ended after one trial counts as a session: the shared definition in widgets, the
+  planner and the game); engine condition names ("Level difference", "Other-language model"), FRESH-A L13 (a word in
+  both rows, Strange generator), packgate's L2/L3 (fix3-core).

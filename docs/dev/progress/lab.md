@@ -320,3 +320,11 @@ and answer speed.
 - a37229a: Two voices' short text "Follow one voice you never train with while two others talk over it." True for
   both forms (1.0: held-out recorded talker; weekly: held-out synthetic voices); no comma, as the Lab card shows the
   text up to its first comma. Unit lab 56/56; run_all --only=lab 171/171.
+
+## 2026-12-04 02:36 UTC — fix3-ui (brief docs/dev/briefs/fix3-ui.md)
+- schedule.js: a baseline block is done for the day only when its runs are all in; ended runs leave it open (due.resume,
+  "Today's block goes on where it stopped."); tests/unit/lab-fix3.test.mjs 3/3.
+- runner.js: "Part n of m" in the bar, practice runs in words on the intro; results at the range's end read "about X or
+  worse/better" without a margin; every result says which way is better (probe.reads: Matrix, Digits, Two voices,
+  Open); pause sheet: ending leaves today's baseline block open. probes: C11-07 wording. Digits: OK key, the third
+  digit sends after 1.5 s (⌫ corrects), Enter sends. lab_common taps OK.
