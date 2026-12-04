@@ -168,7 +168,9 @@ def typed_round(page, rep, tr, tag):
     harness.wait_open(page)
     lay = page.evaluate("""() => { const f = document.querySelector('.answer-type');
       return f ? { layout: f.getAttribute('data-layout'), labels: Array.from(f.querySelectorAll('.answer-label')).map((l) => l.textContent), n: f.querySelectorAll('.type-input').length } : null; }""")
-    rep.check(tag + ': one typed line per question, labelled with it', lay and lay['layout'] == 'each' and lay['n'] == 2 and lay['labels'] == tr['labels'], lay)
+    # R17 (fix3-conv): a typed round asks one or two questions; two get a labelled line each, one gets a single line
+    two = len(tr['labels']) > 1
+    rep.check(tag + ': one typed line per question, labelled with it', lay and ((lay['layout'] == 'each' and lay['n'] == 2 and lay['labels'] == tr['labels']) if two else (lay['n'] == 1)), lay)
     page.locator('[data-typed="0"]').focus()
     page.set_viewport_size({'width': 360, 'height': 360})        # a phone keyboard takes the lower half
     time.sleep(0.3)
@@ -176,7 +178,7 @@ def typed_round(page, rep, tr, tag):
       return r.top >= 0 && r.bottom <= innerHeight; })""")
     rep.check(tag + ': with the keyboard open the line and Done stay in view', all(vis), vis)
     clear = page.evaluate("""() => { const p = document.querySelector('.trial-prompt').getBoundingClientRect(),
-      l = document.querySelector('.answer-type .answer-label').getBoundingClientRect();
+      l = (document.querySelector('.answer-type .answer-label') || document.querySelector('.answer-type .type-input')).getBoundingClientRect();
       return { prompt: Math.round(p.bottom), line: Math.round(l.top), ok: p.bottom <= l.top + 1 }; }""")
     rep.check(tag + ': with the keyboard open the prompt stays clear of the first line', clear['ok'], clear)
     C.shot(page, tag + '-keyboard')

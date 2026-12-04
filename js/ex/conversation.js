@@ -32,7 +32,7 @@
     ],
     helpData: function () {
       return {
-        goal: 'Two or three people talk at a party, one after another. Listen to the whole conversation. Then answer a question about what was said and say who said it: Voice 1 is whoever speaks first. At the top step you type the answers to two questions instead.',
+        goal: 'Two or three people talk at a party, one after another. Listen to the whole conversation. Then answer a question about what was said and say who said it: Voice 1 is whoever speaks first. At the top step you type your answers to the questions instead.',
         dials: {
           snr: 'How loud the voices are against the party around them. Below 0 dB the party is louder than the voices. The party is mixed fresh for every conversation: a babble of other talkers, a synthetic noise and, on about half the conversations, a stretch of a real party or café recording.',
           talkers: 'Two voices or three.',
