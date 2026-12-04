@@ -1,8 +1,9 @@
 // M4 sims (CONTRACTS-v1.1 §8 checks): (A) a guessing responder gains nothing from typed rounds — responders that hear
 // nothing, on the data as built: tapping a random option (the closed-set chance) against typing the most frequent
 // past answer of the slot, a random past answer, or a list of the six most frequent in one line; (B) "not there"
-// trials stay ≤ 5 % of scored trials for daily players past their first week, through the planner and flow.
-// Usage: node tests/sim/answers.mjs [--trials 3000] [--players 3] [--days 21] [--json out.json]
+// trials stay ≤ 5 % of scored trials for daily players past their first week, through the planner and flow; (C) R15:
+// typing two or three candidates, every option, or every word heard never beats committing to one of two.
+// Usage: node tests/sim/answers.mjs [--trials 3000] [--hedge-trials 1500] [--players 3] [--days 21] [--json out.json]
 import fs from 'node:fs';
 import { loadEngine } from './load.mjs';
 import { randomSetting } from './solver.mjs';
@@ -47,6 +48,51 @@ export function guessing({ trials = 3000 } = {}) {
   return out;
 }
 
+// (C) R15 (RV11-science H1): a listener who narrowed a slot to two or three candidates and types them all, or types
+// every option, or (Crowd) every word heard, scores no more than one who commits to one of the two. Real generated
+// trials of every exercise with a typed step; the second candidates are the closest options (another voice's word or a
+// sound-alike first), the way a listener's doubt would run.
+const TYPED_EX = ['crowd', 'far', 'strange', 'repair', 'echo', 'voices', 'conversation'];
+export function hedging({ trials = 1500 } = {}) {
+  const ES = loadEngine({ realData: true }), E = ES.engine, out = {};
+  if (ES.data.__fixture) return { skipped: 'no data as built' };
+  const rr = ES.core.rng('hedge'), RANK = { masker: 0, neighbour: 1, error: 1, phoneme: 1, context: 2, number: 2 };
+  for (const ex of TYPED_EX) {
+    if (!E.items[ex] || (E.items[ex].ready && !E.items[ex].ready())) continue;
+    const r = { slots: 0, commit: 0, two: 0, three: 0, options: 0, heard: 0, heardN: 0 }, each = ex === 'echo' || ex === 'conversation';
+    for (let s = 0; s < trials; s++) {
+      const rng = ES.core.rng('h:' + ex + ':' + s), st = randomSetting(ES, ex, rng.fork('set'));
+      let sp;
+      try {
+        sp = E.items[ex].make(rng.fork('m'), { dials: st.dials, focus: Object.keys(st.dials)[0], answer: { mode: 'type' } },
+          { breadth: st.breadth, headphones: st.hp, playerSeed: 'h', task: ex === 'voices' ? (s % 2 ? 'find' : 'who') : undefined, met: ex === 'voices' ? E.items.voices.cast().slice(0, 8) : undefined, packs: 'all' });
+      } catch (e) { continue; }
+      const slots = sp.question.slots.filter((sl) => sl.kind !== 'locate' && sl.options && sl.options.length > 2);
+      if (!slots.length || slots.length !== sp.question.slots.length) continue;
+      sp.question.mode = 'type'; if (each) sp.question.typeLayout = 'each';
+      const near = (sl) => sl.options.filter((o) => o !== sl.answer).map((o) => ({ o, k: RANK[(sl.foils || {})[o]] ?? 3, x: rr.next() })).sort((a, b) => a.k - b.k || a.x - b.x).map((z) => z.o);
+      const shuffle = (a) => a.map((x) => [rr.next(), x]).sort((p, q) => p[0] - q[0]).map((z) => z[1]);
+      const resp = (f) => (each ? { typed: slots.map(f), mode: 'type' } : { typed: slots.map(f).join(' '), mode: 'type' });
+      const cand = slots.map((sl) => near(sl));
+      const rc = E.score(sp, resp((sl, i) => (rr.next() < 0.5 ? sl.answer : cand[i][0])));
+      const r2 = E.score(sp, resp((sl, i) => shuffle([sl.answer, cand[i][0]]).join(' ')));
+      const r3 = E.score(sp, resp((sl, i) => shuffle([sl.answer, cand[i][0], cand[i][1]]).join(' ')));
+      const ro = E.score(sp, resp((sl) => shuffle(sl.options.slice()).join(' ')));
+      // Crowd: every word every voice said, the call sign first (the review's "every word heard")
+      const rh = ex === 'crowd' ? E.score(sp, resp((sl) => shuffle([sl.answer].concat(sl.options.filter((o) => (sl.foils || {})[o] === 'masker'))).join(' '))) : null;
+      slots.forEach((sl, i) => {
+        r.slots++; r.commit += rc.slots[i].correct ? 1 : 0; r.two += r2.slots[i].correct ? 1 : 0; r.three += r3.slots[i].correct ? 1 : 0; r.options += ro.slots[i].correct ? 1 : 0;
+        if (rh && Object.values(sl.foils || {}).includes('masker')) { r.heardN++; r.heard += rh.slots[i].correct ? 1 : 0; }
+      });
+    }
+    const f = (x, n) => +(x / Math.max(1, n)).toFixed(3);
+    out[ex] = { slots: r.slots, commitOfTwo: f(r.commit, r.slots), typedTwo: f(r.two, r.slots), typedThree: f(r.three, r.slots), typedOptions: f(r.options, r.slots) };
+    if (ex === 'crowd') out[ex].everyWordHeard = f(r.heard, r.heardN);
+    out[ex].pass = ['typedTwo', 'typedThree', 'typedOptions', 'everyWordHeard'].every((k) => out[ex][k] === undefined || out[ex][k] <= out[ex].commitOfTwo);
+  }
+  return out;
+}
+
 export function catchShare({ players = 3, days = 21 } = {}) {
   const ES = loadEngine({ realData: true }), E = ES.engine;
   if (ES.data.__fixture) return { skipped: 'no data as built' };
@@ -84,10 +130,10 @@ export function catchShare({ players = 3, days = 21 } = {}) {
 }
 
 if (process.argv[1] && process.argv[1].endsWith('answers.mjs')) {
-  const t0 = Date.now(), out = { guessing: guessing({ trials: +opt('trials', 3000) }), catch: catchShare({ players: +opt('players', 3), days: +opt('days', 21) }) };
+  const t0 = Date.now(), out = { guessing: guessing({ trials: +opt('trials', 3000) }), hedging: hedging({ trials: +opt('hedge-trials', 1500) }), catch: catchShare({ players: +opt('players', 3), days: +opt('days', 21) }) };
   out.secs = (Date.now() - t0) / 1000;
   if (opt('json', null)) fs.writeFileSync(opt('json'), JSON.stringify(out, null, 1));
   console.log(JSON.stringify(out, null, 1));
-  const bad = Object.values(out.guessing).some((g) => g && g.pass === false) || out.catch.pass === false;
+  const bad = Object.values(out.guessing).some((g) => g && g.pass === false) || Object.values(out.hedging).some((g) => g && g.pass === false) || out.catch.pass === false;
   if (bad) process.exitCode = 1;
 }
