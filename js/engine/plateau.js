@@ -57,7 +57,8 @@
       var sets = (s.sets || []).filter(function (t) { return t.ex === ex && typeof t.idx === 'number' && !t.partial && t.learn !== false && dialTrials(t) > 0; });
       if (!sets.length) return;
       var foci = {}, trials = 0;
-      sets.forEach(function (t) { trials += dialTrials(t) - (t.warmups || 0); Object.keys(t.foci || {}).forEach(function (k) { foci[k] = (foci[k] || 0) + t.foci[k]; }); });
+      // trials memory could answer (R14 c: t.memory) are no evidence: out of the window's trial count
+      sets.forEach(function (t) { trials += dialTrials(t) - (t.warmups || 0) - (t.memory || 0); Object.keys(t.foci || {}).forEach(function (k) { foci[k] = (foci[k] || 0) + t.foci[k]; }); });
       out.push({ s: s, last: sets[sets.length - 1], pb: sets.some(function (t) { return t.pb; }), foci: foci, trials: trials });
     });
     return out;

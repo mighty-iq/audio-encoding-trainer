@@ -123,7 +123,7 @@
     fmt: function (r) {
       if (!r || typeof r !== 'object') return null;
       var o = { s: Math.max(0, Math.min(3, Math.floor(nn(r.s)))), d: str(r.d), k: Math.floor(nn(r.k)), n6: nn(r.n6), nt: nn(r.nt), at: nn(r.at) };
-      if (num(r.z6)) o.z6 = Math.max(0, Math.min(3, r.z6)); if (num(r.zt)) o.zt = Math.max(0, Math.min(3, r.zt));
+      if (num(r.z6)) o.z6 = Math.max(0, Math.min(3, r.z6)); if (num(r.zt)) o.zt = Math.max(-1.5, Math.min(3, r.zt));
       return o;
     },
     rt: function (a) { return Array.isArray(a) ? a.filter(function (x) { return num(x) && x >= 0 && x < 600000; }).slice(-200) : null; },
@@ -185,6 +185,8 @@
         if (num(obj.first) && obj.first > 0) s.first = obj.first;
         if (typeof obj.d0 === 'string' && obj.d0) s.d0 = obj.d0;           // D1: the day a new 1.1 player began (packs.js)
         if (obj.taught && typeof obj.taught.d === 'string' && typeof obj.taught.ex === 'string') s.taught = { d: obj.taught.d, ex: obj.taught.ex };
+        // the sitting going on: its day and last activity (dose.js; a sitting across midnight is one training day)
+        if (obj.sit && typeof obj.sit.d === 'string' && obj.sit.d && num(obj.sit.at) && obj.sit.at > 0) s.sit = { d: obj.sit.d, at: obj.sit.at };
         var a = obj.assign;
         if (a && ['blocked-first', 'serial-first'].indexOf(a.schedule) >= 0 && (a.amount === 40 || a.amount === 80)) s.assign = { schedule: a.schedule, amount: a.amount, at: nn(a.at) };
       }
@@ -295,6 +297,10 @@
       // M4: how the trial was answered (typed, or six options) and that format's learned offset (answers.js)
       var fm = fmtOf(trial);
       if (fm) { f.fmt = fm; f.fmtZ = E.answers ? E.answers.fmtZ(self, m.ctxKey || ctxKey(trial.ex, false), fm) : 0; }
+      // typed slots: their floors (B9 where the tapped step has it; RV11-science M4)
+      if (fm === 'type' && trial.question && Array.isArray(trial.question.slots) && trial.question.slots.length) {
+        f.typedG = trial.question.slots.reduce(function (a, sl) { return a + typedFloor(trial.ex, sl); }, 0) / trial.question.slots.length;
+      }
       return f;
     }
     function fmtOf(trial) {
@@ -320,7 +326,7 @@
       }
       var zf = opts.fmtZ !== undefined ? opts.fmtZ : feat && feat.fmtZ ? feat.fmtZ : 0;
       if (zf) F = L(logit(F) - zf);
-      var g = opts.gamma !== undefined ? opts.gamma : feat && feat.fmt === 'type' && E.answers ? E.answers.P.typedGamma : gammaOf(ex, dials);
+      var g = opts.gamma !== undefined ? opts.gamma : feat && feat.fmt === 'type' && E.answers ? (typeof feat.typedG === 'number' ? feat.typedG : typedGammaOf(ex, dials)) : gammaOf(ex, dials);
       var p = g + (1 - g - md.lapse) * F;
       return feat && feat.sw ? Math.max(g, p - feat.sw) : p;
     }
@@ -335,10 +341,20 @@
     // another voice's word (Brungart 2001; Darwin 2003: R10 §1–2) — else 1/options (or the slot's own gamma).
     function slotFloor(sl) {
       if (sl.gamma !== undefined) return sl.gamma;
-      var n = Math.max(1, (sl.options || []).length), k = 0;
-      if (E.B9 !== false && sl.foils) Object.keys(sl.foils).forEach(function (f) { if (sl.foils[f] === 'masker') k++; });
+      var n = Math.max(1, (sl.options || []).length), k = maskersOf(sl);
       return k > 0 ? 1 / (1 + Math.min(k, n - 1)) : 1 / n;
     }
+    function maskersOf(sl) { var k = 0; if (E.B9 !== false && sl.foils) Object.keys(sl.foils).forEach(function (f) { if (sl.foils[f] === 'masker') k++; }); return k; }
+    // A typed slot (RV11-science M4): B9's floor where the slot holds other voices' words, the tapped floor in Voices
+    // (names and words of the voices the player knows), else typedGamma (a typed guess is nearly never right)
+    function typedFloor(ex, sl) {
+      if (sl.gamma !== undefined) return sl.gamma;
+      var A = E.answers && E.answers.P;
+      if (maskersOf(sl) > 0 || (A && A.typedTapFloor && A.typedTapFloor[ex])) return slotFloor(sl);
+      return A ? A.typedGamma : 0.02;
+    }
+    // the floor the plan uses for a typed set before its trial exists: the exercise's own where typed slots keep it
+    function typedGammaOf(ex, dials) { var A = E.answers && E.answers.P; return A && A.typedTapFloor && A.typedTapFloor[ex] ? gammaOf(ex, dials) : A ? A.typedGamma : 0.02; }
     // ---- update ----
     function gridUpdate(d, pr, loglik, w) {
       var span = Math.max(4.5 * pr.s, 2 / d.slope), lo = pr.m - span, hi = pr.m + span;
@@ -377,12 +393,20 @@
       if (trial && trial.setting && trial.setting.learn === false) return { updated: [], warmup: false, skipped: 'learn:false' };
       // A6: a "not there" trial never moves a threshold or the accuracy records (flow keeps its false-alarm count)
       if (trial && trial.meta && trial.meta.catch) return { updated: [], warmup: false, skipped: 'catch' };
+      // R14 c: a trial this player may answer from memory (meta.memoryPossible, set by the generators) trains and is
+      // logged, but moves no threshold and no accuracy record; only its exposure counts (the condition and voice heard)
+      if (trial && trial.meta && trial.meta.memoryPossible === true) {
+        var st0 = self.state, cid0 = trial.ex + ':' + (trial.meta.cond || 'base'), c0 = st0.cond[cid0] = st0.cond[cid0] || { n: 0, acc: 0.7, at: 0 };
+        st0.n++; c0.n++; c0.at = self.clock();
+        if (trial.ex === 'voices' && trial.meta.voices && trial.meta.voices[0]) st0.cast[trial.meta.voices[0]] = (st0.cast[trial.meta.voices[0]] || 0) + 1;
+        return { updated: [], warmup: false, skipped: 'memory' };
+      }
       var st = self.state, ex = trial.ex, set = trial.setting || {}, md = M();
       var ck = (trial.meta && trial.meta.ctxKey) || ctxKey(ex, false);
       var prop = result && typeof result.prop === 'number' ? result.prop : 0;
       var slots = (trial.question && trial.question.slots) || [];
       var typedIn = fmtOf(trial) === 'type' && E.answers;
-      var k = Math.max(1, slots.length), g = 0, gs = slots.map(function (sl) { return typedIn ? E.answers.P.typedGamma : slotFloor(sl); });
+      var k = Math.max(1, slots.length), g = 0, gs = slots.map(function (sl) { return typedIn ? typedFloor(ex, sl) : slotFloor(sl); });
       gs.forEach(function (x) { g += x; });
       g = slots.length ? g / slots.length : gammaOf(ex, set.dials);
       st.n++;
@@ -529,6 +553,8 @@
     self.offsetFor = offsetFor;
     self.gammaOf = gammaOf;
     self.slotFloor = slotFloor;
+    self.typedFloor = typedFloor;
+    self.typedGammaOf = typedGammaOf;
     self.featuresOf = featuresOf;
     self.featDb = featDb;
     self.predict = predict;

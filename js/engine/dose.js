@@ -10,8 +10,11 @@
    Nothing rewards play past the day's amount: the record says "reached", never total minutes (Reynard 2022).
    B7 (optional bet, recorded in the pooled export): each player is assigned once, from their seed, to blocked-first or
    serial-first for new confusable conditions (stage.js) and to 40 or 80 scored trials per exercise per day.
-   State lives in the learner record: days[ex] = [[dayKey, scored, heard, role], …] (the last ≤ 40 training days),
-   assign = {schedule, amount, at}. Day keys are local calendar days, as in the planner. */
+   State lives in the learner record: days[ex] = [[dayKey, scored, heard, role], …] (the last ≤ 40 training days, oldest
+   first), assign = {schedule, amount, at}, sit = {d, at} (the current sitting's day and its last activity). Day keys
+   are local calendar days, as in the planner, except that a sitting counts on the day it started: a sitting that
+   crosses midnight is one training day (a pause of more than 45 minutes ends a sitting; RV11-science L8, RV11-code L4),
+   and a row is found by its day, so a clock that goes back never counts a day twice (RV11-code L3). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -27,8 +30,20 @@
   var UNIT = { echo: 2, seek: 3, conversation: 2 };
   var ARMS = { schedule: ['blocked-first', 'serial-first'], amount: [40, 80] };
 
+  var SIT_GAP = 45 * 60000;
   function dayKey(t) { return new Date(t).toDateString(); }
+  function dayMs(k) { var x = new Date(k).getTime(); return isFinite(x) ? x : 0; }
   function lrOf(x) { return E.lrOf(x); }
+  /** The training day of a moment: the day its sitting started while the sitting goes on, else its calendar day. */
+  function dayOf(lr, t) {
+    lr = lrOf(lr); t = typeof t === 'number' ? t : lr.clock();
+    var s = lr.state && lr.state.sit, k = dayKey(t);
+    if (s && typeof s.d === 'string' && typeof s.at === 'number' && t >= s.at && t - s.at <= SIT_GAP && dayMs(s.d) <= dayMs(k)) return s.d;
+    return k;
+  }
+  /** The sitting goes on (flow: set starts, answers, heard items): its day and the time of its last activity. */
+  function sit(lr, day, t) { lr = lrOf(lr); lr.state.sit = { d: day, at: typeof t === 'number' ? t : lr.clock() }; return lr.state.sit; }
+  function keyOf(lr, t) { return typeof t === 'string' && t ? t : dayOf(lr, typeof t === 'number' ? t : undefined); }
   function now(lr, opts) { return (opts && opts.now) || lr.clock(); }
   function kindOf(ex) { return KIND[ex] || 'plain'; }
 
@@ -54,16 +69,19 @@
 
   // ---- day tally (learner state)
   function days(lr, ex) { var st = lr.state; st.days = st.days || {}; return (st.days[ex] = st.days[ex] || []); }
+  // t: a time (its training day) or a day key
   function todayRow(lr, ex, t, create) {
-    var a = days(lr, ex), k = dayKey(t), last = a[a.length - 1];
-    if (last && last[0] === k) return last;
+    var a = days(lr, ex), k = keyOf(lr, t);
+    for (var i = a.length - 1; i >= 0; i--) if (a[i][0] === k) return a[i];
     if (!create) return null;
-    var row = [k, 0, 0, 'other'];
-    a.push(row);
+    var row = [k, 0, 0, 'other'], km = dayMs(k), j = a.length;
+    while (j > 0 && dayMs(a[j - 1][0]) > km) j--;                     // rows stay in day order
+    a.splice(j, 0, row);
     if (a.length > DOSE.keepDays) a.splice(0, a.length - DOSE.keepDays);
     return row;
   }
-  /** Count scored trials (what = 's') or listen-only items (what = 'h') toward today's amount. */
+  /** Count scored trials (what = 's') or listen-only items (what = 'h') toward today's amount; t: a time or the set's
+      day key (flow passes the day its sitting started). */
   function note(lr, ex, what, n, t) {
     lr = lrOf(lr);
     var row = todayRow(lr, ex, t || lr.clock(), true);
@@ -77,7 +95,7 @@
       Heard items count only on a day with scored practice of that exercise. */
   function today(ex, opts) {
     opts = opts || {};
-    var lr = lrOf(opts.learner), t = now(lr, opts), row = todayRow(lr, ex, t, false) || [dayKey(t), 0, 0, 'other'];
+    var lr = lrOf(opts.learner), t = opts.day || now(lr, opts), row = todayRow(lr, ex, t, false) || [keyOf(lr, t), 0, 0, 'other'];
     var r = opts.role || row[3] || 'other', amt = amountOf(ex, r, lr), s = row[1], h = s > 0 ? row[2] : 0;
     var heardNeed = Math.max(0, amt.total - amt.scored);
     var reached = s >= amt.scored && s + Math.min(h, heardNeed) >= amt.total;
@@ -87,8 +105,8 @@
   /** Exercises trained today (scored > 0), in the order they were first trained. */
   function trainedToday(lr, t) {
     lr = lrOf(lr);
-    var k = dayKey(t || lr.clock()), out = [];
-    Object.keys(lr.state.days || {}).forEach(function (ex) { var a = lr.state.days[ex], last = a[a.length - 1]; if (last && last[0] === k && last[1] > 0) out.push(ex); });
+    var k = keyOf(lr, t || lr.clock()), out = [];
+    Object.keys(lr.state.days || {}).forEach(function (ex) { if ((lr.state.days[ex] || []).some(function (r) { return r[0] === k && r[1] > 0; })) out.push(ex); });
     return out;
   }
   /** Training days of an exercise with at least `min` scored items (newest last). */
@@ -104,6 +122,6 @@
     return null;
   }
 
-  E.dose = { DOSE: DOSE, KIND: KIND, UNIT: UNIT, ARMS: ARMS, dayKey: dayKey, assign: assign, amountOf: amountOf, note: note, role: role,
+  E.dose = { DOSE: DOSE, KIND: KIND, UNIT: UNIT, ARMS: ARMS, SIT_GAP: SIT_GAP, dayKey: dayKey, dayOf: dayOf, sit: sit, dayMs: dayMs, assign: assign, amountOf: amountOf, note: note, role: role,
     today: today, trainedToday: trainedToday, trainingDays: trainingDays, listenPlan: listenPlan, kindOf: kindOf, days: days };
 })(typeof window !== 'undefined' ? window : globalThis);

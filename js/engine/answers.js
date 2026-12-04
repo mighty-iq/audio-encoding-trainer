@@ -33,7 +33,11 @@
     lateP: 0.1, lateMin: 0.5, lateMax: 1.0,
     typeItEvery: 4, againDb: 3, fastFloor: 400, fastPct: 0.01, fastKeep: 200, fastMin: 40,
     firstWeekDays: 7, heldDays: 2, dayTrials: 40,
-    zPrior: { six: 0.15, type: 0.5 }, zMax: 2.5, eta: 0.08, typedGamma: 0.02,
+    zPrior: { six: 0.15, type: 0.5 }, zMax: 2.5, zMin: { six: 0, type: -1.5 }, eta: 0.08, typedGamma: 0.02,
+    // RV11-science M4: a typed slot keeps the tapped step's floor where that floor is attribution between heard voices
+    // (B9: Crowd; Voices, whose names and words come from the voices the player knows): typing one of the heard words
+    // is right 1/(1 + k) of the time; elsewhere a typed guess is nearly never right (typedGamma)
+    typedTapFloor: { crowd: 1, voices: 1 },
     tipMin: 5, tipShare: 0.5, profKeep: 0.98, confKeep: 6
   };
   // the format ladder of each exercise ('tap' = the exercise's own option count)
@@ -72,9 +76,10 @@
     opts = opts || {};
     lr = lrOf(lr);
     var now = opts.now || lr.clock(), ck = opts.ck || lr.ctxKey(ex, !!opts.headphones), steps = STEPS[ex] || ['tap'];
+    var today = E.dose && E.dose.dayOf ? E.dose.dayOf(lr, now) : dayKey(now);           // the sitting's day (RV11 L8)
     var out = { mode: 'tap', n: null, step: 'tap', why: null };
     if (!opts.eligible) return out;
-    var r = write ? rec(lr, ck) : JSON.parse(JSON.stringify((lr.state.fmt || {})[ck] || { s: 0, d: '', k: 0 })), today = dayKey(now), ok = held(lr, ex, ck, now);
+    var r = write ? rec(lr, ck) : JSON.parse(JSON.stringify((lr.state.fmt || {})[ck] || { s: 0, d: '', k: 0 })), ok = held(lr, ex, ck, now);
     if (!write && opts.kAdd) r.k = (r.k || 0) + opts.kAdd;       // a preview of a later set of the same plan
     // a step enters once the level has held and the step before it has been played on ≥ 2 training days
     if (ok && r.s < steps.length - 1 && r.d !== today && (r.s === 0 || trainingDaysSince(lr, ex, r.d) >= P.heldDays)) { r.s++; r.d = today; if (write) r.at = now; }
@@ -102,7 +107,9 @@
     var r = rec(lrOf(lr), ck), zk = fmt === 'type' ? 'zt' : 'z6', nk = fmt === 'type' ? 'nt' : 'n6';
     var n = r[nk] || 0, eta = Math.max(P.eta / 4, P.eta * 20 / (20 + n));
     var g = Math.max(0.15, p * (1 - p));
-    r[zk] = Math.round(Math.max(0, Math.min(P.zMax, (typeof r[zk] === 'number' ? r[zk] : P.zPrior[fmt === 'type' ? 'type' : 'six']) + eta * (p - prop) / g)) * 1000) / 1000;
+    // typed answers may turn out no harder than tapped ones in an exercise (zt below 0; RV11-science M4): the offset
+    // follows what the trials show, so typed rounds never inflate the threshold
+    r[zk] = Math.round(Math.max(P.zMin[fmt === 'type' ? 'type' : 'six'], Math.min(P.zMax, (typeof r[zk] === 'number' ? r[zk] : P.zPrior[fmt === 'type' ? 'type' : 'six']) + eta * (p - prop) / g)) * 1000) / 1000;
     r[nk] = n + 1;
   }
 

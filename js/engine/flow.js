@@ -46,13 +46,16 @@
       synth: opts.synth || null, avgS: {}, avgN: {}, recentVoices: [], lastRoom: null, results: [], voices: {}, startIdx: index(lr, ex, lr.ctxKey(ex, !!opts.headphones)), pending: null,
       learn: opts.learn !== false, k: 0, replaced: 0, bad: {}, voided: [], dec: null, partial: false, ended: null };
     if (sc.kind === 'fresh') sc.fresh = { before: sc.startIdx, daysAway: opts.daysAway || null };
+    // the training day the set counts on: the day its sitting started (a sitting across midnight is one day; a pause
+    // over 45 minutes starts a new sitting: dose.js; RV11-science L8, RV11-code L4); opts.day (a day key) overrides
+    if (E.dose && E.dose.dayOf) { sc.day = typeof opts.day === 'string' && opts.day ? opts.day : E.dose.dayOf(lr); if (sc.learn) E.dose.sit(lr, sc.day); }
     // D1: a new player's first day draws only from the 'first' packs (packs.js); opts.packs ('first' | 'all') overrides
     if (E.packs) { if (sc.learn) E.packs.stamp(lr); sc.packs = opts.packs === 'first' || opts.packs === 'all' ? opts.packs : (E.packs.phase(lr) === 'first' ? 'first' : 'all'); }
     // an overnight check of a few trials (planner: check) measures; it is not a training block of the day's amount
     sc.check = opts.check === true || (sc.kind === 'overnight' && sc.n <= 8);
     // 1.1: the set's schedule (B2 stages, D9 kinds, difficulty or variety), the day's amount (B1), the arm (B7)
     if (E.stage && E.SCHEDULE !== '1.0') {
-      if (E.dose && sc.learn) { sc.assign = E.dose.assign(lr); if (opts.role === 'edge') E.dose.role(lr, ex, 'edge'); }
+      if (E.dose && sc.learn) { sc.assign = E.dose.assign(lr); if (opts.role === 'edge') E.dose.role(lr, ex, 'edge', sc.day); }
       E.stage.begin(sc);
       if (E.dose && sc.learn && opts.listen !== false && sc.mode !== 'free') sc.listenPlan = E.dose.listenPlan(ex, lr);
       if (sc.listenPlan) { sc.blocks = []; sc.listened = 0; sc.heardN = 0; }
@@ -70,7 +73,8 @@
     var a = sc.answer, A = E.answers;
     if (!a || !A) return null;
     var ck = sc.lr.ctxKey(sc.ex, sc.headphones);
-    if (a.mode === 'type') return { z: A.fmtZ(sc.lr, ck, 'type'), g: A.P.typedGamma, fmt: 'type' };
+    // typed: B9's floor where the tapped step has it (Crowd, Voices: g null = the exercise's own floor), else typedGamma
+    if (a.mode === 'type') return { z: A.fmtZ(sc.lr, ck, 'type'), g: A.P.typedTapFloor && A.P.typedTapFloor[sc.ex] ? null : A.P.typedGamma, fmt: 'type' };
     if (a.n === 6) return { z: A.fmtZ(sc.lr, ck, 'six'), g: sc.ex === 'crowd' ? null : 1 / 6, fmt: 'six' };
     return null;
   }
@@ -171,7 +175,7 @@
     var lv = liveOf(sc.ex, dec.dials || {});
     if (lv) setting.live = lv;
     if (sc.assign) setting.assign = { schedule: sc.assign.schedule, amount: sc.assign.amount };
-    if (E.dose && sc.learn && E.SCHEDULE !== '1.0') { var td = E.dose.today(sc.ex, { learner: sc.lr }); setting.dose = { scored: td.scored, heard: td.heard, amount: td.amount }; }
+    if (E.dose && sc.learn && E.SCHEDULE !== '1.0') { var td = E.dose.today(sc.ex, { learner: sc.lr, day: sc.day }); setting.dose = { scored: td.scored, heard: td.heard, amount: td.amount }; }
   }
   // generators may rebuild the setting object: keep the 1.1 fields on the spec
   function copy11(dst, src) { if (dst && dst !== src) ['cond', 'stage', 'review', 'rotate', 'live', 'assign', 'dose', 'answer'].forEach(function (k) { if (src[k] !== undefined && dst[k] === undefined) dst[k] = src[k]; }); }
@@ -224,12 +228,16 @@
     spec.question.answered = res.mode;              // how it was answered (typed, or tapped: "Tap instead"), for the learner
     if (A && A.rtOf(response) !== null) res.rt = A.rtOf(response);       // for the trial row (features.row)
     var isCatch = !!(spec.meta && spec.meta.catch), extra = {};
+    // R14 c: a trial this player may answer from memory trains and is logged, but is no evidence (no threshold, format
+    // offset, response-time or Path update; plateau windows leave it out)
+    var memo = !!(spec.meta && spec.meta.memoryPossible === true);
+    if (sc.learn && E.dose && sc.day && E.dose.sit) E.dose.sit(lr, sc.day);
     // A3: the item was heard (a "not there" trial left its sentence out)
     if (sc.learn && !isCatch && E.items.common && E.items.common.noteItem) E.items.common.noteItem(lr, ex, E.items.common.itemKeyOf(spec));
     // A7: a tap faster than this player's own guessing threshold is set aside (not scored; the set goes on)
     if (A && sc.learn && res.mode === 'tap' && !res.again && !res.notThere && !isCatch) {
       var rt = A.rtOf(response), thr = rt === null ? null : A.threshold(lr, ex);
-      if (rt !== null && res.correct) A.noteRT(lr, ex, rt);
+      if (rt !== null && res.correct && !memo) A.noteRT(lr, ex, rt);
       if (rt !== null && rt < thr) {
         sc.aside = (sc.aside || 0) + 1; res.aside = true;
         var say = !sc.fastSaid; sc.fastSaid = true;
@@ -246,10 +254,10 @@
         A.noteErrors(lr, ex, spec, res);
         // the format's offset learns from trials answered in it (typed, or six options tapped)
         var a = spec.setting.answer, fm = res.again ? null : res.mode === 'type' && a && a.mode === 'type' ? 'type' : res.mode === 'tap' && a && a.n === 6 ? 'six' : null;
-        if (fm && !spec.setting.warmup) A.learnFmt(lr, spec.meta.ctxKey || lr.ctxKey(ex, sc.headphones), fm, spec.meta.decision.p, res.prop);
+        if (fm && !spec.setting.warmup && !memo) A.learnFmt(lr, spec.meta.ctxKey || lr.ctxKey(ex, sc.headphones), fm, spec.meta.decision.p, res.prop);
       }
     }
-    if (sc.mode === 'path' && sc.learn && !isCatch) pr = E.path.record(ex, spec, res, lr);
+    if (sc.mode === 'path' && sc.learn && !isCatch && !memo) pr = E.path.record(ex, spec, res, lr);
     var st = spec.setting, plat = lr.state.plat[ex];
     if (sc.learn && plat && plat.forceN > 0) plat.forceN--;
     if (sc.learn && plat && plat.anchorBoost > 0) plat.anchorBoost--;
@@ -271,10 +279,10 @@
     });
     sc.results.push({ prop: res.prop, correct: res.correct, anchor: !!st.anchor, warmup: !!st.warmup, focus: st.focus, p: spec.meta.decision.p,
       intrusions: res.intrusions, overnight: spec.meta.decision.overnight, dials: st.dials, cond: st.cond ? st.cond.id : null,
-      catch: isCatch || undefined, again: res.again || undefined, mode: res.mode, foils: (res.slots || []).map(function (x) { return x.correct ? null : x.foil; }) });
+      catch: isCatch || undefined, again: res.again || undefined, memory: memo || undefined, mode: res.mode, foils: (res.slots || []).map(function (x) { return x.correct ? null : x.foil; }) });
     sc.pending = null;
     // 1.1: the day's amount (B1), the stage machine's counts and switch costs (B2), levels passed (B3)
-    if (sc.learn && E.dose && E.SCHEDULE !== '1.0' && !sc.check) E.dose.note(lr, ex, 's', 1);
+    if (sc.learn && E.dose && E.SCHEDULE !== '1.0' && !sc.check) E.dose.note(lr, ex, 's', 1, sc.day);
     // R7: the recorded stretches this trial played, once, again in the with-words replay after a miss, and again when
     // the player asked to hear it once more (items/beds.js keeps each player's least-heard stretches)
     if (sc.learn && E.items.beds) E.items.beds.note(lr, spec.audio, 1 + (res.correct ? 0 : 1) + (response && response.again ? 1 : 0));
@@ -328,7 +336,7 @@
     var n = Math.max(0, Math.min(blk.n || 0, played === undefined ? blk.n || 0 : played | 0));
     var rec = (sc.blocks || []).filter(function (b) { return b.id === blk.id; })[0];
     if (rec) { n = Math.max(0, n - rec.played); rec.played += n; }
-    if (n && E.dose) E.dose.note(sc.lr, sc.ex, 'h', n);
+    if (n && E.dose) { E.dose.note(sc.lr, sc.ex, 'h', n, sc.day); if (sc.day && E.dose.sit) E.dose.sit(sc.lr, sc.day); }
     if (n && E.items.beds) (blk.items || []).slice(rec ? rec.played - n : 0, rec ? rec.played : n).forEach(function (it) { E.items.beds.note(sc.lr, it.audio, 1); });
     // A3: listen-only items were heard with their words
     if (n && E.items.common && E.items.common.noteItem) (blk.items || []).slice(rec ? rec.played - n : 0, rec ? rec.played : n).forEach(function (it) { if (it.text) E.items.common.noteItem(sc.lr, sc.ex, E.items.common.norm(it.text)); });
@@ -362,7 +370,7 @@
     });
     // set-aside fast answers and "not there" trials are not scored (M4): out of accuracy and the focus counts
     var scored = R.filter(function (r) { return !r.aside && !r.catch; });
-    scored.forEach(function (r) { if (r.correct) nOk++; sum += r.prop; if (r.anchor) anchors++; if (r.warmup) warm++; if (!r.anchor && !r.warmup) focus[r.focus] = (focus[r.focus] || 0) + 1; });
+    scored.forEach(function (r) { if (r.correct) nOk++; sum += r.prop; if (r.anchor) anchors++; if (r.warmup) warm++; if (!r.anchor && !r.warmup && !r.memory) focus[r.focus] = (focus[r.focus] || 0) + 1; });
     var mainFocus = Object.keys(focus).sort(function (a, b) { return focus[b] - focus[a]; })[0] || null;
     var idx = index(lr, ex, ck);
     // personal bests per dial, in real units: a focus-trained dial beyond its best by ≥ 0.1 logit
@@ -396,6 +404,8 @@
     if (!E.answers || !sc.answer) return;
     out.answer = { mode: sc.answer.mode, n: sc.answer.n || null, step: sc.answer.step, why: sc.answer.why || null };
     if (scored.length !== R.length) out.scored = scored.length;
+    var memo = R.filter(function (r) { return r.memory && !r.aside && !r.catch; }).length;
+    if (memo) out.memory = memo;                     // answered trials that memory could answer (R14 c): no evidence
     var aside = R.filter(function (r) { return r.aside; }).length, ct = R.filter(function (r) { return r.catch; });
     if (aside) out.aside = aside;
     if (ct.length) out.catch = { n: ct.length, fa: ct.filter(function (r) { return !r.correct && !r.again; }).length };
@@ -419,9 +429,10 @@
     if (!E.dose || E.SCHEDULE === '1.0' || !sc.learn) return;
     var pl = sc.lr.state.plat[sc.ex];
     if (sc.listenPlan && pl && pl.listenN > 0 && E.dose.kindOf(sc.ex) !== 'accent') pl.listenN--;   // the plateau lever's sets
-    var td = E.dose.today(sc.ex, { learner: sc.lr });
+    var td = E.dose.today(sc.ex, { learner: sc.lr, day: sc.day });
     out.dose = { scored: td.scored, heard: td.heard, amount: td.amount, reached: td.reached };
-    if (!partial && R.length && E.stage) E.stage.noteLevel(sc.lr, ck, idx);
+    if (sc.day) out.day = sc.day;                    // the training day the set counted on (RV11-code L4)
+    if (!partial && R.length && E.stage) E.stage.noteLevel(sc.lr, ck, idx, sc.day);
     if (sc.set.talker) {
       var tv = sc.lr.state.tvoice = sc.lr.state.tvoice || {};
       Object.keys(sc.set.talker).forEach(function (k) { var key = sc.ex + '|' + k, a = tv[key] = (tv[key] || []).filter(function (v) { return v !== sc.set.talker[k]; }); a.push(sc.set.talker[k]); if (a.length > 3) a.shift(); });
@@ -431,7 +442,7 @@
   // kept: after a reload a new trial is drawn at the same level, not charged against the replacement cap.
   var KEEP = ['ex', 'pin', 'focusDial', 'mode', 'seed', 'i', 'n', 'headphones', 'lab', 'overrides', 'playerSeed', 'met', 'avoidVoices', 'breadth', 'kind',
     'set', 'avgS', 'avgN', 'recentVoices', 'lastRoom', 'lastFocus', 'results', 'voices', 'startIdx', 'fresh', 'learn', 'k', 'replaced', 'bad', 'voided',
-    'dec', 'partial', 'ended', 'assign', 'listenPlan', 'blocks', 'heardN', 'check', 'packs', 'answer', 'catchN', 'aside', 'fastSaid'];
+    'dec', 'partial', 'ended', 'assign', 'listenPlan', 'blocks', 'heardN', 'check', 'packs', 'answer', 'catchN', 'aside', 'fastSaid', 'day'];
   function snapshot(sc) {
     var o = { v: 1, pendingId: sc.pending ? sc.pending.id || null : null };
     KEEP.forEach(function (k) { if (sc[k] !== undefined) o[k] = sc[k]; });

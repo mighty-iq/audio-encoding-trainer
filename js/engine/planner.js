@@ -30,6 +30,9 @@
     Object.keys((lr && lr.state && lr.state.recent) || {}).forEach(function (ex) { if ((lr.state.recent[ex] || []).length) out[ex] = 1; });
     return out;
   }
+  // the order a new player meets exercises: Crowd first (FRESH-A-11 M4), then by the owner's priorities (W)
+  var FIRST = 'crowd';
+  function introOrder(avail) { return function (a, b) { return (b === FIRST) - (a === FIRST) || (W[b] || 0) - (W[a] || 0) || avail.indexOf(a) - avail.indexOf(b); }; }
   function weights(mode, opts) {
     opts = opts || {};
     var avail = opts.available || E.exercises, lr = E.lrOf(opts.learner), w = {};
@@ -53,7 +56,8 @@
     opts = opts || {};
     var lr = E.lrOf(opts.learner), now = opts.now || lr.clock(), ss = sessions(opts.log);
     if (!ss.length) return null;
-    var today = dayKey(now), prev = ss.filter(function (s) { return dayKey(s.start) !== today && s.start < now; });
+    // the training day: a sitting that goes on past midnight is still its first day (no night between: RV11-science L8)
+    var today = E.dose && E.dose.dayOf ? E.dose.dayOf(lr, now) : dayKey(now), prev = ss.filter(function (s) { return dayKey(s.start) !== today && s.start < now; });
     // only the first session of a calendar day opens with it (review M4)
     if (ss.some(function (s) { return dayKey(s.start) === today && s.start <= now; })) return null;
     if (!prev.length) return null;
@@ -133,7 +137,7 @@
     if (mode === 'edge' || mode === 'path' || mode === 'variety') {
       var pl = played(opts.log, lr), unplayed = avail.filter(function (ex) { return !pl[ex]; });
       if (unplayed.length) {
-        var intro = unplayed.slice().sort(function (a, b) { return (W[b] || 0) - (W[a] || 0) || avail.indexOf(a) - avail.indexOf(b); }).slice(0, 3);
+        var intro = unplayed.slice().sort(introOrder(avail)).slice(0, 3);
         allowed = {}; avail.forEach(function (ex) { if (pl[ex] || intro.indexOf(ex) >= 0) allowed[ex] = 1; });
         intro.forEach(function (ex) { if (sets.length < nSets && !used[ex]) { sets.push({ exId: ex, trials: E.dialMeta[ex].setTrials, kind: 'normal', interlude: null, newEx: true }); used[ex] = 1; } });
       }
@@ -181,7 +185,7 @@
   function daysSince(lr, ex, now) {
     var a = (lr.state.days || {})[ex] || [], last = a.length ? a[a.length - 1][0] : null;
     if (!last) return 7;
-    return Math.max(0, Math.min(14, Math.round((new Date(E.dose.dayKey(now)).getTime() - new Date(last).getTime()) / DAY)));
+    return Math.max(0, Math.min(14, Math.round((new Date(E.dose.dayOf ? E.dose.dayOf(lr, now) : E.dose.dayKey(now)).getTime() - new Date(last).getTime()) / DAY)));
   }
   function session11(opts, ctx) {
     var lr = ctx.lr, mode = ctx.mode, now = ctx.now, rng = ctx.rng, avail = ctx.avail, notes = ctx.notes, D = E.dose, maxEx = D.DOSE.maxEx;
@@ -203,10 +207,11 @@
     if (fex && avail.indexOf(fex) < 0) fex = null;
     if (fex && ES.core.hash(D.dayKey(now) + ':focus:' + (lr.state.seed || '')) % 2 && order.indexOf(fex) < 0) fex = null;
     if (fex) { add(fex, 'edge'); role[fex] = 'edge'; }
-    // 4. a new player's first exercises (up to three not yet played, the owner's priorities first)
+    // 4. a new player's first exercises (up to three not yet played, the owner's priorities first; Crowd opens: loud
+    // places are the owner's first priority and its tutorial is the shortest of the first day's, FRESH-A-11 M4)
     var intro = [];
     if (introPhase) {
-      intro = avail.filter(function (ex) { return !pl[ex]; }).sort(function (a, b) { return (W[b] || 0) - (W[a] || 0) || avail.indexOf(a) - avail.indexOf(b); }).slice(0, maxEx);
+      intro = avail.filter(function (ex) { return !pl[ex]; }).sort(introOrder(avail)).slice(0, maxEx);
       intro.forEach(function (ex) { add(ex); });
     }
     // 5. a weighted draw among the rest (exercises not trained lately weigh more; a dose lever doubles; rests cut);

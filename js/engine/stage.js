@@ -71,6 +71,9 @@
 
   function v11() { return E.SCHEDULE !== '1.0'; }
   function dayKey(t) { return new Date(t).toDateString(); }
+  // the training day: the day the sitting started (a sitting across midnight is one day: RV11-science L8)
+  function dayOf(lr, t) { return E.dose && E.dose.dayOf ? E.dose.dayOf(lr, t) : dayKey(typeof t === 'number' ? t : lr.clock()); }
+  function dayMs(k) { var x = new Date(k).getTime(); return isFinite(x) ? x : 0; }
   function dialOf(ex, id) { return E.dialDef(ex, id); }
   function liveId(d) { return d ? (typeof d.live === 'string' ? d.live : LIVE[d.id] ? d.id : null) : null; }
   function isLive(d) { return !!liveId(d); }
@@ -132,11 +135,14 @@
     if (fam === 'focus' && ck.indexOf('@hp') < 0 && hasHistory(lr, ex)) s = 'runs';
     if ((fam === 'focus' && ck.indexOf('@hp') > 0) || fam === 'talker') s = 'blocked';
     var t = lr.clock();
-    return (st.stage[k] = { s: s, since: dayKey(t), d: '', dn: 0, days: 0, n: 0, back: 0, sw: { sn: 0, ss: 0, rn: 0, rs: 0 }, at: t });
+    return (st.stage[k] = { s: s, since: dayOf(lr, t), d: '', dn: 0, days: 0, n: 0, back: 0, sw: { sn: 0, ss: 0, rn: 0, rs: 0 }, at: t });
   }
-  // Roll the record's day: a finished day with ≥ dayTrials trials counts as a training day in its stage.
+  // Roll the record's day: a finished day with ≥ dayTrials trials counts as a training day in its stage. Days only move
+  // forward: a date that goes back (a time-zone change westward, a clock correction) counts into the record's current
+  // day (RV11-code L3).
   function roll(rec, today) {
     if (rec.d === today) return false;
+    if (rec.d && dayMs(today) < dayMs(rec.d)) return false;
     if (rec.d && rec.dn >= GATE.dayTrials) rec.days++;
     rec.d = today; rec.dn = 0;
     return true;
@@ -151,10 +157,12 @@
     return { s: Math.round(s * 1000) / 1000, n: Math.round(neff * 10) / 10, hi: Math.round((s + 1.2816 * 0.45 / Math.sqrt(neff + GATE.swN0)) * 1000) / 1000 };
   }
   // The exercise's level per training day (flow.index at set ends), for "flat or improving".
+  // t: a time or the set's day key (flow passes the day its sitting started)
   function noteLevel(lr, ck, idx, t) {
-    var today = dayKey(t || lr.clock()), h = (lr.state.lvl = lr.state.lvl || {})[ck] = lr.state.lvl[ck] || [];
-    var last = h[h.length - 1];
-    if (last && last[0] === today) last[1] = idx; else { h.push([today, idx]); if (h.length > 12) h.shift(); }
+    var today = typeof t === 'string' && t ? t : dayOf(lr, t), h = (lr.state.lvl = lr.state.lvl || {})[ck] = lr.state.lvl[ck] || [];
+    for (var i = h.length - 1; i >= 0; i--) if (h[i][0] === today) { h[i][1] = idx; return; }
+    var j = h.length; while (j > 0 && dayMs(h[j - 1][0]) > dayMs(today)) j--;
+    h.splice(j, 0, [today, idx]); if (h.length > 12) h.shift();
   }
   /** The last training day's level is not below the level two training days before it (by more than 0.3 dB-eq). */
   function flatOrImproving(lr, ck) {
@@ -176,7 +184,7 @@
   /** Called by flow.start for scheduled sets (Edge, Focus, Variety; learn:true; not Path or Free). Sets sc.set.sched. */
   function begin(sc) {
     if (!v11() || !sc.learn || sc.mode === 'path' || sc.mode === 'free' || !E.dose) return null;
-    var lr = sc.lr, ex = sc.ex, ck = lr.ctxKey(ex, sc.headphones), t = lr.clock(), today = dayKey(t), st = lr.state, set = sc.set;
+    var lr = sc.lr, ex = sc.ex, ck = lr.ctxKey(ex, sc.headphones), t = lr.clock(), today = sc.day || dayOf(lr, t), st = lr.state, set = sc.set;
     var rec = record(lr, ex, ck, 'focus'), first = roll(rec, today);
     var prev = (st.sched = st.sched || {})[ck] || {}, mayWiden = prev.push !== 'variety' || prev.d !== today, rises = [], notes = [];
     var variety = sc.mode === 'variety';
@@ -256,7 +264,7 @@
   /** After an answered trial (flow.answer): day counts, switch statistics, conditions seen, levels passed (B3). */
   function after(sc, spec, res) {
     if (!v11() || !sc.learn) return;
-    var lr = sc.lr, set = sc.set, ex = sc.ex, s = spec.setting || {}, cd = s.cond, t = lr.clock(), today = dayKey(t), st = lr.state;
+    var lr = sc.lr, set = sc.set, ex = sc.ex, s = spec.setting || {}, cd = s.cond, t = lr.clock(), today = sc.day || dayOf(lr, t), st = lr.state;
     if (!st.first) st.first = t;
     var sched = set.sched;
     if (sched) {
@@ -268,7 +276,8 @@
       var rec = cd && sched.kinds && sched.kinds[cd.family] ? record(lr, ex, sched.ck, cd.family) : recs[0];
       var prev = set.prevCond, judged = rec.s !== 'blocked' && !(rec.s === 'runs' && rec.since === today);
       var dp = spec.meta && spec.meta.decision ? spec.meta.decision.p : null;
-      if (cd && prev && !s.warmup && judged && typeof dp === 'number') {
+      // a trial its player may answer from memory is no evidence for the switch cost (R14 c)
+      if (cd && prev && !s.warmup && judged && typeof dp === 'number' && !(spec.meta && spec.meta.memoryPossible === true)) {
         var r0 = (res.prop || 0) - dp, w = rec.sw;
         if (cd.id !== prev.id && (cd.kind === 'confusable' || prev.kind === 'confusable')) { w.sn++; w.ss += r0; }
         else if (cd.id === prev.id) { w.rn++; w.rs += r0; }
@@ -297,7 +306,7 @@
   }
   /** Mastered levels due for review in this exercise context today ([{dial, level, key}]); counts review days. */
   function due(lr, ck) {
-    var m = lr.state.mast || {}, today = dayKey(lr.clock()), out = [];
+    var m = lr.state.mast || {}, today = dayOf(lr), out = [];
     Object.keys(m).forEach(function (k) {
       var r = m[k];
       if (!r.done || r.done === today || k.indexOf(ck + '|') !== 0) return;
