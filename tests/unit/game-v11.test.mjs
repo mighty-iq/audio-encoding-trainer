@@ -4,7 +4,7 @@
 // game-daily.test.mjs; the calibration sims in game-calib.test.mjs. Run: node tests/unit/run.mjs game-v11
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnGame, trainDial, logTrials } from './game-env.mjs';
+import { spawnGame, trainDial, logTrials, windowRows } from './game-env.mjs';
 import { ROOT } from './game-load.mjs';
 export { setup } from './game-env.mjs';
 
@@ -15,7 +15,7 @@ function heard(ES, ex, dial, levels, ok = 1) { logTrials(ES, levels.map((x) => [
 function v1Start(ES, ex, t0) { ES.game.core.update((r) => { r.start[ex] = { at: t0, day: '2026-01-01', v1: true, last: t0 }; }); }
 
 export const tests = {
-  async 'record v4: a 1.0 game record loads without loss, its starts come from the log, and the store writes v4'(ES0, assert, env) {
+  async 'record v5: a 1.0 game record loads without loss, its starts come from the log, and the store writes v5'(ES0, assert, env) {
     const storage = env.makeStorage(), t0 = Date.UTC(2026, 10, 1, 18);
     const v1 = { v: 1, venues: { cafe: { open: t0, best: 4, h: [[t0, 4]] } }, cast: { 'kokoro.af_alloy': { met: t0, n: 3, id: 1, at: t0 } },
       badges: { 'crowd.tmr@6': t0 }, pbs: {}, weekly: { '2026-W45': { v: 1, stops: { 0: { marks: '110100', at: t0 } } } }, last: { crowd: { tmr: { m: 2, s: 1, n: 30 } } } };
@@ -25,22 +25,22 @@ export const tests = {
     storage.setItem('earshot.v1.log', JSON.stringify({ rev: 1, at: t0, by: 't', rec: log }));
     const ES = await spawnGame(env, { storage });
     const g = ES.core.store.get('game');
-    assert.equal(g.v, 4);
+    assert.equal(g.v, 5);
     ['venues', 'cast', 'badges', 'weekly', 'last'].forEach((k) => assert.deepEqual(g[k], v1[k], k + ' kept'));
     assert.deepEqual(Object.keys(g.start).sort(), ['crowd', 'far'], 'a fixed-item set and an empty set start nothing');
     assert.equal(g.start.crowd.at, t0); assert.equal(g.start.far.at, t0 + DAY); assert.equal(g.start.crowd.v1, true);
-    ['base', 'marks', 'yard', 'seasons', 'daily', 'firsts', 'variety', 'gbuf', 'gstart'].forEach((k) => assert.deepEqual(g[k], {}, k));
-    assert.deepEqual(g.sure, []);
+    ['base', 'marks', 'yard', 'seasons', 'daily', 'firsts', 'variety', 'gbuf', 'west'].forEach((k) => assert.deepEqual(g[k], {}, k));
+    assert.deepEqual(g.sure, []); assert.deepEqual(g.tb, []); assert.deepEqual(g.flog, []);
     assert.equal(ES.game.marks.measuring(g, 'crowd', Date.now()).on, false, 'a 1.0 player’s measuring week is long over');
     ES.game.core.update((r) => { r.marks['r:crowd.tmr@3'] = { kind: 'rung', ex: 'crowd', dial: 'tmr', rung: 'crowd.tmr@3', p: ['2026-11-02', '2026-11-03'], n: 40, at: t0, c: t0 + 2 * DAY }; });
     const raw = JSON.parse(storage.getItem('earshot.v1.game'));
-    assert.equal(raw.rec.v, 4, 'written as v4');
+    assert.equal(raw.rec.v, 5, 'written as v5');
     const back = ES.core.store.exportAll();
     const ES2 = await spawnGame(env);
     ES2.core.store.importAll(back);
     assert.deepEqual(ES2.core.store.get('game').marks, ES.core.store.get('game').marks, 'export and import round-trip the v2 fields');
   },
-  async 'R16 migration: a 1.1 record (v2, v3) keeps its confirmed marks, still counted, and drops passes not yet confirmed'(ES0, assert, env) {
+  async 'R16 migration: a 1.1 record (v2) keeps its confirmed rungs, still counted, and drops passes not yet confirmed'(ES0, assert, env) {
     const storage = env.makeStorage(), t0 = Date.UTC(2026, 11, 1, 18);
     const v2 = { v: 2, venues: {}, cast: {}, badges: { 'crowd.tmr@6': t0 }, pbs: {}, weekly: {}, last: {}, start: { crowd: { at: t0 - 9 * DAY, day: '2026-11-22', done: t0 - DAY, last: t0 } },
       base: { 'crowd.tmr': { m: 5, s: 2, n: 60, at: t0 - DAY } }, yard: {}, seasons: {}, daily: {}, firsts: {}, variety: {}, sure: [],
@@ -49,13 +49,33 @@ export const tests = {
         'd:crowd.tmr#1': { kind: 'dial', ex: 'crowd', ck: 'crowd', dial: 'tmr', k: 1, p: ['2026-12-01'], n: 80, at: t0 } } };
     storage.setItem('earshot.v1.game', JSON.stringify({ rev: 1, at: t0, by: 't', rec: v2 }));
     const ES = await spawnGame(env, { storage }), g = ES.core.store.get('game');
-    assert.equal(g.v, 4);
-    assert.equal(g.marks['r:crowd.tmr@6'].c, t0, 'a confirmed mark is never taken away');
-    assert.ok(!g.marks['r:crowd.tmr@6'].start && g.marks['r:crowd.tmr@6'].legacy === 1, 'and it still counts (legacy)');
+    assert.equal(g.v, 5);
+    assert.equal(g.marks['r:crowd.tmr@6'].c, t0, 'a confirmed rung is never taken away');
+    assert.ok(ES.game.marks.counted(g.marks['r:crowd.tmr@6']), 'and it still counts');
     assert.deepEqual(g.marks['r:crowd.tmr@3'].p, [], 'a pass under the old rules is dropped');
     assert.deepEqual(g.marks['d:crowd.tmr#1'].p, []);
     assert.deepEqual(g.base, v2.base, 'the dial starts stay: their careful values are the start from now on');
     assert.equal(ES.game.marks.level(g, t0).level, 1);
+  },
+  async 'R16 second amendment: a v4 record keeps its confirmed rungs and masteries, keeps growth marks uncounted, clears open passes'(ES0, assert, env) {
+    const storage = env.makeStorage(), t0 = Date.UTC(2026, 11, 2, 18);
+    const v4 = { v: 4, venues: { cafe: { open: t0 - 9 * DAY } }, cast: {}, badges: {}, pbs: {}, weekly: {}, last: {}, start: { crowd: { at: t0 - 20 * DAY, day: '2026-11-12', done: t0 - 12 * DAY, last: t0 } },
+      base: {}, yard: {}, seasons: {}, daily: {}, firsts: {}, variety: {}, sure: [], gbuf: { crowd: [[t0 - DAY, 'crowd', { tmr: 3 }, 'tmr', [], {}, 0.25, 1, 2]] },
+      gstart: { crowd: { at: t0 - 12 * DAY, m: { 'crowd.tmr': 6 }, c0: 0, n: 100 } }, gseen: { crowd: 300 },
+      marks: { 'r:crowd.tmr@6': { kind: 'rung', ex: 'crowd', dial: 'tmr', rung: 'crowd.tmr@6', p: ['2026-11-30', '2026-12-01'], n: 80, at: t0 - 2 * DAY, c: t0 - DAY },
+        'r:crowd.tmr@3': { kind: 'rung', ex: 'crowd', dial: 'tmr', rung: 'crowd.tmr@3', p: ['2026-12-01'], wk: 1, n: 80, at: t0 },
+        'v:cafe': { kind: 'venue', venue: 'cafe', ex: 'crowd', p: ['2026-11-29', '2026-12-01'], n: 70, at: t0 - 3 * DAY, c: t0 - DAY },
+        'g:crowd#1': { kind: 'grow', ex: 'crowd', k: 1, p: ['2026-11-30', '2026-12-01'], n: 80, at: t0 - 2 * DAY, c: t0 - DAY } } };
+    storage.setItem('earshot.v1.game', JSON.stringify({ rev: 1, at: t0, by: 't', rec: v4 }));
+    const ES = await spawnGame(env, { storage }), g = ES.core.store.get('game'), MK = ES.game.marks;
+    assert.equal(g.v, 5);
+    assert.ok(g.gstart === undefined && g.gseen === undefined, 'the growth starts go');
+    assert.equal(g.gbuf.crowd.length, 1, 'the window keeps its rows');
+    assert.deepEqual(g.marks['r:crowd.tmr@3'].p, [], 'an open pass is cleared'); assert.ok(!g.marks['r:crowd.tmr@3'].wk);
+    assert.ok(MK.counted(g.marks['r:crowd.tmr@6']) && MK.counted(g.marks['v:cafe']), 'a confirmed rung and mastery count');
+    assert.ok(g.marks['g:crowd#1'] && !MK.counted(g.marks['g:crowd#1']), 'a growth mark stays in the record, not counted');
+    assert.equal(MK.level(g, t0).level, 2);
+    assert.deepEqual(MK.confirmed(g).map((m) => m.id).sort(), ['r:crowd.tmr@6', 'v:cafe']);
   },
   'record v2: two tabs merge their marks, days, seasons and plans without losing either side'(ES, assert) {
     const SC = ES.core.storeSchema, base = ES.game.migrate.blank();
@@ -76,68 +96,91 @@ export const tests = {
     assert.equal(m.season.i, 2, 'the later chapter'); assert.equal(m.plan.n, 5, 'the newer plan');
     assert.deepEqual(m.start.crowd, { at: 3, last: 20 }, 'earliest start, latest set');
     assert.equal(m.sure.length, 2);
+    // R16 second amendment: the window's rows join by time, the newer estimates win, Trace boards and firsts join
+    const c = JSON.parse(JSON.stringify(base)), d = JSON.parse(JSON.stringify(base));
+    const row = (t, y) => [t, 'crowd', { tmr: 3 }, 'tmr', [], {}, 0.25, y, 2];
+    c.gbuf.crowd = [row(1, 1), row(2, 0)]; d.gbuf.crowd = [row(1, 1), row(2, 1), row(3, 0.5)];
+    c.west.crowd = { at: 5, d: { 'crowd.tmr': { m: 2, s: 1, n: 30 } } }; d.west.crowd = { at: 9, d: { 'crowd.tmr': { m: 1, s: 1, n: 31 } } };
+    c.tb = [[1, 3, 1], [4, 0, 1]]; d.tb = [[1, 3, 1], [2, -3, 0]];
+    c.flog = [10, 30]; d.flog = [10, 20];
+    const m2 = SC.mergeRecord('game', base, c, d, { oursNewer: true });
+    assert.equal(m2.gbuf.crowd.length, 4, 'rows joined: ' + JSON.stringify(m2.gbuf.crowd));
+    assert.equal(m2.west.crowd.at, 9, 'the newer window estimate');
+    assert.deepEqual(m2.tb, [[1, 3, 1], [4, 0, 1]], 'the Trace boards of the side played last');
+    assert.deepEqual(m2.flog, [10, 20, 30]);
   },
-  async 'C3: the measuring week holds marks and bests; its end confirms what week one showed on two days'(ES0, assert, env) {
+  async 'C3: the measuring week reads "measuring" and holds rungs and bests; its end confirms what week one showed on two days'(ES0, assert, env) {
     const ES = await spawnGame(env), MK = ES.game.marks, now = Date.now();
     const entry = () => ({ ex: 'crowd', n: 20, correct: 16, ctxKey: 'crowd', focus: 'tmr', foci: { tmr: 20 } });
-    trainDial(ES, 'crowd', 'tmr', { tmr: 3, talkers: 0, similar: 0 }, Array(40).fill(1));
+    const mixed = (n) => Array.from({ length: n }, (_, i) => (i % 4 === 3 ? 0 : 1));      // three in four right
+    trainDial(ES, 'crowd', 'tmr', { tmr: 3, talkers: 0, similar: 0 }, mixed(40));
     const n1 = ES.game.record.settle({ set: entry(), index: 0, results: [] }, { plan: {}, now });
-    assert.ok(n1.measuring && /Measuring your start in Crowd until/.test(n1.measuring.text), JSON.stringify(n1.measuring));
+    assert.ok(n1.measuring && /Measuring your first week in Crowd until/.test(n1.measuring.text), JSON.stringify(n1.measuring));
     assert.deepEqual(n1.marks, []); assert.equal(n1.pbs.length, 0);
-    trainDial(ES, 'crowd', 'tmr', { tmr: 3, talkers: 0, similar: 0 }, Array(10).fill(1));
+    const lv1 = MK.level(ES.core.store.get('game'), now);
+    assert.ok(lv1.measuring && lv1.until === now + 7 * DAY, 'the level reads "measuring" until the week is over');
+    // R16 second amendment: a later pass rests on mostly new trials (marks.P.renew: as many as the window held)
+    trainDial(ES, 'crowd', 'tmr', { tmr: 3, talkers: 0, similar: 0 }, mixed(44));
     const n2 = ES.game.record.settle({ set: entry(), index: 1, results: [] }, { plan: {}, now: now + 2 * DAY });
     assert.deepEqual(n2.marks, [], 'two days in the measuring week: passes kept, nothing confirmed');
     const g = ES.core.store.get('game'), held = Object.keys(g.marks).filter((id) => g.marks[id].p.length >= 2);
-    assert.ok(held.length >= 1, 'passes on two days: ' + JSON.stringify(g.marks));
-    trainDial(ES, 'crowd', 'tmr', { tmr: 3, talkers: 0, similar: 0 }, Array(10).fill(1));
+    assert.ok(held.length >= 1, 'passes on two days: ' + JSON.stringify(g.marks) + ' window ' + JSON.stringify(g.west));
+    assert.ok(held.every((id) => g.marks[id].wk === 1 && !g.marks[id].c));
+    trainDial(ES, 'crowd', 'tmr', { tmr: 3, talkers: 0, similar: 0 }, mixed(90));
     const n3 = ES.game.record.settle({ set: entry(), index: 2, results: [] }, { plan: {}, now: now + 8 * DAY });
-    assert.ok(n3.started && /start in Crowd is measured/.test(n3.started.text) && /growth/.test(n3.started.text), JSON.stringify(n3.started));
-    // R16: what week one showed on two days is the start: confirmed and shown as where you started, never counted
-    assert.deepEqual(n3.marks, [], 'no mark of growth yet');
-    assert.ok(n3.startMarks.length >= held.length && n3.startMarks.every((m) => m.start && (m.kind === 'rung' || m.kind === 'venue')), JSON.stringify(n3.startMarks));
-    const g3 = ES.core.store.get('game');
-    assert.equal(MK.level(g3, now + 8 * DAY).level, 0);
-    assert.equal(MK.level(g3, now + 8 * DAY).started, n3.startMarks.length);
-    assert.equal(MK.startMarks(g3).length, n3.startMarks.length);
+    assert.ok(n3.started && /first week in Crowd is measured: you handled \d+ rungs?/.test(n3.started.text), JSON.stringify(n3.started));
+    assert.ok(!/improv|grow/.test(n3.started.text), 'a fact, no claim of improvement');
+    assert.deepEqual(n3.marks, [], 'the week’s rungs are said once, in the started line');
+    const g3 = ES.core.store.get('game'), lv3 = MK.level(g3, now + 8 * DAY);
+    assert.ok(n3.started.marks >= held.length && lv3.level === n3.started.marks && !lv3.measuring, JSON.stringify(lv3));
+    assert.ok(MK.confirmed(g3).every((m) => m.kind === 'rung'));
   },
-  async 'C1: a rung needs new trials of its dial on the second day; without a start it is where you started'(ES0, assert, env) {
+  async 'C1: a rung needs new trials of its dial on the second day; every rung handled counts and none is taken away'(ES0, assert, env) {
     const ES = await spawnGame(env), MK = ES.game.marks, t = Date.now();
     v1Start(ES, 'crowd', t - 30 * DAY);
     setDial(ES, 'crowd.tmr', -2, 1, 40); heard(ES, 'crowd', 'tmr', [6, 3, 0]);
     const r = ES.game.migrate.blank(); r.start.crowd = { at: t - 30 * DAY, v1: true, done: 1 };
     assert.deepEqual(MK.check(r, 'crowd', 'crowd', t), []);
     assert.deepEqual(MK.check(r, 'crowd', 'crowd', t + DAY), [], 'no new trials of the dial: the second day does not count');
-    setDial(ES, 'crowd.tmr', -2, 1, 46);
+    setDial(ES, 'crowd.tmr', -2, 1, 60);
+    assert.deepEqual(MK.check(r, 'crowd', 'crowd', t + DAY), [], 'too few: a later pass needs as many new trials as the last one rested on');
+    setDial(ES, 'crowd.tmr', -2, 1, 80);
     const got = MK.check(r, 'crowd', 'crowd', t + DAY);
     assert.ok(got.some((m) => m.id === 'r:crowd.tmr@0') && got.some((m) => m.id === 'r:crowd.tmr@6'), got.map((m) => m.id).join());
-    // R16: the dial has no start yet (fewer than 50 updates), so what it shows is where the player started
-    assert.ok(got.every((m) => m.start), 'start marks: ' + JSON.stringify(got));
-    setDial(ES, 'crowd.tmr', 10, 1, 60);                    // a bad day: the estimate falls far back
-    assert.equal(MK.level(r, t + 2 * DAY).level, 0, 'the start is never counted');
-    assert.equal(MK.startMarks(r).length, got.length, 'and never lost');
+    setDial(ES, 'crowd.tmr', 10, 1, 200);                   // a bad day: the estimate falls far back
+    assert.equal(MK.level(r, t + 2 * DAY).level, got.length, 'every rung handled counts, and none is taken away');
+    assert.deepEqual(MK.confirmed(r).map((m) => m.id).sort(), got.map((m) => m.id).sort());
     assert.ok(r.badges['crowd.tmr@0'], 'a confirmed rung is a milestone too');
   },
-  async 'R16 amended: rungs beyond the start are achievements, shown and never counted'(ES0, assert, env) {
-    const ES = await spawnGame(env), MK = ES.game.marks, t = Date.now(), r = ES.game.migrate.blank();
+  async 'R16 second amendment: through the window a rung needs recent trials that show it, not time played; no start is subtracted'(ES0, assert, env) {
+    const ES = await spawnGame(env), MK = ES.game.marks, K = ES.game.core, W = ES.game.window, t = Date.UTC(2026, 11, 1, 18), r = ES.game.migrate.blank();
     r.start.crowd = { at: t - 30 * DAY, v1: true, done: 1, last: t };
-    r.base['crowd.tmr'] = { m: 5, s: 2, n: 50, at: t - 20 * DAY };   // careful start +7.56 dB: 9 dB is the start, 6 dB beyond it
+    r.base['crowd.tmr'] = { m: 9, s: 1, n: 60, at: t - 20 * DAY };            // a start: nothing is subtracted from it
     heard(ES, 'crowd', 'tmr', [9, 6, 3, 0]);
-    setDial(ES, 'crowd.tmr', 5, 0.5, 400);                       // the careful claim reaches 6 dB (5 + 0.64)
-    MK.check(r, 'crowd', 'crowd', t); setDial(ES, 'crowd.tmr', 5, 0.5, 420);
-    const got = MK.check(r, 'crowd', 'crowd', t + DAY);
-    assert.deepEqual(got.filter((m) => m.start).map((m) => m.id), ['r:crowd.tmr@9'], 'the start’s rung is where you started');
-    assert.deepEqual(got.filter((m) => m.ach).map((m) => m.id), ['r:crowd.tmr@6'], 'a later rung is an achievement');
-    assert.equal(MK.level(r, t + DAY).level, 0, 'neither counts: the level counts growth');
-    assert.equal(MK.achievements(r).length, 1); assert.equal(MK.startMarks(r).length, 1); assert.equal(MK.confirmed(r).length, 0);
+    setDial(ES, 'crowd.tmr', -3, 0.2, 2000);                                 // a long history: a tight posterior at −3 dB
+    const three = (n) => Array.from({ length: n }, (_, i) => (i % 4 === 3 ? 0 : 1));
+    W.onSet(r, 'crowd', windowRows(ES, 'crowd', 'tmr', { tmr: 6, talkers: 0, similar: 0 }, three(60), t - 60), t);
+    const w = r.west.crowd.d['crowd.tmr'];
+    assert.ok(w && w.n === 60 && w.s > 0.3 && w.s < 4, 'the window reads the dial from its own trials: ' + JSON.stringify(w));
+    const through = (now) => { K.useWindow(r.west.crowd.d); try { return MK.check(r, 'crowd', 'crowd', now); } finally { K.useWindow(null); } };
+    through(t);
+    setDial(ES, 'crowd.tmr', -3, 0.2, 2070);
+    W.onSet(r, 'crowd', windowRows(ES, 'crowd', 'tmr', { tmr: 6, talkers: 0, similar: 0 }, three(70), t + DAY - 70), t + DAY);
+    const got = through(t + DAY).map((m) => m.id), careful = w.m + MK.P.zw * w.s;
+    assert.ok(got.includes('r:crowd.tmr@9'), 'the window shows 9 dB on the careful side (' + careful.toFixed(2) + ' dB): ' + got.join());
+    assert.ok(!got.includes('r:crowd.tmr@3') && !got.includes('r:crowd.tmr@0'), 'the posterior’s −3 dB does not count: ' + got.join());
+    assert.equal(MK.level(r, t + DAY).level, got.length, 'the start’s own rung counts too');
+    const r2 = JSON.parse(JSON.stringify(r)), p0 = Object.assign({}, MK.P, { renew: 0 }); r2.marks = {};
+    MK.check(r2, 'crowd', 'crowd', t, p0); setDial(ES, 'crowd.tmr', -3, 0.2, 2080);
+    assert.ok(MK.check(r2, 'crowd', 'crowd', t + DAY, p0).some((m) => m.id === 'r:crowd.tmr@0'), 'control: read from the posterior, 0 dB would pass');
   },
   'C11-01: a step is half a level on an ordinal dial and 1.5 dB on a dB dial, and the words say so'(ES, assert) {
     const MK = ES.game.marks, dd = ES.engine.dialDef('far', 'dist'), db = ES.engine.dialDef('crowd', 'tmr');
     assert.deepEqual([1, 2, 3, 4, 5].map((k) => MK.stepWords(dd, k)), ['half a level', 'one level', '1.5 levels', 'two levels', '2.5 levels']);
     assert.deepEqual([1, 2].map((k) => MK.stepWords(db, k)), ['1.5 dB', '3 dB']);
-    assert.deepEqual([1, 2, 3, 4].map((k) => ES.game.growth.halfWords(k)), ['half a step', 'one step', '1.5 steps', 'two steps']);
     assert.equal(MK.describe('d:far.dist#2', { kind: 'dial', ex: 'far', ck: 'far', dial: 'dist', k: 2, c: 1 }).text, 'Distance: one level beyond your start', 'legacy step marks read right');
   },
-  async 'D9: a dial’s stress steps (pace ±50 % and beyond) count toward no gain or best (fix-2, lead’s list B)'(ES0, assert, env) {
+  async 'D9: a dial’s stress steps (pace ±50 % and beyond) count toward no best (fix-2, lead’s list B)'(ES0, assert, env) {
     const ES = await spawnGame(env), MK = ES.game.marks, t = Date.now(), r = ES.game.migrate.blank();
     ES.engine.installLive && ES.engine.installLive();
     const d = ES.engine.dialDef('crowd', 'pace');
@@ -145,12 +188,10 @@ export const tests = {
     r.start.crowd = { at: t - 20 * DAY, v1: true, done: 1, last: t };
     r.base = { 'crowd.pace': { m: 1, s: 0.2, n: 60, at: t - 10 * DAY } };
     setDial(ES, 'crowd.pace', 4.6, 0.2, 90); heard(ES, 'crowd', 'pace', [1, 2, 3, 4, 5]);
-    const G = MK.gainOf('crowd', d, 'crowd', r.base['crowd.pace']);
-    assert.ok(Math.abs(G.g - 1) < 1e-9, 'the gain stops at ±35 % (one level above the start): ' + G.g);
     const pb = MK.bests(r, { ex: 'crowd', n: 20, focus: 'pace', foci: { pace: 20 } }, 'crowd', 'crowd', t + 2 * DAY);
     assert.ok(r.pbs['crowd.pace'] <= 2 + 1e-9 && pb.every((x) => x.m <= 2 + 1e-9), 'bests stop at ±35 %: ' + r.pbs['crowd.pace']);
   },
-  async 'D8 + C1/C2: Seek’s meter and marks come from the Trace (tracking error, ceilings finished, yardstick boards)'(ES0, assert, env) {
+  async 'D8 + C1/C2: Seek’s meter and rungs come from the Trace (tracking error, ceilings finished in its last boards)'(ES0, assert, env) {
     const ES = await spawnGame(env), MK = ES.game.marks, t = Date.now(), r = ES.game.migrate.blank();
     let meter = { boards: 10, finished: 6, ceil: 1, low: 1, corners: 2, recent: 1.2, recentN: 5, yard: [1.6, 1.5, 1.1, 1.0], yardFirst: 1.55, yardNow: 1.05, yardN: 4 };
     ES.ex = ES.ex || {}; ES.ex.seek = { meter: () => meter };
@@ -160,20 +201,26 @@ export const tests = {
     meter = Object.assign({}, meter, { finished: 8, yard: [1.6, 1.5, 1.1, 1.0, 1.05], yardN: 5 });
     const got = MK.check(r, 'seek', 'seek', t + DAY, null, { results: res }).map((m) => m.id);
     assert.ok(got.includes('t:seek@6') && got.includes('t:seek@3') && !got.includes('t:seek@0'), got.join());
-    assert.ok(got.includes('ty:seek#1'), 'the yardstick boards’ error fell by a careful 15 %: ' + got.join());
+    assert.ok(!got.some((id) => /^ty:/.test(id)), 'yardstick boards are shown, not counted: ' + got.join());
+    assert.equal(r.tb.length, 6); assert.equal(r.tbn, 6);
     const d = MK.describe('t:seek@3', r.marks['t:seek@3']);
-    assert.equal(d.text, 'Trace: a board finished with the voice at +3 dB on its path');
-    assert.equal(MK.level(r, t + DAY).level, 0, 'achievements and the start: none counts (R16 amended)');
+    assert.equal(d.text, 'You finished Trace boards with the voice at +3 dB on the path');
+    assert.equal(MK.level(r, t + DAY).level, 2, 'Trace ceilings are rungs of the level (R16, second amendment)');
+    // a fixed window of the last boards: a lucky board among many misses makes no ceiling
+    const r2 = ES.game.migrate.blank(); r2.start.seek = r.start.seek;
+    const lucky = [{ focus: 'ceil', level: -6, correct: true }].concat(Array.from({ length: 9 }, () => ({ focus: 'ceil', level: -6, correct: false })));
+    MK.check(r2, 'seek', 'seek', t, null, { results: lucky }); MK.check(r2, 'seek', 'seek', t + DAY, null, { results: lucky });
+    assert.ok(!r2.marks['t:seek@-6'] || !r2.marks['t:seek@-6'].c, 'one board in ten finished is not a ceiling');
     const m = MK.meters(r, t + DAY).find((x) => x.ex === 'seek');
     assert.equal(m.trace.recent, 1.2, 'Seek’s meter shows the Trace');
     delete ES.ex.seek;
   },
   'C1: the ± band widens with time away from a family and never lowers the level (Glicko-style)'(ES, assert) {
     const MK = ES.game.marks, t = Date.UTC(2026, 10, 20), r = ES.game.migrate.blank();
-    for (let k = 1; k <= 6; k++) r.marks['r:crowd.x@' + k] = { kind: 'rung', ex: 'crowd', c: t, p: [], legacy: 1 };
-    r.marks['g:crowd#1'] = { kind: 'grow', ex: 'crowd', k: 1, c: t, p: [] }; r.marks['g:crowd#2'] = { kind: 'grow', ex: 'crowd', k: 2, c: t, p: [] };
-    r.marks['g:far#1'] = { kind: 'grow', ex: 'far', k: 1, c: t, p: [] };
-    r.marks['r:far.x@2'] = { kind: 'rung', ex: 'far', c: t, p: [] };          // an achievement: shown, not counted
+    for (let k = 1; k <= 7; k++) r.marks['r:crowd.x@' + k] = { kind: 'rung', ex: 'crowd', c: t, p: [] };
+    r.marks['v:cafe'] = { kind: 'venue', venue: 'cafe', ex: 'crowd', c: t, p: [] };
+    r.marks['g:crowd#1'] = { kind: 'grow', ex: 'crowd', k: 1, c: t, p: [] };   // an earlier build's growth mark: not counted
+    r.marks['r:far.x@2'] = { kind: 'rung', ex: 'far', c: t, p: [] };
     r.start.crowd = { at: t - 30 * DAY, last: t }; r.start.far = { at: t - 30 * DAY, last: t };
     const now = MK.level(r, t), wk = (w) => MK.level(r, t + w * 7 * DAY);
     assert.equal(now.level, 9); assert.equal(now.band, 1);
@@ -207,7 +254,7 @@ export const tests = {
     ES.game.record.settle({ set: e5, index: 4, results: [] }, { plan: { kind: 'weekly' }, now: t + 4 * DAY });
     assert.equal(e5.pb, false, 'fixed-item sets set no best');
   },
-  async 'C2 yardsticks: due after the measuring week, fixed settings with fresh items, learn:false; two passing runs make a mark'(ES0, assert, env) {
+  async 'C2 yardsticks: due after the measuring week, fixed settings with fresh items, learn:false; results side by side, no marks'(ES0, assert, env) {
     const ES = await spawnGame(env), Y = ES.game.yardstick, t = Date.now();
     let r = ES.core.store.get('game');
     assert.deepEqual(Y.due(r, t), [], 'nothing before any training');
@@ -237,7 +284,7 @@ export const tests = {
     assert.ok(/22 of 24 right at the same setting \(first time: 10 of 24\)/.test(n2.text), n2.text);
     assert.deepEqual(n2.marks, [], 'one passing run is not a mark');
     let n3; ES.game.core.update((g) => { n3 = Y.onSet(g, plan, res(11, 12), t + 28 * DAY); });
-    assert.ok(n3.marks.length >= 1 && n3.marks.every((m) => m.kind === 'yard'), JSON.stringify(n3));
+    assert.deepEqual(n3.marks, [], 'facts side by side, never a mark (R16, second amendment)');
     assert.ok(/Next time the yardstick moves one step harder/.test(n3.text), 'two runs ≥ 85 % move the tier up');
     assert.equal(ES.core.store.get('game').yard.crowd.tier, set.yard.tier + 1);
   },
@@ -250,32 +297,51 @@ export const tests = {
     Object.keys(Y.TIERS).forEach((ex) => Y.TIERS[ex].forEach((t, i) => assert.ok(Y.tierText(ex, i).length > 3, ex + ' tier ' + i)));
     assert.ok(Y.TIERS.crowd.every((t) => t.tmr >= 0), 'Crowd never below 0 dB (R4)');
   },
-  async 'C4 seasons: a chapter of six weeks with a goal from three; its card at the end; nothing resets'(ES0, assert, env) {
+  async 'C4 seasons: a chapter of six weeks with a practice or variety goal from three; its card at the end; nothing resets'(ES0, assert, env) {
     const ES = await spawnGame(env), S = ES.game.season, MK = ES.game.marks, t = Date.now();
     let line;
     ES.game.core.update((r) => { r.start.crowd = { at: t, last: t }; line = S.onSet(r, { ex: 'crowd', now: t }); });
     assert.ok(/Season 1 starts/.test(line.line.text));
     let cur = S.current(ES.core.store.get('game'), t + DAY);
-    assert.equal(cur.i, 1); assert.equal(cur.daysLeft, 41); assert.equal(cur.opts.length, 3); assert.equal(cur.goal, null);
-    const grow = cur.opts.find((o) => o.kind === 'grow');
-    ES.game.core.update((r) => { assert.ok(S.pick(r, grow.id, t + DAY)); });
+    assert.equal(cur.i, 1); assert.equal(cur.daysLeft, 41); assert.equal(cur.goal, null);
+    // R16 second amendment: practice and variety goals (days trained, exercises, firsts), never growth
+    assert.deepEqual(cur.opts.map((o) => o.kind), ['days', 'exercises', 'firsts']);
+    assert.ok(cur.opts.every((o) => !/grow|improv|better/i.test(o.text)), JSON.stringify(cur.opts));
+    ES.game.core.update((r) => { assert.ok(S.pick(r, 'firsts', t + DAY)); });
     ES.game.core.update((r) => {
-      for (let k = 1; k <= 2; k++) r.marks['g:' + grow.ex + '#' + k] = { kind: 'grow', ex: grow.ex, k, c: t + 2 * DAY, p: [] };
-      r.marks['r:' + grow.ex + '.x@1'] = { kind: 'rung', ex: grow.ex, c: t + 2 * DAY, p: [] };   // an achievement: not a season mark
-      line = S.onSet(r, { ex: grow.ex, now: t + 3 * DAY });
+      r.flog = [t - DAY, t + DAY, t + 2 * DAY, t + 3 * DAY];                          // a first before the season does not count
+      r.marks['r:crowd.tmr@9'] = { kind: 'rung', ex: 'crowd', dial: 'tmr', rung: 'crowd.tmr@9', c: t + 2 * DAY, p: [] };
+      r.marks['r:crowd.tmr@6'] = { kind: 'rung', ex: 'crowd', dial: 'tmr', rung: 'crowd.tmr@6', c: t + 3 * DAY, p: [] };
+      r.marks['g:crowd#1'] = { kind: 'grow', ex: 'crowd', k: 1, c: t + 2 * DAY, p: [] };   // an earlier build's mark: not a season rung
+      line = S.onSet(r, { ex: 'crowd', now: t + 3 * DAY });
     });
     assert.ok(line && /Season goal reached/.test(line.line.text), JSON.stringify(line));
     const lv = MK.level(ES.core.store.get('game'), t + 43 * DAY).level;
     let card;
     ES.game.core.update((r) => { card = S.close(r, t + 43 * DAY); });
-    assert.equal(card.i, 1); assert.equal(card.marks, 2); assert.equal(card.goal.done, true);
+    assert.equal(card.i, 1); assert.equal(card.marks, 2); assert.equal(card.goal.done, true); assert.equal(card.goal.have, 3);
     const after = ES.core.store.get('game');
     assert.equal(after.season, null); assert.ok(after.seasons[1]); assert.ok(after.keep && after.keep.offered, 'B8: a lighter rhythm is offered');
     assert.equal(MK.level(after, t + 43 * DAY).level, lv, 'nothing resets: the level carries over');
     const txt = S.shareText(card, { nickname: 'Owl' });
-    assert.ok(/Season 1 · Owl/.test(txt) && /discord\.gg\/chmr/.test(txt) && /2 marks confirmed/.test(txt), txt);
+    assert.ok(/Season 1 · Owl/.test(txt) && /discord\.gg\/chmr/.test(txt) && /2 rungs handled/.test(txt), txt);
     ES.game.core.update((r) => { line = S.onSet(r, { ex: 'crowd', now: t + 50 * DAY }); });
     assert.ok(/Season 2 starts/.test(line.line.text));
+  },
+  'C4 season goals: days trained and exercises trained come from sittings (complete sets) in the season'(ES, assert) {
+    const S = ES.game.season, t = Date.UTC(2026, 10, 2, 18), set = (ex, n, extra) => Object.assign({ ex, n }, extra || {});
+    const log = { sessions: [
+      { id: 'a', start: t, end: t + 6e5, answered: 20, sets: [set('crowd', 20), set('far', 20)] },
+      { id: 'b', start: t + 3e6, end: t + 4e6, answered: 20, sets: [set('echo', 20)] },                    // the same day
+      { id: 'c', start: t + DAY, end: t + DAY + 6e5, answered: 12, sets: [set('crowd', 12, { kind: 'weekly' })] },
+      { id: 'd', start: t + 2 * DAY, end: t + 2 * DAY + 6e5, answered: 20, sets: [set('voices', 20)] },
+      { id: 'e', start: t - DAY, end: t - DAY + 6e5, answered: 20, sets: [set('repair', 20)] }] };          // before the season
+    const pr = S.practice(t, t + 42 * DAY, log);
+    assert.equal(pr.exercises, 4, 'crowd, far, echo, voices: a fixed-item set is no exercise trained');
+    assert.ok(pr.days >= 2 && pr.days <= 3, 'days with a sitting: ' + pr.days);
+    const r = ES.game.migrate.blank(); r.season = { i: 1, start: t, at: t, goal: S.goalOptions()[1], opts: S.goalOptions() };
+    const g = S.goalProgress(r, r.season, t + 3 * DAY, log);
+    assert.equal(g.have, 4); assert.equal(g.need, S.P.goalExercises); assert.equal(g.done, g.have >= g.need);
   },
   async 'B8 keep it: after a season, a Lab re-check is due 4–6 weeks after the last sitting'(ES0, assert, env) {
     const ES = await spawnGame(env), S = ES.game.season, t = Date.now();
@@ -328,19 +394,19 @@ export const tests = {
     assert.deepEqual(RC.surprise(r, { ex: 'far', ck: 'far', measuring: true, sid: 'a' }, res(6)), [], 'not in the measuring week');
     assert.equal(r.firsts['far.dist'], 6, 'the hardest right answer is still noted');
     assert.deepEqual(RC.surprise(r, { ex: 'far', ck: 'far', measuring: false, sid: 'a' }, res(5)), [], 'not harder than before');
-    const f = RC.surprise(r, { ex: 'far', ck: 'far', measuring: false, sid: 'a' }, res(7));
+    const f = RC.surprise(r, { ex: 'far', ck: 'far', measuring: false, sid: 'a', now: 1234 }, res(7));
     assert.equal(f.length, 1); assert.ok(/^A first: right with the voice 11 m away \(Far\)/.test(f[0].text), f[0].text);
+    assert.deepEqual(r.flog, [1234], 'the firsts log feeds the season goal');
     assert.deepEqual(RC.surprise(r, { ex: 'far', ck: 'far', measuring: false, sid: 'a' }, res(8)), [], 'one a session');
   },
-  async 'C7: a mastered venue is an achievement, then its encore opens with its own'(ES0, assert, env) {
+  async 'C7: a mastered venue is a rung of the level, then its encore opens with its own'(ES0, assert, env) {
     const ES = await spawnGame(env), RC = ES.game.recap, t = Date.now(), r = ES.game.migrate.blank();
     r.venues.cafe = { open: 1 };
-    r.base['crowd.tmr'] = { m: 6, s: 0.5, n: 60, at: t - 20 * DAY };    // R16: a start well behind today's −6 dB: growth
     setDial(ES, 'crowd.tmr', -6, 0.5, 80); heard(ES, 'crowd', 'tmr', [6, 3, 0]);
     ['talkers', 'similar'].forEach((k) => setDial(ES, 'crowd.' + k, 3, 0.4, 60));
     assert.deepEqual(RC.venueMarks(r, { ex: 'crowd', now: t, measuring: false }), []);
     assert.deepEqual(RC.venueMarks(r, { ex: 'crowd', now: t + DAY, measuring: false }), [], 'the second day needs new trials');
-    setDial(ES, 'crowd.tmr', -6, 0.5, 90);
+    setDial(ES, 'crowd.tmr', -6, 0.5, 170);                    // a later pass rests on as many new trials (marks.P.renew)
     const m1 = RC.venueMarks(r, { ex: 'crowd', now: t + DAY, measuring: false });
     assert.deepEqual(m1.map((m) => m.id), ['v:cafe'], JSON.stringify(m1));
     assert.ok(/encore opens/.test(m1[0].text));
@@ -350,12 +416,11 @@ export const tests = {
     assert.ok(!r.marks['e:cafe'], 'one pass a day per line of venues');
     RC.venueMarks(r, { ex: 'crowd', now: t + DAY, measuring: false, venue: 'cafe' });
     assert.ok(r.marks['e:cafe'] && r.marks['e:cafe'].p.length === 1 && !r.marks['e:cafe'].c, 'a set at the café passes its encore the same day');
-    setDial(ES, 'crowd.tmr', -6, 0.5, 100);
+    setDial(ES, 'crowd.tmr', -6, 0.5, 350);
     const m3 = RC.venueMarks(r, { ex: 'crowd', now: t + 2 * DAY, measuring: false });
     assert.deepEqual(m3.map((m) => m.id), ['e:cafe']);
     assert.ok(/Encore mastered at the café, with a same-sex voice beside you/.test(m3[0].text), m3[0].text);
-    assert.ok(m1[0].ach && m3[0].ach, 'achievements');
-    assert.equal(ES.game.marks.level(r, t + 3 * DAY).level, 0, 'R16 amended: the level counts growth only');
+    assert.equal(ES.game.marks.level(r, t + 3 * DAY).level, 2, 'a mastery and its encore count (R16, second amendment)');
   },
   'C2 how sure were you: about one session in three, compared with the result in words'(ES, assert) {
     const S = ES.game.sure;

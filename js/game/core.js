@@ -6,6 +6,7 @@
    - predict(ex, dials, opts): the engine's accuracy model at a full dial setting as delivered (engine delivery
      limits), with those same estimates; opts.shift = {dialId: k} reads that dial k SDs toward easy (venues.condEarshot
      moves one dial at a time); opts.keep = dialId leaves that dial on its own axis (the dial an earshot is solved on).
+   - useWindow(map): while record.js reads marks, est() and claim() read the window's estimates (window.js).
    - claim(ex, dial): what the game may say a player reaches — the careful side of the estimate, m − Z·SD in the
      dial's harder direction with Z = 1.28 (the one-sided 90 % bound: 1 SD left Far at 12–14 % overclaimed in the
      calibration, docs/dev/progress/game.md), never beyond the hardest level of that dial the player has actually
@@ -42,11 +43,20 @@
   }
   function model() { return E().model || { target: 0.72, lapse: 0.04 }; }
 
-  /** {m, s, n, at, prior} for a dial: the stored posterior without day-drift, else the prior. */
-  function est(ex, id, ck) {
+  // While marks are read (record.js), estimates come from the window of the exercise's recent trials (window.js; ruling
+  // R16, second amendment): {'ck.dial': {m, s, n}}; a dial the window cannot read reads as the prior (no claim).
+  var winOv = null;
+  function useWindow(map) { winOv = map || null; }
+  /** {m, s, n, at, prior} for a dial: the stored posterior without day-drift, else the prior; inside useWindow the
+      window's estimate (raw: the posterior even then). */
+  function est(ex, id, ck, raw) {
     var L = learner(), d = typeof id === 'object' ? id : dialDef(ex, id);
     if (!d) return null;
     ck = ck || ctxKey(ex);
+    if (winOv && !raw) {
+      var w = winOv[ck + '.' + d.id];
+      return w ? { m: w.m, s: w.s, n: w.n || 0, at: 0 } : { m: d.prior.m, s: d.prior.s, n: 0, at: 0, prior: true };
+    }
     var st = L && L.state && L.state.dials || {}, r = st[ck + '.' + d.id];
     if (!r && ck.indexOf('@hp') > 0) {
       var base = st[ck.split('@')[0] + '.' + d.id];        // the engine seeds a headphone context from the plain one
@@ -249,6 +259,6 @@
 
   ES.game.core = { learner: learner, setLearner: setLearner, settings: settings, headphones: headphones, dialDef: dialDef,
     ctxKey: ctxKey, model: model, est: est, predict: predict, comfortLevel: comfortLevel, levelText: levelText, fmtDb: fmtDb,
-    claim: claim, testedMax: testedMax, setTested: setTested, Z: Z, phrase: phrase, clipPacksOf: clipPacksOf, withPacks: withPacks, fixedPacks: fixedPacks, fixedScope: fixedScope,
+    claim: claim, testedMax: testedMax, setTested: setTested, useWindow: useWindow, Z: Z, phrase: phrase, clipPacksOf: clipPacksOf, withPacks: withPacks, fixedPacks: fixedPacks, fixedScope: fixedScope,
     fmtM: fmtM, num: num, harder: harder, ability: ability, rec: rec, update: update, setRec: setRec, now: now, MINUS: MINUS };
 })(typeof window !== 'undefined' ? window : globalThis);

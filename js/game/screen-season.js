@@ -34,19 +34,19 @@
       });
       kids.push(list);
     }
-    kids.push(el('p', { class: 'g-note' }, 'At the season’s end you get its card; your level, marks, venues and cast carry over untouched.'));
+    kids.push(el('p', { class: 'g-note' }, 'At the season’s end you get its card; your level, the rungs you handled, venues and cast carry over untouched.'));
     return el('section', { class: 'card', 'data-season-current': se.i }, kids);
   }
   function cardOf(c) {
-    var fam = Object.keys(c.families || {}).map(function (ex) { return { name: G.venues.exName(ex), value: c.families[ex] + (c.families[ex] === 1 ? ' mark' : ' marks') }; });
+    var fam = Object.keys(c.families || {}).map(function (ex) { return { name: G.venues.exName(ex), value: c.families[ex] + (c.families[ex] === 1 ? ' rung' : ' rungs') }; });
     return el('section', { class: 'card', 'data-season-card': c.i }, [el('p', { class: 'eyebrow mono' }, 'Season ' + c.i),
       el('p', { class: 'g-score' }, c.level0 + ' → ' + c.level1),
-      el('p', { class: 'g-note' }, 'Earshot level at the start and the end · ' + c.marks + ' marks confirmed' + (c.voices ? ' · ' + c.voices + ' new voices' : '') +
+      el('p', { class: 'g-note' }, 'Earshot level at the start and the end · ' + c.marks + (c.marks === 1 ? ' rung' : ' rungs') + ' handled' + (c.voices ? ' · ' + c.voices + ' new voices' : '') +
         (c.venues.length ? ' · ' + c.venues.length + ' venues opened' : '') + (c.sittings ? ' · ' + c.sittings + ' sittings' : '')),
       c.goal ? el('p', null, 'Goal: ' + c.goal.text + ' (' + c.goal.have + ' of ' + c.goal.need + ')') : null,
       G.ui.shareBox({ attr: 'data-season-share', name: 'earshot-season-' + c.i + '.png', alt: 'Season ' + c.i + ': level ' + c.level0 + ' to ' + c.level1,
         text: function (nick) { return G.season.shareText(c, { nickname: nick }); },
-        draw: function (nick) { return G.share.drawCard({ kicker: 'Season ' + c.i, title: c.marks + ' marks confirmed' + (nick ? ' · ' + nick : ''), rows: fam.length ? fam : [{ name: 'Marks', value: c.marks }],
+        draw: function (nick) { return G.share.drawCard({ kicker: 'Season ' + c.i, title: c.marks + (c.marks === 1 ? ' rung' : ' rungs') + ' handled' + (nick ? ' · ' + nick : ''), rows: fam.length ? fam : [{ name: 'Rungs handled', value: c.marks }],
           big: c.level0 + '→' + c.level1, bigSub: 'Earshot level', ident: (c.sittings ? c.sittings + ' sittings · ' : '') + 'six weeks' }); } })]);
   }
   function keepBox(r, now) {

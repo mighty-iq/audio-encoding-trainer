@@ -131,16 +131,10 @@
     var items = [], live = sessionRunning(), ms = n.milestones || [], mk = n.marks || [];
     // 1.1: the measuring week (C3), marks and the level (C1), yardsticks (C2), the daily minute's race (C6, C8), firsts (C7)
     if (n.measuring) items.push(['k-measure', n.measuring.text]);
-    // R16: where the player started is said apart from growth; it is shown in Progress and never counted
-    // said once, when the exercise's start is measured; later ones only join the list in Progress (RV11-play P3)
-    var sm = n.startMarks || [];
-    if (n.started) items.push(['k-start', n.started.text + (sm.length ? ' Your start: ' + sm.length + (sm.length === 1 ? ' ability' : ' abilities') + ' you showed in week one, listed in Progress.' : '')]);
-    // R16 amended: growth (what the level counts), then achievements (shown, not counted)
-    var top = {}; mk.forEach(function (m) { if (!top[m.ex] || m.k > top[m.ex].k) top[m.ex] = m; });
-    Object.keys(top).forEach(function (ex) { var m = top[ex]; items.push(['k-mark', 'Growth confirmed: ' + m.text + (/[.!?]$/.test(m.text) ? '' : '.')]); });
-    var ac = n.ach || [];
-    ac.slice(0, 2).forEach(function (m) { items.push(['k-ach', 'Achievement: ' + m.name + '. ' + m.text + (/[.!?]$/.test(m.text) ? '' : '.')]); });
-    if (ac.length > 2) items.push(['k-ach', 'And ' + (ac.length - 2) + ' more achievement' + (ac.length - 2 === 1 ? '' : 's') + ': see them in Progress.']);
+    // a first week is said once (RV11-play P3); later rungs one by one, as facts (R16, second amendment)
+    if (n.started) items.push(['k-start', n.started.text]);
+    mk.slice(0, 3).forEach(function (m) { items.push(['k-mark', 'You handled: ' + m.name + '. ' + m.text + (/[.!?]$/.test(m.text) ? '' : '.')]); });
+    if (mk.length > 3) items.push(['k-mark', 'And ' + (mk.length - 3) + ' more rung' + (mk.length - 3 === 1 ? '' : 's') + ': see them in Progress.']);
     if (n.level && n.level.to !== n.level.from) items.push(['k-level', 'Earshot level ' + n.level.from + ' → ' + n.level.to + '.', live ? null : { go: 'progress', params: {}, label: 'Your meters' }]);
     if (n.yard && n.yard.text) items.push(['k-yard', n.yard.text]);
     if (n.daily) items.push(['k-daily', (n.daily.practice ? 'Daily minute practice run: ' : 'Daily minute: ') + n.daily.marks.replace(/1/g, '✓').replace(/0/g, '✕') + (n.daily.ghost ? '. ' + n.daily.ghost.text : '.')]);

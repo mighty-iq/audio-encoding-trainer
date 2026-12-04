@@ -81,7 +81,7 @@
         var u = solveU(cond, ck, pins, d, sh), du = u === null ? 0 : u0 - u;
         v2 += isFinite(du) ? du * du : Infinity;
       });
-      uc = u0 - K().Z * Math.sqrt(v2);
+      uc = u0 - (typeof opts.z === 'number' ? opts.z : K().Z) * Math.sqrt(v2);   // opts.z: a mastery's own bound (marks.P.zw)
     }
     out.u0 = u0;
     if (!(uc >= d.dir * easy - 1e-9)) { out.status = 'below'; out.x = easy; out.text = outOfReach(cond.ex, d, easy); return out; }

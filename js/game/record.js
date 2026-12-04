@@ -5,11 +5,11 @@
    to the Chimera invitation and the plateau check), marks and the Earshot level (C1, C2), level-up lines after the
    measuring week, venue earshots, bests and openings, milestones (cast, lines), the weekly stop, the daily minute, a
    yardstick set, venue masteries and surprise firsts (C7), fresh-ears and overnight results, met and known voices;
-   then news lines for the screen after the set. Ruling R16 amended: the level counts the exercise's pooled growth
-   (growth.js; news.marks), from the scored trials kept in memory during the set (trial:done) and added at its end;
-   rungs, masteries, Trace ceilings and yardstick gains are achievements (news.ach), those of the start apart
-   (news.startMarks). Growth, else an achievement, else a milestone reaches the Chimera invitation through the
-   `milestone` hook (one a set, shown between sets by the shell); bests through the shell's own `pb` hook.
+   then news lines for the screen after the set. Ruling R16 (second amendment): the level counts the rungs a player
+   handles now, read through the window of the exercise's recent scored trials (window.js), kept in memory during the
+   set (trial:done) and added at its end; the first week's rungs are said once, when the week is over. A rung handled,
+   else a milestone, reaches the Chimera invitation through the `milestone` hook (one a set, shown between sets by the
+   shell); bests through the shell's own `pb` hook. Nothing here says a player improved: that is the Lab's to say.
    Pure except for the hooks; settle(payload) is callable directly (tests, other runners). */
 (function (root) {
   'use strict';
@@ -34,7 +34,7 @@
       the news. Changes entry.pb / entry.pbs in place (C3). */
   function settle(payload, opts) {
     opts = opts || {};
-    var entry = payload && payload.set, news = { lines: [], opened: [], milestones: [], marks: [], startMarks: [], ach: [], returns: [], weekly: null, daily: null, yard: null,
+    var entry = payload && payload.set, news = { lines: [], opened: [], milestones: [], marks: [], returns: [], weekly: null, daily: null, yard: null,
       venueBest: [], measuring: null, started: null, level: null, pbs: [], firsts: [], sure: null };
     if (!entry || payload.demo || entry.ex === 'demo') { if (G().cast) G().cast._reset(); if (G().recap) G().recap._reset(); return news; }
     var ex = entry.ex, now = opts.now || K().now(), ck = entry.ctxKey || K().ctxKey(ex), plan = opts.plan || sessionPlan(payload.index).plan || {};
@@ -46,8 +46,8 @@
       // C3: the measuring week, dial starts and the bar for bests
       var ns = learns ? MK.noteSet(r, ex, ck, now) : null;
       // said once per exercise, at its first scored set (RV11-play P19); Progress shows it all week
-      if (ns && ns.measuring && ns.started) news.measuring = { ex: ex, until: ns.until, text: 'Measuring your start in ' + G().venues.exName(ex) + ' until ' + dateWords(ns.until) +
-        ': your marks for growth and your personal bests count from then.' };
+      if (ns && ns.measuring && ns.started) news.measuring = { ex: ex, until: ns.until, text: 'Measuring your first week in ' + G().venues.exName(ex) + ' until ' + dateWords(ns.until) +
+        ': from then, the rungs you handle count toward your level, and personal bests count too.' };
       // level-up lines: the posterior mean, after the measuring week only
       r.last = r.last || {};
       var ups = ms.on ? [] : M.levelUps(ex, r.last[ck] || null, after);
@@ -92,7 +92,7 @@
       if (kind === 'daily' && G().daily) news.daily = G().daily.onSet(r, plan, payload.results, now);
       if (kind === 'yardstick' && G().yardstick) {
         news.yard = G().yardstick.onSet(r, plan, payload.results, now);
-        if (news.yard && news.yard.marks) news.ach = news.ach.concat(news.yard.marks);      // achievements (R16 amended)
+        // yardstick runs are facts at a fixed setting: shown, never a mark (R16, second amendment)
       }
       // cast: met and known voices from this set's trials
       var before = G().cast.storedCounts(r), metNow = Object.keys(pendingMet);
@@ -106,26 +106,30 @@
       if (c2.known > before.known) news.lines.push({ kind: 'cast', text: 'You can now pick out ' + c2.known + ' cast voice' + (c2.known === 1 ? '' : 's') + ' by ear.' });
       pendingMet = {};
       // C7: the week's variety, surprise firsts, venue masteries and encores
-      var found = [];
-      if (G().recap) {
-        var rc = G().recap.onSet(r, { ex: ex, ck: ck, learns: learns, measuring: ms.on, now: now, sid: sessionPlan(payload.index).sid, results: payload.results || [],
-          venue: kind === 'venue' && plan.venue ? plan.venue : null });
-        news.firsts = rc.firsts || [];
-        found = found.concat(rc.marks || []);
-      }
-      // achievements (rungs, masteries, Trace), confirmed on two days; never in a fixed-item set; the start's apart
-      if (learns) found = found.concat(MK.check(r, ex, ck, now, null, { results: payload.results || [] }));
-      found.forEach(function (m) { (m.start ? news.startMarks : news.ach).push(m); });
-      // C1, R16 amended: what the level counts, the exercise's pooled growth over its frozen start (growth.js)
-      if (learns && G().growth) news.marks = news.marks.concat(G().growth.onSet(r, ex, pendingRows[ex] || [], now, ms.on));
+      // R16 (second amendment): rungs, masteries and Trace ceilings are read through the window of the exercise's recent
+      // scored trials (window.js), so the level describes what the player handles now; the posterior stays for the rest
+      if (learns && G().window) G().window.onSet(r, ex, pendingRows[ex] || [], now);
       pendingRows = {};
+      var found = [], west = r.west && r.west[ex] ? r.west[ex].d : null;
+      K().useWindow(learns ? west || {} : null);
+      try {
+        if (G().recap) {
+          var rc = G().recap.onSet(r, { ex: ex, ck: ck, learns: learns, measuring: ms.on, now: now, sid: sessionPlan(payload.index).sid, results: payload.results || [],
+            venue: kind === 'venue' && plan.venue ? plan.venue : null });
+          news.firsts = rc.firsts || [];
+          found = found.concat(rc.marks || []);
+        }
+        if (learns) found = found.concat(MK.check(r, ex, ck, now, null, { results: payload.results || [] }));
+      } finally { K().useWindow(null); }
+      // what a first week showed is said once, when the week is over (RV11-play P3); later rungs one by one
+      if (ns && ns.startDone) news.started = { ex: ex, marks: found.length,
+        text: 'Your first week in ' + G().venues.exName(ex) + ' is measured' + (found.length ? ': you handled ' + found.length + (found.length === 1 ? ' rung' : ' rungs') + ' (in Progress).' : '.') + ' Personal bests count from now on.' };
+      else news.marks = found;
       // milestones that are not marks (cast voices known, whole lines of venues open)
       M.check(r, { venues: V.state({ rec: r }) }).forEach(function (m) { if (m.kind === 'dial') return; r.badges[m.id] = now; news.milestones.push(m); });
       if (learns && MK.noteMeter) MK.noteMeter(r, ex, now);             // the bar never goes back without a mark (RV11-play P17)
       var lv1 = MK.level(r, now);
-      if (news.marks.length) news.level = { from: lv0, to: lv1.level, band: lv1.band };
-      if (ns && ns.startDone) news.started = { ex: ex, marks: news.startMarks.length,
-        text: 'Your start in ' + G().venues.exName(ex) + ' is measured. From now on your marks count growth beyond it, and personal bests count.' };
+      if (lv1.level !== lv0) news.level = { from: lv0, to: lv1.level, band: lv1.band };
       // C4 seasons and C5 the weekly plan follow every learning set
       if (G().season && learns) { var sn = G().season.onSet(r, { ex: ex, now: now, marks: news.marks }); if (sn && sn.line) news.lines.push(sn.line); }
     });
@@ -148,19 +152,18 @@
     var out = G().cast.noteTrial(p.trial, p.result);
     out.met.forEach(function (id) { pendingMet[id] = 1; });
     if (G().recap) G().recap.noteTrial(p.trial, p.result);
-    // the pooled evidence of growth (R16 amended): the scored trial in compact form, kept in memory until the set ends
-    var c = G().growth ? G().growth.compact(p.trial, p.result) : null;
+    // the window's evidence (R16, second amendment): the scored trial in compact form, kept in memory until the set ends
+    var c = G().window ? G().window.compact(p.trial, p.result) : null;
     if (c) (pendingRows[c.ex] = pendingRows[c.ex] || []).push(c.row);
   }
   function onSet(p) {
     var sp = sessionPlan(p && p.index), news = settle(p, { plan: sp.plan });
     NEWS[sp.sid + ':' + (p && p.index)] = news;
-    // the Chimera invitation between sets: growth confirmed, else an achievement, else a milestone (one a set; bests
+    // the Chimera invitation between sets: a rung handled, else a milestone (one a set; bests
     // come through `pb`)
-    var mk = news.marks[news.marks.length - 1], more = news.marks.length - 1, ac = news.ach[news.ach.length - 1];
-    if (mk) ES.hooks.emit('milestone', { title: 'Growth confirmed: ' + G().venues.exName(mk.ex), text: mk.text + (more > 0 ? ' (and ' + more + ' more)' : '') +
-      (news.level ? '. Earshot level ' + news.level.to + '.' : '') });
-    else if (ac) ES.hooks.emit('milestone', { title: 'Achievement: ' + ac.name, text: ac.text + (news.ach.length > 1 ? ' (and ' + (news.ach.length - 1) + ' more)' : '') });
+    var mk = news.marks[news.marks.length - 1], more = news.marks.length - 1;
+    if (mk) ES.hooks.emit('milestone', { title: 'You handled: ' + mk.name, text: mk.text + (more > 0 ? ' (and ' + more + ' more)' : '') +
+      (news.level ? ' Earshot level ' + news.level.to + '.' : '') });
     else if (news.milestones.length) {
       var m = news.milestones[news.milestones.length - 1], mm = news.milestones.length - 1;
       ES.hooks.emit('milestone', { title: 'Milestone: ' + m.name, text: m.text + (mm > 0 ? ' (and ' + mm + ' more)' : '') });

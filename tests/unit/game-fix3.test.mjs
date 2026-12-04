@@ -1,6 +1,7 @@
 // Fix round 3 of the game layer (brief docs/dev/briefs/fix3-game.md): packs of the game's own plans (RV11-code H1),
 // mark and season texts (RV11-claims C11-01, C11-02, C11-09, C11-11), sittings that count (FRESH-B-11 M6), sets whose
-// answers memory could give (ruling R14 c) and the level that counts growth (ruling R16).
+// answers memory could give (ruling R14 c) and the level read from a window of recent trials (ruling R16, second
+// amendment).
 // Run: node tests/unit/run.mjs game-fix3
 import fs from 'node:fs';
 import path from 'node:path';
@@ -70,27 +71,19 @@ export const tests = {
       assert.ok(t.includes("Earshot was built by the Chimera community on Discord. Post your card there: ', ES.core.chimera.linkEl('discord.gg/chmr', { where: '" + w + "' })"), f);
     });
   },
-  async 'C11-11: a season’s grow goal is the exercise trained most in the last 14 days, and no exercise is offered twice (RV11-play P8)'(ES0, assert, env) {
-    const ES = await spawnGame(env), S = ES.game.season, t = Date.UTC(2026, 11, 3, 18), r = ES.game.migrate.blank();
-    r.start = { far: { at: t - 30 * DAY, last: t - 20 * DAY }, crowd: { at: t - 30 * DAY, last: t - 3 * DAY }, strange: { at: t - 9 * DAY, last: t } };
-    const log = { sessions: [sess(t - 20 * DAY, [{ ex: 'far', n: 400 }]), sess(t - 10 * DAY, [{ ex: 'crowd', n: 40 }, { ex: 'crowd', n: 40 }]), sess(t - 4 * DAY, [{ ex: 'crowd', n: 40 }]),
-      sess(t - DAY, [{ ex: 'strange', n: 20 }]), sess(t - DAY, [{ ex: 'strange', n: 60, kind: 'daily', learn: false }], 'daily')] };
-    assert.deepEqual(S.trainedRecently(t, log), { crowd: 120, strange: 20 }, 'learning sets of the last two weeks only');
-    const o = S.goalOptions(r, t, log);
-    assert.equal(o[0].id, 'grow:crowd', 'most in the last 14 days, not the most recent (strange) nor the most ever (far)');
-    const exs = o.filter((x) => x.ex).map((x) => x.ex);
-    assert.equal(new Set(exs).size, exs.length, 'no exercise twice: ' + JSON.stringify(o));
-    // the season's first set: one exercise only, so no second grow goal of the same exercise
-    const r1 = ES.game.migrate.blank(); r1.start = { far: { at: t, last: t } };
-    const o1 = S.goalOptions(r1, t, { sessions: [] });
-    assert.equal(o1.filter((x) => x.ex === 'far').length, 1, JSON.stringify(o1));
-    assert.equal(o1.length, 3);
-    // while no goal is picked, the options follow the record (built when they are looked at)
-    r1.season = { i: 1, start: t, at: t, goal: null, opts: o1, level0: 0 };
-    r1.start.crowd = { at: t + DAY, last: t + DAY };
+  async 'C11-11 + RV11-play P4/P8: three distinct season goals of practice and variety, no growth goal (R16, second amendment)'(ES0, assert, env) {
+    const ES = await spawnGame(env), S = ES.game.season, t = Date.UTC(2026, 11, 3, 18);
+    const o = S.goalOptions();
+    assert.deepEqual(o.map((x) => x.id), ['days', 'exercises', 'firsts']);
+    assert.equal(new Set(o.map((x) => x.text)).size, 3, 'three different goals');
+    assert.ok(o.every((x) => /^(Train|Find) /.test(x.text) && !/grow|improv|better|beyond/i.test(x.text)), JSON.stringify(o));
+    assert.ok(/12 different days/.test(o[0].text) && /4 different exercises/.test(o[1].text) && /3 firsts/.test(o[2].text), JSON.stringify(o));
+    const r1 = ES.game.migrate.blank();
+    r1.season = { i: 1, start: t, at: t, goal: null, opts: [{ id: 'grow:far', kind: 'grow', ex: 'far', n: 2, text: 'an earlier build’s goal' }], level0: 0 };
     const cur = S.current(r1, t + DAY);
-    assert.ok(cur.opts.some((x) => x.ex === 'crowd'), 'a later look offers the new exercise: ' + JSON.stringify(cur.opts));
-    assert.ok(S.pick(r1, cur.opts[1].id, t + DAY) && r1.season.goal.id === cur.opts[1].id);
+    assert.deepEqual(cur.opts.map((x) => x.id), ['days', 'exercises', 'firsts'], 'an earlier build’s offers are replaced while no goal is picked');
+    assert.ok(!S.pick(r1, 'grow:far', t + DAY), 'a growth goal cannot be picked');
+    assert.ok(S.pick(r1, 'exercises', t + DAY) && r1.season.goal.kind === 'exercises');
   },
   'FRESH-B M6 + RV11-play P18: a sitting needs a complete training set; partial tries and fixed sets alone are no sitting'(ES, assert) {
     const R = ES.game.rhythm, t = Date.now();
@@ -120,19 +113,15 @@ export const tests = {
     assert.ok(!r2.marks['t:seek@0'], 'a remembered board is no Trace pass');
     delete ES.ex.seek;
   },
-  async 'Trace ceilings at or above the start’s lowest are where you started; lower ones are achievements'(ES0, assert, env) {
+  async 'Trace ceilings: every ceiling the last boards show on two days counts; nothing is subtracted for the start (R16, second amendment)'(ES0, assert, env) {
     const ES = await spawnGame(env), MK = ES.game.marks, t = Date.now(), r = ES.game.migrate.blank();
-    let meter = { boards: 10, finished: 6, ceil: 1, low: 3, corners: 2, recent: 1.2, recentN: 5, yard: [1.6, 1.5], yardN: 2 };
-    ES.ex = ES.ex || {}; ES.ex.seek = { meter: () => meter };
-    r.start.seek = { at: t - 30 * DAY, v1: true, last: t };
-    MK.noteSet(r, 'seek', 'seek', t);
-    assert.equal(r.start.seek.low0, 3, 'the start: the lowest ceiling finished by the end of the measuring week');
-    const res = (lv) => [{ focus: 'ceil', level: lv, correct: true }];
-    MK.check(r, 'seek', 'seek', t, null, { results: res(0) });
-    meter = Object.assign({}, meter, { finished: 8 });
-    const got = MK.check(r, 'seek', 'seek', t + DAY, null, { results: res(0) });
-    assert.deepEqual(got.map((m) => m.id + (m.start ? ':start' : m.ach ? ':ach' : '')).sort(), ['t:seek@0:ach', 't:seek@3:start', 't:seek@6:start'], JSON.stringify(got));
-    assert.equal(MK.level(r, t + DAY).level, 0);
+    ES.ex = ES.ex || {}; ES.ex.seek = { meter: () => ({ boards: 10, finished: 6, ceil: 1, low: 3, corners: 2, recent: 1.2, recentN: 5, yard: [], yardN: 0 }) };
+    r.start.seek = { at: t - 30 * DAY, v1: true, done: 1, last: t };
+    const two = (lv) => [{ focus: 'ceil', level: lv, correct: true }, { focus: 'ceil', level: lv, correct: true }];
+    assert.deepEqual(MK.check(r, 'seek', 'seek', t, null, { results: two(0) }), [], 'one day');
+    const got = MK.check(r, 'seek', 'seek', t + DAY, null, { results: two(0) }).map((m) => m.id).sort();
+    assert.deepEqual(got, ['t:seek@0', 't:seek@3', 't:seek@6'], JSON.stringify(got));
+    assert.equal(MK.level(r, t + DAY).level, 3);
     delete ES.ex.seek;
   },
   async 'RV11-play P7: once every cast voice is met, the welcome-back gift is a measured room heard with a known voice'(ES0, assert, env) {
@@ -147,76 +136,60 @@ export const tests = {
     const g2 = R.nextRoom(r);
     assert.ok(g2 && g2.id !== g.room.id, 'the next return brings another room');
   },
-  async 'RV11-play P17 + P19: the bar holds its furthest point toward the same half step; the measuring line is said once'(ES0, assert, env) {
-    const ES = await spawnGame(env), MK = ES.game.marks, GW = ES.game.growth, t = Date.now(), r = ES.game.migrate.blank();
+  async 'RV11-play P17 + P19: the bar holds its furthest point toward the same rung; the measuring line is said once'(ES0, assert, env) {
+    const ES = await spawnGame(env), MK = ES.game.marks, E = ES.engine, t = Date.now(), r = ES.game.migrate.blank();
     r.start.far = { at: t - 20 * DAY, v1: true, done: 1, last: t };
-    const real = GW.estimate;
-    GW.estimate = () => ({ delta: 1.3, se: 0.5, careful: 0.66, n: 120 });
+    const d = E.dialDef('far', 'dist'), rg = ES.game.milestones.all().filter((x) => x.ex === 'far' && x.dial === 'dist')[0];
+    const easy = d.dir > 0 ? d.min : d.max, u0 = Math.min(d.dir * easy, d.dir * rg.at - MK.step(d)), u1 = d.dir * rg.at;
+    const at = (f) => ({ at: t, d: { 'far.dist': { m: d.dir * (u0 + f * (u1 - u0)) + d.dir * MK.P.zw * 0.5, s: 0.5, n: 40 } } });   // careful value a share f of the way
+    r.west.far = at(0.6);
     MK.noteMeter(r, 'far', t);
     const a = MK.meters(r, t).find((x) => x.ex === 'far').next;
-    assert.ok(a.key === 'g:far#1' && Math.abs(a.frac - 1) < 1e-9 || (a.frac > 0.3 && !a.held), JSON.stringify(a));
-    GW.estimate = () => ({ delta: 0.9, se: 0.5, careful: 0.26, n: 120 });
+    assert.ok(a && a.rung === rg.id && Math.abs(a.frac - 0.6) < 1e-6 && !a.held && a.n === 40, JSON.stringify(a));
+    r.west.far = at(0.3);
     MK.noteMeter(r, 'far', t + DAY);
     const b = MK.meters(r, t + DAY).find((x) => x.ex === 'far').next;
-    assert.ok(b.held && Math.abs(b.frac - a.frac) < 1e-3, 'held at ' + a.frac + ': ' + JSON.stringify(b));
-    assert.ok(/growth so far \+0\.9 steps, careful \+0\.3/.test(b.nowText), b.nowText);
-    GW.estimate = real;
+    assert.ok(b.held && Math.abs(b.frac - 0.6) < 1e-3, 'held at 0.6: ' + JSON.stringify(b));
+    assert.ok(b.nowText && !/grow|beyond your start/.test(b.nowText), b.nowText);
     const ES2 = await spawnGame(env), entry = () => ({ ex: 'crowd', n: 20, correct: 16, ctxKey: 'crowd', focus: 'tmr', foci: { tmr: 20 } });
     const n1 = ES2.game.record.settle({ set: entry(), index: 0, results: [] }, { plan: {}, now: t });
     const n2 = ES2.game.record.settle({ set: entry(), index: 1, results: [] }, { plan: {}, now: t + 3600e3 });
     assert.ok(n1.measuring && !n2.measuring, 'said at the first set only');
   },
-  async 'R16 amended: the pooled estimate recovers a known shift under the engine’s own psychometric, and its calibration a known offset'(ES0, assert, env) {
-    const ES = await spawnGame(env), GW = ES.game.growth, MK = ES.game.marks, E = ES.engine, t = Date.UTC(2026, 11, 1, 18);
+  async 'R16 second amendment: the window recovers a known threshold under the engine’s own psychometric; its SD depends on the window, not on time played'(ES0, assert, env) {
+    const ES = await spawnGame(env), W = ES.game.window, E = ES.engine, t = Date.UTC(2026, 11, 1, 18);
     ['dist', 'rt60', 'noise'].forEach((id) => { const d = E.dialDef('far', id); setDial(ES, 'far.' + id, d.prior.m, 0.3, 80); });
-    const rng = ES.core.rng('growth-test'), st = { at: t, m: {}, c0: 0, n: 0 };
-    ['dist', 'rt60', 'noise'].forEach((id) => { st.m['far.' + id] = E.dialDef('far', id).prior.m; });
-    // trials around the start's levels, outcomes drawn from the engine's own model with a true shift
-    const make = (shift, n, t0) => {
-      const F = GW._model('far', st, shift), rows = [];
+    const d = E.dialDef('far', 'dist'), rng = ES.core.rng('window-test'), theta = d.prior.m + d.dir * 1.5;
+    // trials around a true threshold, outcomes drawn from the engine's own model with the dial there
+    const make = (th, n, t0) => {
+      const F = W._model('far', 'far.dist', th), rows = [];
       for (let i = 0; i < n; i++) {
-        const dials = { dist: Math.max(1, Math.min(9, Math.round(st.m['far.dist'] + 2 * (rng.next() - 0.3)))), rt60: Math.round(st.m['far.rt60']), noise: st.m['far.noise'] };
-        const row = [t0 + i, 'far', dials, 'dist', [], {}, 0.25, 0, 1];
+        const dials = { dist: Math.max(d.min, Math.min(d.max, Math.round(th + 3 * (rng.next() - 0.5)))), rt60: Math.round(E.dialDef('far', 'rt60').prior.m), noise: E.dialDef('far', 'noise').prior.m };
         const pr = F.predict('far', dials, {}, { ctxKey: 'far', focus: 'dist', gamma: 0.25 });
-        row[7] = rng.next() < pr ? 1 : 0;
-        rows.push(row);
+        rows.push([t0 + i, 'far', dials, 'dist', [], {}, 0.25, rng.next() < pr ? 1 : 0, 1]);
       }
       return rows;
     };
     const r = ES.game.migrate.blank();
-    r.gbuf.far = make(-1.5, 150, t - 7 * DAY);                    // the measuring week, with a start 1.5 steps easier than its means
-    const c0 = GW.calibrate('far', st, r.gbuf.far, GW.P);
-    assert.ok(Math.abs(c0 + 1.5) < 1.2, 'calibration ≈ −1.5: ' + c0);
-    st.c0 = -1.5; r.gstart.far = st;
-    r.gbuf.far = r.gbuf.far.concat(make(-1.5 + 3, 600, t + DAY));    // three steps of growth
-    const G = GW.estimate(r, 'far', Object.assign({}, GW.P, { n: 600 }));
-    assert.ok(G && Math.abs(G.delta - 3) < 3 * G.se, 'δ ' + JSON.stringify(G));
-    assert.ok(G.se > 0.1 && G.se < 1.5, 'SE ' + G.se);
-    const r2 = ES.game.migrate.blank(); r2.gstart.far = st; r2.gbuf.far = make(-1.5, 600, t + DAY);
-    const G0 = GW.estimate(r2, 'far', Object.assign({}, GW.P, { n: 600 }));
-    assert.ok(Math.abs(G0.delta) < 3 * G0.se, 'no growth reads none: ' + JSON.stringify(G0));
+    r.gbuf.far = make(theta - d.dir * 4, 150, t - 9 * DAY).concat(make(theta, 150, t));   // older trials, far easier, fall out of the window
+    const e = W.estimates(r, 'far')['far.dist'];
+    assert.ok(e && e.n === 150 && Math.abs(e.m - theta) < 3 * e.s, 'θ ' + theta + ': ' + JSON.stringify(e));
+    assert.ok(e.s > 0.1 && e.s < 2, 'SD ' + e.s);
+    setDial(ES, 'far.dist', d.prior.m, 0.05, 5000);                           // years of play: a tight posterior
+    const e2 = W.estimates(r, 'far')['far.dist'];
+    assert.ok(Math.abs(e2.s - e.s) < 0.02 * e.s && Math.abs(e2.m - e.m) < 0.05, 'the same window, the same estimate: ' + JSON.stringify([e, e2]));
+    const few = ES.game.migrate.blank(); few.gbuf.far = make(theta, W.P.minFocus - 1, t);
+    assert.equal(W.estimates(few, 'far')['far.dist'], undefined, 'fewer than ' + W.P.minFocus + ' focus trials: no estimate');
+    W.add(few, 'far', make(theta, 400, t + DAY));
+    assert.equal(few.gbuf.far.length, W.P.keep, 'the buffer keeps the last ' + W.P.keep);
   },
-  async 'R16 amended: half steps of careful growth confirmed on two training days; the level is the sum of each exercise’s highest'(ES0, assert, env) {
-    const ES = await spawnGame(env), GW = ES.game.growth, MK = ES.game.marks, t = Date.UTC(2026, 11, 1, 18), r = ES.game.migrate.blank();
-    const real = GW.estimate;
-    r.gstart.far = { at: t, m: { 'far.dist': 5 }, c0: 0, n: 100 }; r.gstart.crowd = { at: t, m: { 'crowd.tmr': 0 }, c0: 0, n: 100 };
-    r.gseen = { far: 200, crowd: 200 };
-    GW.estimate = (rr, ex) => ex === 'far' ? { delta: 2.2, se: 0.6, careful: 1.43, n: 120 } : { delta: 0.8, se: 0.5, careful: 0.16, n: 120 };
-    assert.deepEqual(GW.check(r, 'far', t + DAY), [], 'one day is not enough');
-    r.gseen.far += 20;
-    const got = GW.check(r, 'far', t + 2 * DAY).map((m) => m.id);
-    assert.deepEqual(got, ['g:far#1', 'g:far#2'], 'careful 1.43 steps: two half steps');
-    assert.deepEqual(GW.check(r, 'crowd', t + DAY), [], 'careful 0.16: no half step yet');
-    r.marks['g:crowd#1'] = { kind: 'grow', ex: 'crowd', k: 1, c: t, p: [] };
-    const lv = MK.level(r, t + 3 * DAY);
-    assert.equal(lv.level, 3); assert.deepEqual(lv.byFamily, { far: 2, crowd: 1 });
-    assert.equal(MK.describe('g:far#2', r.marks['g:far#2']).text, 'Far: grown one step beyond your start (careful)');
-    GW.estimate = real;
-    // what counts as evidence: scored training trials only
-    const L = ES.engine.learner, spec = { ex: 'far', setting: { dials: { dist: 4, rt60: 3, noise: 6 }, focus: 'dist' }, question: { slots: [{ options: ['a', 'b', 'c', 'd'] }] }, meta: { ctxKey: 'far' } };
-    assert.ok(GW.compact(spec, { prop: 1 }), 'a scored trial counts');
-    [{ meta: { ctxKey: 'far', memoryPossible: true } }, { meta: { ctxKey: 'far', catch: true } }, { setting: Object.assign({}, spec.setting, { learn: false }) }, { meta: { ctxKey: 'far', daily: { day: 'x' } } }]
-      .forEach((o, i) => assert.equal(GW.compact(Object.assign({}, spec, o), { prop: 1 }), null, 'left out: ' + i));
-    assert.equal(GW.compact(spec, { prop: 1, aside: true }), null, 'a set-aside answer is left out');
+  'R16 second amendment: the window keeps scored training trials only'(ES, assert) {
+    const W = ES.game.window, spec = { ex: 'far', setting: { dials: { dist: 4, rt60: 3, noise: 6 }, focus: 'dist' }, question: { slots: [{ options: ['a', 'b', 'c', 'd'] }] }, meta: { ctxKey: 'far' } };
+    assert.ok(W.compact(spec, { prop: 1 }), 'a scored trial counts');
+    [{ meta: { ctxKey: 'far', memoryPossible: true } }, { meta: { ctxKey: 'far', catch: true } }, { setting: Object.assign({}, spec.setting, { learn: false }) }, { meta: { ctxKey: 'far', daily: { day: 'x' } } },
+      { meta: { ctxKey: 'far', listen: true } }, { setting: Object.assign({}, spec.setting, { warmup: true }) }, { meta: { ctxKey: 'far', yardstick: true } }]
+      .forEach((o, i) => assert.equal(W.compact(Object.assign({}, spec, o), { prop: 1 }), null, 'left out: ' + i));
+    assert.equal(W.compact(spec, { prop: 1, aside: true }), null, 'a set-aside answer is left out');
+    assert.equal(W.compact(spec, { prop: 1, isCatch: true }), null, 'a "not there" trial is left out');
   }
 };

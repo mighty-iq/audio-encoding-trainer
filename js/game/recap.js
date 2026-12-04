@@ -8,8 +8,8 @@
      1.0 player's history counts.
    - Encore marks: a venue whose careful earshot reaches the top of its scale on two days is mastered (a mark); an
      encore of it opens (closer voices, a harsher room) with its own mastery mark; the venue keeps everything it had.
-     Ruling R16 amended: masteries are achievements, never counted; passed in the measuring week they are where the
-     player started.
+     Ruling R16 (second amendment): masteries and encores are rungs of the level, read through the window of the
+     exercise's recent trials (record.js), so they describe what the player handles now.
    Record: game.variety[week] = {v, r, n, c, t}; game.firsts['ex.dial'] = dir·level; game.marks['v:…'|'e:…']. */
 (function (root) {
   'use strict';
@@ -114,6 +114,8 @@
     });
     if (cand && !firstsSaid[o.sid]) {
       firstsSaid[o.sid] = 1;
+      // the firsts log feeds the season goal "find N firsts" (season.js; R16 second amendment: practice and variety goals)
+      r.flog = (Array.isArray(r.flog) ? r.flog : []).concat([typeof o.now === 'number' ? o.now : Date.now()]).slice(-200);
       var V = ES.game.venues, pl = V.plainLevel(cand.ex, cand.dial, cand.level) || K().levelText(cand.ex, cand.dial, cand.level);
       out.push({ ex: cand.ex, dial: cand.dial, level: cand.level, text: 'A first: right with ' + pl + ' (' + V.exName(cand.ex) + '), harder than any right answer before.' });
     }
@@ -127,7 +129,7 @@
     var pin = {}; Object.keys(V.head.pin || {}).forEach(function (k) { pin[k] = V.head.pin[k]; }); Object.keys(e.pin).forEach(function (k) { pin[k] = e.pin[k]; });
     return { ex: V.head.ex, pin: pin, dial: V.head.dial, label: 'Encore: ' + e.label, encore: true };
   }
-  function mastered(cond) { var e = ES.game.venues.condEarshot(cond); return !!e && e.status === 'beyond' && !e.capped; }
+  function mastered(cond, z) { var e = ES.game.venues.condEarshot(cond, typeof z === 'number' ? { z: z } : undefined); return !!e && e.status === 'beyond' && !e.capped; }
   /** Has a venue or encore mark of this line been passed today (RV11-play P3: one estimate must not confirm a whole
       line at once)? */
   function linePassedToday(r, line, today) {
@@ -145,15 +147,17 @@
       [['v:' + v.id, 'venue', v.head], ['e:' + v.id, 'encore', encoreCond(v.id)]].forEach(function (x) {
         var id = x[0], cond = x[2];
         if (!cond || (x[1] === 'encore' && !(r.marks['v:' + v.id] && r.marks['v:' + v.id].c))) return;
-        var m = r.marks[id];
-        if ((m && m.c) || !mastered(cond)) return;
+        var m = r.marks[id], pp = o.p || MK().P, ok = !(m && m.c) && mastered(cond, pp.zw);
+        if ((m && m.c) || (!m && !ok)) return;
         // a pass after a set played at this venue, or else one pass a day per line of venues (RV11-play P3)
-        if (o.venue !== v.id && linePassedToday(r, v.line, today)) return;
-        var e = Vs.condEarshot(cond);
-        // an achievement, never counted (R16 amended): passed in the measuring week (C3) it is where the player started
-        var cls = o.measuring || (m && m.wk) ? 'start' : 'ach';
-        if (!m) m = r.marks[id] = { kind: x[1], venue: v.id, ex: v.head.ex, cls: cls, p: [], n: 0, at: o.now };
-        if (MK().passAs(m, cls, true, e.n || 0, today, o.now, !!o.measuring, MK().P)) out.push(MK().describe(id, m));
+        if (ok && o.venue !== v.id && linePassedToday(r, v.line, today)) return;
+        var e = Vs.condEarshot(cond), d = K().dialDef(cond.ex, cond.dial), n = 0;
+        // a rung of the level (R16, second amendment), read through the window like the dial rungs (e.n: the window's
+        // trials of the head dial); new trials counted on the learner's own record of the dial; held in the measuring
+        // week (C3)
+        MK().contexts(cond.ex).forEach(function (ck) { var x0 = d ? K().est(cond.ex, d, ck, true) : null; if (x0 && !x0.prior) n += x0.n || 0; });
+        if (!m) m = r.marks[id] = { kind: x[1], venue: v.id, ex: v.head.ex, p: [], n: 0, at: o.now };
+        if (MK().passAs(m, ok, n, today, o.now, !!o.measuring, pp, e.n || 0)) out.push(MK().describe(id, m));
       });
     });
     return out;

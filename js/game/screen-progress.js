@@ -1,11 +1,11 @@
-/* Screen 'progress' — your growth: the Earshot level with its ± band (1.1 plan C1), one skill meter per exercise with
-   its start, today's careful level and the bar to the next mark (C2, measured against your own first week; the first
-   week reads "measuring your start", C3), yardstick results at their fixed settings (C2), the growth confirmed (ruling
-   R16 amended: what the level counts), achievements and, apart, where you started (both shown, never counted), then
-   the levels over time in real units: one small chart per dial with data (the engine's estimate after each session's
-   last set of that exercise, ±1 SD shaded; up = harder), milestones and the weekly nights. Honest by design: estimates
-   only, the axis in the dial's own units, a table view for every chart; in-game levels and Lab results are never
-   drawn on one chart. */
+/* Screen 'progress' — your ear: the Earshot level with its ± band (1.1 plan C1; ruling R16, second amendment: the
+   rungs a player handles now, a description that makes no growth claim), one skill meter per exercise with the
+   careful level its recent trials show and the bar to the next rung (C2, read from the window of recent scored trials,
+   window.js; the first week reads "measuring", C3), yardstick results side by side at their fixed settings (C2), the
+   rungs handled (what the level counts), then the levels over time in real units: one small chart per dial with data
+   (the engine's estimate after each session's last set of that exercise, ±1 SD shaded; up = harder), milestones and
+   the weekly nights. Honest by design: estimates only, the axis in the dial's own units, a table view for every chart;
+   in-game levels and Lab results are never drawn on one chart, and only the Lab says whether a player improved. */
 (function (ES, win) {
   'use strict';
   var G = ES.game;
@@ -35,7 +35,8 @@
     // 1.1: a rung confirmed as a mark is listed with the marks; here the other milestones (cast voices known, whole
     // lines of venues, rungs reached under the 1.0 rules) and the next rung per dial
     var mk = G.core.rec().marks || {};
-    var got = G.milestones.reachedList().filter(function (m) { return !(mk['r:' + m.id] && mk['r:' + m.id].c); }), next = G.milestones.nextUp();
+    var got = G.milestones.reachedList().filter(function (m) { return !(mk['r:' + m.id] && mk['r:' + m.id].c); });
+    var next = G.marks.throughWindow(G.core.rec(), function () { return G.milestones.nextUp(); });   // the meters' scale (R16)
     if (!got.length && !next.length) return null;
     var kids = [el('h2', { class: 'g-sec' }, 'Milestones and next rungs')];
     if (got.length) {
@@ -64,28 +65,31 @@
   function levelBlock(now) {
     var r = G.core.rec(), lv = G.marks.level(r, now), st = G.rhythm.status(r, now), se = G.season.current(r, now);
     return el('section', { class: 'card g-levelcard', 'data-level-card': lv.level }, [
-      el('p', { class: 'g-level' }, [el('span', { class: 'g-level-lab' }, 'Earshot level'), el('span', { class: 'g-level-num' }, G.home.levelText(lv))]),
-      el('p', { class: 'g-note' }, 'Your level counts growth, never time played. Each exercise adds one for every half step its recent trials show beyond your start, read on the careful side (the 90 % bound) and seen on two training days. A step is 1.5 dB on a decibel scale or half a level on a scale of levels, all of an exercise’s scales together. Rungs, venues, Trace boards and yardsticks are achievements: shown, not counted. Nothing is ever taken away. ' +
+      el('p', { class: 'g-level', 'data-level-measuring': lv.measuring ? '' : null }, [el('span', { class: 'g-level-lab' }, lv.measuring ? 'Earshot level' : 'Your level'), el('span', { class: 'g-level-num' }, G.home.levelText(lv))]),
+      el('p', { class: 'g-note' }, (lv.measuring ? 'Measuring' + (lv.until ? ' until ' + G.record.dateWords(lv.until) : ' your first week') + '. ' : '') +
+        'Your level counts the rungs you handle: steps on each exercise’s ladders in real units, venues mastered and Trace ceilings. A rung counts when your recent scored trials of that exercise (up to the last ' + G.window.P.n +
+        ') show it on the careful side (the ' + G.marks.boundPct() + ' % bound), on two training days, the second time on mostly new trials. It says what you handle, not how far you have come: the Lab’s check-ins measure change. Nothing is ever taken away. ' +
         (lv.band > 1 ? 'The ± is wider after time away from some exercises; it narrows again as you train them.' : 'The ± says how sure the number is today; it widens after time away and never lowers the number.')),
       el('div', { class: 'g-row' }, [el('span', { class: 'g-note' }, 'This week: ' + st.done + ' of ' + st.n + ' sittings · sittings in all: ' + st.total),
         el('a', { href: '#season', class: 'g-link', 'data-go': 'season' }, se ? 'Season ' + se.i + (se.goal ? ' · goal ' + se.progress.have + ' of ' + se.progress.need : ' · pick a goal') : 'Seasons')])]);
   }
   function lowerFirst(t) { t = String(t || ''); return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; }
   function meterRow(m) {
-    var kids = [el('div', { class: 'g-meter-head' }, [el('span', { class: 'g-vname' }, m.name), el('span', { class: 'g-vval' }, m.marks + (m.marks === 1 ? ' mark' : ' marks'))])];
+    var kids = [el('div', { class: 'g-meter-head' }, [el('span', { class: 'g-vname' }, m.name), el('span', { class: 'g-vval' }, m.marks + (m.marks === 1 ? ' rung' : ' rungs'))])];
     if (m.trace) {                                           // Seek's meter is the Trace's tracking error (plan D8)
       var t = m.trace, f = function (x) { return G.core.num(x, 2) + '\u00a0m'; };
       kids.push(el('p', { class: 'g-note', 'data-trace-meter': '' }, 'Trace: ' + (t.recent !== null ? 'on average ' + f(t.recent) + ' from the path on your last ' + U().plural(t.recentN, 'board') : U().plural(t.boards, 'board') + ' so far') +
         (t.yardN >= 2 ? ' · yardstick boards: first ' + f(t.yardFirst) + ', now ' + f(t.yardNow) : '') + ' · the voice at ' + G.core.fmtDb(t.ceil) + ' on the path now. Lower is better.'));
     }
     if (!m.started) kids.push(el('p', { class: 'g-note' }, 'Not played yet.'));
-    else if (m.measuring) kids.push(el('p', { class: 'g-note', 'data-measuring': '' }, 'Measuring your start until ' + G.record.dateWords(m.until) + '. What you show this week is where you started; your level counts growth beyond it.'));
-    else if (!m.next) kids.push(el('p', { class: 'g-note' }, 'Your growth here shows after ' + G.growth.P.minN + ' more scored trials past your start.'));
+    else if (m.measuring) kids.push(el('p', { class: 'g-note', 'data-measuring': '' }, 'Measuring your first week until ' + G.record.dateWords(m.until) + '. From then, the rungs you handle here count toward your level.'));
+    else if (!m.next) kids.push(el('p', { class: 'g-note', 'data-meter-wait': m.top ? 'top' : 'n' }, m.top ? 'Every rung of this exercise’s ladders is handled.'
+      : 'This meter fills once your recent trials hold ' + G.window.P.minFocus + ' or more on one of its scales.'));
     else {
       var n = m.next, pct = Math.round(n.frac * 100);
-      kids.push(el('div', { class: 'g-bar', role: 'img', 'aria-label': 'Next half step ' + pct + ' % of the way' }, [el('span', { style: 'width:' + pct + '%' })]));
-      kids.push(el('p', { class: 'g-note', 'data-growth': m.ex }, (n.pending ? 'Reached once; a second training day confirms it: ' : 'Next: ') + lowerFirst(n.goal) + ' (' + n.nowText + ', over your last ' + n.n + ' trials).' +
-        (n.held ? ' The bar holds the furthest you have reached toward it; today’s estimate reads a little lower.' : '')));
+      kids.push(el('div', { class: 'g-bar', role: 'img', 'aria-label': 'Next rung ' + pct + ' % of the way' }, [el('span', { style: 'width:' + pct + '%' })]));
+      kids.push(el('p', { class: 'g-note', 'data-next-rung': m.ex }, (n.pending ? 'Handled on one day; a second training day confirms it: ' : 'Next: ') + lowerFirst(n.goal) + ' (now ' + n.nowText + ' on the careful side, from your last ' + U().plural(n.n, 'trial') + ' on this scale).' +
+        (n.held ? ' The bar holds the furthest you have reached toward it; today’s reading is a little lower.' : '')));
     }
     return el('li', { class: 'g-meter', 'data-meter': m.ex }, kids);
   }
@@ -93,14 +97,14 @@
     var ms = G.marks.meters(G.core.rec(), now).filter(function (m) { return m.started; });
     if (!ms.length) return null;
     return el('section', null, [el('h2', { class: 'g-sec' }, 'Skill meters'),
-      el('p', { class: 'g-note' }, 'Each meter compares your recent trials with your start: the growth that best explains them, in steps, and its careful side (the 90 % bound). The bar fills toward the next half step.'),
+      el('p', { class: 'g-note' }, 'Each meter reads your recent scored trials of the exercise (up to the last ' + G.window.P.n + '): the hardest setting they show you handle, on the careful side (the ' + G.marks.boundPct() + ' % bound). The bar fills toward the next rung.'),
       el('ul', { class: 'g-meters' }, ms.map(meterRow))]);
   }
   function yardBlock() {
     var hs = G.yardstick.history(G.core.rec()).filter(function (h) { return h.runs.length; });
     if (!hs.length) return null;
     return el('section', null, [el('h2', { class: 'g-sec' }, 'Yardsticks'),
-      el('p', { class: 'g-note' }, 'The same fixed setting about every two weeks, with new items: more right means a sharper ear at that setting. These are in-game numbers; the Lab’s check-ins measure what carries over.'),
+      el('p', { class: 'g-note' }, 'The same fixed setting about every two weeks, with new items, its results side by side. These are in-game numbers; the Lab’s check-ins measure change and what carries over.'),
       el('ul', { class: 'g-also' }, hs.map(function (h) {
         var byTier = {}; h.runs.forEach(function (x) { (byTier[x.tier] = byTier[x.tier] || []).push(x); });
         return Object.keys(byTier).map(function (t) {
@@ -110,7 +114,7 @@
         });
       }))]);
   }
-  /** A list of marks with "Show all" past eight (the marks of growth, or where you started). */
+  /** A list of rungs with "Show all" past eight. */
   function markList(list, title, attr, note) {
     if (!list.length) return null;
     var row = function (m) { return el('li', null, [el('span', null, [el('span', { class: 'g-vname' }, m.name), m.text ? el('span', { class: 'g-vdesc' }, m.text) : null]), el('span', { class: 'g-vval' }, G.ui.dateText(m.at))]); };
@@ -123,14 +127,8 @@
     }
     return el('section', null, kids);
   }
-  function marksBlock() { return markList(G.marks.confirmed(G.core.rec()), 'Growth confirmed', 'data-marks'); }
-  /** Rungs, venues, Trace boards and yardsticks reached after your start: shown, never counted (R16 amended). */
-  function achBlock() { return markList(G.marks.achievements(G.core.rec()), 'Achievements', 'data-ach', 'Shown on two days each; your level counts growth instead.'); }
-  /** Ruling R16: what each exercise's first week showed, shown and never counted. */
-  function startBlock() {
-    return markList(G.marks.startMarks(G.core.rec()), 'Where you started', 'data-start-marks',
-      'Abilities you showed from the start, each on two days: your starting line. They are not counted in your level, which counts growth beyond them.');
-  }
+  /** The rungs the level counts (R16, second amendment). */
+  function marksBlock() { return markList(G.marks.confirmed(G.core.rec()), 'Rungs handled', 'data-marks', 'Each seen on two training days; together they make your level.'); }
   function weeklyBlock() {
     var rec = G.core.rec(), weeks = Object.keys(rec.weekly || {}).filter(G.weekly.validWeek).sort().reverse().slice(0, 8);
     if (!weeks.length) return null;
@@ -152,8 +150,6 @@
       metersBlock(now),
       yardBlock(),
       marksBlock(),
-      achBlock(),
-      startBlock(),
       el('h2', { class: 'g-sec' }, 'Your levels over time'),
       el('p', { class: 'g-sub' }, 'Each level is where you get about 7 in 10 right, in its own units: decibels, metres, seconds of echo, line quality. Higher on a chart is harder.'),
       empty ? el('div', { class: 'g-empty', 'data-progress-empty': '' }, [el('p', null, 'Your levels appear here after your first two sessions with an exercise.'),

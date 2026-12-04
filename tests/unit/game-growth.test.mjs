@@ -146,16 +146,18 @@ export const tests = {
     assert.ok(rec2.venues.restaurant && rec2.venues.restaurant.open, 'a run of right answers opens the restaurant');
     // 1.1 (C1, C3): a rung of a dial's ladder is a mark confirmed on two days; the first week only measures
     const passed = Object.keys(rec2.marks).filter((id) => /^r:crowd\./.test(id));
-    assert.ok(passed.length >= 1 && passed.every((id) => !rec2.marks[id].c && rec2.marks[id].p.length === 1), 'one day of passes, nothing confirmed: ' + passed.join());
+    assert.ok(passed.length >= 1 && passed.every((id) => !rec2.marks[id].c && rec2.marks[id].p.length === 1), 'one day of passes, nothing confirmed: ' + passed.join() + ' window ' + JSON.stringify(rec2.west) + ' rows ' + (rec2.gbuf.crowd || []).length);
     assert.equal(Object.keys(rec2.badges).filter((id) => /^crowd\./.test(id)).length, 0, 'no dial milestone from one day');
     const later = Date.now() + 8 * DAY;
     const n6 = ES.game.record.settle(runSet(ES, 'crowd', () => true, { tag: 6, flow: TMR }), { plan: {}, now: later });
     const rec3 = ES.core.store.get('game');
-    // R16: what the first week showed, confirmed on a second day, is where the player started: shown, never counted
-    assert.ok(n6.startMarks.some((m) => m.kind === 'rung') && n6.startMarks.every((m) => m.start && (m.kind === 'rung' || m.kind === 'venue')), 'after the measuring week a second day confirms the start: ' + JSON.stringify(n6.startMarks));
-    assert.ok(n6.marks.every((m) => !m.start), 'news.marks holds growth only');
+    // R16 (second amendment): after the measuring week a second day confirms what the week showed, said once; every
+    // rung handled counts
+    assert.ok(n6.started && n6.started.marks >= 1 && /you handled \d+ rungs?/.test(n6.started.text), 'after the measuring week a second day confirms: ' + JSON.stringify(n6.started));
+    assert.deepEqual(n6.marks, [], 'said once, in the started line');
     assert.ok(Object.keys(rec3.badges).some((id) => /^crowd\./.test(id)), 'a confirmed rung is a milestone too: ' + Object.keys(rec3.badges).join());
-    assert.equal(ES.game.marks.level(rec3, later).level, n6.marks.length, 'the level counts no start mark');
+    assert.equal(ES.game.marks.level(rec3, later).level, n6.started.marks, 'the level counts the rungs handled');
+    assert.ok(rec3.west && rec3.west.crowd && rec3.gbuf.crowd.length > 0, 'the window of recent trials is kept');
     assert.ok(writes >= 1);
   },
   async 'settle: an overnight set reports its re-test trials as a plain count (FC-04)'(ES0, assert, env) {

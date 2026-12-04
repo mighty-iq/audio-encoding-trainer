@@ -28,23 +28,23 @@ export const tests = {
     const sum = { sessions: [{ id: 'x', start: t0, end: t0 + 1, sets: [{ ex: 'far', end: { ex: 'far', dials: [{ id: 'dist', m: 4.2, s: 0.5, n: 9 }, { id: 'rt60', m: 3, s: 1, n: 0 }] } }] }] };
     assert.deepEqual(ES.game.milestones.series(sum).far.far, { dist: [{ t: t0 + 1, y: 4.2, s: 0.5 }] }, 'summary-shaped entries too');
   },
-  async 'set:done → one invitation at most (a confirmed mark, else a milestone); the game never raises pb for a venue (1.1 C3)'(ES0, assert, env) {
+  async 'set:done → one invitation at most (a rung handled, else a milestone); the game never raises pb for a venue (1.1 C3)'(ES0, assert, env) {
     const ES = await spawnGame(env), got = [], t0 = Date.now() - 20 * DAY;
     ['milestone', 'pb'].forEach((k) => ES.hooks.on(k, (p) => got.push([k, p])));
-    // a 1.0 player: the measuring week is long over (migrate.js marks the start v1); R16: a start well behind today's
-    // ear (+12 dB, careful +16 dB), so the rungs passed now are growth and count
-    ES.game.core.update((r) => { r.start = { crowd: { at: t0, day: '2026-01-01', v1: true, last: t0, done: t0 } }; r.venues.cafe = { open: 1, best: 9 };
-      r.base = { 'crowd.tmr': { m: 12, s: 3, n: 60, at: t0 } }; });
-    trainDial(ES, 'crowd', 'tmr', { tmr: 2, talkers: 0, similar: 0 }, Array(30).fill(1));
+    // a 1.0 player: the measuring week is long over (migrate.js marks the start v1); R16 (second amendment): the rungs
+    // the window of recent trials shows (three in four right at +2 dB) count
+    ES.game.core.update((r) => { r.start = { crowd: { at: t0, day: '2026-01-01', v1: true, last: t0, done: t0 } }; r.venues.cafe = { open: 1, best: 9 }; });
+    const three = (n) => Array.from({ length: n }, (_, i) => (i % 4 === 3 ? 0 : 1));
+    trainDial(ES, 'crowd', 'tmr', { tmr: 2, talkers: 0, similar: 0 }, three(40));
     const entry = { ex: 'crowd', n: 20, correct: 15, pb: false, ctxKey: 'crowd', focus: 'tmr', foci: { tmr: 20 } };
     ES.game.record.settle({ set: Object.assign({}, entry), index: 0, session: 's', results: [], demo: false }, { plan: {}, now: Date.now() - DAY });
     assert.equal(got.length, 0, 'settle alone emits nothing');
-    trainDial(ES, 'crowd', 'tmr', { tmr: 2, talkers: 0, similar: 0 }, Array(10).fill(1));
+    trainDial(ES, 'crowd', 'tmr', { tmr: 2, talkers: 0, similar: 0 }, three(48));   // a later pass rests on mostly new trials
     ES.game.record.onSet({ set: Object.assign({}, entry), index: 1, session: 's', results: [], demo: false });
     const inv = got.filter((g) => g[0] === 'milestone');
     assert.equal(inv.length, 1, JSON.stringify(got));
-    // R16 amended: growth, else an achievement (rungs are achievements now), reaches the invitation
-    assert.ok(/^(Growth confirmed|Achievement): /.test(inv[0][1].title), JSON.stringify(inv[0][1]));
+    // R16 second amendment: a rung handled (a fact), never a claim of growth, reaches the invitation
+    assert.ok(/^You handled: /.test(inv[0][1].title) && !/grow|improv/i.test(inv[0][1].title + inv[0][1].text), JSON.stringify(inv[0][1]));
     assert.equal(got.filter((g) => g[0] === 'pb').length, 0, 'bests reach the invitation through the shell’s pb hook (entry.pb), never from the game');
   },
   'no streak, lives or absence-warning wording in any player-facing string'(ES, assert) {

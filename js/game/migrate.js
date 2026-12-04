@@ -16,7 +16,10 @@
    - keep                             B8 the lighter rhythm offered at a season's end and the Lab re-check.
    - gifts {id: at}                   C5 rooms given as welcome-back gifts once every cast voice is met (RV11-play P7).
    - mbest {ex: {key, frac, at}}      C2 the fullest each meter's bar has been toward its next mark (RV11-play P17).
-   - gbuf {ex: [rows]}, gstart {ex}, gseen {ex: n}   R16 amended: the pooled evidence of growth (growth.js).
+   - gbuf {ex: [rows]}, west {ex: {at, d}}   R16 (second amendment): the window of recent scored trials and its
+                                      estimates (window.js), which the level's rungs and the meters read.
+   - tb [[at, level, done]], tbn      R16: Seek's last Trace boards and their count (marks.js: Trace ceilings).
+   - flog [at]                        R16: the firsts found (recap.js), for the season goal "find N firsts".
    Merge (two tabs): starts and dial starts keep the earliest; marks join their pass days and stay confirmed; runs,
    taps and codes join by time; seasons keep the later chapter; plans and gifts the newer write.
    v2 → v3 (ruling R16, the level counts growth): confirmed marks are kept as they are and still count (never taken
@@ -24,14 +27,19 @@
    dial starts already taken (marks.js reads each start's careful value from base).
    v3 → v4 (R16 amended: the level counts growth per exercise): a mark that counted under the earlier rules stays
    counted (legacy, never taken away); rungs, masteries and Trace ceilings confirmed from now on are achievements.
-   A 1.0 record goes v1 → v2 → v3 → v4. */
+   v4 → v5 (R16 second amendment: the level counts the rungs a player handles now, read from a recent window):
+   confirmed rungs, masteries, encores and Trace ceilings stay confirmed and count; marks of the earlier rules (step
+   and growth marks, yardsticks) stay in the record and are not counted; passes not yet confirmed are cleared, so
+   every rung confirmed from now on was passed through the window; the growth starts (gstart, gseen) go. Only test
+   builds of 1.1 wrote v2–v4 records. A 1.0 record goes v1 → v2 → v3 → v4 → v5. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
   ES.game = ES.game || {};
-  var V = 4;
+  var V = 5;
   var FIELDS_V1 = ['venues', 'cast', 'badges', 'pbs', 'weekly'];
-  var MAPS_V2 = ['start', 'base', 'marks', 'yard', 'seasons', 'daily', 'firsts', 'variety', 'last', 'gifts', 'mbest', 'gbuf', 'gstart', 'gseen'];
+  var MAPS_V2 = ['start', 'base', 'marks', 'yard', 'seasons', 'daily', 'firsts', 'variety', 'last', 'gifts', 'mbest', 'gbuf', 'west'];
+  var LISTS = ['sure', 'tb', 'flog'];
 
   function isObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
   function num(x) { return typeof x === 'number' && isFinite(x); }
@@ -46,13 +54,13 @@
   function blank() {
     var r = { v: V };
     FIELDS_V1.concat(MAPS_V2).forEach(function (k) { r[k] = {}; });
-    r.sure = [];
+    LISTS.forEach(function (k) { r[k] = []; });
     return r;
   }
   /** Ensure every container field exists on r (in place); returns r. */
   function ensure(r) {
     FIELDS_V1.concat(MAPS_V2).forEach(function (k) { if (!isObj(r[k])) r[k] = {}; });
-    if (!Array.isArray(r.sure)) r.sure = [];
+    LISTS.forEach(function (k) { if (!Array.isArray(r[k])) r[k] = []; });
     return r;
   }
 
@@ -101,6 +109,22 @@
     return r;
   }
 
+  /** v4 → v5 (R16 second amendment): confirmed marks stay (marks.js counts rungs, masteries, encores and Trace
+      ceilings); passes not confirmed yet are cleared; the growth starts go. */
+  function fromV4(rec) {
+    var r = isObj(rec) ? copy(rec) : {};
+    ensure(r);
+    Object.keys(r.marks).forEach(function (id) {
+      var m = r.marks[id];
+      if (!isObj(m)) { delete r.marks[id]; return; }
+      if (num(m.c)) return;
+      m.p = []; m.n = 0; delete m.wk; delete m.cls;
+    });
+    delete r.gstart; delete r.gseen;
+    r.v = V;
+    return r;
+  }
+
   // ---- merge rules (two-way: the three-way merge calls them when both sides changed a value)
   function earliest(a, b) {
     if (!isObj(a)) return b; if (!isObj(b)) return a;
@@ -121,6 +145,8 @@
     if (c.length) o.c = Math.min.apply(null, c);
     var at = [a.at, b.at].filter(num);
     if (at.length) o.at = Math.min.apply(null, at);
+    var wn = [a.wn, b.wn].filter(num);                                   // the window's trials behind the last pass
+    if (wn.length) o.wn = Math.max.apply(null, wn);
     ['k', 'kind', 'ex', 'ck', 'dial', 'step', 'tier', 'venue', 'rung', 'ceil', 'cls'].forEach(function (k) { if (a[k] !== undefined) o[k] = a[k]; else if (b[k] !== undefined) o[k] = b[k]; });
     // R16: a pass in the measuring week keeps a mark with the start; a confirmed mark keeps the class of the side that
     // confirmed it first
@@ -173,16 +199,28 @@
     o.t = Math.max(num(a.t) ? a.t : 0, num(b.t) ? b.t : 0);
     return o;
   }
-  function mergeBuf(a, b) {                                              // growth rows from two tabs: joined by time
+  function mergeBuf(a, b) {                                              // window rows from two tabs: joined by time
     var seen = {}, out = [];
     (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : []).forEach(function (row) {
       if (!Array.isArray(row) || !num(row[0])) return;
-      var k = row[0] + '|' + row[1] + '|' + row[7];
+      var k = row[0] + '|' + row[1] + '|' + row[3] + '|' + JSON.stringify(row[2]) + '|' + row[7];
       if (seen[k]) return;
       seen[k] = 1; out.push(row);
     });
     out.sort(function (p, q) { return p[0] - q[0]; });
     return out.length > 150 ? out.slice(out.length - 150) : out;
+  }
+  function lastAt(x) { return Array.isArray(x) && x.length && Array.isArray(x[x.length - 1]) && num(x[x.length - 1][0]) ? x[x.length - 1][0] : -1; }
+  function mergeTb(a, b) {                                               // Trace boards: a rolling window, the newer side
+    if (!Array.isArray(a)) return b; if (!Array.isArray(b)) return a;
+    var la = lastAt(a), lb = lastAt(b);
+    return la > lb || (la === lb && a.length >= b.length) ? a : b;
+  }
+  function mergeTimes(a, b) {                                            // firsts found: times joined, at most 200
+    var seen = {}, out = [];
+    (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : []).forEach(function (t) { if (num(t) && !seen[t]) { seen[t] = 1; out.push(t); } });
+    out.sort(function (p, q) { return p - q; });
+    return out.length > 200 ? out.slice(out.length - 200) : out;
   }
   function mergeCrew(a, b) {
     if (!isObj(a)) return b; if (!isObj(b)) return a;
@@ -198,7 +236,7 @@
     var T = SC.T, F = SC.SCHEMAS.game.desc.fields;
     SC.SCHEMAS.game.v = V;
     SC.MIGRATIONS.game = { 1: function (rec, ctx) { var r = fromV1(rec, ctx && typeof ctx.log === 'function' ? ctx.log() : null); r.v = 2; return r; },
-      2: function (rec) { var r = fromV2(rec); r.v = 3; return r; }, 3: fromV3 };
+      2: function (rec) { var r = fromV2(rec); r.v = 3; return r; }, 3: function (rec) { var r = fromV3(rec); r.v = 4; return r; }, 4: fromV4 };
     var FN = function (fn, def) { return T.any(def === undefined ? null : def, { merge: 'fn', fn: fn }); };
     F.start = T.map(FN(mergeStart));
     F.base = T.map(FN(earliest));
@@ -218,12 +256,15 @@
     F.gifts = T.map(T.num(0, { merge: 'max' }));
     F.mbest = T.map(T.any(null, { merge: 'newest', by: 'at' }));
     F.gbuf = T.map(FN(mergeBuf, []));
-    F.gstart = T.map(FN(earliest));
-    F.gseen = T.map(T.num(0, { merge: 'max' }));
+    F.west = T.map(T.any(null, { merge: 'newest', by: 'at' }));
+    F.tb = FN(mergeTb, []);
+    F.tbn = T.num(0, { merge: 'max' });
+    F.flog = FN(mergeTimes, []);
     return true;
   }
 
-  ES.game.migrate = { V: V, blank: blank, ensure: ensure, fromV1: fromV1, fromV2: fromV2, fromV3: fromV3, install: install, dayKey: dayKey,
-    rules: { earliest: earliest, start: mergeStart, mark: mergeMark, yard: mergeYard, season: mergeSeason, daily: mergeDaily, set: mergeSet, crew: mergeCrew, rows: joinRows } };
+  ES.game.migrate = { V: V, blank: blank, ensure: ensure, fromV1: fromV1, fromV2: fromV2, fromV3: fromV3, fromV4: fromV4, install: install, dayKey: dayKey,
+    rules: { earliest: earliest, start: mergeStart, mark: mergeMark, yard: mergeYard, season: mergeSeason, daily: mergeDaily, set: mergeSet, crew: mergeCrew, rows: joinRows,
+      buf: mergeBuf, tb: mergeTb, times: mergeTimes } };
   install();
 })(typeof window !== 'undefined' ? window : globalThis);

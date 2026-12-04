@@ -8,6 +8,7 @@ Run: tools/with-browser.sh python3 tests/e2e/game_all.py --held v11
 """
 import json
 import re
+import time
 
 from harness import OUT, close_sheets, new_tab, preset, wait_state, answer_current
 from game_common import build_page, game_errors, longterm_records
@@ -51,7 +52,8 @@ def fresh(c, browser, base):
     open_screen(p, 'home')
     c.eq(p.locator('[data-game-home-group]').count(), 1, 'fresh home: the game group')
     c.eq(p.locator('[data-game-ear] [data-level]').get_attribute('data-level'), '0', 'fresh: Earshot level 0, nothing invented')
-    c.ok('first week of each exercise measures your start' in p.locator('[data-game-ear]').inner_text(), 'fresh: the level explained in one line')
+    c.eq(p.locator('[data-game-ear] .g-level-num').inner_text(), 'measuring', 'fresh: the level reads "measuring" (R16 second amendment)')
+    c.ok('your level counts the rungs you handle' in p.locator('[data-game-ear]').inner_text(), 'fresh: the level explained in one line')
     c.eq(p.locator('[data-game-daily]').count(), 1, 'fresh home: the daily minute card')
     grid = p.evaluate("() => getComputedStyle(document.querySelector('[data-game-home-group]')).display")
     c.eq(grid, 'contents', 'the group’s cards join the home grid')
@@ -89,6 +91,16 @@ def fresh(c, browser, base):
     p.context.close()
 
 
+# R16 second amendment: Crowd trials played in 1.1 (three in four right at 0 dB), kept for the window as record.onTrial
+# keeps them; the other exercises settle with no trials, so their meters wait for trials
+FEED = """(t0) => { const W = ES.game.window, pend = ES.game.record._pendingRows();
+  for (let i = 0; i < 40; i++) {
+    const trial = { ex: 'crowd', setting: { dials: { tmr: 0, talkers: 0, similar: 0 }, focus: 'tmr' }, meta: { ctxKey: 'crowd' },
+      question: { slots: [{ options: ['a', 'b', 'c', 'd'] }, { options: ['a', 'b', 'c', 'd'] }] } };
+    const c = W.compact(trial, { prop: i % 4 === 3 ? 0 : 1, correct: i % 4 !== 3 }, t0 + i);
+    if (c) (pend.crowd = pend.crowd || []).push(c.row);
+  } }"""
+
 SETTLE = """() => { const G = ES.game, now = Date.now();
   ['crowd', 'far', 'strange', 'repair', 'echo'].forEach((ex, i) => {
     const d = (ES.engine.dials[ex] || [])[0];
@@ -104,24 +116,26 @@ def longterm(c, browser, base):
         p = tab.page
         boot(p, base)
         g = p.evaluate("() => ES.core.store.get('game')")
-        c.eq(g.get('v'), 4, 'long-term %s: the 1.0 game record loads as v4' % tag)
+        c.eq(g.get('v'), 5, 'long-term %s: the 1.0 game record loads as v5' % tag)
         c.ok(g.get('start') and len(g['start']) >= 4, 'long-term %s: starts from the 1.0 log' % tag, list((g.get('start') or {}).keys()))
+        p.evaluate(FEED, int(time.time() * 1000) - 600000)
         p.evaluate(SETTLE)
-        # the next day, with new trials of every dial (a second pass needs them)
-        p.evaluate("() => { const L = ES.engine.learner; L.sync && L.sync(); Object.values(L.state.dials).forEach((r) => { r.n += 10; }); L.save(); }")
+        # the next day, with new trials of every dial (a second pass rests on as many new trials as the first: marks.P.renew)
+        p.evaluate("() => { const L = ES.engine.learner; L.sync && L.sync(); Object.values(L.state.dials).forEach((r) => { r.n += 60; }); L.save(); }")
+        p.evaluate(FEED, int(time.time() * 1000) + 864e5 - 600000)
         p.evaluate(SETTLE.replace('now = Date.now()', 'now = Date.now() + 864e5'))
         open_screen(p, 'progress')
         n_m = p.locator('[data-meter]').count()
         c.ok(n_m >= 4, 'long-term %s: skill meters (%d)' % (tag, n_m))
-        # R16 amended: growth is pooled per exercise from trials played in 1.1; a migrated profile has none yet
-        c.ok(p.locator('[data-meter] .g-bar').count() >= 1 or 'more scored trials past your start' in p.locator('[data-meter]').first.inner_text(),
-             'long-term %s: a growth bar, or when growth will show' % tag)
-        # R16: a 1.0 player's start is taken at their first 1.1 sets, so what two days show is where they started:
-        # confirmed and listed, never counted; the level waits for growth beyond it
+        # R16 second amendment: meters and rungs read the window of trials played in 1.1: Crowd has 80, the others none
+        c.ok(p.locator('[data-meter="crowd"] .g-bar').count() == 1, 'long-term %s: Crowd’s bar toward its next rung' % tag)
+        c.ok(p.locator('[data-meter-wait="n"]').count() >= 1, 'long-term %s: meters without recent trials say when they fill' % tag)
         lv = p.evaluate("() => ES.game.marks.level(ES.core.store.get('game'), Date.now() + 864e5)")
-        c.ok(lv['started'] >= 1 and lv['level'] == 0, 'long-term %s: start marks confirmed over two days, level 0 (%s)' % (tag, {k: lv[k] for k in ('level', 'started')}))
-        c.ok(p.locator('[data-start-marks] li').count() >= 1, 'long-term %s: where you started is listed' % tag)
-        c.ok('counts growth' in p.locator('[data-level-card]').inner_text(), 'long-term %s: the level card says it counts growth' % tag)
+        c.ok(lv['level'] >= 1 and not lv['measuring'], 'long-term %s: rungs handled on two days count (%s)' % (tag, {k: lv[k] for k in ('level', 'measuring')}))
+        c.eq(p.locator('[data-marks] li').count(), min(8, lv['level']), 'long-term %s: the rungs handled are listed' % tag)
+        card = p.locator('[data-level-card]').inner_text()
+        c.ok('rungs you handle' in card and 'improv' not in card.lower(), 'long-term %s: the level card describes, it claims no improvement' % tag)
+        c.ok(p.locator('[data-start-marks], [data-ach]').count() == 0, 'long-term %s: no start or achievement lists' % tag)
         no_scroll(c, p, 'long-term progress ' + tag)
         no_chain_words(c, p, 'long-term progress ' + tag)
         shot(p, 'v11_progress_long_' + tag)

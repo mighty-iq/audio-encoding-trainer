@@ -16,14 +16,15 @@
   function link(go, label, params) { return el('a', { href: '#' + go, class: 'g-link', 'data-go': go, 'data-params': params ? JSON.stringify(params) : null }, label); }
   function card(attr, kids) { var a = { class: 'card g-home' }; a[attr] = ''; return el('section', a, kids); }
 
-  /** The level in words: "12 ± 2". */
-  function levelText(lv) { return lv.level + (lv.band ? ' ± ' + lv.band : ''); }
+  /** The level in words: "12 ± 2", or "measuring" until a first exercise's week is over (R16, second amendment). */
+  function levelText(lv) { return lv.measuring ? 'measuring' : lv.level + (lv.band ? ' ± ' + lv.band : ''); }
   function earCard(r, now) {
     var lv = G.marks.level(r, now), se = G.season.current(r, now), st = G.rhythm.status(r, now), kids = [];
     kids.push(el('p', { class: 'eyebrow mono' }, 'Your ear'));
-    kids.push(el('p', { class: 'g-level', 'data-level': lv.level }, [el('span', { class: 'g-level-lab' }, 'Earshot level'), el('span', { class: 'g-level-num' }, levelText(lv))]));
-    if (!lv.level) kids.push(el('p', { class: 'hint' }, 'Your level counts growth: one for every half step an exercise shows beyond where you started, on the careful side and on two training days. The first week of each exercise measures your start.' +
-      (lv.started ? ' Where you started: ' + lv.started + (lv.started === 1 ? ' ability' : ' abilities') + ', in Progress.' : '')));
+    kids.push(el('p', { class: 'g-level', 'data-level': lv.level, 'data-level-measuring': lv.measuring ? '' : null }, [el('span', { class: 'g-level-lab' }, lv.measuring ? 'Earshot level' : 'Your level'),
+      el('span', { class: 'g-level-num' }, levelText(lv))]));
+    if (lv.measuring) kids.push(el('p', { class: 'hint' }, 'Measuring' + (lv.until ? ' until ' + G.record.dateWords(lv.until) : ' your first week') + '. Then your level counts the rungs you handle: steps on each exercise’s ladders, venues mastered and Trace ceilings, each seen on two training days.'));
+    else if (!lv.level) kids.push(el('p', { class: 'hint' }, 'Your level counts the rungs you handle now: steps on each exercise’s ladders, venues mastered and Trace ceilings, each seen on two training days. None is ever taken away.'));
     else if (lv.band > 1) kids.push(el('p', { class: 'hint', 'data-band': lv.band }, 'The ± is wider after time away from some exercises: we are less sure of today’s ear. The number never drops; a sitting narrows the band again.'));
     if (se && !se.ended) kids.push(el('p', { class: 'hint', 'data-season': se.i }, 'Season ' + se.i + ' · ' + U().plural(se.daysLeft, 'day') + ' left · ' +
       (se.progress ? 'goal ' + se.progress.have + ' of ' + se.progress.need + (se.progress.done ? ' (reached)' : '') : 'no goal picked yet')));
@@ -32,7 +33,7 @@
       (st.metWeeks ? ' · weeks with your plan met, in all: ' + st.metWeeks : '')));
     var rc = G.recap.recap(r, G.rhythm.weekKey(now - 7 * G.marks.DAY));
     if (rc && rc.text) kids.push(el('p', { class: 'hint', 'data-recap': '' }, 'Last week you heard ' + rc.text + '.'));
-    kids.push(el('div', { class: 'g-row' }, [link('progress', 'Your marks and meters'), ES.ui.button(st.set ? 'Weekly plan' : 'Set a weekly plan', { small: true, attrs: { 'data-plan-edit': '' }, onClick: planSheet }),
+    kids.push(el('div', { class: 'g-row' }, [link('progress', 'Your rungs and meters'), ES.ui.button(st.set ? 'Weekly plan' : 'Set a weekly plan', { small: true, attrs: { 'data-plan-edit': '' }, onClick: planSheet }),
       link('season', se ? 'Season ' + se.i : 'Seasons')]));
     return card('data-game-ear', kids);
   }
@@ -129,8 +130,8 @@
     var due = G.yardstick.due(r, now)[0];
     if (!due) return null;
     return card('data-game-yard', [el('p', { class: 'eyebrow mono' }, 'Yardstick · ' + due.name),
-      el('p', { class: 'hint' }, due.first ? 'A short set at a fixed setting (about two minutes). In two weeks the same setting returns with new items: more right then means a sharper ear there.'
-        : 'The same fixed setting as last time, with new items (about two minutes). It measures growth apart from the sets that follow your edge.'),
+      el('p', { class: 'hint' }, due.first ? 'A short set at a fixed setting (about two minutes). In two weeks the same setting returns with new items, and Progress sets the two results side by side.'
+        : 'The same fixed setting as last time, with new items (about two minutes): its result sits beside the earlier ones, apart from the sets that follow your edge.'),
       ES.ui.button('Play the yardstick', { small: true, disabled: running(), attrs: { 'data-yard-play': due.ex }, onClick: function () { G.ui.startPlan(G.yardstick.plan(due.ex)); } })]);
   }
   function seasonEndCard(r, now) {
@@ -141,7 +142,7 @@
     if (!last) return null;
     var st = G.rhythm.status(K().rec(), now);
     var box = card('data-game-season-end', [el('p', { class: 'eyebrow mono' }, 'Season ' + last.i + ' complete'),
-      el('p', null, last.marks + ' marks confirmed · Earshot level ' + last.level0 + ' → ' + last.level1 + '. Everything you built carries over.'),
+      el('p', null, last.marks + (last.marks === 1 ? ' rung' : ' rungs') + ' handled · Earshot level ' + last.level0 + ' → ' + last.level1 + '. Everything you built carries over.'),
       el('p', { class: 'hint' }, 'Keep it: in the placebo-controlled game studies we know of, the gains were gone one to two months after play stopped. Our bet for keeping what you built: ' + G.season.keepWords() + '.'),
       el('div', { class: 'g-row' }, [link('season', 'Your season card', { i: last.i }),
         st.n !== G.season.P.keepPerWeek ? ES.ui.button('Plan ' + G.season.keepWords(), { small: true, attrs: { 'data-keep-plan': '' }, onClick: function (e, b) {
@@ -149,7 +150,7 @@
           b.disabled = true; ES.ui.toast('Weekly plan: ' + G.season.keepWords());
         } }) : null])]);
     // the Chimera invitation at a season's end (never during a set: Home shows no set)
-    if (c) { ES.core.chimera.invite('milestone', { title: 'Season ' + c.i + ' complete', detail: c.marks + ' marks confirmed, Earshot level ' + c.level0 + ' → ' + c.level1 }); ES.core.chimera.takeInto(box); }
+    if (c) { ES.core.chimera.invite('milestone', { title: 'Season ' + c.i + ' complete', detail: c.marks + (c.marks === 1 ? ' rung' : ' rungs') + ' handled, Earshot level ' + c.level0 + ' → ' + c.level1 }); ES.core.chimera.takeInto(box); }
     return box;
   }
   function recheckCard(r, now) {

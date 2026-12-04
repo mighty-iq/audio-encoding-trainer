@@ -1,6 +1,7 @@
 /* ES.game.yardstick — yardstick sets (plan C2; Whitton 2017's fixed boards, docs/research/v1.1/R10 §4): about every
-   two weeks per exercise, a short set at FIXED settings with fresh items measures in-game growth apart from the
-   adaptive track: the same setting as last time, so more right means a sharper ear there. Pure; loads in Node.
+   two weeks per exercise, a short set at FIXED settings with fresh items, apart from the adaptive track: the same
+   setting each time, its results shown side by side as facts. They make no mark and no claim of improvement (ruling
+   R16, second amendment: that is the Lab's to say). Pure; loads in Node.
    - Settings: a small ladder of tiers per keyword exercise, the same for everyone (so pooled exports compare). A
      player's tier is chosen at their first yardstick, the hardest tier where the model expects at least TIER_P right,
      and kept; after two runs at ≥ UP_P right the next run moves one tier up (its first run is its new baseline).
@@ -8,9 +9,7 @@
      floor: js/engine/items/common.js) and learn:false (no threshold moves; the adaptive track stays apart).
    - Due: the first when the exercise's measuring week is over, then DUE_DAYS after the last run, for exercises trained
      in the last EVERY days. The home card offers a due yardstick; the planner may also include one (requests.md).
-   - Marks (C1): on a tier, a run's careful gain over that tier's first run, p − p0 − Z·√(p(1−p)/n + p0(1−p0)/n0)
-     (Z = core.Z, 1.28), gives a yardstick mark for each STEP (10 points right); a mark counts when two runs on
-     different days pass it (marks.js keeps the record and the level).
+   - Marks of earlier builds ('y:', a careful gain over a tier's first run) stay in the record and count toward nothing.
    Record: game.yard[ex] = {tier, at, runs:[{at, day, tier, k, n}]}. */
 (function (root) {
   'use strict';
@@ -140,14 +139,6 @@
     else {
       out.base = { k: base.k, n: base.n };
       out.text = 'Yardstick · ' + exName(ex) + ': ' + sc.k + ' of ' + sc.n + ' right at the same setting (first time: ' + base.k + ' of ' + base.n + ').';
-      var g = gain(run, base), kmax = g === null ? 0 : Math.min(9, Math.floor(g / P.step + 1e-9));
-      r.marks = r.marks || {};
-      for (var k = 1; k <= kmax; k++) {
-        var id = markId(ex, tier, k), m = r.marks[id];
-        if (m && m.c) continue;
-        if (!m) m = r.marks[id] = { kind: 'yard', ex: ex, tier: tier, k: k, p: [], n: 0, at: now };
-        if (MK().pass(m, onTier.length, day, YP())) { m.c = now; out.marks.push(describeMark(id, m)); }
-      }
     }
     // two runs at ≥ UP_P right: the next run moves one tier up
     var last2 = onTier.slice(-2);
@@ -160,7 +151,7 @@
   function describeMark(id, m) {
     var pts = Math.round(m.k * P.step * 100);
     return { id: id, kind: 'yard', ex: m.ex, at: m.c || 0, name: exName(m.ex) + ' · yardstick',
-      text: 'Yardstick: ' + pts + ' points more right than your first at the same setting (careful)' };
+      text: 'Yardstick at the same setting, an earlier build’s mark (' + pts + ' points)' };
   }
   /** For Progress: per exercise {ex, name, tier, setting, runs:[{at, k, n}]}. */
   function history(r) {
