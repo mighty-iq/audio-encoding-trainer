@@ -41,6 +41,10 @@
     pyjamas: 'pajamas', programme: 'program', favourite: 'favorite', neighbour: 'neighbor', harbour: 'harbor', mould: 'mold', plough: 'plow', ok: 'okay',
     nite: 'night', tonite: 'tonight', thru: 'through', lite: 'light', doughnut: 'donut', catalogue: 'catalog', organise: 'organize', realise: 'realize',
     oclock: 'o\'clock', oclok: 'o\'clock', 'o\'clok': 'o\'clock', midday: 'noon' };
+  // common abbreviations of street types and weekdays (Echo's places and days)
+  var ABBR = { rd: 'road', ave: 'avenue', av: 'avenue', st: 'street', str: 'street', ln: 'lane', dr: 'drive', sq: 'square', pl: 'place', cres: 'crescent',
+    mon: 'monday', tue: 'tuesday', tues: 'tuesday', wed: 'wednesday', weds: 'wednesday', thu: 'thursday', thur: 'thursday', thurs: 'thursday', fri: 'friday',
+    sat: 'saturday', sun: 'sunday' };
   // contractions spelt out ("I am" for "I'm")
   var EXPAND = { "can't": ['can not', 'cannot'], "won't": ['will not'], "shan't": ['shall not'] };
   var SUFX = [["n't", 'not'], ["'m", 'am'], ["'re", 'are'], ["'ll", 'will'], ["'ve", 'have'], ["'d", 'would'], ["'d", 'had']];
@@ -67,6 +71,7 @@
     t = t.replace(/(\d)\s*([ap])\.?\s?m\b\.?/g, '$1 $2m ');                       // 6:30pm, 8 p.m. → 6:30 pm
     t = t.replace(/(\d{1,2})[:.](\d\d)(?!\d)/g, ' $1:$2 ');                         // a clock time stays one token
     t = t.replace(/(\d+)(st|nd|rd|th)\b/g, '$1');
+    t = t.replace(/([a-z])(\d)/g, '$1 $2').replace(/(\d)([a-z])/g, '$1 $2');                 // "crane5" → crane 5
     t = t.replace(/[,;|+&!?()[\]{}"]+|\s\/\s|\.(\s|$)/g, ' , ').replace(/[-/]/g, ' ').replace(/[^a-z0-9':, ]+/g, ' ');
     var out = [], brk = false;
     out.digits = /\d/.test(t); out.raw = t.replace(/ , /g, ' '); out.brk = [];
@@ -131,14 +136,18 @@
   var VCLS = { a: 'AE EI AH ER', ai: 'EI ER', ay: 'EI', ei: 'EI IY', ey: 'EI IY', e: 'EH IY ER AH', ee: 'IY', ea: 'IY EH EI', ie: 'IY AY', i: 'IH AY IY',
     y: 'IY AY IH', o: 'AA OW AH UW', oa: 'OW', oe: 'OW', ow: 'OW AW', ou: 'AW AH UW OW', oo: 'UW UH', ew: 'UW', ue: 'UW', ui: 'UW IH', u: 'AH UW UH',
     au: 'AO', aw: 'AO', oi: 'OY', oy: 'OY', ia: 'IY AH', io: 'IY AH', eau: 'OW', ae: 'EI IY', eu: 'UW', uy: 'AY', ye: 'AY' };
-  var LONG = { a: 'EI', e: 'IY', i: 'AY', o: 'OW', u: 'UW', y: 'AY' };
+  var LONG = { a: 'EI', e: 'IY', i: 'AY', o: 'OW', u: 'UW', y: 'AY' }, SHORT = { a: 'AE', e: 'EH', i: 'IH', o: 'AA AH', u: 'AH UH' };
   function vgroups(w) {
     var s = w.replace(/^y/, '').replace(/w(?=[^aeiouy]|$)/g, function (m, i) { return i > 0 && /[aeo]/.test(w.charAt(i - 1)) ? 'w' : ''; });
     var g = s.match(/[aeiouyw]+/g) || [], silent = /[^aeiouy][e]$/.test(s) && g.length > 1;
     if (silent) g.pop();
+    var at = 0;
     return g.map(function (x, i) {
       var c = VCLS[x] || VCLS[x.replace(/w$/, '')] || VCLS[x.charAt(0)] || '';
+      at = s.indexOf(x, at); var after = s.slice(at + x.length); at += x.length;
       if (silent && i === g.length - 1 && x.length === 1 && LONG[x]) c = LONG[x] + ' ' + c;
+      // one vowel letter before two consonants or a final consonant is short ("hat" is never "het")
+      else if (x.length === 1 && SHORT[x] && /^[^aeiouyr]([^aeiouy]|$)/.test(after) && !(silent && i === g.length - 1)) c = SHORT[x];
       return c.split(' ');
     });
   }
@@ -221,6 +230,7 @@
     if (NUMV[w] !== undefined && NUMV[t] !== undefined) return null;        // another number is wrong (seven vs eleven)
     if (noApos(t) === noApos(w) && (t.indexOf("'") >= 0 || w.indexOf("'") >= 0)) return { kind: 'exact', form: 'apostrophe' };
     if (sameForm(t, w)) return { kind: 'exact', form: 'plural' };
+    if (ABBR[t] === w) return { kind: 'exact', form: 'abbreviation' };
     if (homophone(t, w)) return { kind: 'homophone' };
     if (NUMV[w] !== undefined && /^\d+$/.test(t) && +t === NUMV[w]) return { kind: 'number' };        // "3 bottles"
     if (/\d/.test(t) || /\d/.test(w)) return null;
@@ -231,7 +241,7 @@
     if (isWord(t) || (nm && isName(t))) return null;
     var L = w.length, d = dist(t, w);
     if (nm) {
-      if ((d <= 1 && t.charAt(0) === w.charAt(0) && L > 3) || (L <= 3 && isSwap(t, w))) return { kind: 'typo', d: d };
+      if ((d <= 1 && t.charAt(0) === w.charAt(0) && L >= 3) || (L <= 3 && isSwap(t, w))) return { kind: 'typo', d: d };
       return soundOk(t, w, d, true) ? { kind: 'typo', d: d, sound: true } : null;
     }
     if (d <= allowed(L) || (L <= 3 && isSwap(t, w))) return { kind: 'typo', d: d };
@@ -251,9 +261,9 @@
     var L = w.length;
     if (L < 3 || t.length < 3) return false;
     var a = sound(t), b = sound(w);
-    if (!a || a !== b || a.length < 2) return false;
-    if (L <= 3) return vowels(t) === vowels(w) && d <= 2;
+    if (!a || a !== b || (a.length < 2 && L > 3)) return false;
     if (!vowelsFit(t, w)) return false;
+    if (L <= 3) return d <= 2;
     // a name keeps its first vowel ("Jamey" for Jamie, never "Donna" for Dana)
     if (name && ((t.match(/[aeiouy]+/) || [''])[0] !== (w.match(/[aeiouy]+/) || [''])[0])) return false;
     return d <= allowed(L) + (L >= 5 ? 2 : 1);
@@ -572,18 +582,33 @@
   function candidateKind(t, info) {
     if (!t || FUNC[t] || STOP[t]) return null;
     if (info.num) return null;                                         // numbers: by value, below
-    var w, L;
+    var w = info.aWords.length === 1 ? info.aWords[0] : null, best = null;
+    if (w && t !== w && !/\d/.test(t) && t.length >= 2 && !sameForm(t, w) && neighbour(t, w)) best = 'soundalike';
     for (var k = 0; k < info.others.length; k++) {
       var v = info.others[k];
-      if (v.words.length === 1 && info.aTok.indexOf(v.words[0]) < 0 && (t === v.words[0] || tokenMatch(t, v.words[0], null))) return v.masker ? 'masker' : v.opt ? 'option' : 'pool';
+      if (v.words.length === 1 && info.aTok.indexOf(v.words[0]) < 0 && (t === v.words[0] || tokenMatch(t, v.words[0], null))) {
+        var kd = v.masker ? 'masker' : v.opt ? 'option' : 'pool';
+        if (!best || CLAIM[kd] > CLAIM[best]) best = kd;
+        if (kd !== 'pool') break;
+      }
     }
-    if (info.aWords.length !== 1) return null;
-    w = info.aWords[0]; L = w.length;
-    if (!isWord(t) || t === w || /\d/.test(t)) return null;
+    return best;
+  }
+  // how strongly a typed word belongs to a slot: another voice's word, an option, a sound-alike, then a pool word
+  var CLAIM = { masker: 4, option: 3, soundalike: 3, number: 3, pool: 1 };
+  /** Is typed word t a phonetic neighbour of keyword w (a rhyme or a near sound beside the answer is a second guess)?
+      data/phon.js's neighbours of w; a rhyme (the same letters from the first vowel on, another onset: "pencil",
+      "stencil"); a real word within the typo allowance; a word whose sound code differs from w's by one consonant with
+      vowels that fit. */
+  function neighbour(t, w) {
     var nb = lexicon().nb[w];
-    if (nb && nb.indexOf(t) >= 0) return 'soundalike';
-    var d = dist(t, w);
-    return d <= Math.max(1, allowed(L)) && Math.abs(t.length - L) <= 1 && !sameForm(t, w) ? 'soundalike' : null;
+    if (nb && nb.indexOf(t) >= 0) return true;
+    var rt = t.search(/[aeiouy]/), rw = w.search(/[aeiouy]/);
+    if (rt >= 0 && rw >= 0 && w.length - rw >= 2 && t.slice(rt) === w.slice(rw) && t.slice(0, rt) !== w.slice(0, rw)) return true;
+    var L = w.length, d = dist(t, w);
+    if (isWord(t) && d <= Math.max(1, allowed(L)) && Math.abs(t.length - L) <= 1) return true;
+    var a = sound(t), b = sound(w);
+    return !!a && !!b && a !== b && Math.min(a.length, b.length) >= 2 && dist(a, b) <= 1 && vowelsFit(t, w) && d <= Math.max(2, allowed(L) + 1);
   }
   // a multi-word value of the slot typed whole beside the answer ("library steps, bus shelter")
   function namedValue(tok, i, info) {
@@ -661,7 +686,8 @@
     Object.keys(cl).forEach(function (kk) {
       var k = +kk, c = cl[k], wrongOwner = c.some(function (x) { return !out[x.s].correct; });
       if (wrongOwner) return;
-      var near = null, nd = Infinity;
+      var near = null, nd = Infinity, top = Math.max.apply(null, c.map(function (x) { return CLAIM[x.kind] || 1; }));
+      c = c.filter(function (x) { return (CLAIM[x.kind] || 1) === top; });   // the slot it belongs to most, then the nearest
       c.forEach(function (x) { var u = out[x.s].used || [], d = u.length ? Math.min.apply(null, u.map(function (q) { return Math.abs(q - k); })) : 99; if (d < nd) { nd = d; near = [x]; } else if (d === nd) near.push(x); });
       near.forEach(function (x) { var r = out[x.s]; r.hedge = (r.hedge || []).concat([tok[k]]); r.hedgeKind = r.hedgeKind || x.kind; });
     });
