@@ -135,10 +135,38 @@ export const tests = {
     for (let i = 0; i < 3000; i++) rows.push([1796000000000 + i, 'far', 'dist', 3, 1, 1, 0, wide]);
     const r = SC.sanitizeRecord('trials', { v: 2, rows });
     assert.ok(JSON.stringify(r.rows).length <= SC.TRIALS_MAX_CHARS + 2, 'within the cap');
-    assert.ok(r.rows.length > 1900 && r.rows.length < 3000, 'oldest dropped: ' + r.rows.length);
+    assert.ok(r.rows.length > 900 && r.rows.length < 3000, 'oldest dropped (rows the engine cannot slim): ' + r.rows.length);
     assert.equal(r.rows[r.rows.length - 1][0], 1796000002999, 'the newest row stays');
     const small = SC.sanitizeRecord('trials', { v: 2, rows: rows.slice(0, 50).map((x) => x.slice(0, 7)) });
     assert.equal(small.rows.length, 50);
+  },
+  'RV11-code M1: 3,000 v2 rows fit TRIALS_MAX_CHARS: the newest whole, older ones slimmed (no item strings), none lost'(ES, assert) {
+    const SC = ES.core.storeSchema, F = ES.engine.features, C = F.ROW_V2, ix = (c) => C.indexOf(c), rows = [];
+    for (let i = 0; i < 3000; i++) {
+      const r = C.map(() => null);
+      Object.assign(r, { 0: 1796000000000 + i * 1000, 1: 'far', 2: 'dist', 3: 3, 4: i % 2, 5: 0.5, 6: 0 });
+      r[ix('cond')] = 'far:dist'; r[ix('stage')] = 'runs'; r[ix('planned')] = 0.81; r[ix('clip')] = 'piper-libritts.p2577.sentence.far-077';
+      r[ix('voice')] = 'piper-libritts.p2577'; r[ix('masker')] = 'babble:0.39 rev:0.41 ambience:0.2 tilt:1 synth:rev'; r[ix('bed')] = 'ms-snsd.demand.bed.living-1';
+      r[ix('bedOffset')] = 46.69; r[ix('mode')] = 'tap'; r[ix('arm')] = 's80'; r[ix('answered')] = 'tap'; r[ix('options')] = 4; r[ix('rt')] = 1830; r[ix('rt60')] = 0.3; r[ix('drr')] = 0.68;
+      rows.push(r);
+    }
+    const out = SC.sanitizeRecord('trials', { v: 2, rows }).rows;
+    assert.equal(out.length, 3000, 'every row kept');
+    assert.ok(JSON.stringify(out).length <= SC.TRIALS_MAX_CHARS + 2, 'within the cap: ' + JSON.stringify(out).length);
+    const whole = out.filter((r) => r[ix('clip')]), n = whole.length;
+    assert.ok(n > 300 && JSON.stringify(whole).length <= SC.TRIALS_FULL_CHARS + 400, 'the newest ' + n + ' rows whole');
+    assert.deepEqual(out.slice(-n), rows.slice(-n), 'whole rows are the newest, unchanged');
+    const old = out[0];
+    assert.deepEqual(old.slice(0, 10), rows[0].slice(0, 10), 'an older row keeps time, exercise, dial, level, answers, condition, stage, planned');
+    F.SLIM.forEach((c) => assert.ok(old[ix(c)] === null || old[ix(c)] === undefined, c + ' left out'));
+    ['mode', 'arm', 'answered', 'options', 'rt', 'rt60', 'drr'].forEach((c) => assert.equal(old[ix(c)], rows[0][ix(c)], c + ' kept'));
+    assert.deepEqual(F.slim(old), old, 'slim is idempotent');
+    assert.deepEqual(F.slim([1, 'crowd', 'tmr', -3, 1, 1, 0]), [1, 'crowd', 'tmr', -3, 1, 1, 0], 'a v1 row stays as it is');
+    // the noise mix in the masker column: kinds and shares, not the whole JSON
+    assert.equal(F.maskerText({ mix: [{ kind: 'babble', share: 0.391, db: -22.08 }, { kind: 'ambience', share: 0.204, id: 'b', offset: 4 }], tilt: 1, synth: 'rev', bed: { id: 'b', offset: 4 } }),
+      'babble:0.39 ambience:0.2 tilt:1 synth:rev');
+    assert.equal(F.maskerText({ kind: 'talkers' }), 'talkers');
+    assert.equal(F.maskerText(null), null);
   },
   'compacted old sessions keep listen-only counts and learn:false'(ES, assert) {
     const SC = ES.core.storeSchema;
@@ -149,5 +177,58 @@ export const tests = {
     assert.equal(out[0].sets[0].heard, 16);
     assert.equal(out[0].sets[1].learn, false);
     assert.equal(out[0].sets[0].voices, undefined);
+  },
+  'RV11-code M1: older sessions keep each exercise\'s newest KEEP_SETS sets whole (the plateau window), the rest as summaries'(ES, assert) {
+    const SC = ES.core.storeSchema, arr = [];
+    // Echo only every tenth session: its newest sets lie far beyond the newest KEEP_FULL sessions
+    for (let i = 0; i < 400; i++) arr.push({ id: 's' + i, start: i, end: i + 1, sets: [{ ex: i % 10 === 0 ? 'echo' : 'crowd', n: 20, correct: 12, focus: 'f', end: { f: 1 }, avg: { f: 1 }, foci: { f: 12 }, idx: 1 }] });
+    const out = SC.compactLog(JSON.parse(JSON.stringify(arr)));
+    const sets = (ex) => out.map((x) => x.sets[0]).filter((t) => t.ex === ex);
+    const echo = sets('echo'), crowd = sets('crowd');
+    assert.equal(echo.filter((t) => t.avg).length, Math.min(echo.length, SC.KEEP_SETS), "Echo's newest sets whole");
+    assert.ok(echo.slice(-SC.KEEP_SETS).every((t) => t.avg && t.foci), 'the newest ones');
+    const recentCrowd = out.slice(-SC.KEEP_FULL).filter((x) => x.sets[0].ex === 'crowd').length;
+    assert.equal(crowd.filter((t) => t.avg).length, recentCrowd, 'Crowd: whole only in the newest KEEP_FULL sessions (they hold its newest sets)');
+    assert.ok(out[0].c === 1 && out[0].sets[0].fv === 1, 'a summary keeps the focus value');
+    // idempotent: compacting again changes nothing; once a set leaves the window it becomes a summary
+    assert.equal(JSON.stringify(SC.compactLog(JSON.parse(JSON.stringify(out)))), JSON.stringify(out));
+    const more = JSON.parse(JSON.stringify(out));
+    for (let i = 400; i < 400 + 10 * SC.KEEP_SETS; i++) more.push({ id: 's' + i, start: i, end: i + 1, sets: [{ ex: i % 10 === 0 ? 'echo' : 'crowd', n: 20, correct: 12, focus: 'f', end: { f: 1 }, avg: { f: 1 }, foci: { f: 12 }, idx: 1 }] });
+    const out2 = SC.compactLog(more), echo2 = out2.map((x) => x.sets[0]).filter((t) => t.ex === 'echo');
+    assert.equal(echo2.filter((t) => t.avg).length, SC.KEEP_SETS, 'still KEEP_SETS whole: the older ones became summaries');
+  },
+  async 'RV11-code L7: a migration that throws keeps the record at its old version, unsaved; the player is told; export carries it; such an import is refused'(ES0, assert, env) {
+    const { st, ES } = load(env, SAVE_100), M = ES.engine.migrate, orig = M.learner;
+    M.learner = () => { throw new Error('a step that fails'); };
+    await ES.core.store.init();
+    const s = ES.core.store.status();
+    assert.equal(s.saved, false, 'not saved');
+    assert.equal(s.lastError, 'migrate', 'the reason the app shows in one line');
+    assert.deepEqual(s.migrate, ['learner']);
+    const lr = ES.core.store.get('learner'), lr1 = recOf(SAVE_100, 'learner');
+    assert.equal(lr.v, 1, 'kept at its old version (never stamped v2)');
+    for (const f of V1_LEARNER) if (lr1[f] !== undefined) assert.deepEqual(lr[f], lr1[f], 'learner.' + f + ' kept');
+    for (const f of V2_MAPS) assert.ok(lr[f] && typeof lr[f] === 'object', 'learner.' + f + ' present for the app (in memory)');
+    assert.equal(ES.core.store.get('log').v, 2, 'the other records migrate as usual');
+    const raw = st.getItem('earshot.v1.learner');
+    assert.equal(ES.core.store.set('learner', Object.assign(lr, { n: lr.n + 5 })), false, 'a write of it is refused');
+    assert.equal(st.getItem('earshot.v1.learner'), raw, 'the stored original stays as it was');
+    assert.equal(ES.core.store.get('learner').n, lr1.n + 5, 'the change lives in memory');
+    assert.equal(ES.core.store.get('learner').v, 1);
+    assert.equal(ES.core.store.update('profile', (p) => { p.nickname = 'x'; }), true, 'other records still save');
+    assert.equal(ES.core.store.status().saved, false, 'and the line stays');
+    const ex = ES.core.store.exportAll();
+    assert.equal(ex.records.learner.v, 1, 'the export carries it at its old version');
+    assert.equal(ex.records.learner.n, lr1.n + 5, 'with what the player did since');
+    const res = ES.core.store.importAll(BACKUP_100);
+    assert.equal(res.ok, false, 'an import this version cannot migrate is refused whole');
+    assert.equal(res.error, 'migrate');
+    M.learner = orig;
+    // a version whose step works: the untouched original migrates
+    const later = env.spawn({ storage: st });
+    await later.ES.core.store.init();
+    assert.equal(later.ES.core.store.get('learner').v, 2);
+    assert.deepEqual(later.ES.core.store.get('learner').v1days, daysOf(recOf(SAVE_100, 'log')));
+    assert.ok(later.ES.core.store.status().saved);
   }
 };

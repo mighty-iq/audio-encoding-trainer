@@ -9,7 +9,8 @@
      planned accuracy, the target clip (item and voice), maskers and their words, the noise mix, bed id and offset, the
      target's level rank, the closest voice's pitch gap, the answer mode and the B7 arm, for pooled calibration; last,
      the room's delivered reverberation time and direct-to-reverberant ratio at the talker (Far: meta.acoustics; a
-     measured room's own values, fix-2 task 3), null elsewhere. */
+     measured room's own values, fix-2 task 3), null elsewhere. The masker column names a noise mix by its kinds and
+     shares (maskerText); slim(row) is the form older rows are stored in (fix round 3, RV11-code M1). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -95,13 +96,44 @@
     var target = parts.filter(function (p) { return p.role === 'target'; })[0], maskers = parts.filter(function (p) { return p.role === 'masker'; });
     var level = s.focus && s.dials ? s.dials[s.focus] : null, bed = obj(m.bed) ? m.bed : null;
     var mw = Array.isArray(m.maskerWords) ? m.maskerWords.map(function (w) { return Array.isArray(w) ? w.join(' ') : String(w); }).join(' | ') : null;
-    var mk = obj(m.masker) ? (m.masker.kind || m.masker.type || JSON.stringify(m.masker)) : str(m.masker);
+    var mk = maskerText(m.masker);
     var a = s.assign ? (s.assign.schedule === 'serial-first' ? 's' : 'b') + s.assign.amount : null;
     return [t || Date.now(), spec.ex || null, s.focus || '', round(level, 2), result.correct ? 1 : 0, round(result.prop || 0, 3), result.intrusions | 0,
       s.cond ? s.cond.id : str(m.cond), s.stage || null, round(typeof m.planned === 'number' ? m.planned : dec.p, 3), target ? target.clip : null,
       m.voices && m.voices[0] ? m.voices[0] : null, maskers.map(function (p) { return p.clip; }).join(' ') || null, mw, mk,
       bed ? str(bed.id) : null, bed ? round(bed.offset, 2) : null, typeof m.levelRank === 'number' ? m.levelRank : null, round(m.f0gap, 2),
       (spec.question && spec.question.mode) || 'tap', a, round(dec.sw, 3), s.review ? 1 : 0].concat(m4cols(spec, result), roomCols(m));
+  }
+  /* The masker column (RV11-code M1): a noise mix (A1: items/data.js noiseMix info) as its kinds and shares, then its
+     tilt and synthetic noise, e.g. "babble:0.39 rev:0.41 ambience:0.2 tilt:1 synth:rev" (the recording and its
+     offset have their own columns); 1.1-dev rows held the mix's whole JSON (about 400 characters). */
+  function maskerText(mk) {
+    if (!obj(mk)) return str(mk);
+    if (Array.isArray(mk.mix)) {
+      var out = mk.mix.filter(obj).map(function (x) { return String(x.kind || x.type || 'noise') + ':' + round(+x.share || 0, 2); });
+      if (mk.tilt !== undefined && mk.tilt !== null) out.push('tilt:' + (typeof mk.tilt === 'number' ? round(mk.tilt, 2) : String(mk.tilt)));
+      if (mk.synth) out.push('synth:' + String(mk.synth));
+      return out.join(' ') || null;
+    }
+    if (mk.kind || mk.type) return String(mk.kind || mk.type);
+    var j = JSON.stringify(mk);
+    return j.length > 120 ? j.slice(0, 120) : j;
+  }
+  /* Older stored rows (the store keeps its newest rows whole: js/core/store-merge.js) keep what calibration and the
+     game read (time, exercise, dial, level, answers, condition, stage, planned accuracy, level rank, pitch gap, answer
+     mode, arm, timing, room) and leave out the item-level strings (SLIM): clips, voices, maskers and their words, the
+     noise mix, the bed and its offset, foil sources and typed kinds; trailing nulls go (readers take a missing column as
+     null). Idempotent; a v1 row is left as it is. */
+  var SLIM = ['clip', 'voice', 'maskers', 'maskerWords', 'masker', 'bed', 'bedOffset', 'src', 'kinds'];
+  var SLIM_IX = SLIM.map(function (c) { return ROW_V2.indexOf(c); }).filter(function (i) { return i >= 0; });
+  function slim(r) {
+    if (!Array.isArray(r) || r.length <= ROW_V1.length) return r;
+    var out = null, n = r.length;
+    SLIM_IX.forEach(function (i) { if (i < r.length && r[i] !== null) { out = out || r.slice(); out[i] = null; } });
+    var x = out || r;
+    while (n > ROW_V1.length && x[n - 1] === null) n--;
+    if (n < x.length) { out = (out || r.slice()).slice(0, n); }
+    return out || r;
   }
   // the delivered room (Far): reverberation time (s) and direct-to-reverberant ratio at the talker (dB)
   function roomCols(m) { var ac = obj(m.acoustics) ? m.acoustics : null; return [ac ? round(ac.rt60, 2) : null, ac ? round(ac.drrDb, 2) : null]; }
@@ -115,5 +147,5 @@
   }
 
   E.migrate = { learner: learner, log: logV2, trials: trials, row: row, daysFromLog: daysFromLog, VERSION: 2 };
-  E.features = { row: makeRow, ROW_V1: ROW_V1, ROW_V2: ROW_V2 };
+  E.features = { row: makeRow, slim: slim, maskerText: maskerText, ROW_V1: ROW_V1, ROW_V2: ROW_V2, SLIM: SLIM };
 })(typeof window !== 'undefined' ? window : globalThis);

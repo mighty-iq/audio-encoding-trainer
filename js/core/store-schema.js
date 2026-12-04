@@ -163,7 +163,7 @@
           m[k] = sanitize(desc.of, val[k], rep, depth + 1);
           n++;
         });
-        return m;
+        return typeof desc.finish === 'function' ? desc.finish(m) : m;     // a cap by age or count (store-merge.js)
       }
       case 'list': {
         if (!Array.isArray(val)) { if (val !== undefined) rep.fixed++; return []; }
@@ -282,6 +282,15 @@
     return leaf(desc, ours, theirs, ctx);
   }
 
+  /** A list finish that keeps the newest entries within `max` characters of JSON (RV11-code M1: one storage budget). */
+  function capChars(max) {
+    return function (arr) {
+      var total = 0;
+      for (var i = arr.length - 1; i >= 0; i--) { total += JSON.stringify(arr[i]).length + 1; if (total > max) return arr.slice(i + 1); }
+      return arr;
+    };
+  }
+
   // ---- v1 schemas (CONTRACTS §7). `v` is the record's schema version. The learner's merge-on-save and the log's
   // compaction live in js/core/store-merge.js (loaded right after this file; without it both are skipped).
   var now = function () { return Date.now(); };
@@ -349,13 +358,14 @@
       demo: T.bool(false), setIndex: T.int(0, { min: 0 }), demoTmr: T.num(6), sets: T.list(T.obj({}), { keepAll: true }),
       log: T.any(null), notes: T.any([]), done: T.any(null)
     }) },
+    // test builds only; each list also keeps within a share of the storage budget (newest kept; RV11-code M1)
     playtest: { v: 1, desc: T.obj({
-      ratings: T.list(T.any(null), { id: 'id', sort: 'at', cap: 400 }),
-      notes: T.list(T.any(null), { id: 'id', sort: 'at', cap: 400 }),
-      errors: T.list(T.any(null), { id: 'id', sort: 'at', cap: 120 }),
-      frames: T.list(T.any(null), { id: 'id', sort: 'at', cap: 80 }),
-      sets: T.list(T.any(null), { id: 'id', sort: 'at', cap: 400 }),
-      screens: T.list(T.any(null), { id: 'id', sort: 'at', cap: 300 }),
+      ratings: T.list(T.any(null), { id: 'id', sort: 'at', cap: 400, finish: capChars(25000) }),
+      notes: T.list(T.any(null), { id: 'id', sort: 'at', cap: 400, finish: capChars(40000) }),
+      errors: T.list(T.any(null), { id: 'id', sort: 'at', cap: 120, finish: capChars(40000) }),
+      frames: T.list(T.any(null), { id: 'id', sort: 'at', cap: 80, finish: capChars(12000) }),
+      sets: T.list(T.any(null), { id: 'id', sort: 'at', cap: 400, finish: capChars(20000) }),
+      screens: T.list(T.any(null), { id: 'id', sort: 'at', cap: 300, finish: capChars(13000) }),
       firstAt: T.num(0, { min: 0, merge: 'min' })
     }) }
   };
@@ -366,7 +376,9 @@
 
   function current(key) { return SCHEMAS[key] ? SCHEMAS[key].v : 1; }
   function descOf(key) { return SCHEMAS[key] ? SCHEMAS[key].desc : T.obj({}); }
-  /** Bring an older record up to the current schema version. Returns { rec, newer }. */
+  /** Bring an older record up to the current schema version. Returns { rec, newer }, plus failed: {from, to, error}
+      when a step throws (RV11-code L7): rec is then the record as it was before that step (still at version `from`),
+      and the store keeps it at that version, unsaved, so a later version can migrate the untouched original. */
   function migrate(key, rec, ctx) {
     if (!U.isObj(rec)) return { rec: rec, newer: false };
     var v = typeof rec.v === 'number' && isFinite(rec.v) ? Math.floor(rec.v) : current(key);
@@ -374,7 +386,11 @@
     var r = rec, guard = 0;
     while (v < current(key) && guard++ < 50) {
       var fn = MIGRATIONS[key] && MIGRATIONS[key][v];
-      if (typeof fn === 'function') { try { r = fn(U.copy(r), ctx || {}) || r; } catch (e) { /* keep r; sanitize repairs */ } }
+      if (typeof fn === 'function') {
+        try { r = fn(U.copy(r), ctx || {}) || r; } catch (e) {
+          return { rec: r, newer: false, failed: { from: v, to: current(key), error: String(e && e.message || e) } };
+        }
+      }
       v++;
     }
     return { rec: r, newer: false };
@@ -395,6 +411,6 @@
   Object.assign(SC_, {
     T: T, SCHEMAS: SCHEMAS, MIGRATIONS: MIGRATIONS, defaults: defaults, sanitize: sanitize, merge3: merge3,
     jsonSafe: jsonSafe, current: current, descOf: descOf, migrate: migrate, sanitizeRecord: sanitizeRecord,
-    defaultRecord: defaultRecord, mergeRecord: mergeRecord
+    defaultRecord: defaultRecord, mergeRecord: mergeRecord, capChars: capChars
   });
 })(window.ES);

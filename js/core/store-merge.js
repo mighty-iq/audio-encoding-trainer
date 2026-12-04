@@ -74,14 +74,51 @@
   SC.MIGRATIONS.learner = { 1: function (rec, ctx) { var M = engineMigrate(); return M ? M.learner(rec, ctx && typeof ctx.log === 'function' ? ctx.log() : null) : rec; } };
   SC.MIGRATIONS.log = { 1: function (rec) { var M = engineMigrate(); return M ? M.log(rec) : rec; } };
   SC.MIGRATIONS.trials = { 1: function (rec) { var M = engineMigrate(); return M ? M.trials(rec) : rec; } };
-  // v2 trial rows are wider (B6: condition, clips, maskers' words, the noise mix…), so the ring buffer of 3,000 rows is
-  // also capped at TRIALS_MAX_CHARS of JSON, the oldest rows going first, which keeps it beside the log's cap.
-  var TRIALS_MAX_CHARS = 1000000;
+  /* One storage budget for every record together (RV11-code M1): BUDGET_CHARS characters of JSON, under the 2.5 M a
+     browser may allow per site. Shares (largest first): the log 700 K, trial rows 600 K, the Lab's runs, the game record
+     and the learner (their own caps keep each near 150–250 K after a year of daily play), the session in progress, a
+     test build's playtest lists (150 K: store-schema.js) and the small records. tests/unit/core.budget.test.mjs plays a
+     simulated year of daily 1.1 sessions against a 2.5 M-character quota. */
+  var BUDGET_CHARS = 2200000;
+  // v2 trial rows are wider (B6: condition, clips, maskers' words, the noise mix…). The ring keeps its 3,000 rows in
+  // TRIALS_MAX_CHARS: the newest TRIALS_FULL_CHARS of them whole, older ones slimmed by the engine (its row format:
+  // ES.engine.features.slim keeps levels, answers, conditions and timing, the columns calibration and the game read,
+  // and leaves out the item-level strings), the oldest dropped past the cap. Without the engine rows stay whole.
+  var TRIALS_MAX_CHARS = 600000, TRIALS_FULL_CHARS = 150000;
+  function slimmer() { var F = ES.engine && ES.engine.features; return F && typeof F.slim === 'function' ? F.slim : null; }
   SC.SCHEMAS.trials.desc.fields.rows.finish = function (rows) {
-    var total = 0;
-    for (var i = rows.length - 1; i >= 0; i--) { total += JSON.stringify(rows[i]).length + 1; if (total > TRIALS_MAX_CHARS) return rows.slice(i + 1); }
-    return rows;
+    var total = 0, slim = slimmer(), out = rows;
+    for (var i = rows.length - 1; i >= 0; i--) {
+      var r = rows[i], len = JSON.stringify(r).length + 1;
+      if (slim && total + len > TRIALS_FULL_CHARS) {
+        var r2 = slim(r);
+        if (r2 !== r) { if (out === rows) out = rows.slice(); out[i] = r2; len = JSON.stringify(r2).length + 1; }
+      }
+      total += len;
+      if (total > TRIALS_MAX_CHARS) return out.slice(i + 1);
+    }
+    return out;
   };
+  /* The learner's growing maps, capped where they are stored (RV11-code M1): confusions (A2, answers.js) keep the
+     CONF_KEEP words last written (the engine moves a word to the end when it notes a confusion with it); bed hearings
+     (R7, items/beds.js) drop a recording whose newest week is more than two weeks before the newest of all, because
+     its three-week counts are all zero by then. Heard items (A3) are capped by the engine (items/common.js FRESH.cap). */
+  var CONF_KEEP = 400;
+  function capConf(m) {
+    var ks = Object.keys(m);
+    if (ks.length <= CONF_KEEP) return m;
+    var o = {};
+    ks.slice(ks.length - CONF_KEEP).forEach(function (k) { o[k] = m[k]; });
+    return o;
+  }
+  function freshBeds(m) {
+    var ks = Object.keys(m), top = -Infinity;
+    ks.forEach(function (k) { var w = U.isObj(m[k]) ? +m[k].w : NaN; if (isFinite(w) && w > top) top = w; });
+    if (!isFinite(top)) return m;
+    var o = null;
+    ks.forEach(function (k) { var w = U.isObj(m[k]) ? +m[k].w : NaN; if (isFinite(w) && w < top - 2) { o = o || U.copy(m); delete o[k]; } });
+    return o || m;
+  }
   var LF = SC.SCHEMAS.learner.desc.fields;
   LF.days = T.map(T.any([], { merge: 'fn', fn: mergeDays }));
   LF.stage = T.map(T.obj({}, { merge: 'fn', fn: mergeStage }));
@@ -96,13 +133,13 @@
   LF.v1days = T.map(T.num(0, { min: 0, merge: 'max' }));
   // engine 1.1 follow-ups and M4 (requests 2026-12-03 17:59 and 18:29 UTC): recorded-bed hearings per bed (R7), the day a
   // 1.1 player began (D1), answer formats, response times, "not there" false alarms, error profiles, confusions
-  LF.bedx = T.map(T.obj({}, { merge: 'newest', by: 'at' }));
+  LF.bedx = T.map(T.obj({}, { merge: 'newest', by: 'at' }), { finish: freshBeds });
   LF.d0 = T.str('', { merge: 'fn', fn: earlierDay });
   LF.fmt = T.map(T.obj({}, { merge: 'newest', by: 'at' }));
   LF.rt = T.map(T.any([], { merge: 'fn', fn: longer }));
   LF.fa = T.map(T.obj({}, { merge: 'newest', by: 'at' }));
   LF.ep = T.map(T.obj({}, { merge: 'newest', by: 'at' }));
-  LF.conf = T.map(T.any([]));
+  LF.conf = T.map(T.any([]), { finish: capConf });
   // D8 Seek Trace (requests 2026-12-03 18:53 UTC): the ratchet's record per game (trace.seek), the newer `at` wins
   LF.trace = T.map(T.obj({}, { merge: 'newest', by: 'at' }));
   // A3 (fix-2): heard items per exercise; counts and hearings by the larger value
@@ -151,33 +188,60 @@
     return out;
   }
 
-  // The session log keeps full entries for the newest sessions and a summary per set for older ones, and is
-  // capped by size, so 3,000 sessions stay well under storage limits (RV M10).
-  var KEEP_FULL = 200, LOG_MAX_CHARS = 2200000;
-  function compactSession(x) {
-    if (!U.isObj(x) || x.c === 1) return x;
-    var o = { id: x.id, start: x.start, end: x.end, activeMs: x.activeMs, mode: x.mode, c: 1 };
-    ['kind', 'demo', 'answered'].forEach(function (k) { if (x[k] !== undefined && x[k] !== false) o[k] = x[k]; });
-    o.sets = (Array.isArray(x.sets) ? x.sets : []).filter(U.isObj).map(function (t) {
-      var e = { ex: t.ex, n: t.n, correct: t.correct };
-      if (t.focus) e.focus = t.focus;
-      if (typeof t.idx === 'number') e.idx = t.idx;
-      if (t.focus && U.isObj(t.end) && typeof t.end[t.focus] === 'number') e.fv = t.end[t.focus];
-      ['partial', 'kind', 'venue', 'week', 'pb'].forEach(function (k) { if (t[k] !== undefined && t[k] !== false) e[k] = t[k]; });
-      if (t.learn === false) e.learn = false;                                     // fixed-item sets never taught the learner
-      if (num(t.heard) > 0) e.heard = t.heard;                                     // listen-only items (1.1, B1)
-      if (U.isObj(t.trace) && num(t.trace.b) > 0) e.trace = { b: t.trace.b };     // Seek Trace boards: not Search trials (D8)
-      return e;
-    });
+  /* The session log (RV M10; RV11-code M1): full entries for the newest KEEP_FULL sessions, and older sessions as a
+     summary per set, except each exercise's newest KEEP_SETS sets, which stay whole wherever they are (the plateau check
+     reads its window's averages, foci and warm-ups; a rarely played exercise's window reaches far back). The log is
+     capped by size too (LOG_MAX_CHARS, the oldest summaries going first), so a year of daily sessions fits its share. */
+  var KEEP_FULL = 100, KEEP_SETS = 16, LOG_MAX_CHARS = 700000;
+  function compactSet(t) {
+    var e = { ex: t.ex, n: t.n, correct: t.correct };
+    if (t.focus) e.focus = t.focus;
+    if (typeof t.idx === 'number') e.idx = t.idx;
+    if (typeof t.fv === 'number') e.fv = t.fv;
+    else if (t.focus && U.isObj(t.end) && typeof t.end[t.focus] === 'number') e.fv = t.end[t.focus];
+    ['partial', 'kind', 'venue', 'week', 'pb'].forEach(function (k) { if (t[k] !== undefined && t[k] !== false) e[k] = t[k]; });
+    if (t.learn === false) e.learn = false;                                     // fixed-item sets never taught the learner
+    if (typeof t.answered === 'number') e.answered = t.answered;                // set-aside trials (L5: n counts the scored)
+    if (num(t.heard) > 0) e.heard = t.heard;                                     // listen-only items (1.1, B1)
+    if (U.isObj(t.trace) && num(t.trace.b) > 0) e.trace = { b: t.trace.b };     // Seek Trace boards: not Search trials (D8)
+    return e;
+  }
+  var COMPACT = { ex: 1, n: 1, correct: 1, focus: 1, idx: 1, fv: 1, partial: 1, kind: 1, venue: 1, week: 1, pb: 1, learn: 1, answered: 1, heard: 1, trace: 1 };
+  function isCompact(t) { for (var k in t) if (Object.prototype.hasOwnProperty.call(t, k) && !COMPACT[k]) return false; return true; }
+  /** An older session as its summary; `keep(set)` names the sets that stay whole. Idempotent. */
+  function compactSession(x, keep) {
+    if (!U.isObj(x)) return x;
+    var o = x;
+    if (x.c !== 1) {
+      o = { id: x.id, start: x.start, end: x.end, activeMs: x.activeMs, mode: x.mode, c: 1 };
+      ['kind', 'demo', 'answered'].forEach(function (k) { if (x[k] !== undefined && x[k] !== false) o[k] = x[k]; });
+    }
+    var sets = (Array.isArray(x.sets) ? x.sets : []).filter(U.isObj), changed = x.c !== 1;
+    var out = sets.map(function (t) { if ((keep && keep(t)) || isCompact(t)) return t; changed = true; return compactSet(t); });
+    if (!changed) return x;
+    if (o === x) o = Object.assign({}, x);
+    o.sets = out;
     return o;
   }
   function compactLog(arr) {
-    var cut = Math.max(0, arr.length - KEEP_FULL), i;
-    for (i = 0; i < cut; i++) arr[i] = compactSession(arr[i]);
+    var cut = Math.max(0, arr.length - KEEP_FULL), i, per = {}, whole = new Set();
+    // each exercise's newest KEEP_SETS sets, counted from the newest session back
+    for (i = arr.length - 1; i >= 0; i--) {
+      var ss = U.isObj(arr[i]) && Array.isArray(arr[i].sets) ? arr[i].sets : [];
+      for (var j = ss.length - 1; j >= 0; j--) {
+        var t = ss[j];
+        if (!U.isObj(t) || typeof t.ex !== 'string') continue;
+        per[t.ex] = (per[t.ex] || 0) + 1;
+        if (per[t.ex] <= KEEP_SETS) whole.add(t);
+      }
+    }
+    var keep = function (t) { return whole.has(t); };
+    for (i = 0; i < cut; i++) arr[i] = compactSession(arr[i], keep);
     var size = JSON.stringify(arr).length;
     if (size > LOG_MAX_CHARS && arr.length > KEEP_FULL) {
-      var drop = Math.ceil((size - LOG_MAX_CHARS) / (size / arr.length)) + 1;
-      arr = arr.slice(Math.min(drop, arr.length - KEEP_FULL));
+      var drop = 0;
+      while (size > LOG_MAX_CHARS && drop < arr.length - KEEP_FULL) { size -= JSON.stringify(arr[drop]).length + 1; drop++; }
+      arr = arr.slice(drop);
     }
     return arr;
   }
@@ -186,6 +250,10 @@
   SC.compactLog = compactLog;
   SC.mergeDays = mergeDays;
   SC.KEEP_FULL = KEEP_FULL;
+  SC.KEEP_SETS = KEEP_SETS;
   SC.TRIALS_MAX_CHARS = TRIALS_MAX_CHARS;
+  SC.TRIALS_FULL_CHARS = TRIALS_FULL_CHARS;
   SC.LOG_MAX_CHARS = LOG_MAX_CHARS;
+  SC.CONF_KEEP = CONF_KEEP;
+  SC.BUDGET_CHARS = BUDGET_CHARS;
 })(window.ES);

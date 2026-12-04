@@ -9,7 +9,13 @@
      that arrive while this tab holds unsaved changes.
    - hold()/release(): writes wait while a stimulus plays (CONTRACTS §0) and flush on release or page hide.
    - Older records are migrated when read (store-merge.js: 1.1's v2 learner, log and trials); a learner record is
-     migrated with the log that belongs with it (this device's, or the backup's on import), so the log loads first. */
+     migrated with the log that belongs with it (this device's, or the backup's on import), so the log loads first.
+   - A migration step that throws (RV11-code L7) leaves that record at its old version: in memory it is repaired to
+     the current fields so the app runs, but it is never written back (the stored original stays for a later version
+     to migrate), status() says so (saved:false, lastError:'migrate', migrate:[keys]) and the export carries it. An
+     import whose migration throws is refused whole.
+   - One storage budget (RV11-code M1): every record keeps within its share (store-merge.js caps), together about
+     BUDGET_CHARS (2.2 M characters, under the 2.5 M a browser may allow); nearFull is raised past it. */
 (function (ES, win) {
   'use strict';
   var U = ES.core.util, SC = ES.core.storeSchema;
@@ -17,15 +23,32 @@
   var KEYS = Object.keys(SC.SCHEMAS);
   var LOAD_ORDER = KEYS.filter(function (k) { return k === 'log'; }).concat(KEYS.filter(function (k) { return k !== 'log'; }));
   var EXPORT_KEYS = KEYS.filter(function (k) { return k !== 'playtest' && k !== 'session'; });
-  var NEAR_FULL_CHARS = 3500000, PROBE_CHARS = 262144, MAX_IMPORT_CHARS = 40000000;
+  var NEAR_FULL_CHARS = SC.BUDGET_CHARS || 2200000, PROBE_CHARS = 262144, MAX_IMPORT_CHARS = 40000000;
   var TAB = U.uid('tab');
 
   var ls = null, held = 0, inited = false, listening = false;
-  var S, cache, baseRec, baseRaw, dirty, sizes;
+  var S, cache, baseRec, baseRaw, dirty, sizes, stuck;
   function resetState() {
     S = { mode: 'memory', reason: 'init', readOnly: false, saved: true, lastError: null, bytes: 0, nearFull: false,
       newerVersion: false, corrupt: [] };
-    cache = {}; baseRec = {}; baseRaw = {}; dirty = {}; sizes = {};
+    cache = {}; baseRec = {}; baseRaw = {}; dirty = {}; sizes = {}; stuck = {};
+  }
+  function stuckKeys() { return Object.keys(stuck); }
+  /** A record whose migration threw (L7): kept at its old version, repaired to the current fields in memory. */
+  function holdOld(key, m) {
+    var rec = SC.sanitizeRecord(key, m.rec);
+    rec.v = m.failed.from;
+    if (!stuck[key]) {
+      stuck[key] = m.failed;
+      if (ES._keepError) ES._keepError({ at: Date.now(), kind: 'store', msg: 'migrate ' + key + ' v' + m.failed.from + ' → v' + m.failed.to + ': ' + m.failed.error });
+    }
+    S.saved = false; S.lastError = 'migrate';
+    return rec;
+  }
+  /** saved/lastError after a write: a record kept at its old version keeps "not saved" up. */
+  function settle() {
+    S.saved = Object.keys(dirty).length === 0 && !stuckKeys().length;
+    if (S.saved) S.lastError = null; else if (stuckKeys().length && (S.lastError === null || S.lastError === 'migrate')) S.lastError = 'migrate';
   }
   resetState();
 
@@ -57,7 +80,9 @@
   function adopt(key, raw, env) {
     var m = SC.migrate(key, env.rec, mctx());
     if (m.newer) { newerRecs[key] = env; cache[key] = fresh(key); goNewer(); return false; }   // readers get v1 defaults
-    var rec = SC.sanitizeRecord(key, m.rec);
+    var rec;
+    if (m.failed) rec = holdOld(key, m);
+    else { rec = SC.sanitizeRecord(key, m.rec); if (stuck[key]) { delete stuck[key]; settle(); } }
     cache[key] = { rev: env.rev, at: env.at, by: env.by, rec: rec };
     baseRaw[key] = raw;
     baseRec[key] = U.copy(rec);
@@ -103,7 +128,7 @@
   }
   function resetAll(source) {
     KEYS.forEach(freshen);
-    dirty = {}; sizes = {};
+    dirty = {}; sizes = {}; stuck = {};
     changed('*', source);
   }
 
@@ -169,6 +194,7 @@
   function flush(key) {
     if (!dirty[key]) return true;
     if (S.readOnly || !ls) { S.saved = false; return false; }
+    if (stuck[key]) { S.saved = false; S.lastError = 'migrate'; return false; }   // L7: the stored original stays as it was
     if (held > 0) return false;
     var e = cache[key], raw;
     try { raw = ls.getItem(PREFIX + key); } catch (err) { raw = baseRaw[key]; }
@@ -177,9 +203,11 @@
       if (theirs) {
         var m = SC.migrate(key, theirs.rec, mctx());
         if (m.newer) { goNewer(); return false; }
-        var trec = SC.sanitizeRecord(key, m.rec);
-        var merged = SC.mergeRecord(key, baseRec[key], e.rec, trec, { oursNewer: true });
-        e = cache[key] = { rev: Math.max(e.rev, theirs.rev) + 1, at: Date.now(), by: TAB, rec: merged };
+        if (!m.failed) {                                 // a record another tab wrote that cannot be migrated: ours stands
+          var trec = SC.sanitizeRecord(key, m.rec);
+          var merged = SC.mergeRecord(key, baseRec[key], e.rec, trec, { oursNewer: true });
+          e = cache[key] = { rev: Math.max(e.rev, theirs.rev) + 1, at: Date.now(), by: TAB, rec: merged };
+        }
       }
     }
     var out = JSON.stringify(e);
@@ -191,11 +219,10 @@
       if (wasErr !== S.lastError) emitStatus();
       return false;
     }
-    baseRaw[key] = out; baseRec[key] = U.copy(e.rec); delete dirty[key];
+    baseRaw[key] = out; baseRec[key] = JSON.parse(out).rec; delete dirty[key];      // the copy from the text just written
     sizes[key] = (PREFIX.length + key.length + out.length) * 2;
     var before = S.saved;
-    S.saved = Object.keys(dirty).length === 0;
-    if (S.saved) S.lastError = null;
+    settle();
     measure();
     if (before !== S.saved) emitStatus();
     return true;
@@ -207,10 +234,11 @@
   function set(key, obj) {
     if (!U.isObj(obj)) return false;
     var mg = SC.migrate(key, obj, mctx());                    // an older record given whole (tests, tools) is brought up to date
-    var rec = SC.sanitizeRecord(key, mg.newer ? obj : mg.rec);
+    var rec = mg.failed ? holdOld(key, mg) : SC.sanitizeRecord(key, mg.newer ? obj : mg.rec);
     var e = entry(key), sch = SC.SCHEMAS[key];
     // A record saved from a long-lived copy (the engine's learner) merges per record with what other tabs wrote.
     if (sch && typeof sch.onSet === 'function' && e.rev > 0) rec = SC.sanitizeRecord(key, sch.onSet(e.rec, rec));
+    if (stuck[key]) rec.v = stuck[key].from;                  // still the old version in memory, never written (L7)
     cache[key] = { rev: e.rev + 1, at: Date.now(), by: TAB, rec: rec };
     dirty[key] = true;
     var ok = flush(key);
@@ -256,6 +284,11 @@
     if (!dirty[key]) { if (adopt(key, raw, theirs)) changed(key, 'remote'); return; }
     var mg = SC.migrate(key, theirs.rec, mctx());
     if (mg.newer) { goNewer(); return; }
+    if (mg.failed) {                                     // their record cannot be migrated (L7): ours stands
+      if (ES._keepError) ES._keepError({ at: Date.now(), kind: 'store', msg: 'migrate ' + key + ' (another tab): ' + mg.failed.error });
+      baseRaw[key] = raw; flush(key);
+      return;
+    }
     var trec = SC.sanitizeRecord(key, mg.rec), e = cache[key];
     var merged = SC.mergeRecord(key, baseRec[key], e.rec, trec, { oursNewer: e.at >= theirs.at });
     cache[key] = { rev: Math.max(e.rev, theirs.rev) + 1, at: Date.now(), by: TAB, rec: merged };
@@ -267,7 +300,7 @@
   function status() {
     return { mode: S.mode, reason: S.reason, saved: S.saved, lastError: S.lastError, bytes: S.bytes,
       nearFull: S.nearFull, newerVersion: S.newerVersion, readOnly: S.readOnly, held: held > 0,
-      corrupt: S.corrupt.slice(), pending: Object.keys(dirty) };
+      corrupt: S.corrupt.slice(), pending: Object.keys(dirty), migrate: stuckKeys(), budget: NEAR_FULL_CHARS };
   }
 
   /** The whole record as one versioned object (no device facts; own-voice recordings never included). */
@@ -307,7 +340,7 @@
         records[name] = v;
       });
     }
-    var plan = [], damaged = [], newer = [];
+    var plan = [], damaged = [], newer = [], failedM = [];
     // a 1.0 backup's learner is migrated with that backup's log (its training days), not with this device's
     var bLog = U.isObj(records.log) ? records.log : typeof records.log === 'string' ? parseLoose(records.log) : null;
     var bm = U.isObj(bLog) ? SC.migrate('log', bLog) : null, ictx = mctx(bm && !bm.newer ? bm.rec : null);
@@ -318,12 +351,14 @@
       if (!U.isObj(rec)) { damaged.push({ key: key, fixed: 0, dropped: 1 }); return; }
       var m = SC.migrate(key, rec, ictx);
       if (m.newer) { newer.push(key); return; }
+      if (m.failed) { failedM.push(key); return; }          // L7: this version cannot bring it up to date
       var r = { fixed: 0, dropped: 0 };
       var clean = SC.sanitizeRecord(key, m.rec, r);
       if (r.fixed + r.dropped > 0) { damaged.push({ key: key, fixed: r.fixed, dropped: r.dropped }); return; }
       plan.push({ key: key, rec: clean });
     });
     if (newer.length) return fail('newer-version', { keys: newer });
+    if (failedM.length) return fail('migrate', { keys: failedM });
     if (damaged.length) return fail('damaged', { damaged: damaged });
     if (!plan.length) return fail('not-a-backup');
     var saved = true;

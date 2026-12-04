@@ -64,7 +64,7 @@ export const tests = {
     assert.equal(l.cond.b.n, 2);
     assert.ok(!('crowd' in l.path) || typeof l.path.crowd === 'object');
   },
-  async 'M10: 3,000 sessions stay under the near-full mark and fit a 2.5 M-character quota'(ES0, assert, env) {
+  async 'M10 (1.1 budget, RV11-code M1): 3,000 sessions are saved within the log share; the newest whole, a summary for older ones, the oldest dropped'(ES0, assert, env) {
     const st = env.makeStorage({ quota: 2500000 }), { ES } = env.spawn({ storage: st });
     await ES.core.store.init();
     const day = 864e5, t0 = Date.UTC(2026, 0, 1), sessions = [];
@@ -78,14 +78,19 @@ export const tests = {
     const rows = []; for (let i = 0; i < 3000; i++) rows.push([t0 + i * 1000, 'crowd', 'tmr', -3.5, 1, 1, 0]);
     assert.equal(ES.core.store.set('trials', { v: 1, rows }), true);
     assert.equal(ES.core.store.set('log', { v: 1, sessions }), true, 'the log is saved');
-    const log = ES.core.store.peek('log');
-    assert.equal(log.sessions.length >= 2900, true, 'old sessions are compacted, not thrown away: ' + log.sessions.length);
+    const log = ES.core.store.peek('log'), SC = ES.core.storeSchema;
+    // three sessions a day: about a year of them stays (a daily player keeps more than a year)
+    assert.ok(log.sessions.length >= 1000 && log.sessions.length < 3000, 'the oldest summaries dropped for the log share: ' + log.sessions.length);
+    assert.equal(log.sessions[log.sessions.length - 1].id, sessions[2999].id, 'the newest session stays');
+    assert.equal(log.sessions[0].id, sessions[3000 - log.sessions.length].id, 'the oldest go first');
+    assert.ok(JSON.stringify(log.sessions).length <= SC.LOG_MAX_CHARS, 'within LOG_MAX_CHARS');
     const last = log.sessions[log.sessions.length - 1], first = log.sessions[0];
     assert.ok(Array.isArray(last.sets[0].voices), 'recent sessions keep their full entries');
+    assert.equal(log.sessions.filter((x) => x.c !== 1).length, SC.KEEP_FULL, 'the newest KEEP_FULL sessions whole');
     assert.ok(first.c === 1 && !('voices' in first.sets[0]) && first.sets[0].idx === 1.23 && first.sets[0].fv === -3.21, 'old sessions keep a summary');
     const s = ES.core.store.status();
     assert.equal(s.saved, true);
-    assert.ok(s.bytes / 2 < 3500000, 'under the near-full mark: ' + s.bytes / 2);
+    assert.ok(s.bytes / 2 < SC.BUDGET_CHARS, 'under the budget: ' + s.bytes / 2);
   },
   async 'L5: set() reports its own key, not another key that failed earlier'(ES0, assert, env) {
     const st = env.makeStorage({ quota: 60000 }), { ES } = env.spawn({ storage: st });
