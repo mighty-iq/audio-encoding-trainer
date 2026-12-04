@@ -14,11 +14,20 @@
    the talker with the most turns each say the answer in 1/k of the trials (k talkers; R13: "whoever talked longest"
    answers in about 1/k). The question itself is never reweighted: every question of an exchange is asked equally
    often, so the answers' frequencies stay as the scripts give them.
-   Options (the house rule of items/common.js; Repair's review ST-02): every option is the answer of some question of
-   the same talker class (the answers a player held in that class hears), drawn as often as it is asked; sound-alike
-   pairs only among those answers (the authored foils and data/phon.js); a 'context' foil is a word said in what was
-   played that does not answer this question (a binding error); words of the question, homophones and other forms of
-   the answer are never options. */
+   Options (ruling R17; reviews S11-01, FRESH-A H1): every question carries at least three written wrong options that
+   answer it plausibly (the same kind of thing, fitting its wording; tools/audio/content_conversation.py checks them at
+   build time), so the question and its options alone do not give the answer away. Shown first are those said in what
+   was played ('context': a word-catcher still has to know which said word answers), then the others ('neighbour' when
+   it sounds like the answer, as the build marked it in q.alike, else 'random'); words of the question, homophones and
+   other forms of the answer are never options. The slot keeps all of them as its pool (non-enumerable; R15's typed
+   scorer calls a second one on a typed line a hedge).
+   Who said it (R17): the build lets a question's answer be said in a statement by its own talker only, so the voice
+   that said the word is the voice that stated the fact.
+   Tutorial (FRESH-A M1): exchanges whose questions carry `tutorial: true` are played only in the tutorial and never
+   as scored trials (k.tut); the scored classes hold the others.
+   Memory (R14 c): heard() says whether this player has heard an exchange before (the learner's `items` record, where
+   flow notes each answered trial under meta.itemKey and each listen-only item under its words), so the generator can
+   mark its trials meta.memoryPossible. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -39,7 +48,7 @@
   function content() {
     var D = ES.data || {}, V = D.vocab || {}, man = (D.manifest && D.manifest.clips) || {}, vd = D.voices || {}, P = D.phon || null;
     if (K && K.man === man && K.V === V && K.P === P) return K;
-    var k = { man: man, V: V, P: P, byClass: {}, list: [], byId: {}, nb: {}, dist: {}, fit: {}, all: null };
+    var k = { man: man, V: V, P: P, byClass: {}, list: [], byId: {}, tut: [], fit: {} };
     (V.conversations || []).forEach(function (cv) {
       if (!cv || !cv.id || !Array.isArray(cv.turns) || !cv.turns.length || !Array.isArray(cv.questions)) return;
       var turns = [], ok = true, vby = {};
@@ -57,45 +66,62 @@
       if (n < 2 || n > 3 || Object.keys(vby).some(function (r) { return +r >= n; })) return;
       var qs = cv.questions.map(function (q) {
         var t = q && turns[+q.turn], w = t ? t.words.indexOf(norm(q.answer)) : -1;
-        return t && t.role === +q.role && w >= 0 && q.q ? { id: String(q.id), q: String(q.q), answer: String(q.answer), role: t.role, turn: t.i, word: w, foils: (q.foils || []).slice() } : null;
+        if (!(t && t.role === +q.role && w >= 0 && q.q)) return null;
+        var x = { id: String(q.id), q: String(q.q), answer: String(q.answer), role: t.role, turn: t.i, word: w,
+          alike: (q.alike || []).map(norm), tutorial: q.tutorial === true };
+        x.wrong = wrongOf(x, q.foils || [], P);
+        // R17: at least three written wrong options, or the question is not asked
+        return x.wrong.length >= 3 ? x : null;
       }).filter(Boolean);
       if (!qs.length) return;
       var cls = String(cv.pair || (n === 3 ? 'mixed3' : 'mixed')), voices = [];
       for (var r = 0; r < n; r++) voices.push(vby[r]);
       var e = { id: String(cv.id), cls: cls, talkers: n, topic: String(cv.topic || ''), f0gap: num(cv.f0gap), voices: voices, turns: turns, qs: qs,
-        dur: turns.reduce(function (a, t) { return a + t.dur; }, 0) };
-      e.vers = VERSIONS.map(function (v) { return versionOf(e, v); }).filter(Boolean);
+        dur: turns.reduce(function (a, t) { return a + t.dur; }, 0), tutorial: qs.some(function (q) { return q.tutorial; }) };
+      // the parts that leave every talker a statement (R17: a voice that only asked questions could be ruled out of
+      // "Who said it?" by its intonation); older data without such a part keeps every part
+      e.vers = VERSIONS.map(function (v) { return versionOf(e, v, true); }).filter(Boolean);
+      if (!e.vers.some(function (v) { return v.key === 'full'; }) || qs.some(function (q) { return !e.vers.some(function (v) { return q.turn >= v.s && q.turn < turns.length - v.c; }); }))
+        e.vers = VERSIONS.map(function (v) { return versionOf(e, v); }).filter(Boolean);
       // each question with the versions that still play its turn (the whole exchange always does)
       qs.forEach(function (q) { q.vs = e.vers.filter(function (v) { return q.turn >= v.s && q.turn < turns.length - v.c; }); q.vx = q.vs.map(function () { return 1 / q.vs.length; }); });
-      k.list.push(e); k.byId[e.id] = e; (k.byClass[cls] = k.byClass[cls] || []).push(e);
-    });
-    // authored sound-alikes, both ways (slot() adds data/phon.js neighbours and keeps only words of the pool)
-    k.list.forEach(function (e) {
-      e.qs.forEach(function (q) {
-        var a = norm(q.answer);
-        q.foils.forEach(function (f) { var b = norm(f); if (!b || b === a) return; (k.nb[a] = k.nb[a] || {})[b] = 1; (k.nb[b] = k.nb[b] || {})[a] = 1; });
-      });
+      k.byId[e.id] = e;
+      // tutorial exchanges are heard only in the tutorial, never as scored trials (FRESH-A M1)
+      if (e.tutorial) { k.tut.push(e); return; }
+      k.list.push(e); (k.byClass[cls] = k.byClass[cls] || []).push(e);
     });
     Object.keys(k.byClass).forEach(function (cls) {
       var list = k.byClass[cls];
       k.fit[cls] = solve(list, list.reduce(function (a, e) { return Math.max(a, e.talkers); }, 2));
-      k.dist[cls] = classDist(list);
     });
-    k.all = classDist(k.list);
     K = k;
     return K;
   }
+  /** A question's written wrong options that may be shown: never the answer, a word of the question, or a homophone or
+      other form of the answer (data/phon.js and the house homophone list); duplicates once. */
+  function wrongOf(q, foils, P) {
+    var a = norm(q.answer), avoid = {}, out = [], seen = {};
+    norm(q.q).split(' ').forEach(function (w) { avoid[w] = 1; });
+    [P && P.hom, P && P.homo, P && P.forms].forEach(function (m) { ((m && m[a]) || []).forEach(function (w) { avoid[norm(w)] = 1; }); });
+    foils.forEach(function (f) {
+      var b = norm(f);
+      if (!b || b === a || avoid[b] || seen[b] || b.indexOf(' ') >= 0 || C().homophones(a, b)) return;
+      seen[b] = 1; out.push(String(f));
+    });
+    return out;
+  }
   /** A version of exchange e (turns s … n − 1 − c) with what a listener can tell from it: the voices in the order they
       speak, the last speaker, the talkers with the most speech (time from first to last word) and the most turns; null
-      when it is too short or a talker never speaks. */
-  function versionOf(e, v) {
-    var played = e.turns.slice(v.s, e.turns.length - v.c), order = [], time = {}, cnt = {};
+      when it is too short, a talker never speaks or (stating) a talker only asks questions in it. */
+  function versionOf(e, v, stating) {
+    var played = e.turns.slice(v.s, e.turns.length - v.c), order = [], time = {}, cnt = {}, stated = {};
     if (played.length < MIN_TURNS) return null;
     played.forEach(function (t) {
       if (order.indexOf(t.role) < 0) order.push(t.role);
       time[t.role] = (time[t.role] || 0) + Math.max(0, t.off - t.on); cnt[t.role] = (cnt[t.role] || 0) + 1;
+      if (!/\?\s*$/.test(t.text)) stated[t.role] = 1;
     });
-    if (order.length !== e.talkers) return null;
+    if (order.length !== e.talkers || (stating && order.some(function (r) { return !stated[r]; }))) return null;
     var tMax = Math.max.apply(null, order.map(function (r) { return time[r]; })), cMax = Math.max.apply(null, order.map(function (r) { return cnt[r]; }));
     return { key: v.key, s: v.s, c: v.c, prior: v.prior, order: order, last: played[played.length - 1].role,
       longest: order.filter(function (r) { return time[r] > tMax - 1e-6; }), most: order.filter(function (r) { return cnt[r] === cMax; }) };
@@ -194,22 +220,20 @@
     });
     return out;
   }
-  /* The answers of a class and how often each is asked (every exchange of a class as often, every question of an
-     exchange as often). Options come from this pool and follow this distribution: a player held in one class hears only
-     its answers, so a foil from another class would be an option never seen as right (ST-02), and drawing the foils as
-     often as their words are asked keeps a frequency responder at chance. */
-  function classDist(list) {
-    var p = {}, pool = [], cum = [], acc = 0;
-    list.forEach(function (e) {
-      e.qs.forEach(function (q) { var a = norm(q.answer); if (p[a] === undefined) { p[a] = 0; pool.push(q.answer); } p[a] += 1 / (list.length * e.qs.length); });
-    });
-    pool.forEach(function (a) { acc += p[norm(a)]; cum.push(acc); });
-    return { pool: pool, freq: p, draw: function (r) { var u = r.next() * acc; for (var i = 0; i < cum.length; i++) if (u < cum[i]) return pool[i]; return pool[pool.length - 1]; } };
+  /* ---- R14 c: has this player heard the exchange before? ----
+     flow notes every answered trial under meta.itemKey ('conv:' + the exchange's id) and every listen-only item under
+     its words (the transcript of the part played) in the learner's `items` record (items/common.js, A3). */
+  function itemKey(e) { return 'conv:' + e.id; }
+  /** The words of turns s … n − 1 − c, each turn with its voice ("Voice 1: …"; Voice 1 speaks first in that part). */
+  function transcript(e, s, c) {
+    var sp = speakers(e, s, c);
+    return e.turns.slice(s || 0, e.turns.length - (c || 0)).map(function (t) { return VOICE[sp.indexOf(t.role)] + ': ' + t.text; }).join(' ');
   }
-  // a sound-alike partner of the same length in pool d (slot() pairs only same-length words)
-  function hasTwin(k, d, w) {
-    var a = norm(w), P = k.P && k.P.nb ? k.P.nb[a] || [] : [];
-    return Object.keys(k.nb[a] || {}).concat(P).some(function (x) { var b = norm(x); return b !== a && b.length === a.length && d.freq[b] !== undefined; });
+  function heard(ctx, e) {
+    var lr = ctx && ctx.learner && ctx.learner.state ? ctx.learner : null, Cm = C(), rec = lr && lr.state.items && lr.state.items[EX];
+    if (!rec || !rec.k || typeof Cm.itemHash !== 'function') return false;
+    if (rec.k[Cm.itemHash(itemKey(e))] !== undefined) return true;
+    return e.vers.some(function (v) { return rec.k[Cm.itemHash(norm(transcript(e, v.s, v.c)))] !== undefined; });
   }
 
 
@@ -246,6 +270,12 @@
   function choose(rng, k, cls, setting, ctx, memo) {
     var list = k.byClass[cls], used = memo.convUsed || [], lr = ctx.learner && ctx.learner.state ? ctx.learner : null;
     if (ctx.tutorial) return chooseTutorial(rng, k, ctx.force || {});
+    // a listen-only block replays exchanges this player has heard before where it can (their questions are
+    // memory-possible already), so it does not spend the ones still unheard (R14 c)
+    if (lr && setting.listen) {
+      var open = list.filter(function (x) { return used.indexOf(x.id) < 0; }), old = open.filter(function (x) { return heard(ctx, x); });
+      if (old.length) { var eo = C().pick(rng, old), qo = C().pick(rng.fork('q'), eo.qs), vo = versionAt(qo, rng.fork('version').next()); return { e: eo, q: qo, s: vo.s, c: vo.c, key: vo.key }; }
+    }
     // least-heard-first inside a set (a yardstick's trials share no set and carry no count, so they draw at random)
     if (lr && lr.state.cond && !setting.listen && !setting.yardstick && !ctx.yardstick) {
       var seedKey = String(ctx.playerSeed || lr.state.seed || 'p'), n = ((lr.state.cond[EX + ':' + cls]) || {}).n || 0, L = list.length;
@@ -261,24 +291,50 @@
     var v = versionAt(q, rng.fork('version').next());
     return { e: e, q: q, s: v.s, c: v.c, key: v.key };
   }
-  // Tutorials: the shortest two-talker exchanges of a woman and a man, heard from the start, the voice the step asks for
-  // (Voice 1 = role 0). The example (force.example) prefers a question whose answer and another said word both have a
-  // sound-alike, so it shows every kind of option; practice steps take other exchanges, and the last four tutorial
-  // exchanges are left out while others remain (Try again brings a new conversation). Options from every class (k.all).
+  // Tutorials: the tutorial-only exchanges (k.tut; before the content marks any, the shortest two-talker exchanges of a
+  // woman and a man), heard whole, the voice the step asks for (Voice 1 = role 0). The example (force.example) takes a
+  // question that can show every kind of option (said, sound-alike, neither); the last four tutorial exchanges are left
+  // out while others remain (Try again brings a new conversation where there is one).
   var TUT = [];
+  function kindsOf(e, q) {
+    var said = {}; e.turns.forEach(function (t) { t.words.forEach(function (w) { said[w] = 1; }); });
+    var k = { context: 0, neighbour: 0, random: 0 };
+    q.wrong.forEach(function (w) { var b = norm(w); k[said[b] ? 'context' : q.alike.indexOf(b) >= 0 ? 'neighbour' : 'random']++; });
+    return k;
+  }
   function chooseTutorial(rng, k, force) {
-    var two = (k.byClass.mixed || []).length ? k.byClass.mixed : k.list.filter(function (e) { return e.talkers === 2; });
-    var list = (two.length ? two : k.list).slice().sort(function (a, b) { return a.dur - b.dur || (a.id < b.id ? -1 : 1); }).slice(0, 12), all = [];
+    var list = k.tut;
+    if (!list.length) {
+      var two = (k.byClass.mixed || []).length ? k.byClass.mixed : k.list.filter(function (e) { return e.talkers === 2; });
+      list = (two.length ? two : k.list).slice().sort(function (a, b) { return a.dur - b.dur || (a.id < b.id ? -1 : 1); }).slice(0, 12);
+    }
+    var all = [];
     list.forEach(function (e) { e.qs.forEach(function (q) { if (typeof force.role !== 'number' || q.role === force.role) all.push({ e: e, q: q, s: 0, c: 0, key: 'full' }); }); });
     if (!all.length) list.forEach(function (e) { e.qs.forEach(function (q) { all.push({ e: e, q: q, s: 0, c: 0, key: 'full' }); }); });
-    var twin = function (c) { return hasTwin(k, k.all, c.q.answer); };
-    var paired = function (c) { return twin(c) && c.e.turns.some(function (t) { return t.words.some(function (w) { return w !== norm(c.q.answer) && k.all.freq[w] !== undefined && hasTwin(k, k.all, w); }); }); };
-    var not = function (f) { return function (c) { return !f(c); }; };
-    var order = force.example ? [all.filter(paired), all.filter(twin), all] : [all.filter(twin).filter(not(paired)), all.filter(not(paired)), all];
+    var every = function (c) { var n = kindsOf(c.e, c.q); return n.context && n.neighbour && n.random; };
+    var order = force.example ? [all.filter(every), all] : [all.filter(function (c) { return !every(c); }), all];
     var fresh = order.map(function (a) { return a.filter(function (c) { return TUT.indexOf(c.e.id) < 0; }); }).filter(function (a) { return a.length; })[0];
     var c = C().pick(rng, fresh || order.filter(function (a) { return a.length; })[0]);
     TUT = [c.e.id].concat(TUT.filter(function (id) { return id !== c.e.id; })).slice(0, 4);
+    if (force.example) c.mix = true;
     return c;
+  }
+  /** R14 c: when this player has heard every exchange of the class the dials name, the nearest class that still has
+      an unheard one (the same number of talkers first, then the closest similarity, the easier side on a tie), so
+      first hearings keep coming; unchanged without a player, for listen-only, yardstick and tutorial trials, and once
+      every exchange has been heard. */
+  function steer(k, cf, setting, ctx, relaxed) {
+    var lr = ctx.learner && ctx.learner.state ? ctx.learner : null;
+    if (!lr || ctx.tutorial || setting.listen || setting.yardstick || ctx.yardstick) return cf;
+    var open = function (cls) { return (k.byClass[cls] || []).some(function (e) { return !heard(ctx, e); }); };
+    if (open(cf.cls)) return cf;
+    var n0 = cf.talkers ? 3 : 2, cand = [];
+    [n0, n0 === 2 ? 3 : 2].forEach(function (n, side) {
+      CLASSES[n].forEach(function (cls, j) { cand.push({ cls: cls, talkers: n === 3 ? 1 : 0, similar: j, d: side * 10 + Math.abs(j - cf.similar) + (j > cf.similar ? 0.5 : 0) }); });
+    });
+    cand.sort(function (a, b) { return a.d - b.d; });
+    for (var i = 0; i < cand.length; i++) if (cand[i].cls !== cf.cls && open(cand[i].cls)) { relaxed.push('unheard exchanges in another class'); return cand[i]; }
+    return cf;
   }
   function classFor(k, tk, sim, relaxed) {
     var n = tk >= 1 ? 3 : 2, list = CLASSES[n], j;
@@ -292,41 +348,23 @@
 
   /* ---- answer slots ---- */
   var VOICE = ['Voice 1', 'Voice 2', 'Voice 3'];
-  // phonemes from data/phon.js (letters when a word has none) and their normalised edit distance
-  function phones(w) { var P = ES.data && ES.data.phon && ES.data.phon.pron, p = P && P[norm(w)]; return p ? String(p).split(' ') : norm(w).split(''); }
-  function pdist(x, y) {
-    var a = phones(x), b = phones(y), d = [], i, j;
-    for (i = 0; i <= a.length; i++) d.push([i]);
-    for (j = 1; j <= b.length; j++) d[0][j] = j;
-    for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    return d[a.length][b.length] / Math.max(1, a.length, b.length);
-  }
-  var NEAR_WORD = 0.75;
-  function gistSlot(rng, k, d, q, said, pairs) {
-    var a = norm(q.answer), P = ES.data && ES.data.phon || {}, avoid = norm(q.q).split(' '), nbA = (P.nb && P.nb[a] || []).map(norm).concat(Object.keys(k.nb[a] || {}));
-    [P.hom, P.homo, P.forms].forEach(function (m) { if (m && m[a]) avoid = avoid.concat(m[a]); });
-    // said in what was played and an answer of the pool, but not the answer to this question: a binding foil, drawn as
-    // often as it is asked (the right answer is too: a uniform pick made the context foil the rarer answer on average).
-    // Said words that nearly sound like the answer are no context foils: next to the answer they made it the phonetic
-    // centre of the options (the scripts put close words in one exchange). The other said words stay out of the
-    // options. pairs (tutorials): a said word with a sound-alike of its own when there is one.
-    var allSaid = d.pool.filter(function (w) { var b = norm(w); return said[b] && b !== a && avoid.indexOf(b) < 0; });
-    var ctxW = allSaid.filter(function (w) { return nbA.indexOf(norm(w)) < 0 && pdist(w, a) > NEAR_WORD; });
-    if (pairs && hasTwin(k, d, q.answer)) { var tw = allSaid.filter(function (w) { return hasTwin(k, d, w); }); if (tw.length) ctxW = tw; }
-    var cw = ctxW.length ? C().weighted(rng.fork('context'), ctxW, ctxW.map(function (w) { return d.freq[norm(w)] || 0; })) : null;
-    var o = { label: q.q, answer: q.answer, pool: d.pool, freq: d.freq, draw: d.draw, n: 4, context: cw ? [cw] : [],
-      avoid: avoid.concat(allSaid.filter(function (w) { return w !== cw; })), neighbours: function (w) { return Object.keys(k.nb[norm(w)] || {}); } };
-    // pairs or none: when the second pair's partner also sounds like the answer, the answer would sit between two
-    // sound-alikes (the phonetic centre), so the options are drawn again (rare: about 3 in 1,000)
-    var s = null;
-    for (var t = 0; t < 4; t++) {
-      if (t === 2) { o.context = []; o.avoid = o.avoid.concat(cw ? [cw] : []); }      // then without the context word,
-      if (t === 3) o.avoid = o.avoid.concat(nbA);                                     // then with no sound-alike at all
-      s = C().slot(t ? rng.fork('again' + t) : rng, o);
-      if (Object.keys(s.foils).filter(function (f) { return s.foils[f] === 'neighbour'; }).length < 2) break;
-    }
-    s.ask = 'gist'; s.q = q.id;
-    return s;
+  var NOPT = 4;
+  /** The gist question's slot (R17): the answer and three of its written wrong options, those said in what was played
+      first (said: {word: 1}); opts.mix (the tutorial's example) shows one of each kind where it can. */
+  function gistSlot(rng, q, said, opts) {
+    var kind = function (w) { var b = norm(w); return said[b] ? 'context' : q.alike.indexOf(b) >= 0 ? 'neighbour' : 'random'; };
+    var groups = { context: [], neighbour: [], random: [] };
+    q.wrong.forEach(function (w) { groups[kind(w)].push(w); });
+    ['context', 'neighbour', 'random'].forEach(function (g) { groups[g] = C().shuffle(rng.fork('w-' + g), groups[g]); });
+    var pick = [];
+    if (opts && opts.mix) ['context', 'neighbour', 'random'].forEach(function (g) { if (groups[g].length) pick.push(groups[g].shift()); });
+    groups.context.concat(C().shuffle(rng.fork('w-rest'), groups.neighbour.concat(groups.random))).forEach(function (w) { if (pick.length < NOPT - 1) pick.push(w); });
+    var foils = {}, src = {};
+    pick.forEach(function (w) { foils[w] = kind(w); src[w] = 'written'; });
+    var res = { label: q.q, options: C().shuffle(rng, [q.answer].concat(pick)), answer: q.answer, foils: foils, src: src, ask: 'gist', q: q.id };
+    // every written option is a candidate for this question: R15's typed scorer calls a second one on a line a hedge
+    try { Object.defineProperty(res, 'pool', { value: [q.answer].concat(q.wrong), enumerable: false, configurable: true, writable: true }); } catch (e) { /* frozen */ }
+    return res;
   }
   function whoSlot(n, voice, q) {
     var opts = VOICE.slice(0, n), foils = {};
@@ -334,7 +372,7 @@
     return { label: 'Who said it?', options: opts, answer: opts[voice], foils: foils, src: {}, ask: 'who', q: q.id };
   }
 
-  I.convPick = { content: content, speakers: speakers, asked: asked, balance: balance, solve: solve, classDist: classDist, hasTwin: hasTwin,
-    passOrder: passOrder, itemAt: itemAt, versionAt: versionAt, choose: choose, classFor: classFor, gistSlot: gistSlot, whoSlot: whoSlot,
-    CLASSES: CLASSES, VOICE: VOICE, VERSIONS: VERSIONS, MIN_TURNS: MIN_TURNS, FEATS: FEATS };
+  I.convPick = { content: content, speakers: speakers, asked: asked, balance: balance, solve: solve, wrongOf: wrongOf, kindsOf: kindsOf,
+    passOrder: passOrder, itemAt: itemAt, versionAt: versionAt, choose: choose, classFor: classFor, steer: steer, gistSlot: gistSlot, whoSlot: whoSlot,
+    heard: heard, itemKey: itemKey, transcript: transcript, CLASSES: CLASSES, VOICE: VOICE, VERSIONS: VERSIONS, MIN_TURNS: MIN_TURNS, FEATS: FEATS };
 })(typeof window !== 'undefined' ? window : globalThis);

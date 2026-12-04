@@ -95,9 +95,13 @@
     if (typeof E.installLive === 'function' && E.live && typeof E.live.installed === 'function' && E.live.installed()) E.installLive();
     if (E.limits && E.limits.LIMITS) Object.keys(LIMITS).forEach(function (k) { if (!E.limits.LIMITS[k]) E.limits.LIMITS[k] = LIMITS[k]; });
     wrapPhrase();
+    fresh();
     registered = true;
     return true;
   }
+  // R14 c: flow notes each answered trial's item (meta.itemKey: the exchange) in the learner's `items` record only for
+  // the exercises items/common.js lists; Conversation adds itself, as it adds its dials, so a return can be recognised
+  function fresh() { var F = C() && C().FRESH; if (F && F.ex && !F.ex[EX]) F.ex[EX] = 1; }
 
 
   /* ---- material and choices: js/engine/items/conversation-pick.js (ES.engine.items.convPick, loaded first) ---- */
@@ -113,6 +117,7 @@
     var tk = clamp(Math.round(+dials.talkers || 0), 0, 1), sim = clamp(Math.round(+dials.similar || 0), 0, 2), ov = clamp(Math.round(+dials.overlap || 0), 0, OVERLAP.length - 1);
     var cf = P().classFor(k, tk, sim, relaxed);
     if (cf.similar < sim) limited = { similar: sim };
+    cf = P().steer(k, cf, setting, ctx, relaxed);          // R14 c: unheard exchanges of the nearest class first
     dials.snr = snr; dials.talkers = cf.talkers; dials.similar = cf.similar; dials.overlap = ov;
     // the exchange, its question and the part heard (turns sk … n − 1 − ct: joined late or left early, R13)
     var pick = P().choose(rng, k, cf.cls, setting, ctx, memo), e = pick.e, q = pick.q, sk = pick.s || 0, ct = pick.c || 0;
@@ -149,14 +154,19 @@
     var liveInfo = C().applyLive(parts, L, rng, { keys: function (p, i) { return i === qi ? [q.word] : null; } });
     var audio = { out: { db: -20 }, dur: Math.round((end + 0.6) * 100) / 100, spatial: hp ? 'hrtf' : 'mono', parts: parts, beds: mix.beds, room: room };
     var lead = C().leadIn(audio, rng, ctx);
-    // questions: the gist question and who said its answer; at the typed top step two gist questions
-    var d = ctx.tutorial ? k.all : k.dist[e.cls], typed = !!(setting.answer && setting.answer.mode === 'type'), qs = [q], slots = [P().gistSlot(rng.fork('gist'), k, d, q, said, !!ctx.tutorial)];
+    // questions (R17): the gist question with its written options and who said its answer; at the typed top step two
+    // gist questions
+    var typed = !!(setting.answer && setting.answer.mode === 'type'), qs = [q], slots = [P().gistSlot(rng.fork('gist'), q, said, { mix: !!pick.mix })];
     if (typed) {
       var rest = P().asked(e, sk, ct).filter(function (x) { return x !== q; }), q2 = rest.length ? rest[C().ri(rng.fork('q2'), rest.length)] : null;
-      if (q2) { qs.push(q2); slots.push(P().gistSlot(rng.fork('gist2'), k, d, q2, said, !!ctx.tutorial)); }
+      if (q2) { qs.push(q2); slots.push(P().gistSlot(rng.fork('gist2'), q2, said)); }
     } else slots.push(P().whoSlot(e.talkers, vOf(q.role), q));
     var scoredAt = slots.map(function (s) { var x = qs.filter(function (y) { return y.id === s.q; })[0] || q; return [[x.turn - sk, [x.word]]]; });
-    var text = played.map(function (t) { return P().VOICE[vOf(t.role)] + ': ' + t.text; }).join(' ');
+    var text = P().transcript(e, sk, ct);
+    // R14 c: a player who heard this exchange before may answer from memory (returns ask another question, R13, but the
+    // words of the exchange were heard, and shown after a miss): its trials train and are logged, and the learner, the
+    // plateau check, marks and the level leave them out
+    var memo2 = !ctx.tutorial && (P().heard(ctx, e) || !!(pick.cursor && pick.cursor.pass >= 1));
     // the field: the talkers numbered in the order they speak (where they stand with headphones; otherwise drawn
     // together, all from one place), the party around them
     var vs = [];
@@ -174,6 +184,7 @@
         (hp ? '' : ', all from the same place') + '; the questions come after it' },
       meta: { items: [e.id].concat(qs.map(function (x) { return x.id; })), voices: [e.voices[q.role]].concat(sp.filter(function (r) { return r !== q.role; }).map(function (r) { return e.voices[r]; })),
         roles: e.voices.slice(), family: null, probe: false, ctxKey: EX, cond: cf.cls, offsetDb: 0, text: text, exchange: e.id, question: q.id,
+        itemKey: P().itemKey(e), memoryPossible: memo2,
         questions: qs.map(function (x) { return x.id; }), topic: e.topic, talkers: e.talkers, skip: sk, cut: ct, version: pick.key || 'full', speakers: sp, answerRole: q.role, answerVoice: vOf(q.role) + 1,
         answerTurn: q.turn, turns: parts.map(function (p, i) { var t = played[i]; return { role: t.role, v: vOf(t.role), clip: t.clip, at: p.at, from: r3(p.at + t.on), to: r3(p.at + t.off) }; }),
         gaps: gaps, overlap: { lo: o.lo, hi: o.hi }, spatial: hp, az: az, relaxed: relaxed, limited: limited, f0gap: e.f0gap, levelRank: 1, leadIn: lead,
@@ -190,7 +201,7 @@
     return undefined;
   }
   function make(rng, setting, ctx) {
-    register();
+    register(); fresh();
     setting = setting || {}; ctx = ctx || {};
     var c = C(), run = function () { return c.using ? c.using({ ex: EX, setting: setting, ctx: ctx }, function () { return makeRaw(rng, setting, ctx); }) : makeRaw(rng, setting, ctx); };
     var st = stageFor(ctx);

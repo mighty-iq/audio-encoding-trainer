@@ -1,8 +1,10 @@
-// Independent solver for Conversation trials (plan D7; brief docs/dev/briefs/m6-conv.md). It never calls the
-// generator's helpers: it reads ES.data (vocab.conversations, the manifest, voices, data/phon.js) itself and checks one
-// TrialSpec — the turns, voices and timing against the exchange, the noise mix against the dial, every answer slot
-// (one right option, options from the answer pool, truthful foil labels, nothing from the question, no homophone or
-// other form of the answer), who said it, the with-words replay, the live floor and the meta fields. MIT licence.
+// Independent solver for Conversation trials (plan D7; briefs docs/dev/briefs/m6-conv.md, fix3-conv.md). It never calls
+// the generator's helpers: it reads ES.data (vocab.conversations, the manifest, voices, data/phon.js) itself and checks
+// one TrialSpec — the turns, voices and timing against the exchange, the noise mix against the dial, every answer slot
+// (one right option; the other three from the question's written wrong options, those said in what was played first;
+// truthful labels; nothing from the question, no homophone or other form of the answer; R17), who said it (the
+// answer's talker, no other talker saying the word: R17), no tutorial exchange in a scored trial (FRESH-A M1), the
+// with-words replay, the live floor and the meta fields. MIT licence.
 export const norm = (t) => String(t ?? '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const HOMO = [['two', 'to', 'too'], ['four', 'for', 'fore'], ['eight', 'ate'], ['one', 'won'], ['night', 'knight'], ['sail', 'sale'], ['tail', 'tale'],
   ['pear', 'pair', 'pare'], ['bear', 'bare'], ['sea', 'see'], ['tea', 'tee'], ['hole', 'whole'], ['road', 'rode'], ['week', 'weak'], ['right', 'write'],
@@ -13,14 +15,8 @@ const GAPS = [[0.5, 0.9], [0.25, 0.5], [0.05, 0.25], [-0.15, 0.1], [-0.3, 0], [-
 
 export function buildIndex(ES) {
   const D = ES.data, clips = D.manifest.clips, voices = D.voices, P = D.phon || {};
-  const ex = new Map(), pool = {}, nb = {};
-  const link = (a, b) => { a = norm(a); b = norm(b); if (!a || !b || a === b) return; (nb[a] = nb[a] || new Set()).add(b); (nb[b] = nb[b] || new Set()).add(a); };
-  for (const cv of D.vocab.conversations || []) {
-    ex.set(cv.id, cv);
-    // options come from the answers of the exchange's own talker class
-    for (const q of cv.questions) { (pool[cv.pair] = pool[cv.pair] || new Set()).add(norm(q.answer)); for (const f of q.foils || []) link(q.answer, f); }
-  }
-  for (const [k, a] of Object.entries(P.nb || {})) for (const x of a || []) (nb[norm(k)] = nb[norm(k)] || new Set()).add(norm(x));
+  const ex = new Map();
+  for (const cv of D.vocab.conversations || []) ex.set(cv.id, cv);
   const same = (w) => {
     const a = norm(w), out = new Set();
     for (const g of HOMO) if (g.includes(a)) g.forEach((x) => out.add(x));
@@ -28,7 +24,7 @@ export function buildIndex(ES) {
     out.delete(a);
     return out;
   };
-  return { clips, voices, ex, pool, nb, same };
+  return { clips, voices, ex, same };
 }
 
 /** Errors (strings) for one spec; [] when it passes. */
@@ -37,6 +33,7 @@ export function checkSpec(ES, X, spec) {
   if (spec.ex !== 'conversation' || typeof spec.id !== 'string') E('id or ex');
   const cv = X.ex.get(m.exchange);
   if (!cv) { E('unknown exchange ' + m.exchange); return err; }
+  if (cv.questions.some((q) => q.tutorial === true)) E('a tutorial exchange in a scored trial');
   // what was played: turns skip … n − 1 − cut (joined at the second turn, left before the last; R13), ≥ 3 turns
   const n = 1 + Math.max(...cv.turns.map((t) => t.role)), parts = a.parts || [], sk = m.skip || 0, ct = m.cut || 0, played = cv.turns.slice(sk, cv.turns.length - ct);
   // Voice 1 = whoever speaks first in what was played (from the second turn on in an overheard version)
@@ -114,26 +111,31 @@ export function checkSpec(ES, X, spec) {
       if (JSON.stringify(sl.options) !== JSON.stringify(VOICE.slice(0, n))) E('who options ' + sl.options);
       if (sl.answer !== VOICE[order.indexOf(q.role)]) E('who answer ' + sl.answer + ' for role ' + q.role + ' (order ' + order + ')');
       if (Object.values(sl.foils).some((f) => f !== 'talker')) E('who foil label');
+      // R17: the voice that said the word stated the fact: a statement, and no other talker says the word
+      if (/\?\s*$/.test(cv.turns[q.turn].text)) E('who: the answer is said inside a question');
+      if (played.some((t) => t.role !== q.role && t.words.map(norm).includes(norm(q.answer)))) E('who: another talker says ' + q.answer);
       return;
     }
     if (sl.label !== q.q || norm(sl.answer) !== norm(q.answer) || opts.length !== 4) E('gist ' + i + ' label/answer/count');
     const t = cv.turns[q.turn];
     if (!t || q.turn < sk || q.turn >= cv.turns.length - ct || t.role !== q.role || !t.words.map(norm).includes(norm(q.answer))) E('answer not said in a played turn by its talker');
-    const qw = new Set(norm(q.q).split(' ')), same = X.same(q.answer);
+    const qw = new Set(norm(q.q).split(' ')), same = X.same(q.answer), written = (q.foils || []).map(norm), alike = new Set((q.alike || []).map(norm));
+    if (written.length < 3) E('fewer than 3 written wrong options for ' + q.id);
     for (const o of opts) {
-      if (!X.pool[cv.pair].has(o)) E('option ' + o + ' is not an answer of the ' + cv.pair + ' class');
+      if (o !== norm(sl.answer) && !written.includes(o)) E('option ' + o + ' is not a written option of ' + q.id);
       if (o !== norm(sl.answer) && qw.has(o)) E('option ' + o + ' is a word of the question');
       if (same.has(o)) E('option ' + o + ' is a homophone or form of the answer');
     }
+    // the written options said in what was played come first: none left out while an unsaid one is shown
+    const shownUnsaid = opts.filter((o) => o !== norm(sl.answer) && !said.has(o)).length, hidden = written.filter((w) => said.has(w) && !opts.includes(w)).length;
+    if (shownUnsaid && hidden) E('a said option was left out for an unsaid one');
     for (const [f, type] of Object.entries(sl.foils || {})) {
-      const k = norm(f), isCtx = said.has(k), isNb = !!(X.nb[norm(sl.answer)] && X.nb[norm(sl.answer)].has(k));
+      const k = norm(f), isCtx = said.has(k), isNb = alike.has(k);
       if (!['neighbour', 'context', 'random'].includes(type)) E('gist foil type ' + type);
-      if (type === 'context' && !isCtx) E('foil ' + f + ' labelled context but not said');
-      // a said word that also sounds like the answer is both; the slot builder names it a sound-alike
-      if (isCtx && type !== 'context' && !(type === 'neighbour' && isNb)) E('said foil ' + f + ' labelled ' + type);
-      if (type === 'neighbour' && !isNb) E('foil ' + f + ' labelled neighbour but is not');
-      if (type === 'random' && (isCtx || isNb)) E('foil ' + f + ' labelled random');
+      if (type !== (isCtx ? 'context' : isNb ? 'neighbour' : 'random')) E('foil ' + f + ' labelled ' + type);
     }
+    const pool = Object.getOwnPropertyDescriptor(sl, 'pool');
+    if (!pool || pool.enumerable || !Array.isArray(pool.value) || pool.value.map(norm).sort().join() !== [norm(q.answer)].concat(written).sort().join()) E('slot pool (non-enumerable, the answer and every written option)');
   });
   // --- where each slot's word is said (meta.scoredAt → part, word)
   (m.scoredAt || []).forEach((sa, i) => {
