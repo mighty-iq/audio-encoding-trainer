@@ -192,7 +192,12 @@ def seek(h, c):
 
 # ---- Today and the week card after a session ended early; the Conversation-only Today line
 def today(h, c):
-    tab, pg = page(h, '390')
+    for size in ('390', '360', 'desk'):
+        today_one(h, c, size)
+
+
+def today_one(h, c, size):
+    tab, pg = page(h, size)
     start(pg, 'conversation', 4)
     wait_state(pg, 'answer', 60000)
     wait_open(pg)
@@ -204,7 +209,7 @@ def today(h, c):
     pg.click('[data-end-set]')
     pg.wait_for_selector('[data-next-set]', timeout=15000)
     lead = pg.evaluate("() => [...document.querySelectorAll('.today .hint')].map(e => e.textContent).join(' | ')")
-    shot(pg, 'results-set-390')
+    shot(pg, f'results-set-{size}')
     pg.click('[data-next-set]')
     pg.wait_for_selector('.results', timeout=10000)
     pg.wait_for_timeout(400)
@@ -213,20 +218,25 @@ def today(h, c):
     c.ok(re.search(r'“\d+ of \d+”: 1 Conversation trial done today, counted as 2', r['explain']) is not None, 'today: a Conversation count says trials and how they count (RV11b-C3)', r['explain'])
     c.ok('any exercise any day' in lead, 'today: the lead is a plan, not a limit (FRESH-C 7)', lead)
     c.ok('0 sessions' in r['week'] and 'at least halfway' in r['why'], 'week: a session ended early is not counted, and the card says why (FRESH-C 6)', [r['week'][:80], r['why']])
-    shot(pg, 'results-done-390')
-    errors(c, tab, 'today')
+    shot(pg, f'results-done-{size}')
+    errors(c, tab, f'today {size}')
     pg.context.close()
 
 
 # ---- Exercises: sticky header; first-day Repair; light welcome link; Note gutter
 def exercises(h, c):
-    tab, pg = page(h, '390', seen=[x for x in ALL if x != 'repair'], playtest=True)
+    for size in ('390', '360', 'desk'):
+        exercises_one(h, c, size)
+
+
+def exercises_one(h, c, size):
+    tab, pg = page(h, size, seen=[x for x in ALL if x != 'repair'], playtest=True)
     pg.evaluate("() => ES.core.router.go('exercises')")
     pg.wait_for_selector('.ex-jump', timeout=8000)
     note = pg.evaluate("""() => { const n = document.getElementById('pt-float'); if (!n) return null; const nl = n.getBoundingClientRect().left;
       const hit = [...document.querySelectorAll('.wrap .card, .wrap .btn')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > nl + 0.5; }).map(e => e.className).slice(0, 4);
       return { left: nl, hit }; }""")
-    c.ok(note is not None and not note['hit'], 'exercises 390: the floating Note leaves the cards and buttons clear (FRESH-C 10)', note)
+    c.ok(note is not None and not note['hit'], f'exercises {size}: the floating Note leaves the cards and buttons clear (FRESH-C 10)', note)
     rep = pg.evaluate("() => { const r = document.querySelector('[data-ex-row=\"repair\"]'); return r ? r.innerText : ''; }")
     c.ok('Catch them through the gaps' in rep or 'listening in the gaps' in rep, 'exercises: a first-day Repair card names phrases, not sentences (FRESH-C 3)', rep[:200])
     c.ok('hold the sentence' not in rep, 'exercises: no "hold the sentence" on the first day', rep[:200])
@@ -234,22 +244,22 @@ def exercises(h, c):
     pg.wait_for_timeout(300)
     s = pg.evaluate("""() => { const h = document.querySelector('.exercises > .page-head').getBoundingClientRect(), r = document.querySelector('[data-ex-row="conversation"]').getBoundingClientRect();
       return { headTop: h.top, headBottom: h.bottom, row: r.top, back: !!document.querySelector('.exercises > .page-head [data-back]') }; }""")
-    c.ok(abs(s['headTop']) < 1 and s['back'] and s['row'] >= s['headBottom'] - 1, 'exercises 390: after a jump the header with Back stays at the top (FRESH-C 14)', s)
-    shot(pg, 'exercises-jump-390')
+    c.ok(abs(s['headTop']) < 1 and s['back'] and s['row'] >= s['headBottom'] - 1, f'exercises {size}: after a jump the header with Back stays at the top (FRESH-C 14)', s)
+    shot(pg, f'exercises-jump-{size}')
     pg.evaluate("() => { ES.ui.sound.unlock(); ES.ui.session.start({ sets: [{ exId: 'repair', trials: 2, kind: 'normal' }], title: null }); }")
     pg.wait_for_selector('.tut-card .tut-text', timeout=60000)
     cap = pg.inner_text('.tut-card .tut-text')
     c.ok('a name, a word and a number' in cap, 'repair: a first-day tutorial speaks of call-sign phrases (FRESH-C 3)', cap)
-    shot(pg, 'repair-tutorial-first-390')
-    errors(c, tab, 'exercises')
+    shot(pg, f'repair-tutorial-first-{size}')
+    errors(c, tab, f'exercises {size}')
     # the second launch: the light welcome
     pg.evaluate("() => ES.core.store.update('profile', function (r) { r.tutorials = r.tutorials || {}; r.tutorials.repair = true; })")
     pg.goto(h.base + '/index.html')
     wait_ready(pg, 60000)
     pg.wait_for_selector('.sheet-chimera-light', timeout=8000)
     lk = pg.evaluate("() => { const a = document.querySelector('.sheet-chimera-light a.chimera-link'); const r = a.getBoundingClientRect(); return { h: r.height, w: r.width, href: a.href, target: a.target }; }")
-    c.ok(lk['h'] >= 43.5 and lk['href'] == 'https://discord.gg/chmr' and lk['target'] == '_blank', 'welcome: the light welcome\'s link is a 44 px target (FRESH-C 11)', lk)
-    shot(pg, 'welcome-light-390')
+    c.ok(lk['h'] >= 43.5 and lk['href'] == 'https://discord.gg/chmr' and lk['target'] == '_blank', f'welcome {size}: the light welcome\'s link is a 44 px target (FRESH-C 11)', lk)
+    shot(pg, f'welcome-light-{size}')
     pg.context.close()
 
 
@@ -291,9 +301,31 @@ def game(h, c):
         pg.context.close()
 
 
+def crowd_and_credits(h, c):
+    for size in ('360', 'desk'):
+        tab, pg = page(h, size)
+        start(pg, 'crowd', 2)
+        wait_state(pg, 'answer', 60000)
+        pr = pg.inner_text('.trial-prompt')
+        c.ok(re.match(r'Follow the voice that says “[A-Z][a-z]+”: (tap|pick) its ', pr) is not None or 'Follow the voice' in pr, f'crowd {size}: the voice is named by what it says (S11b-08)', pr)
+        shot(pg, f'crowd-trial-{size}')
+        errors(c, tab, f'crowd {size}')
+        pg.context.close()
+    tab, pg = page(h, '390')
+    pg.evaluate("() => ES.core.router.go('credits')")
+    pg.wait_for_selector('details.notice', timeout=8000)
+    titles = pg.evaluate("() => [...document.querySelectorAll('details.notice summary')].map(e => e.textContent)")
+    c.ok(any(t.startswith('Aachen Impulse Response database (MIT)') for t in titles), 'credits: the AIR MIT notice travels with the app (S11b-09)', titles)
+    pg.evaluate("() => { const d = [...document.querySelectorAll('details.notice')].find(e => /Aachen/.test(e.textContent)); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } }")
+    pg.wait_for_timeout(200)
+    shot(pg, 'credits-air-390')
+    errors(c, tab, 'credits')
+    pg.context.close()
+
+
 def run(h):
     c = Checks('fix4')
-    for part in (far, tutorial, seek, today, exercises, game):
+    for part in (far, tutorial, seek, today, exercises, game, crowd_and_credits):
         try:
             part(h, c)
         except Exception as e:  # a part that crashes is one failure with its reason; the others still run

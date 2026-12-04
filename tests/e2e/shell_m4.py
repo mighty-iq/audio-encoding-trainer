@@ -162,16 +162,26 @@ def echo_each(h, c):
     past_intro(pg, 40000)
     wait_state(pg, 'answer', 60000)
     t = pg.evaluate(TRIAL)
-    rows = pg.evaluate("() => [...document.querySelectorAll('.answer-type[data-layout=\"each\"] .type-row')].map(r => [(r.querySelector('label') || {}).textContent || '', !!r.querySelector('input')])")
-    c.ok(t['layout'] == 'each' and len(rows) == len(t['answers']) and all(x[1] for x in rows), 'echo: one typed line per question', rows)
-    c.ok([x[0] for x in rows] == t['labels'], 'echo: each line labelled with its question', [rows, t['labels']])
+    # fix4-ui: since R14 an Echo message at its easiest level holds two facts and asks one of them (js/engine/items/echo.js
+    # asked = facts − 1), and a fresh player's typed step starts there: one question gets one line ('one'); two or more
+    # questions get a labelled line each
+    multi = len(t['answers']) > 1
+    sel = '.answer-type[data-layout="each"] .type-row' if multi else '.answer-type .type-row, .answer-type .type-input'
+    rows = pg.evaluate("(sel) => [...document.querySelectorAll(sel)].map(r => [(r.querySelector && r.querySelector('label') || {}).textContent || '', !!(r.matches('input') || r.querySelector('input'))])", sel)
+    if multi:
+        c.ok(t['layout'] == 'each' and len(rows) == len(t['answers']) and all(x[1] for x in rows), 'echo: one typed line per question', rows)
+        c.ok([x[0] for x in rows] == t['labels'], 'echo: each line labelled with its question', [rows, t['labels']])
+    else:
+        c.ok(t['mode'] == 'type' and pg.locator('.type-input').count() == 1, 'echo: one question, one typed line', [t['layout'], rows])
+        c.warn('echo: the easiest Echo message asks one question; the labelled lines of two or more are checked in ex_conv (Conversation typed)')
     for i, a in enumerate(t['answers']):
         pg.fill(f'.type-input[data-typed="{i}"]', a)
     pg.press(f'.type-input[data-typed="{len(t["answers"]) - 1}"]', 'Enter')
     wait_state(pg, 'feedback', 8000)
     o = pg.evaluate("() => window.__outs.slice(-1)[0]")
     r = pg.evaluate("() => window.__resps.slice(-1)[0]")
-    c.ok(o['correct'] and isinstance(r.get('typed'), list) and len(r['typed']) == len(t['answers']), 'echo: the answers go as one string per question, and count', [o, r.get('typed')])
+    c.ok(o['correct'] and ((isinstance(r.get('typed'), list) and len(r['typed']) == len(t['answers'])) or (not multi and isinstance(r.get('typed'), str))),
+         'echo: the answers go as one string per question, and count', [o, r.get('typed')])
     pg.screenshot(path=str(OUT / 'm4' / 'echo-typed-feedback-360.png'))
     errors(c, tab, 'echo typed')
     pg.context.close()
@@ -180,7 +190,10 @@ def echo_each(h, c):
 def six_options(h, c):
     for size in ((360, 640), (390, 844)):
         tab, pg = page(h, size)
-        start(pg, [{'exId': 'crowd', 'trials': 2, 'answer': {'force': True, 'mode': 'tap', 'n': 6}}])
+        # fix4-ui: the six-option step comes after training days, never on a first day, whose 'first' packs hold too few
+        # numbers for six (the Number slot then keeps four): a returning player, every pack in play
+        pg.evaluate("() => { const st = ES.engine.learner.state; st.n = 160; st.d0 = 'Sun Nov 29 2026'; ES.engine.learner.save(); }")
+        start(pg, [{'exId': 'crowd', 'trials': 2, 'packs': 'all', 'answer': {'force': True, 'mode': 'tap', 'n': 6}}])
         kind = past_intro(pg)
         tag = f'six {size[0]}×{size[1]}'
         if size == (360, 640):

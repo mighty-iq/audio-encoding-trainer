@@ -489,3 +489,11 @@ from the first open one; per-task notes below as they land):
   ('sounds') from the app's own error ('error': a generator throw, or a render that threw for another reason) and an
   interruption ('voided'); Results says "Earshot could not make its trials (an error in the app, not your connection or
   device)" for 'error'. tests/unit/ui-sound (4).
+- 10:25 UTC — browser runs: full --only=shell 1,299/1,313 at 09:48 (failures were checks that the round's
+  own or other builders' changes outdated); fixed tests and reruns: shell_fix2 33/33, shell_fix4 94/94 (extended: Today
+  and Exercises at 360 and desktop, Crowd prompt, Credits AIR), shell_m4 73/73 (Echo's easiest message asks one question
+  since R14: one typed line; six options for a returning player, since a first day's packs hold four numbers),
+  shell_round1 117/117 (seven notices), shell_round2 44/44 (a simulated pack failure says sounds; an app error says the
+  app's), shell_packs returning 15/15 (expects the packs the gate names) and fresh_sets 32/32 (Voices on a first day:
+  no load at all; returning: beds, cast, words2 before the set, none inside it). ex_a 3/3 and ex_b 7/7 suites passed.
+  Unit 512/512 (full run).

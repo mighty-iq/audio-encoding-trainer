@@ -260,10 +260,12 @@ def returning(h, c, lazy):
         c.eq(n, 2, 'returning: the set plays once its sounds are in')
         g = pg.evaluate('window.__gate')
         c.ok(g['seen'] > 0 and g['overlap'] == 0, 'returning: no trial and no sound while the card showed', g)
-        counts = {p: srv.paths('').count(p) for p in held}
-        c.ok(all(v == 1 for v in counts.values()), 'returning: each pack was requested once', counts)
+        # fix4-ui: the packs the gate named for the Repair set (the data decides which: fix round 4 left 'natural' out),
+        # each requested once and reported loaded
+        counts = {n: srv.paths('').count('audio/pack-' + n + '.js') for n in need}
+        c.ok(counts and all(v == 1 for v in counts.values()), 'returning: each pack the gate named was requested once', counts)
         st = pg.evaluate("() => ES.core.loader.stats()")
-        c.ok(all(n in st['loaded'] for n in ('repair', 'natural', 'beds')), 'returning: the loader reports them loaded', st)
+        c.ok(all(n in st['loaded'] for n in need), 'returning: the loader reports them loaded', [need, st])
         errors(c, tab, 'returning')
         pg.context.close()
 

@@ -3,7 +3,9 @@ keys and the other items of the lead's list. Demo sessions unless a case needs r
 from harness import Checks, new_tab, file_url, wait_ready, close_sheets, wait_state, answer_current, shot, preset
 
 DONE = {'v': 1, 'welcomeSeen': 1, 'tutorials': {'demo': 1}}
-REFUSE = "() => { window.__render = ES.ui.demo.render; ES.ui.demo.render = function () { return Promise.reject(new Error('test: refused')); }; }"
+# fix4-ui (RV11b-code H2b): a sound that could not load says so; an error of the app's own says that instead
+REFUSE = "() => { window.__render = ES.ui.demo.render; ES.ui.demo.render = function () { return Promise.reject(new Error('cannot load the pack of clip test (starter): test: pack starter could not be loaded (audio/pack-starter.js)')); }; }"
+REFUSE_BUG = "() => { window.__render = ES.ui.demo.render; ES.ui.demo.render = function () { return Promise.reject(new TypeError('test: x is not a function')); }; }"
 RESTORE = "() => { if (window.__render) ES.ui.demo.render = window.__render; }"
 SESSIONS = """() => { const l = ES.core.store.peek('log').sessions || [];
   return { n: l.length, answered: l.map(s => s.answered), today: ES.ui.w.sessionsToday(), week: ES.ui.w.sessionsThisWeek() }; }"""
@@ -72,6 +74,19 @@ def set_skips(h, c):
     c.ok('could not be loaded or prepared' in pg.inner_text('[data-skip-reason]'), 'P16: the screen says the sounds could not be loaded or prepared (RV11-a11y L8)')
     c.ok(ES_ACTIVE(pg), 'P16: the session goes on')
     shot(pg, 'round2_set_passed_over_390')
+    errors(c, tab, 'P16 (sounds)')
+    pg.context.close()
+    # H2b: the same with an error of the app's own: the screen does not blame the connection
+    tab, pg = page(h)
+    pg.evaluate(REFUSE_BUG)
+    pg.click('[data-start]')
+    for _ in range(4):
+        wait_state(pg, 'error', 15000)
+        pg.click('[data-skip]')
+        pg.wait_for_timeout(120)
+    pg.wait_for_selector('[data-skipped="error"]', timeout=8000)
+    txt = pg.inner_text('[data-skip-reason]')
+    c.ok('an error in the app' in txt and 'connection' in txt and 'could not be loaded' not in txt, 'H2b: an app error is said as the app\'s, not the connection\'s', txt)
     pg.evaluate(RESTORE)
     pg.click('[data-next-set]')
     wait_state(pg, 'answer', 15000)
