@@ -499,3 +499,7 @@ from the first open one; per-task notes below as they land):
   Unit 512/512 (full run).
 - 10:26 UTC — fix4-engine's H2b tags (flow.errorKind 'code' | 'material') reach the set's end: 'error' and 'material'
   texts in Results; Settings' Path line says Conversation plays at the edge. tests/unit/ui-sound (4).
+- 10:40 UTC — fix4-ui done (commits 43e2542 … 3ed0a71). Final runs: unit 516/516 (full); browser --only=shell
+  1,299/1,313 at 09:48, then every failing or changed suite rerun green (fix2 33, fix4 94, m4 73, round1 117, round2 44,
+  session 80, ui 32, packs returning 15 and fresh_sets 32); ex_a 3/3, ex_b 7/7, lab 171/171, game 213/213. Open for
+  others: render-native.js's own HRTF preload (audio owner, requests 09:20); guide texts (requests 09:50).
