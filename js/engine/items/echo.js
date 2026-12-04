@@ -116,7 +116,77 @@
     cache[key] = u;
     return u;
   }
+  /* R14 (CONTRACTS-v1.1 §7, memory must not answer; tools/audio/content_r14.py): a message is put together from one-fact
+     sentences said by one voice — a caller first, then places, days, times, numbers and things to bring in that order —
+     each fact drawn uniformly among the six values its frame has in that voice. The questions ask one fewer fact than
+     the message holds (at most 3) and each offers four values of its own frame: the answer and three of the frame's
+     other values (cue-matched foils), so remembering earlier messages does not tell which one was said; a whole message
+     almost never comes back (thousands of combinations per voice). */
+  var ORDER = ['caller', 'place', 'day', 'time', 'number', 'object'];
+  function r3(x) { return Math.round(x * 1000) / 1000; }
+  function makeComposed(rng, setting, ctx) {
+    ctx = ctx || {};
+    var breadth = C.breadthOf(setting, ctx), dials = JSON.parse(JSON.stringify(setting.dials || {}));
+    var snr = dials.snr !== undefined ? dials.snr : 10, nDet = val('details', dials.details || 0), rate = val('rate', dials.rate || 0), delay = val('delay', dials.delay || 0);
+    var A = I.adapt, all = A.echoVoices(), relaxed = [];
+    // the voice: one the controller names (listen-only blocks, B2 talker blocking), else one not heard in the last trials
+    var skipV = {}; (C.recentOf(ctx) || []).concat(ctx.avoidVoices || []).forEach(function (v) { skipV[v] = 1; });
+    var cand = all;
+    if (ctx.voices && ctx.voices.length) { var wv = all.filter(function (e) { return ctx.voices.indexOf(e.voice) >= 0; }); if (wv.length) cand = wv; else relaxed.push('voices'); }
+    var fresh = cand.filter(function (e) { return !skipV[e.voice]; }), ev = C.pick(rng, fresh.length ? fresh : cand);
+    // the facts: the caller and nDet − 1 of the voice's other frames, drawn uniformly, in the canonical order
+    var caller = ev.facts.filter(function (f) { return f.fact === 'caller'; })[0], rest = ev.facts.filter(function (f) { return f !== caller; });
+    var chosen = [caller].concat(C.sample(rng, rest, Math.min(nDet - 1, rest.length)));
+    chosen.sort(function (a, b) { return ORDER.indexOf(a.fact) - ORDER.indexOf(b.fact); });
+    if (chosen.length !== nDet) relaxed.push('details widened');
+    dials.details = Math.max(0, Math.min(3, chosen.length - 2));
+    var vals = chosen.map(function (f) { return f.values[C.ri(rng, f.values.length)]; });
+    // the sentences one after another, a short pause between them (the rate dial speeds the speech and the pauses)
+    var rt = rate > 1.001 ? rate : 1, t = 0.6, gap = 0.35 / rt, parts = [];
+    vals.forEach(function (v) {
+      var p = { clip: v.clip, at: r3(t), db: 0, role: 'target' };
+      if (rt > 1) p.fx = [{ type: 'wsola', rate: rt }];
+      parts.push(p);
+      t += ((X.clip(v.clip) || {}).dur || 1.2) / rt + gap;
+    });
+    var end = t - gap;
+    // A1: a fresh mix of noise each trial whose powers add up to the snr dial; R7: a recording on about 45 % of trials
+    var nm = X.noiseMix(rng, { db: -snr, avoid: [ev.voice], talkers: X.bedTalkers(rng.fork('talkers'), breadth), rec: breadth < 0.4 ? ['cafe'] : ['cafe', 'party'],
+      recP: I.beds ? I.beds.P.SHARE : undefined, any: true, ctx: ctx, secs: end + 1.1 }), beds = nm.beds;
+    var audio = { out: { db: -20 }, dur: Math.round((end + 0.8) * 100) / 100, spatial: 'mono', parts: parts, beds: beds, room: null };
+    var lead = C.leadIn(audio, rng, ctx);
+    C.remember(ctx, ev.voice, null);
+    var text = vals.map(function (v) { return (X.clip(v.clip) || {}).text || ''; }).join(' ');
+    var spanOf = function (v) { var a = v.span || []; var o = []; for (var k = a[0]; k < a[1]; k++) o.push(k); return o; };
+    // the questions: one fewer fact than the message holds (at most 3), drawn uniformly, in a shuffled order
+    var asked = C.sample(rng, chosen.map(function (f, i) { return i; }), Math.min(3, Math.max(1, chosen.length - 1)));
+    // D9 + A1 floor on the voice (a dip or a lean sits on an asked value)
+    var L = C.liveFor('echo', setting, ctx, dials);
+    ['swell', 'pace'].forEach(function (k) { if (typeof dials[k] === 'number') dials[k] = L.levels[k] || 0; });
+    var liveInfo = C.applyLive(parts, L, rng, { keys: function (p, i) { return asked.indexOf(i) >= 0 ? spanOf(vals[i]) : null; } });
+    var slots = asked.map(function (i) {
+      var f = chosen[i], S = f.values.map(function (x) { return x.value; }), draw = function (r) { return S[C.ri(r, S.length)]; };
+      var sl = C.slot(rng, { label: f.q, answer: vals[i].value, pool: S, cue: S, draw: draw, neighbours: function () { return []; }, type: f.cat === 'number' ? 'number' : undefined, n: 4 });
+      Object.keys(sl.foils).forEach(function (o) { if (contains(text, o)) sl.foils[o] = 'context'; });
+      sl.cat = f.cat;
+      return sl;
+    });
+    var facts = chosen.map(function (f, i) { return { cat: f.cat, value: vals[i].value, q: f.q, fact: f.fact, part: i }; });
+    return {
+      id: 'echo-' + C.seedOf(rng).toString(36), ex: 'echo', seed: setting.seed || null,
+      setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup, live: C.liveSetting(L) },
+      audio: audio,
+      question: { prompt: 'Questions about the message', delayMs: Math.round(delay * 1000), slots: slots },
+      feedback: { text: '“' + text + '”', replays: [C.withWords(audio)] },
+      picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }] },
+      meta: { items: asked.map(function (i) { return vals[i].value; }), voices: [ev.voice], family: null, probe: false, ctxKey: 'echo', cond: 'base', relaxed: relaxed,
+        offsetDb: 0, text: text, facts: facts, composed: true, leadIn: lead, levelRank: null, maskerWords: [], live: liveInfo, stress: L.stress, masker: nm.info,
+        bed: nm.info.bed, yardstick: C.yardstick(setting, ctx), limited: L.limited || undefined,
+        scoredAt: asked.map(function (i) { var w = spanOf(vals[i]); return w.length ? [[i, w]] : null; }) }
+    };
+  }
   function make(rng, setting, ctx) {
+    if (I.adapt.echoVoices && I.adapt.echoVoices().length) return makeComposed(rng, setting, ctx);
     ctx = ctx || {};
     var V = (ES.data && ES.data.vocab) || {}, breadth = C.breadthOf(setting, ctx);
     var dials = JSON.parse(JSON.stringify(setting.dials || {}));

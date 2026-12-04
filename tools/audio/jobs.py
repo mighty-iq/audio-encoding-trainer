@@ -290,4 +290,17 @@ def job_echo14():
     return out
 
 
-JOBS.update({'crowd14': job_crowd14, 'far14': job_far14, 'sus14': job_sus14, 'repair14': job_repair14, 'echo14': job_echo14})
+def with_alts(items):
+    """Retries for a crossed set (its voice is fixed): Kokoro with a longer pause after commas, then slower; Piper
+    slower, then faster. Each alternative keeps the item, text and voice (another clip id)."""
+    for it in items:
+        if it['src'] == 'kokoro':
+            it['alts'] = [{'id': it['id'] + '-c2', 'clause': 0.25}, {'id': it['id'] + '-s9', 'clause': 0.2, 'speed': 0.9}]
+        else:
+            it['alts'] = [{'id': it['id'] + '-s9', 'speed': 0.9}, {'id': it['id'] + '-s11', 'speed': 1.1}]
+    return items
+
+
+JOBS.update({'crowd14': lambda: with_alts(job_crowd14()), 'far14': lambda: with_alts(job_far14()),
+             'sus14': lambda: with_alts(job_sus14()), 'repair14': lambda: with_alts(job_repair14()),
+             'echo14': lambda: with_alts(job_echo14())})

@@ -110,8 +110,11 @@
       used.push(C.norm(tw));
       parts.push({ clip: tclip, at: 0.4, db: 0, role: 'target' });
       // the crowd from the other met voices first, so their words follow the answer mix of the foils (review ST-03)
-      var crowdAll = X.voicePool({ filter: function (vo, v) { return phr ? A.callsignBy(v).length > 0 : X.kindsOf(v, 'word').length > 0; }, avoid: [target] });
-      var crowd = C.sample(rng, met.filter(function (v) { return v !== target && findable(v); }), nOther), spoken = [];
+      // R14 (CONTRACTS-v1.1 §7): the crowd from the friend's cohort (voices that say the same rhyme family), so its words are
+      // words this friend's phrases have had and memory cannot pick the friend's word out of the options
+      var coh = phr ? A.cohortOf(target) : '', inCoh = function (v) { return !coh || A.cohortOf(v) === coh; };
+      var crowdAll = X.voicePool({ filter: function (vo, v) { return (phr ? A.callsignBy(v).length > 0 : X.kindsOf(v, 'word').length > 0) && inCoh(v); }, avoid: [target] });
+      var crowd = C.sample(rng, met.filter(function (v) { return v !== target && findable(v) && inCoh(v); }), nOther), spoken = [];
       if (crowd.length < nOther) crowd = crowd.concat(C.sample(rng, crowdAll.filter(function (v) { return crowd.indexOf(v) < 0; }), nOther - crowd.length));
       crowd.forEach(function (v) {
         if (phr) {
@@ -126,7 +129,10 @@
       });
       // foils follow the words reachable from the friends that can be asked about (review ST-03)
       var csAll = phr ? A.callsign() : null, dv = phr ? X.slotDist('voices:w', X.reach('voices:cs', csAll, met.filter(findable), function (p) { return [p.clip]; }), csAll, function (p) { return p.word; }) : null;
-      slots = [C.slot(rng, { label: 'What did ' + nameOf(target) + ' say?', answer: tw, spoken: spoken, pool: dv ? dv.support : nouns, draw: dv && dv.draw, freq: dv && dv.freq, neighbours: X.neighbours })];
+      // R14 (a): first the words this friend's phrases have had with the rest of this phrase (its rhyme family)
+      var tpv = phr ? A.callsignBy(target).filter(function (p) { return p.clip === tclip; })[0] : null;
+      var cueV = tpv ? X.cueAnswers('crowd', csAll, function () { return [1, 2]; }, function (p) { return [p.voice]; }, tpv, 0, target) : null;
+      slots = [C.slot(rng, { label: 'What did ' + nameOf(target) + ' say?', answer: tw, spoken: spoken, pool: dv ? dv.support : nouns, draw: dv && dv.draw, freq: dv && dv.freq, neighbours: X.neighbours, cue: cueV })];
       prompt = 'Find ' + nameOf(target) + ' in the crowd.';
       fb = nameOf(target) + ' said “' + tw + '”.';
     }

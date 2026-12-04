@@ -15,6 +15,8 @@
   var BEDS = { small: ['hum'], medium: ['cafe', 'hum'], large: ['babble', 'station', 'cafe'], hall: ['hall', 'babble', 'station'] };
 
   function val(id, i) { var d = E.dialDef('far', id); return d.values[Math.max(d.min, Math.min(d.max, Math.round(i)))]; }
+  // the voices that say an item (its own field when the vocab names one, else its clips')
+  function voicesOfItem(it) { if (it.voice) return [it.voice]; var x = X.idx(); return I.adapt.clipsOf(it).map(function (id) { return x.man[id].voice; }); }
   /* D3 measured rooms (PLAN-v1.1 D3; docs/dev/STIMULI.md "Measured rooms": 20 responses of the Aachen database, kind
      'rir'): next to the synthetic rooms, a room is a measured one when its size holds the distance (≤ 0.8 × its length,
      CONTRACTS §12 R1) and its reverberation time (T20) sits within one step of the dial's (the nearest step, then the
@@ -81,13 +83,20 @@
     }));
     // relaxation: all voices with material, recency dropped (meta.relaxed); the talker from ctx.voices when named
     var relaxed = [], vp = C.narrow([pool, Object.keys(withMat)], ctx, relaxed);
-    // A3: sentences this player has not heard (else the least recently heard quarter) first
-    var hit = X.itemVoice(rng, ok, 'any', vp, C.recentOf(ctx), { ctx: ctx, ex: 'far' });
-    if (!hit) { hit = X.itemVoice(rng, ok, 'any', Object.keys(withMat), [], { ctx: ctx, ex: 'far' }); if (hit) relaxed.push('all voices'); }
+    // R14 (CONTRACTS-v1.1 §7): a sentence uniformly among those of the allowed voices — each voice says one carrier with two
+    // rhyme families crossed (tools/audio/content_r14.py), and a "least recently heard" rotation inside such a set would
+    // tell the answer by what has not come up for a while (A3's preference is off here; its 25 % target was withdrawn)
+    var hit = X.itemVoice(rng, ok, 'any', vp, C.recentOf(ctx));
+    if (!hit) { hit = X.itemVoice(rng, ok, 'any', Object.keys(withMat), []); if (hit) relaxed.push('all voices'); }
     if (!hit) throw new Error('far: no speech material in this build');
-    // carrier: another sentence by the same voice in the same room
-    // (only clips whose pack is in now: the cue is incidental, the gate loads the target's packs; items/data.js)
-    var okP = X.packTest(), carriers = X.drawableOf(hit.voice, 'sentence', okP).concat(X.drawableOf(hit.voice, 'phrase', okP)).filter(function (id) { return id !== hit.clip; });
+    // the room cue: one of the voice's own room-cue sentences (R14: they share no word with its crossed sets), else another
+    // sentence of that voice whose words are none of the trial's options (only clips whose pack is in now: the cue is
+    // incidental, the gate loads the target's packs; items/data.js)
+    var okP = X.packTest(), cues = X.drawable(I.adapt.farCues(hit.voice), okP), carriers = cues;
+    if (!carriers.length) {
+      var setW = {}; hit.item.keys.forEach(function (k, j) { X.cueAnswers('far', ok, function (it) { return it.keys; }, voicesOfItem, hit.item, j, hit.voice).forEach(function (w) { setW[w] = 1; }); });
+      carriers = X.drawableOf(hit.voice, 'sentence', okP).concat(X.drawableOf(hit.voice, 'phrase', okP)).filter(function (id) { return id !== hit.clip && !C.clipWords(id).some(function (w) { return setW[w]; }); });
+    }
     var carrier = C.pick(rng, carriers);
     // room: keep the last room unless switching (probability grows with breadth); size follows reverberation
     var sizeIdx = Math.min(3, Math.max(0, Math.floor(dials.rt60 / 2.6)));
@@ -141,8 +150,11 @@
     var R = relaxed.indexOf('all voices') < 0 ? X.reach('far', ok, pool) : ok;
     var dist = [0, 1].map(function (j) { return X.slotDist('far:' + j + (R === ok ? ':all' : ''), R, ok, function (it) { return C.norm(it.words[it.keys[j]]); }); });
     var cs = hit.item.kind === 'phrase';
-    var s1 = C.slot(rng, { label: cs ? 'Word' : 'First word', answer: k1, pool: dist[0].support, draw: dist[0].draw, freq: dist[0].freq, neighbours: X.neighbours, avoid: avoid1 });
-    var s2 = C.slot(rng, { label: cs ? 'Number' : 'Second word', answer: k2, pool: dist[1].support, draw: dist[1].draw, freq: dist[1].freq, neighbours: X.neighbours, avoid: avoid2, type: cs ? 'number' : undefined });
+    // R14 (a): each slot's options are first the answers that sentences sharing its cue (this voice, every other word the
+    // same) have had: the other words of its crossed family
+    var cueOf = function (j) { return X.cueAnswers('far', ok, function (it) { return it.keys; }, voicesOfItem, hit.item, j, hit.voice); };
+    var s1 = C.slot(rng, { label: cs ? 'Word' : 'First word', answer: k1, pool: dist[0].support, draw: dist[0].draw, freq: dist[0].freq, neighbours: X.neighbours, avoid: avoid1, cue: cueOf(0) });
+    var s2 = C.slot(rng, { label: cs ? 'Number' : 'Second word', answer: k2, pool: dist[1].support, draw: dist[1].draw, freq: dist[1].freq, neighbours: X.neighbours, avoid: avoid2, type: cs ? 'number' : undefined, cue: cueOf(1) });
     // a slot needs three or more possible answers in this build; else it is not asked
     var slots = [s1, s2].filter(function (sl, j) { return dist[j].support.length >= 3 && sl.options.length >= 2; });
     if (!slots.length) slots = [s1];

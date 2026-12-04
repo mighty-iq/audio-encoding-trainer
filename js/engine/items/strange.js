@@ -78,10 +78,11 @@
     var ok = idx.poolCache[ik] || (idx.poolCache[ik] = items.filter(function (it) {
       return it.keys && it.keys.length >= 2 && it.keys.every(function (k) { return answers.indexOf(C.norm(it.words[k])) >= 0; });
     }));
-    // A3: sentences this player has not heard (else the least recently heard quarter) first
-    var hit = X.itemVoice(rng, ok, 'any', pool, C.recentOf(ctx), { ctx: ctx, ex: 'strange' });
+    // R14 (CONTRACTS-v1.1 §7): a sentence uniformly among those of the allowed voices — each voice says "The A verbs the B."
+    // with two rhyme families crossed (tools/audio/content_r14.py); no "least recently heard" rotation inside a set
+    var hit = X.itemVoice(rng, ok, 'any', pool, C.recentOf(ctx));
     // relaxation: every voice with material, accented ones only for the accent family
-    if (!hit) { hit = X.itemVoice(rng, ok, 'any', Object.keys(withMat).filter(function (x) { return d.id !== 'accent' || isAccented(X.voice(x)); }), [], { ctx: ctx, ex: 'strange' }); if (hit) relaxed.push('all voices'); }
+    if (!hit) { hit = X.itemVoice(rng, ok, 'any', Object.keys(withMat).filter(function (x) { return d.id !== 'accent' || isAccented(X.voice(x)); }), []); if (hit) relaxed.push('all voices'); }
     // D2: a natural read sentence (LibriVox reader) through the family's condition, on NATURAL.p of the trials from
     // variety NATURAL.from (always when ctx.natural asks for one); never for the accent family (its talkers are the point)
     var nat = d.id !== 'accent' && !fb ? natural(rng, ctx, breadth) : null;
@@ -119,8 +120,11 @@
     // a natural sentence says more words than its keys: none of them may be a foil (it was heard)
     var others = function (k) { return nat ? hit.item.words.filter(function (w) { return C.norm(w) !== C.norm(k); }) : []; };
     var nbf = nat ? X.neighboursAll : X.neighbours;     // natural sentences draw their words from every list
-    var s1 = C.slot(rng, { label: fb ? 'Word' : 'First word', answer: k1, pool: dist[0].support, draw: dist[0].draw, freq: dist[0].freq, neighbours: nbf, avoid: [k2].concat(others(k1)) });
-    var s2 = C.slot(rng, { label: fb ? 'Number' : 'Second word', answer: k2, pool: dist[1].support, draw: dist[1].draw, freq: dist[1].freq, neighbours: nbf, avoid: [k1].concat(others(k2)), type: fb ? 'number' : undefined });
+    // R14 (a): first the answers that sentences sharing the slot's cue (this voice, every other word the same) have had
+    var vOf = function (it) { if (it.voice) return [it.voice]; var x = X.idx(); return I.adapt.clipsOf(it).map(function (id) { return x.man[id].voice; }); };
+    var cueOf = function (j) { return nat ? null : X.cueAnswers(fb ? 'strange:fb' : 'strange', ok, function (it) { return it.keys; }, vOf, hit.item, j, hit.voice); };
+    var s1 = C.slot(rng, { label: fb ? 'Word' : 'First word', answer: k1, pool: dist[0].support, draw: dist[0].draw, freq: dist[0].freq, neighbours: nbf, avoid: [k2].concat(others(k1)), cue: cueOf(0) });
+    var s2 = C.slot(rng, { label: fb ? 'Number' : 'Second word', answer: k2, pool: dist[1].support, draw: dist[1].draw, freq: dist[1].freq, neighbours: nbf, avoid: [k1].concat(others(k2)), type: fb ? 'number' : undefined, cue: cueOf(1) });
     var slots = [s1, s2].filter(function (sl, j) { return dist[j].support.length >= 3 && sl.options.length >= 2; });
     if (!slots.length) slots = [s1];
     var vo = X.voice(hit.voice), c = meta(hit.clip);
@@ -136,6 +140,9 @@
       picture: { voices: [{ id: 'v0', role: 'target', az: 0, dist: 1, label: '' }] },
       meta: { items: [k1, k2], voices: [hit.voice], family: d.id, levelLabel: d.levels[lvl], probe: false, ctxKey: 'strange', cond: cond,
         accent: vo.accent, synthetic: vo.src === 'kokoro' || vo.src === 'piper-libritts', natural: !!nat, offsetDb: (c && c.diff) || 0, text: hit.item.text, relaxed: relaxed,
+        // R14 (c): a natural recording cannot be crossed (its reader said it once), so after this player's first hearing it
+        // could be answered from memory: the learner, plateau, marks and level skip it then (fix3-engine, fix3-game)
+        memoryPossible: nat ? heardBefore(ctx, hit.item.text) : undefined,
         leadIn: lead, levelRank: null, maskerWords: [], live: liveInfo, stress: stress, bed: X.bedLog(beds), yardstick: C.yardstick(setting, ctx),
         // where each slot's answer is said in the clip (part, word indices), for meta.offsets after the render
         scoredAt: slots.map(function (sl) { var w = C.wordSpan(hit.clip, sl.answer, hit.item.keys[sl.answer === k1 ? 0 : 1]); return w.length ? [[0, w]] : null; }) }
@@ -168,6 +175,11 @@
     items.forEach(function (x) { x.keys.forEach(function (k) { all.push(x.words[k]); }); });
     var d = C.answerDist(all.map(function (w) { return { w: w }; }), function (o) { return o.w; });
     return { hit: { item: { id: it.id, text: it.text, words: it.words, keys: ks, natural: true }, voice: it.voice, clip: it.clip }, dist: [d, d] };
+  }
+  // R14 (c): whether this player has heard the item before in Strange (the A3 record of items heard, learner state `items`)
+  function heardBefore(ctx, text) {
+    var lr = ctx && ctx.learner && ctx.learner.state ? ctx.learner : null, r = lr && lr.state.items && lr.state.items.strange;
+    return !!(r && r.k && typeof r.k[C.itemHash(C.norm(text))] === 'number');
   }
   // setting.live as delivered: the floor, and the pace when the family is 'uneven'
   function liveOut(L, cnd) { var o = C.liveSetting(L); if (cnd.pace) o.pace = { m: cnd.pace }; return o; }

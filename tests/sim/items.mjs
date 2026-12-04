@@ -14,6 +14,7 @@
 // Usage: node tests/sim/items.mjs [--learners 12] [--days 28] [--variety low,high|edge] [--format tap,six]
 //        [--packs] [--no-fresh] [--all-voices] [--check] [--json out.json]
 import fs from 'node:fs';
+import path from 'node:path';
 import { loadEngine } from './load.mjs';
 import { makeLearner, respond, newDay, hear } from './learners.mjs';
 import { norm } from './solver.mjs';
@@ -22,7 +23,9 @@ import { itemOf, spanOf, makeMemory, remember, rememberWho, answerSlot, callSign
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const N = +opt('learners', 12), DAYS = +opt('days', 28), DAY = 86400000, DAY0 = Date.UTC(2026, 0, 5, 17, 0, 0);
 const VARIETY = opt('variety', 'low,high').split(','), FORMATS = opt('format', 'tap,six').split(','), PACKS = args.includes('--packs');
-const ES = loadEngine({ realData: true }), E = ES.engine, C = E.items.common, CL = ES.data.manifest.clips, PK = ES.data.packs || {};
+// --loader m.mjs: a module whose loadVirtual() returns ES with what-if data (e.g. a planned build before its renders)
+const LOADER = opt('loader', null);
+const ES = LOADER ? (await import(path.resolve(LOADER))).loadVirtual() : loadEngine({ realData: true }), E = ES.engine, C = E.items.common, CL = ES.data.manifest.clips, PK = ES.data.packs || {};
 if (args.includes('--no-fresh')) C.FRESH.ex = {};
 if (args.includes('--all-voices')) { const vp = E.items.data.voicePool; E.items.data.voicePool = (o) => vp(Object.assign({}, o, { breadth: undefined })); }
 const FIRST = Object.keys(PK).filter((n) => PK[n] && PK[n].stage === 'first');
@@ -45,7 +48,7 @@ function roleOf(spec, id) { const p = ((spec.audio || {}).parts || []).find((x) 
 
 function run(variety, format) {
   const per = {}, packFails = {};
-  const P = (ex, w) => { const k = ex + '|' + w; return (per[k] = per[k] || { ex, w, n: 0, acc: 0, ch: 0, tg: 0, inf: 0, part: 0, tn: 0, tacc: 0, cn: 0, cacc: 0, cch: 0, trials: 0, rep: 0, n6: 0 }); };
+  const P = (ex, w) => { const k = ex + '|' + w; return (per[k] = per[k] || { ex, w, n: 0, acc: 0, ch: 0, tg: 0, inf: 0, part: 0, tn: 0, tacc: 0, cn: 0, cacc: 0, cch: 0, trials: 0, rep: 0, n6: 0, mpn: 0, mpacc: 0, inv: 0 }); };
   // the six-option step forced wherever an exercise has it (A2), else the player's own ladder
   if (E.answers) E.answers.setFormat = format === 'six'
     ? function (lr, ex, o, write) { const f = setFormat0.apply(this, arguments); if (f.mode !== 'type' && E.answers.SIX[ex]) { f.n = 6; f.step = 'six'; } return f; }
@@ -93,9 +96,11 @@ function run(variety, format) {
               spec.question.slots.forEach((sl, si) => {
                 const m = answerSlot(M, ES, spec, it, si);
                 if (!m) return;
+                // R14 (c): a natural recording heard before trains unscored (reported apart, not judged)
+                if (spec.meta && spec.meta.memoryPossible) { A.mpn++; A.mpacc += m.acc; return; }
                 if (m.typed) { A.tn++; A.tacc += m.acc; return; }
                 const six = sl.options.length >= 6;
-                A.n++; A.acc += m.acc; A.ch += m.chance; A.part += m.part; A.inf += m.informed ? 1 : 0; if (six) A.n6++;
+                A.n++; A.acc += m.acc; A.ch += m.chance; A.part += m.part; A.inf += m.informed ? 1 : 0; A.inv += m.inverse; if (six) A.n6++;
                 A.tg += six ? Math.max(m.chance + 0.05, 0.3) : m.chance + 0.05;
               });
               const cs = callSign(M, spec);
@@ -138,16 +143,18 @@ for (const variety of VARIETY) for (const format of FORMATS) {
   const t0 = Date.now(), res = run(variety, format), rows = Object.values(res.per).sort((a, b) => (a.ex < b.ex ? -1 : a.ex > b.ex ? 1 : a.w - b.w));
   const name = 'variety ' + variety + ', ' + (format === 'six' ? 'six-option step' : 'default options');
   console.log('\n== ' + name + ' (' + ((Date.now() - t0) / 1000).toFixed(0) + ' s)');
-  console.log('exercise      wk   slots   memory   chance  target  informed  per-part   typed n  typed acc   call-sign vs chance   replays');
+  console.log('exercise      wk   slots   memory   chance  target  informed  per-part  least-heard   typed n  typed acc   call-sign vs chance   replays');
   const R = (out.runs[name] = {});
   for (const A of rows) {
     const acc = A.n ? A.acc / A.n : null, ch = A.n ? A.ch / A.n : null, tg = A.n ? A.tg / A.n : null, bad = A.n >= 20 && acc > tg + 1e-9;
     const tacc = A.tn ? A.tacc / A.tn : null, tbad = A.tn >= 20 && tacc > 0.3 + 1e-9, cacc = A.cn ? A.cacc / A.cn : null, cch = A.cn ? A.cch / A.cn : null, cbad = A.cn >= 20 && cacc > cch + 0.05 + 1e-9;
     if (bad || tbad || cbad) missed++;
     (R[A.ex] = R[A.ex] || {})['w' + A.w] = { slots: A.n, memory: acc, chance: ch, target: tg, informed: A.n ? A.inf / A.n : null, part: A.n ? A.part / A.n : null, six: A.n6,
-      typed: A.tn, typedAcc: tacc, callSign: cacc, callSignChance: cch, replays: A.trials ? A.rep / A.trials : null, trials: A.trials };
-    console.log(A.ex.padEnd(13) + String(A.w).padStart(3) + String(A.n).padStart(8) + '   ' + f3(acc) + (bad ? '*' : ' ') + '  ' + f3(ch) + '  ' + f3(tg) + '   ' + f3(A.n ? A.inf / A.n : null) + '    ' + f3(A.n ? A.part / A.n : null) +
-      String(A.tn).padStart(10) + '   ' + f3(tacc) + (tbad ? '*' : ' ') + '    ' + (A.cn ? f3(cacc) + (cbad ? '*' : ' ') + ' vs ' + f3(cch) : '          —       ') + '     ' + (A.trials ? (100 * A.rep / A.trials).toFixed(1) + ' %' : '—'));
+      inverse: A.n ? A.inv / A.n : null, typed: A.tn, typedAcc: tacc, callSign: cacc, callSignChance: cch, replays: A.trials ? A.rep / A.trials : null, trials: A.trials,
+      memoryPossible: A.mpn, memoryPossibleAcc: A.mpn ? A.mpacc / A.mpn : null };
+    console.log(A.ex.padEnd(13) + String(A.w).padStart(3) + String(A.n).padStart(8) + '   ' + f3(acc) + (bad ? '*' : ' ') + '  ' + f3(ch) + '  ' + f3(tg) + '   ' + f3(A.n ? A.inf / A.n : null) + '    ' + f3(A.n ? A.part / A.n : null) + '     ' + f3(A.n ? A.inv / A.n : null) +
+      String(A.tn).padStart(10) + '   ' + f3(tacc) + (tbad ? '*' : ' ') + '    ' + (A.cn ? f3(cacc) + (cbad ? '*' : ' ') + ' vs ' + f3(cch) : '          —       ') + '     ' + (A.trials ? (100 * A.rep / A.trials).toFixed(1) + ' %' : '—') +
+      (A.mpn ? '   (memory-possible natural slots ' + A.mpn + ', acc ' + f3(A.mpacc / A.mpn) + ')' : ''));
   }
   if (PACKS) {
     const pf = res.packFails;

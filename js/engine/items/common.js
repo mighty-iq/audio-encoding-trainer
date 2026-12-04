@@ -64,6 +64,11 @@
   function slot(rng, o) {
     var n = o.n || curN() || 4, T = o.answer, used = {}, out = [T], src = {};
     var inPool = o.pool ? normSet(o.pool) : null;
+    // R14 (CONTRACTS-v1.1 §7) cue-matched foils: o.cue = the answers that items sharing this slot's cue (same voice, every
+    // other word the same) have had in the player's reachable pool; they are the first foils after the other voices'
+    // words, so a player who remembers every earlier trial cannot tell the answer from the options
+    var cueW = o.cue ? uniq(o.cue).filter(function (w) { return norm(w) !== norm(T); }) : [], inCue = {};
+    cueW.forEach(function (w) { inCue[norm(w)] = 1; });
     // A2 (PLAN-v1.1; Clopper 2006, R11 §4): a word's sound-alike partners come from real confusions first — this
     // player's own (answer heard as that word), then phoneme neighbours (data/phon.js), then the vocabulary's
     // neighbours; only words that can be answers here (the pool)
@@ -85,7 +90,7 @@
     function ok(w) {
       var k = norm(w);
       if (!k || used[k] || avoid[k]) return false;
-      if (inPool && !inPool[k]) return false;
+      if (inPool && !inPool[k] && !inCue[k]) return false;
       for (var i = 0; i < out.length; i++) if (homophones(out[i], w)) return false;
       return true;
     }
@@ -146,7 +151,14 @@
     var tClass = twin(T) !== undefined, unpaired = false;
     var loose = function (w) { return (twin(w) !== undefined) === tClass && !nbOfAny(w); };
     var addM = function (w) { return add(w, 'masker'); };
-    if (spoken.length >= n - 1) {
+    if (cueW.length) {
+      // R14: the other voices' words first (B9), then the cue's other answers, then (six options, or a cue set smaller than
+      // n) pool words: a further same-length pair that is no option's sound-alike, else single pool words
+      spoken.slice(0, n - 1).forEach(addM);
+      shuffle(rng, cueW).forEach(function (w) { add(w, 'cue'); });
+      unpaired = true;
+      while (out.length + 2 <= n && pairMore()) { /* a pair at a time */ }
+    } else if (spoken.length >= n - 1) {
       spoken.slice(0, n - 1).forEach(addM);
     } else if (spoken.length >= 2) {
       spoken.forEach(addM); while (out.length < n) { if (!add(randomOne(function (w) { return !nbOfAny(w); }), 'pool')) break; }
@@ -157,8 +169,8 @@
       if (Cw === undefined || !pairUp(Cw, 'context')) { if (Cw !== undefined) add(Cw, 'context'); unpaired = true; }
     } else if (!pairUp()) unpaired = true;
     // six options: a third pair when the first two are pairs (every option keeps exactly one sound-alike partner)
-    if (!unpaired && out.length + 2 <= n && spoken.length < 2 && !pairMore()) unpaired = out.length < n;
-    if (unpaired) while (out.length < n) { if (!add(randomOne(loose), 'pool')) break; }
+    if (!cueW.length && !unpaired && out.length + 2 <= n && spoken.length < 2 && !pairMore()) unpaired = out.length < n;
+    if (unpaired) while (out.length < n) { if (!add(randomOne(cueW.length ? function (w) { return !nbOfAny(w); } : loose), 'pool')) break; }
     var guard = 0;
     while (out.length < n && guard++ < 50) {
       var fw = unpaired ? randomOne(function (w) { return !nbOfAny(w); }) : randomOne();

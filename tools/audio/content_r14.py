@@ -59,6 +59,8 @@ def crowd_items():
 
 
 # ---------------------------------------------------------------- Far (carrier sentences, two crossed slots)
+# every voice has its own two families (24 one-syllable rhyme families for 12 voices), its own carrier sentence and
+# its own two room cues, so the words a player can meet stay as many as the vocabulary allows (the lead's ask)
 FAR_FAMILIES = {
     'at': ['cat', 'hat', 'bat', 'mat'], 'air': ['chair', 'bear', 'pear', 'hair'],
     'ock': ['rock', 'lock', 'clock', 'block'], 'ee': ['bee', 'tree', 'key', 'pea'],
@@ -67,6 +69,11 @@ FAR_FAMILIES = {
     'ing': ['ring', 'king', 'wing', 'string'], 'ed': ['bed', 'bread', 'shed', 'sled'],
     'art': ['cart', 'dart', 'heart', 'chart'], 'ar': ['car', 'jar', 'star', 'bar'],
     'ip': ['ship', 'lip', 'chip', 'whip'], 'oot': ['boot', 'suit', 'fruit', 'root'],
+    'ug': ['mug', 'rug', 'bug', 'jug'], 'um': ['drum', 'plum', 'gum', 'crumb'],
+    'ig': ['pig', 'wig', 'fig', 'twig'], 'est': ['nest', 'vest', 'chest', 'crest'],
+    'ice': ['rice', 'dice', 'slice', 'spice'], 'ape': ['tape', 'grape', 'cape', 'shape'],
+    'eel': ['wheel', 'seal', 'heel', 'peel'], 'oo': ['shoe', 'zoo', 'glue', 'screw'],
+    'ie': ['tie', 'fly', 'sky', 'spy'], 'ab': ['crab', 'cab', 'tab', 'lab'],
 }
 FAR_TEMPLATES = [
     'Could you pass me the {a} and the {b}?', 'I left the {a} right next to the {b}.',
@@ -76,10 +83,17 @@ FAR_TEMPLATES = [
     'Keep the {a} away from the {b}.', 'Hold the {a} while I look for the {b}.',
     'We lost the {a} somewhere near the {b}.', 'Make sure the {a} stays close to the {b}.',
 ]
-# room cues (Far plays one first, by the same voice in the same room): no slot word, no Lab matrix word
-FAR_CUES = ['Can you hear me from over there?', 'I am going to say it one more time.',
-            'Listen, this is important.', 'Are you ready? Here it comes.', 'Okay, I will tell you again.',
-            'Can everyone at the back hear me?']
+# room cues (Far plays one first, by the same voice in the same room): no slot word, no Lab matrix word; two a voice
+FAR_CUES = [
+    'Can you hear me from over there?', 'I am going to say it one more time.', 'Listen, this is important.',
+    'Are you ready? Here it comes.', 'Okay, I will tell you again.', 'Can everyone at the back hear me?',
+    'Hello? Is anybody over there?', 'I will only say this once.', 'Stop for a moment and listen.',
+    'Here is what I need from you.', 'Sorry, it is very loud in here.', 'Pay attention, this part matters.',
+    'Hey, can you come a little closer?', 'Right, here is the plan.', 'Quiet for a second, please.',
+    'I think you missed what I said.', 'Wait, let me try that again.', 'Are you listening to me?',
+    'Let me say it more slowly.', 'You will want to remember this.', 'One more thing before you go.',
+    'Excuse me, over here!', 'Did you catch that last part?', 'This is the important bit.',
+]
 # 12 Piper voices (6 f, 6 m); the first four (cast voices) go in the first-session pack far-a
 FAR_VOICES = ['p6509', 'p2577', 'p708', 'p8824', 'p8684', 'p8152', 'p4434', 'p93', 'p1100', 'p637', 'p7169', 'p3187']
 FAR_FIRST = {'p6509', 'p2577', 'p708', 'p8824'}
@@ -87,14 +101,12 @@ FAR_FIRST = {'p6509', 'p2577', 'p708', 'p8824'}
 
 def far_plan():
     fams = list(FAR_FAMILIES)
-    rng = random.Random('earshot-r14-far')
-    order = fams[:]
-    rng.shuffle(order)
+    rng = random.Random('earshot-r14-far-2')
+    rng.shuffle(fams)
     out = {}
     for i, v in enumerate(FAR_VOICES):
-        a, b = order[i % len(order)], order[(i + 5) % len(order)]        # twelve different pairs of families
-        out[v] = {'template': FAR_TEMPLATES[i % len(FAR_TEMPLATES)], 'a': a, 'b': b,
-                  'cues': [FAR_CUES[i % len(FAR_CUES)], FAR_CUES[(i + 3) % len(FAR_CUES)]]}
+        out[v] = {'template': FAR_TEMPLATES[i], 'a': fams[2 * i], 'b': fams[2 * i + 1],
+                  'cues': [FAR_CUES[2 * i], FAR_CUES[2 * i + 1]]}
     return out
 
 
@@ -118,17 +130,30 @@ def far_cue_items():
 
 
 # ---------------------------------------------------------------- Strange (semantically unpredictable, crossed)
-SUS_FAMILIES = {
+# every voice has its own verb and its own two families (30 two-syllable rhyme families for 15 voices); the accented
+# voices (harder for the recogniser) get the commoner families
+SUS_FAMILIES_COMMON = {
     'ocket': ['pocket', 'rocket', 'socket', 'locket'], 'acket': ['jacket', 'packet', 'racket', 'bracket'],
-    'ettle': ['kettle', 'metal', 'petal', 'nettle'], 'erry': ['cherry', 'berry', 'ferry', 'sherry'],
-    'utter': ['butter', 'gutter', 'shutter', 'cutter'], 'ickle': ['pickle', 'nickel', 'sickle', 'tickle'],
-    'ipper': ['zipper', 'slipper', 'skipper', 'clipper'], 'opper': ['copper', 'chopper', 'hopper', 'shopper'],
+    'ettle': ['kettle', 'metal', 'petal', 'nettle'], 'utter': ['butter', 'gutter', 'shutter', 'cutter'],
+    'able': ['table', 'cable', 'label', 'fable'], 'andle': ['candle', 'handle', 'sandal', 'vandal'],
+    'etter': ['letter', 'sweater', 'setter', 'debtor'], 'eather': ['feather', 'weather', 'leather', 'heather'],
+    'inner': ['dinner', 'winner', 'sinner', 'spinner'], 'ider': ['spider', 'cider', 'rider', 'glider'],
+    'izard': ['lizard', 'wizard', 'blizzard', 'gizzard'], 'oster': ['poster', 'toaster', 'coaster', 'roaster'],
     'ubble': ['bubble', 'rubble', 'stubble', 'trouble'], 'uddle': ['puddle', 'muddle', 'huddle', 'cuddle'],
-    'istle': ['whistle', 'thistle', 'bristle', 'gristle'], 'able': ['table', 'cable', 'label', 'fable'],
-    'andle': ['candle', 'handle', 'sandal', 'vandal'],
+    'erry': ['cherry', 'berry', 'ferry', 'sherry'], 'allet': ['wallet', 'mallet', 'ballot', 'pallet'],
+    'elly': ['jelly', 'belly', 'telly', 'deli'], 'acker': ['cracker', 'packer', 'tracker', 'backer'],
 }
+SUS_FAMILIES_MORE = {
+    'ickle': ['pickle', 'nickel', 'sickle', 'tickle'], 'ipper': ['zipper', 'slipper', 'skipper', 'clipper'],
+    'opper': ['copper', 'chopper', 'hopper', 'shopper'], 'istle': ['whistle', 'thistle', 'bristle', 'gristle'],
+    'oodle': ['noodle', 'poodle', 'doodle', 'strudel'], 'ower': ['tower', 'shower', 'flower', 'power'],
+    'ollar': ['collar', 'dollar', 'scholar', 'holler'], 'otor': ['motor', 'rotor', 'voter', 'floater'],
+    'aker': ['baker', 'shaker', 'acre', 'maker'], 'itty': ['city', 'pity', 'kitty', 'ditty'],
+    'ammer': ['hammer', 'grammar', 'stammer', 'glamour'], 'ummy': ['dummy', 'tummy', 'mummy', 'rummy'],
+}
+SUS_FAMILIES = dict(SUS_FAMILIES_COMMON, **SUS_FAMILIES_MORE)
 SUS_VERBS = ['sings', 'paints', 'kicks', 'folds', 'chases', 'follows', 'washes', 'lifts', 'pulls', 'pushes',
-             'drops', 'throws', 'catches', 'carries', 'hides', 'crosses', 'builds', 'cleans', 'closes', 'opens']
+             'drops', 'throws', 'catches', 'carries', 'hides']
 # accent family: three voices per tier (tier = how hard the voice is to understand); plain families: six Piper voices
 SUS_ACCENT = {1: ['ef_dora', 'em_alex', 'pf_dora'], 2: ['if_sara', 'im_nicola', 'zm_yunjian'],
               3: ['ff_siwis', 'hf_beta', 'jm_kumo']}
@@ -141,16 +166,16 @@ def sus_voices():
 
 
 def sus_plan():
-    fams = list(SUS_FAMILIES)
-    rng = random.Random('earshot-r14-sus')
-    order = fams[:]
-    rng.shuffle(order)
+    rng = random.Random('earshot-r14-sus-2')
+    common, more = list(SUS_FAMILIES_COMMON), list(SUS_FAMILIES_MORE)
+    rng.shuffle(common)
+    rng.shuffle(more)
+    fams = common + more                       # 9 accented voices take 18 common families, the plain voices the rest
     verbs = SUS_VERBS[:]
     rng.shuffle(verbs)
     out = {}
     for i, (src, v) in enumerate(sus_voices()):
-        a, b = order[i % len(order)], order[(i + 4) % len(order)]        # a different pair of families per voice
-        out[v] = {'src': src, 'verb': verbs[i % len(verbs)], 's': a, 'o': b}
+        out[v] = {'src': src, 'verb': verbs[i], 's': fams[2 * i], 'o': fams[2 * i + 1]}
     return out
 
 
@@ -167,54 +192,67 @@ def sus_items():
 
 # ---------------------------------------------------------------- Repair (frames shared by four endings)
 # 'hi': class-constrained (the sentence narrows the gap to a kind of thing; all four endings fit); 'lo': neutral
-# frames whose four endings rhyme. {x} = the lost word.
+# frames whose four endings rhyme. {x} = the lost word. Every voice has its own two 'hi' frames, two 'lo' frames and
+# two rhyme sets (24 of each for 12 voices).
 REPAIR_HI = [
     ('For dessert she baked a {x}.', ['pie', 'tart', 'loaf', 'crumble']),
     ('We took the {x} into town.', ['bus', 'tram', 'taxi', 'coach']),
-    ('Every morning the farmer feeds the {x}.', ['pigs', 'cows', 'goats', 'hens']),
-    ('He plays the {x} every evening.', ['drums', 'flute', 'harp', 'piano']),
+    ('Every morning the farmer feeds the {x}.', ['cows', 'goats', 'hens', 'horses']),
+    ('He plays the {x} every evening.', ['flute', 'harp', 'piano', 'cello']),
     ('She hurt her {x} playing tennis.', ['knee', 'wrist', 'back', 'ankle']),
     ('Tomorrow we expect a lot of {x}.', ['rain', 'snow', 'wind', 'sunshine']),
-    ('Pass me the {x} from the toolbox.', ['hammer', 'wrench', 'drill', 'saw']),
+    ('Pass me the {x} from the toolbox.', ['wrench', 'drill', 'saw', 'spanner']),
     ('It is cold outside, so wear your {x}.', ['coat', 'scarf', 'fleece', 'shawl']),
     ('The keys are on the shelf in the {x}.', ['kitchen', 'bedroom', 'hallway', 'garage']),
     ('On Saturdays he plays {x} with his friends.', ['football', 'rugby', 'cricket', 'chess']),
     ('Her necklace is made of real {x}.', ['gold', 'silver', 'pearl', 'jade']),
     ('A {x} landed on the garden fence.', ['crow', 'robin', 'pigeon', 'sparrow']),
-    ('She poured the milk into a {x}.', ['jug', 'glass', 'mug', 'flask']),
+    ('She poured the milk into a {x}.', ['glass', 'flask', 'bottle', 'beaker']),
     ('For breakfast I ate some {x}.', ['porridge', 'cereal', 'toast', 'pancakes']),
     ('The doctor told him to rest his {x}.', ['leg', 'arm', 'neck', 'shoulder']),
     ('They sailed across the {x} in a small boat.', ['river', 'bay', 'sea', 'channel']),
+    ('In spring she planted {x} by the door.', ['tulips', 'lilies', 'poppies', 'orchids']),
+    ('After school the children went to the {x}.', ['park', 'beach', 'museum', 'cinema']),
+    ('For lunch we had some hot {x}.', ['soup', 'pasta', 'curry', 'stew']),
+    ('She keeps her money in a {x}.', ['purse', 'safe', 'tin', 'drawer']),
+    ('In the evening we watched a {x} together.', ['film', 'play', 'match', 'concert']),
+    ('The baby is sleeping in her {x}.', ['cot', 'crib', 'cradle', 'stroller']),
+    ('Late at night we heard a {x} barking outside.', ['fox', 'puppy', 'terrier', 'beagle']),
+    ('My sister works as a {x} in the city.', ['nurse', 'teacher', 'pilot', 'lawyer']),
 ]
 REPAIR_LO = [
     'She kept talking about the {x}.', 'Nobody mentioned the {x}.', 'He wrote a short note about the {x}.',
     'They argued for an hour about the {x}.', 'I keep thinking about the {x}.', 'She asked me to look at the {x}.',
     'We could not decide on the {x}.', 'Then he pointed at the {x}.', 'Everyone was looking at the {x}.',
     'The {x} was mentioned twice.', 'Did you say the {x} or something else?', 'He spent all day on the {x}.',
+    'Tell me more about the {x}.', 'I had forgotten about the {x}.', 'She drew a picture of the {x}.',
+    'They will talk about the {x} later.', 'We heard a story about the {x}.', 'The next thing on the list is the {x}.',
+    'Can you spell the {x} for me?', 'He could not stop laughing at the {x}.', 'My friend asked about the {x}.',
+    'The {x} came up again today.', 'She whispered something about the {x}.', 'Let us not forget the {x}.',
 ]
 REPAIR_RHYMES = [
-    ['moon', 'spoon', 'tune', 'dune'], ['pool', 'tool', 'stool', 'spool'], ['fork', 'cork', 'stork', 'pork'],
-    ['duck', 'truck', 'puck', 'buck'], ['bell', 'shell', 'well', 'spell'], ['hand', 'sand', 'band', 'land'],
-    ['map', 'cap', 'lap', 'nap'], ['wall', 'ball', 'hall', 'stall'], ['gate', 'plate', 'crate', 'skate'],
-    ['nose', 'rose', 'hose', 'toes'], ['flag', 'bag', 'rag', 'tag'], ['lamp', 'stamp', 'camp', 'ramp'],
+    ['moon', 'spoon', 'tune', 'dune'], ['pool', 'tool', 'stool', 'spool'], ['duck', 'truck', 'puck', 'buck'],
+    ['bell', 'shell', 'well', 'spell'], ['hand', 'sand', 'band', 'land'], ['map', 'cap', 'lap', 'nap'],
+    ['wall', 'ball', 'hall', 'stall'], ['gate', 'plate', 'crate', 'skate'], ['flag', 'bag', 'rag', 'tag'],
+    ['lamp', 'stamp', 'camp', 'ramp'], ['fork', 'cork', 'stork', 'pork'], ['nose', 'rose', 'hose', 'toes'],
+    ['ink', 'sink', 'rink', 'mink'], ['hill', 'pill', 'mill', 'quill'], ['kite', 'light', 'night', 'sight'],
+    ['oil', 'coil', 'foil', 'soil'], ['hound', 'mound', 'pound', 'sound'], ['sheep', 'jeep', 'sweep', 'heap'],
+    ['mast', 'cast', 'past', 'blast'], ['dust', 'crust', 'rust', 'bust'], ['house', 'mouse', 'blouse', 'spouse'],
+    ['bank', 'tank', 'plank', 'rank'], ['stick', 'chick', 'wick', 'tick'], ['tub', 'cub', 'club', 'hub'],
 ]
 REPAIR_VOICES = ['p5123', 'p3094', 'p7383', 'p2592', 'p93', 'p1100', 'p2628', 'p8725', 'p1383', 'p7484', 'p637', 'p3187']
 
 
 def repair_plan():
-    """{voice: [(pred, frame, endings) x 4]}: two 'hi' and two 'lo' frames per voice, each frame with four endings."""
-    rng = random.Random('earshot-r14-repair')
-    hi = REPAIR_HI[:]
-    lo = REPAIR_LO[:]
-    rh = REPAIR_RHYMES[:]
+    """{voice: [(pred, frame, endings) x 4]}: two 'hi' and two 'lo' frames per voice, none shared between voices."""
+    rng = random.Random('earshot-r14-repair-2')
+    hi, lo, rh = REPAIR_HI[:], REPAIR_LO[:], REPAIR_RHYMES[:]
     rng.shuffle(hi)
     rng.shuffle(lo)
     rng.shuffle(rh)
     out = {}
     for i, v in enumerate(REPAIR_VOICES):
-        fr = [('hi',) + hi[(2 * i) % len(hi)], ('hi',) + hi[(2 * i + 1) % len(hi)],
-              ('lo', lo[(2 * i) % len(lo)], rh[(2 * i) % len(rh)]), ('lo', lo[(2 * i + 1) % len(lo)], rh[(2 * i + 1) % len(rh)])]
-        out[v] = fr
+        out[v] = [('hi',) + hi[2 * i], ('hi',) + hi[2 * i + 1], ('lo', lo[2 * i], rh[2 * i]), ('lo', lo[2 * i + 1], rh[2 * i + 1])]
     return out
 
 
@@ -226,7 +264,7 @@ def repair_items():
             for x in ends:
                 text = frame.format(x=x)
                 w = norm_words(text)
-                key = norm_words(frame.split('{x}')[0]).__len__()
+                key = len(norm_words(frame.split('{x}')[0]))
                 assert w[key] == x, (text, key)
                 out.append({'voice': v, 'pred': pred, 'frame': frame, 'text': text, 'words': w, 'key': key, 'keyword': x,
                             'set': ends})
@@ -234,39 +272,96 @@ def repair_items():
 
 
 # ---------------------------------------------------------------- Echo (messages from one-fact sentences)
-# fact type: (category, [(wording, question)] — a voice uses one wording per type), value pool
+# fact type: (category, [(wording, question)] — a voice uses one wording per type), value pool. Every voice gets its
+# own wordings (five per type, rotated) and its own six values per type, apart from days (seven in all) and the
+# numbers of the number facts (fourteen in all), which voices share.
 ECHO_FACTS = {
-    'caller': ('name', [("Hi, it's {v}.", 'Who left the message?'), ('This is {v}.', 'Who left the message?')],
-               ['Alex', 'Jamie', 'Sam', 'Charlie', 'Morgan', 'Taylor', 'Casey', 'Jordan']),
-    'place': ('place', [('Meet me at {v}.', 'Where?'), ('I will wait for you at {v}.', 'Where?')],
-              ['the north gate', 'the side entrance', 'the main hall', 'the old bridge', 'the library steps',
-               'the corner cafe', 'the bus shelter', 'the ticket office']),
-    'time': ('time', [('Be there at {v}.', 'At what time?'), ('It starts at {v}.', 'At what time?')],
-             ['half past six', 'a quarter to eight', "nine o'clock", 'a quarter past four', 'ten to three',
-              "five o'clock", 'five past two', 'ten past seven']),
-    'day': ('day', [("It's on {v}.", 'Which day?'), ('Come along on {v}.', 'Which day?')],
-            ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']),
-    'object': ('item', [('Please bring {v}.', 'What should you bring?'), ("Don't forget {v}.", 'What should you bring?')],
-               ['the blue folder', 'a torch', 'the spare keys', 'the canvas bag', 'the guest list', 'a phone charger',
-                'some cash', 'an umbrella']),
-    'number': ('number', [('We are at table {v}.', 'Which table?'), ('Go to platform {v}.', 'Which platform?')],
-               ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']),
+    'caller': ('name', [("Hi, it's {v}.", 'Who left the message?'), ('This is {v}.', 'Who left the message?'),
+                        ('{v} here.', 'Who left the message?'), ("Hello, it's {v} calling.", 'Who left the message?'),
+                        ("It's {v} again.", 'Who left the message?')], 'names'),
+    'place': ('place', [('Meet me at {v}.', 'Where?'), ('I will wait for you at {v}.', 'Where?'), ("Let's meet at {v}.", 'Where?'),
+                        ("I'll be at {v}.", 'Where?'), ('Come to {v}.', 'Where?')], 'places'),
+    'time': ('time', [('Be there at {v}.', 'At what time?'), ('It starts at {v}.', 'At what time?'),
+                      ('Get there by {v}.', 'At what time?'), ('We begin at {v}.', 'At what time?'), ('Come at {v}.', 'At what time?')], 'times'),
+    'day': ('day', [("It's on {v}.", 'Which day?'), ('Come along on {v}.', 'Which day?'), ('We will do it on {v}.', 'Which day?'),
+                    ('That is on {v}.', 'Which day?'), ('See you on {v}.', 'Which day?')], 'days'),
+    'object': ('item', [('Please bring {v}.', 'What should you bring?'), ("Don't forget {v}.", 'What should you bring?'),
+                        ('Remember to bring {v}.', 'What should you bring?'), ('Bring {v} with you.', 'What should you bring?'),
+                        ('You will need {v}.', 'What should you bring?')], 'objects'),
+    'number': ('number', [('We are at table {v}.', 'Which table?'), ('Go to platform {v}.', 'Which platform?'),
+                          ('We are in room {v}.', 'Which room?'), ('Take bus number {v}.', 'Which bus?'),
+                          ('Our house is number {v}.', 'Which house number?')], 'numbers'),
+}
+ECHO_POOLS = {
+    'names': ['Alex', 'Jamie', 'Sam', 'Charlie', 'Morgan', 'Taylor', 'Casey', 'Jordan', 'Riley', 'Quinn', 'Avery',
+              'Drew', 'Robin', 'Leslie', 'Jesse', 'Dana', 'Kelly', 'Ashley', 'Adam', 'Hannah', 'Sophie', 'Lucy', 'Grace',
+              'Ben', 'Tom', 'Mark', 'Paul', 'Simon', 'Peter', 'Helen', 'Laura', 'Karen', 'Rachel', 'Steve', 'Neil', 'Ian',
+              'Gary', 'Tina', 'Fiona', 'Megan', 'Chloe', 'Amy', 'Jack', 'Luke', 'Ryan', 'Dylan', 'Sean', 'Ruth', 'Anna',
+              'Nina', 'Diane', 'Olivia', 'Mia', 'Ella', 'Leo', 'Noah', 'Henry', 'Julia', 'Kevin', 'Martin', 'Susan',
+              'Eric', 'Linda', 'Alan', 'Carol'],
+    'places': ['the north gate', 'the side entrance', 'the main hall', 'the old bridge', 'the library steps', 'the corner cafe',
+               'the bus shelter', 'the ticket office', 'the car park', 'the fountain', 'the clock tower', 'the bike racks',
+               'the food court', 'the east exit', 'the boat house', 'the front desk', 'the market square', 'the post office',
+               'the train station', 'the town hall', 'the bakery', 'the bookshop', 'the hotel lobby', 'the garden centre',
+               'the sports hall', 'the gym', 'the chemist', 'the flower shop', 'the stadium', 'the old church',
+               'the river path', 'the back entrance', 'the top floor', 'the staff room', 'the reception', 'the playground',
+               'the school gates', 'the corner shop', 'the main road', 'the roundabout', 'the marina', 'the art gallery',
+               'the town square', 'the bus stop', 'the clinic', 'the hardware store', 'the music shop', 'the pharmacy',
+               'the pizza place', 'the west wing', 'the lift', 'the car wash', 'the tennis courts', 'the duck pond',
+               'the farm shop', 'the youth club', 'the fire station', 'the police station', 'the petrol station',
+               'the south entrance', 'the old school', 'the bridge cafe', 'the pub', 'the cricket ground'],
+    'times': [f'{form.format(h=h)}' for h in ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+                                              'twelve']
+              for form in ['half past {h}', 'a quarter past {h}', 'a quarter to {h}', 'ten past {h}', 'ten to {h}',
+                           "{h} o'clock"]],
+    'days': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+    'objects': ['the blue folder', 'a torch', 'the spare keys', 'a phone charger', 'some cash', 'an umbrella',
+                'the guest list', 'the red notebook', 'a pair of scissors', 'a packed lunch', 'the green file', 'the receipt',
+                'a pen and paper', 'your passport', 'the tickets', 'a spare battery', 'your library card', 'a blanket',
+                'the laptop', 'a sleeping bag', 'the camera', 'some snacks', 'a raincoat', 'the extension lead',
+                'your swimming kit', 'the music stand', 'a first aid kit', 'the paint brushes', 'some sun cream',
+                'the bird book', 'a deck of cards', 'the tool kit', 'your ID', 'the train timetable', 'a clean towel',
+                'the flowers', 'a birthday card', 'the cake tin', 'your football boots', 'the tent pegs', 'a water bottle',
+                'the projector', 'the guitar', 'the old photos', 'a notepad', 'the picnic basket', 'a warm hat',
+                'the keys to the van', 'some coins', 'a torch and batteries', 'your bike helmet', 'the map book',
+                'a phone', 'the sign up sheet', 'the menu', 'the wrapping paper', 'a big jug', 'your wellies',
+                'the dog lead', 'the spare chairs', 'some string', 'the gift bag', 'the slides'],
+    'numbers': ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'twelve', 'thirteen', 'fourteen',
+                'sixteen', 'seventeen', 'eighteen'],
 }
 ECHO_ORDER = ['caller', 'place', 'day', 'time', 'number', 'object']     # canonical order in a message
 ECHO_PER = 6                                                             # values per fact type and voice
 ECHO_VOICES = ['p6509', 'p4434', 'p8684', 'p7383', 'p2577', 'p8152', 'p2628', 'p708', 'p7169', 'p8824']
 
 
+def echo_pool(name):
+    """The usable values of a pool: none with a Lab matrix word (Echo's answers are whole phrases with options of their
+    own frame, so a word that is scored in another exercise does no harm inside them)."""
+    from common import norm_words
+    import content_probe as CP
+    bad = {w for k, v in CP.vocab('matrix').items() if k != 'slots' for w in v}
+    return [v for v in ECHO_POOLS[name] if not (set(norm_words(v)) & bad)]
+
+
 def echo_plan():
-    """{voice: {fact: {'wording', 'q', 'cat', 'values'}}} — one wording per fact type, ECHO_PER values (rotated)."""
+    """{voice: {fact: {'wording', 'q', 'cat', 'values'}}} — one wording per fact type (rotated over five), six values per
+    type: distinct between voices where the pool is large enough (names, places, times, objects), else rotated."""
     out = {}
+    pools = {f: echo_pool(ECHO_FACTS[f][2]) for f in ECHO_ORDER}
+    rng = random.Random('earshot-r14-echo-2')
+    for f in pools:
+        rng.shuffle(pools[f])
     for i, v in enumerate(ECHO_VOICES):
         d = {}
         for j, f in enumerate(ECHO_ORDER):
-            cat, words, pool = ECHO_FACTS[f]
-            wording, q = words[(i + j) % len(words)]
-            k = (i * 3 + j) % len(pool)
-            vals = [pool[(k + n) % len(pool)] for n in range(ECHO_PER)]
+            cat, words, _ = ECHO_FACTS[f]
+            wording, q = words[(i + 2 * j) % len(words)]
+            pool = pools[f]
+            if len(pool) >= ECHO_PER * len(ECHO_VOICES):
+                vals = pool[i * ECHO_PER:(i + 1) * ECHO_PER]
+            else:
+                k = (i * 3 + j) % len(pool)
+                vals = [pool[(k + n) % len(pool)] for n in range(ECHO_PER)]
             d[f] = {'wording': wording, 'q': q, 'cat': cat, 'values': vals}
         out[v] = d
     return out
@@ -279,6 +374,8 @@ def echo_items():
         for f, e in d.items():
             for val in e['values']:
                 text = e['wording'].format(v=val)
+                if text[0].islower():
+                    text = text[0].upper() + text[1:]
                 w = norm_words(text)
                 vw = norm_words(val)
                 at = next(i for i in range(len(w) - len(vw) + 1) if w[i:i + len(vw)] == vw)
@@ -296,6 +393,10 @@ def word_sets():
     return {'crowd': crowd, 'far': far, 'strange': sus, 'repair': rep}
 
 
+def stem(w):
+    return w[:-2] if w.endswith('es') and len(w) > 4 else w[:-1] if w.endswith('s') and len(w) > 3 else w
+
+
 def check():
     import content_probe as CP
     import lexicon
@@ -310,8 +411,13 @@ def check():
             if w in mx:
                 probs.append(f'{ex}: Lab matrix word: {w}')
         for ex2, ws2 in sets.items():
-            if ex2 > ex and (ws & ws2):
-                probs.append(f'{ex} and {ex2} share {sorted(ws & ws2)}')
+            st1, st2 = {stem(w) for w in ws}, {stem(w) for w in ws2}
+            if ex2 > ex and (st1 & st2):
+                probs.append(f'{ex} and {ex2} share {sorted(st1 & st2)}')
+    allw = [w for ws in sets.values() for w in ws]
+    dup = sorted({w for w in allw if allw.count(w) > 1})
+    if dup:
+        probs.append(f'a word in two sets: {dup}')
     families = [ws for _, ws, _ in CROWD_COHORTS.values()] + [ns for _, _, ns in CROWD_COHORTS.values()] + \
         list(FAR_FAMILIES.values()) + list(SUS_FAMILIES.values()) + [e for _, e in REPAIR_HI] + REPAIR_RHYMES
     for fam in families:

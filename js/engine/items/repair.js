@@ -63,12 +63,14 @@
     var withTimes = cand.filter(function (it) { return true; });
     var hit = null, tries = 0, vp = C.narrow([pool, Object.keys(withMat)], ctx, relaxed);
     while (!hit && tries++ < 6) {
-      var h = X.itemVoice(rng, withTimes, 'any', vp, C.recentOf(ctx), { ctx: ctx, ex: 'repair' });   // A3: unheard sentences first
+      // R14 (CONTRACTS-v1.1 §7): uniformly among the sentences of the allowed voices (each frame is said with four endings by
+      // one voice; no "least recently heard" rotation inside a frame, which would tell the ending by elimination)
+      var h = X.itemVoice(rng, withTimes, 'any', vp, C.recentOf(ctx));
       if (h && X.clip(h.clip).wt && X.clip(h.clip).wt[h.item.key]) hit = h;
       else if (h) withTimes = withTimes.filter(function (it) { return it !== h.item; });
       if (!withTimes.length) break;
     }
-    if (!hit) { var hb = X.itemVoice(rng, timed(cand.length ? cand : all), 'any', Object.keys(withMat), [], { ctx: ctx, ex: 'repair' }); if (hb && X.clip(hb.clip).wt && X.clip(hb.clip).wt[hb.item.key]) { hit = hb; relaxed.push('all voices'); } }
+    if (!hit) { var hb = X.itemVoice(rng, timed(cand.length ? cand : all), 'any', Object.keys(withMat), []); if (hb && X.clip(hb.clip).wt && X.clip(hb.clip).wt[hb.item.key]) { hit = hb; relaxed.push('all voices'); } }
     if (!hit) throw new Error('repair: no timed speech in this build');
     dials.context = PRED.indexOf(hit.item.pred) >= 0 ? PRED.indexOf(hit.item.pred) : dials.context;
     var c = X.clip(hit.clip), wt = c.wt[hit.item.key], w0 = wt[0], w1 = wt[1], lost = (w1 - w0) * g;
@@ -117,8 +119,12 @@
     var nm = 'repair:' + hit.item.pred + ':' + (breadth < 0.4 ? 'late' : 'any');
     var R = relaxed.indexOf('all voices') < 0 ? X.reach(nm, lvlItems, pool) : lvlItems;
     var dist = X.slotDist(nm + (R === lvlItems ? ':all' : ''), R, lvlItems, function (it) { return C.norm(it.words[it.key]); });
+    // R14 (a): first the endings this frame has had in this voice (its crossed set: four that fit a class-constrained
+    // frame, four rhymes in a neutral one); the other words of the sentence are never options
+    var vOf = function (it) { if (it.voice) return [it.voice]; var x = X.idx(); return I.adapt.clipsOf(it).map(function (id) { return x.man[id].voice; }); };
+    var cueSet = X.cueAnswers('repair', all, function (it) { return [it.key]; }, vOf, hit.item, 0, hit.voice);
     var s1 = C.slot(rng, { label: 'Lost word', answer: key, pool: dist.support, draw: dist.draw, freq: dist.freq, neighbours: neighboursOf, context: hit.item.alts || [],
-      avoid: hit.item.words.filter(function (w, i) { return i !== hit.item.key; }) });
+      avoid: hit.item.words.filter(function (w, i) { return i !== hit.item.key; }), cue: cueSet });
     C.remember(ctx, hit.voice, null);
     var shown = hit.item.words.map(function (w, i) { return i === hit.item.key || (lost2 && i === lost2.index) ? '[' + w + ']' : w; }).join(' ');
     var span = C.wordSpan(hit.clip, key, hit.item.key);

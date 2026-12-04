@@ -41,7 +41,16 @@
   function previewPhrase(rng, v, T, tal) {
     var words = {};
     [T].concat(tal).forEach(function (t) { [t.name, t.word, t.num].forEach(function (w) { words[C.norm(w)] = 1; }); });
-    var okP = X.packTest(), cand = I.adapt.callsignBy(v).filter(function (p) { return p.clip !== T.clips[0] && okP(X.clip(p.clip).pack || ''); });
+    var okP = X.packTest(), fam = I.adapt.familyOf(v);
+    if (fam.length >= 4) {
+      // R14: the voice's phrases are one crossed set (each says a word and a number the options hold), so the preview is
+      // another clip of that voice — a shared line, else its introduction — that says none of the set's words (only
+      // clips whose pack is in: they are incidental here)
+      var bad = {}; fam.concat(I.adapt.numbersOf(v)).forEach(function (w) { bad[C.norm(w)] = 1; }); Object.keys(words).forEach(function (w) { bad[w] = 1; });
+      var other = X.drawableOf(v, 'sentence', okP).concat(X.drawableOf(v, 'intro', okP)).filter(function (id) { return !C.clipWords(id).some(function (w) { return bad[w]; }); });
+      return C.pick(rng, other) || null;
+    }
+    var cand = I.adapt.callsignBy(v).filter(function (p) { return p.clip !== T.clips[0] && okP(X.clip(p.clip).pack || ''); });
     var strict = cand.filter(function (p) { return !p.words.some(function (w) { return words[w]; }); });
     var loose = cand.filter(function (p) { return !words[p.word] && !words[p.number]; });
     var p = C.pick(rng, strict.length ? strict : loose);
@@ -67,8 +76,10 @@
     if (phrase) {
       vPool.forEach(function (v) { A.callsignBy(v).forEach(function (p) { (byWord[C.norm(p.word)] = byWord[C.norm(p.word)] || []).push(p); }); });
       var wKeys = Object.keys(byWord);
-      // A3: among that word's phrases, those this player has not heard (else the least recently heard quarter)
-      if (wKeys.length) tPick = C.pick(rng, C.freshItems(byWord[wKeys[C.ri(rng, wKeys.length)]], function (p) { return p.text; }, ctx, 'crowd'));
+      // R14 (CONTRACTS-v1.1 §7): uniformly among that word's phrases (a voice says every word of its family with every
+      // number of its set), never "least recently heard": a rotation inside a crossed set would tell the answer by
+      // what has not come up for a while
+      if (wKeys.length) tPick = C.pick(rng, byWord[wKeys[C.ri(rng, wKeys.length)]]);
     }
     var target = tPick ? tPick.voice : C.pick(rng, vPool);
     var names = X.pool('name', V.names || [], 2), nouns = X.pool('word', V.nouns || [], 2), nums = X.pool('number', V.numbers || [], 2);
@@ -89,7 +100,10 @@
     used.n.push(T.name); used.w.push(T.word); used.k.push(T.num);
     // maskers from the player's pool first (their words then follow the answer mix of the foils; review ST-03),
     // every voice only when the pool lacks the wanted kind
-    var mk = X.maskers(rng, target, simLevel, nMask, pool, null, allVoices);
+    // R14: the other talkers come from the target's cohort (the voices that say the same rhyme family and numbers), so
+    // their words are among the answers this call sign has had and memory cannot tell them from the target's word
+    var coh = phrase ? A.cohortOf(target) : '', sameCoh = phrase && coh ? function (v) { return A.cohortOf(v) === coh; } : null;
+    var mk = X.maskers(rng, target, simLevel, nMask, pool, sameCoh, allVoices);
     dials.similar = mk.level;
     var twinLost = false, tv0 = X.voice(target);
     mk.list.forEach(function (m) {
@@ -100,7 +114,7 @@
         if (!p) {
           // another voice of the same kind (same sex from level 1 up, other sex at level 0)
           if (fx) twinLost = true;
-          var alt = C.shuffle(rng, allVoices.filter(function (v) { return v !== target && !tal.some(function (t) { return t.v === v; }) && !mk.list.some(function (o) { return o.v === v && o !== m; }) && ((X.voice(v).sex === tv0.sex) === (mk.level >= 1)); }));
+          var alt = C.shuffle(rng, allVoices.filter(function (v) { return v !== target && (!sameCoh || sameCoh(v)) && !tal.some(function (t) { return t.v === v; }) && !mk.list.some(function (o) { return o.v === v && o !== m; }) && ((X.voice(v).sex === tv0.sex) === (mk.level >= 1)); }));
           // B10: at the same-sex level the stand-in is 2–6 semitones away too when one is (nearest to that band first)
           if (mk.level === 1) { var bd = function (v) { return X.bandDist(X.semis(X.voice(v).f0, tv0.f0)); }; alt.sort(function (a, b) { return bd(a) - bd(b); }); }
           for (var q = 0; q < alt.length && !p; q++) { p = phraseFor(rng, alt[q], used, askNum); if (p) { mv = alt[q]; fx = null; } }
@@ -193,8 +207,11 @@
     var prompt = cue === 'preview' ? 'What did the voice you heard first say next?' : cue === 'location' ? 'What did the voice ' + side + ' say?' : 'What did ' + CS + ' say?';
     // foils uniform over the reachable words and numbers, as the answer word is (no frequency weighting)
     var uni = function (S) { return function (r) { return S[C.ri(r, S.length)]; }; };
-    var s1 = C.slot(rng, { label: 'Word', answer: T.word, spoken: tal.map(function (m) { return m.word; }), pool: dist ? dist[0].support : nouns, draw: dist ? uni(dist[0].support) : undefined, neighbours: X.neighbours, avoid: cueWords });
-    var s2 = C.slot(rng, { label: 'Number', answer: T.num, spoken: tal.map(function (m) { return m.num; }), pool: dist ? dist[1].support : nums, draw: dist ? uni(dist[1].support) : undefined, neighbours: X.neighbours, avoid: cueWords, type: 'number' });
+    // R14 (a): the answers the call sign has had with the rest of this phrase (same voice, name and other slot)
+    var tp0 = phrase ? A.callsignBy(target).filter(function (p) { return p.clip === T.clips[0]; })[0] : null;
+    var cueOf = function (ki) { return tp0 ? X.cueAnswers('crowd', csAll, function () { return [1, 2]; }, function (p) { return [p.voice]; }, tp0, ki, target) : null; };
+    var s1 = C.slot(rng, { label: 'Word', answer: T.word, spoken: tal.map(function (m) { return m.word; }), pool: dist ? dist[0].support : nouns, draw: dist ? uni(dist[0].support) : undefined, neighbours: X.neighbours, avoid: cueWords, cue: cueOf(0) });
+    var s2 = C.slot(rng, { label: 'Number', answer: T.num, spoken: tal.map(function (m) { return m.num; }), pool: dist ? dist[1].support : nums, draw: dist ? uni(dist[1].support) : undefined, neighbours: X.neighbours, avoid: cueWords, type: 'number', cue: cueOf(1) });
     var others = tal.map(function (m) { return '“' + m.word + ', ' + m.num + '”'; }).join(' and '), said = { v0: [T.name, T.word, T.num] };
     tal.forEach(function (m, i) { said['v' + (i + 1)] = [m.name, m.word, m.num]; });
     var offs = targetParts.map(function (p) { var c = meta(p.clip); return (c && c.diff) || 0; });

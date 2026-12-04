@@ -425,6 +425,29 @@
     }
     return fallback;
   }
+  /* R14 (CONTRACTS-v1.1 §7) cue-matched foils: the answers that items sharing a slot's cue have had — said by the same
+     voice with every other word the same (the item's words with that slot's word left out). items: [{words, keys}]
+     (keysOf(item) → word indices of its slots), voicesOf(item) → the voices that say it. Returns the answers (normalised;
+     the item's own included) for slot ki of item `it` said by `voice`. Memoised per list name and length (per pack
+     phase: each phase has its own index). */
+  function cueAnswers(name, items, keysOf, voicesOf, it, ki, voice) {
+    var X = idx(); X.poolCache = X.poolCache || {};
+    var ck = 'cue:' + name + ':' + items.length, M = X.poolCache[ck];
+    var keyOf = function (x, j, v) { var w = (x.words || []).map(C.norm), k = keysOf(x)[j]; if (k === undefined || k < 0 || !w[k]) return null; w[k] = '_'; return v + '|' + j + '|' + w.join(' '); };
+    if (!M) {
+      M = X.poolCache[ck] = {};
+      items.forEach(function (x) {
+        var ks = keysOf(x) || [], vs = voicesOf(x) || [];
+        ks.forEach(function (k, j) {
+          var a = C.norm((x.words || [])[k]);
+          if (!a) return;
+          vs.forEach(function (v) { var key = keyOf(x, j, v); if (!key) return; var L = M[key] = M[key] || []; if (L.indexOf(a) < 0) L.push(a); });
+        });
+      });
+    }
+    var key = keyOf(it, ki, voice);
+    return key && M[key] ? M[key].slice() : [];
+  }
   // Unique words at `keys` positions across items (the answer pool of an exercise), probe words removed.
   function keyPool(name, items, getKeys) {
     var X = idx();
@@ -439,7 +462,7 @@
   }
 
   I.data = { itemVoice: itemVoice, keyPool: keyPool, idx: idx, clip: clip, textOf: textOf, voice: voice, has: has, clipFor: clipFor, kindsOf: kindsOf, pool: pool,
-    fromPacks: fromPacks, packOk: packOk, packTest: packTest, drawable: drawable, drawableOf: drawableOf,
+    fromPacks: fromPacks, packOk: packOk, packTest: packTest, drawable: drawable, drawableOf: drawableOf, cueAnswers: cueAnswers,
     isProbeWord: isProbeWord, neighbours: neighbours, neighboursAll: neighboursAll, semis: semis, voicePool: voicePool, maskers: maskers, twinRatio: twinRatio, f0Of: f0Of, bed: bed,
     babbleClips: babbleClips, bedSpec: bedSpec, bedTalkers: bedTalkers, hasBeds: hasBeds, poolGrows: poolGrows, reach: reach, distOf: distOf, slotDist: slotDist, room: room, fitSize: fitSize, ROOM_LEN: LEN,
     ambienceSpec: ambienceSpec, recorded: recorded, bedLog: bedLog, noiseMix: noiseMix, BAND: BAND, bandDist: bandDist, using: using, stage: function () { return cur; },

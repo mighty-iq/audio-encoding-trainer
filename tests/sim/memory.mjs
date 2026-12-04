@@ -93,6 +93,14 @@ function pickScore(counts, options, answer) {
   const top = o.filter((x, i) => c[i] === m);
   return { acc: top.includes(a) ? 1 / top.length : 0, informed: true };
 }
+// the least-heard responder (information): the option heard least often with this cue (ties shared) — what a player would
+// use if a generator rotated through a crossed set ("the one I have not heard yet")
+function invScore(counts, options, answer) {
+  const o = options.map(norm), a = norm(answer), c = o.map((x) => counts.get(x) || 0), m = Math.min(...c);
+  if (!counts.size) return 1 / o.length;
+  const low = o.filter((x, i) => c[i] === m);
+  return low.includes(a) ? 1 / low.length : 0;
+}
 function typeScore(counts, answer) {
   if (!counts.size) return { acc: 0, informed: false };
   const m = Math.max(...counts.values()), top = [...counts.keys()].filter((k) => counts.get(k) === m);
@@ -109,8 +117,8 @@ export function answerSlot(M, ES, spec, it, si) {
   const score = (counts) => (typed ? typeScore(counts, sl.answer) : pickScore(counts, sl.options, sl.answer));
   if (!span) {
     const k = spec.ex + '|' + norm(sl.label).replace(/what did .* say/, 'what did x say') + '|' + it.toks.join(' ');
-    const r = score(M.who.get(k) || new Map());
-    return { acc: r.acc, chance, informed: r.informed, typed, part: r.acc, kind: 'who' };
+    const cw = M.who.get(k) || new Map(), r = score(cw);
+    return { acc: r.acc, chance, informed: r.informed, typed, part: r.acc, inverse: typed ? 0 : invScore(cw, sl.options, sl.answer), kind: 'who' };
   }
   const pre = it.toks.slice(0, span[0]).join(' '), suf = it.toks.slice(span[1]).join(' ');
   const V = E.byVoice.get(it.voice);
@@ -135,7 +143,7 @@ export function answerSlot(M, ES, spec, it, si) {
     }
     part = score(cnt).acc;
   }
-  return { acc: r.acc, chance, informed: r.informed, typed, part, kind: 'word' };
+  return { acc: r.acc, chance, informed: r.informed, typed, part, inverse: typed ? 0 : invScore(counts, sl.options, sl.answer), kind: 'word' };
 }
 
 /** S11-02's call-sign responder on a Crowd spec (single player): the option most often right before with the call sign
