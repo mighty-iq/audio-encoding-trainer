@@ -1,23 +1,19 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-04 04:31 UTC
+Updated: 2026-12-04 06:54 UTC
 
 ## Phase
-1.1, phase 3 (review, fix, release). All M7 reviews of 07caae4 are in. Fix round 3 under rulings R14–R17 (R16
-amended twice: the level now describes what a player handles; improvement claims only from the Lab): fix3-engine,
-fix3-core, fix3-ui and fix3-conv are done; fix3-items is finishing the R14 renders before its data publish; fix3-game
-is reworking the level to R16's second amendment. Then: freeze, re-checks (docs/dev/briefs/m7-recheck.md), release.
-1.0.1 still waits for the owner's yes (branch release-1.0.1).
+1.1, phase 3 (review, fix, release). Fix round 3 is done: R14 data published (2,444 clips; memory responder within
+target in every exercise), R15 typed scorer, R16 final (descriptive level), R17 Conversation (re-texted, rewritten
+questions; fresh isolated blind readers 0.351 / 0.291; 25 questions both readers got are being retired from scoring
+by fix3-conv now). Version set to 1.1.0. Next: freeze F2, re-checks (docs/dev/briefs/m7-recheck.md; messages ready in
+the container file recheck-msgs.md), full browser suites, guide final facts, release candidate, owner's yes.
+1.0.1 still waits for the owner's yes (branch release-1.0.1); 1.1 contains all of it.
 Owner checks still open: the 1.0.1 checklist, the lilt blind check (decides D9 melody), the 1.1 test build.
 
-## Running subagents (fix round 3; briefs docs/dev/briefs/fix3-*.md; one writer per path)
-- fix3-items: R14 crossed sets (Crowd cohorts, Far, Strange, Repair, Echo), renders under ../stimwork/render.lock,
-  then pack and publish (data/, audio/, phon.js Z_REAL 1.5, conversation pack). After it: fix3-conv's
-  patch_conversations.py --check, solver/sim checks on the new data (fix3-engine's prep is in).
-- fix3-game: R16 second amendment (descriptive level, rungs on a fixed window, two days, practice season goals).
-- Blind Conversation reader (fresh agent): /tmp/blind-reader/answers.json, scored by the lead against
-  /tmp/conv-blind/key.json (R17 target ≤ chance + 0.05).
-- m7-guide waits for the release commit (final fact check, re-shot figures, version 1.1.0, D9 melody state).
+## Running subagents
+- fix3-conv: retiring 25 blind-guessable questions from scoring (practice only).
+- m7-guide waits for F2 (final fact check, re-shot figures, version 1.1.0, D9 melody state, README, announcement).
 
 ## Review results (docs/dev/reviews/)
 - High: Conversation answerable from text (FRESH-A H1, S11-01); Crowd call sign + memory (S11-02); memory responder
