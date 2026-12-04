@@ -77,12 +77,15 @@ Object.assign(tests, {
     assert.equal(f('voided'), 'voided');
     assert.equal(f('generator: Cannot read properties of undefined (reading \'mix\')'), 'error', 'a trial the app could not make');
     assert.equal(f('TypeError: x is not a function'), 'error', 'a render that threw for another reason');
+    assert.equal(f('generator: repair: no timed speech in this build', 'material'), 'material', "the engine's tag: nothing in this build");
+    assert.equal(f('generator: Cannot read properties of undefined', 'code'), 'error', "the engine's tag: a fault in the app");
     for (const m of ['cannot load the pack of clip a (echo): pack echo could not be loaded (audio/pack-echo.js)', 'pack cast took too long to load',
       'missing clip x', 'cannot decode clip y: bad', 'The sound took too long to prepare.', 'offline render timed out', 'Web Audio is not available', 'skipped', undefined]) {
       assert.equal(f(m), 'sounds', String(m));
     }
     const src = require_src();
     assert.ok(/error: 'Earshot could not make its trials \(an error in the app, not your connection or device\)/.test(src), 'Results has the app-error text');
+    assert.ok(/material: 'This version of Earshot has no sounds for this set yet \(not your connection or device\)/.test(src), 'and the no-material text');
   }
 });
 import fs2 from 'node:fs';

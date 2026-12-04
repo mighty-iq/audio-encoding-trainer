@@ -5,7 +5,8 @@
   var U = ES.core.util;
   var MODES = [
     ['edge', 'Edge', 'Tracks your edge on every dial and pushes one at a time to it, the rest just below. No setup.', 'Right for almost everyone; it is the default.'],
-    ['path', 'Path', 'Venues in order: one condition at a time, then mixed.', 'Right for beginners, for clear goals, or when mixing feels confusing.'],
+    // RV11b-code H2b (fix4-engine): an exercise without Path steps (Conversation) plays at your edge in Path mode too
+    ['path', 'Path', 'Venues in order: one condition at a time, then mixed. Conversation, which has no Path, plays at your edge.', 'Right for beginners, for clear goals, or when mixing feels confusing.'],
     ['variety', 'Variety', 'A new talker, room or voice type on almost every trial.', 'Right after a plateau, or when you already do well and want breadth.'],
     ['focus', 'Focus', 'Spends 60 % of the time on your hardest situation.', 'Right when one situation bothers you most.'],
     ['free', 'Free', 'Pick one exercise and set its dials yourself; a coach line shows your current edge on each.', 'Right when you want to explore.']

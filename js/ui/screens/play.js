@@ -126,7 +126,10 @@
       var trial = null, err = null;
       try { trial = sess.makeTrial(); } catch (e) { err = e; reportErr(e); }
       if (!trial && !err) { sess.finishSet(); return; }          // the engine says the set is complete
-      if (!trial) { if (sess.replaceTrial(null, 'generator: ' + (err && err.message || err))) setTimeout(loop, 0); return; }
+      // RV11b-code H2b: the engine tags its errors (flow.errorKind: 'code' a fault in the app, 'material' nothing in this
+      // build for the trial), and the set's end says which
+      var ek = err && ES.engine && ES.engine.flow && typeof ES.engine.flow.errorKind === 'function' ? ES.engine.flow.errorKind(err) : null;
+      if (!trial) { if (sess.replaceTrial(null, 'generator: ' + (err && err.message || err), ek)) setTimeout(loop, 0); return; }
       var place = trial.meta && trial.meta.decision ? ES.ui.sessionInfo.pathPlace(set.exId, trial.meta.decision.path) : null;
       if (place) {                                   // Path mode shows its stage and step (RV P4)
         title.textContent = place.stage;

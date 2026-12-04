@@ -208,17 +208,18 @@
      prepared in time is the connection's or the device's ('sounds'); a trial the app failed to make, or a render that
      threw for another reason, is the app's ('error'), and the Results screen says so. */
   var SOUND_FAIL = /pack .*(could not be loaded|took too long|loaded without)|cannot load the pack|missing clip|cannot decode|decode failed|Web Audio is not available|took too long to prepare|offline render|no sound to play|^skipped$/i;
-  function failKind(reason) {
+  function failKind(reason, engineKind) {
     var r = String(reason || 'skipped');
     if (r === 'voided') return 'voided';
-    if (/^generator:/.test(r)) return 'error';
+    if (engineKind === 'material') return 'material';       // the engine's tag (flow.errorKind): nothing in this build
+    if (engineKind === 'code' || /^generator:/.test(r)) return /in this build/.test(r) ? 'material' : 'error';
     return SOUND_FAIL.test(r) ? 'sounds' : 'error';
   }
-  function replaceTrial(trial, reason) {
+  function replaceTrial(trial, reason, engineKind) {
     var set = currentSet();
     if (!set) return false;
     set.replacements = (set.replacements || 0) + 1;
-    var kind = failKind(reason);
+    var kind = failKind(reason, engineKind);
     set.fails = set.fails || {}; set.fails[kind] = (set.fails[kind] || 0) + 1;
     if (reason !== 'voided') report('skip', reason || 'skipped');
     var ended = set.replacements > MAX_REPLACE;
@@ -234,7 +235,7 @@
     }
     if (ended) {
       // the screen says why (RV P16): sounds only when a sound really failed to load or prepare (H2b)
-      endSetEarly({ partial: true, reason: kind === 'voided' ? 'voided' : set.fails.sounds ? 'sounds' : 'error' });
+      endSetEarly({ partial: true, reason: kind === 'voided' ? 'voided' : set.fails.sounds ? 'sounds' : set.fails.error ? 'error' : 'material' });
       return false;
     }
     set.salt = set.replacements;

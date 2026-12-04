@@ -497,3 +497,5 @@ from the first open one; per-task notes below as they land):
   app's), shell_packs returning 15/15 (expects the packs the gate names) and fresh_sets 32/32 (Voices on a first day:
   no load at all; returning: beds, cast, words2 before the set, none inside it). ex_a 3/3 and ex_b 7/7 suites passed.
   Unit 512/512 (full run).
+- 10:26 UTC — fix4-engine's H2b tags (flow.errorKind 'code' | 'material') reach the set's end: 'error' and 'material'
+  texts in Results; Settings' Path line says Conversation plays at the edge. tests/unit/ui-sound (4).
