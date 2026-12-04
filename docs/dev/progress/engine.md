@@ -831,6 +831,18 @@ Status: in progress (notes written to resume after a restart).
   any turn's words differ from its clip) → node tests/unit/run.mjs engine-conv (the R17 checks then run in full) →
   node tests/sim/conversation.mjs (real word times; rewrites /tmp/conv-blind) → registry equivalence (vocab11 on the
   stage manifest = the patched value) → commit data/vocab.js; browser suite --only=ex_a.
+- 03:12 render 2 done: 69 of 69 voiced (56 in it, none dropped; 10 roles re-voiced within the class). On the rendered
+  clips (overlay of the render rows; 268 of 277 with recogniser word times): unit engine-conv 20/20 (solver 0
+  failures on 10,000 seeds; option responders within chance ± 0.05 per bin on first hearings; R13 talker responders
+  0.413–0.415 vs 0.416); tests/sim/conversation.mjs PASS: (a) caught-any 0.333 overall (0.323–0.345 per class;
+  anywhere in the exchange 0.308), (b) longest/most/last/each voice and statement-maker exact at 1/k in every class,
+  (c) all 150 scored questions; Monte Carlo through the generator (20,000) agrees. Registry equivalence on a
+  simulated publish: patch = registry.build_vocab, 86,128 bytes identical. Browser ex_conv 38/38 (on the old data,
+  new code). Full unit suite 462/465 (3 failures in others' files: controller timing, planner B1, game C7).
+- Open: data/vocab.js waits for fix3-items' publish (their registry run writes the same value; then
+  patch_conversations.py --check, unit engine-conv without overlay, the sim, commit if anything differs); the lead's
+  blind reader on /tmp/conv-blind; fix3-engine's checks.mjs will flag frequent/seen for Conversation (requests
+  02:08); 65→66 scored exchanges give each player 66 counted Conversation trials in all (R13/R14 limit).
 - 01:37 UTC T1 done: 3126f09 (R15 scorer, score.js hedge foil and intrusions by value, answers.js hedge kind/tip),
   7750139 (held-out categories 1, 3, 4, 5 from the lead's 01:35 check: 97.3 % / clear 99.0 % at 3126f09; new
   tests/unit/engine-typed-r15.test.mjs 301/301 over 175 lines + hedging on real trials; score-typed 309/309). Side
