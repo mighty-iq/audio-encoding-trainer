@@ -1,21 +1,32 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-04 00:38 UTC
+Updated: 2026-12-04 01:10 UTC
 
 ## Phase
-1.1, phase 3 (review, fix, release). M0–M6 are built. Reviews run on the frozen commit 07caae4, which has
-fix-2. Next: a fix round from the reviews, then the final check, then the release candidate and the owner's yes.
+1.1, phase 3 (review, fix, release). M0–M6 are built; M7 reviews of the freeze 07caae4 are in (claims, code,
+stimuli, science, two fresh players; play-through and accessibility still running). Fix round 3 runs on `build` with
+six builders under rulings R14–R17 (CONTRACTS-v1.1 §7). Then: re-checks, final check, release candidate, owner's yes.
 1.0.1 still waits for the owner's yes (branch release-1.0.1).
 Owner checks still open: the 1.0.1 checklist, the lilt blind check (decides D9 melody), the 1.1 test build.
 
-## Running subagents (each reviewer works in its own worktree /tmp/rv11-<name> of 07caae4)
-- fix-2: its final full browser run is going in the main checkout; report pending. Its work is in 07caae4.
-- RV11-code, RV11-play, RV11-stimuli, RV11-science, RV11-a11y each write docs/dev/reviews/RV11-<name>.md.
-- Fresh players A and B write /tmp/rv11-freshA/FRESH-A.md and /tmp/rv11-freshB/FRESH-B.md (lead copies them in).
+## Running subagents (fix round 3; briefs docs/dev/briefs/fix3-*.md; one writer per path)
+- fix3-items: R14 memory responder, cue-matched foils, crossed item sets re-rendered; draws only from loaded packs;
+  other stimuli findings.
+- fix3-conv: R17 Conversation options and who-said-it; blind set in /tmp/conv-blind/ for the lead's blind reader.
+- fix3-engine: R15 typed hedges, typo and number/time forms, B9 floor for typed slots, typing sims, R14 c skips,
+  day counting by sitting, Crowd first for new players.
+- fix3-game: R16 level counts growth, mark/season/Chimera texts, weekly session count, packs for Daily minute and
+  yardsticks.
+- fix3-core: pack gate loads what a set needs (no mid-set loads), one storage budget (year-long test), save fixes.
+- fix3-ui: Seek tutorial, the first two minutes, Home/Lab fixes, texts, licence texts, hedge note.
+- Still reviewing 07caae4: RV11-play, RV11-a11y (findings go to the builders above).
 - m7-guide waits for the release commit (final fact check, re-shot figures, version 1.1.0, D9 melody state).
-- RV11-claims is done (89acc0d): 1 high (C11-01: on level dials the mark text claims twice the gain), 3 medium
-  (C11-02 the "one placebo-controlled study" line, C11-03 Far/Echo Help says every trial has a real recording,
-  C11-04 the README still describes 1.0.1), 7 low.
+
+## Review results (docs/dev/reviews/)
+- High: Conversation answerable from text (FRESH-A H1, S11-01); Crowd call sign + memory (S11-02); memory responder
+  0.70–0.87 in four exercises (S11-03); typed hedges score right (science H1); level grows for non-learners
+  (science H2); mark text claims twice the gain (C11-01); Seek has no example before a timed board (FRESH-B H1);
+  packs load mid-set (RV11-code H1). Medium and low: see each file.
 
 ## Done since the last milestone
 - fix-2 (9d9c01d…07caae4): Conversation in the planner and Home; R13 who-said-it balance; measured-room
@@ -35,8 +46,10 @@ Owner checks still open: the 1.0.1 checklist, the lilt blind check (decides D9 m
 - 1.0.1 candidate (release-1.0.1): see the 1.0.1 lines above; privacy_check clean on every push.
 
 ## Next three steps
-1. Collect fix-2 and the seven open reviews; write one fix list (docs/dev/briefs/fix-3.md) with an owner per file;
-   launch the fix round on `build`.
+1. Forward RV11-play and RV11-a11y findings to the fix3 builders; collect their reports; run the independent
+   checks: blind Conversation reader (fresh agent on /tmp/conv-blind/questions.json), typed agreement on the held-out
+   set (/tmp/rv11sci-private/agree.mjs, never shown to builders), R14/R16 sims with new seeds, full browser suites
+   on a new freeze; a fresh player for Seek and the tutorials.
 2. Release steps: version 1.1.0, single file, sw.js precache, README "What's new in 1.1", guide final facts,
    announcement, final check table (every fixed requirement and BRIEF instruction), release candidate test build
    and the 1.1 checklist page; ask the owner's yes.
