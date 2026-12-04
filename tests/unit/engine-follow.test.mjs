@@ -105,7 +105,9 @@ export const tests = [
     const plan2 = E.planner.session({ learner: lr, log: { sessions: [] }, now, mode: 'edge', minutes: 15, rng: ES.core.rng('d1b') });
     assert.equal(plan2.phase, 'all');
     const exs = new Set(plan2.sets.map((s) => s.exId));
-    plan2.packs.forEach((p) => assert.ok(P[p].stage !== 'lab' && P[p].exercises.some((ex) => exs.has(ex)), p));
+    // a pack an exercise of the plan reads as its own, or one of its targets (packs.TARGETS: Conversation's beds and
+    // natural voices, Far's and Seek's natural voices; fix3-core)
+    plan2.packs.forEach((p) => assert.ok(P[p].stage !== 'lab' && (P[p].exercises.some((ex) => exs.has(ex)) || [...exs].some((ex) => ((E.packs.TARGETS || {})[ex] || []).includes(p))), p));
     // later material is drawn from the second day (natural voices, measured rooms, later packs)
     let later = 0;
     const sc2 = E.flow.start('far', { learner: lr, mode: 'edge', seed: 'd1:later', trials: 40, breadth: 1 });

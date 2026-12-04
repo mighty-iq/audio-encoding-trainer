@@ -399,6 +399,13 @@
     }
     var alive = run && run.left > 0 && (!family || run.family === family) && cands.some(function (d) { return d.id === run.dial; });
     if (!alive) run = set.run = newRun(ex, ctx, lr, rng, md, set, mode, ck, zs, family, act, cands, comfort);
+    // a held step that the player keeps missing comes one step down (blocked runs last the whole set; RV11-play P1);
+    // flow.answer keeps the run's last outcomes (run.res: 1 right, 0 a miss)
+    if (run.level !== null && run.len >= 99 && !run.review && Array.isArray(run.res) && run.res.length >= STEP_DOWN.of) {
+      var rd = E.dialDef(ex, run.dial), last = run.res.slice(-STEP_DOWN.of), miss = last.filter(function (x) { return !x; }).length;
+      var low = rd && S.isLive(rd) ? rd.min + 1 : rd ? rd.min : 0;
+      if (rd && miss >= STEP_DOWN.misses && run.level > low) { run.level--; run.res = []; run.down = (run.down || 0) + 1; out.stepDown = true; }
+    }
     run.left--; run.n++;
     out.focus = run.dial; out.run = { n: run.n, len: Math.min(run.len, 99), review: !!run.review };
     var d = E.dialDef(ex, run.dial), cnd = S.condOf(ex, run.dial, run.level !== null ? run.level : comfort[run.dial], family);
@@ -445,7 +452,8 @@
       if (out.p < md.floor) {
         act.forEach(function (x) { if (x !== d && pins[x.id] === undefined) dials[x.id] = easiest(x); });
         out.p = pAt(lr, ex, ck, act, dials, zs);
-        while (out.p < md.floor && dials[run.dial] > d.min) { dials[run.dial]--; run.level = dials[run.dial]; out.p = pAt(lr, ex, ck, act, dials, zs); }
+        var lowest = S.isLive(d) ? d.min + 1 : d.min;          // a live kind stays at a moving step (RV11-play P2)
+        while (out.p < md.floor && dials[run.dial] > lowest) { dials[run.dial]--; run.level = dials[run.dial]; out.p = pAt(lr, ex, ck, act, dials, zs); }
         if (out.p < md.floor) out.floor = true;
       }
     } else {
@@ -476,6 +484,14 @@
     var s = E.stage.switchCost(E.stage.record(lr, ex, ck, fam)).s;
     return Math.max(0, Math.min(0.15, s));
   }
+  // The player's first two training days of the exercise (today included): days with scored practice of it.
+  function earlyDays(lr, ex) {
+    if (!E.dose) return false;
+    var today = E.dose.dayOf ? E.dose.dayOf(lr) : E.dose.dayKey(lr.clock());
+    return E.dose.trainingDays(lr, ex, 1).filter(function (d) { return d !== today; }).length < 2;
+  }
+  // RV11-play P1: a blocked set steps its held condition one step easier after 4 misses in its last 6 trials
+  var STEP_DOWN = { misses: 4, of: 6 };
   // A new run: a short review of a mastered level (B3), the kind that just entered (D9), else the 1.0 choice.
   function newRun(ex, ctx, lr, rng, md, set, mode, ck, zs, family, act, cands, comfort) {
     var S = E.stage, sched = set.sched, run = { family: family, n: 0, review: false, level: null };
@@ -495,6 +511,13 @@
     var chosen = choose(lr, ex, ck, probeAll(lr, ex, ck, act, pool, comfort, md.target, rng, zs), ctx, family, mode, rng, md);
     run.dial = chosen.d.id;
     if (S.holdsLevel(ex, run.dial, chosen.dials[run.dial])) run.level = chosen.dials[run.dial];
+    // D9 (RV11-play P2): a live kind is held at a moving step, never at "none" (step 0): an entering kind starts at its
+    // first moving step (3 dB, ±20 %) and the level dial pays for it inside the run (decideRun)
+    if (run.level !== null && S.isLive(chosen.d) && run.level <= chosen.d.min) run.level = chosen.d.min + 1;
+    if (set.forcedKind && S.liveId(chosen.d) === sched.forceKind) run.entering = true;
+    // RV11-play P1: on a player's first two training days of the exercise a held step goes no further than the dial's
+    // prior mean (a beginner's first Crowd sets are not held at the near-twin step, nor Repair's at "fading out")
+    if (run.level !== null && !S.isLive(chosen.d) && earlyDays(lr, ex)) { var capL = Math.max(chosen.d.min, Math.floor(chosen.d.prior.m)); if (run.level > capL) run.level = capL; }
     var cnd = S.condOf(ex, run.dial, run.level !== null ? run.level : chosen.dials[run.dial], family);
     var stg = set.forcedKind && S.liveId(chosen.d) === sched.forceKind ? 'blocked' : S.stageFor(set, cnd);
     run.len = Math.max(S.runLength(stg, cnd, rng), set.newFamilyBlock || 0);
@@ -517,7 +540,9 @@
       var moved = false;
       ids.forEach(function (id) {
         var d = E.dialDef(ex, id), x = dials[id], nx = d.kind === 'ord' ? x - 1 : x - d.dir * d.step * 2;
-        if (d.kind === 'ord' ? nx >= d.min : (d.dir > 0 ? nx >= d.min : nx <= d.max)) { dials[id] = lr.snap(d, nx); moved = true; (out.eased = out.eased || {})[id] = dials[id]; }
+        // a live kind held at a moving step is eased no further than its first moving step (RV11-play P2)
+        var low = d.kind === 'ord' && E.stage && E.stage.isLive(d) && x > d.min ? d.min + 1 : d.min;
+        if (d.kind === 'ord' ? nx >= low : (d.dir > 0 ? nx >= d.min : nx <= d.max)) { dials[id] = lr.snap(d, nx); moved = true; (out.eased = out.eased || {})[id] = dials[id]; }
       });
       if (!moved) break;
       out.p = pAt(lr, ex, ck, act, dials, zs);

@@ -44,7 +44,9 @@
   D.crowd = [
     // one other voice: |level difference| 12 → 0 dB, louder voice drawn per trial (A1); more: the ratio down to 0 dB
     // (R4), the others spread ±4 dB around it
-    cont('tmr', 'The voice you follow vs the others', 'dB', -15, 12, 0.5, -1, { start: 8, slope: 0.18, prior: { m: -3, s: 5 } }),
+    // prior centred on what the sets deliver (RV11-play P1): the ratio never goes below 0 dB (R4), so a prior below it
+    // credited every beginner with level headroom no set can use, and the plan spent it on voice similarity
+    cont('tmr', 'The voice you follow vs the others', 'dB', -15, 12, 0.5, -1, { start: 8, slope: 0.18, prior: { m: 0, s: 5 } }),
     ord('talkers', 'Other voices', 'voices', [1, 2, 3], ['1 other voice', '2 other voices', '3 other voices'],
       { slope: 0.7, prior: { m: 2, s: 1 } }),
     // level 1 = same sex 2–6 semitones apart (B10, Darwin 2003: R10 §2), level 3 = the near-twin (items/data.js)

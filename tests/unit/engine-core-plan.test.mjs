@@ -18,7 +18,9 @@ export const tests = [
       const lr = E.learner.create(null, () => T0);
       lr.state.assign = { schedule: 'blocked-first', amount: i % 2 ? 40 : 80, at: 0 };
       const p = E.planner.session({ learner: lr, log: all(E), minutes: 15, rng: ES.core.rng('pl' + i), now: T0 });
-      assert.ok(p.sets.length >= 3 && p.sets.length <= 7, 'sets ' + p.sets.length);
+      // a sitting ends once its exercises have their amounts (RV11-play P6: no sets past the day's amount), so it may hold
+      // only the two sets of one exercise's amount (Strange voices: 40 answered and 40 heard)
+      assert.ok(p.sets.length >= 2 && p.sets.length <= 7, 'sets ' + p.sets.length);
       assert.ok(trainEx(p).length <= 3, trainEx(p).join(','));
       p.sets.forEach((s, k) => { cnt[s.exId] = (cnt[s.exId] || 0) + 1; if (k && trainEx(p).length > 1) assert.notEqual(s.exId, p.sets[k - 1].exId, 'twice in a row'); });
       assert.ok(p.sets.every((s) => !s.interlude), 'no 1.0 exposure interludes');

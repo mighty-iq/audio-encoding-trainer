@@ -182,7 +182,9 @@
       // the player's own confusion: this answer heard as that word (A2: it can come back as this word's foil)
       var sl = spec.question.slots[i], ans = sl && sl.answer, pk = r.picked;
       if (ans && pk && typeof pk === 'string' && ans !== NOT_THERE && pk !== NOT_THERE && sl.kind !== 'locate' && (sl.options || []).indexOf(pk) >= 0) {
-        var key = String(ans).toLowerCase(), c = st.conf[key] = (st.conf[key] || []).filter(function (w) { return w !== String(pk).toLowerCase(); });
+        // the key moves to the end (the store keeps the most recently written confusions: RV11-code M1, fix3-core)
+        var key = String(ans).toLowerCase(), c = (st.conf[key] || []).filter(function (w) { return w !== String(pk).toLowerCase(); });
+        delete st.conf[key]; st.conf[key] = c;
         c.push(String(pk).toLowerCase()); if (c.length > P.confKeep) c.splice(0, c.length - P.confKeep);
       }
     });

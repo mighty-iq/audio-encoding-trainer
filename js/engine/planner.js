@@ -207,6 +207,10 @@
     if (fex && avail.indexOf(fex) < 0) fex = null;
     if (fex && ES.core.hash(D.dayKey(now) + ':focus:' + (lr.state.seed || '')) % 2 && order.indexOf(fex) < 0) fex = null;
     if (fex) { add(fex, 'edge'); role[fex] = 'edge'; }
+    // 3b. the plateau's dose lever (B4): its exercise comes first in its next sessions, as the edge, with time kept for
+    // its full amount (RV11-play P5)
+    var dosed = Object.keys(lr.state.plat || {}).filter(function (ex) { var p = lr.state.plat[ex]; return p && p.doseN > 0 && avail.indexOf(ex) >= 0 && !D.today(ex, { learner: lr, now: now }).reached; });
+    dosed.forEach(function (ex) { add(ex, 'edge'); role[ex] = 'edge'; });
     // 4. a new player's first exercises (up to three not yet played, the owner's priorities first; Crowd opens: loud
     // places are the owner's first priority and its tutorial is the shortest of the first day's, FRESH-A-11 M4)
     var intro = [];
@@ -216,14 +220,15 @@
     }
     // 5. a weighted draw among the rest (exercises not trained lately weigh more; a dose lever doubles; rests cut);
     // while a new player still meets exercises, no other new one joins (FRESH-B C1)
-    var guard = 0;
+    var guard = 0, misfit = {};
     while (order.length < maxEx && guard++ < 20 && !(order.length >= 2 && planSec(order) >= budget)) {
-      var cand = avail.filter(function (ex) { return order.indexOf(ex) < 0 && (!intro.length || pl[ex]) && !(startedToday.indexOf(ex) >= 0 && D.today(ex, { learner: lr, now: now }).reached); });
+      var cand = avail.filter(function (ex) { return order.indexOf(ex) < 0 && !misfit[ex] && (!intro.length || pl[ex]) && !(startedToday.indexOf(ex) >= 0 && D.today(ex, { learner: lr, now: now }).reached); });
       if (!cand.length) break;
       var ww = cand.map(function (ex) { var p = lr.state.plat[ex] || {}; return w[ex] * (1 + 0.25 * daysSince(lr, ex, now)) * (p.doseN > 0 ? 2 : 1); });
       var pick = C().weighted(rng, cand, ww);
-      // another exercise joins only when the sitting can still give each its amount (B1: the rest on other days)
-      if (order.length && planSec(order.concat([pick])) > budget * 1.1) break;
+      // another exercise joins only when the sitting can still give each its amount (B1: the rest on other days); one
+      // that does not fit is passed over and the draw goes on (RV11-play P6)
+      if (order.length && planSec(order.concat([pick])) > budget * 1.1) { misfit[pick] = 1; continue; }
       add(pick);
     }
     // the day's edge exercise: Focus's, else the one already chosen today, else the first new one of the day
@@ -254,21 +259,31 @@
       var alt = open.filter(function (ex) { return ex !== last; }), pool = alt.length ? alt : open;
       var has = function (ex) { return sets.some(function (x) { return x.exId === ex && !x.check; }) ? 1 : 0; };
       var nx = pool.slice().sort(function (a, b) { return has(a) - has(b) || queue[b] - queue[a] || turn.indexOf(a) - turn.indexOf(b); })[0], sec = setSec(nx, E.dialMeta[nx].setTrials, !!D.listenPlan(nx, lr));
-      if (sets.length && used + sec > budget * 1.1) break;
+      // the dose lever's exercise gets every set of its amount (up to a quarter over the sitting's time); another
+      // exercise's set goes in only when that time stays free (RV11-play P5)
+      var keep = dosed.filter(function (ex) { return ex !== nx; }).reduce(function (a, ex) { return a + Math.max(0, queue[ex]) * setSec(ex, E.dialMeta[ex].setTrials, !!D.listenPlan(ex, lr)); }, 0);
+      if (dosed.indexOf(nx) >= 0 ? sets.length && used + sec > budget * 1.25 : sets.length && used + sec + keep > budget * 1.1) {
+        if (dosed.indexOf(nx) < 0 && keep > 0) { queue[nx] = 0; continue; }
+        break;
+      }
       var s = mkSet(nx, 'normal');
       if (intro.indexOf(nx) >= 0 && !sets.some(function (x) { return x.exId === nx; })) s.newEx = true;
       if (fex && nx === fex) s.focusEx = true;
       sets.push(s); used += sec; queue[nx]--; last = nx;
     }
-    // time left over: more sets of the sitting's exercises (never a fourth exercise)
-    var k = 0;
-    while (order.length && used + 120 < budget && k++ < 12) {
-      // (Focus mode: the other exercise first, so the target keeps about its 1.0 share)
-      var lt = fex ? turn.filter(function (ex) { return ex !== fex; }).concat([fex]) : turn;
-      var nx2 = lt.filter(function (ex) { return ex !== last; })[0] || lt[0], sec2 = setSec(nx2, E.dialMeta[nx2].setTrials, !!D.listenPlan(nx2, lr));
-      if (used + sec2 > budget * 1.1) break;
-      var s2 = mkSet(nx2, 'normal'); if (fex && nx2 === fex) s2.focusEx = true;
-      sets.push(s2); used += sec2; last = nx2;
+    // time left over (RV11-play P6): another exercise whose sets fit (never a fourth), never more sets of an exercise
+    // past its day's amount; else the sitting ends early (B1: nothing rewards play past the amount)
+    var k = 0, tried = {};
+    while (order.length < maxEx && used + 120 < budget && k++ < 8) {
+      var rest = avail.filter(function (ex) { return order.indexOf(ex) < 0 && !tried[ex] && (!intro.length || pl[ex]) && !D.today(ex, { learner: lr, now: now }).reached; });
+      if (!rest.length) break;
+      var nx2 = C().weighted(rng, rest, rest.map(function (ex) { return w[ex] * (1 + 0.25 * daysSince(lr, ex, now)); }));
+      tried[nx2] = 1; role[nx2] = 'other';
+      // only one whose whole amount fits: practice spread thinly can stay below what a day needs (B1)
+      var sec2 = setSec(nx2, E.dialMeta[nx2].setTrials, !!D.listenPlan(nx2, lr));
+      if (used + need(nx2) * sec2 > budget * 1.1) continue;
+      order.push(nx2);
+      for (var q2 = need(nx2); q2 > 0 && used + sec2 <= budget * 1.1; q2--) { sets.push(mkSet(nx2, 'normal')); used += sec2; last = nx2; }
     }
     function mkSet(ex, kind) {
       var s = { exId: ex, trials: E.dialMeta[ex].setTrials, kind: kind, interlude: null, role: role[ex] || 'other' };

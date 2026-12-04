@@ -265,6 +265,8 @@
     if (st.anchor) { set.sinceAnchor = 0; set.anchorGap = 3 + (sc.rng.fork('g' + sc.i).next() < 0.5 ? 0 : 1); set.misses = 0; }
     else if (!st.warmup) set.sinceAnchor++;
     set.misses = res.prop < 0.5 ? set.misses + 1 : 0;
+    // the held run's last outcomes (controller: a blocked set steps its held condition down after 4 misses in 6)
+    if (set.run && !st.anchor && !st.warmup && !isCatch && !memo) { var rr = set.run.res = set.run.res || []; rr.push(res.prop < 0.5 ? 0 : 1); if (rr.length > 6) rr.shift(); }
     if (spec.meta.family) set.lastFamily = spec.meta.family;
     var tv = spec.meta.voices && spec.meta.voices[0];
     if (tv) { sc.recentVoices.unshift(tv); if (sc.recentVoices.length > 3) sc.recentVoices.pop(); }

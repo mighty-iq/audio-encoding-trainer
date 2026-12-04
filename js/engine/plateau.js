@@ -172,6 +172,13 @@
     if (!t || !t.flat) return null;
     for (var pi = 1; pi < persist; pi++) { var tp = flatAt(ex, all, all.length - pi, win, band, cfg); if (!tp || !tp.flat) return null; }
     var lastN = t.win, ys = t.ys;
+    // RV11-play P16: no card in a fresh-ears sitting (a slip there is the break itself), nor when the window holds a
+    // break of more than 14 days between two of its sessions (a trend across a long break is the break). A window that
+    // merely spans more than 14 days is an exercise trained every few days: still checked (the span alone cut the
+    // simulated detection of real stalls from 45 % to 13 %).
+    var ls = (log.sessions || [])[(log.sessions || []).length - 1];
+    if (ls && (ls.sets || []).some(function (x) { return x && x.kind === 'fresh'; })) return null;
+    for (var wi = 1; wi < lastN.length; wi++) { var a0 = lastN[wi - 1].s, a1 = lastN[wi].s; if (a0 && a1 && (a1.start || 0) - (a0.end || a0.start || 0) > 14 * 86400000) return null; }
     if (v11()) return check11(ex, opts, lr, log, now, cfg, t, all, pl);
     // next applicable breaker
     var k = pl.k === undefined ? 0 : (pl.k + 1) % ORDER.length, today = sameDayCount(log, now), guard = 0, kind;
@@ -205,6 +212,13 @@
       trend: { slope: t.slope, lo: t.lo, hi: t.hi, sessions: win, last: ys[ys.length - 1], slipped: slipped }, chimera: true };
   }
   // ---- 1.1 diagnosis (B4)
+  // the day's amount in the words the player sees: trials, or answers and trials where a trial asks several questions
+  // (Echo, Conversation, Seek: dose.UNIT), and heard items in accent work (RV11-play P5)
+  function amountText(ex, amt) {
+    var unit = (E.dose.UNIT || {})[ex] || 1, trials = Math.ceil(amt.scored / unit);
+    var s = unit > 1 ? 'about ' + amt.scored + ' answers in ' + trials + ' trials' : 'about ' + amt.scored + ' trials';
+    return amt.total > amt.scored ? s + ' and ' + (amt.total - amt.scored) + ' heard' : s;
+  }
   function check11(ex, opts, lr, log, now, cfg, t, all, pl) {
     var D = E.dose, S = E.stage, ck = lr.ctxKey(ex, !!opts.headphones), name = NAMES[ex] || ex, hist = pl.hist || [];
     var today = sameDayCount(log, now), target = focusTarget(opts), mode = modeOf(opts);
@@ -236,7 +250,7 @@
     var kindName = unlockable.length ? (S.kindFamily(ex, unlockable[0]) ? S.FAMILY[S.kindFamily(ex, unlockable[0])] : S.LIVE[unlockable[0]]) : '';
     var text = {
       dose: name + ' got less than its daily amount on ' + under.length + ' of its last ' + days.length + ' training days, and practice spread thinly can stay below what a day needs. ' +
-        'Its next 5 sessions give it the full block (about ' + amt.scored + (amt.total > amt.scored ? ' answered and ' + (amt.total - amt.scored) + ' heard' : ' trials') + ') and bring it up more often.',
+        'Its next 5 sessions put it first and keep time for its full daily amount (' + amountText(ex, amt) + ').',
       stage: rec.s === 'random' ? 'Mixing slows down: ' + name + ' keeps each kind of trial for 5 to 8 trials in a row again, so each can settle before they mix.'
         : name + ' now changes the kind of trial every 5 to 8 trials instead of keeping one for a whole set.',
       material: 'Something new joins ' + name + ': ' + kindName.toLowerCase() + ', voices that change while they talk. It gets a set of its own first, and the other settings ease to pay for it.',

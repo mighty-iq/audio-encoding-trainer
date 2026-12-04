@@ -61,9 +61,9 @@
     'conversation.similar': ['Women and men', 'Same-sex voices', 'Same sex, similar pitch']
   };
   var PREFIX = { 'crowd.space': 'Voices ', 'far.rt60': 'Echo ', 'echo.details': '', 'seek.decoys': '', 'voices.cast': '' };
-  // the accent family is voices from speech models built for other languages reading English (RV-stimuli ST-08): its
-  // label is the Strange exercise's own name for it (js/ex/strange.js), short enough for the one-line label
-  var FAMILY = { accent: 'Other-language model', fast: 'Fast speech', whisper: 'Whisper', phone: 'Phone line', muffled: 'Through a wall', vocoded: 'Robot voice',
+  // the accent family is voices from speech models built for other languages reading English (RV-stimuli ST-08): plain
+  // words for its label (RV11-play P12), short enough for the one-line label
+  var FAMILY = { accent: 'Voice from another language', fast: 'Fast speech', whisper: 'Whisper', phone: 'Phone line', muffled: 'Through a wall', vocoded: 'Robot voice',
     uneven: 'An uneven talker' };
   var LIVE = { swell: 'Loudness moves', pace: 'Uneven pace' };
   // Strange families that are a live kind (dials.js: 'uneven' is D9's pace as a family): they enter like a kind.
@@ -108,6 +108,8 @@
     // a change of the dial that carries the difficulty is a change of configuration: confusable (B2 runs ≥ 5)
     if (k === 'level') return { id: ex + ':' + focus, label: NAME[key] || cap(d.label), family: 'focus', kind: 'confusable' };
     var i = Math.max(d.min, Math.min(d.max, Math.round(+value || 0))), lv = d.levels ? d.levels[i] : String(value);
+    // a live kind at step 0 moves nothing: no condition label ("Loudness moves · none"; RV11-play P2)
+    if (isLive(d) && i <= d.min) return { id: ex + ':' + focus + ':' + i, label: '', family: liveId(d), kind: 'confusable' };
     var label = LEVELS[key] && LEVELS[key][i] !== undefined ? LEVELS[key][i] : isLive(d) ? LIVE[liveId(d)] + ' · ' + lv
       : LEVELS[key] ? cap(lv) : (PREFIX[key] !== undefined ? PREFIX[key] + lv : cap(d.label) + ': ' + lv);
     if (key === 'crowd.space') label = lv === 'same place' ? 'Voices in the same place' : 'Voices ' + lv + ' apart';
@@ -298,7 +300,8 @@
   // days and passed again on a later day (it held after a night); then reviewed on the next 4 training days.
   function passLevel(lr, ex, ck, s, today) {
     var d = dialOf(ex, s.focus), lv = Math.round(s.dials[s.focus]), m = lr.state.mast = lr.state.mast || {};
-    for (var L = d.min; L < lv; L++) {
+    // a live kind's step 0 moves nothing: nothing to master or review there (RV11-play P2)
+    for (var L = isLive(d) ? d.min + 1 : d.min; L < lv; L++) {
       var k = ck + '|' + s.focus + ':' + L, r = m[k] || (m[k] = { days: [], done: '', left: 0, ld: '' });
       if (r.done || r.days[r.days.length - 1] === today) continue;
       if (r.days.length >= 2) { r.done = today; r.left = GATE.reviewDays; r.ld = ''; } else r.days.push(today);

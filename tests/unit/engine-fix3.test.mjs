@@ -1,7 +1,8 @@
 // fix3-engine (brief docs/dev/briefs/fix3-engine.md): typed slots keep B9's floor where the tapped step has it and the
 // typed offset may go below 0 (RV11-science M4); trials memory could answer train but are no evidence (R14 c); a
 // sitting across midnight is one training day, day rows are found by their day and a clock that goes back counts no
-// day twice (RV11-science L8, RV11-code L3, L4); a new player's first session opens with Crowd (FRESH-A-11 M4).
+// day twice (RV11-science L8, RV11-code L3, L4); a new player's first session opens with Crowd (FRESH-A-11 M4); held
+// steps on the first two days and after repeated misses, entering live kinds and their labels (RV11-play P1, P2, P12).
 // Run: node tests/unit/run.mjs engine-fix3
 import { loadEngine } from '../sim/load.mjs';
 
@@ -111,6 +112,52 @@ export const tests = [
     lr.state.sit = null;
     E.stage.after({ lr, set: { sched: { ck: 'far', kinds: {} } }, ex: 'far', learn: true, day: d6 }, { setting: {}, meta: {} }, { prop: 1 });
     assert.equal(roll.d, d7, 'stays on the 7th'); assert.equal(roll.days, 0, 'no extra training day'); assert.equal(roll.dn, 46);
+  } },
+  { name: 'RV11-play P1: a beginner\'s held steps stay at the prior mean on the first two days; a blocked set steps down after 4 misses in 6', fn(ES, assert) {
+    const E = ES.engine;
+    let now = local(2026, 0, 5, 18, 0);
+    const lr = E.learner.create(null, () => now);
+    lr.state.seed = 'p1'; lr.state.assign = { schedule: 'blocked-first', amount: 40, at: now };
+    let maxSim = 0;
+    for (let set = 0; set < 3; set++) {
+      const sc = E.flow.start('crowd', { learner: lr, mode: 'edge', seed: 'p1:' + set, trials: 24 });
+      let sp;
+      while ((sp = E.flow.next(sc))) { if (!sp.setting.warmup && !sp.setting.anchor) maxSim = Math.max(maxSim, sp.setting.dials.similar || 0); E.flow.answer(sc, sp, { picks: sp.question.slots.map((x) => x.answer) }); now += 7000; }
+      E.flow.end(sc);
+    }
+    assert.ok(maxSim <= Math.floor(E.dialDef('crowd', 'similar').prior.m), 'held voice similarity on day 1: ' + maxSim);
+    // later: a held step the player keeps missing comes down
+    for (let d = 1; d <= 3; d++) E.dose.note(lr, 'crowd', 's', 40, new Date(local(2026, 0, 5 + d, 18, 0)).toDateString());
+    now = local(2026, 0, 9, 18, 0);
+    const sc2 = E.flow.start('crowd', { learner: lr, mode: 'edge', seed: 'p1:miss', trials: 24, focus: 'similar' });
+    let sp2, first = null, wrong = (sl) => sl.options.find((o) => o !== sl.answer);
+    while ((sp2 = E.flow.next(sc2))) {
+      if (!sp2.setting.warmup && !sp2.setting.anchor && first === null) first = sp2.setting.dials.similar;
+      E.flow.answer(sc2, sp2, { picks: sp2.question.slots.map(wrong) }); now += 7000;
+    }
+    const run = sc2.set.run;
+    assert.ok(first === 0 || (run && run.down >= 1), 'stepped down from ' + first + ': ' + JSON.stringify(run && { level: run.level, down: run.down, len: run.len }));
+  } },
+  { name: 'RV11-play P2/P12: an entering live kind starts at its first moving step, never "none"; plain names for conditions', fn(ES, assert) {
+    const E = ES.engine;
+    let now = local(2026, 0, 20, 18, 0);
+    const lr = E.learner.create(null, () => now);
+    lr.state.seed = 'p2'; lr.state.first = now - 20 * DAY; lr.state.unlock = { crowd: 'swell' };
+    const sc = E.flow.start('crowd', { learner: lr, mode: 'edge', seed: 'p2', trials: 20 });
+    assert.equal(sc.set.sched.entered, 'swell');
+    let sp, n = 0, still = 0;
+    while ((sp = E.flow.next(sc))) {
+      const c = sp.setting.cond;
+      assert.ok(!c || !/none/.test(c.label || ''), 'label ' + (c && c.label));
+      if (!sp.setting.warmup && !sp.setting.anchor) { n++; if (!(sp.setting.dials.swell >= 1)) still++; }
+      E.flow.answer(sc, sp, { picks: sp.question.slots.map((x) => x.answer) }); now += 7000;
+    }
+    assert.ok(n > 0 && still === 0, still + ' of ' + n + ' trials of the entry set at step 0');
+    const d = E.dialDef('crowd', 'swell');
+    assert.equal(E.stage.condOf('crowd', 'swell', 0).label, '', 'no label at step 0');
+    assert.ok(/3 dB/.test(E.stage.condOf('crowd', 'swell', 1).label));
+    assert.equal(E.stage.FAMILY.accent, 'Voice from another language');
+    assert.ok(d && d.min === 0);
   } },
   { name: 'FRESH-A M4: a new player\'s first session opens with Crowd, then Far and Strange voices', fn(ES0, assert) {
     const ES = real() || ES0, E = ES.engine;
