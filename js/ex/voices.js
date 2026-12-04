@@ -226,16 +226,19 @@
     var setting = { dials: dials, focus: null, anchor: true, warmup: true }, t = null;
     // fix3-ui (FRESH-B M2): the second voice met differs clearly in pitch from the first (≥ 40 Hz where the cast allows),
     // so the first "Who is it?" is the easy kind the step promises
-    var f1 = (f.task || 'meet') === 'meet' && met.length === 1 ? f0Of(met[0]) : null;
-    for (var n = 0; n < 16; n++) {
-      var r = n && rng && typeof rng.fork === 'function' ? rng.fork('apart' + n) : rng, c = null;
-      try { c = G.make(r, setting, { tutorial: true, mode: 'tutorial', breadth: 0, task: f.task || 'meet', met: met, playerSeed: playerSeed() }); }
+    // (the generator meets the next voice of the player's cast order, so a voice too close is passed over, not redrawn)
+    var f1 = (f.task || 'meet') === 'meet' && met.length === 1 ? f0Of(met[0]) : null, skip = [], first = null;
+    for (var n = 0; n < 12; n++) {
+      var c = null;
+      try { c = G.make(rng, setting, { tutorial: true, mode: 'tutorial', breadth: 0, task: f.task || 'meet', met: met.concat(skip), playerSeed: playerSeed() }); }
       catch (e) { k.report('voices tutorial', e); return null; }
       if (!c) break;
-      t = c;
-      var f2 = f1 !== null && c.meta && c.meta.newVoice ? f0Of(c.meta.newVoice) : null;
-      if (f1 === null || f2 === null || Math.abs(f2 - f1) >= 40) break;
+      t = c; if (!first) first = c;
+      var nv = c.meta && c.meta.newVoice, f2 = f1 !== null && nv ? f0Of(nv) : null;
+      if (f1 === null || f2 === null || Math.abs(f2 - f1) >= 40 || skip.indexOf(nv) >= 0) break;
+      skip.push(nv);
     }
+    if (f1 !== null && t && t.meta && t.meta.newVoice && Math.abs((f0Of(t.meta.newVoice) || f1) - f1) < 40) t = first;   // none apart: the first draw
     if (!t) return null;
     if (t.meta && t.meta.task === 'meet' && t.meta.newVoice) tut.byStep[i] = t.meta.newVoice;
     t.setting = t.setting || setting;

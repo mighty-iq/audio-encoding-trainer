@@ -55,7 +55,7 @@ def t_open(browser, base, rel, ctx):
         p.locator('[data-lab-run-now="open"]').click()
         p.wait_for_selector('[data-lab-start]')
         intro = p.inner_text('.lab-panel')
-        checks.ok('Practice run 1 of 2' in intro and 'New sentences for you: 68' in intro, 'Open sentences intro: practice 1 of 2, 68 new sentences (%s)' % label, intro[:300])
+        checks.ok('first of two practice runs' in intro and 'New sentences for you: 68' in intro, 'Open sentences intro: the first of two practice runs, 68 new sentences (%s)' % label, intro[:300])
         try:
             n = run_open(p, checks, shot)
         except Exception as e:  # noqa: BLE001
@@ -71,7 +71,7 @@ def t_open(browser, base, rel, ctx):
             p.locator('[data-lab-run-now="open"]').click()
             p.wait_for_selector('[data-lab-start]')
             intro2 = p.inner_text('.lab-panel')
-            checks.ok('Practice run 2 of 2' in intro2 and 'New sentences for you: 58' in intro2, 'second run: practice 2 of 2, 58 left', intro2[:300])
+            checks.ok('second of two practice runs' in intro2 and 'New sentences for you: 58' in intro2, 'second run: the second of two practice runs, 58 left', intro2[:300])
             run_open(p, checks, shot)
             items = p.evaluate("() => ES.core.store.get('lab').runs.filter(r => r.probe === 'open').flatMap(r => r.items)")
             checks.eq(len(items), len(set(items)), 'E5: no sentence twice across runs')

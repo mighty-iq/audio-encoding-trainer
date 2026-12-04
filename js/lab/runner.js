@@ -92,7 +92,8 @@
       u.el('h1', { 'data-autofocus': '' }, def.name),
       u.el('p', { class: 'lead' }, def.short),
       u.el('p', null, [u.el('strong', null, 'How to answer: '), def.answerHow]),
-      u.el('p', { class: 'hint' }, practice ? (pr > 1 ? 'Practice ' + (done + 1) + ' of ' + pr + ': it gets you used to the task and does not count toward your trend.' : 'This first run is practice: it gets you used to the task and does not count toward your trend.') +
+      // FRESH-B L10: one counter on the intro (the bar's "Part 1 of 2"); the practice run is said in words
+      u.el('p', { class: 'hint' }, practice ? (pr > 1 ? 'This is the ' + (['first', 'second', 'third'][done] || 'next') + ' of ' + (['', 'one', 'two', 'three'][pr] || pr) + ' practice runs: it gets you used to the task and does not count toward your trend.' : 'This first run is practice: it gets you used to the task and does not count toward your trend.') +
         ' Check-ins, practice included, give no right-or-wrong feedback: just your best answer each time.' : 'No right-or-wrong feedback during check-ins: just your best answer each time.'),
       def.id === 'open' ? u.el('p', { class: 'hint', 'data-lab-left': '' }, openLeft()) : null,
       def.id === 'diary' ? null : u.el('p', { class: 'hint' }, 'Sound: ' + (hp ? 'headphones' : 'speaker') + '. Use the same setup each time; a quiet spot helps.'),
