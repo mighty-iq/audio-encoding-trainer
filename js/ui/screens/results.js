@@ -53,11 +53,14 @@
   var SKIPPED = {
     ended: 'You ended it before the first answer, so nothing was counted.',
     sounds: 'Its sounds could not be loaded or prepared (a connection, or this device), so it was passed over. Nothing was counted.',
-    voided: 'Its trials were interrupted too often, so it was passed over. Nothing was counted against you.'
+    voided: 'Its trials were interrupted too often, so it was passed over. Nothing was counted against you.',
+    // fix4-ui (RV11b-code H2b): a trial the app could not make is the app's fault, not the connection's
+    error: 'Earshot could not make its trials (an error in the app, not your connection or device), so it was passed over. Nothing was counted.'
   };
   var ENDED = {
     sounds: 'The set ended here because its sounds could not be loaded or prepared (a connection, or this device).',
-    voided: 'The set ended here because its trials were interrupted too often; nothing was counted against you.'
+    voided: 'The set ended here because its trials were interrupted too often; nothing was counted against you.',
+    error: 'The set ended here because Earshot could not make its next trials (an error in the app, not your connection or device).'
   };
   function actionsFor(S, set) {
     var last = set.index + 1 >= S.sets.length;

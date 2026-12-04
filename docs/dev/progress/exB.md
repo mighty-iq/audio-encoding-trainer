@@ -238,3 +238,9 @@ DECISIONS.md: the law (15 dB by 3 m, d0 0.4 m), the ratchet steps, the catch and
   practice: not counted); Help opens on the game on screen (Trace, the main game, when none is: goal, Trace part,
   tips, bet, then Search's dials and why; Search first during a Search scene); Trace boards and Search scenes enter
   'feedback' before they are recorded, so the bar and heading show the board just played, not the next one.
+- 10:02 UTC — fix4-ui, lead's items from docs/dev/reviews/RV11b-code.md: H1b js/ex/voices.js clipBy and meetClips
+  draw through ES.engine.items.data.drawableOf (packs that are in now), so a meet trial's introduction and the "Compare"
+  replays never start a pack load between trials (a first-day meet keeps the engine's own clip and adds only loaded
+  ones); L2b js/ex/voices-own.js maskerPool the same. tests/unit/ex-voices-packs (2; with the old code: 59 clips
+  outside the gate's packs on a first day); tests/e2e/shell_packs.py part fresh_sets (each exercise in a fresh page,
+  Voices also on a first day).

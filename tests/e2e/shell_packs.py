@@ -448,6 +448,47 @@ def midset(h, c, lazy):
         srv.stop()
 
 
+# fix4-ui (RV11b-code H1b): each exercise in a fresh page, so packs an earlier set loaded cannot hide one a later set
+# reads between trials (Voices read echo and repair mid-set after Far, Repair and Echo had loaded them in one page);
+# Voices also as a first-day player, whose gate loads only the 'first' packs.
+FRESH = [('voices', 4, False), ('voices', 4, True), ('crowd', 2, False), ('far', 2, False), ('strange', 2, False), ('repair', 2, False),
+         ('echo', 1, False), ('conversation', 2, False)]
+
+
+def fresh_sets(h, c, lazy):
+    """8: per exercise, a fresh page: no pack load starts inside its set (returning players; Voices on a first day too)."""
+    srv = Pages()
+    try:
+        for p in lazy.values():
+            srv.hold[p] = 0.4
+        for ex, n, day1 in FRESH:
+            tag = f'fresh page, {ex}' + (' on a first day' if day1 else '')
+            tab = new_tab(h.browser, viewport=(390, 844), real=True, touch=True,
+                          init=preset({'profile': {'v': 1, 'welcomeSeen': 1, 'tutorials': dict(TUTORIALS, conversation=True)}}))
+            pg = tab.page
+            pg.goto(srv.base + '/index.html', wait_until='domcontentloaded', timeout=90000)
+            wait_ready(pg, 60000)
+            close_sheets(pg)
+            if not day1:
+                pg.evaluate("() => { const st = ES.engine.learner.state; st.n = 160; st.d0 = 'Sun Nov 29 2026'; ES.engine.learner.save(); }")
+            ph = pg.evaluate("() => ES.engine.packs.phase(ES.engine.learner)")
+            c.ok((ph == 'first') if day1 else (ph is None), f'{tag}: the player\'s phase ({ph})')
+            pg.evaluate(WATCH)
+            sets = [{'exId': ex, 'trials': n, 'answer': {'force': True, 'mode': 'tap', 'n': 4}}]
+            if not day1:
+                sets[0]['packs'] = 'all'
+            pg.evaluate("(sets) => { ES.ui.sound.unlock(); ES.ui.session.start({ sets }); }", sets)
+            r = drive(pg, 240)
+            c.ok(not r['timeout'] and not r['gate_failed'] and r['trials'] >= 1, f"{tag}: the set played ({r['trials']} trials)", r)
+            loads = pg.evaluate('window.__mid.loads')
+            mid = [x for x in loads if x['mid']]
+            c.ok(not mid, f'{tag}: no pack load started inside the set ({len(loads)} loads before it: ' + ', '.join(sorted({x["name"] for x in loads})) + ')', mid[:6])
+            errors(c, tab, tag)
+            pg.context.close()
+    finally:
+        srv.stop()
+
+
 def run(h):
     c = Checks('packs')
     (OUT / 'packs').mkdir(parents=True, exist_ok=True)
@@ -456,7 +497,7 @@ def run(h):
         c.warn('data/packs.js stages no lazy pack: D1 checks skipped')
         return c
     only = [a[len('--part='):] for a in getattr(h, 'args', ()) if str(a).startswith('--part=')]
-    for part in (first_session, returning, files, midset):
+    for part in (first_session, returning, files, midset, fresh_sets):
         if only and part.__name__ not in only:
             continue
         try:

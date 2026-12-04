@@ -62,3 +62,29 @@ export const tests = {
     assert.equal(r.log.filter((x) => x[0] === 'warm').length, 1, JSON.stringify(r.log));
   }
 };
+
+// fix4-ui (RV11b-code H2b): a set that ends after failed trials blames the sounds only when sounds failed to load or
+// prepare; a trial the app could not make is the app's error (js/ui/session.js failKind; Results' texts).
+import { loadScripts, ROOT } from './run.mjs';
+Object.assign(tests, {
+  'H2b: failed trials are told apart: sounds that could not load or prepare, the app\'s own errors, interruptions'(_, assert, env) {
+    const { win, ES } = env.spawn({ scripts: ['js/core/ns.js', 'js/core/util.js'] });
+    ES.ui.sessionStore = { save() {}, load() { return null; }, clear() {}, rebuild() { return null; } };
+    ES.ui.sessionInfo = { NAMES: {}, flowOk() { return true; }, engineReady() { return true; }, runnable() { return true; }, exInfo() { return {}; } };
+    const errs = loadScripts(win, ['js/ui/session.js']);
+    assert.deepEqual(errs.map((e) => String(e.error)), [], 'session.js loads');
+    const f = ES.ui.session.failKind;
+    assert.equal(f('voided'), 'voided');
+    assert.equal(f('generator: Cannot read properties of undefined (reading \'mix\')'), 'error', 'a trial the app could not make');
+    assert.equal(f('TypeError: x is not a function'), 'error', 'a render that threw for another reason');
+    for (const m of ['cannot load the pack of clip a (echo): pack echo could not be loaded (audio/pack-echo.js)', 'pack cast took too long to load',
+      'missing clip x', 'cannot decode clip y: bad', 'The sound took too long to prepare.', 'offline render timed out', 'Web Audio is not available', 'skipped', undefined]) {
+      assert.equal(f(m), 'sounds', String(m));
+    }
+    const src = require_src();
+    assert.ok(/error: 'Earshot could not make its trials \(an error in the app, not your connection or device\)/.test(src), 'Results has the app-error text');
+  }
+});
+import fs2 from 'node:fs';
+import path2 from 'node:path';
+function require_src() { return fs2.readFileSync(path2.join(ROOT, 'js', 'ui', 'screens', 'results.js'), 'utf8'); }

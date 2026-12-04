@@ -75,7 +75,12 @@
   function durOf(id) { var c = clipMeta(id); return c && c.dur ? c.dur : 1.5; }
   function taskOf(t) { return (t.meta && t.meta.task) || 'who'; }
   function targetOf(t) { var m = t.meta || {}; return m.newVoice || (m.voices && m.voices[0]) || null; }
-  /** A clip by voice v of the same kind as `like` (else any speech clip), never one in `not`. */
+  /* fix4-ui (RV11b-code H1b): the clips these hooks add (a meet trial's introduction, the "Compare" replays) come only
+     from packs that are in now (items/data.js drawableOf: ES.core.loader.present, looked up at the draw; every pack in
+     Node), like the generators' incidental draws, so a Voices set never waits for a pack between trials and works
+     offline before the worker's fill. With nothing else loaded a meet trial keeps the engine's own clip. */
+  function byVoice(x, v, kind) { return (typeof x.drawableOf === 'function' ? x.drawableOf(v, kind) : x.kindsOf(v, kind)) || []; }
+  /** A clip by voice v of the same kind as `like` (else any speech clip), never one in `not`; only from loaded packs. */
   function clipBy(v, like, not, rng) {
     var x = X();
     if (!x) return null;
@@ -83,7 +88,7 @@
     if (k0) kinds.push(k0);
     ['sentence', 'phrase', 'intro', 'word'].forEach(function (k) { if (kinds.indexOf(k) < 0) kinds.push(k); });
     for (var i = 0; i < kinds.length; i++) {
-      var ids = (x.kindsOf(v, kinds[i]) || []).filter(function (c) { return (not || []).indexOf(c) < 0; });
+      var ids = byVoice(x, v, kinds[i]).filter(function (c) { return (not || []).indexOf(c) < 0; });
       if (ids.length) return ids[rng ? rng.int(0, ids.length - 1) : 0];
     }
     return null;
@@ -101,9 +106,9 @@
   function meetClips(v, first, rng) {
     var x = X(), out = [];
     function add(c) { if (c && out.length < 2 && out.indexOf(c) < 0 && !isCallSign(c)) out.push(c); }
-    if (x && v) (x.kindsOf(v, 'intro') || []).forEach(add);
+    if (x && v) byVoice(x, v, 'intro').forEach(add);
     add(first);
-    if (x && v) ['sentence', 'phrase', 'word'].forEach(function (k) { var ids = (x.kindsOf(v, k) || []).slice(); (rng ? rng.shuffle(ids) : ids).forEach(add); });
+    if (x && v) ['sentence', 'phrase', 'word'].forEach(function (k) { var ids = byVoice(x, v, k).slice(); (rng ? rng.shuffle(ids) : ids).forEach(add); });
     return out;
   }
   function prepMeet(t) {

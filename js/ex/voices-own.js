@@ -183,10 +183,13 @@
   var START_DB = 6, MIN_DB = -18, MAX_DB = 12, ROUND = 8;
   function r3(x) { return Math.round(x * 1000) / 1000; }
   function clipDur(id) { var m = ES.data && ES.data.manifest && ES.data.manifest.clips && ES.data.manifest.clips[id]; return (m && m.dur) || 2.5; }
+  /** The crowd voices: training voices' sentences (else phrases), only from packs that are in now (fix4-ui, RV11b-code
+      L2b: drawableOf, as the generators' incidental draws), so the practice never waits for a pack and works offline. */
   function maskerPool() {
     var X = ES.engine && ES.engine.items && ES.engine.items.data, out = [];
     if (!X || typeof X.idx !== 'function') return out;
-    X.idx().voices.forEach(function (v) { var c = X.kindsOf(v, 'sentence'); if (!c.length) c = X.kindsOf(v, 'phrase'); if (c.length) out.push({ v: v, clips: c }); });
+    var of = function (v, k) { return (typeof X.drawableOf === 'function' ? X.drawableOf(v, k) : X.kindsOf(v, k)) || []; };
+    X.idx().voices.forEach(function (v) { var c = of(v, 'sentence'); if (!c.length) c = of(v, 'phrase'); if (c.length) out.push({ v: v, clips: c }); });
     return out;
   }
   /** Cut the stored voice into SEG_S windows with speech; they live in memory as clips 'own.<id>.<k>'. */

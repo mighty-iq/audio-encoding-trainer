@@ -481,3 +481,11 @@ from the first open one; per-task notes below as they land):
   tutorial header stacks title and count under 560 px (9); Skip asks first ("Skip the tutorial?", Back / Skip it;
   harness.skip_tutorial; 13); the floating Note keeps a clear right gutter (pt-note) and the bar's pencil is 44 px
   (10); light welcome and invitation links are 44 px targets (11); Exercises header sticky (14).
+- 09:58 UTC — resume note (session restarted at ~09:57): all tasks coded and committed through 68f0feb;
+  open: tests/e2e/shell_fix4.py extended (today/exercises at 360 and desktop, Crowd prompt, Credits AIR notice) not yet
+  run; full browser suites running (shell, ex_a, then ex_b; outputs /tmp/fix4ui/e2e-*.out); full unit run to redo
+  (/tmp/fix4ui/unit-all.out); shell_fix2's value-width check relaxed for short whole values (in 68f0feb).
+- 10:02 UTC — RV11b-code H2b text: js/ui/session.js failKind tells a sound that could not load or prepare
+  ('sounds') from the app's own error ('error': a generator throw, or a render that threw for another reason) and an
+  interruption ('voided'); Results says "Earshot could not make its trials (an error in the app, not your connection or
+  device)" for 'error'. tests/unit/ui-sound (4).

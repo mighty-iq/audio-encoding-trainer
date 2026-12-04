@@ -204,10 +204,22 @@
   }
   /** A trial that could not be played (skipped) or was interrupted twice (voided) is replaced by a NEW trial; it is
       never charged to the player. After MAX_REPLACE replacements the set ends early and is logged as partial. */
+  /* fix4-ui (RV11b-code H2b): why a trial could not be played. Only a sound that could not be loaded, decoded or
+     prepared in time is the connection's or the device's ('sounds'); a trial the app failed to make, or a render that
+     threw for another reason, is the app's ('error'), and the Results screen says so. */
+  var SOUND_FAIL = /pack .*(could not be loaded|took too long|loaded without)|cannot load the pack|missing clip|cannot decode|decode failed|Web Audio is not available|took too long to prepare|offline render|no sound to play|^skipped$/i;
+  function failKind(reason) {
+    var r = String(reason || 'skipped');
+    if (r === 'voided') return 'voided';
+    if (/^generator:/.test(r)) return 'error';
+    return SOUND_FAIL.test(r) ? 'sounds' : 'error';
+  }
   function replaceTrial(trial, reason) {
     var set = currentSet();
     if (!set) return false;
     set.replacements = (set.replacements || 0) + 1;
+    var kind = failKind(reason);
+    set.fails = set.fails || {}; set.fails[kind] = (set.fails[kind] || 0) + 1;
     if (reason !== 'voided') report('skip', reason || 'skipped');
     var ended = set.replacements > MAX_REPLACE;
     if (set.sc) {
@@ -221,7 +233,8 @@
       }
     }
     if (ended) {
-      endSetEarly({ partial: true, reason: reason === 'voided' ? 'voided' : 'sounds' });   // the screen says why (RV P16)
+      // the screen says why (RV P16): sounds only when a sound really failed to load or prepare (H2b)
+      endSetEarly({ partial: true, reason: kind === 'voided' ? 'voided' : set.fails.sounds ? 'sounds' : 'error' });
       return false;
     }
     set.salt = set.replacements;
@@ -396,7 +409,7 @@
   ES.ui.session = { supports: { plan: true, make: true, pin: true, learn: true, resume: true }, active: active, state: state, start: start,
     beginSet: beginSet, afterTutorial: afterTutorial, currentSet: currentSet, exInfo: exInfo, makeTrial: makeTrial, scorer: scorer,
     plainScorer: plainScorer, record: record, skip: skip, replaceTrial: replaceTrial, levelText: levelText, finishSet: finishSet,
-    endSetEarly: endSetEarly, next: next, finish: finish, abandon: abandon, resume: resume, restore: restore, persist: persist,
+    endSetEarly: endSetEarly, next: next, finish: finish, failKind: failKind, abandon: abandon, resume: resume, restore: restore, persist: persist,
     runnable: runnable, engineReady: engineReady, needsTutorial: needsTutorial, realAvailable: realAvailable, syncLearner: syncLearner,
     noLearn: noLearn, NAMES: NAMES, MAX_REPLACE: MAX_REPLACE };
 })(window.ES, window);
