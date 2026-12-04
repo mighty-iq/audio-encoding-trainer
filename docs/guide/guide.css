@@ -138,7 +138,7 @@ article.newpage ul.dash li { margin-bottom: 0.8mm; }
 table { border-collapse: collapse; width: 100%; margin: 1mm 0 4mm; font-size: 8.3pt; line-height: 1.36; break-inside: auto; }
 thead { display: table-header-group; }
 tr { break-inside: avoid; page-break-inside: avoid; }
-#tab-modes { break-inside: avoid; }   /* short enough for one page; never a caption and header row alone at a page foot */
+#tab-modes, #tab-bets { break-inside: avoid; }   /* short enough for one page; never a caption and header row alone at a page foot */
 th { text-align: left; font-family: var(--mono); font-size: 6.6pt; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-3);
   padding: 1.4mm 2mm 1.2mm 0; border-bottom: 0.8pt solid var(--ink); vertical-align: bottom; }
 td { padding: 1.5mm 2mm 1.4mm 0; border-bottom: var(--hair) solid var(--rule); vertical-align: top; }
@@ -217,3 +217,4 @@ ol.toc ol .pg { font-size: 7.4pt; font-weight: 400; color: var(--ink-3); margin-
 /* ---------- dots in the situation table ---------- */
 .dot { display: inline-block; width: 2.4mm; height: 2.4mm; border-radius: 50%; background: var(--red); vertical-align: -0.2mm; }
 .dot.o { background: transparent; border: 0.8pt solid var(--blue); }
+.back .panel a.ext { overflow-wrap: anywhere; }

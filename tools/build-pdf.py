@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Render the player guide to docs/Earshot-Guide.pdf and check it.
 
-    tools/with-browser.sh python3 tools/build-pdf.py [--png DIR] [--force] [--pages-url URL] [--repo-url URL]
-    python3 tools/build-pdf.py --facts          (only check the guide's numbers against the code; no browser)
+    tools/with-browser.sh python3 tools/build-pdf.py [--png DIR] [--force] [--code DIR] [--pages-url URL] [--repo-url URL]
+        [--guide-url URL]
+    python3 tools/build-pdf.py --facts [--code DIR]   (only check the guide's numbers against the code; no browser)
 
 1. Opens docs/guide/guide.html in headless Chromium (Playwright) with print media, waits for its fonts and images,
    and checks the layout: missing images, internal links without a target, elements wider than the page.
@@ -16,8 +17,10 @@
 4. --png DIR rasterises every page (pdftoppm, 60 dpi) for looking at the layout.
 5. FACTS: the numbers the guide states, each tied to the code line it comes from; --facts prints file:line for each
    and fails when a pattern no longer matches (the code changed: update the guide and the pattern together).
---pages-url / --repo-url fill the guide's "where to play" links (left as plain words when not given, so no
-address is printed by accident). Runs Chromium: hold a browser slot (tools/with-browser.sh). MIT licence."""
+   --code DIR reads the code from DIR instead (a worktree of the commit the guide documents).
+--pages-url / --repo-url / --guide-url fill the guide's "where to play", source and "this guide" links (left as plain
+words when not given, so no address is printed by accident). Runs Chromium: hold a browser slot
+(tools/with-browser.sh). MIT licence."""
 import os
 ORIG_TZ = os.environ.get('TZ', '')   # kept only to search the PDF for it (privacy_scan); never printed
 os.environ['TZ'] = 'UTC'   # the container keeps a private time zone; dates in the PDF are UTC
@@ -94,7 +97,7 @@ FACTS = [
     ('Crowd cue types widen with variety: call sign, voice preview, location; onset jitter', 'js/engine/items/crowd.js', r"cue types \(call sign, voice preview, location\) and onset jitter"),
     ('Echo: two or three questions after a pause', 'js/engine/items/echo.js', r"a pause, then 2–3 questions"),
     ('Seek: a field 20 m across (10 m per unit, -1..1)', 'js/ex/seek-scene.js', r"var M_PER_UNIT = 10"),
-    ('tutorial: caption, worked example with labelled foils, practice; wrong practice answer gets a new try; ends with the Chimera link', 'js/ui/tutorial.js', r"A wrong practice answer offers \"Try again\" with a new trial of the same step"),
+    ('tutorial: caption, worked example with labelled foils, practice; a partly right answer moves on, a miss offers "Try a new one" (words not just shown), up to 3 tries; ends with the Chimera link', 'js/ui/tutorial.js', r"Ends with the Chimera link\.[\s\S]{0,900}A wrong practice answer offers \"Try a new one\" \(a new trial of the same step, never one whose words\s*\n\s*were shown[\s\S]{0,80}up to step\.tries \(default 3\) tries; a partly right answer moves on"),
     ('overnight check: first session of a calendar day only', 'js/engine/planner.js', r"only the first session of a calendar day opens with it"),
     ('diary: five items, 1 (very hard) to 5 (very easy)', 'js/lab/probes-more.js', r"var SCALE = \['very hard', 'hard', 'mixed', 'easy', 'very easy'\]"),
     ('missions: eight, same for everyone per ISO week, swappable, 20-second check-in (tried, 0-10, helped)', 'js/ex/missions.js', r"one real-world listening task a week and a 20-second check-in\s*\n\s*\(did you try it, how much of the talk you followed 0–10, did the trick help\)"),
@@ -132,14 +135,14 @@ FACTS = [
     # shell round 2
     ('Home lists Exercises: all of them by name, play a set or see how it works', 'js/ui/screens/home.js', r"\['exercises', 'Exercises', '\{n\} by name: play a set of one, or see how it works'\]"),
     ('Home counts the Exercises list ("All nine" with nine rows)', 'js/ui/screens/home.js', r"return n \? 'All ' \+ \(COUNT\[n\] \|\| String\(n\)\) : 'Every exercise';"),
-    ('Exercises: Play a set in your mode, its tutorial first the first time; How it works', 'js/ui/screens/exercises.js', r"Play a set of one here; the first time, its two-minute tutorial comes first\. Your mode stays as it is\."),
+    ('Exercises: Play a set of one in your mode, its tutorial first the first time; How it works', 'js/ui/screens/exercises.js', r"\"Play a set\" \(a one-exercise session in the player's mode; its tutorial first if never played\) and \"How it\s*\n\s*works\"[\s\S]*Play a set of one here; the first time, its two-minute tutorial comes first\."),
     ('Exercises: nine rows incl. Conversation, Missions opens its own screen (fix-2)', 'js/ui/screens/exercises.js', r"var ORDER = \[[^\]]*'conversation'[^\]]*'missions'\];"),
     ('Free: every runnable exercise (Seek included)', 'js/ui/screens/settings-free.js', r"return \(E\(\)\.exercises \|\| \[\]\)\.filter\(function \(id\) \{ return I\.runnable\(id\)"),
     ('Path: stage and step in the bar', 'js/ui/screens/play.js', r"title\.textContent = place\.stage;[\s\S]*'Path step ' \+ place\.pos \+ ' of ' \+ place\.of"),
     ('Path: a step back has no penalty; last step: the path is complete, Switch to Edge', 'js/ui/screens/results.js', r"The path went back a step to firm it up\. No penalty[\s\S]*the path is complete\.[\s\S]*'Switch to Edge'"),
     ('Results: multi-answer sets count answers; trials fully and partly right on the line below', 'js/ui/screens/results.js', r"' answers right'\][\s\S]*' trials fully right' \+ \(T\.partial \? ', ' \+ T\.partial \+ ' partly right' : ''\)"),
     ('Results: a partly right trial gets a half-shaded mark', 'css/screens.css', r"\.glyph-row li\.is-partial \{ background: linear-gradient\(135deg, var\(--ok-wash\) 50%, var\(--surface-2\) 50%\); \}"),
-    ('a set passed over with its reason (sounds, interruptions, ended before the first answer); the session goes on', 'js/ui/screens/results.js', r"ended: 'You ended it before the first answer, so nothing was counted\.',\s*\n\s*sounds: 'Its sounds could not be prepared on this device, so it was passed over\.[\s\S]*voided: 'Its trials were interrupted too often, so it was passed over\."),
+    ('a set passed over with its reason (sounds, interruptions, ended before the first answer); the session goes on', 'js/ui/screens/results.js', r"ended: 'You ended it before the first answer, so nothing was counted\.',\s*\n\s*sounds: 'Its sounds could not be loaded or prepared \(a connection, or this device\), so it was passed over\. Nothing was counted\.',\s*\n\s*voided: 'Its trials were interrupted too often, so it was passed over\."),
     ('only sessions with an answered trial are logged', 'js/ui/session.js', r"One definition of a session \(round 2\): it holds at least one answered trial\. Only such sessions are logged;"),
     ('tutorial: a step whose sound cannot be prepared gets two tries', 'js/ui/tutorial.js', r"unplayable: a new trial, at most twice per step"),
     ('one invitation card per screen', 'js/core/chimera.js', r"a screen never\s*\n\s*shows more than one card\."),
@@ -190,7 +193,8 @@ FACTS = [
     ('near-twin: resampled 1.06 (-1.0 st) or 0.94 (+1.1 st), direction drawn per trial', 'js/engine/items/data.js', r"resampled by 1\.06 \(longer and lower, −1\.0\s+semitone\) or 0\.94 \(shorter and higher, \+1\.1 semitones\)\. The first twin's direction is drawn per trial"),
     ('near-twin direction: drawn from a fork of the trial seed', 'js/engine/items/data.js', r"return \(k % 2 === 0\) === up \? 0\.94 : 1\.06;"),
     ('venue scale ends at the delivery limit and reads "(top)"', 'js/game/venues.js', r"if \(lim !== null && d\.dir \* \(lim - hard\) < 0\) \{ hard = lim; top = true; \}"),
-    ('Repair: every lost word in this build is the last word', 'js/engine/items/repair.js', r"1\.0 material, where every lost word is the last one"),
+    ('Repair: R14 frames put the lost word before the end in 92 of 312 sentences; late at low variety, anywhere from variety 0.4', 'js/engine/items/repair.js', r"the R14 frames \(fix round 3\) put it before the end in 92 of 312\s*\n\s*sentences \(23 frames\), so at low variety the position filter below keeps the gap late and from 0\.4 the clue can\s*\n\s*come after it"),
+    ('Repair card: Rebuild them from what came before and after (words after the gap in this build)', 'js/ex/repair.js', r"return 'Words vanish under bursts of noise\. Rebuild them from what came before' \+ \(later\(\) \? ' and after\.' : '\.'\);"),
     ('Voices bet: getting quicker across the cast a player can meet (the whole, growing cast)', 'js/ex/voices.js', r"getting quicker at it across a cast of up to ' \+ castWord\(\)"),
     ('Voices: Help hides clip length while the build has no single-word clips', 'js/ex/voices.js', r"length: lengthVaries\(\) \? 'How much of the voice you hear: a sentence, a few words or one word\.' : false"),
     ('Rooms check-in: speech-shaped noise per run in a hall never trained', 'js/lab/probes-more.js', r"beds: \[\{ kind: 'ssn', from: 'target', db: def\.noiseDb, room: true \}\]"),
@@ -211,9 +215,6 @@ FACTS = [
     # chapter 1
     ('audit of 1.0: by week 4, 77-99 % of Far, Strange, Repair and Echo trials replay a heard item', 'docs/research/v1.1/R0-internal-audit.md', r"by week 4, 77–99 % of Far, Strange, Repair and Echo trials replay an item already\s*\n\s*heard"),
     ('audit of 1.0: the rhyme alone singles out the answer in 88-100 % of slots (unique share)', 'docs/research/v1.1/R0-internal-audit.md', r"\| Crowd \| 0\.88 \(76 %\) \| 0\.82 \(66 %\) \| 0\.95 \(90 %\)[\s\S]*\| Far \| 0\.85 \(71 %\) \| 0\.80 \(60 %\) \| 0\.94 \(88 %\)[\s\S]*\| Strange \| 0\.93 \(85 %\) \| 0\.77 \(59 %\) \| 1\.00 \(99 %\)[\s\S]*\| Repair \| 0\.90 \(82 %\) \| 0\.88 \(76 %\) \| 1\.00 \(100 %\)"),
-    ('1.0 pools: Far 37 sentences, Echo 56 messages', 'docs/research/v1.1/R0-internal-audit.md', r"Far has 37 sentences \(14 at\s*\n\s*breadth 0\.2\), Echo 56 messages"),
-    ('1.0 pool: Repair 156 sentences', 'docs/dev/PLAN-v1.1.md', r"Repair 156 → ≥ 300"),
-    ('1.1 pools: Far 163, Echo 161, Repair 318 (about two to four times larger)', 'docs/dev/STIMULI.md', r"\| repair \| 324 \| 318 \|[\s\S]*\| echo \| 175 \| 161 \|[\s\S]*\| far \| 170 \| 163 \|"),
     ('Lin & Carlile 2015: a switch of place cost about 10 points, doubled confusions, 7-9 points on questions, spread over the sentence', 'docs/research/R3-cocktail-party-distance-mechanisms.md', r"A location switch cut word recall by ~10\.7 points[\s\S]{0,120}doubled masker confusions \(9\.2% → 18\.8%\) and cost 7–9 points\s*\n\s*on comprehension questions\. The cost was spread evenly across words"),
     ('Agus 2010: a noise met a few times recognised again after 16.5 days on average', 'docs/research/v1.1/R11-papers-fetched.md', r"Learned noises\s*\n?\s*were recognised again after a mean of 16\.5 days"),
     ('Wright & Sabin 2007: 360 trials a day no learning, 900 learned, even at equal totals', 'docs/research/v1.1/R10-papers-read.md', r"900/day improved \(15\.9 → 9\.9 Hz over 6 days\); 360/day did not[\s\S]{0,140}the number of\s*\n?\s*trials \*\*per day\*\* mattered"),
@@ -238,7 +239,7 @@ FACTS = [
     ('sets alternate A B A B; unfinished exercises of the day come first', 'js/engine/planner.js', r"Exercises already started today and not yet at their amount come\s*\n\s*first \(the day's amount may span two sittings\)[\s\S]{0,300}\(A B A B\)"),
     ('the draw favours exercises not trained lately', 'js/engine/planner.js', r"w\[ex\] \* \(1 \+ 0\.25 \* daysSince\(lr, ex, now\)\)"),
     ('Today card: "Today\'s amount reached", never minutes', 'js/ui/today.js', r"marks \"Today's amount reached\"; it never counts minutes"),
-    ('listen-only block: Next or End set stops it early', 'js/ui/listen.js', r"Next \(or End set\) stops it early"),
+    ('listen-only block: Skip the rest ends it early', 'js/ui/listen.js', r"ES\.ui\.button\('Skip the rest'"),
     ('plateau lever anchors: 40 trials and listen-only blocks in the next 3 sets (not accent work)', 'js/engine/plateau.js', r"if \(b\.kind === 'anchors'\) \{ pl\.anchorBoost = 40; if \(E\.dose && E\.dose\.kindOf\(ex\) !== 'accent'\) pl\.listenN = 3; \}"),
     ('Wright 2015: 40 written a day no better than control on a new talker', 'docs/research/v1.1/R12-papers-fetched.md', r"Exposure-Only and Practice \+ Silence \(40 transcribed per day\) were no better than the control"),
     ('Wright 2010: back to back works, a 15-minute gap weakens, 4 h abolishes', 'docs/research/v1.1/R12-papers-fetched.md', r"a 15-minute gap already weakens it; 4 hours abolishes it"),
@@ -267,12 +268,13 @@ FACTS = [
     ('answer formats: Crowd, Far, Strange, Repair 4 -> 6; Repair and Echo end typed', 'js/engine/answers.js', r"var STEPS = \{ crowd: \['tap', 'six'\], far: \['tap', 'six'\], strange: \['tap', 'six'\], repair: \['tap', 'six', 'type'\], echo: \['tap', 'type'\], seek: \['tap'\], voices: \['tap'\]"),
     ('Type it rounds in Crowd, Far, Strange and Voices, every 4th eligible set', 'js/engine/answers.js', r"var TYPE_IT = \{ crowd: 1, far: 1, strange: 1, voices: 1 \};[\s\S]{0,10}|typeItEvery: 4"),
     ('formats enter after the first week once the level held for 2 training days', 'js/engine/answers.js', r"firstWeekDays: 7, heldDays: 2, dayTrials: 40"),
-    ('six options = three sound-alike pairs', 'js/engine/items/common.js', r"six options: a third pair when the first two are pairs"),
-    ('foils from the player\'s own confusions, then phoneme neighbours', 'docs/dev/progress/engine.md', r"a word's partner comes from the player's\s*\n\s*own confusions \(learner\.state\.conf: answer → words picked for it\), then phoneme neighbours"),
+    ("options: the other voices' words first, then the crossed set (the cue's other answers); six adds pool words, a same-length pair where it can", 'js/engine/items/common.js', r"R14: the other voices' words first \(B9\), then the cue's other answers, then \(six options, or a cue set smaller than\s*\n\s*// n\) pool words: a further same-length pair that is no option's sound-alike, else single pool words"),
+    ("outside a crossed set: sound-alikes from the player's own confusions, then phoneme neighbours", 'js/engine/items/common.js', r"a word's sound-alike partners come from real confusions first — this\s*\n\s*// player's own \(answer heard as that word\), then phoneme neighbours \(data/phon\.js\), then the vocabulary's\s*\n\s*// neighbours"),
     ('Clopper 2006: six real-error options 67 %, open set 45-47 %, twelve random words 92 %', 'docs/research/v1.1/R11-papers-fetched.md', r"open-set was 45–47 % throughout[\s\S]*\| 3 \| 12 \| random words from the set \| 92 \|[\s\S]*\| 4 \| 6 \| 5 of the open-set-error foils \| 67 \|"),
-    ('typed scoring: any order; typos that make no real word, homophones, number words, plurals count; another real word is wrong', 'js/engine/typed.js', r"Per keyword, in\s*\n\s*any order[\s\S]{0,200}a non-word typo within an edit\s*\n\s*distance scaled to the word's length counts, a different real word is wrong \(\"waiter\" for \"water\"\), homophones,\s*\n\s*number words and digits count, plurals and singulars count"),
-    ('typed: a list of guesses gains nothing', 'js/engine/typed.js', r"so typing a list of guesses gains nothing"),
-    ('Bosker 2021: fuzzy scoring tracked human scorers at r about 0.92', 'js/engine/typed.js', r"Bosker 2021: fuzzy matching tracked human scores at\s*\n\s*r ≈ 0\.92"),
+    ('typed scoring: any order; plurals, homophones, numbers and times in any common form ("1945", "6:30pm" = "half past six") and non-word slips count; another real word is wrong', 'js/engine/typed.js', r"Per\s*\n\s*keyword, in any order[\s\S]{0,400}a homophone, the same number\s*\n\s*or time in any common form \(\"1945\" = \"nineteen forty five\"; \"6:30pm\" = \"half past six\"\)[\s\S]{0,600}A different real word is wrong"),
+    ('typed R15: one guess per slot; another option, pool word, another voice\'s word or another number in the line scores wrong with "two answers: pick one"; other words free', 'js/engine/typed.js', r"R15: one guess per slot\. A slot counts only when the line holds no other candidate for it: another option, a word of\s*\n\s*the slot's reachable pool \(slot\.pool, set by items/common\.js\), another voice's word \(foils 'masker'\), another number\s*\n\s*or time in a number or time slot, or a real sound-alike of the keyword\. Such a slot is wrong, kind 'hedge', note\s*\n\s*\"two answers: pick one\"\. Harmless extras stay free"),
+    ('hedging in simulation: two candidates typed at most 0.079 against committing 0.46-0.51', 'docs/dev/reviews/RV11b-science.md', r"two candidates typed: Crowd 0\.079, Far 0\.009, Strange 0\.010, Repair 0\.001, Echo 0, Voices 0\.071, Conversation 0\.013, against committing 0\.46–0\.51"),
+    ('Bosker 2021: fuzzy scoring tracked human scorers at r about 0.92', 'js/engine/typed.js', r"Bosker 2021: fuzzy matching tracked human\s*\n\s*scores at r ≈ 0\.92"),
     ('Settings: Answer by tapping', 'js/ui/screens/settings.js', r"toggle\('Answer by tapping'"),
     ('Not there: Crowd and Far, 3.5 %, at most one a set, never in a tutorial or the first week', 'js/engine/answers.js', r"catchP: 0\.035, catchEx: \{ crowd: 1, far: 1 \}, catchMax: 1, catchFrom: 3"),
     ('Not there never in a tutorial or the first week; never moves a threshold; false alarms kept', 'js/engine/answers.js', r"never in a tutorial or the first week[\s\S]{0,260}They never move a threshold;\s*\n?\s*each player's false-alarm rate is kept"),
@@ -288,9 +290,10 @@ FACTS = [
     ('babble of 4, 6 or 8 talkers', 'js/engine/items/data.js', r"function bedTalkers\(rng, breadth\) \{ return breadth >= 0\.6 \? 4 \+ 2 \* Math\.floor\(rng\.next\(\) \* 3\) : 6; \}"),
     ('Far: a recording on about 45 % of trials, the least-heard stretch', 'js/engine/items/far.js', r"R7: a recording on about 45 % of trials, the least-heard stretch for this player"),
     ('Conversation: party or café recording on 45 % of trials', 'docs/dev/progress/engine.md', r"a party or café recording on 45 %"),
-    ('recorded stretch not played once it reached 3 hearings over three calendar weeks', 'js/engine/items/beds.js', r"CAP: a stretch whose three-week count already\s*\n\s*// reaches CAP somewhere is not played \(live babble and synthetic noise stand in\)"),
-    ('bed cap = 3', 'js/engine/items/beds.js', r"CAP: 3"),
-    ('simulated daily player: most-heard half-second 4 in any 14 days', 'docs/dev/progress/engine.md', r"the most-heard half-second in any 14-day\s*\n?\s*window is 4 for daily players"),
+    ('a recorded stretch plays only while its count plus every hearing the trial can add stays within 4 a fortnight', 'js/engine/items/beds.js', r"a stretch plays only when its count plus every hearing the trial can still add stays\s*\n\s*within LIMIT"),
+    ('bed limit 4 hearings a fortnight; recorded share 45 %', 'js/engine/items/beds.js', r"var P = \{ STEP: 0\.5, WEEK: 7 \* 86400000, PREFER: 1, LIMIT: 4, CAP: 3, SHARE: 0\.45, MAXC: 35 \};"),
+    ('simulated daily players: most-heard half-second 4 a fortnight', 'docs/dev/reviews/RV11b-science.md', r"most-heard half-second 4 a fortnight \(every player\)"),
+    ('36 training beds (recordings)', 'docs/dev/STIMULI.md', r"36 training beds,\s*\n?\s*2,162 s"),
     ('R4: below 0 dB the quietest-voice responder won 86-100 %', 'docs/dev/DECISIONS.md', r"the quietest-voice responder won 86–100 %"),
     ('always-on floor: about ±1.5 dB and m 0.1 on every voice of every training trial', 'js/engine/dials.js', r"FLOOR: \{ db: 1\.5, m: 0\.1 \}"),
     ('no movement at all on yardstick sets (and not in Lab probes)', 'js/engine/items/common.js', r"off on yardstick sets \(setting\.yardstick or ctx\.yardstick\) and when setting\.live === false: nothing moves"),
@@ -308,21 +311,21 @@ FACTS = [
     ('Focus: the target is the main exercise about every other day (about 60 % of sets)', 'js/engine/planner.js', r"the exercise behind the weakest probe is the day's main exercise on about every other day"),
     ('Focus: about 60 % of the target exercise\'s trials push the dial', 'js/engine/controller.js', r"if \(mode === 'focus' && rng\.next\(\) < 0\.6\)"),
     ('overnight: a full set when the exercise is trained today, else a 6-trial check outside the amount', 'js/engine/planner.js', r"if \(!inDay\) \{ ls\.trials = 6; ls\.check = true; ls\.role = 'check'; delete ls\.listen; \}"),
-    ('overnight check: a voice not in that set', 'js/engine/planner.js', r"now with a voice that was not in that set\."),
+    ('overnight check: voices that were not in that set (not Voices or Conversation)', 'js/engine/planner.js', r"var NEW_VOICES = \{ crowd: 1, far: 1, strange: 1, repair: 1, echo: 1, seek: 1 \};[\s\S]*'\. The first three trials check it again after a night\\'s sleep' \+ \(NEW_VOICES\[best\.ex\] \? ', with voices that were not in that set\.'"),
     ('Path skips the overnight check; Free skips it and fresh ears', 'js/engine/planner.js', r"if \(mode === 'free' && opts\.exId\) \{[\s\S]*ctx\.night && mode !== 'path'"),
     ('week card shows the player\'s plan once set', 'js/ui/widgets.js', r"'Your plan: ' \+ U\.plural\(p, 'session'\)"),
-    ('season end: two sittings a week; Lab re-check 28-42 days after the last sitting', 'js/game/season.js', r"var P = \{ days: 42, recheckFrom: 28, recheckTo: 42, keepPerWeek: 2, goalMarks: 3, goalFamilies: 4 \};"),
+    ('season end: two sittings a week; Lab re-check 28-42 days after the last sitting; goals 12 days, 4 exercises, 3 firsts', 'js/game/season.js', r"var P = \{ days: 42, recheckFrom: 28, recheckTo: 42, keepPerWeek: 2, goalDays: 12, goalExercises: 4, goalFirsts: 3 \};"),
     ('plateau 1.1: 6 sessions (up to 10 for 160 trials), 3 checks in a row, no best in 3 sessions', 'js/engine/plateau.js', r"var DEFAULTS11 = \{ window: 6, persist: 3, minTrials: 160, setsMin: 10, maxWindow: 10, pbSessions: 3 \};"),
     ('plateau: band 0.15 dB a session, 80 % bound', 'js/engine/plateau.js', r"var DEFAULTS = \{ window: 10, band: 0\.15"),
     ('plateau: earliest call at the 8th session (window 6 + 2 earlier windows)', 'js/engine/plateau.js', r"if \(all\.length < win \+ 1\) return null;[\s\S]*for \(var pi = 1; pi < persist; pi\+\+\)"),
     ('plateau: at most one card a session', 'js/engine/plateau.js', r"1\.1: at most one plateau card per session, across exercises \(B4\)"),
     ('plateau 1.1 order: dose, stage, material, anchors, strategy, sleep, rest, focus', 'js/engine/plateau.js', r"var ORDER11 = \['dose', 'stage', 'material', 'anchors', 'strategy', 'sleep', 'rest', 'focus'\];"),
-    ('plateau dose lever: under the amount on half of the last 4 days; full block for 5 sessions', 'js/engine/plateau.js', r"dose: days\.length >= 2 && under\.length \* 2 >= days\.length[\s\S]*Its next 5 sessions give it the full block[\s\S]*if \(b\.kind === 'dose'\) pl\.doseN = 5;"),
+    ('plateau dose lever: under the amount on half of the last 4 days; its next 5 sessions put it first with time for its full amount', 'js/engine/plateau.js', r"dose: days\.length >= 2 && under\.length \* 2 >= days\.length[\s\S]*Its next 5 sessions put it first and keep time for its full daily amount[\s\S]*if \(b\.kind === 'dose'\) pl\.doseN = 5;"),
     ('plateau stage lever: random with cost > 0.05 -> runs; blocked 4 days -> runs', 'js/engine/plateau.js', r"\(rec\.s === 'random' && sw\.s > S\.GATE\.swMax\) \|\| \(rec\.s === 'blocked' && rec\.days >= 4\)"),
     ('plateau rest: 3 sessions, never the Focus target', 'js/engine/plateau.js', r"rest: target !== ex,[\s\S]*if \(b\.kind === 'rest'\) pl\.rest = 3;"),
     ('plateau: a lever tried in this stall waits until the others had their turn', 'js/engine/plateau.js', r"the first lever that applies and has not been tried in this stall"),
-    ('plateau simulation 1.1: 40 % detected, 2.5 % false alarms', 'docs/dev/DECISIONS.md', r"simulated, 40 % of flat stretches detected with 2\.5 % false alarms"),
-    ('plateau simulation after fix-1: detection 32-39 %, false alarms 2.2-3.1 %', 'docs/dev/progress/engine.md', r"plateau detection 32 vs 39 % of 71 stalled pairs and false alarms\s*\n?\s*3\.1 vs 2\.2 %"),
+    ('plateau simulation (three runs, new seeds): stalls caught 47-53 %; false alarms 5.2-7.8 % (about 1 in 16)', 'docs/dev/reviews/RV11b-science.md', r"stalls caught 48\.1/47\.2/52\.5 %; false alarms 7\.8 % \(9/116\), 5\.8 % \(6/104\), 5\.2 % \(8/154\), pooled 6\.1 %"),
+    ('plateau: no card in a fresh-ears sitting nor across a break of more than 14 days', 'js/engine/plateau.js', r"RV11-play P16: no card in a fresh-ears sitting[\s\S]{0,1200}> 14 \* 86400000\) return null;"),
     # chapter 4: exercises
     ('Crowd: delivered never below 0 dB, any number of other voices (R4)', 'js/engine/dials.js', r"'crowd\.tmr': \{ at: function \(\) \{ return 0; \}, any: function \(\) \{ return 0; \} \}"),
     ('Crowd: one other voice -> the louder drawn per trial; more -> others ±4 dB around the plan', 'js/engine/dials.js', r"one other voice: \|level difference\| 12 → 0 dB, louder voice drawn per trial \(A1\); more: the ratio down to 0 dB\s*\n\s*// \(R4\), the others spread ±4 dB around it"),
@@ -349,12 +352,13 @@ FACTS = [
     ('Conversation: 2 or 3 voices; turn-taking steps; similarity (similar pitch with two only)', 'js/engine/items/conversation.js', r"ord\('talkers', 'Voices talking', 'voices', \[2, 3\][\s\S]*\['clear pauses', 'short pauses', 'quick replies', 'some overlap', 'frequent overlap', 'overlaps up to 0\.5 s'\][\s\S]*\['mixed voices', 'same-sex voices', 'same sex, similar pitch'\]"),
     ('Conversation: similar pitch only with two voices', 'js/engine/items/conversation.js', r"'conversation\.similar': \{ at: function \(dl\) \{ return Math\.round\(\+\(\(dl && dl\.talkers\) \|\| 0\)\) >= 1 \? 1 : null; \}"),
     ('Conversation: 10 talks a set', 'js/engine/items/conversation.js', r"var META = \{ gamma: 0\.33, slots: 2, primary: 'snr', setTrials: 10, secPerTrial: 20"),
-    ('Conversation: Voice 1 speaks first; the top step types two answers', 'js/ex/conversation.js', r"Voice 1 is whoever speaks first\. At the top step you type the answers to two questions instead\."),
+    ('Conversation: Voice 1 speaks first; the top step types the answers', 'js/ex/conversation.js', r"Voice 1 is whoever speaks first\. At the top step you type your answers to the questions instead\."),
     ('Conversation: wrong picks labelled; after a miss the words one turn a line', 'js/ex/conversation.js', r"what a wrong pick\s*\n\s*was \(said, but no answer to this question; a sound-alike; another voice\), the conversation's words line by line,\s*\n\s*and after a miss the conversation again with its words"),
     ('Conversation: headphones ±25-45°; a room on 25 % from variety 0.6', 'docs/dev/progress/engine.md', r"a room on 25 %\s*\n?\s*of trials from variety 0\.6; talkers placed ±25–45° with headphones"),
-    ('Conversation: least heard first; sometimes heard from the second turn', 'docs/dev/progress/engine.md', r"A3 least-heard-first: per player and class a fresh order each pass[\s\S]*two-talker classes play a\s*\n?\s*share overheard from the second turn"),
-    ('Conversation: 69 exchanges (40 two-talker, 29 three-talker) by 22 + 20 synthetic voices', 'docs/dev/progress/stimuli.md', r"69 original exchanges \(40 two-talker, 29 three-talker;[\s\S]{0,120}voiced by 22 cast Kokoro English voices and the 20 Piper LibriTTS voices"),
-    ('Conversation: options only answers of the class or said words', 'docs/dev/progress/engine.md', r"only answers of the same class, drawn as often as they are asked[\s\S]{0,200}one context foil = a said word that answers no question\s*\n?\s*asked here"),
+    ('Conversation: least heard first per class; heard whole, from the second turn or without the last', 'js/engine/items/conversation-pick.js', r"per player and talker class the exchanges come least-heard-first[\s\S]{0,700}the whole exchange, or joined at its second turn, or left before its last turn"),
+    ('Conversation: 69 exchanges (29 with three talkers), 42 voices', 'docs/dev/STIMULI.md', r"69 exchanges \(29 with three talkers\), 287 turns \(659 s; 152 Kokoro, 135 Piper\), 156 questions, 42 voices"),
+    ('Conversation: 62 scored exchanges with 121 questions, 3 for the tutorial, 4 heard only', 'docs/dev/progress/engine.md', r"4 exchanges with nothing\s*\n\s*else \(conv-014, -059, -067, -068\) are practice only and play in listen-only blocks of their class, first\. Now 62\s*\n\s*scored exchanges, 121 scored questions, 27 practice questions, 3 tutorial exchanges"),
+    ('Conversation: written wrong options that answer the question plausibly, said ones first; questions blind readers answered are practice only, never asked', 'js/engine/items/conversation-pick.js', r"every question carries at least three written wrong options that\s*\n\s*answer it plausibly[\s\S]{0,1200}questions that blind readers answered from the question and options alone carry\s*\n\s*`practice: true` and are never asked"),
     ('Conversation: who-said-it balanced against talk length (R13)', 'docs/dev/CONTRACTS-v1.1.md', r"R13 \(2026-12-03 21:48 UTC; answers m6-conv\) Conversation's \"Who said it\?\" must not be answerable by \"whoever talked\s*\n\s*longest\""),
     ('Seek Trace law: 15 dB fainter by 3 m; muffle boards fade 6 dB', 'js/engine/items/seek.js', r"LAW: \{ span: 15, d0: 0\.4, sat: 3, mSpan: 6, lpTop: 8000, lpLow: 550 \}"),
     ('Seek Trace: muffle boards from the 9th, about a third', 'js/engine/items/seek.js', r"MUFFLE: \{ from: 8, share: 1 / 3 \}"),
@@ -395,21 +399,33 @@ FACTS = [
     ('Oberfeld 2016: self-reported hearing did not track the lab score (r = 0.12)', 'docs/research/v1.1/R12-papers-fetched.md', r"Self-reported everyday speech hearing did not track the lab speech score \(r = 0\.12\)"),
     ('Space difference scores barely move on retest (Cameron & Dillon)', 'docs/dev/DECISIONS.md', r"a difference score cancels practice \(0\.1 dB mean retest change, R10 §3\)"),
     # chapter 6: the game
-    ('marks: measuring week 7 days; steps 1.5 dB or half a level; z 1.28; two days within 21; PB 2 dB or a level', 'js/game/marks.js', r"var P = \{ measureDays: 7, startN: 50, minN: 6, stepDb: 1\.5, stepOrd: 0\.5, z: 1\.28, passes: 2, gapDays: 1, newTrials: 1, windowDays: 21, bandBase: 1, graceDays: 7,\s*\n\s*pbDb: 2, pbOrd: 1, pbMain: 1, venueDb: 3 \};"),
-    ('the level = confirmed marks of five kinds; never lost; "Your start is measured"', 'docs/dev/progress/game.md', r"the Earshot level = confirmed marks of five kinds: rungs of the dial\s*\n\s*ladders in real units[\s\S]*yardstick gains \(10 points\), venue masteries\s*\n\s*and encores, Seek's Trace ceilings and yardstick boards[\s\S]*\(\"Your start is measured\"\)\. Marks are never lost\."),
-    ('the ± band widens with weeks away beyond a grace week; never lowers the number', 'js/game/marks.js', r"Its ± band is Glicko-style: a break widens it, it never lowers\s*\n\s*the number"),
-    ('the level never from time or trials played', 'docs/dev/CONTRACTS-v1.1.md', r"never from time or trials played"),
-    ('calibration: no overclaim; steps beyond the start median 0-1 in 12 weeks; stalled PBs 5-6.6 % of sessions', 'docs/dev/progress/game.md', r"for 0 % of players[\s\S]*sessions with a best: stalled 6\.5–6\.6 % \(40 stalled × 42 days: 5\.0 %\)[\s\S]*steps beyond the start are rare in 12 weeks \(median 0–1\)"),
-    ('meters: start beside today\'s careful level; bar to the next rung or step', 'docs/dev/progress/game.md', r"Meters \(Progress\): per exercise, its start \(careful\) beside today's careful level, a bar to the nearer of the next\s*\n\s*rung and the next step"),
+    ('level: measuring week 7 days; careful side z 2 (98 %); two passes on different days within 21, the second on new trials (renew 1); PB 2 dB or a level', 'js/game/marks.js', r"var P = \{ measureDays: 7, startN: 50, minN: 6, stepDb: 1\.5, stepOrd: 0\.5, z: 1\.28, zw: 2, renew: 1, passes: 2, gapDays: 1, newTrials: 1, windowDays: 21, bandBase: 1, graceDays: 7,\s*\n\s*pbDb: 2, pbOrd: 1, pbMain: 1"),
+    ("a later pass needs a later day and new trials: renew x the window's trials at the last pass", 'js/game/marks.js', r"A later pass needs a later day and new trials: at least P\.newTrials, and P\.renew times the window's\s*\n\s*trials at the last pass"),
+    ('the careful side in words: z 2 -> 98 %', 'js/game/marks.js', r"/\*\* The careful side in words: the one-sided bound of P\.zw as a percentage \(2 → 98\)\. \*/"),
+    ('personal bests: careful value (90 %), main dial, after the measuring week, 2 dB or a whole level', 'js/game/marks.js', r"Personal bests \(C3\): only on the careful value \(core\.claim\), only after the measuring week, only for the set's main\s*\n\s*dial, and only when it beats the best careful value so far by P\.pbDb \(2 dB\) or P\.pbOrd \(one whole level\)\."),
+    ('level = rungs confirmed: dial rungs, venue masteries and encores, Trace ceilings; never taken away', 'js/game/marks.js', r"var COUNTED = \{ rung: 1, venue: 1, encore: 1, trace: 1 \};"),
+    ('the window: the last 150 scored trials of the exercise; a dial reported with 15 focus trials', 'js/game/window.js', r"var P = \{ n: 150, keep: 150, minFocus: 15, minNuis: 5,"),
+    ('window: memory-possible, catch, set-aside, listen-only, warm-up and fixed-set trials left out', 'js/game/window.js', r"if \(s\.learn === false \|\| m\.learn === false \|\| s\.noUpdate \|\| s\.warmup \|\| s\.tutorial \|\| m\.demo \|\| m\.catch \|\| m\.memoryPossible === true\) return null;\s*\n\s*if \(result\.aside \|\| result\.isCatch \|\| result\.listen \|\| m\.listen\) return null;\s*\n\s*if \(m\.daily \|\| m\.weekly \|\| m\.yardstick \|\| s\.yardstick\) return null;"),
+    ('the first week\'s rungs said once ("you handled N rungs")', 'js/game/record.js', r"'Your first week in ' \+ G\(\)\.venues\.exName\(ex\) \+ ' is measured' \+ \(found\.length \? ': you handled '"),
+    ('the ± band widens with weeks away beyond a grace week; never lowers the number', 'js/game/marks.js', r"The ± band is Glicko-style: a break widens it, it never lowers the number"),
+    ('the level describes what a player handles now; no growth claim; improvement only from the Lab', 'docs/dev/CONTRACTS-v1.1.md', r"Earshot level describes what a player handles now; it makes no growth claim\.[\s\S]{0,900}claims of improvement come only from the Lab's verdicts"),
+    ('R16 sims (5 seeds): unsupported rungs at most 4.2 % of players on any check day; improvers +9 to +11 from day 14 to 56', 'docs/dev/reviews/RV11b-science.md', r"players holding an unsupported counted rung: day 28 4\.2/0/0/0/0 %, day 56 0/0/0/4\.2/0 %[\s\S]{0,200}improvers' rise day 14→56: \+10\.5, \+9, \+10, \+9, \+11"),
+    ('R16 sims: non-learners from 2-3.5 at day 14 to 8-10.5 at day 56, mostly first rungs on new exercises or dials', 'docs/dev/reviews/RV11b-science.md', r"Non-learners' median level goes\s*\n?\s*from 2–3\.5 at day 14 to 8–10\.5 at day 56[\s\S]{0,200}mostly first rungs on new exercises or dials"),
+    ('non-learner personal bests about 4 % of sessions', 'docs/dev/reviews/RV11b-science.md', r"C3 non-learner personal bests \(40 × 42 days, venues on\) \| 4\.09 % of sessions"),
+    ("meters: rungs, a bar toward the next rung from the window's careful reading; one-day passes said; the bar keeps the furthest reached", 'js/game/screen-progress.js', r"\(n\.pending \? 'Handled on one day; a second training day confirms it: ' : 'Next: '\)[\s\S]{0,300}The bar holds the furthest you have reached toward it"),
     ('"How sure did your answers feel" in about one session in three', 'docs/dev/progress/game.md', r"\"How sure did your answers feel\?\" after a set in\s*\n?\s*about one session in three"),
     ('"How sure did your answers feel in that set?"', 'js/game/ui.js', r"'How sure did your answers feel in that set\?'"),
-    ('yardsticks: every 14 days, tier at 55 %, up after two runs at 85 %, 10-point marks', 'js/game/yardstick.js', r"var P = \{ every: 14, dueDays: 13, tierP: 0\.55, upP: 0\.85, step: 0\.10, minSlots: 12 \};"),
+    ('yardsticks: every 14 days, tier at 55 %, up after two runs at 85 %; results side by side; no mark, no claim', 'js/game/yardstick.js', r"its results shown side by side as facts\. They make no mark and no claim of improvement[\s\S]{0,2500}var P = \{ every: 14, dueDays: 13, tierP: 0\.55, upP: 0\.85"),
     ('yardsticks for Crowd, Far, Strange (phone line), Repair, Echo, Conversation', 'js/game/yardstick.js', r"var TIERS = \{\s*\n\s*crowd: [^\n]*\n\s*far: [^\n]*\n\s*strange: \[\{ phone: 2 \}, \{ phone: 4 \}, \{ phone: 6 \}\],\s*\n\s*repair: [^\n]*\n\s*echo: [^\n]*\n(?:\s*//[^\n]*\n)?\s*conversation: "),
     ('yardstick sets two to three minutes: 6-14 trials at the planner\'s 7-20 s a trial', 'js/game/yardstick.js', r"var TRIALS = \{ crowd: 12, far: 12, strange: 12, repair: 14, echo: 6, conversation: 8 \};"),
     ('yardsticks: a Home card; never count toward the day\'s amount', 'docs/dev/CONTRACTS-v1.1.md', r"Home offers a due yardstick as\s*\n?\s*its own card, like a Lab check-in; a reload during one restarts it; they never count toward the day's amount"),
-    ('seasons: 42 days; goals from three; card; nothing resets', 'js/game/season.js', r"lasts DAYS days of the calendar\. The player picks one goal from three \(a family to grow, the next venue to open,\s*\n\s*marks in several families\)[\s\S]{0,200}nothing resets or expires"),
+    ('seasons: 42 days; one goal from three about practice and variety; card; nothing resets', 'js/game/season.js', r"lasts DAYS days of the calendar\. The player picks one goal from three \(practice and variety: days trained,\s*\n\s*exercises trained, firsts found\); nothing resets or expires"),
+    ('season goals: train on 12 different days, train 4 exercises, find 3 firsts', 'js/game/season.js', r"text: 'Train on ' \+ P\.goalDays \+ ' different days this season' \},\s*\n\s*\{ id: 'exercises', kind: 'exercises', n: P\.goalExercises, text: 'Train ' \+ P\.goalExercises \+ ' different exercises this season' \},\s*\n\s*\{ id: 'firsts', kind: 'firsts', n: P\.goalFirsts, text: 'Find ' \+ P\.goalFirsts \+ ' firsts this season: right answers harder than any before' \}"),
+    ('season card: rungs handled, level at start and end, voices, venues, daily minutes, sittings, the goal', 'js/game/season.js', r"marks: ms\.length, families: fams, level0: s\.level0 \|\| 0, level1: ms\.length \+ \(s\.level0 \|\| 0\),\s*\n\s*voices: voices, venues: venues, dailies: dailies, sittings: sittings, goal:"),
     ('Rodrigues 2022: pull faded after about 4 weeks, partly recovered weeks 6-10, 14 weeks', 'docs/research/v1.1/R8-game-features.md', r"the effect held or grew for ~4 weeks, then declined[\s\S]{0,200}partly recovered between weeks 6 and 10"),
-    ('weekly plan 1-7 sittings; cumulative counts; gift after a week below the plan', 'js/game/rhythm.js', r"The plan: sittings a week \(1–7\), set by the player[\s\S]*Welcome back: after a calendar week below the plan \(without a plan: a week with no sitting\)"),
+    ('weekly plan 1-7 sittings; cumulative counts; gift after a week below the plan: a cast voice, then a measured room', 'js/game/rhythm.js', r"a cast voice met early, with its own\s*\n\s*introduction; once every cast voice is met, a measured room heard with a voice the player knows"),
+    ('a sitting counts with a complete training set; not the daily minute, weekly night out or a yardstick alone', 'js/game/rhythm.js', r"A sitting counts toward the plan when it holds a complete training set: not a set tried for a trial or two and\s*\n\s*left \(FRESH-B-11 M6\), not a fixed set alone \(the daily minute, the weekly night out, a yardstick"),
+    ('the week card counts sittings (rhythm.sitting)', 'js/ui/widgets.js', r"if \(R && typeof R\.sitting === 'function' && !s\.demo\) \{ try \{ return !!R\.sitting\(s\); \}"),
     ('recap: "5 rooms, 9 voices, 4 kinds of noise"', 'js/game/recap.js', r"\"Last week: 5 rooms, 9 voices, 4 kinds of noise\""),
     ('daily minute: seed = UTC date, identical for everyone, 7-8 trials, never teaches the learner', 'js/game/daily.js', r"One seeded challenge per day, the seed being the UTC date[\s\S]{0,200}a fixed easy → hard ramp of 7–8 trials[\s\S]{0,300}Trials never teach the learner \(learn:false\)"),
     ('daily card: ticks/crosses, score, code, Chimera link; first complete run; no streak', 'js/game/daily.js', r"The first complete run of a day is that day's card; later runs are practice\. No streak[\s\S]*Share text and image carry ✓/✕ per trial \(no answers\), the score, a code a friend can paste, and the Chimera link"),
@@ -419,14 +435,16 @@ FACTS = [
     ('the cafe lists a Conversation set: two people talking at the next table', 'js/game/data.js', r"\{ ex: 'conversation', pin: \{ talkers: 0, overlap: 1, similar: 0 \}, dial: 'snr', label: 'Two people talking at the next table' \}"),
     ('Many voices venues are all Crowd (stop at 0 dB)', 'js/game/data.js', r"id: 'concert'[\s\S]{0,200}head: \{ ex: 'crowd', pin: \{ talkers: 2, similar: 2, space: 6 \}, dial: 'tmr' \}"),
     ('venue earshot: careful side first; only a careful earshot at the floor reads (top)', 'js/game/venues.js', r"moved to its careful side first, so a player short of the\s*\n\s*// floor sees their own level; only a careful earshot at or past the floor reads as the top"),
-    ('encores: venue at its top on two days -> mastered; encore with closer voices or a harsher room', 'js/game/recap.js', r"a venue whose careful earshot reaches the top of its scale on two days is mastered \(a mark\); an\s*\n\s*encore of it opens \(closer voices, a harsher room\) with its own mastery mark"),
+    ('encores: venue at its top on two days -> mastered, a rung of the level; encore with closer voices or a harsher room', 'js/game/recap.js', r"a venue whose careful earshot reaches the top of its scale on two days is mastered \(a mark\); an\s*\n\s*encore of it opens \(closer voices, a harsher room\)[\s\S]{0,200}masteries and encores are rungs of the level"),
+    ('a mastery pass: read at zw through the window, after a set at that venue or one a day per line', 'js/game/recap.js', r"ok = !\(m && m\.c\) && mastered\(cond, pp\.zw\);[\s\S]{0,200}a pass after a set played at this venue, or else one pass a day per line of venues"),
     ('surprise firsts: after the measuring week, a step beyond the start, at most one a session, never random', 'js/game/recap.js', r"Surprise firsts: the first right answer at a level of a dial harder than every right answer before, at least one\s*\n\s*mark step beyond the dial's start, after the exercise's measuring week, at most one a session; informational,\s*\n\s*never a prize to chase, never random"),
     ('milestones: Tuning in at 3, Equal footing at 0; text "about 7 times in 10 with ..."', 'js/game/milestones.js', r"3: 'Tuning in', 0: 'Equal footing'[\s\S]*'You follow a voice about 7 times in 10 with '"),
-    ('Results: answers set aside as too fast are out of the counts and said', 'js/ui/screens/results.js', r"' faster than you can hear, so ' \+ \(T\.aside === 1 \? 'it was' : 'they were'\) \+ ' set aside, not scor"),
+    ('Results: answers set aside (faster than your own quickest) are out of the counts and said', 'js/ui/screens/results.js', r"' faster than your own quickest answers, so ' \+ \(T\.aside === 1 \? 'it was' : 'they were'\) \+ ' set aside, not scored\.'"),
+    ('Results: a "Played:" line names the levels the set played', 'js/ui/screens/results.js', r"return parts\.length \? 'Played: ' \+ parts\.join\(' · '\) : '';"),
     ('invitations at personal bests, marks, season ends and exports, never during a set', 'docs/dev/CONTRACTS-v1.1.md', r"Chimera invitations at\s*\n?\s*personal bests, marks, season ends and exports only, never during a set\."),
     # chapter 7: data
     ('a 1.0 save loads in 1.1 without loss', 'docs/dev/CONTRACTS-v1.1.md', r"Saves stay compatible: a 1\.0 save loads in 1\.1 without loss"),
-    ('trial rows (v2): condition, stage, masker mix, level rank, answer mode, rt, the B7 arm', 'js/engine/migrate.js', r"var ROW_V2 = ROW_V1\.concat\(\['cond', 'stage', 'planned', 'clip', 'voice', 'maskers', 'maskerWords', 'masker', 'bed', 'bedOffset', 'levelRank', 'f0gap',\s*\n\s*'mode', 'arm', 'sw', 'review', 'answered', 'options', 'catch', 'aside', 'rt', 'src', 'kinds'\]\);"),
+    ("trial rows (v2): condition, stage, masker mix, level rank, answer mode, rt, the B7 arm, the room's rt60 and drr", 'js/engine/migrate.js', r"var ROW_V2 = ROW_V1\.concat\(\['cond', 'stage', 'planned', 'clip', 'voice', 'maskers', 'maskerWords', 'masker', 'bed', 'bedOffset', 'levelRank', 'f0gap',\s*\n\s*'mode', 'arm', 'sw', 'review', 'answered', 'options', 'catch', 'aside', 'rt', 'src', 'kinds', 'rt60', 'drr'\]\);"),
     ('pooled export: devices as d1, d2 (codes never exported); B7 assignment', 'docs/dev/progress/lab.md', r"dev as d1, d2 … \(codes never exported\)[\s\S]{0,400}assign \{schedule, amount\} from the learner \(B7\)"),
     ('pooled export leaves out own-voice rows and clips', 'docs/dev/progress/lab.md', r"voices-own rows, own clips and ids the app does not ship left\s*\n?\s*out"),
     ('share codes: day or week, ticks per trial, a hash of the build', 'js/game/daily.js', r"Codes: \"ESD-20261203-10110110-k3f9\" \(daily\) and \"ESW-2026W49-<24 marks>-k3f9\" \(weekly\), the last part a hash of\s*\n\s*the build identity"),
@@ -440,20 +458,70 @@ FACTS = [
     ('AIR via OpenSLR 28: Apache-2.0 package, AIR itself MIT', 'LICENSES-ASSETS.md', r"Apache License 2\.0 \(the package's licence file in that folder\); AIR itself is published under the MIT licence"),
     ('SCOWL (with WordNet 1.6) and wordfreq 3.1.1 at build time', 'LICENSES-ASSETS.md', r"SCOWL \(Spell Checker Oriented Word Lists\) by Kevin Atkinson, as packaged for hunspell en_US[\s\S]*wordfreq 3\.1\.1 \(Robyn Speer;[^\n]*\| code Apache-2\.0; data CC BY-SA 4\.0 \|"),
     ('data/phon.js ships, from CMUdict, SCOWL and wordfreq, CC BY-SA 4.0 with their notices', 'LICENSES-ASSETS.md', r"`data/phon\.js` \(1\.1\) is generated from the three word sources above by `tools/audio/phon\.py`[\s\S]{0,400}It is offered\s*\n\s*under CC BY-SA 4\.0 together with the CMU, SCOWL and WordNet notices below"),
+    # 1.1.0 release candidate (fix round 3: R14-R17), checked with --code against the commit the guide documents
+    ('no Today card after fixed sets', 'docs/dev/DECISIONS.md', r"no Today card after fixed sets \(learn false\)"),
+    ('the New chip only when the condition changed within the set', 'js/ui/trialcue.js', r"the \"New\" chip shows only when the condition changed from the set's previous trial"),
+    ("Crowd opens a new player's first session", 'js/engine/planner.js', r"Crowd opens: loud\s*\n\s*// places are the owner's first priority"),
+    ('Home: Play one exercise', 'js/ui/screens/home.js', r"ES\.ui\.button\('Play one exercise'"),
+    ('R14: every scored word in a crossed set said by one voice; four answers per cue; answer drawn uniformly; options = the set', 'tools/audio/content_r14.py', r"So every scored word sits in a CROSSED set said by ONE voice: the items that share all their other words \(the\s*\n\s*slot's cue\) say at least four different words in that slot, and the generator offers those words as the options\s*\n\s*\(cue-matched foils\)\. Within a voice, the answer is drawn uniformly at random"),
+    ('R14 check: a memory responder that knows the voice and every other word of the item', 'docs/dev/CONTRACTS-v1.1.md', r"Check \(tests/sim/items\.mjs; real planner, flow and\s*\n\s*generators; ≥ 12 players × 28 days; a low-variety and a high-variety profile\): a memory responder remembers every item\s*\n\s*it heard with its answers"),
+    ('R14 memory responder 0.216-0.268 with four options (36 players, low variety, every exercise and week)', 'docs/dev/progress/stimuli.md', r"R14 memory responder within target in every\s*\n?\s*exercise and week \(36 players, low variety: 0\.216-0\.268"),
+    ('R14 voices: Crowd 17 (12 + 5), Far 12, Strange 13, Repair 78 frames / 312, Echo 10', 'docs/dev/STIMULI.md', r"\| Crowd \|[^\n]*\| 17 voices \(cohort A 12, B 5\), 272 \|[^\n]*\n\| Far \|[^\n]*\| 12 voices, 216 \|[^\n]*\n\| Strange \|[^\n]*\| 13 voices \(tiers 1/2/3: 3/2/3, plain 5\), 208 \|[^\n]*\n\| Repair \|[^\n]*\| 20 voices × 4 frames, 320 \| 78 frames, 312 \|[^\n]*\n\| Echo \|[^\n]*\| 10 voices, 355 \|"),
+    ('Repair: the frames of 20 voices ship (two frames of one voice dropped)', 'docs/dev/STIMULI.md', r"Repair two frames of p1100"),
+    ('natural recordings and conversations cannot be crossed: heard before = memory-possible', 'docs/dev/STIMULI.md', r"Natural recordings cannot be crossed \(Strange's LibriVox sentences, Conversation's turns\): the generator marks a\s*\n\s*trial `meta\.memoryPossible` when the player has heard the item before, and the learner, level and plateau skip it\."),
+    ('memory-possible trials train, are logged and move nothing', 'docs/dev/progress/engine.md', r"memory-possible trials \(R14 c\) train, are logged \(set record `memory`\) and move nothing"),
+    ('Crowd: cohort A fan/pan/van/can x two/three/seven/eight; cohort B cake/lake/snake/rake x four/five/six/nine', 'tools/audio/content_r14.py', r"'A': \(P\.STARTER, \['fan', 'pan', 'van', 'can'\], \['two', 'three', 'seven', 'eight'\]\),\s*\n\s*'B': \(P\.WAVE2_KOKORO, \['cake', 'lake', 'snake', 'rake'\], \['four', 'five', 'six', 'nine'\]\),"),
+    ("Crowd: one name per voice; the other talkers from the target's cohort", 'tools/audio/content_r14.py', r"Each voice has ONE name and says every word of its cohort's rhyme\s*\n\s*family with every number of the cohort's number set \(4 x 4 = 16 phrases\)[\s\S]{0,200}a trial's other talkers come from the target's cohort"),
+    ('Crowd tutorial: a name first, its call sign, then a word and a number', 'js/ex/crowd.js', r"One voice says a name first, its call sign, then a word and a number\."),
+    ('Brungart 2001: a call sign with a colour (4) and a number (8)', 'docs/research/v1.1/R10-papers-read.md', r"Target = a call-sign phrase \(fixed call sign\)\s*\n\s*with a colour \(4\) and a number \(8\)"),
+    ('Far: one carrier per voice, two rhyme families crossed (16) + 2 room cues', 'tools/audio/content_r14.py', r"- Far: one carrier sentence per voice with two noun slots, a rhyme family of four in each, crossed \(16 sentences\),\s*\n\s*plus two room-cue sentences per voice"),
+    ('Far example: Could you pass me the crab/cab/tab/lab and the boot/suit/fruit/root', 'data/vocab.js', r"^(?=[\s\S]*\"text\":\"Could you pass me the lab and the suit\?\")(?=[\s\S]*\"text\":\"Could you pass me the tab and the fruit\?\")(?=[\s\S]*\"text\":\"Could you pass me the cab and the root\?\")"),
+    ('Strange: "The A verbs the B." per voice, two two-syllable rhyme families crossed (16)', 'tools/audio/content_r14.py', r"- Strange: \"The A verbs the B\.\" per voice: one verb, two two-syllable rhyme families, crossed \(16\)\."),
+    ('Strange example: The butter chases the feather.', 'data/vocab.js', r"\"text\":\"The butter chases the feather\.\""),
+    ('Strange: a natural sentence heard before trains without counting (memoryPossible)', 'js/engine/items/strange.js', r"R14 \(c\): a natural recording cannot be crossed \(its reader said it once\), so after this player's first hearing it"),
+    ('Repair: four frames x four endings per voice; strong = all four fit, little = rhymes; only the slot word is lost', 'tools/audio/content_r14.py', r"- Repair: per voice four frames with four endings each \(16\): two class-constrained frames \('hi': the sentence\s*\n\s*narrows the gap to a kind of thing and all four fit; hearing decides\) and two neutral frames \('lo'\) whose four\s*\n\s*endings rhyme\. Only the frame's slot word is ever lost\."),
+    ('Repair examples: For dessert she baked a pie / Please write down the kite', 'data/vocab.js', r"^(?=[\s\S]*\"text\":\"For dessert she baked a crumble\.\")(?=[\s\S]*\"text\":\"For dessert she baked a pie\.\")(?=[\s\S]*\"text\":\"Please write down the sight\.\")(?=[\s\S]*\"text\":\"Please write down the kite\.\")"),
+    ('Repair: context "some" draws items one step off (strong or little) and reports what played', 'js/engine/items/repair.js', r"for \(var off = 0; off < 3 && !cand\.length; off\+\+\) \{\s*\n\s*cand = all\.filter\(function \(it\) \{ return Math\.abs\(PRED\.indexOf\(it\.pred\) - want\) === off; \}\);[\s\S]{0,1500}dials\.context = PRED\.indexOf\(hit\.item\.pred\) >= 0"),
+    ("Echo: messages put together from one-fact sentences of one voice; one fewer question than facts, at most 3; options = the frame's other values", 'js/engine/items/echo.js', r"a message is put together from one-fact\s*\n\s*sentences said by one voice[\s\S]{0,300}The questions ask one fewer fact than\s*\n\s*the message holds \(at most 3\) and each offers four values of its own frame"),
+    ('Echo: six fact frames with six values per voice (36 sentences); thousands of combinations', 'tools/audio/content_r14.py', r"per voice six fact frames with six values each \(36 sentences\), any message\s*\n\s*is one of thousands of combinations"),
+    ('Trace: a 4-px time bar in 1-s steps while tracing', 'docs/dev/DECISIONS.md', r"Trace shows a 4-px bar of the time left while tracing, moved in 1-s steps without transition"),
+    ('Trace: progress counts only what is traced inside the clear band', 'js/ex/seek-trace.js', r"FRESH-B M5: how far along counts only what was traced inside the clear band"),
+    ("Trace board ends at the path's end, at its time limit or on Show the path", 'js/ex/seek-trace.js', r"the board ends at the path's end, at its time limit or on \"Show\s*\n\s*the path\""),
+    ('Seek tutorial: a marked example: on the path, 2.5 m off, back on', 'docs/dev/DECISIONS.md', r"Seek's tutorial adds a marked example \(practice board, path drawn: on the path 3\.2 s, 2\.5 m off 3\.2 s, back on 2\.6 s"),
+    ("Seek search: decoys from the target's cohort first", 'docs/dev/progress/exB.md', r"R14 search scenes \(cohort decoys, cue answers,\s*\n\s*crossed preview\)"),
+    ('a right answer moves on after 2-5 s (1.2 s + 0.22 s a word); a tap holds it', 'js/ui/trialview.js', r"function readMs\(\) \{ var w = String\(fb\.textContent \|\| ''\)\.split\(/\\s\+/\)\.filter\(Boolean\)\.length; return Math\.max\(2000, Math\.min\(5000, 1200 \+ 220 \* w\)\); \}"),
+    ('Settings: Wait for me after each answer', 'js/ui/screens/settings.js', r"toggle\('Wait for me after each answer'"),
+    ("nothing past an exercise's amount: another exercise only when its whole amount fits, else the sitting ends early", 'js/engine/planner.js', r"time left over \(RV11-play P6\): another exercise whose sets fit \(never a fourth\), never more sets of an exercise\s*\n\s*// past its day's amount; else the sitting ends early"),
+    ('a sitting counts on the day it started; a pause of more than 45 minutes ends it', 'js/engine/dose.js', r"a sitting counts on the day it started: a sitting that\s*\n\s*crosses midnight is one training day \(a pause of more than 45 minutes ends a sitting[\s\S]*var SIT_GAP = 45 \* 60000;"),
+    ('Lab: a baseline block stays open until its runs are in', 'docs/dev/progress/lab.md', r"a baseline block is done for the day only when its runs are all in; ended runs leave it open"),
+    ('Lab: a result at the range\'s end reads "or worse" / "or better" without a margin; every result says which way is better', 'js/lab/runner.js', r"fin\.edge === 'bottom' \? ' or worse' : fin\.edge === 'top' \? ' or better' : ''[\s\S]{0,4000}dir = def\.better === -1 \? 'Lower is better' : 'Higher is better';"),
+    ('storage: about a year of daily play; newest sessions whole, older ones as summaries', 'docs/dev/DECISIONS.md', r"log 700 K \(100 whole sessions, older ones as summaries[\s\S]{0,500}a simulated year of daily play peaks at 1\.76 M[\s\S]{0,200}a daily player keeps about a year of sessions"),
+    ('a record that cannot be migrated is kept as it was, not saved; the app says so and suggests a backup', 'js/app.js', r"var MIGRATE = 'Part of your progress could not be updated by this version\. It is kept as it was and not saved here; export a backup in Settings\.'"),
+    ('Results: at most three rungs named ("You handled: ..."), the rest in Progress', 'js/game/ui.js', r"mk\.slice\(0, 3\)\.forEach\(function \(m\) \{ items\.push\(\['k-mark', 'You handled: '"),
+    ('map: a dash when the earshot has too few trials (status none)', 'js/game/screen-map.js', r"if \(s\.open\) return s\.earshot && s\.earshot\.status !== 'none' \? s\.earshot\.text : '–';"),
+    ('DEMAND: hallway and park scenes added in 1.1 (BEDS3)', 'tools/audio/noise.py', r"'hallway-1': \('Hallway_1', 'demand', 'hum', 'OHALLWAY', 10\.0\),[\s\S]{0,300}'park-1': \('Park_1', 'demand', 'street', 'NPARK', 10\.0\),"),
+    ('Freesound: five 60-s babble loops; Babble_2 under the party beat', 'tools/audio/noise.py', r"'babble-3': \('Babble_11', 'freesound', 'babble', 'crowd', 0, 1\),[\s\S]*'babble-4': \('Babble_1', 'freesound', 'babble', 'crowd', 10\.0\), 'babble-5': \('Babble_4', 'freesound', 'babble', 'crowd', 4\.0\),[\s\S]*crowd = load_audio\(CORPORA / 'ms-snsd' / 'wav' / 'Babble_2\.wav'\)"),
+    ('Conversation: who said it asks who stated the fact; first, later, last, most speech and most turns each 1/k', 'js/engine/items/conversation-pick.js', r"the first speaker, each later voice, the last speaker, the talker with the most speech and\s*\n\s*the talker with the most turns each say the answer in 1/k of the trials[\s\S]{0,1600}so the voice\s*\n\s*that said the word is the voice that stated the fact"),
+    ('Conversation: heard before = memory-possible (R14 c)', 'js/engine/items/conversation-pick.js', r"Memory \(R14 c\): heard\(\) says whether this player has heard an exchange before"),
 ]
 
 
-def facts(report=True):
+def facts(report=True, code=None):
     bad = 0
     out = []
+    base = pathlib.Path(code) if code else ROOT
     for what, path, rx in FACTS:
-        f = ROOT / path
+        f = base / path
+        # notes written after the documented commit (reviews of it) are read from this checkout, marked "(here)"
+        here = not f.exists() and path.startswith('docs/dev/reviews/') and (ROOT / path).exists()
+        if here:
+            f = ROOT / path
         txt = f.read_text(encoding='utf8') if f.exists() else ''
         m = re.search(rx, txt)
         if m:
             line = txt.count('\n', 0, m.start()) + 1
             end = txt.count('\n', 0, m.end()) + 1
-            out.append((what, f'{path}:{line}' + (f'-{end}' if end != line else ''), 'ok'))
+            out.append((what, f'{path}:{line}' + (f'-{end}' if end != line else '') + (' (here)' if here else ''), 'ok'))
         else:
             bad += 1
             out.append((what, path, 'CHANGED'))
@@ -497,9 +565,9 @@ FILL = """(pages) => {
   return changed;
 }"""
 
-URLS = """([pages, repo]) => {
+URLS = """([pages, repo, guide]) => {
   for (const el of document.querySelectorAll('[data-url]')) {
-    const u = el.getAttribute('data-url') === 'pages' ? pages : repo;
+    const k = el.getAttribute('data-url'), u = k === 'pages' ? pages : k === 'guide' ? guide : repo;
     if (!u) continue;
     const a = document.createElement('a'); a.href = u; a.className = 'ext'; a.textContent = u.replace(/^https:\\/\\//, '');
     el.replaceWith(a);
@@ -666,8 +734,9 @@ def write_meta(path, when):
 
 
 def main(args):
+    code = args[args.index('--code') + 1] if '--code' in args else None
     if '--facts' in args:
-        bad, _ = facts()
+        bad, _ = facts(code=code)
         return 1 if bad else 0
     from playwright.sync_api import sync_playwright
     sys.path.insert(0, str(ROOT / 'tests' / 'e2e'))
@@ -676,9 +745,10 @@ def main(args):
     force = '--force' in args
     pages_url = args[args.index('--pages-url') + 1] if '--pages-url' in args else ''
     repo_url = args[args.index('--repo-url') + 1] if '--repo-url' in args else ''
-    bad, _ = facts(report=False)
+    guide_url = args[args.index('--guide-url') + 1] if '--guide-url' in args else ''
+    bad, _ = facts(report=False, code=code)
     if bad:
-        facts()
+        facts(code=code)
         print(f'{bad} number(s) in the guide no longer match the code: fix the guide and FACTS together')
         if not force:
             return 1
@@ -694,7 +764,7 @@ def main(args):
         page.emulate_media(media='print')
         page.evaluate('document.fonts.ready.then(() => true)')
         page.wait_for_function("() => Array.from(document.images).every(i => i.complete)", timeout=30000)
-        page.evaluate(URLS, [pages_url, repo_url])
+        page.evaluate(URLS, [pages_url, repo_url, guide_url])
         page.wait_for_timeout(200)
         chk = page.evaluate(CHECKS)
         if chk['missing']:

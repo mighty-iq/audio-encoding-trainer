@@ -1,24 +1,21 @@
-<!-- Discord announcement for Earshot. Post everything below this comment. 1812 characters with the release addresses (limit 2,000). Says only that Earshot was built by the Chimera community, plus the invitation link. Text: CC BY-SA 4.0. -->
+<!-- Discord announcement for Earshot 1.1. Post everything below this comment. 1,787 characters with the release addresses (limit 2,000). Says only that Earshot was built by the Chimera community, plus the invitation link. Text: CC BY-SA 4.0. -->
 
-**Earshot: a free listening trainer for the moments conversations break**
+**Earshot 1.1: hear it, don't guess it**
 
-Built by the Chimera community. Earshot trains following one voice in a loud room, catching words across echoing halls and understanding unfamiliar talkers, plus holding on to what you heard.
+Built by the Chimera community. Earshot is a free trainer for hearing people in loud rooms, at a distance and in unfamiliar voices, and for holding on to what you heard. Version 1.1 makes every scored answer depend on what you actually heard, and shows where you stand as one number.
 
-**Eight exercises**
-- **Crowd**: follow one voice while others talk over it
-- **Far**: catch words across rooms, halls and stations
-- **Strange voices**: other-language model voices, fast, whispered, phone-line and robot-like speech
-- **Repair**: rebuild words lost under bursts of noise
-- **Echo**: hear a message once in a busy place, answer after a pause
-- **Seek**: move through a noisy room to find a faint voice (a new bet)
-- **Voices**: get to know a cast of voices, then find your friend in a crowd (a new bet)
-- **Missions**: one real-world listening tactic a week
+**New in 1.1**
+- **Conversation**, a ninth exercise: two or three people talk at a party; then say what was said and who said it
+- **Seek Trace**: follow a hidden path by ear, where a voice in a crowd sounds clearest
+- **Voices that move**: talkers get louder and softer, faster and slower while they speak, a new difficulty dial
+- **Answers after the sound**, and a miss replays the sound with its words on screen
+- **No shortcuts**: answer sets built so that remembering earlier trials never gives the answer, fresh noise every trial, rare "not there" trials
+- **Type what you heard** at the top steps, scored with spelling slack and one guess per answer
+- **Your Earshot level**: the rungs you handle now; the Lab's check-ins, on voices and rooms you never train on, tell you whether you improved
+- **A daily minute** that everyone plays the same, seasons, a weekly plan you set, and races against your own best runs
+- **More real sound**: recorded cafés, streets and stations, measured rooms, natural voices
 
-Every training exercise holds you at your edge on several dials at once: how loud and how alike the other voices are, how far away and how echoey the room. Each one names the carry-over bet it makes. No streaks, and no score while you listen.
-
-**The Lab** checks what carries over, with voices, rooms and formats you never train on, and shows your own trend with its margin of error. **The Weekly Night Out** is one seeded challenge that everyone plays identically: four stops, six trials each, and a card to share.
-
-Free and open source. Runs in any browser on phone or desktop, installs to your home screen, works offline, and keeps your data on your device.
+No streaks, and nothing punishes a missed day. Runs in any browser on phone or desktop, works offline, and keeps your data on your device.
 
 Play: https://mighty-iq.github.io/audio-encoding-trainer/
 Player guide (PDF, with the research behind every choice): https://mighty-iq.github.io/audio-encoding-trainer/docs/Earshot-Guide.pdf

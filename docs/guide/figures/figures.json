@@ -27,18 +27,20 @@
   "file": "figures/crowd-feedback.png",
   "screen": "play",
   "state": "feedback",
-  "text": "1 m\n2 m\n3 m\nyou\nNora\n\nAgain, with the words…\n\nNot quite\n\n“fish, seven” came from another voice; Nora said “king, five”. Real words, from the wrong voice: lock on at the call sign.\n\nNora (red) said “king, five”.\n\nNot quite“fish, seven” came from another voice; Nora said “king, five”. Real words, from the wrong voice: lock on at the call sign.Nora (red) said “king, five”.\n\nWord\nfish\n(your answer, wr",
+  "text": "1 m\n2 m\n3 m\nyou\nfirst voice\n\nAgain, with the words…\n\nNot quite\n\n“pan, seven” came from another voice; the first voice said “van, three”. Real words, from the wrong voice: stay with the voice you follow from its first word.\n\nThe red voice said “van, three”.\n\nNot quite. The words are on screen.\n\nWord\nvan\n(the right answer)\npan\n(your answer, wrong)\nfan\ncan\nNumber\nthree\n(the right answer)\nseven\n(your ",
   "trial": {
    "dials": {
+    "pace": 0,
     "similar": 1,
+    "swell": 0,
     "talkers": 1,
     "tmr": 0
    },
    "ex": "crowd",
    "focus": "tmr",
    "level": null,
-   "prompt": "Follow Nora: tap its word and number.",
-   "title": "Voice to follow: Nora; 2 other voices, all from the same place"
+   "prompt": "Follow the voice you hear first: tap the word and number it says next.",
+   "title": "The voice to follow is red; 2 other voices, all from the same place"
   },
   "viewport": [
    390,
@@ -54,8 +56,10 @@
    "dials": {
     "delay": 0,
     "details": 1,
+    "pace": 0,
     "rate": 0,
-    "snr": 0
+    "snr": 19,
+    "swell": 0
    },
    "ex": "echo",
    "focus": "snr",
@@ -79,6 +83,7 @@
    "echo",
    "seek",
    "voices",
+   "conversation",
    "missions"
   ],
   "screen": "exercises",
@@ -94,15 +99,16 @@
   "state": "answer",
   "trial": {
    "dials": {
-    "dist": 7,
-    "noise": 12,
-    "rt60": 6
+    "dist": 3,
+    "noise": 20,
+    "rt60": 2,
+    "swell": 0
    },
    "ex": "far",
    "focus": "dist",
    "level": null,
    "prompt": "Listen to the room, then tap two words from the second phrase.",
-   "title": "A talker 11 m ahead in a hall with 1.7 s of echo"
+   "title": "A talker 3 m ahead in a small room with 0.6 s of echo"
   },
   "viewport": [
    390,
@@ -112,9 +118,13 @@
  "home": {
   "clip": null,
   "file": "figures/home.png",
-  "level": "38",
+  "level": {
+   "band": 1,
+   "level": 12,
+   "measuring": false
+  },
   "screen": "home",
-  "text": "Earshot\nSettings\n\nTONIGHT\n\nReady when you are.\n\nAbout 15 minutes of short mixed sets, each held at the edge of what you can hear.\n\nStart session\n3\nThis week · 3 sessions\n\nFour or five sessions a week make a good rhythm. Missed days cost nothing.\n\nYOUR EAR\n\nEARSHOT LEVEL\n38 ± 1\n\nSeason 1 · 42 days left · no goal picked yet\n\nYour marks and meters\nSet a weekly plan\nSeason 1\n\nYARDSTICK · CROWD\n\nA short set at a fixed setting (about two minutes). In two weeks the same setting returns with new items: more right then means a sharper ear there.\n\nPlay the yardstick\n\nDAILY MINUTE · THURSDAY 3 DECEMBER\n\n",
+  "text": "Earshot\nSettings\n\nTONIGHT\n\nReady when you are.\n\nAbout 15 minutes of short mixed sets, each held at the edge of what you can hear.\n\nStart session\nPlay one exercise\n4\nThis week · 4 sessions\n\nYou are in the good rhythm for this week. Extra sessions are welcome, never needed.\n\nYOUR EAR\n\nYOUR LEVEL\n12 ± 1\n\nSeason 1 · 4 days left · goal 12 of 12 (reached)\n\nYour rungs and meters\nSet a weekly plan\nSeason 1\n\nYARDSTICK · CROWD\n\nA short set at a fixed setting (about two minutes). In two weeks the same setting returns with new items, and Progress sets the two results side by side.\n\nPlay the yardstick\n\nDAILY MINUTE · FRIDAY 13 FEBRUARY\n\nCrowd at the restaurant: 8 trials from easy to hard, the same for ev",
   "viewport": [
    390,
    844
@@ -157,8 +167,9 @@
    "y": 46
   },
   "file": "figures/map.png",
-  "open": 10,
+  "open": 5,
   "screen": "map",
+  "text": "‹ Back\nMap\nSettings\n\nTHE NIGHT OUT · 5 OF 12 VENUES OPEN\n\nYour earshot, venue by venue\n\nEach number is the level where you get about 7 in 10 right at that venue. A venue opens when the one before it reaches its mark and it comes within your reach.\n\n↖ FAR & ECHOEY\nMANY VOICES ↗\nyou\nCafé\n0 dB (top)\nRestaurant\n0 dB (top)\nBar\n+7 dB\nHouse party\n≤ +3 dB\nClub\nConcert\nLecture hall\nnot yet\nPark\n≥ 2 m\nStation\nStadium\nCathedral\nPhone line\n–\nMany voices\n\nMore voices, and voices more like the one you follow.",
   "viewport": [
    390,
    844
@@ -169,11 +180,12 @@
   "file": "figures/progress.png",
   "level": {
    "band": 1,
-   "level": 38
+   "level": 12,
+   "measuring": false
   },
   "meters": 7,
   "screen": "progress",
-  "text": "‹ Back\nProgress\nSettings\n\nPROGRESS\n\nYour ear\n\nEARSHOT LEVEL\n38 ± 1\n\nOne mark for each ability you have shown on two different days: a rung of a ladder in real units (decibels, metres, line quality), a step beyond your own start, a yardstick gain or a mastered venue. Marks are never lost. The ± says how sure the number is today; it widens after time away and never lowers the number.\n\nThis week: 3 of 4 sittings · sittings in all: 37\nSeason 1 · pick a goal\nSkill meters\n\nEach meter shows your own st",
+  "text": "‹ Back\nProgress\nSettings\n\nPROGRESS\n\nYour ear\n\nYOUR LEVEL\n12 ± 1\n\nYour level counts the rungs you handle: steps on each exercise’s ladders in real units, venues mastered and Trace ceilings. A rung counts when your recent scored trials of that exercise (up to the last 150) show it on the careful side (the 98 % bound), on two training days, the second time on mostly new trials. It says what you handle, not how far you have come: the Lab’s check-ins measure change. Nothing is ever taken away. The ± says how sure the number is today; it widens after time away and never lowers the number.\n\nThis week: 4 of 4 sittings · sittings in all: 32\nSeason 1 · goal 12 of 12\nSkill meters\n\nEach meter reads your",
   "viewport": [
    390,
    844
@@ -213,7 +225,7 @@
   "file": "figures/results.png",
   "pattern": "RRPRWR",
   "screen": "results",
-  "text": "SET 1 OF 1 · CROWD\n\n9 of 12 answers right\n\n4 of 6 trials fully right, 1 partly right.\n\nActive 0:32 · The voice you follow vs the others: −6 dB · Other voices: 3 other voices (top) · Voice similarity: same sex\n\nToday\n\nA full block of up to 3 exercises a day; the others come on other days.\n\nCrowd\n0 of",
+  "text": "SET 1 OF 1 · CROWD\n\n9 of 12 answers right\n\n4 of 6 trials fully right, 1 partly right.\n\nYour trials:\n\nPlayed: The voice you follow vs the others: +6 dB · Other voices: 2 other voices · Voice similarity: same sex, similar pitch\n\nAfter this set\nNew voice: Jonah (answers calls on the help line).\nNew voi",
   "viewport": [
    390,
    844
@@ -230,11 +242,11 @@
   "game": "trace",
   "head": [
    "1",
-   "0.34"
+   "0.31"
   ],
   "screen": "play",
   "state": "feedback",
-  "text": "5 m\n\nFinished\n: yes\n·\n0.3 m\n\nYou traced the whole path in 12 s, on average 0.3 m from it. Next board: the voice 7 dB over the crowd on the path (this one: +9 dB).\n\nNext",
+  "text": "5 m\n\nFinished\n: yes\n·\n0.3 m\n\nYou traced the whole path in 13 s, on average 0.3 m from it. Next board: the voice 7 dB over the crowd on the path (this one: +9 dB).\n\nFinished. You traced the whole path in 13 s, on average 0.3 m from it.\n\nNext",
   "viewport": [
    390,
    844
@@ -247,13 +259,13 @@
   "state": "answer",
   "trial": {
    "dials": {
-    "accent": 2
+    "phone": 0
    },
    "ex": "strange",
-   "focus": "accent",
+   "focus": "phone",
    "level": null,
-   "prompt": "A voice from a Hindi model reading English, in babble at +10 dB: tap the words you heard.",
-   "title": "A voice from a Hindi model reading English, in babble at +10 dB, with babble around you"
+   "prompt": "Clear phone line: tap the words you heard.",
+   "title": "Clear phone line"
   },
   "viewport": [
    390,
@@ -270,13 +282,13 @@
     "cast": 0,
     "length": 0,
     "similar": 0,
-    "snr": 11
+    "snr": 16
    },
    "ex": "voices",
    "focus": "cast",
    "level": null,
-   "prompt": "Meet Hana: brings the snacks to every party. Listen for about 6 s, then tap the name.",
-   "title": "A new voice: Hana"
+   "prompt": "Meet Omar: plays records at the club on Fridays. Listen for about 8 s, then tap the name.",
+   "title": "A new voice: Omar"
   },
   "viewport": [
    390,

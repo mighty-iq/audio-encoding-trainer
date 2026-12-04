@@ -7,13 +7,27 @@ It runs in the browser, on phones and desktops, offline, and keeps all your data
 ## Play
 - Online: https://mighty-iq.github.io/audio-encoding-trainer/ (installs to your home screen and opens offline after the first visit).
 - Offline file: `earshot.html` (one self-contained file; open it in any modern browser, phone or desktop).
-- Headphones help but are not required; only the 3D-direction levels need them.
+- Headphones help but are not required; only the 3D-direction levels and the Lab's Space check need them.
 
-## What's new in 1.0.1
-- The answer buttons appear when the sound has ended, so every answer comes from listening.
-- After a miss, the same sound plays again with the words on screen.
-- Crowd with one other voice stops at an even level: below it, following the quieter voice would win without
-  listening (Brungart 2001). The guide's research notes were corrected against the papers themselves.
+## What's new in 1.1
+- **Conversation**, a ninth exercise: two or three people talk at a party; then say what was said and who said it.
+- **Seek Trace**: follow a hidden path by ear, where a voice in a crowd sounds clearest. It is now Seek's main game,
+  with "Seek weeks" for players who want to come nearer the dose of the study behind it.
+- **Voices that move**: talkers get louder and softer, faster and slower while they speak, a new dial in Crowd, Far,
+  Echo and Conversation, and an uneven talker in Strange voices.
+- **Hear it, don't guess it**: the answers open after the sound; in most exercises the options are words the same
+  voice says in the same sentence, so remembering earlier trials never gives the answer; typed answers at the top
+  steps, one guess per answer; rare "not there" trials; reflex taps set aside; after a miss the sound plays again
+  with its words.
+- **Fresh sound**: noise mixed anew for every trial, recorded cafés, streets and stations, 20 measured rooms, natural
+  voices.
+- **A day's amount**: a sitting trains up to three exercises, each to a full daily amount; confusable conditions go
+  from blocks to runs to a mix over days.
+- **Your Earshot level** counts the rungs you handle now, seen on two days; whether you improved is what the Lab says.
+  Skill meters, yardsticks, seasons with practice goals, a weekly plan you set, a daily minute everyone plays the
+  same, and races against your own best runs.
+- **The Lab**: nine check-ins, with Open sentences (typed, natural readers you never train with) and Space
+  (headphones); a six-block baseline with practice runs; check-in sentences never heard twice.
 
 ## What you train
 Short, game-like trials adapt on several dials at once — how loud the crowd is, how alike the voices are, how many
@@ -27,22 +41,24 @@ noises as you succeed. Each exercise names the carry-over bet it makes:
 | Strange voices | Voices from other-language models reading English, fast, whispered, phone-quality and robot-like speech | Variety that trains adapting to new voices |
 | Repair | Rebuild words lost under bursts of noise | A general strategy: hold the sentence, then repair it |
 | Echo | Hear a message once in a busy place, answer after a pause | Listening under memory load, on real-life content |
-| Seek | Move through a noisy room to find a faint voice | Sound-guided movement and head-turn practice (new bet) |
+| Seek | Trace a hidden path by ear, then find a faint voice in a noisy room | Sound-guided movement and head-turn practice (new bet) |
 | Voices | Get to know voices, then pick your friend out of a crowd | Fast voice familiarity, with voices from your life (new bet) |
+| Conversation | Follow two or three people talking at a party; say what was said and who said it | Following a conversation, switching from voice to voice (new bet) |
 | Missions | One real-world listening task a week | Explicit bridging to real conversations |
 
-Home → Exercises lists all eight: play a set of one (its tutorial first) or see how it works.
+Home → Exercises lists all nine: play a set of one (its tutorial first) or see how it works.
 
 ## See what carries over
 The Lab runs short checks with voices, rooms and materials you never train on — real recorded voices included —
-in a five-block baseline that starts after your first session, then weekly, and reports your own trend with its margin of error. These numbers are personal
-progress measures, not clinical or normed scores. Earshot is not a hearing test; if you notice hearing changes, see
+in a six-block baseline that starts after your first session, then weekly, and reports your own trend with its
+margin of error. These numbers are personal progress measures, not clinical or normed scores. Earshot is not a hearing test; if you notice hearing changes, see
 an audiologist.
 
 ## Progression modes and game
-Edge (default), Path, Variety, Focus and Free modes share one learner record. A Night out map of venues, a cast of
-voices, growth in real units (dB and metres) and a seeded weekly challenge everyone plays identically keep it fun —
-with no streaks and nothing that punishes a missed day.
+Edge (default), Path, Variety, Focus and Free modes share one learner record. An Earshot level of the rungs you
+handle (in real units: dB and metres), seasons with practice goals, a weekly plan you set, a Night out map of venues,
+a cast of voices, and a daily minute and weekly challenge that everyone plays identically keep it fun — with no
+streaks and nothing that punishes a missed day. Whether you improved is what the Lab measures.
 
 ## Privacy
 Everything stays in your browser. Backups and the optional community export carry no name (only a nickname if you

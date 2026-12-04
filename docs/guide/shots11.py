@@ -1,23 +1,20 @@
 #!/usr/bin/env python3
-"""Guide figures new or changed in 1.1, from SIMULATED players only: Home and the Progress screen (the Earshot level
-and the skill meters), a Seek Trace board after a simulated finger traced it, a Conversation trial, and the top of
-the Results screen.
+"""Every figure of the player guide (1.1), from SIMULATED players only.
 
-    tools/with-browser.sh python3 docs/guide/shots11.py [--root DIR] [--only home,progress,trace,conversation,results]
+    TZ=UTC node docs/guide/player11.mjs --root DIR --out PLAYER.json
+    tools/with-browser.sh python3 docs/guide/shots11.py --root DIR --player PLAYER.json [--only home,progress,...]
 
-It reuses tools/shots.py (the same single-file build, the same simulated long-term player and Lab history, the same
-phone size, light theme, UTC clock and en-GB locale) and writes docs/guide/figures/<name>.png under DIR (default: the
-repository this file sits in), merging docs/guide/figures/figures.json. Run it in a worktree of the commit the guide
-documents (`git worktree add --detach DIR COMMIT`, copy this file in, then copy the PNGs back) so that a tree in the
-middle of other builders' edits is never pictured.
-- home, progress: the long-term player of tests/fixtures/game-longterm.js (a simulated learner) with the game's
-  set-ends applied on two days, as tests/e2e/game_v11.py does, so its marks are confirmed; the first screen.
-- results: as tools/shots.py's Results picture (a short Crowd set answered by script: right, right, partly right,
-  right, wrong, right), cropped to the headline and the row of marks.
-- trace (saved as seek.png): the Trace practice line skipped; one board traced by a simulated finger that weaves up to
-  0.7 m around the hidden path (inside its 1.5-m band) and finishes; the reveal.
-- conversation: a Conversation set (tutorial marked seen) at its first trial's answer screen.
-The browser holds one of the machine-wide slots (run under tools/with-browser.sh). MIT licence."""
+Run both in a worktree DIR of the commit the guide documents (`git worktree add --detach DIR COMMIT`), so that a tree
+in the middle of other builders' edits is never pictured; the PNGs and figures.json land in DIR/docs/guide/figures and
+are copied back. This script reuses tools/shots.py of DIR (the single-file build in tests/out/guide, the phone size of
+390 × 844 CSS px at 2×, the light theme, UTC, en-GB, the simulated Lab history and the trial shooters) with one change:
+the player is the simulated 1.1 player of docs/guide/player11.mjs (an 'improver' trained in Edge mode through the
+engine's planner and flow, the game layer run after every set), and the browser's clock is installed at 18:00 UTC on
+the day after that player's last set, so the record's own dates hold (its calendar is the simulation's, early 2026).
+Figures: home, exercises, map, lab-trend, crowd-feedback, far, strange, repair, echo, voices, seek (a Trace board after
+a simulated finger traced it), conversation, results (cropped to the headline and the marks), progress (the level and
+the skill meters). figures.json records what each shows, so captions can be checked against it. The browser holds one
+of the machine-wide slots (run under tools/with-browser.sh). MIT licence."""
 import os
 os.environ['TZ'] = 'UTC'   # the container keeps a private time zone: no figure may show its clock
 import json
@@ -32,45 +29,70 @@ sys.path.insert(0, str(ROOT / 'tests' / 'e2e'))
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 import harness as H  # noqa: E402
-import shots as S  # noqa: E402   (tools/shots.py of ROOT: build, records, new_page, settle, save, trial_info)
+import shots as S  # noqa: E402   (tools/shots.py of ROOT: build, lab_history, settle, save, box, start, trial shooters)
 import ex_b_common as C  # noqa: E402
 
-# the game's set-ends for five exercises, as tests/e2e/game_v11.py SETTLE (a simulated player's sets)
-SETTLE = """(dt) => { const G = ES.game, now = Date.now() + dt;
-  ['crowd', 'far', 'strange', 'repair', 'echo'].forEach((ex, i) => {
-    const d = (ES.engine.dials[ex] || [])[0];
-    G.record.settle({ set: { ex, n: 20, correct: 15, ctxKey: ex, focus: d && d.id, foci: d ? { [d.id]: 20 } : {} }, index: 90 + i, results: [] }, { plan: {}, now });
-  }); }"""
-NEW_TRIALS = "() => { const L = ES.engine.learner; L.sync && L.sync(); Object.values(L.state.dials).forEach((r) => { r.n += 10; }); L.save(); }"
+DAY_MS = 86400000                  # the clock: 18:00 UTC on the day after the player's last set
+CLOCK = {'t': None}
+
 SKIP_PRACTICE = """() => { var T = ES.engine.items.seek.trace, L = ES.engine.learner; L.sync && L.sync(); var st = T.load(L); st.prac = 1; st.at = Date.now(); T.save(L, st); L.save(); }"""
+ALL_TUTORIALS = ['crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices', 'conversation']
 
 
-def two_days(p):
-    p.evaluate(SETTLE, 0)
-    p.evaluate(NEW_TRIALS)
-    p.evaluate(SETTLE, 86400000)
+def player_records(path):
+    """{learner, log, game, trials, profile, lab} for harness.preset() from player11.mjs's JSON; sets CLOCK."""
+    b = json.loads(pathlib.Path(path).read_text())
+    now = (int(b['t1']) // DAY_MS + 1) * DAY_MS + 18 * 3600 * 1000
+    CLOCK['t'] = now
+    profile = {'v': 1, 'createdAt': int(b['t0']), 'nickname': '', 'welcomeSeen': now - 86400000,
+               'settings': {'theme': 'light', 'mode': 'edge', 'sessionMin': 15, 'headphones': False, 'playtest': False, 'captions': False},
+               'tutorials': {k: True for k in ALL_TUTORIALS}}
+    return {'learner': b['learner'], 'log': b['log'], 'game': b['game'], 'trials': b['trials'], 'profile': profile,
+            'lab': S.lab_history(now_ms=now)}
 
 
-def shoot_home(b, recs, info):
-    tab = S.new_page(b, recs)
+def new_page(browser, recs, viewport=S.PHONE, clock=True):
+    """tools/shots.py's page, with the browser's clock installed at the player's evening before the app loads (not for
+    Seek's Trace, whose finger and board timing run on the real clock)."""
+    ctx = browser.new_context(viewport={'width': viewport[0], 'height': viewport[1]}, device_scale_factor=2,
+                              color_scheme='light', timezone_id='UTC', locale='en-GB', has_touch=True)
+    ctx.add_init_script(H.preset(recs))
+    page = ctx.new_page()
+    if CLOCK['t'] and clock:
+        page.clock.install(time=CLOCK['t'] / 1000.0)
+    tab = H.Tab(page)
+    page.goto(S.APP.as_uri())
+    H.wait_ready(page)
+    H.close_sheets(page)
+    page.wait_for_timeout(300)
+    return tab
+
+
+S.new_page = new_page            # the trial shooters of tools/shots.py open their pages through this one
+
+
+def screen(b, recs, info, name, route, ready, clip_sels=None, top=None, meta=None, extra=None):
+    tab = new_page(b, recs)
     p = tab.page
-    two_days(p)
-    p.evaluate("() => ES.core.router.go('home', {})")
-    p.wait_for_selector('[data-game-ear] [data-level]', timeout=15000)
+    if route:
+        p.evaluate("([r]) => ES.core.router.go(r, {})", [route])
+    p.wait_for_selector(ready, timeout=20000)
     p.wait_for_timeout(500)
     H.close_sheets(p)
     S.settle(p)
     p.evaluate("() => window.scrollTo(0, 0)")
-    lv = p.evaluate("() => document.querySelector('[data-game-ear] [data-level]').getAttribute('data-level')")
-    text = p.evaluate("() => document.body.innerText.slice(0, 600)")
-    S.save(p, 'home', meta={'screen': 'home', 'level': lv, 'text': text}, info=info)
+    m = dict(meta or {})
+    if extra:
+        m.update(p.evaluate(extra))
+    clip = S.box(p, clip_sels, pad=14, top_sel=top) if clip_sels else None
+    S.save(p, name, clip=clip, meta=m, info=info)
     errs = tab.errors[:]
     p.context.close()
     return errs
 
 
 def shoot_results(b, recs, info, pattern='RRPRWR'):
-    tab = S.new_page(b, recs)
+    tab = new_page(b, recs)
     p = tab.page
     S.start(p, 'crowd', {'talkers': 1, 'similar': 1, 'tmr': 6}, trials=len(pattern))
     for k in pattern:
@@ -92,23 +114,6 @@ def shoot_results(b, recs, info, pattern='RRPRWR'):
     text = p.evaluate("() => (document.querySelector('.results') || {}).innerText.slice(0, 300)")
     clip = S.box(p, ['[data-headline]', '.glyph-row'], pad=12, top_sel='.wrap.results .eyebrow')
     S.save(p, 'results', clip=clip, meta={'screen': 'results', 'pattern': pattern, 'text': text, 'crop': 'headline and marks'}, info=info)
-    errs = tab.errors[:]
-    p.context.close()
-    return errs
-
-
-def shoot_progress(b, recs, info):
-    tab = S.new_page(b, recs)
-    p = tab.page
-    two_days(p)
-    p.evaluate("() => ES.core.router.go('progress', {})")
-    p.wait_for_selector('[data-screen="progress"] [data-meter]', timeout=15000)
-    p.wait_for_timeout(500)
-    H.close_sheets(p)
-    S.settle(p)
-    lv = p.evaluate("() => { const r = ES.game.marks.level(ES.core.store.get('game'), Date.now() + 864e5); return { level: r.level, band: r.band }; }")
-    text = p.evaluate("() => (document.querySelector('[data-screen=\"progress\"]') || {}).innerText.slice(0, 500)")
-    S.save(p, 'progress', meta={'screen': 'progress', 'level': lv, 'text': text, 'meters': p.locator('[data-meter]').count()}, info=info)
     errs = tab.errors[:]
     p.context.close()
     return errs
@@ -152,7 +157,9 @@ def weave(pts, step_m=0.25, amp_m=0.7, period_m=7.0):
 
 
 def shoot_trace(b, recs, info):
-    tab = S.new_page(b, recs)
+    """The Trace practice line skipped; one board traced by a simulated finger that weaves up to 0.7 m around the hidden
+    path (inside its clear band) and finishes; the reveal is the picture."""
+    tab = new_page(b, recs, clock=False)
     p = tab.page
     p.evaluate(SKIP_PRACTICE)
     p.evaluate("() => { ES.ui.sound.unlock(); ES.ui.session.start({ sets: [{ exId: 'seek', trials: 3, board: 'trace' }], learn: false, title: 'Guide figure' }); }")
@@ -184,32 +191,69 @@ def shoot_trace(b, recs, info):
     return errs
 
 
-def shoot_conversation(b, recs, info):
-    recs = json.loads(json.dumps(recs))
-    recs['profile']['tutorials']['conversation'] = True
-    return S.shoot_trial(b, recs, info, 'conversation', 'conversation', None)
+LEVEL = "() => { const r = ES.game.marks.level(ES.core.store.get('game'), Date.now()); return { level: r.level, band: r.band, measuring: r.measuring }; }"
 
 
 def main():
+    if '--player' not in sys.argv:
+        sys.exit('--player FILE is required (TZ=UTC node docs/guide/player11.mjs --root DIR --out FILE)')
     only = set(sys.argv[sys.argv.index('--only') + 1].split(',')) if '--only' in sys.argv else None
     want = lambda n: only is None or n in only  # noqa: E731
     S.build()
-    recs = S.records()
+    recs = player_records(sys.argv[sys.argv.index('--player') + 1])
     info_path = S.FIG / 'figures.json'
     info = json.loads(info_path.read_text()) if info_path.exists() else {}
     errors = []
     with H.browser_lock(), sync_playwright() as pw:
         b = H.launch(pw)
         if want('home'):
-            errors += shoot_home(b, recs, info)
+            errors += screen(b, recs, info, 'home', None, '[data-game-ear] [data-level]', meta={'screen': 'home'},
+                             extra="() => ({ level: (" + LEVEL + ")(), text: document.body.innerText.slice(0, 700) })")
+        if want('exercises'):
+            errors += screen(b, recs, info, 'exercises', 'exercises', '[data-ex-row]', meta={'screen': 'exercises'},
+                             extra="() => ({ rows: [...document.querySelectorAll('[data-ex-row]')].map(e => e.getAttribute('data-ex-row')) })")
         if want('progress'):
-            errors += shoot_progress(b, recs, info)
-        if want('results'):
-            errors += shoot_results(b, recs, info)
+            errors += screen(b, recs, info, 'progress', 'progress', '[data-screen="progress"] [data-meter]', meta={'screen': 'progress'},
+                             extra="() => ({ level: (" + LEVEL + ")(), meters: document.querySelectorAll('[data-meter]').length, text: (document.querySelector('[data-screen=\"progress\"]') || {}).innerText.slice(0, 700) })")
+        if want('map'):
+            errors += screen(b, recs, info, 'map', 'map', '.g-map-svg', clip_sels=['.g-map-svg'], top='.g-map .eyebrow', meta={'screen': 'map'},
+                             extra="() => ({ open: document.querySelectorAll('.gm-node.is-open').length, text: (document.querySelector('.g-map') || {}).innerText.slice(0, 500) })")
+        if want('lab-trend'):
+            tab = new_page(b, recs)
+            p = tab.page
+            p.evaluate("() => ES.core.router.go('report', { probe: 'matrix' })")
+            p.wait_for_selector('[data-lab-report=matrix] .lab-chart')
+            p.wait_for_timeout(500)
+            H.close_sheets(p)
+            S.settle(p)
+            clip = S.box(p, ['[data-lab-report=matrix] .lab-chart'], pad=12, top_sel='[data-lab-report=matrix] .eyebrow')
+            verdict = p.get_attribute('[data-lab-verdict-head]', 'data-lab-verdict-head')
+            head = p.evaluate("() => (document.querySelector('[data-lab-report=matrix]') || {}).innerText.slice(0, 420)")
+            S.save(p, 'lab-trend', clip=clip, meta={'screen': 'report', 'verdict': verdict, 'text': head,
+                                                     'runs': [r['est']['m'] for r in recs['lab']['runs']]}, info=info)
+            errors += tab.errors
+            p.context.close()
+        # Crowd: two other voices of the same sex, about as loud as the voice you follow (0 dB)
+        if want('crowd'):
+            errors += S.shoot_trial(b, recs, info, None, 'crowd', {'talkers': 1, 'similar': 1, 'tmr': 0}, feedback='crowd-feedback')
+        # Far: a talker 11 m away with 1.7 s of echo in a simulated room (a measured room, which the variety may draw, sets
+        # its own distance and echo: shoot again until the room is a simulated one)
+        if want('far'):
+            for _ in range(8):
+                errors += S.shoot_trial(b, recs, info, 'far', 'far', {'dist': 7, 'rt60': 6, 'noise': 12})
+                t = (info.get('far') or {}).get('trial') or {}
+                if 'measured' not in str(t.get('level') or '') + str(t.get('title') or ''):
+                    break
+        # Echo: a message of three details, so two questions follow it
+        if want('echo'):
+            errors += S.shoot_trial(b, recs, info, 'echo', 'echo', {'details': 1})
+        for ex in ('strange', 'repair', 'voices', 'conversation'):
+            if want(ex):
+                errors += S.shoot_trial(b, recs, info, ex, ex, None)
         if want('trace'):
             errors += shoot_trace(b, recs, info)
-        if want('conversation'):
-            errors += shoot_conversation(b, recs, info)
+        if want('results'):
+            errors += shoot_results(b, recs, info)
         b.close()
     S.FIG.mkdir(parents=True, exist_ok=True)
     info_path.write_text(json.dumps(info, indent=1, sort_keys=True, ensure_ascii=False) + '\n')
