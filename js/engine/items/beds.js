@@ -60,7 +60,10 @@
   function pick(rng0, o) {
     o = o || {};
     var rng = rng0 && typeof rng0.fork === 'function' ? rng0.fork('bed-pick') : rng0;   // its own stream: no other draw moves
-    var cand = candidates(o.kinds), lr = lrOf(o.ctx), t = clock(lr), secs = Math.max(P.STEP, +o.secs || 3), best = null, ties = 0;
+    // only recordings whose pack is in now (or in a fromPacks scope): a set never waits for a pack (items/data.js)
+    var okP = X().packTest ? X().packTest() : null;
+    var cand = candidates(o.kinds).filter(function (c) { var cl = X().clip(c.id); return !okP || !cl || okP(cl.pack || ''); });
+    var lr = lrOf(o.ctx), t = clock(lr), secs = Math.max(P.STEP, +o.secs || 3), best = null, ties = 0;
     if (!cand.length) return null;
     var pref = {}; (o.prefer || []).forEach(function (k) { pref[k] = 1; });
     var hasPref = cand.some(function (c) { return pref[c.kind]; });

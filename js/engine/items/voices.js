@@ -35,11 +35,12 @@
     return { list: C.sample(rng, cand, k - 1), level: 0 };
   }
   function utterance(rng, v, len, nouns) {
-    var words = X.kindsOf(v, 'word'), sents = X.kindsOf(v, 'sentence').concat(X.kindsOf(v, 'phrase'));
+    // only clips whose pack is in now (a voice's sentences sit in Echo's, Repair's … packs: items/data.js drawable)
+    var okP = X.packTest(), words = X.drawableOf(v, 'word', okP), sents = X.drawableOf(v, 'sentence', okP).concat(X.drawableOf(v, 'phrase', okP));
     if (len === 'word' && words.length) return [C.pick(rng, words)];
     if (len === 'phrase' && words.length >= 2) return C.sample(rng, words, 2);
     if (sents.length) return [C.pick(rng, sents)];
-    return [C.pick(rng, words.length ? words : X.kindsOf(v, 'intro'))];
+    return [C.pick(rng, words.length ? words : X.drawableOf(v, 'intro', okP).length ? X.drawableOf(v, 'intro', okP) : X.kindsOf(v, 'intro'))];
   }
 
   function make(rng, setting, ctx) {
@@ -114,7 +115,7 @@
       if (crowd.length < nOther) crowd = crowd.concat(C.sample(rng, crowdAll.filter(function (v) { return crowd.indexOf(v) < 0; }), nOther - crowd.length));
       crowd.forEach(function (v) {
         if (phr) {
-          var cp = C.pick(rng, A.callsignBy(v).filter(function (p) { return used.indexOf(p.word) < 0; }));
+          var cp = C.pick(rng, A.callsignBy(v).filter(function (p) { return used.indexOf(p.word) < 0 && X.drawable([p.clip]).length; }));
           if (cp) { used.push(cp.word); spoken.push(cp.word); parts.push({ clip: cp.clip, at: 0.4 + rng.next() * 0.1, db: -snr, role: 'masker' }); others.push(v); }
           return;
         }

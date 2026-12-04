@@ -20,7 +20,7 @@
     if (cache && cache.man === man && cache.vdat === voices && cache.vocab === vocab && cache.ver === (D.manifest && D.manifest.version)) return cache;
     var ids = Object.keys(man);
     var sig = (D.manifest && D.manifest.version) + ':' + ids.length + ':' + Object.keys(voices).length + ':' + key;
-    var X = { sig: sig, ver: D.manifest && D.manifest.version, stage: stage || null, byVK: {}, byKT: {}, byVKT: {}, beds: {}, rirs: [], voices: [], probeWords: {}, man: man, vdat: voices, vocab: vocab };
+    var X = { sig: sig, ver: D.manifest && D.manifest.version, stage: stage || null, byVK: {}, byVKP: {}, byKT: {}, byVKT: {}, beds: {}, rirs: [], voices: [], probeWords: {}, man: man, vdat: voices, vocab: vocab };
     var inStage = {};
     // probe-only words: the matrix probe vocabulary and story texts, plus any word that only probe clips speak
     var mx = vocab.matrix || {};
@@ -37,6 +37,8 @@
       if (X.probeWords[t]) return;
       var vk = c.voice + '|' + c.kind;
       (X.byVK[vk] = X.byVK[vk] || []).push(id);
+      // the packs a voice's clips of a kind come in (incidental draws below take only loaded packs)
+      var gp = X.byVKP[vk] = X.byVKP[vk] || {}; gp[c.pack || ''] = 1;
       (X.byKT[c.kind + '|' + t] = X.byKT[c.kind + '|' + t] || []).push(id);
       var key = vk + '|' + t;
       if (!X.byVKT[key]) X.byVKT[key] = id;
@@ -52,6 +54,40 @@
     var prev = cur;
     cur = stage === 'first' ? 'first' : null;
     try { return fn(); } finally { cur = prev; }
+  }
+  /* 1.1 D1, incidental draws (RV11-code H1; the lead's rule of 2026-12-04): the clips a trial plays beside its target
+     material — live babble and its reversed and modulated forms, recorded beds, Far's room cue, Voices' own clips, the
+     other talkers' phrases — come only from packs that are in now, `!ES.core.loader || ES.core.loader.present(pack)`,
+     looked up at every draw (so a set never waits for a pack mid-set; in Node without a loader every pack is in), or,
+     while fromPacks(list, fn) runs, only from the packs in `list` (fixed sets such as the Daily minute: the same on every
+     device whatever is loaded). The target's own packs are the gate's job (js/engine/packs.js packsNeeded). */
+  var SCOPE = null;
+  function fromPacks(list, fn) {
+    var prev = SCOPE, s = {};
+    (list || []).forEach(function (n) { s[n] = 1; });
+    SCOPE = s;
+    try { return fn(); } finally { SCOPE = prev; }
+  }
+  function packOk(name) {
+    if (SCOPE) return !!SCOPE[name];
+    var L = ES.core && ES.core.loader;
+    return !L || L.present(name);
+  }
+  // a pack test for one draw (each pack asked once per draw; nothing is kept between draws)
+  function packTest() { var m = {}; return function (p) { if (!p) return true; if (!(p in m)) m[p] = !!packOk(p); return m[p]; }; }
+  /** The clip ids of `ids` that may be drawn now (same order; the same array's elements when every pack is in). */
+  function drawable(ids, ok) {
+    ok = ok || packTest();
+    var man = idx().man;
+    return (ids || []).filter(function (id) { var c = man[id]; return !!c && ok(c.pack || ''); });
+  }
+  /** kindsOf(v, kind) narrowed to the clips that may be drawn now (the same list when all of that voice's packs are in). */
+  function drawableOf(v, kind, ok) {
+    ok = ok || packTest();
+    var all = kindsOf(v, kind), g = idx().byVKP[v + '|' + kind], bad = false;
+    if (!g) return all;
+    for (var p in g) if (!ok(p)) { bad = true; break; }
+    return bad ? drawable(all, ok) : all;
   }
   function clip(id) { return idx().man[id]; }
   function textOf(id) { var c = clip(id); return c ? c.text : ''; }
@@ -206,13 +242,14 @@
   }
 
   function bed(rng, kinds) {
-    var X = idx(), have = (kinds || Object.keys(X.beds)).filter(function (k) { return X.beds[k] && X.beds[k].length; });
+    var X = idx(), ok = packTest(), have = (kinds || Object.keys(X.beds)).filter(function (k) { return drawable(X.beds[k], ok).length; });
     var k = C.pick(rng, have);
-    return k ? { kind: k, id: C.pick(rng, X.beds[k]) } : null;
+    return k ? { kind: k, id: C.pick(rng, drawable(X.beds[k], ok)) } : null;
   }
-  // Babble from other train voices' sentences when no bed clip exists.
+  // Babble from other train voices' sentences when no bed clip exists (only clips whose pack is in now: drawable).
   function babbleClips(rng, avoidVoices, n) {
-    return C.shuffle(rng, sentenceVoices(avoidVoices)).slice(0, n).map(function (v) { return C.pick(rng, kindsOf(v, 'sentence')); });
+    var ok = packTest();
+    return C.shuffle(rng, sentenceVoices(avoidVoices, ok)).slice(0, n).map(function (v) { return C.pick(rng, drawableOf(v, 'sentence', ok)); });
   }
   // The items an answer can come from with this voice pool (any clip by a pool voice; clipsOf(it) → clip ids), and
   // their answer distribution: foils follow it, so a word that was right before is no likelier to be right again
@@ -243,7 +280,7 @@
   // kind = a recorded bed of that kind ({kind:'ambience', bed:id, db}). With fewer than 3 babble talkers in the build
   // the recorded crowd bed stands in as an ambience, else speech-shaped noise. Talkers: o.talkers (default 6).
   // Returns null when no listed kind exists in the build (the caller picks its default).
-  function sentenceVoices(avoid) { var X = idx(); return X.voices.filter(function (v) { return (avoid || []).indexOf(v) < 0 && kindsOf(v, 'sentence').length > 0; }); }
+  function sentenceVoices(avoid, ok) { var X = idx(); ok = ok || packTest(); return X.voices.filter(function (v) { return (avoid || []).indexOf(v) < 0 && drawableOf(v, 'sentence', ok).length > 0; }); }
   // A recorded ambience at an offset drawn here (s into the recording, from a fork of the trial's stream, so no other
   // draw moves), so the trial log knows which stretch was heard (1.1 A1 and B6: bed id and offset in every trial).
   function ambienceSpec(rng, id, db, offset) {
@@ -255,7 +292,7 @@
   function recorded(rng, kinds, o) {
     o = o || {};
     var X = idx();
-    if (!I.beds) { var k0 = C.pick(rng, (kinds || []).filter(function (k) { return X.beds[k] && X.beds[k].length; })); return k0 ? ambienceSpec(rng, C.pick(rng, X.beds[k0]), o.db || 0) : null; }
+    if (!I.beds) { var okB = packTest(), k0 = C.pick(rng, (kinds || []).filter(function (k) { return drawable(X.beds[k], okB).length; })); return k0 ? ambienceSpec(rng, C.pick(rng, drawable(X.beds[k0], okB)), o.db || 0) : null; }
     var got = I.beds.pick(rng, { ctx: o.ctx, kinds: kinds, prefer: o.prefer, secs: o.secs });
     return got ? ambienceSpec(rng, got.id, o.db || 0, got.offset) : null;
   }
@@ -402,6 +439,7 @@
   }
 
   I.data = { itemVoice: itemVoice, keyPool: keyPool, idx: idx, clip: clip, textOf: textOf, voice: voice, has: has, clipFor: clipFor, kindsOf: kindsOf, pool: pool,
+    fromPacks: fromPacks, packOk: packOk, packTest: packTest, drawable: drawable, drawableOf: drawableOf,
     isProbeWord: isProbeWord, neighbours: neighbours, neighboursAll: neighboursAll, semis: semis, voicePool: voicePool, maskers: maskers, twinRatio: twinRatio, f0Of: f0Of, bed: bed,
     babbleClips: babbleClips, bedSpec: bedSpec, bedTalkers: bedTalkers, hasBeds: hasBeds, poolGrows: poolGrows, reach: reach, distOf: distOf, slotDist: slotDist, room: room, fitSize: fitSize, ROOM_LEN: LEN,
     ambienceSpec: ambienceSpec, recorded: recorded, bedLog: bedLog, noiseMix: noiseMix, BAND: BAND, bandDist: bandDist, using: using, stage: function () { return cur; },

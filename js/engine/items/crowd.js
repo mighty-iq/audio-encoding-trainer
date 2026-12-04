@@ -31,7 +31,8 @@
   function cap(w) { w = String(w || ''); return w.charAt(0).toUpperCase() + w.slice(1); }
   // a phrase of voice v whose name, word and number all differ from those already used
   function phraseFor(rng, v, used, askNum) {
-    var ok = I.adapt.callsignBy(v).filter(function (p) { return used.n.indexOf(p.name) < 0 && used.w.indexOf(p.word) < 0 && (!askNum || used.k.indexOf(p.number) < 0); });
+    // (only phrases whose pack is in now: the other talkers are incidental to the target's packs; items/data.js)
+    var okP = X.packTest(), ok = I.adapt.callsignBy(v).filter(function (p) { return used.n.indexOf(p.name) < 0 && used.w.indexOf(p.word) < 0 && (!askNum || used.k.indexOf(p.number) < 0) && okP(X.clip(p.clip).pack || ''); });
     return C.pick(rng, ok);
   }
 
@@ -40,7 +41,7 @@
   function previewPhrase(rng, v, T, tal) {
     var words = {};
     [T].concat(tal).forEach(function (t) { [t.name, t.word, t.num].forEach(function (w) { words[C.norm(w)] = 1; }); });
-    var cand = I.adapt.callsignBy(v).filter(function (p) { return p.clip !== T.clips[0]; });
+    var okP = X.packTest(), cand = I.adapt.callsignBy(v).filter(function (p) { return p.clip !== T.clips[0] && okP(X.clip(p.clip).pack || ''); });
     var strict = cand.filter(function (p) { return !p.words.some(function (w) { return words[w]; }); });
     var loose = cand.filter(function (p) { return !words[p.word] && !words[p.number]; });
     var p = C.pick(rng, strict.length ? strict : loose);

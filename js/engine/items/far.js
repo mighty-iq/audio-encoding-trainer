@@ -50,7 +50,7 @@
   function rtLevel(rt) { var d = E.dialDef('far', 'rt60'), bi = 0; d.values.forEach(function (v, i) { if (Math.abs(v - rt) < Math.abs(d.values[bi] - rt)) bi = i; }); return bi; }
   function measuredRoom(rng, lvl, distM) {
     var out = [];
-    (X.idx().rirs || []).forEach(function (id) {
+    X.drawable(X.idx().rirs || []).forEach(function (id) {
       var c = X.clip(id), rm = c && c.room;
       if (!rm || !X.ROOM_LEN[rm.size] || !(+c.rt60 > 0) || distM > 0.8 * X.ROOM_LEN[rm.size]) return;
       var L = rtLevel(+c.rt60);
@@ -86,7 +86,8 @@
     if (!hit) { hit = X.itemVoice(rng, ok, 'any', Object.keys(withMat), [], { ctx: ctx, ex: 'far' }); if (hit) relaxed.push('all voices'); }
     if (!hit) throw new Error('far: no speech material in this build');
     // carrier: another sentence by the same voice in the same room
-    var carriers = X.kindsOf(hit.voice, 'sentence').concat(X.kindsOf(hit.voice, 'phrase')).filter(function (id) { return id !== hit.clip; });
+    // (only clips whose pack is in now: the cue is incidental, the gate loads the target's packs; items/data.js)
+    var okP = X.packTest(), carriers = X.drawableOf(hit.voice, 'sentence', okP).concat(X.drawableOf(hit.voice, 'phrase', okP)).filter(function (id) { return id !== hit.clip; });
     var carrier = C.pick(rng, carriers);
     // room: keep the last room unless switching (probability grows with breadth); size follows reverberation
     var sizeIdx = Math.min(3, Math.max(0, Math.floor(dials.rt60 / 2.6)));

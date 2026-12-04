@@ -173,7 +173,11 @@
     });
     var srcOut = {};
     out.slice(1).forEach(function (w) { srcOut[w] = src[norm(w)] || 'pool'; });
-    return { label: o.label || '', options: shuffle(rng, out), answer: T, foils: foils, src: srcOut };
+    var res = { label: o.label || '', options: shuffle(rng, out), answer: T, foils: foils, src: srcOut };
+    // the slot's reachable answer pool, by reference and never logged (non-enumerable): R15's typed scorer calls a
+    // second pool word on a typed line a hedge (requests 2026-12-04, fix3-engine)
+    try { Object.defineProperty(res, 'pool', { value: o.pool || null, enumerable: false, configurable: true, writable: true }); } catch (e) { /* frozen */ }
+    return res;
   }
   /* The generation in progress (packs.js sets it around every generator call): the set's answer format decides the
      option count (6 at the hardest closed step of Crowd, Far, Strange and Repair; A2), and the player's learner gives
