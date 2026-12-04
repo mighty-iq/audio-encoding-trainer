@@ -421,3 +421,8 @@ incidental draws only from loaded packs, at draw time). Order of work (commit af
   FRESH-B M6/FRESH-A L14 (a set ended after one trial counts as a session: the shared definition in widgets, the
   planner and the game); engine condition names ("Level difference", "Other-language model"), FRESH-A L13 (a word in
   both rows, Strange generator), packgate's L2/L3 (fix3-core).
+- 2026-12-04 02:54 UTC — fix3-ui follow-ups: 71c09e8 (widgets.counts uses ES.game.rhythm.sitting for real sessions: FRESH-B M6, P18;
+  recOf keeps memoryPossible: R14 c), fix3-core L7 banner (2acd15b). Seek R14 search code (d11ca4d) waits for the
+  crossed call-sign data (today's data: 0 crossed voices) for its full check. Browser after the last changes: shell
+  fix1 9/9, session 80/80, fix3 30/30, round2 42/42, ui 32/32; lab 171/171; ex_conv 38/38. Unit 486/487 (the one:
+  engine-core-plan's planner test, fix3-engine's in-progress planner).
