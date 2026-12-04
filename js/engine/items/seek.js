@@ -27,6 +27,17 @@
   }
 
   function wordsOf(id) { var c = X.clip(id) || {}; return (c.words && c.words.length ? c.words : C.norm(c.text).split(' ')).map(C.norm).filter(Boolean); }
+  /* fix3-core (RV11-code H1): a set never waits for a sound pack mid-set, so Seek's incidental draws (the search
+     crowd, the preview, every clip of a Trace board) take only clips whose pack may be used now, looked up at draw time
+     (never cached): ES.engine.items.data.packOk (a fixed set's pack scope, else the loader), else the loader itself. */
+  function clipOk(id) {
+    var c = X.clip(id), p = c && c.pack;
+    if (!p) return true;
+    if (typeof X.packOk === 'function') return !!X.packOk(p);
+    var L = ES.core && ES.core.loader;
+    return !L || typeof L.present !== 'function' || !!L.present(p);
+  }
+  function okKinds(v, kind) { return X.kindsOf(v, kind).filter(clipOk); }
   // Preview clip: same voice, none of the scene's words (target and decoys); relaxed: none of the called words.
   function previewOf(rng, v, scene, called) {
     var bad = {}, hot = {};
@@ -34,7 +45,7 @@
     called.forEach(function (w) { hot[C.norm(w)] = 1; });
     var kinds = ['phrase', 'sentence', 'word'], loose = null;
     for (var i = 0; i < kinds.length; i++) {
-      var cand = X.kindsOf(v, kinds[i]).filter(function (id) { return scene.indexOf(id) < 0; });
+      var cand = okKinds(v, kinds[i]).filter(function (id) { return scene.indexOf(id) < 0; });
       var ok = cand.filter(function (id) { return !wordsOf(id).some(function (w) { return bad[w]; }); });
       if (ok.length) return { clip: C.pick(rng, ok), relaxed: false };
       if (!loose) { var lo = cand.filter(function (id) { return !wordsOf(id).some(function (w) { return hot[w]; }); }); if (lo.length) loose = lo; }
@@ -125,12 +136,12 @@
      twice in one crowd. Fewer than three seats: [] (the scene then plays pink noise). */
   var SEAT_SEC = 12;
   function crowdSeats(rng, avoid, n) {
-    var vs = C.shuffle(rng, X.idx().voices.filter(function (v) { return avoid.indexOf(v) < 0 && X.kindsOf(v, 'sentence').length > 0; })), seats = [], used = {}, vi = 0;
+    var vs = C.shuffle(rng, X.idx().voices.filter(function (v) { return avoid.indexOf(v) < 0 && okKinds(v, 'sentence').length > 0; })), seats = [], used = {}, vi = 0;
     if (vs.length < 3) return [];
     for (var k = 0; k < n; k++) {
       var ids = [], dur = 0;
       for (var guard = 0; dur < SEAT_SEC && guard < vs.length; guard++) {
-        C.shuffle(rng, X.kindsOf(vs[vi++ % vs.length], 'sentence')).forEach(function (id) { if (!used[id] && dur < SEAT_SEC && ids.length < 8) { used[id] = 1; ids.push(id); dur += durOf(id) + 0.3; } });
+        C.shuffle(rng, okKinds(vs[vi++ % vs.length], 'sentence')).forEach(function (id) { if (!used[id] && dur < SEAT_SEC && ids.length < 8) { used[id] = 1; ids.push(id); dur += durOf(id) + 0.3; } });
       }
       if (ids.length) seats.push(ids);
     }
@@ -161,8 +172,8 @@
     LAW: { span: 15, d0: 0.4, sat: 3, mSpan: 6, lpTop: 8000, lpLow: 550 },
     R: { start: 9, top: 12, floor: -20, stepHi: 2, stepLo: 1, hiAbove: 3, catchAfter: 3, catchUp: 2, cornerEvery: 4, maxCorners: 6, stall: 10, ease: 3 },
     YARD: { ceil: 6, corners: 3, first: 2, every: 8 },
-    PRACTICE: { ceil: 12, corners: 0, sat: 3.5 },
-    GEOM: { lim: 0.84, lenMin: 0.42, lenMax: 0.8, turnMin: 50, turnMax: 125, gap: 0.42, capture: 1.5, jump: 2, endTol: 0.8, errCap: 5 },
+    PRACTICE: { ceil: 12, corners: 0, sat: 3.5, lenMin: 0.5, lenMax: 0.75, limitS: 40 },   // fix3-ui: a 5–7.5 m line, 40 s (two-minute start)
+    GEOM: { lim: 0.84, lenMin: 0.42, lenMax: 0.8, turnMin: 50, turnMax: 125, gap: 0.42, capture: 1.5, jump: 2, reenter: 0.5, endTol: 0.8, errCap: 5 },
     LIMIT: { base: 25, perM: 3, min: 45, max: 150 },
     SOUND: { loopSec: 24, targetSec: 40, seatMin: 3, seatMax: 6, gapMs: [250, 450] },
     MUFFLE: { from: 8, share: 1 / 3 }, GOALS: [60, 120, 210], HIST: 40, YHIST: 30
@@ -228,11 +239,25 @@
   }
   /** Scoring as the finger moves (pure). add(x, y, tMs) while the finger is down and the sound plays; pause(tMs)
       when it lifts or the sound stops (paused time never counts). Error = distance (capped at 5 m) weighted by time;
-      progress = the furthest point of the path reached within `capture` m, in steps of at most `jump` m (a jump
-      further along the path does not count), finished within `endTol` m of the end. */
+      progress = the furthest point of the path traced inside the clear band (`capture` m): it grows only while the
+      finger moves on from the furthest point inside the band, in steps of at most `jump` m, or when it comes back into
+      the band at most `jump` m further on after a short excursion (never more than twice the band's half-width away: a
+      cut corner, a drift); after a longer excursion it must come back within `reenter` m of that point (fix3-ui,
+      FRESH-B M5: sweeps that only cross the band no longer count as traced). Finished within `endTol` m of the end.
+      inBand = the share of the time spent inside the band. */
   function tracker(board) {
     var G = TR.GEOM, pts = board.path.pts, L = board.path.len, cap = board.capture || G.capture, end = Math.max(0, L - (board.endTol || G.endTol));
-    var st = { prog: 0, sum: 0, ms: 0, off: 0, last: null, d: 0, n: 0, done: false, worst: 0 };
+    var st = { prog: 0, sum: 0, ms: 0, off: 0, last: null, d: 0, n: 0, done: false, worst: 0, wasIn: false, lastS: 0, outMax: 0 };
+    function advance(q) {
+      var inBand = q.d <= cap;
+      if (inBand && q.s > st.prog) {
+        var ride = st.wasIn && st.lastS <= st.prog + 0.05 && q.s - st.lastS <= G.jump;     // moving on from the furthest point
+        var back = !st.wasIn && q.s <= st.prog + (st.outMax <= 2 * cap ? G.jump : G.reenter);
+        if (ride || back) st.prog = Math.min(q.s, st.prog + G.jump);
+      }
+      if (inBand) { st.wasIn = true; st.outMax = 0; } else { st.wasIn = false; if (q.d > st.outMax) st.outMax = q.d; }
+      st.lastS = q.s;
+    }
     function close(t) {
       if (st.last === null) return;
       var dt = t - st.last;
@@ -248,7 +273,7 @@
         var q = near(pts, x, y);
         st.d = q.d; st.n++;
         if (q.d > st.worst) st.worst = q.d;
-        if (q.d <= cap && q.s > st.prog && q.s <= st.prog + G.jump) st.prog = q.s;
+        advance(q);
         if (!st.done && st.prog >= end) st.done = true;
         return { d: q.d, s: q.s, prog: st.prog, done: st.done };
       },
@@ -259,7 +284,8 @@
         close(t); st.last = null;
         var err = st.ms > 0 ? st.sum / st.ms : st.d;
         return { err: Math.round(err * 100) / 100, prog: end > 0 ? Math.min(1, Math.round(st.prog / end * 1000) / 1000) : 1, finished: st.done,
-          ms: Math.round(st.ms), off: Math.round(st.off), n: st.n, worst: Math.round(st.worst * 100) / 100, len: Math.round(L * 10) / 10 };
+          ms: Math.round(st.ms), off: Math.round(st.off), n: st.n, worst: Math.round(st.worst * 100) / 100, len: Math.round(L * 10) / 10,
+          inBand: st.ms > 0 ? Math.round((st.ms - st.off) / st.ms * 1000) / 1000 : 0 };
       }
     };
   }
@@ -335,7 +361,7 @@
   }
 
   // ---- a board: the path, the ceiling and the sounds (a talker's playlist against a seated crowd)
-  function speechOf(v) { return X.kindsOf(v, 'sentence').concat(X.kindsOf(v, 'phrase')); }
+  function speechOf(v) { return okKinds(v, 'sentence').concat(okKinds(v, 'phrase')); }   // loaded packs only (clipOk)
   function durOf(id) { var c = X.clip(id); return c && c.dur > 0 ? c.dur : 2; }
   function sounds(rng, ctx, nSeats) {
     var S = TR.SOUND, sum = function (ids) { return ids.reduce(function (a, id) { return a + durOf(id); }, 0); };
@@ -344,7 +370,7 @@
     if (!pool.length) return null;
     var recent = ctx.recentVoices || [], fresh1 = pool.filter(function (v) { return recent.indexOf(v) < 0; });
     var tv = C.pick(rng, fresh1.length ? fresh1 : pool), tc = [], ts = 0;
-    C.shuffle(rng, X.kindsOf(tv, 'sentence')).concat(C.shuffle(rng, X.kindsOf(tv, 'phrase'))).forEach(function (id) { if (ts < S.targetSec && tc.length < 16) { tc.push(id); ts += durOf(id) + 0.35; } });
+    C.shuffle(rng, okKinds(tv, 'sentence')).concat(C.shuffle(rng, okKinds(tv, 'phrase'))).forEach(function (id) { if (ts < S.targetSec && tc.length < 16) { tc.push(id); ts += durOf(id) + 0.35; } });
     var others = C.shuffle(rng, X.idx().voices.filter(function (v) { return v !== tv && speechOf(v).length > 0; })), seats = [], vi = 0;
     for (var k = 0; k < nSeats && others.length; k++) {
       var ids = [], dur = 0, guard = 0;
@@ -368,14 +394,14 @@
     var want = practice ? PR.corners : yard ? Y.corners : st.k - (eased && st.k > 1 ? 1 : 0), law = JSON.parse(JSON.stringify(TR.LAW));
     if (practice) law.sat = PR.sat; else if (eased && st.k <= 1) law.sat = Math.round(TR.LAW.sat * 15) / 10;
     var cue = practice || yard || st.n < TR.MUFFLE.from || rng.fork('cue').next() >= TR.MUFFLE.share ? 'level' : 'muffle';
-    var pts = null, G = practice ? Object.assign({}, TR.GEOM, { lenMin: 0.6, lenMax: 0.95 }) : TR.GEOM;   // the practice line: 6–9.5 m
+    var pts = null, G = practice ? Object.assign({}, TR.GEOM, { lenMin: PR.lenMin, lenMax: PR.lenMax }) : TR.GEOM;   // the practice line: 5–7.5 m
     for (var k = want; k >= 0 && !pts; k--) pts = genPath(rng.fork('path:' + k), k, G);
     var len = pathLen(pts), S = TR.SOUND, nSeats = practice ? 4 : S.seatMin + C.ri(rng.fork('seats'), S.seatMax - S.seatMin + 1);
     var snd = X.using(phaseOf(ctx), function () { return sounds(rng.fork('sound'), ctx, nSeats); });
     var sid = C.seedOf(rng), seed = ctx.seed != null ? String(ctx.seed) : 'trace-' + sid.toString(36);
     return { id: 'trace-' + sid.toString(36), kind: 'trace', seed: seed, practice: practice, yard: yard, fixed: fixed, eased: eased,
       ceil: ceil, corners: pts.length - 2, cue: cue, law: law, path: { pts: pts, len: Math.round(len * 100) / 100 }, start: pts[0],
-      capture: TR.GEOM.capture, endTol: TR.GEOM.endTol, limitS: Math.round(clampN(TR.LIMIT.base + TR.LIMIT.perM * len, TR.LIMIT.min, TR.LIMIT.max)),
+      capture: TR.GEOM.capture, endTol: TR.GEOM.endTol, limitS: practice ? PR.limitS : Math.round(clampN(TR.LIMIT.base + TR.LIMIT.perM * len, TR.LIMIT.min, TR.LIMIT.max)),
       voice: snd ? snd.voice : null,
       live: snd ? { target: { clips: snd.clips, gapMs: S.gapMs.slice(), db: 0 }, bed: { kind: 'seats', seats: snd.seats, db: 0, loopSec: S.loopSec },
         spatial: ctx.headphones ? 'hrtf' : 'ild', seed: seed, mix: { snrDb: ceil, lp: cue === 'muffle' }, smoothMs: 50 } : null };
