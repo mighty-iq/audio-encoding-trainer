@@ -15,9 +15,12 @@
 //   fading with practice of that condition.
 // - b9: Crowd's floor is attribution between the voices heard, 1/(1 + k) per slot (Brungart 2001).
 // - halfLife: days for consolidated gains to halve without practice (retention after training stops).
+// - type (RV11-science M5): typed sets are answered by typing; typing costs each learner zType logits on the hearing
+//   term (0.2–0.9) and a typed guess is right only by attribution between heard voices (B9), else 2 % of the time
+//   (type=0: typed sets answered by taps, as before 1.1's fix round 3).
 export const TYPES = [['improver', 0.6], ['early', 0.15], ['stalled', 0.2], ['weak', 0.05]];
-export const ASSUME = { T: 40, consol: true, rove: 0.5, sc: 0.25, b9: true, halfLife: 60 };
-export const ASSUME_10 = { T: 0, consol: false, rove: 0, sc: 0, b9: false, halfLife: 60 };   // the 1.0 sim's learner
+export const ASSUME = { T: 40, consol: true, rove: 0.5, sc: 0.25, b9: true, halfLife: 60, type: 1 };
+export const ASSUME_10 = { T: 0, consol: false, rove: 0, sc: 0, b9: false, halfLife: 60, type: 0 };   // the 1.0 sim's learner
 
 function L(z) { return 1 / (1 + Math.exp(-z)); }
 function gauss(r) { let u = 0, v = 0; while (u === 0) u = r.next(); v = r.next(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
@@ -29,8 +32,10 @@ export function makeLearner(ES, id, rng, forceType, assume) {
   // trials of practice per exercise over 60 days are ~100 (Seek) to ~700 (Crowd); improvers keep moving through it
   const tau = t === 'improver' ? 600 + rng.next() * 1400 : t === 'early' ? 150 + rng.next() * 150 : t === 'weak' ? 1500 + rng.next() * 1500 : 1e9;
   const gainL = t === 'stalled' ? 0 : t === 'weak' ? 0.5 + rng.next() * 0.5 : t === 'early' ? 0.8 + rng.next() * 0.7 : 1.2 + rng.next() * 1.0; // logits
+  // typed answers (RV11-science M5): a true extra difficulty of typing over tapping, in logits on the hearing term
+  // (Clopper 2006: 67 % vs 47 % correct, about 0.8 logit; the engine's prior is 0.5), drawn per learner
   return { id, type: t, tau, gainL, adherence: 0.45 + rng.next() * 0.4, headphones: rng.next() < 0.3, lapse: 0.01 + rng.next() * 0.05,
-    dials: {}, practice: {}, cond: {}, rng, ES, A: Object.assign({}, ASSUME, assume || {}),
+    dials: {}, practice: {}, cond: {}, rng, ES, A: Object.assign({}, ASSUME, assume || {}), zType: 0.2 + rng.next() * 0.7,
     day: null, today: {}, lastPractice: {}, prevCond: {} };
 }
 
@@ -97,22 +102,33 @@ export function pTrue(S, spec, dayOffset, slotIdx) {
     const nc = S.cond['c:' + cd.id] || 0;
     F *= L(2.5 - S.A.sc * Math.exp(-nc / 200)) / L(2.5);
   }
-  const slots = spec.question.slots, floor = (sl) => {
+  const slots = spec.question.slots, typed = typedSpec(spec) && !!S.A.type, A = S.ES.engine.answers;
+  const floor = (sl) => {
     if (sl.gamma !== undefined) return sl.gamma;
     const n = Math.max(1, sl.options.length), k = S.A.b9 ? Object.values(sl.foils || {}).filter((t) => t === 'masker').length : 0;
+    // typed: a guess between heard voices is right 1/(1 + k) as when tapped (B9); otherwise a typed guess almost never is
+    if (typed && !k && !(A && A.P.typedTapFloor && A.P.typedTapFloor[ex])) return TYPED_G;
     return k ? 1 / (1 + Math.min(k, n - 1)) : 1 / n;
   };
+  if (typed) F = L(Math.log(Math.max(1e-9, F) / Math.max(1e-9, 1 - F)) - S.zType);
   const g = slotIdx === undefined ? slots.reduce((a, sl) => a + floor(sl), 0) / slots.length : floor(slots[slotIdx]);
   return g + (1 - g - S.lapse) * F;
 }
+const TYPED_G = 0.02;
+/** Is the trial answered by typing (its set's format: question.mode 'type', not a locate slot)? */
+export function typedSpec(spec) { const q = spec.question || {}; return q.mode === 'type' && (q.slots || []).length > 0 && q.slots[0].kind !== 'locate'; }
 
 // Respond to a spec: picks per slot; correct with the true probability, coupled across slots a quarter of the time.
+// A typed set (question.mode 'type') is answered by typing at the planned rate (RV11-science M5): the answer when
+// right, else another voice's word or another candidate, sometimes nothing; one line, or one line per question
+// ('each'). Returns {picks, p, response}: pass `response` to flow.answer (it is {picks} for a tapped trial).
 export function respond(S, spec, dayOffset) {
-  const p = pTrue(S, spec, dayOffset), r = S.rng, coupled = r.next() < 0.25, shared = r.next() < p;
+  const typed = typedSpec(spec) && !!S.A.type, p = pTrue(S, spec, dayOffset), r = S.rng, coupled = r.next() < 0.25, shared = r.next() < p;
   const picks = spec.question.slots.map((sl, i) => {
     const pi = pTrue(S, spec, dayOffset, i), ok = coupled ? shared : r.next() < pi;
     if (sl.kind === 'locate') return ok ? { x: sl.answer.x, y: sl.answer.y } : { x: sl.answer.x + 0.9, y: sl.answer.y + 0.9 };
     if (ok) return sl.answer;
+    if (typed && r.next() < 0.1) return '';
     // a wrong answer is another voice's word when the slot offers some and the floor is attribution (B9)
     const wrong = sl.options.filter((o) => o !== sl.answer), mk = S.A.b9 ? wrong.filter((o) => (sl.foils || {})[o] === 'masker') : [];
     const pool = mk.length && r.next() < 0.7 ? mk : wrong;
@@ -129,7 +145,9 @@ export function respond(S, spec, dayOffset) {
   d.n += (UNIT && UNIT[spec.ex]) || (spec.ex === 'echo' ? 2 : spec.ex === 'seek' ? 3 : 1); d.t++;  // items, as the dose counts them (dose.js UNIT)
   // without overnight consolidation (the 1.0 sim), practice takes effect at once
   if (!S.A.consol) { S.practice[spec.ex] = (S.practice[spec.ex] || 0) + 1; S.lastPractice[spec.ex] = null; }
-  return { picks, p };
+  const each = spec.question.typeLayout === 'each';
+  const response = typed ? { typed: each ? picks.map((x) => x || '') : picks.filter((x) => x).join(' '), mode: 'type' } : { picks };
+  return { picks, p, response, typed };
 }
 // The day's practice without the consolidation rule (1.0 sim): newDay still clears the day record.
 export function endSession(S) { if (!S.A.consol) S.today = {}; }

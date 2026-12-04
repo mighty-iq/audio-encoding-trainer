@@ -28,11 +28,16 @@ export function runChecks(ES, { seeds = 10000, gens = ES.engine.exercises, solo 
       const t0 = performance.now();
       try {
         if (ex === 'conversation') {
-          // a single player hears the exchanges least-heard-first through its own count per class (A3, R13: a return
-          // asks another question), so the memory responder meets real returns; mixed players draw at random
-          const cs = convSetting(rng.fork('conv-set'), s), lr = pl ? (convLr[pl] = convLr[pl] || { state: { cond: {}, seed: pl } }) : null;
+          // every player (single or one of the mixed ones) keeps its own learner: least-heard-first through its count
+          // per class (A3, R13: a return asks another question) and its heard exchanges (items record), so a trial its
+          // player may answer from memory is marked (R14 c: meta.memoryPossible) and the option responders score only
+          // the others (requests 2026-12-04 02:08 UTC, fix3-conv)
+          const cs = convSetting(rng.fork('conv-set'), s), key = pl || ctx.playerSeed;
+          const lr = convLr[key] = convLr[key] || Object.assign(ES.engine.learner.create(null, () => 0), { _sim: key });
+          lr.state.seed = key;
           spec = ES.engine.items[ex].make(rng.fork('make'), cs.setting, Object.assign(cs.ctx, { playerSeed: ctx.playerSeed, learner: lr }));
-          if (lr) { const k = 'conversation:' + spec.meta.cond; (lr.state.cond[k] = lr.state.cond[k] || { n: 0 }).n++; }
+          const k = 'conversation:' + spec.meta.cond; (lr.state.cond[k] = lr.state.cond[k] || { n: 0, acc: 0.7, at: 0 }).n++;
+          if (ES.engine.items.common.noteItem && spec.meta.exchange) ES.engine.items.common.noteItem(lr, 'conversation', 'conv:' + spec.meta.exchange);
         }
         else spec = ES.engine.items[ex].make(rng.fork('make'), { dials: set.dials, focus: Object.keys(set.dials)[0] }, ctx);
       }
@@ -48,7 +53,7 @@ export function runChecks(ES, { seeds = 10000, gens = ES.engine.exercises, solo 
       }
       if (ex === 'conversation') {
         // typed rounds have no options; the gist questions share one key (a responder that learns the answers' words)
-        if (!spec.setting.answer) { const c = JSON.parse(JSON.stringify(spec)); c.question.slots.forEach((sl) => { if (sl.ask === 'gist') sl.label = 'gist'; }); scoreSpec(ES, st, c, binsOf(ES, spec), rr); }
+        if (!spec.setting.answer && spec.meta.memoryPossible !== true) { const c = JSON.parse(JSON.stringify(spec)); c.question.slots.forEach((sl) => { if (sl.ask === 'gist') sl.label = 'gist'; }); scoreSpec(ES, st, c, binsOf(ES, spec), rr); }
       } else if (!(ex === 'voices' && spec.meta.task === 'meet')) scoreSpec(ES, st, spec, binsOf(ES, spec), rr);
     }
     r.msPerMake = +(tMake / Math.max(1, r.n)).toFixed(3);

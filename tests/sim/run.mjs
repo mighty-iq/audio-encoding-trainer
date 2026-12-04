@@ -93,7 +93,7 @@ function simMode(mode, sopt = {}) {
   if (opt('drift', null)) E.model.driftScale = +opt('drift', 1);
   const out = { mode, schedule, assume, learners: [], times: [], plateau: [], path: [], first: { n: 0, all: 0, maxNew: 0 }, variety: { diffVoice: 0, n: 0, diffFam: 0, nFam: 0 },
     focus: { dist: 0, farEdge: 0, farSets: 0, sets: 0 }, runs: { n: 0, short: 0, labelled: 0, trials: 0, perSetEx: [], dose: { days: 0, reached: 0 }, exPerSession: [] },
-    calib: {}, condP: {} };
+    calib: {}, condP: {}, typed: {} };
   const lab = mode === 'focus' ? { weakest: 'rooms' } : null, targetEx = E.controller.hasTarget(lab) ? E.controller.PROBE_MAP[lab.weakest].ex : null;
   const ctrlNext = E.controller.next;
   E.controller.next = function (ex, ctx) { const t = performance.now(); const r = ctrlNext(ex, ctx); out.times.push(performance.now() - t); return r; };
@@ -131,9 +131,15 @@ function simMode(mode, sopt = {}) {
             avoidVoices: st.avoidVoices, lab, synth, daysAway: st.daysAway, trials: st.trials, role: st.role });
           let spec, runLen = 0, prevC = null, prevKind = null, prevStage = null;
           while ((spec = E.flow.next(sc))) {
-            const { picks } = respond(S, spec, dayOff);
+            const { response, typed } = respond(S, spec, dayOff);
             now += 7000;
-            const ans = E.flow.answer(sc, spec, { picks }), res = ans.result, setg = spec.setting;
+            const ans = E.flow.answer(sc, spec, response), res = ans.result, setg = spec.setting;
+            // typed answers (RV11-science M5): the planned share (sets in the typed format) and accuracy, planned vs observed
+            if (!setg.warmup && !setg.anchor && !spec.meta.catch && !res.aside) {
+              const ty = (out.typed[st.exId] = out.typed[st.exId] || { n: 0, planned: 0, typed: 0, p: 0, o: 0 });
+              ty.n++; if (sc.answer && sc.answer.mode === 'type') ty.planned++;
+              if (typed) { ty.typed++; ty.p += spec.meta.planned !== undefined ? spec.meta.planned : spec.meta.decision.p; ty.o += res.prop; }
+            }
             if (ans.listen) { const blk = E.flow.listen(sc); if (blk && blk.n) { hear(S, st.exId, blk.n); E.flow.heard(sc, blk, blk.n); now += blk.n * 4500; } }
             // runs of one condition (B2): lengths of maximal runs of confusable conditions, warm-ups left out
             const cid = setg.cond ? setg.cond.id : null;
@@ -269,6 +275,8 @@ function summarise(o) {
   if (o.mode === 'focus') s.focus = { farShareOfSets: r3(o.focus.farSets / Math.max(1, o.focus.sets)), distShareOfFarEdge: r3(o.focus.dist / Math.max(1, o.focus.farEdge)) };
   s.schedule = o.schedule;
   s.calibByEx = Object.fromEntries(Object.entries(o.calib).map(([ex, c]) => [ex, { n: c.n, planned: r3(c.p / c.n), observed: r3(c.o / c.n), gap: r3((c.o - c.p) / c.n) }]));
+  s.typedByEx = Object.fromEntries(Object.entries(o.typed).map(([ex, c]) => [ex, { trials: c.n, plannedShare: r3(c.planned / Math.max(1, c.n)), typedShare: r3(c.typed / Math.max(1, c.n)),
+    plannedAcc: c.typed ? r3(c.p / c.typed) : null, observedAcc: c.typed ? r3(c.o / c.typed) : null }]));
   const cp = {}; Object.entries(o.condP).forEach(([k, q]) => { if (q.n < 50) return; const ex = k.split('|')[0]; (cp[ex] = cp[ex] || []).push(q.p / q.n); });
   s.plannedSpread = Object.fromEntries(Object.entries(cp).map(([ex, a]) => [ex, { conds: a.length, spread: r3(Math.max(...a) - Math.min(...a)), min: r3(Math.min(...a)), max: r3(Math.max(...a)) }]));
   s.learning = learning(Ls);

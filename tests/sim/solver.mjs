@@ -31,7 +31,11 @@ export function buildIndex(ES) {
   Object.entries((D.phon && D.phon.nb) || {}).forEach(([k, a]) => { phonNb[norm(k)] = new Set((a || []).map(norm)); });
   const echoByText = new Map((V.echo || []).map((it) => [norm(it.text), it]));
   const repairByText = new Map((V.repair || []).map((it) => [norm(it.text), it]));
-  return { clips, voices, V, probeWords, nb, phonNb, echoByText, repairByText };
+  // R14 (fix3-items): Crowd's other talkers come from the target's cohort; Echo's composed messages are one-fact
+  // sentences of one voice (vocab.echo14: [{voice, facts: [{fact, cat, q, frame, values: [{value, clip, words, span}]}]}])
+  const A = ES.engine.items && ES.engine.items.adapt, cohortOf = A && typeof A.cohortOf === 'function' ? (v) => A.cohortOf(v) : null;
+  const echo14 = new Map((V.echo14 || []).map((e) => [e.voice, e]));
+  return { clips, voices, V, probeWords, nb, phonNb, echoByText, repairByText, cohortOf, echo14 };
 }
 
 function dialsOf(ES, ex) { return ES.engine.dials[ex]; }
@@ -289,6 +293,7 @@ export function checkSpec(ES, X, spec) {
     const lv0 = (target[0] && target[0].live) || {};
     if (lv0.pace && lv0.pace.m > 0.35 + 1e-9) E('Echo pace above ±35 %');
     if (dset.rate > 0 && ((lv0.swell && lv0.swell.range > 6) || (lv0.pace && lv0.pace.m > 0.2 + 1e-9))) E('Echo moves more than 6 dB / ±20 % while fast');
+    if (spec.meta.composed) { echoComposed(ES, X, spec, dset, target, slots, textOf, labelCheck, E); return err; }
     const t = target[0], text = textOf(t), item = X.echoByText.get(norm(text));
     if (!item) {
       // a message made from a call-sign phrase: every answer is a word of it, no foil is, one slot per word
@@ -414,7 +419,42 @@ function checkMix(spec, want, E, room) {
   } else if (spec.meta.bed) E('meta.bed without a recording');
   if (room && b.some((x) => x.kind !== 'ambience' && !x.room)) E('Far noise outside the room');
 }
-// Same-sex voices 2–6 semitones from v that have Crowd material (call-sign phrases or name/word/number clips).
+// R14 Echo (fix3-items, requests 2026-12-04 01:57 UTC): a message composed of one-fact sentences of one voice
+// (meta.composed; meta.facts = [{cat, value, q, fact, part}], part = the index among the target parts). Per slot: its
+// label is the q of exactly one fact, its answer that fact's value said in that part's clip (vocab.echo14), its options
+// other values of the same frame of that voice or 'context'-labelled values said in the message. Dials: details =
+// facts − 2; rate: a time stretch on every part when the dial is above normal, none at normal.
+function echoComposed(ES, X, spec, dset, target, slots, textOf, labelCheck, E) {
+  const C = X.clips, facts = spec.meta.facts || [];
+  if (facts.length - 2 !== dset.details) E('details dial ' + dset.details + ' vs ' + facts.length + ' facts');
+  const rateV = dset.rate > 0 ? val(ES, 'echo', 'rate', dset.rate) : null;
+  target.forEach((p, i) => {
+    const w = (p.fx || []).filter((f) => f.type === 'wsola');
+    if (rateV ? !w.some((f) => Math.abs((+f.rate || 0) - rateV) < 1e-6) : w.length) E('part ' + i + ' speech rate vs dial');
+  });
+  const text = target.map(textOf).join(' '), said = new Set(norm(text).split(' '));
+  const saidAll = (o) => norm(o).split(' ').filter((w) => w && !['the', 'a', 'an', 'some', 'your'].includes(w)).every((w) => said.has(w));
+  slots.forEach((sl, i) => {
+    const fs = facts.filter((f) => f.q === sl.label);
+    if (fs.length !== 1) { E('question ' + sl.label + ' matches ' + fs.length + ' facts'); return; }
+    const f = fs[0], part = target[f.part];
+    if (norm(f.value) !== norm(sl.answer)) E('echo answer is not the fact');
+    if (!part) { E('fact part ' + f.part + ' missing'); return; }
+    const voice = C[part.clip] && C[part.clip].voice, ent = X.echo14.get(voice), fact = ent && (ent.facts || []).find((x) => x.fact === f.fact);
+    if (!fact) { E('fact ' + f.fact + ' not in vocab.echo14 for ' + voice); return; }
+    const v = (fact.values || []).find((x) => norm(x.value) === norm(sl.answer));
+    if (!v || v.clip !== part.clip) E('answer not said in its part');
+    const frame = new Set((fact.values || []).map((x) => norm(x.value)));
+    sl.options.forEach((o) => {
+      if (norm(o) === norm(sl.answer) || frame.has(norm(o))) return;
+      if ((sl.foils || {})[o] === 'context' && saidAll(o)) return;
+      E('option ' + o + ' is not a value of the frame');
+    });
+    labelCheck(sl, i, { context: (kk) => saidAll(kk) });
+  });
+}
+// Same-sex voices 2–6 semitones from v that have Crowd material (call-sign phrases or name/word/number clips), of v's
+// cohort when the build groups its voices in cohorts (R14: the other talkers come from the target's cohort).
 function bandVoices(X, v) {
   X.band = X.band || {};
   if (X.band[v]) return X.band[v];
@@ -424,7 +464,12 @@ function bandVoices(X, v) {
     X.crowdVoices = Object.keys(m).filter((u) => X.voices[u] && X.voices[u].set === 'train');
   }
   const tv = X.voices[v];
-  return (X.band[v] = X.crowdVoices.filter((u) => { if (u === v || X.voices[u].sex !== tv.sex || !X.voices[u].f0 || !tv.f0) return false; const st = Math.abs(12 * Math.log2(X.voices[u].f0 / tv.f0)); return st >= 2 && st <= 6; }));
+  const co = X.cohortOf ? X.cohortOf(v) : null;
+  return (X.band[v] = X.crowdVoices.filter((u) => {
+    if (u === v || X.voices[u].sex !== tv.sex || !X.voices[u].f0 || !tv.f0) return false;
+    if (co !== null && co !== undefined && X.cohortOf(u) !== co) return false;
+    const st = Math.abs(12 * Math.log2(X.voices[u].f0 / tv.f0)); return st >= 2 && st <= 6;
+  }));
 }
 
 // Random settings across every dial range, then generate and check `seeds` trials per generator.
