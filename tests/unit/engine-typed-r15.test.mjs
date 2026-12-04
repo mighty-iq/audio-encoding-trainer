@@ -1,6 +1,7 @@
 // R15 (CONTRACTS-v1.1 §7; RV11-science H1, M2, M3, M7, L1–L5): typed answers commit to one guess per slot. New
 // hand-scored cases written from the app's real items (call-sign phrases, Far phrases, Strange sentences, Repair
-// keywords, Echo facts, Conversation questions, cast names, Lab sentences), each judged as a careful person would
+// keywords, Echo facts, Conversation questions, cast names, Lab sentences; their pools as fixed lists below, so the
+// verdicts stay put when the content changes), each judged as a careful person would
 // before running the scorer: a second candidate for a word (another option, a word of the slot's pool, another voice's
 // word, another number or time, a real sound-alike) is wrong ("two answers: pick one"); harmless extras (function words,
 // the question's and the sentence's own words, a repeated word, another detail) are free. Plus the hedging check on
@@ -20,11 +21,41 @@ function crowdSlots(word, num, mWord = [], mNum = [], V) {
 }
 const one = (answer, extra = {}) => Object.assign({ answer }, extra);
 
-export const CASES = (V) => {
-  const farPool = [...new Set(V.phrases.flatMap((p) => p.keys.map((k) => p.words[k])))];
-  const susPool = [...new Set(V.sus.flatMap((p) => p.keys.map((k) => p.words[k])))];
-  const repPool = [...new Set(V.repair.map((r) => r.keyword))];
-  const EV = V.echoValues;
+// Fixed word lists (the build's pools as of 1.1's first content; the R14 data replaces those, so the verdicts here do
+// not follow the data): Far and Strange keywords, Repair lost words, Echo's values, Crowd's nouns and numbers.
+const FAR_POOL = ['nail', 'cab', 'cap', 'mail', 'grass', 'cone', 'bag', 'fig', 'pig', 'stool', 'school', 'gate', 'lip', 'cake', 'shoe', 'gum', 'rug',
+  'hat', 'cat', 'chain', 'train', 'sock', 'floor', 'ring', 'box', 'key', 'lamp', 'cup', 'pen', 'map', 'bell', 'coin'];
+const SUS_POOL = ['castle', 'turtle', 'tunnel', 'pencil', 'river', 'wagon', 'dragon', 'garden', 'saddle', 'forest', 'tiger', 'island', 'blanket', 'engine',
+  'carpet', 'hammer', 'kettle', 'bottle', 'pumpkin', 'needle', 'candle', 'button', 'ladder', 'mirror'];
+const REP_POOL = ['oven', 'stove', 'salt', 'pepper', 'violin', 'mustard', 'ketchup', 'bicycle', 'honey', 'danger', 'sky', 'cake', 'soup', 'chalk',
+  'butter', 'apron', 'ocean', 'bucket', 'wedding', 'kite'];
+const ECHO_VALUES = {
+  name: ['Alex', 'Jamie', 'Sam', 'Charlie', 'Morgan', 'Taylor', 'Casey', 'Jordan', 'Riley', 'Quinn', 'Avery', 'Drew', 'Robin', 'Jesse', 'Ashley', 'Rowan', 'Dana', 'Kerry'],
+  place: ['the north gate', 'the side entrance', 'the main hall', 'the old bridge', 'the library steps', 'the corner cafe', 'the bus shelter', 'the car park',
+    'the fountain', 'the ticket office', 'the back door', 'the clock tower', 'the bike racks', 'the food court', 'the east exit', 'the boat house', 'the bakery',
+    'the post office', 'the market square', 'the river path', 'Ashby', 'Millbrook', 'Fernhill', 'Riverside', 'Elmstead', 'Kingsford', 'Westbury', 'Oakham',
+    'Hollybrook', 'Northgate', 'Thornbury', 'Lakeside', 'Elm Road', 'Mill Lane', 'Station Road', 'Park Street', 'Church Walk', 'Hill Avenue', 'Brook Street',
+    'Oak Drive', 'Garden Row', 'Bridge Street', 'Market Lane', 'Willow Close'],
+  time: ['half past six', 'a quarter to eight', 'ten fifteen', 'seven thirty', 'noon', "nine o'clock", 'twenty past five', 'a quarter past four', "eight o'clock",
+    'half past nine', 'ten to three', 'six fifteen', 'two thirty', "five o'clock", 'eleven thirty', 'a quarter to one', 'half past two', 'ten past seven',
+    "four o'clock", 'a quarter past nine', 'midnight', 'five to six', 'half past eight', "seven o'clock"],
+  day: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+  item: ['the blue folder', 'a torch', 'two folding chairs', 'the spare keys', 'an extension cable', 'the canvas bag', 'some cash', 'your library card',
+    'a warm jumper', 'the guest list', 'a phone charger', 'three bottles of water', 'the spiral notebook', 'a picnic blanket', 'the vegetable soup',
+    'a cheese sandwich', 'the fish stew', 'a lemon tart', 'the chicken salad', 'a mushroom pizza', 'the pancakes', 'a portion of chips', 'the bean burger',
+    'a fruit salad', 'an umbrella', 'the red scarf', 'a sleeping bag', 'the toolbox', 'some snacks', 'the tomato soup', 'a chicken pie', 'the lentil curry',
+    'a jacket potato'],
+  number: ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'fourteen', 'fifteen', 'sixteen', 'eighteen', 'twenty',
+    'twenty-one', 'twenty-four']
+};
+const NOUNS = ['cat', 'hat', 'bat', 'rat', 'boat', 'coat', 'goat', 'cake', 'lake', 'snake', 'rake', 'mug', 'rug', 'bug', 'jug', 'chair', 'bear', 'pear', 'hair',
+  'sock', 'rock', 'lock', 'clock', 'bee', 'tree', 'key', 'knee', 'plane', 'train', 'chain', 'crane', 'car', 'jar', 'star', 'fan', 'pan', 'van', 'can', 'drum',
+  'plum', 'fish', 'dish', 'mouse', 'house', 'lamp', 'shoe'];
+const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+
+export const CASES = () => {
+  const V = { nouns: NOUNS, numbers: NUMBERS };
+  const farPool = FAR_POOL, susPool = SUS_POOL, repPool = REP_POOL, EV = ECHO_VALUES;
   const far = (a, b, text) => [one(a, { label: 'First word', pool: farPool }), one(b, { label: 'Second word', pool: farPool })];
   const sus = (a, b) => [one(a, { label: 'First word', pool: susPool }), one(b, { label: 'Second word', pool: susPool })];
   const rep = (k, opts) => [one(k, { label: 'Lost word', pool: repPool, options: opts })];
@@ -234,9 +265,9 @@ export const CASES = (V) => {
 
 export const tests = [
   { name: 'R15 hand-scored cases from real items: every case agrees', fn(ES0, assert) {
-    const ES = real() || ES0, T = ES.engine.typed, V = ES.data.vocab;
-    if (!V || !V.phrases) { console.log('    skipped: no data as built'); return; }
-    const cases = CASES(V), bad = [];
+    const ES = real() || ES0, T = ES.engine.typed;
+    if (ES.data.__fixture) { console.log('    skipped: no data as built (the scorer reads data/phon.js)'); return; }
+    const cases = CASES(), bad = [];
     let n = 0, ok = 0;
     let pending = 0;
     for (const [ex, line, slots, opts, want, note, needs] of cases) {

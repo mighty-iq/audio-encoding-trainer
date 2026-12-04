@@ -1,6 +1,7 @@
 // A3 fresh items (PLAN-v1.1 A3; fix-2, the lead's list (A)): per player and exercise the items heard (learner
 // `items`), the preference for items never heard and else the least recently heard quarter (a spacing window of three
-// quarters of the candidates), and a Far player on the data as built hearing new sentences before any comes back.
+// quarters of the candidates); and R14's uniform draw inside one voice's Far sentences (the generators no longer
+// prefer unheard items inside a crossed set).
 // The week-4 replay rates per exercise are a sim report: node tests/sim/items.mjs. Run: node tests/unit/run.mjs engine-a3
 import { loadEngine } from '../sim/load.mjs';
 
@@ -38,35 +39,29 @@ export const tests = [
     assert.equal(junk.state.items.far, undefined, 'a record without a count is dropped');
     assert.deepEqual(junk.state.items.echo.k, { ok1: 2 }, 'bad keys and values are dropped');
   } },
-  { name: 'a Far player on the data as built hears every reachable sentence before one comes back, and returns are spaced', fn(ES0, assert) {
+  // R14 (fix3-items, requests 2026-12-04 01:57 UTC): inside a crossed set the answer is drawn uniformly, so a player who
+  // remembers which answers a cue has had gains nothing; the least-recently-heard rotation that this test once checked
+  // for Far (A3) would let "the one not heard with this cue yet" win, and A3's 25 % target was withdrawn by R14.
+  { name: 'R14: within one voice, Far sentences come up about equally often (χ² over a few hundred draws)', fn(ES0, assert) {
     const R = real(); if (!R) return;
-    const E = R.engine, C = E.items.common;
-    let now = T0;
-    const lr = E.learner.create(null, () => now); lr.state.seed = 'a3far';
-    // every voice allowed (variety 1: each sentence is recorded by one voice), so the whole pool is reachable; 20 trials a day
-    lr.state.breadth.far = 1;
-    const seen = [];
-    let catches = 0;
-    for (let day = 0; day < 12; day++) {
-      const sc = E.flow.start('far', { learner: lr, mode: 'edge', seed: 'a3:' + day, trials: 20, packs: 'all' });
+    const E = R.engine, C = E.items.common, by = {};
+    for (let s = 0; s < 3000; s++) {
+      const rng = R.core.rng('a3chi:' + s), dl = {};
+      E.dials.far.forEach((d) => { if (!d.live) dl[d.id] = d.kind === 'ord' ? Math.floor(rng.next() * (d.max + 1)) : d.min; });
       let t;
-      while ((t = E.flow.next(sc))) {
-        seen.push(C.itemKeyOf(t)); if (t.meta.catch) catches++;
-        E.flow.answer(sc, t, { picks: t.question.slots.map((s) => s.answer), rt: 2000 });
-        now += 9000;
-      }
-      E.flow.end(sc); now = T0 + (day + 1) * 864e5;
+      try { t = E.items.far.make(rng.fork('m'), { dials: dl, focus: 'dist' }, { breadth: 1, playerSeed: 'chi' + (s % 40), packs: 'all' }); } catch (e) { continue; }
+      if (!t || !t.meta || !t.meta.voices || t.meta.catch) continue;
+      const v = t.meta.voices[0], k = C.norm(t.meta.text);
+      (by[v] = by[v] || {})[k] = (by[v][k] || 0) + 1;
     }
-    const pool = new Set(E.items.adapt.farItems().map((it) => C.norm(it.text))).size;
-    const firstRepeat = seen.findIndex((k, i) => seen.indexOf(k) < i);
-    assert.ok(firstRepeat < 0 || firstRepeat >= Math.min(pool, seen.length) - 25, 'first repeat at trial ' + firstRepeat + ' of a pool of ' + pool);
-    // after the pool is spent, an item comes back only after most of the others
-    const gaps = [];
-    seen.forEach((k, i) => { const j = seen.lastIndexOf(k, i - 1); if (j >= 0) gaps.push(i - j); });
-    const short = gaps.filter((g) => g < 0.5 * pool).length;
-    console.log('    A3 Far (all voices): ' + seen.length + ' trials, first repeat at ' + firstRepeat + ', pool ' + pool + ', returns within half the pool ' + short + ' of ' + gaps.length);
-    assert.ok(gaps.length === 0 || short / gaps.length < 0.1, 'returns spaced: ' + short + ' of ' + gaps.length + ' within half the pool');
-    // every trial recorded, but a "not there" trial (its sentence left out) and none other
-    assert.ok(lr.state.items.far && lr.state.items.far.n === seen.length - catches, 'every trial recorded: ' + (lr.state.items.far && lr.state.items.far.n) + ' of ' + seen.length + ' (' + catches + ' not there)');
+    // the voice drawn most often among voices with at least four sentences
+    const vs = Object.keys(by).filter((v) => Object.keys(by[v]).length >= 4).sort((a, b) => Object.values(by[b]).reduce((x, y) => x + y, 0) - Object.values(by[a]).reduce((x, y) => x + y, 0));
+    if (!vs.length) { console.log('    skipped: no voice with four Far sentences'); return; }
+    const counts = Object.values(by[vs[0]]), n = counts.reduce((x, y) => x + y, 0), k = counts.length, e = n / k;
+    const chi2 = counts.reduce((a, o) => a + (o - e) * (o - e) / e, 0), df = k - 1;
+    const crit = df * Math.pow(1 - 2 / (9 * df) + 3.09 * Math.sqrt(2 / (9 * df)), 3);   // p = 0.001 (Wilson–Hilferty)
+    console.log('    R14 Far, voice ' + vs[0] + ': ' + n + ' draws over ' + k + ' sentences, χ² ' + chi2.toFixed(1) + ' (df ' + df + ', critical ' + crit.toFixed(1) + ')');
+    assert.ok(n >= 100, 'draws for the voice: ' + n);
+    assert.ok(chi2 < crit, 'sentences drawn unevenly: χ² ' + chi2.toFixed(1) + ' ≥ ' + crit.toFixed(1));
   } }
 ];
