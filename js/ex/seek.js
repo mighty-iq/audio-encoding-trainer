@@ -164,10 +164,19 @@
       function passed() { var st = traceState(); st.prac = Math.max(1, st.prac); st.at = Date.now(); T.save(lrn(), st); saveL(); }
       if (!b || !b.live) { passed(); next(); return; }
       if (api.level) api.level('Practice');
+      if (api.practice) api.practice(true);                // not "trial 1 of n": the bar, heading and Pause say practice (FRESH-B L7)
+      // after an unfinished practice board the player chooses: another try, or the set (fix3-ui: the two-minute start)
       var h = TV().run(host, b, { practice: true, onResult: function (res) { if (res.correct || attempt >= 3) passed(); return { notes: [] }; },
-        nextLabelFor: function (res) { return !res.correct && attempt < 3 ? 'Try again' : 'Start the set'; } });
+        nextLabelFor: function (res) { return !res.correct && attempt < 3 ? 'Try again' : 'Start the set'; },
+        altLabelFor: function (res) { return !res.correct && attempt < 3 ? 'Start the set' : null; } });
       view.cur = h;
-      h.done.then(function (out) { if (!out || out.aborted) return; if (out.result && !out.result.correct && attempt < 3) { practiceTrace(attempt + 1); return; } next(); });
+      h.done.then(function (out) {
+        if (!out || out.aborted) return;
+        if (out.alt) passed();
+        else if (out.result && !out.result.correct && attempt < 3) { practiceTrace(attempt + 1); return; }
+        if (api.practice) api.practice(false);
+        next();
+      });
     }
     /* -- Search -- */
     function search() { if (needsPractice(set)) practice(1); else searchScene(); }
@@ -192,12 +201,14 @@
       spec.ex = 'seek';
       if (spec.seed == null) spec.seed = rng.seed;
       if (api.level) api.level('Practice');
+      if (api.practice) api.practice(true);
       view.cur = SC().run(host, spec, { practice: true, score: function (t, r) { return E().score(t, r); },
         nextLabelFor: function (res) { return !res.correct && attempt < 3 ? 'Try again' : mode === 'search' ? 'Start the set' : 'Go on'; } });
       view.cur.done.then(function (out) {
         if (!out || out.aborted) return;
         if (out.result && !out.result.correct && attempt < 3) { practice(attempt + 1); return; }
         if (set) set.practiced = true;
+        if (api.practice) api.practice(false);
         searchScene();
       });
     }
@@ -329,13 +340,21 @@
   M.meter = function () { var T = TR(); return T ? Object.assign({ name: 'Tracking error', unit: 'm', lowerBetter: true }, T.meter(traceState())) : null; };
   M.weeks = { state: function () { return TR() ? traceState().weeks : null; }, line: function () { return TR() ? weekLine(traceState()) : ''; }, sitting: sitting };
 
-  /* ---- tutorial (captions; the practice board follows in the view), strategy cards, venues ---- */
-  M.tutorial = { steps: [
-    { kind: 'caption', minMs: 3000, then: 'tap', text: 'Seek has two games. First, Trace: a voice talks in a noisy crowd, and it sounds clearest along a hidden path.' },
-    { kind: 'caption', minMs: 3000, then: 'tap', text: 'Put your finger on the start ring and slide. Where the voice fades, you have left the path: feel your way back to where it is clearest.' },
-    { kind: 'caption', minMs: 3000, then: 'tap', text: 'Follow the path to its end. Your score is how far from it you were on average. On a keyboard, the arrow keys move you.' },
-    { kind: 'caption', minMs: 3000, then: 'tap', text: 'Boards you finish earn the second game, Search: find a voice calling one word, then tap the word. A practice board comes first.' }
-  ] };
+  /* ---- tutorial: a caption, a marked example (fix3-ui, FRESH-B H1: the voice on the path, then off it, about 10 s), how
+     to move and how a board ends; the practice board follows in the set. Strategy cards, venues. ---- */
+  M.tutorialShow = function (step, host, cfg) { return TV() && TR() ? TV().example(host, cfg) : null; };
+  function touchy() { try { return !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } }
+  function steps() {
+    var move = touchy() ? 'Put your finger on the start ring and slide.' : 'Press on the start ring and drag with the mouse, or press an arrow key: the arrow keys move you.';
+    return [
+      { kind: 'caption', minMs: 3000, then: 'tap', text: 'Seek has two games. The main one is Trace: a voice talks in a noisy crowd, and it sounds clearest along a hidden path.' },
+      { kind: 'show', text: 'Listen: on the path the voice is clear; off the path it fades into the crowd.' },
+      { kind: 'caption', minMs: 3000, then: 'tap', text: 'On a board the path is hidden. ' + move + ' Where the voice fades, sweep a little to each side and follow it where it is clearest.' },
+      { kind: 'caption', minMs: 3000, then: 'tap', text: 'A board ends by itself at the end of the path, or when its time runs out: a thin bar shows the time left. The practice board is a straight line; later paths turn corners.' }
+    ];
+  }
+  M.tutorial = {};
+  Object.defineProperty(M.tutorial, 'steps', { get: steps, enumerable: true });
   // Sources: R3 §10 (free field −6 dB per doubling of distance; the scene uses exactly 1/distance), §3 (Grange &
   // Culling 2016: after instruction everyone turned, ~3 dB; ~30° keeps lips visible, Grange 2018 §11).
   var CARDS = [

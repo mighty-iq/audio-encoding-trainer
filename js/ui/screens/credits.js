@@ -22,6 +22,10 @@
       attribution: 'Crowd babble and room hum from Freesound (CC0), via MS-SNSD.' },
     { asset: 'Word data (sound-alike lists)', source: 'CMU Pronouncing Dictionary', licence: 'BSD-style CMU licence', url: 'https://github.com/cmusphinx/cmudict',
       attribution: 'Used at build time for syllables, rhymes and sound-alike words. Notice below.' },
+    { asset: 'Word data (real words, plural forms)', source: 'SCOWL (hunspell en_US) and WordNet 1.6', licence: 'SCOWL and WordNet notices', url: '',
+      attribution: 'Word lists in data/phon.js derive from SCOWL, whose inflection database uses WordNet 1.6. Notices below.' },
+    { asset: 'Measured rooms', source: 'Aachen Impulse Response database, as packaged in OpenSLR 28', licence: 'Apache License 2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0',
+      attribution: 'Room impulse responses trimmed, delay-aligned and mixed to mono for this app. Licence text below.' },
     { asset: 'Fonts', source: 'Archivo and JetBrains Mono', licence: 'SIL Open Font License 1.1', url: 'https://openfontlicense.org/',
       attribution: 'Embedded in the app. Licence text below.' }
   ];
@@ -56,6 +60,10 @@
       T.ofl ? notice('SIL Open Font License 1.1 (Archivo, JetBrains Mono)', (T.fontCopyrights || []).join('\n') + '\n\n' + T.ofl) : null,
       T.cmu ? notice('CMU Pronouncing Dictionary', T.cmu) : null,
       T.audiomnist ? notice('AudioMNIST (MIT)', T.audiomnist) : null,
+      // RV11-stimuli S11-04: the measured rooms' licence and the word lists' notices travel with every copy
+      T.apache ? notice('Apache License 2.0 (measured room responses, OpenSLR 28; Kokoro-82M voices)', T.apache) : null,
+      T.scowl ? notice('SCOWL word lists (data/phon.js)', T.scowl) : null,
+      T.wordnet ? notice('WordNet 1.6 (in SCOWL’s inflection database)', T.wordnet) : null,
       ES.ui.w.footer()
     ]));
   }

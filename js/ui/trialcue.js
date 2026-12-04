@@ -5,33 +5,47 @@
    "review" (plan B3). When the condition differs from the set's previous trial the label is marked new and the sound
    waits until it has been on screen for LEAD_MS: a named label restored learning when conditions were mixed, a
    preview of the stimulus did not (Zhang 2008; docs/research/v1.1/R11). Live voices (plan D9) reach the player only
-   through this label and the dial phrases; nothing about them moves on screen. */
+   through this label and the dial phrases; nothing about them moves on screen.
+   fix3-ui: the label wraps instead of losing its end (RV11-a11y M2); "Condition:" is a hidden word inside it, not an
+   aria-label on a paragraph (M1); the "New" chip shows only when the condition changed from the set's previous trial,
+   and the first time a player meets it a line says what it means (FRESH-A L4). */
 (function (ES, win) {
   'use strict';
   var U = ES.core.util, LEAD_MS = 1000;
 
   /** The cue for a trial, or null when it names no condition. prev: the label of the set's previous trial (null for
-      the first). → {label, id, run:{n, len}|null, review, isNew, text, aria} */
+      the first). → {label, id, run:{n, len}|null, review, isNew, changed, text, aria} */
   function of(trial, prev) {
     var s = trial && trial.setting, c = s && s.cond;
     if (!c || !c.label) return null;
     var label = String(c.label), d = trial.meta && trial.meta.decision, r = d && d.run;
     // blocked runs last the whole set (len 99) and random ones a single trial: only real runs show their place
     var run = r && r.len > 1 && r.len < 99 && r.n >= 1 && r.n <= r.len ? { n: r.n | 0, len: r.len | 0 } : null;
-    var review = !!(s.review || (r && r.review)), isNew = prev !== label;
+    var review = !!(s.review || (r && r.review)), isNew = prev !== label, changed = prev != null && prev !== label;
     var tail = (review ? ' · review' : '') + (run ? ' · ' + run.n + ' of ' + run.len + ' in a row' : '');
-    return { label: label, id: c.id || '', run: run, review: review, isNew: isNew, text: label + tail,
-      aria: 'Condition: ' + label + (review ? ', a review' : '') + (run ? ', trial ' + run.n + ' of ' + run.len + ' in a row' : '') + (isNew ? ', new' : '') };
+    return { label: label, id: c.id || '', run: run, review: review, isNew: isNew, changed: changed, text: label + tail,
+      aria: 'Condition: ' + label + (review ? ', a review' : '') + (run ? ', trial ' + run.n + ' of ' + run.len + ' in a row' : '') + (changed ? ', new' : '') };
   }
   /** The label's element (static: built once per trial, before its sound). */
   function el(cue) {
     var tail = (cue.review ? ' · review' : '') + (cue.run ? ' · ' + cue.run.n + ' of ' + cue.run.len + ' in a row' : '');
-    var p = U.el('p', { class: 'trial-cond' + (cue.isNew ? ' is-new' : ''), 'data-cond': cue.id, 'aria-label': cue.aria }, [
-      cue.isNew ? U.el('span', { class: 'cond-new' }, 'New') : null,
+    var chip = cue.changed !== undefined ? cue.changed : cue.isNew;
+    var p = U.el('p', { class: 'trial-cond' + (chip ? ' is-new' : ''), 'data-cond': cue.id }, [
+      U.el('span', { class: 'sr-only' }, 'Condition: '),
+      chip ? U.el('span', { class: 'cond-new' }, 'New') : null,
       U.el('span', { class: 'cond-name' }, cue.label),
       tail ? U.el('span', { class: 'cond-run' }, tail) : null]);
     if (cue.run) p.setAttribute('data-run', cue.run.n + '/' + cue.run.len);
-    return p;
+    if (!chip || seen()) return p;
+    seen(true);
+    return U.el('div', { class: 'trial-cond-wrap' }, [p, U.el('p', { class: 'trial-cond-note', 'data-cond-note': '' }, '“New”: this trial’s condition differs from the one before.')]);
+  }
+  /** Whether the player has met the "New" chip's explanation (profile.cards 'cue-new'); seen(true) records it. */
+  function seen(mark) {
+    try {
+      if (mark) { ES.core.store.update('profile', function (r) { r.cards = r.cards || {}; if (!r.cards['cue-new']) r.cards['cue-new'] = Date.now(); }); return true; }
+      return !!((ES.core.store.peek('profile') || {}).cards || {})['cue-new'];
+    } catch (e) { return true; }
   }
 
   /** Testing aid for agents that cannot hear (test builds only, `?captions=1`): after the sound, a line under the

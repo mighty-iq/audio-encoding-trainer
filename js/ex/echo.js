@@ -33,7 +33,8 @@
       return {
         goal: 'A voice gives you a message in a busy place, once. After a short pause, questions ask for its details: who, what, where or when. Answer from memory.',
         dials: {
-          snr: 'How loud the message is against the café or party around it. Below 0 dB the noise is louder than the voice. The noise is mixed fresh for every message: a babble of other talkers, a synthetic noise and a stretch of a real café or party recording, so no background repeats exactly.',
+          // C11-03: a recording joins about 45 % of messages (js/engine/items/beds.js SHARE 0.45), of any kind
+          snr: 'How loud the message is against the café or party around it. Below 0 dB the noise is louder than the voice. The noise is mixed fresh for every message: a babble of other talkers, a synthetic noise and, on about half the messages, a stretch of a real recording, so no background repeats exactly.',
           details: 'How many details the message carries.',
           rate: 'How fast the message is spoken, as a multiple of normal speed.',
           delay: 'How long you wait, with nothing new on screen, before the questions appear.',
@@ -87,6 +88,7 @@
     if (t.question) {
       t.question.prompt = 'Listen once, then answer from memory.';
       (t.question.slots || []).forEach(capNames);
+      relabel(t);
     }
     t.picture = picture(t);
     t.feedback = t.feedback || {};
@@ -95,6 +97,13 @@
     t.feedback.replays = k ? k.withWords(t, [alone]) : [{ label: 'Again, with the words', audio: t.audio, showText: true }, alone];
     return t;
   };
+  /** fix3-ui (FRESH-B L2): "Who was calling?" read as a question about the cast's voices; the slot asks for the name
+      said in the message. The question and the message's facts get the same words (review() matches them). */
+  var LABEL = { 'Who was calling?': 'Which name did you hear?' };
+  function relabel(t) {
+    (t.question.slots || []).forEach(function (sl) { if (sl && LABEL[sl.label]) sl.label = LABEL[sl.label]; });
+    ((t.meta && t.meta.facts) || []).forEach(function (f) { if (f && LABEL[f.q]) f.q = LABEL[f.q]; });
+  }
   /** Names read as names: when the answer is capitalised, so are the other options (scoring ignores case). */
   function capNames(sl) {
     if (!sl || typeof sl.answer !== 'string' || !/^[A-Z]/.test(sl.answer) || !sl.options) return;
@@ -122,7 +131,7 @@
       if (r.foil === 'context') {
         var f = factOf(facts, r.picked), other = f && f.q && f.q !== s.label;
         lines.push(k.q(r.picked) + ' was in the message' + (other ? ', as the answer to “' + f.q + '”.' : ', but not as this detail.'));
-      } else if (r.foil === 'neighbour') lines.push(k.q(r.picked) + ' sounds like ' + k.q(r.answer) + ', the ' + (CAT[s.cat] || 'word') + ' in the message.');
+      } else if (r.foil === 'neighbour' && (!k.alike || k.alike(r.picked, r.answer))) lines.push(k.q(r.picked) + ' sounds like ' + k.q(r.answer) + ', the ' + (CAT[s.cat] || 'word') + ' in the message.');
     });
     if (result.correct) lines.push((n === 2 ? 'Both details' : n === 1 ? 'The detail' : 'All ' + n + ' details') + ' held' + (hold ? ' through a ' + hold + ' s wait.' : '.'));
     else if (!lines.length) lines.push('The right answers are marked.');

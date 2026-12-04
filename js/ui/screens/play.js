@@ -15,13 +15,25 @@
     return U.svg('svg', { viewBox: '0 0 24 24', class: 'icon', 'aria-hidden': 'true', focusable: 'false' },
       [U.svg('rect', { x: 6.5, y: 5, width: 3.6, height: 14, rx: 1 }), U.svg('rect', { x: 13.9, y: 5, width: 3.6, height: 14, rx: 1 })]);
   }
+  /** The trial on screen (1-based): during its feedback it is the one just answered (RV P14), so the dots, the heading
+      and the pause sheet always agree (fix3-ui, FRESH-B L7). */
+  function onScreen(set) {
+    var st = cur && cur.view && typeof cur.view.state === 'function' ? cur.view.state() : '';
+    return Math.max(1, Math.min(set.results.length + (/^(feedback|example|done)$/.test(st) ? 0 : 1), set.n));
+  }
   function paintDots(ol, set) {
     U.clear(ol);
-    var n = set.n, done = set.results.length;
-    ol.setAttribute('aria-label', 'Trial ' + Math.min(done + 1, n) + ' of ' + n);
-    var h1 = cur && cur.h1;                          // the screen's heading for screen readers (RV A4)
-    if (h1) h1.textContent = (cur.name || '') + ', trial ' + Math.min(done + 1, n) + ' of ' + n;
-    if (n > 30) { ol.appendChild(U.el('li', { class: 'dots-count mono' }, Math.min(done + 1, n) + '/' + n)); return; }
+    var n = set.n, at = onScreen(set), done = at - 1, h1 = cur && cur.h1;   // the screen's heading for screen readers (RV A4)
+    if (cur && cur.practice) {                        // a practice board is not a trial of the set (FRESH-B L7)
+      ol.setAttribute('aria-label', 'Practice, before trial 1 of ' + n);
+      if (h1) h1.textContent = (cur.name || '') + ', practice';
+      for (var j = 0; j < Math.min(n, 30); j++) ol.appendChild(U.el('li'));
+      return;
+    }
+    ol.setAttribute('aria-label', 'Trial ' + at + ' of ' + n);
+    // RV11-a11y M1: the heading carries the trial's condition, as the label above the prompt shows it
+    if (h1) h1.textContent = (cur.name || '') + ', trial ' + at + ' of ' + n + (cur.cue ? ': ' + cur.cue.label + (cur.cue.run ? ', ' + cur.cue.run.n + ' of ' + cur.cue.run.len + ' in a row' : '') : '');
+    if (n > 30) { ol.appendChild(U.el('li', { class: 'dots-count mono' }, at + '/' + n)); return; }
     for (var i = 0; i < n; i++) ol.appendChild(U.el('li', { class: i < done ? 'is-done' : i === done ? 'is-now' : '' }));
   }
   /** The level in the bar: the dial's name shortens first, its value only when it alone is too long for the bar,
@@ -30,10 +42,24 @@
   function setLevel(el, text) {
     U.clear(el);
     text = String(text || '');
+    el.title = text;
     var i = text.lastIndexOf(' · ');
-    if (i < 0) { el.appendChild(U.el('span', { class: 'tb-val' }, U.el('bdi', null, text))); return; }
-    el.appendChild(U.el('span', { class: 'tb-lab' }, text.slice(0, i + 3)));
-    el.appendChild(U.el('span', { class: 'tb-val' }, U.el('bdi', null, text.slice(i + 3))));
+    if (i < 0) el.appendChild(U.el('span', { class: 'tb-val' }, U.el('bdi', null, text)));
+    else {
+      el.appendChild(U.el('span', { class: 'tb-lab' }, text.slice(0, i + 3)));
+      el.appendChild(U.el('span', { class: 'tb-val' }, U.el('bdi', null, text.slice(i + 3))));
+    }
+    fitLevel(el);
+  }
+  /** fix3-ui (FRESH-A L1, FRESH-B L9): no cut words in the bar. A dial name that does not fit whole steps aside (the
+      condition label above the prompt names it); a value that does not fit whole keeps its part after the last comma
+      ("+10 dB"). Measured once, before the trial's sound starts; nothing changes while it plays. */
+  function fitLevel(el) {
+    var lab = el.querySelector('.tb-lab'), val = el.querySelector('.tb-val'), b = val && val.firstChild;
+    function cut(x) { return !!x && x.scrollWidth > x.clientWidth + 1; }
+    if (!val || !el.isConnected) return;
+    if (lab && (cut(lab) || lab.clientWidth < 12)) lab.style.display = 'none';
+    if (cut(val) && b) { var t = b.textContent, j = t.lastIndexOf(', '); if (j > 0) b.textContent = t.slice(j + 2); }
   }
   function savedChip() {
     var st = ES.core.store.status();
@@ -91,6 +117,7 @@
       if (!packsOk) { withPacks(loop); return; }
       if (listenNow(set)) return;                                  // a listen-only block is due (after its trials)
       if (set.results.length >= set.n) { sess.finishSet(); return; }
+      cur.view = null; cur.cue = null;                             // the trial before has ended: the next one is on screen
       paintDots(dots, set);
       if (!set.results.length && !set.introShown && introOf(set)) { intro(set); return; }
       var trial = null, err = null;
@@ -108,6 +135,7 @@
       var cue = ES.ui.trialCue ? ES.ui.trialCue.of(trial, set.lastCond === undefined ? null : set.lastCond) : null;
       if (cue && place && cue.label === place.stage) cue = null;
       set.lastCond = cue ? cue.label : null;
+      cur.cue = cue; paintDots(dots, set);
       var view = ES.ui.trialView.run(host, { trial: trial, mode: 'set', score: sess.scorer(trial), cue: cue,
         onResult: function (result, resp, prepared) { sess.record(prepared || trial, result, resp); } });
       cur.view = view;
@@ -164,7 +192,9 @@
         /** Record an answered trial; the view's own flow (if it drives ES.engine.flow) already updated the learner. */
         record: function (trial, result, response) { if (cur && !cur.aborted) sess.record(trial, result, response, { learned: true }); paintDots(dots, s); },
         level: function (text) { setLevel(level, text == null ? '' : String(text)); },
-        progress: function () { paintDots(dots, s); },
+        progress: function () { if (cur) cur.practice = false; paintDots(dots, s); },
+        /** A practice board or scene before the set's trials (Seek): the bar, the heading and Pause say practice. */
+        practice: function (on) { if (cur) { cur.practice = !!on; paintDots(dots, s); } },
         flow: function (sc) { s.sc = sc || null; } };
       try {
         var h = inf.custom(host2, api);
@@ -187,13 +217,13 @@
   function openPause() {
     if (!cur || ES.ui.sheetOpen()) return;
     // the trial on screen: during its feedback it is the one just answered (RV P14)
-    var set = cur.set, n = set.n, st = cur.view && typeof cur.view.state === 'function' ? cur.view.state() : '';
-    var i = Math.max(1, Math.min(set.results.length + (/^(feedback|example|done)$/.test(st) ? 0 : 1), n));
+    var set = cur.set, n = set.n, i = onScreen(set);
     if (cur.view) cur.view.pause();
     ES.core.clock.pause('menu');
     var h = ES.ui.sheet({ title: 'Paused', cls: 'sheet-pause', body: function (b) {
       b.appendChild(U.el('p', null, cur.view && cur.view.isListen ? 'Listen-only sentences after trial ' + set.results.length + ' of ' + n +
-        '. What you heard so far counts; nothing is lost while you pause.' : 'Trial ' + i + ' of ' + n + ' in this set. Nothing is lost while you pause.'));
+        '. What you heard so far counts; nothing is lost while you pause.' : cur.practice ? 'A practice board: it does not count. Nothing is lost while you pause.'
+        : 'Trial ' + i + ' of ' + n + ' in this set. Nothing is lost while you pause.'));
     }, actions: [
       { label: 'End set', value: 'end', attrs: { 'data-end-set': '' } },
       { label: 'Help', value: 'help' },

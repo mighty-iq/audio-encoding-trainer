@@ -34,7 +34,7 @@
       return {
         goal: 'Two or three people talk at a party, one after another. Listen to the whole conversation. Then answer a question about what was said and say who said it: Voice 1 is whoever speaks first. At the top step you type the answers to two questions instead.',
         dials: {
-          snr: 'How loud the voices are against the party around them. Below 0 dB the party is louder than the voices. The party is mixed fresh for every conversation: a babble of other talkers, a synthetic noise and sometimes a stretch of a real party or café recording.',
+          snr: 'How loud the voices are against the party around them. Below 0 dB the party is louder than the voices. The party is mixed fresh for every conversation: a babble of other talkers, a synthetic noise and, on about half the conversations, a stretch of a real party or café recording.',
           talkers: 'Two voices or three.',
           overlap: 'How the turns follow each other: from clear pauses to replies that start before the last voice has finished, by up to half a second.',
           similar: 'How alike the voices sound: women and men, then all women or all men, then two same-sex voices close in pitch (with two voices only).',
@@ -75,6 +75,9 @@
     qq.prompt = typed ? (two ? 'Listen, then type both answers.' : 'Listen, then type the answer.') : 'Listen to the whole conversation.';
     // the words one turn a line wherever they show (the example's text, the with-words replay)
     if (t.feedback && t.feedback.text) t.feedback.text = wordsOf(t);
+    // FRESH-A L12: the talkers' dots stand clear of each other on the map (the picture only; they talk from one place)
+    var vs = ((t.picture && t.picture.voices) || []).filter(function (v) { return v && /^conv-v/.test(v.id); });
+    if (vs.length > 1) vs.forEach(function (v, i) { v.az = Math.round((i - (vs.length - 1) / 2) * (vs.length === 2 ? 60 : 36)); v.dist = Math.max(+v.dist || 0, 1.5); });
     return t;
   };
   /** The conversation's words, one turn a line ("Voice 1: …"). */
@@ -91,7 +94,7 @@
       if (!r || r.correct || r.picked == null || typed || lines.length >= 2) return;
       if (s.ask === 'who') lines.push(s.answer + ' said ' + q(gist.answer) + ', not ' + r.picked + '.');
       else if (r.foil === 'context') lines.push(q(r.picked) + ' was said too, but it does not answer “' + s.label + '”.');
-      else if (r.foil === 'neighbour') lines.push(q(r.picked) + ' sounds like ' + q(r.answer) + '.');
+      else if (r.foil === 'neighbour' && (!K().alike || K().alike(r.picked, r.answer))) lines.push(q(r.picked) + ' sounds like ' + q(r.answer) + '.');
     });
     if (result.correct) lines.push(who ? who + ' said ' + q(gist.answer) + '.' : slots.length > 1 ? 'You caught both.' : 'You caught it.');
     else if (!lines.length) lines.push(typed ? 'The answers were ' + slots.map(function (s) { return q(s.answer); }).join(' and ') + '.' : 'The right answers are marked.');
@@ -101,23 +104,23 @@
   M.openHelp = function (opts) { addCards(); return K().openHelp(M, opts); };
   M.tutorialTrial = function (step, i, rng) { return K().tutorialTrial(M, step, i, rng); };
 
-  /* ---- two-minute tutorial: an example, then two practice conversations (the shortest ones, a woman and a man, heard
-     from the start). Dials in dial units: talkers 0 = two voices, overlap 0 = clear pauses, 1 = short pauses, similar
-     0 = women and men. items.role: whose word is asked (Voice 1 or 2); answerAt: the key of the right answer. ---- */
+  /* ---- two-minute tutorial: an example, then one practice conversation (the shortest ones, a woman and a man, heard
+     from the start), so a hearing player meets the first scored conversation within two minutes even after a miss
+     (fix3-ui, FRESH-A M5: two practice conversations and 350 words took over two). Dials in dial units: talkers 0 = two
+     voices, overlap 0 = clear pauses, similar 0 = women and men. items.role: whose word is asked (Voice 1 or 2);
+     answerAt: the key of the right answer. ---- */
   function steps() {
     var easy = { talkers: 0, overlap: 0, similar: 0 };
     return [
       { kind: 'caption', minMs: 3000, then: 'tap',
-        text: 'Two or three people talk at a party, one after another. Listen to the whole conversation. Then answer a question about what was said, and say who said it: Voice 1 is whoever speaks first.' },
+        text: 'People talk at a party, one after another. Listen to the whole conversation, then answer a question about it and say who said it. Voice 1 is whoever speaks first.' },
       { kind: 'demo', force: { dials: Object.assign({ snr: 18 }, easy), items: { role: 0, example: true } },
         notes: { neighbour: 'sounds like the answer', context: 'said, but not the answer', random: 'not said', talker: 'the other voice' },
         text: 'An example first: the conversation, then the answers marked.' },
-      { kind: 'practice', force: { dials: Object.assign({ snr: 16 }, easy), items: { role: 1 }, answerAt: [2] },
+      { kind: 'practice', tries: 2, force: { dials: Object.assign({ snr: 16 }, easy), items: { role: 1 }, answerAt: [2] },
         text: 'Your turn. Listen to the end, then answer both questions.' },
-      { kind: 'practice', force: { dials: { snr: 9, talkers: 0, overlap: 1, similar: 0 }, items: { role: 0 }, answerAt: [0] },
-        text: 'The party is louder now, and the replies come a little faster.' },
-      { kind: 'caption', minMs: 3500, then: 'tap',
-        text: 'From here the party, the number of voices, how fast the turns follow each other and how alike the voices sound adapt to you, always near your edge. After a miss the conversation plays again with its words on screen.' }
+      { kind: 'caption', minMs: 3000, then: 'tap',
+        text: 'From here the party, the turns and the voices adapt to you, always near your edge. After a miss you hear the conversation again with its words.' }
     ];
   }
   M.tutorial = {};

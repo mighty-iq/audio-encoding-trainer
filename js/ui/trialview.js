@@ -65,7 +65,7 @@
       U.el('div', { class: 'trial-field' }, svg), U.el('div', { class: 'trial-text' }, [cue && ES.ui.trialCue ? ES.ui.trialCue.el(cue) : null, primeEl, prompt, status, fb, live]),
       answerBox, actions]);
     host.appendChild(body);
-    panel = ES.ui.answerBox ? ES.ui.answerBox(trial, onAnswer, { plain: mode !== 'set', onAgain: onAgain }) : ES.ui.answerPanel(q.slots, onAnswer, { enabled: false });
+    panel = ES.ui.answerBox ? ES.ui.answerBox(trial, onAnswer, { plain: mode !== 'set', onAgain: onAgain, onPick: onPick }) : ES.ui.answerPanel(q.slots, onAnswer, { enabled: false, onPick: onPick });
     answerBox.appendChild(panel.el);
     // Hear first, then choose (M0.4): hidden (visibility), not removed, so nothing moves when the options appear.
     answerBox.classList.add('is-held');
@@ -148,10 +148,21 @@
       setState('hold', 'Hold it in mind…');
       holdT = setTimeout(function () { holdT = null; if (aborted || state !== 'hold') return; delayLeft = false; openAnswer(r); }, delayMs);
     }
+    /** fix3-ui (FRESH-A M3, L10): what the answer line says: one per row, the number keys on a desktop, then the picks. */
+    function answerLine(picks) {
+      var many = q.slots.length > 1, keys = !(panel.typed && panel.typed()) && fine() ? ' (keys 1–' + Math.min(9, maxOpts()) + (many ? ', top row first' : '') + ')' : '';
+      if (!picks) return (many ? 'Your answers, one per row' : 'Your answer') + keys + ':';
+      return (many ? 'Your answers: ' : 'Your answer: ') + picks.map(function (x) { return x == null ? '…' : x; }).join(' · ');
+    }
+    function fine() { try { return !!(win.matchMedia && win.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch (e) { return false; } }
+    function maxOpts() { return Math.max.apply(null, q.slots.map(function (s) { return (s.options || []).length || 1; }).concat([1])); }
+    function onPick(picks) { if (state === 'answer') status.textContent = answerLine(picks); }
     function openAnswer(r) {
       r = r || {};
-      setState('answer', q.slots.length > 1 ? 'Your answers:' : 'Your answer:');
-      live.textContent = (q.prompt ? q.prompt + ' ' : '') + (q.slots.length > 1 ? 'Answer now: ' + q.slots.length + ' answers.' : 'Answer now.');
+      setState('answer', answerLine(null));
+      // RV11-a11y M1: the condition's name is said with the answers (never during the sound)
+      live.textContent = (cue ? 'Condition: ' + cue.label + (cue.run ? ', ' + cue.run.n + ' of ' + cue.run.len + ' in a row' : '') + '. ' : '') +
+        (q.prompt ? q.prompt + ' ' : '') + (q.slots.length > 1 ? 'Answer now: ' + q.slots.length + ' answers.' : 'Answer now.');
       showOptions();
       panel.enable();
       t0 = Date.now();
@@ -228,16 +239,33 @@
       if (rv && rv.words) { wordsEl = fb.appendChild(U.el('p', { class: 'fb-words' }, String(rv.words))); wordsEl.setAttribute('data-words', ''); }
       if (result.aside && result.aside.say) fb.appendChild(U.el('p', { class: 'fb-aside', 'data-aside': '' }, 'That was fast — did you hear it? This one is set aside, not scored.'));
       if (ww >= 0) showWords();
-      live.textContent = fb.textContent;                   // the verdict and the feedback, read out (RV A2)
+      // RV A2, RV11-a11y M5/L1/L4: a short verdict is read out (and a typed answer's counts); the details stay on screen
+      // to read on demand, so speech never runs into the with-words replay
+      var head = m4 && m4.head ? m4.head : ok ? 'Right' : partly ? 'Partly right' : 'Not quite', sum = panel.summary ? panel.summary(result) : '';
+      live.textContent = head + '.' + (sum ? ' ' + sum : '') + (!ok && wordsEl ? ' The words are on screen.' : '');
       buildActions(result);
       bindKeys();
       var auto = [].concat(rv && rv.auto || [], typeof cfg.autoReplays === 'function' ? cfg.autoReplays(result) || [] : [])
         .filter(function (x, i, a) { return typeof x === 'number' && replaySpec(trial, x) && a.indexOf(x) === i; });
       if (ww >= 0 && auto.indexOf(ww) < 0) auto.unshift(ww);     // the exercise's own order stays when it lists it
       playSeq(auto, ww >= 0 ? null : rv && rv.words ? 'Again, with the words…' : 'Listen again…', function () {
-        if (ok && mode === 'set' && cfg.autoNext !== false) autoT = setTimeout(next, cfg.autoMs || 1200);
+        if (ok && mode === 'set' && cfg.autoNext !== false && !waitForMe()) { autoT = setTimeout(next, cfg.autoMs || readMs()); holdOnTouch(); }
         else if (nextBtn) U.focus(nextBtn);
       });
+    }
+    /** fix3-ui (FRESH-A L9, RV11-a11y M5): after a right answer the set moves on once the feedback could be read (about
+        1.2 s plus 0.22 s a word, 2–5 s); a tap or key on the trial holds it until Next; Settings › "Wait for me after
+        each answer" turns the moving on off. */
+    function readMs() { var w = String(fb.textContent || '').split(/\s+/).filter(Boolean).length; return Math.max(2000, Math.min(5000, 1200 + 220 * w)); }
+    function waitForMe() { try { var p = ES.core.store.peek('profile'); return !!(p && p.settings && p.settings.waitNext); } catch (e) { return false; } }
+    function holdOnTouch() {
+      function hold(e) {
+        body.removeEventListener('pointerdown', hold, true); win.document.removeEventListener('keydown', hold, true);
+        if (!autoT || (e && e.target && e.target.closest && e.target.closest('[data-next]'))) return;
+        cancelAuto(); status.textContent = 'Waiting for you: tap Next.';
+        if (nextBtn) U.focus(nextBtn);
+      }
+      body.addEventListener('pointerdown', hold, true); win.document.addEventListener('keydown', hold, true);
     }
     /** Play replays in order after feedback; Next stays enabled and stops them. text: one status for the run (1.0
         trials), or null: each replay's label, and a with-words replay that comes first waits WORDS_LEAD_MS. */
@@ -272,7 +300,7 @@
       }));
       U.clear(fb);
       wordsEl = null;
-      fb.appendChild(U.el('p', { class: 'fb-head is-right' }, [ES.ui.glyph('right'), U.el('strong', null, 'The marked key is the answer')]));
+      fb.appendChild(U.el('p', { class: 'fb-head is-right' }, [ES.ui.glyph('right'), U.el('strong', null, 'The right answer has a ✓')]));   // FRESH-A L2
       if (trial.feedback && trial.feedback.text) fb.appendChild(U.el('p', { class: 'fb-text' }, trial.feedback.text));
       buildActions();
       bindKeys();

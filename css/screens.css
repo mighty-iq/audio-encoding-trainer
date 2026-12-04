@@ -118,12 +118,18 @@
   .trial-body[data-state="feedback"] .trial-field, .trial-body[data-state="example"] .trial-field { display: none; }
   .fb-text { font-size: var(--fs-1); }
   .fb-words { font-size: var(--fs-2); }
+  /* RV11-a11y M4: in feedback the extra keys (disabled then) and their tip give their room to the replays and Next */
+  .trial-body[data-state="feedback"] .answer-extras, .trial-body[data-state="feedback"] .answer-tip { display: none; }
+  /* RV11-a11y L5: typing on a sideways phone drops the picture column, so the line and Done stay above the keyboard */
+  .trial-body.is-typing { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "answer" "actions"; grid-template-rows: auto auto auto; }
 }
 @media (min-width: 900px) and (min-height: 640px) { .trial-body { padding-bottom: 24px; } .key { min-height: 56px; } }
 
 /* Results */
 .results { padding-top: 28px; }
-.glyph-row { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 12px; padding: 0; list-style: none; }
+.glyph-wrap { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 10px 0 12px; }
+.glyph-lab { font-size: var(--fs-1); color: var(--ink-3); }
+.glyph-row { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .glyph-row li { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--rule); background: var(--surface); }
 .glyph-row li.is-right { background: var(--ok-wash); border-color: transparent; }
 .glyph-row li.is-wrong { background: var(--surface-2); }
@@ -172,13 +178,16 @@
 
 .trial-answer.is-held { visibility: hidden; }
 
-/* 1.1 plan B2: the trial's condition, above the prompt, static while the sound plays; hidden in feedback. */
-.trial-cond { display: flex; justify-content: center; align-items: baseline; gap: 6px; margin: 0 0 2px; min-width: 0;
-  font: 500 12px/1.4 var(--mono); color: var(--ink-2); white-space: nowrap; }
-.trial-cond .cond-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
-.trial-cond .cond-run { flex: none; color: var(--ink-3); }
+/* 1.1 plan B2: the trial's condition, above the prompt, static while the sound plays; hidden in feedback.
+   fix3-ui (RV11-a11y M2): the label wraps to a second line rather than lose its end; its parts never break inside. */
+.trial-cond { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 6px; margin: 0 0 2px; min-width: 0;
+  font: 500 12px/1.4 var(--mono); color: var(--ink-2); }
+.trial-cond .cond-name { min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+.trial-cond .cond-run { flex: none; color: var(--ink-3); white-space: nowrap; }
 .trial-cond .cond-new { flex: none; padding: 0 6px; border-radius: 999px; background: var(--blue-wash); color: var(--ink); font-weight: 600; }
-.trial-body[data-state="feedback"] .trial-cond, .trial-body[data-state="example"] .trial-cond { display: none; }
+.trial-cond-note { margin: 0 0 2px; font: 400 11px/1.35 var(--mono); color: var(--ink-3); }
+.trial-body[data-state="feedback"] .trial-cond, .trial-body[data-state="example"] .trial-cond,
+.trial-body[data-state="feedback"] .trial-cond-note, .trial-body[data-state="example"] .trial-cond-note { display: none; }
 @media (orientation: landscape) and (min-width: 560px) { .trial-cond { justify-content: flex-start; } }
 
 /* 1.1 plan B1: listen-only blocks between trials (static words; nothing to answer). */
@@ -249,7 +258,13 @@
 
 /* Exercises (FRESH-A #4, FRESH-B C1): every exercise by name, with Play a set and How it works. */
 .ex-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
-.ex-row { padding: 14px 16px; }
+/* fix3-ui (FRESH-A M5): every exercise one tap from the top of the list; 44 px targets */
+.ex-jump { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; }
+.ex-chip { height: auto; min-height: var(--tap); padding: 0 12px; color: var(--ink); font-weight: 600; text-decoration: none; background: var(--surface); }
+.ex-chip:hover { background: var(--surface-2); }
+.btn-one { margin-top: 2px; }
+.t-explain { margin: 2px 0 0; font-size: var(--fs-1); }
+.ex-row { padding: 14px 16px; scroll-margin-top: 8px; }
 .ex-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ex-head .h-small { margin: 0; }
 .ex-short { margin: 6px 0 2px; }
@@ -286,6 +301,8 @@
 .glyph-row li.is-aside { background: transparent; border-style: dashed; }
 .glyph-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); }
 .tip-card { margin: 14px 0; }
+/* fix3-ui (FRESH-A L3): the extra keys explained the first time they appear */
+.answer-tip { margin: 0; font-size: var(--fs-1); line-height: 1.35; color: var(--ink-2); text-align: center; }
 .tip-card .h-small { margin: 0 0 4px; }
 /* Typing on a phone: while a typed line has the focus the picture steps aside, so the prompt, the line and Done stay
    above the keyboard (checked at a 360×360 visible area). */

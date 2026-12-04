@@ -96,9 +96,11 @@
           U.el('p', { class: 'eyebrow mono' }, 'Tonight'),
           U.el('h1', { class: 'h-big' }, ES.ui.session.active() ? 'Your session is waiting.' : 'Ready when you are.'),
           U.el('p', { class: 'lead' }, lead()),
-          today >= 3 ? U.el('p', { class: 'hint sleep-note' }, 'That is ' + today + ' sessions today. Sleep consolidates practice, so tomorrow is a good time for the next session.') : null,
+          today >= 3 ? U.el('p', { class: 'hint sleep-note' }, 'That is ' + today + ' sessions today. Sleep helps practice settle, so tomorrow is a good time for the next session.') : null,
           focusNote(),
-          startButton()
+          startButton(),
+          // FRESH-B L14, FRESH-A M5: one exercise by name is one tap from the top of Home (Exercises sat 1.6 screens down)
+          ES.ui.session.realAvailable() ? ES.ui.button('Play one exercise', { kind: 'ghost', wide: true, cls: 'btn-one', go: 'exercises', attrs: { 'data-one-exercise': '' } }) : null
         ]),
         U.el('div', { class: 'home-hero-pic', 'aria-hidden': 'true' }, ES.ui.field(null, { compact: true, labels: false, voices: [
           { id: 'a', role: 'target', az: 28, dist: 2.2 }, { id: 'b', role: 'masker', az: -55, dist: 3.1 },

@@ -60,12 +60,26 @@
       ok || mission ? null : U.el('p', { class: 'hint' }, 'Plays once the voice exercises are installed (the demo has tones only).')
     ]);
   }
+  /** fix3-ui (FRESH-A M5): every exercise one tap away from the top of the list (Conversation was the 8th card). */
+  function jumps(ids) {
+    return U.el('nav', { class: 'ex-jump', 'aria-label': 'Jump to an exercise' }, ids.map(function (id) {
+      return U.el('a', { href: '#exercises', class: 'chip ex-chip', 'data-ex-jump': id, on: { click: function (e) {
+        e.preventDefault();
+        var el = document.querySelector('[data-ex-row="' + id + '"]');
+        if (!el) return;
+        el.scrollIntoView({ block: 'start', behavior: 'auto' });
+        var b = el.querySelector('[data-ex-play]'); if (b && U.focus) U.focus(b);
+      } } }, ES.ui.session.exInfo(id).name);
+    }));
+  }
   function mount(root) {
     var ids = ORDER.filter(function (id) { return ES.ex[id]; });
     root.appendChild(U.el('div', { class: 'wrap narrow exercises' }, [
       ES.ui.w.header({ back: true, title: 'Exercises' }),
       U.el('h1', { class: 'h-mid' }, 'Exercises'),
-      U.el('p', { class: 'lead' }, 'Every exercise holds itself at the edge of what you can hear. Play a set of one here; the first time, its two-minute tutorial comes first. Your mode stays as it is.'),
+      // FRESH-A L11: no "mode" a new player has not met
+      U.el('p', { class: 'lead' }, 'Every exercise holds itself at the edge of what you can hear. Play a set of one here; the first time, its two-minute tutorial comes first.'),
+      jumps(ids),
       U.el('ul', { class: 'ex-list' }, ids.map(row)),
       ES.ui.w.footer()
     ]));

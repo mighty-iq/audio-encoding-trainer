@@ -39,6 +39,8 @@
     return U.el('section', { class: 'card today', 'data-today': '', 'aria-label': 'Today’s amount' }, [
       U.el('h2', { class: 'h-small' }, opts.title || 'Today'),
       opts.lead === false ? null : U.el('p', { class: 'hint' }, opts.lead || 'A full block of up to ' + maxEx + ' exercises a day; the others come on other days.'),
+      // FRESH-B L13: what "1 of 40" means
+      U.el('p', { class: 'hint t-explain', 'data-today-explain': '' }, '“1 of 40”: trials done today, of the amount that makes a full day for that exercise.'),
       U.el('ul', { class: 'today-list' }, rs.map(function (r) {
         var accent = r.heardNeed > 0, got = accent ? r.scored + Math.min(r.heard, r.heardNeed) : r.scored, of = accent ? r.total : r.need;
         var nums = accent ? r.scored + ' of ' + r.need + ' answered · ' + Math.min(r.heard, r.heardNeed) + ' of ' + r.heardNeed + ' heard' : r.scored + ' of ' + r.need;

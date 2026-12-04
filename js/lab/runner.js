@@ -45,7 +45,7 @@
     if (!items.length) { ES.core.router.go('lab', {}, { replace: true }); return; }
     var item = items[i], def = item && L.probes[item.probe];
     var title = u.el('span', { class: 'tb-title' }, def ? def.name : 'Check-in');
-    var level = u.el('span', { class: 'tb-level mono' }, items.length > 1 ? (i + 1) + ' of ' + items.length : '');
+    var level = u.el('span', { class: 'tb-level mono' }, items.length > 1 ? 'Part ' + (i + 1) + ' of ' + items.length : '');   // FRESH-B L10
     var dots = u.el('ol', { class: 'dots', 'aria-label': 'Progress' });
     var bar = u.el('header', { class: 'trial-bar' }, [
       u.el('button', { type: 'button', class: 'tb-btn', 'aria-label': 'Pause', 'data-lab-pause': '', on: { click: function () { openPause(); } } }, pauseIcon()),
@@ -92,8 +92,8 @@
       u.el('h1', { 'data-autofocus': '' }, def.name),
       u.el('p', { class: 'lead' }, def.short),
       u.el('p', null, [u.el('strong', null, 'How to answer: '), def.answerHow]),
-      u.el('p', { class: 'hint' }, practice ? (pr > 1 ? 'Practice run ' + (done + 1) + ' of ' + pr + ': it teaches the task and does not count toward your trend.' : 'This first run is practice: it teaches the task and does not count toward your trend.') +
-        ' There is no right-or-wrong feedback during check-ins.' : 'No right-or-wrong feedback during check-ins: just your best answer each time.'),
+      u.el('p', { class: 'hint' }, practice ? (pr > 1 ? 'Practice ' + (done + 1) + ' of ' + pr + ': it gets you used to the task and does not count toward your trend.' : 'This first run is practice: it gets you used to the task and does not count toward your trend.') +
+        ' Check-ins, practice included, give no right-or-wrong feedback: just your best answer each time.' : 'No right-or-wrong feedback during check-ins: just your best answer each time.'),
       def.id === 'open' ? u.el('p', { class: 'hint', 'data-lab-left': '' }, openLeft()) : null,
       def.id === 'diary' ? null : u.el('p', { class: 'hint' }, 'Sound: ' + (hp ? 'headphones' : 'speaker') + '. Use the same setup each time; a quiet spot helps.'),
       ES.ui.button(def.id === 'diary' ? 'Start the diary' : 'Start', { kind: 'primary', wide: true, attrs: { 'data-lab-start': '' }, onClick: begin })
@@ -303,11 +303,14 @@
     var tr = def.id === 'diary' ? R().trend('diary') : R().trend(def.id), after = L.schedule(R().state(now)).baseline.complete;
     cur.done = cur.done.concat([{ probe: def.id, m: fin.est.m, s: fin.est.s, practice: !!cur.practice }]);
     var value = fin.est.m == null ? 'No items answered' : L.exporter.showValue(def.id, fin.est.m), invites = u.el('div', { class: 'invites' });
+    var edgeWord = fin.est.m == null || def.id === 'diary' ? '' : fin.edge === 'bottom' ? ' or worse' : fin.edge === 'top' ? ' or better' : '';
+    var margin = fin.est.s && def.id !== 'diary' && !fin.edge ? ' give or take ' + (def.unit === 'dB' ? U().round(fin.est.s, 1) + '\u00a0dB' : def.id === 'rooms' ? '×' + U().round(Math.pow(2, fin.est.s / 6.02), 1) + ' in distance' : Math.round(fin.est.s) + ' points') : '';
     var line = def.id === 'diary' ? (fin.extra.answered + ' of ' + def.items.length + ' answered; saved for this week.') : cur.practice ? 'Practice run: it taught the task and does not count toward your trend.'
       : tr.ok ? 'Trend: ' + (L.stats.VERDICT_TEXT[tr.verdict] || tr.verdict) + '.' : (L.stats.VERDICT_TEXT[tr.verdict] || 'Saved') + '.';
     panel([
       u.el('p', { class: 'eyebrow mono' }, def.name + ' · ' + (cur.practice ? 'practice run' : KIND[cur.kind] || 'run') + (saved ? ' · saved' : ' · not saved on this device')),
-      u.el('h1', { 'data-autofocus': '' }, [u.el('span', { class: 'mono' }, value), fin.est.s && def.id !== 'diary' ? u.el('span', { class: 'hint' }, ' give or take ' + (def.unit === 'dB' ? U().round(fin.est.s, 1) + '\u00a0dB' : def.id === 'rooms' ? '×' + U().round(Math.pow(2, fin.est.s / 6.02), 1) + ' in distance' : Math.round(fin.est.s) + ' points')) : null]),
+      u.el('h1', { 'data-autofocus': '' }, [u.el('span', { class: 'mono' }, (edgeWord ? 'about ' : '') + value + edgeWord), margin ? u.el('span', { class: 'hint' }, margin) : null]),
+      fin.est.m != null && def.id !== 'diary' ? u.el('p', { 'data-lab-better': '' }, betterLine(def, fin.est.m)) : null,
       u.el('p', null, line),
       fin.edge ? u.el('p', { class: 'hint', 'data-lab-edge': fin.edge }, fin.edge === 'top' ? 'You reached the far end of this check-in’s range: your true value may be better still.'
         : 'This run reached the easiest setting this check-in has, so the result is only approximate.') : null,
@@ -316,6 +319,12 @@
     ]);
     if (!before && after) ES.core.chimera.invite('milestone', { el: invites, title: 'Baseline complete', detail: 'Your weekly check-ins start in about a week. Compare notes with other listeners.' });
     else if (tr.verdict === 'clear' && (!oldTrend || oldTrend.verdict !== 'clear')) ES.core.chimera.invite('milestone', { el: invites, title: 'A clear gain', detail: def.name + ': ' + L.exporter.showGain(def.id, tr.gain) + ' better than your baseline.' });
+  }
+  /** FRESH-B M4: which way is better, in words, with what this result means where the probe says it plainly. */
+  function betterLine(def, m) {
+    var r = def.reads, v = Math.round(Math.abs(m) * 10) / 10, dir = def.better === -1 ? 'Lower is better' : 'Higher is better';
+    if (!r || def.unit !== 'dB') return dir + '.';
+    return dir + ': ' + (m > 0.05 ? r.who + ' needed to be ' + v + '\u00a0dB louder than ' + r.vs : m < -0.05 ? r.who + ' could be ' + v + '\u00a0dB quieter than ' + r.vs : r.who + ' could be as loud as ' + r.vs) + '.';
   }
   function nextButton() {
     var u = U(), n = cur.i + 1, nx = cur.items[n], d = nx && L.probes[nx.probe];
@@ -336,7 +345,7 @@
     if (cur.state === 'answer') cur.rtVoid = true;   // E3: a pause makes this answer's time meaningless
     var h = ES.ui.sheet({ title: 'Paused', body: (heard ? (again ? 'This sound was already replayed once, so Resume sets it aside (it does not count) and brings a new one. '
       : 'Resume plays this sound once more from the start; a second pause while it plays sets it aside and brings a new one (it does not count). ') : '') +
-      'This run is saved only when it is complete.',
+      'This run is saved only when it is complete.' + (cur.kind === 'baseline' ? ' If you end it, today’s baseline block stays open: the rest waits on the Lab page.' : ''),
       actions: [{ label: 'End without saving', value: 'end', attrs: { 'data-lab-end': '' } }, { label: 'Resume', kind: 'primary', value: 'resume', attrs: { 'data-lab-resume': '' } }] });
     h.closed.then(function (v) {
       if (!cur) return;

@@ -72,7 +72,7 @@ export function build(opts = {}) {
 }
 function srcdocHost(html) {
   const esc = html.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">' +
     '<title>Earshot (sandboxed preview)</title><style>html,body{margin:0;height:100%;background:#111}iframe{border:0;width:100%;height:100%;display:block}</style></head>' +
     '<body><iframe sandbox="allow-scripts" title="Earshot" srcdoc="' + esc + '"></iframe></body></html>';
 }

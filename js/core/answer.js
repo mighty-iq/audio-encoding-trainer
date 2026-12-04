@@ -3,7 +3,9 @@
    less than 8 px (a scroll or a slip selects nothing); keyboard: 1–9 picks in the active slot, arrows move,
    Enter/Space picks. Until the last slot is filled, a pick in any slot can be changed; then the panel locks
    and calls onDone({ picks:[value], idx:[index], rts:[ms] }). mark(result) shows ✓/✕ glyphs with words.
-   slots: [{ label, options:[string|number|{id|value, label}] }]   opts: { enabled:true, hints:true } */
+   slots: [{ label, options:[string|number|{id|value, label}] }]   opts: { enabled:true, hints:true, onPick(labels) }
+   fix3-ui: a picked key is filled (FRESH-A M3); opts.onPick gets the labels picked so far after each pick that does not
+   finish the answer, so the trial can echo them ("Your answers: lamp · …"). */
 (function (ES, win) {
   'use strict';
   var U = ES.core.util;
@@ -56,6 +58,8 @@
     });
 
     function activeSlot() { for (var i = 0; i < picks.length; i++) if (picks[i] < 0) return i; return picks.length - 1; }
+    /** The picks so far as their labels (null for a slot not answered yet). */
+    function labels() { return picks.map(function (p, i) { return p >= 0 ? groups[i].options[p].label : null; }); }
     function paint() {
       var act = activeSlot(), live = enabled && !locked;
       groups.forEach(function (g, si) {
@@ -90,6 +94,8 @@
         return;
       }
       paint();
+      // fix3-ui (FRESH-A M3): the first pick shows at once (a filled key, and the trial's "Your answers:" line)
+      if (typeof opts.onPick === 'function') { try { opts.onPick(labels()); } catch (e) { /* the line is optional */ } }
       // the focus follows the choice: a ring never stays on a key that was not picked (FRESH-A #7)
       var inPanel = document.activeElement && root.contains(document.activeElement);
       if (inPanel && groups[next]) focusKey(groups[next].keys[0]);
@@ -167,6 +173,7 @@
       lock: function () { locked = true; unbindKeys(); paint(); },
       isLocked: function () { return locked; },
       picks: function () { return picks.slice(); },
+      labels: labels,
       /** Answers open: the panel takes the focus (not a key, which would look picked); number keys answer, arrows
           and Tab reach the keys. */
       focusFirst: function () { U.focus(root); },

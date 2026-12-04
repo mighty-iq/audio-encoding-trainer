@@ -1,0 +1,10 @@
+# This notice travels with every copy of Earshot (About > Credits). Source: LICENSES-ASSETS.md, Notices.
+# data/phon.js holds word lists derived from SCOWL (hunspell en_US).
+
+SCOWL (hunspell en_US word list) — Copyright 2000-2011 by Kevin Atkinson. Permission to use, copy, modify,
+distribute and sell these word lists, the associated scripts, the output created from the scripts, and its
+documentation for any purpose is hereby granted without fee, provided that the above copyright notice appears
+in all copies and that both that copyright notice and this permission notice appear in supporting
+documentation. Kevin Atkinson makes no representations about the suitability of this array for any purpose. It
+is provided "as is" without express or implied warranty. (SCOWL also credits Alan Beale's 12Dicts, the Moby
+Words II list and Brian Kelk's UK English word list, all public domain.)

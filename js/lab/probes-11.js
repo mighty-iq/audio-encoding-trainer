@@ -68,7 +68,9 @@
     unit: 'dB', better: -1, sigmaW: 1.5, sigmaSource: 'working', sigmaX: 0.5, practice: { c0: 0.8, sd: 0.8, q: 0.35 }, ref: { m: 0, s: 4 },
     practiceRuns: 2, drift: 0.1, rtPerUnit: 50, crowd: 4, jitterDb: 6, lead: [0.6, 0.9],
     short: 'Sentences read by real people you never train with, among other voices. You type what you hear.',
-    measures: 'How loud the other voices can be while you still catch half the key words of a sentence. Lower is better.',
+    // C11-07: the value is the reader's level against the other voices together (better −1)
+    measures: 'The reader’s level against the other voices when you still catch half the key words of a sentence. Lower (more negative) is better.',
+    reads: { who: 'the reader', vs: 'the other voices together' },   // fix3-ui (FRESH-B M4)
     answerHow: 'Type what the reading voice said. Every key word you catch counts, small spelling slips are fine, and you can leave out what you missed.',
     grid: { lo: -20, hi: 20, step: 0.25, mu: 2, sd: 6, slopes: [0.04, 0.06, 0.09, 0.13], slopeW: [1, 2, 2, 1], lapses: [0.01, 0.04, 0.1], lapseW: [0.6, 0.3, 0.1], guess: 0 },
     available: function () {

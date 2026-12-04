@@ -129,15 +129,38 @@
   function missLine(trial, i, r, who) {
     var s = slotsOf(trial)[i] || {}, lab = slotsOf(trial).length > 1 && s.label ? s.label + ': ' : '';
     if (r.picked == null) return lab + (who || 'It') + ' said ' + q(r.answer) + '.';
-    if (r.foil === 'neighbour') return lab + q(r.picked) + ' sounds like ' + q(r.answer) + '.';
+    // "sounds like" only where the spelling backs it (one letter apart, or a rhyme): FRESH-A L7 ("tree" vs "tape")
+    if (r.foil === 'neighbour' && alike(r.picked, r.answer)) return lab + q(r.picked) + ' sounds like ' + q(r.answer) + '.';
     if (r.foil === 'context') return lab + q(r.picked) + ' fits the sentence, but the sound was ' + q(r.answer) + '.';
     if (r.foil === 'similar') return lab + q(r.picked) + ' is a close one; it was ' + q(r.answer) + '.';
     // 'number' (another number of the set; numbers are not sound-alikes), 'random' and anything new: plain words
     return lab + (who ? who + ' said ' : 'it was ') + q(r.answer) + ', not ' + q(r.picked) + '.';
   }
+  /** Two words close in sound by their spelling: at most one letter changed, added or dropped, or the same rhyme
+      (from the last vowel on: "rat"/"bat", "cap"/"cup"). Weaker pairs get plain words instead of "sounds like". */
+  function alike(a, b) {
+    a = String(a == null ? '' : a).toLowerCase(); b = String(b == null ? '' : b).toLowerCase();
+    if (!a || !b || a === b) return false;
+    var rhyme = function (w) { var m = w.match(/[aeiouy]+[^aeiouy]*$/); return m ? m[0] : w; };
+    if (a.length > 2 && b.length > 2 && rhyme(a) === rhyme(b)) return true;
+    if (Math.abs(a.length - b.length) > 1) return false;
+    var i = 0, j = 0, d = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++d > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return d + (a.length - i) + (b.length - j) <= 1;
+  }
   function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
-  /** 'type' in a typed round (1.1 M4: question.mode 'type'), else 'tap', for prompts that say what to do. */
-  function verb(trial) { return trial && trial.question && trial.question.mode === 'type' ? 'type' : 'tap'; }
+  /** 'type' in a typed round (1.1 M4: question.mode 'type'), else 'tap' on a touch screen and 'pick' with a mouse
+      (FRESH-A L10: the copy said "tap" on a desktop), for prompts that say what to do. */
+  function verb(trial) {
+    if (trial && trial.question && trial.question.mode === 'type') return 'type';
+    var fine = false;
+    try { fine = !!(root.matchMedia && root.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch (e) { fine = false; }
+    return fine ? 'pick' : 'tap';
+  }
 
   /* ---- replays: taken from the generator when it gives them, derived from trial.audio otherwise ---- */
   function findReplay(trial, re) {
@@ -222,9 +245,10 @@
   }
 
   /* ---- tutorial trials: the generator with every dial forced (easy end unless the step says), else a SHIM ----
-     Each exercise remembers the items of its last 5 tutorial trials (one run plus one) and draws again (up to 16
-     forks of the rng) rather than reuse one, so the example, every practice step and every "Try again" get their own
-     item; with tiny pools a repeat stays possible after 16 draws. */
+     Each exercise remembers the items of its last 16 tutorial trials (a whole run with every retry: fix3-ui, FRESH-A L6)
+     and draws again (up to 16 forks of the rng, then 16 more from a wider voice pool) rather than reuse one, so the
+     example, every practice step and every retry get their own item, and a retry never brings back words just shown;
+     with tiny pools a repeat stays possible after 32 draws. */
   var RECENT = {};
   function itemKey(t) {
     var m = (t && t.meta) || {};
@@ -237,11 +261,11 @@
     var items = ES.engine && ES.engine.items && ES.engine.items[mod.id], t = null;
     if (!rng && ES.core && ES.core.rng) rng = ES.core.rng('tutorial:' + mod.id + ':' + i);
     var used = RECENT[mod.id] = RECENT[mod.id] || [], key = '';
-    for (var n = 0; n < 16; n++) {
+    for (var n = 0; n < 32; n++) {
       var r = !n ? rng : rng && typeof rng.fork === 'function' ? rng.fork('again' + n) : ES.core.rng(mod.id + ':' + i + ':again' + n);
       var c = null, setting = { dials: clone(dials), focus: force.focus || null, anchor: true, warmup: true };
       if (items && typeof items.make === 'function') {
-        try { c = items.make(r, setting, { tutorial: true, force: force.items, mode: 'tutorial', breadth: 0 }); }
+        try { c = items.make(r, setting, { tutorial: true, force: force.items, mode: 'tutorial', breadth: n < 16 ? 0 : 0.6 }); }
         catch (e) { report(mod.id + ' tutorial', e); break; }
       }
       if (!c && typeof mod.shim === 'function') c = mod.shim(r, setting);   // SHIM until the generator lands
@@ -250,7 +274,7 @@
       if (!key || used.indexOf(key) < 0) break;
     }
     if (!t) return null;
-    if (key) { used.push(key); if (used.length > 5) used.shift(); }
+    if (key) { used.push(key); if (used.length > 16) used.shift(); }
     if (!t.setting) t.setting = { dials: dials, focus: force.focus || null, anchor: true, warmup: true };
     if (t.seed == null) t.seed = rng && rng.seed;
     if (!t.ex) t.ex = mod.id;
@@ -258,7 +282,7 @@
     return typeof mod.prepare === 'function' ? mod.prepare(t) : t;
   }
 
-  hide('_kit', { clone: clone, clamp: clamp, round: round, report: report, q: q, cap: cap, verb: verb,
+  hide('_kit', { clone: clone, clamp: clamp, round: round, report: report, q: q, cap: cap, verb: verb, alike: alike,
     venuesOf: venuesOf, nb2: nb2, dialsOf: dialsOf, dialOf: dialOf, easyEnd: easyEnd, hardEnd: hardEnd, fmt: fmt, range: range, edge: edge, value: value,
     helpBody: helpBody, openHelp: openHelp, slotsOf: slotsOf, answerIndex: answerIndex, placeAnswers: placeAnswers,
     missLine: missLine, findReplay: findReplay, withWords: withWords, WITH_WORDS: WITH_WORDS, audioAlone: audioAlone, audioNear: audioNear, audioClean: audioClean,

@@ -103,6 +103,9 @@ html.in-trial #banners { display: none; }
 .answer:not(.is-enabled):not(.is-locked) .key { color: var(--ink-3); background: var(--surface-2); border-style: dashed; }
 .key.pressed { background: var(--surface-2); border-color: var(--ink-3); }
 .key.picked { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+/* fix3-ui (FRESH-A M3, FRESH-B L3): a pick waiting for the other row is a filled key, never a ring that reads as focus */
+.answer.is-enabled .key.picked { background: var(--ink); border-color: var(--ink); color: var(--on-ink); box-shadow: none; }
+.answer.is-enabled .key.picked .key-n, .answer.is-enabled .key.picked .key-note { color: var(--on-ink); }
 .key.right { border-color: var(--ok); background: var(--ok-wash); box-shadow: inset 0 0 0 1px var(--ok); color: var(--ink); }
 .key.wrong { border-color: var(--ink); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--ink); color: var(--ink); }
 .key.answer { border-color: var(--ok); border-style: dashed; color: var(--ink); }
@@ -143,6 +146,8 @@ html.in-trial #banners { display: none; }
 .chimera-mark circle:first-child { fill: var(--red); stroke: none; }
 .chimera-big { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; font-size: var(--fs-4); font-weight: 700; }
 .chimera-big .chimera-link { display: inline-flex; align-items: center; min-height: var(--tap); }   /* RV A3 */
+/* fix3-ui (FRESH-A L8): the tutorial's and the footer's links are 44 px tall targets too */
+.chimera-tap, .page-foot .chimera-link { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 6px; margin: 0 -6px; vertical-align: middle; }
 .chimera-big .chimera-mark { width: 30px; height: 30px; }
 .chimera-line { display: flex; align-items: center; gap: 10px; margin: 0; font-size: var(--fs-3); }
 .sheet-chimera-light { max-width: 460px; }

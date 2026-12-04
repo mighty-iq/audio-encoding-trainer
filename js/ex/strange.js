@@ -188,13 +188,14 @@
       easiest level is the voices a speech recogniser found easiest, in quiet. */
   function lastStep() {
     var acc = families().indexOf('accent') >= 0;
-    return acc ? { kind: 'practice', force: { dials: { accent: 0 }, answerAt: [3, 0] }, text: 'Last one: a voice from another-language model reading English.' }
+    // FRESH-A L2: plain words first ("another-language model" is the condition's name in the sets)
+    return acc ? { kind: 'practice', force: { dials: { accent: 0 }, answerAt: [3, 0] }, text: 'Last one: an accented voice (a speech model made for another language, reading English).' }
       : { kind: 'practice', force: { dials: { muffled: 0 }, answerAt: [3, 0] }, text: 'Last one: a voice through a wall, with everything above ' + lv('muffled', 0, '3 kHz') + ' gone.' };
   }
   function steps() {
     return [
       { kind: 'caption', minMs: 3000, then: 'tap',
-        text: 'Each phrase comes from an unusual voice. Tap the words you heard. Then the words appear and the voice plays again: that replay is where your ear retunes.' },
+        text: 'Each phrase comes from an unusual voice. ' + (K() ? K().cap(K().verb()) : 'Tap') + ' the words you heard. Then the words appear and the voice plays again: that replay is where your ear retunes.' },
       { kind: 'demo', force: { dials: { fast: 0 } }, notes: { neighbour: 'sounds alike', number: 'another number', random: 'not in the phrase' },
         text: 'An example first: a fast talker, at ' + lv('fast', 0, '1.3×') + ' speed.' },
       { kind: 'practice', force: { dials: { fast: 0 }, answerAt: [2, 1] },

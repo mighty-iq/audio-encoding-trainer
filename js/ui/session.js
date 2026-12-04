@@ -234,7 +234,7 @@
   function writeLog() {
     S.log.end = Date.now();
     S.log.activeMs = (S.activeBase || 0) + ES.core.clock.activeMs();
-    S.log.answered = (S.log.sets || []).reduce(function (a, x) { return a + ((x && x.n) | 0); }, 0);
+    S.log.answered = (S.log.sets || []).reduce(function (a, x) { return a + ((x && (typeof x.answered === 'number' ? x.answered : x.n)) | 0); }, 0);
     if (!S.log.answered) return false;
     var copy = U.copy(S.log), rows = S.rows;
     S.rows = [];
@@ -259,8 +259,11 @@
       if (keepBest !== null) L.state.best = JSON.parse(keepBest);   // a partial set sets no personal best
     } else if (extra.ex && extra.n != null) entry = U.copy(extra);
     if (!entry) entry = fallbackEntry(set, extra);
-    entry.n = set.results.length || entry.n;
-    entry.correct = set.results.length ? set.results.filter(function (r) { return r.correct && !r.aside && !r.notThere; }).length : entry.correct;   // scored ones (M4)
+    // RV11-code L5: n and correct count the scored trials only (set-aside and "not there" trials: entry.aside, entry.catch);
+    // `answered` keeps every answered trial when it differs (the session's `answered` sums it)
+    var scoredR = set.results.filter(function (r) { return !r.aside && !r.notThere; });
+    if (set.results.length) { entry.n = scoredR.length; entry.correct = scoredR.filter(function (r) { return r.correct; }).length; }
+    if (scoredR.length !== set.results.length) entry.answered = set.results.length; else delete entry.answered;
     entry.activeMs = set.activeMs;
     if (partial) { entry.partial = true; entry.planned = set.planned || set.n; entry.pb = false; entry.pbs = []; }
     if (set.plan.kind && set.plan.kind !== 'normal') entry.kind = set.plan.kind;

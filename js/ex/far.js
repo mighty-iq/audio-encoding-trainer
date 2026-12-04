@@ -16,7 +16,7 @@
   var M = {
     id: 'far', name: 'Far',
     short: 'Catch words across echoing rooms, halls and stations.',
-    card: { trains: 'Catch words across echoing rooms, halls and stations. Distance and echo grow with you; rooms change so the skill is general.',
+    card: { trains: 'Catch words across echoing rooms, halls and stations. Distance and echo grow with you; rooms change so the skill can carry over.',
       bet: 'adapting to rooms, trained across many rooms' },
     bet: 'Room adaptation, trained across many rooms so that it can carry over to rooms you have never heard.',
     betNew: false,
@@ -35,7 +35,8 @@
           dist: 'How far away the talker stands. Each doubling of distance makes the direct sound 6 dB weaker against the room’s echo. Some rooms are recordings of real rooms, which can be clearer (or murkier) than our simulated room of that size at the same distance: there your level counts the distance that sounds as clear in the simulated room.',
           rt60: 'How long the room rings after a sound: about 0.35 s in an office, 0.6 s in a cafeteria, 2.5 to 3 s in a very echoey hall.',
           // 1.1 plan A1 (js/engine/items/data.js noiseMix): a fresh mix every trial
-          noise: 'How loud the voice is against the room’s noise, from a quiet room to noise louder than the voice. The noise is mixed fresh for every trial: a babble of other talkers, a synthetic noise (steady, rippling or speech played backwards) and a stretch of a real room recording at 10 to 30 % of it, its tone tilted a little, so no background repeats exactly.',
+          // C11-03: a recording joins about 45 % of trials (js/engine/items/beds.js SHARE 0.45), at 10–30 % of the mix
+          noise: 'How loud the voice is against the room’s noise, from a quiet room to noise louder than the voice. The noise is mixed fresh for every trial: a babble of other talkers, a synthetic noise (steady, rippling or speech played backwards) and, on about half the trials, a stretch of a real recording at 10 to 30 % of it, its tone tilted a little, so no background repeats exactly.',
           // D9 live voices (R13): in Far only the talker's direct sound moves, as when someone turns away or steps back
           swell: 'The talker’s direct sound rises and falls while they speak, as when someone turns away or steps back, up to this many dB between the loudest and quietest moments, with the same average. Joins after your first week, once your level has held for two training days (or sooner, when a plateau calls for it).'
         },
@@ -113,16 +114,30 @@
     var lines = [], dist = distOf(t), r = room(t) || {};
     result.slots.forEach(function (x, i) { if (x && !x.correct) lines.push(k.missLine(t, i, x, null)); });
     if (!result.correct && dist >= 2) {
-      lines.push('At ' + fmtM(dist) + ' the direct sound is ' + drrDrop(dist) + ' dB weaker against the echo than at 1 m' +
-        (r.rt60 ? ', in a room that rings for ' + r.rt60 + ' s.' : '.'));
+      lines.push('At ' + fmtM(dist) + ' the echo is much louder than the voice itself (its direct sound is ' + drrDrop(dist) + ' dB weaker against the echo than at 1 m' +
+        (r.rt60 ? '; this room’s echo lasts ' + r.rt60 + ' s).' : ').'));
     }
-    if (result.correct) lines.push('Heard from ' + fmtM(dist) + ' in ' + (SIZE_WORD[r.size] || 'a room') + (r.rt60 ? ', ' + r.rt60 + ' s of echo.' : '.'));
+    if (result.correct) lines.push('Heard from ' + fmtM(dist) + ' in ' + (SIZE_WORD[r.size] || 'a room') + (r.rt60 ? ', its echo lasting ' + r.rt60 + ' s.' : '.'));
     var words = (t.meta && t.meta.text) || null;
     return { text: lines.map(k.cap).join(' '), words: words, auto: result.correct ? [] : [0] };
   };
   M.helpBody = function (el) { return K().helpBody(M, el); };
   M.openHelp = function (opts) { return K().openHelp(M, opts); };
-  M.tutorialTrial = function (step, i, rng) { return K().tutorialTrial(M, step, i, rng); };
+  /** The second phrase alone, in its room and noise: the tutorial's with-words replay after a miss (about half the
+      wait of the whole sound; fix3-ui, FRESH-A M4). */
+  function noCue(a) {
+    var k = K(), b = k.clone(a) || {}, t = (b.parts || []).filter(function (p) { return p.role !== 'cue'; });
+    if (!t.length || t.length === (b.parts || []).length) return a;
+    var shift = Math.max(0, Math.min.apply(null, t.map(function (p) { return p.at || 0; })) - 0.35);
+    b.parts = t.map(function (p) { p.at = k.round((p.at || 0) - shift, 3); return p; });
+    if (typeof b.dur === 'number') b.dur = k.round(Math.max(1, b.dur - shift), 2);
+    return b;
+  }
+  M.tutorialTrial = function (step, i, rng) {
+    var t = K().tutorialTrial(M, step, i, rng), r0 = t && t.feedback && t.feedback.replays && t.feedback.replays[0];
+    if (r0 && r0.showText && step && step.kind === 'practice') t.feedback.replays[0] = Object.assign({}, r0, { audio: noCue(t.audio) });
+    return t;
+  };
 
   /* ---- two-minute tutorial. Ordinal dials are level indices: dist 1 → 4 → 5, rt60 0 → 2 → 3 (texts read the
      ladders below so the numbers on screen are the ones in js/engine/dials.js). ---- */
@@ -130,20 +145,21 @@
     var k = K(), d = k && k.dialOf('far', id);
     return d && d.levels && d.levels[i] != null ? String(d.levels[i]) : fallback;
   }
+  /* fix3-ui (FRESH-A M4): Far's tutorial is the first most players meet, so it is the shortest: an example, two practice
+     phrases (a near miss moves on; a miss replays the second phrase alone with its words), a one-line ending. */
   function steps() {
+    var v = K() ? K().verb() : 'tap';
     return [
       { kind: 'caption', minMs: 3000, then: 'tap',
-        text: 'Someone in a room says two phrases. The first lets you hear the room. Then tap what you heard in the second.' },
+        text: 'Someone in a room says two phrases. The first lets you hear the room. Then ' + v + ' what you heard in the second.' },
       { kind: 'demo', force: { dials: { dist: 1, rt60: 0, noise: 30 } }, notes: { neighbour: 'sounds alike', number: 'another number', random: 'not in the phrase' },
         text: 'An example first: a talker ' + lv('dist', 1, '1.5 m') + ' away in a small room.' },
       { kind: 'practice', force: { dials: { dist: 1, rt60: 0, noise: 30 }, answerAt: [1, 3] },
         text: 'Your turn. Listen to the room, then catch the second phrase.' },
-      { kind: 'practice', force: { dials: { dist: 4, rt60: 2, noise: 24 }, answerAt: [3, 0] },
-        text: 'The talker steps back to ' + lv('dist', 4, '4 m') + ', in a room that rings for ' + lv('rt60', 2, '0.6 s') + '.' },
-      { kind: 'practice', force: { dials: { dist: 5, rt60: 3, noise: 20 }, answerAt: [0, 2] },
-        text: 'Now ' + lv('dist', 5, '6 m') + ' away, ' + lv('rt60', 3, '0.8 s') + ' of echo and some room noise.' },
-      { kind: 'caption', minMs: 3500, then: 'tap',
-        text: 'From here distance, echo and noise adapt to you, and the rooms keep changing so the skill travels. After a miss the phrase plays again from where it was said, with its words on screen; you can also hear it up close.' }
+      { kind: 'practice', force: { dials: { dist: 5, rt60: 3, noise: 20 }, answerAt: [3, 0] },
+        text: 'Now the talker is farther away (' + lv('dist', 5, '6 m') + '), with more echo and some room noise.' },
+      { kind: 'caption', minMs: 3000, then: 'tap',
+        text: 'From here distance, echo and noise adapt to you, and the rooms keep changing so the skill can travel to new rooms: that is Far’s bet.' }
     ];
   }
   M.tutorial = {};

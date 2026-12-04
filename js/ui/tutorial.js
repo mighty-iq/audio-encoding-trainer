@@ -8,8 +8,12 @@
    Exercise hooks (exA request; guarded): ES.ex[id].tutorialTrial(step, stepIndex, rng) builds demo/practice
    trials (it then owns forcing and key positions); ES.ex[id].openHelp() behind "How it works" on the first
    caption. Step fields beyond §11: title, next (button label), notes (foil wording), replayOnMiss (true or
-   replay indices). A wrong practice answer offers "Try again" with a new trial of the same step (3 tries). A step
-   whose sound cannot be prepared twice is passed over with a plain message (RV P1); the set then plays. */
+   replay indices). A wrong practice answer offers "Try a new one" (a new trial of the same step, never one whose words
+   were shown: the kit remembers a whole run) up to step.tries (default 3) tries; a partly right answer moves on unless
+   step.partOk is false (fix3-ui, FRESH-A M4: a near miss shows the format was understood). step.textFor(trial) words a
+   step for the trial it drew (Repair's sentences and phrases). Kind 'show' (fix3-ui, FRESH-B H1): the exercise's own
+   marked example, ES.ex[id].tutorialShow(step, host) → {done, pause, resume, abort} (Seek: the voice on the path, then off
+   it). A step whose sound cannot be prepared twice is passed over with a plain message (RV P1); the set then plays. */
 (function (ES, win) {
   'use strict';
   var U = ES.core.util;
@@ -17,7 +21,7 @@
 
   function stepsOf(exId) {
     var info = ES.ui.session.exInfo(exId);
-    return (info.tutorial && info.tutorial.steps || []).filter(function (s) { return s && /^(caption|demo|practice)$/.test(s.kind); });
+    return (info.tutorial && info.tutorial.steps || []).filter(function (s) { return s && /^(caption|demo|practice|show)$/.test(s.kind); });
   }
   function comfortDials(exId) {
     var defs = (ES.engine.dials || {})[exId] || [], out = {};
@@ -122,6 +126,7 @@
       if (k >= steps.length) { last(); return; }
       var st = steps[k];
       if (st.kind === 'caption') caption(st);
+      else if (st.kind === 'show') runShow(st);
       else runTrial(st, trials[k]);
     }
     function caption(st) {
@@ -159,20 +164,36 @@
         U.el('p', { class: 'tut-next' }, 'Next: tap Continue.'), btn]));
       U.focus(btn);
     }
+    /** An exercise's own example (kind 'show'): it draws its screen and its Continue; nothing else runs meanwhile. */
+    function runShow(st) {
+      var X = ES.ex[exId], h = null;
+      U.clear(host);
+      var slot = U.el('div', { class: 'tut-trial tut-show' });
+      host.appendChild(U.el('p', { class: 'tut-caption', 'data-step': 'show' }, st.text || ''));
+      host.appendChild(slot);
+      try { h = X && typeof X.tutorialShow === 'function' ? X.tutorialShow(st, slot, { next: st.next || 'Continue' }) : null; } catch (e) { if (win.console) console.error('[tutorial show]', e); h = null; }
+      if (!h || !h.done) { k++; show(); return; }
+      cur.view = h;
+      h.done.then(function (out) { if (!cur || cur.aborted || (out && out.aborted)) return; cur.view = null; k++; show(); });
+    }
     function runTrial(st, trial, attempt) {
       if (!trial) { k++; show(); return; }
       attempt = attempt || 1;
       U.clear(host);
-      var cap = U.el('p', { class: 'tut-caption', 'data-step': st.kind }, [st.text || '', ' ', U.el('span', { class: 'tut-next-inline' },
+      var tries = st.tries > 0 ? st.tries : 3, partOk = st.partOk !== false;
+      var text = typeof st.textFor === 'function' ? (function () { try { return st.textFor(trial, attempt); } catch (e) { return st.text; } })() : st.text;
+      // a retry says it is a new one (FRESH-B L1): its words have not been on screen
+      var cap = U.el('p', { class: 'tut-caption', 'data-step': st.kind }, [attempt > 1 ? 'A new one. ' : '', text || '', ' ', U.el('span', { class: 'tut-next-inline' },
         // 1.0.1 (plan A2): the options appear only when the sound has ended, and the hint says so
         st.kind === 'demo' ? 'Next: listen; when the sound ends, the answer is marked.' : 'Next: listen; when the sound ends, tap your answer.')]);
       var slot = U.el('div', { class: 'tut-trial' });
       host.appendChild(cap);
       host.appendChild(slot);
       var label = st.next || 'Continue', practice = st.kind === 'practice';
+      function retry(r) { return !!r && !r.correct && attempt < tries && !(partOk && (+r.prop || 0) > 0); }
       var view = ES.ui.trialView.run(slot, { trial: trial, mode: practice ? 'practice' : 'demo', autoNext: false,
         nextLabel: label, answerNote: exId === 'demo' ? 'the red voice' : 'the answer', score: ES.ui.session.plainScorer(trial), foilWords: st.notes,
-        nextLabelFor: function (r) { return practice && r && !r.correct && attempt < 3 ? 'Try again' : label; },
+        nextLabelFor: function (r) { return practice && retry(r) ? 'Try a new one' : label; },
         autoReplays: function (r) { return practice && r && !r.correct && st.replayOnMiss ? (Array.isArray(st.replayOnMiss) ? st.replayOnMiss : [0]) : []; } });
       cur.view = view;
       view.done.then(function (out) {
@@ -189,7 +210,7 @@
           runTrial(st, makeTrial(exId, st, k + ':void:' + cur.voids, k), attempt);
           return;
         }
-        if (practice && out && out.result && !out.result.correct && attempt < 3) {
+        if (practice && out && retry(out.result)) {
           runTrial(st, makeTrial(exId, st, k + ':again:' + attempt, k), attempt + 1);
           return;
         }
@@ -200,7 +221,7 @@
       U.clear(host);
       host.appendChild(U.el('div', { class: 'tut-card card', 'data-step': 'end' }, [
         U.el('p', { class: 'tut-text' }, 'You are ready.'),
-        U.el('p', null, ['Earshot was built by the Chimera community on Discord. Join us: ', ES.core.chimera.linkEl('discord.gg/chmr', { where: 'tutorial' })]),
+        U.el('p', null, ['Earshot was built by the Chimera community on Discord. Join us: ', ES.core.chimera.linkEl('discord.gg/chmr', { where: 'tutorial', cls: 'chimera-tap' })]),
         U.el('p', { class: 'tut-next' }, params.resume ? 'Next: tap Back to the set.' : 'Next: tap Start the set.'),
         ES.ui.button(params.resume ? 'Back to the set' : 'Start the set', { kind: 'primary', wide: true, attrs: { 'data-continue': '' }, onClick: function () { finish(false); } })
       ]));

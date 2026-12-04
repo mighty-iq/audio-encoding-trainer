@@ -1,6 +1,6 @@
 """Shared helpers for Earshot's browser tests (Python Playwright, Chromium).
 
-Every browser run holds one of two machine-wide slots (/tmp/earshot-browser.lock or …lock2; at most two browsers).
+Every browser run holds one of three machine-wide slots (/tmp/earshot-browser.lock, …lock2 or …lock3; at most three).
 Page errors are attributed to the file in their stack: errors from shell-owned files fail the shell tests,
 errors from other owners' files are reported as warnings (pass --strict to fail on them too).
 Outputs (screenshots, reports) go to tests/out/, which git ignores.
@@ -19,7 +19,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tests' / 'out'
 LOCK = '/tmp/earshot-browser.lock'
-LOCKS = (LOCK, LOCK + '2')     # two slots: at most two browsers machine-wide
+LOCKS = (LOCK, LOCK + '2', LOCK + '3')     # three slots, as tools/with-browser.sh (RV11-a11y L11)
 SHELL = ('index.html', 'js/core/', 'js/ui/', 'js/app.js', 'css/', 'earshot.html', 'earshot.srcdoc.html')
 
 

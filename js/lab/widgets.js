@@ -61,31 +61,35 @@
       disable: function () { setDisabled(all, true); done.disabled = true; }, destroy: function () {} };
   };
 
-  /** Three digits → onDone({digits:['3','7','1']}). */
+  /** Three digits → onDone({digits:['3','7','1']}). fix3-ui (FRESH-B L12): the third digit sends after SEND_MS, so a
+      slip can still be corrected with ⌫; OK (or Enter) sends at once. */
+  var SEND_MS = 1500;
   W.keypad = function (len, onDone) {
-    var u = U(), got = [], timer = null, enabled = false;
+    var u = U(), got = [], timer = null, enabled = false, ok = null;
     var boxes = [], shown = u.el('div', { class: 'lab-digits', 'aria-live': 'polite', 'aria-label': 'Digits entered' });
     for (var i = 0; i < len; i++) { var s = u.el('span', { class: 'mono' }, '·'); boxes.push(s); shown.appendChild(s); }
     var pad = u.el('div', { class: 'lab-pad', role: 'group', 'aria-label': 'Digit keypad' }), keys = [];
-    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', ''].forEach(function (d) {
-      if (d === '') { pad.appendChild(u.el('span')); return; }
-      var b = key(d, { 'data-digit': d === '⌫' ? 'back' : d, 'aria-label': d === '⌫' ? 'Delete the last digit' : d });
-      b.addEventListener('click', function () { if (!b.disabled) press(d === '⌫' ? 'back' : d); });
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'].forEach(function (d) {
+      var b = key(d, { 'data-digit': d === '⌫' ? 'back' : d === 'OK' ? 'ok' : d, 'aria-label': d === '⌫' ? 'Delete the last digit' : d === 'OK' ? 'Send the three digits' : d });
+      b.addEventListener('click', function () { if (!b.disabled) press(d === '⌫' ? 'back' : d === 'OK' ? 'ok' : d); });
       pad.appendChild(b); keys.push(b);
+      if (d === 'OK') ok = b;
     });
-    function paint() { boxes.forEach(function (b, j) { b.textContent = got[j] != null ? got[j] : '·'; }); }
+    function paint() { boxes.forEach(function (b, j) { b.textContent = got[j] != null ? got[j] : '·'; }); if (ok) ok.setAttribute('aria-disabled', got.length === len ? 'false' : 'true'); }
     function press(d) {
       if (!enabled) return;
       if (d === 'back') { if (timer) { clearTimeout(timer); timer = null; } got.pop(); paint(); return; }
+      if (d === 'ok') { if (got.length === len) { if (timer) { clearTimeout(timer); timer = null; } send(); } return; }
       if (got.length >= len) return;
       got.push(d); paint();
-      if (got.length === len) timer = setTimeout(function () { timer = null; send(); }, 450);
+      if (got.length === len) timer = setTimeout(function () { timer = null; send(); }, SEND_MS);
     }
     function send() { enabled = false; setDisabled(keys, true); unbind(); onDone({ digits: got.slice() }); }
     function onKey(e) {
       if (!enabled || (ES.ui.sheetOpen && ES.ui.sheetOpen())) return;
       if (/^[0-9]$/.test(e.key)) { e.preventDefault(); press(e.key); }
       else if (e.key === 'Backspace') { e.preventDefault(); press('back'); }
+      else if (e.key === 'Enter') { e.preventDefault(); press('ok'); }
     }
     var bound = false;
     function bind() { if (!bound) { root.document.addEventListener('keydown', onKey); bound = true; } }

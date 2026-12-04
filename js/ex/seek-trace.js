@@ -26,6 +26,9 @@
   function fmtM(m) { return m < 0.05 ? 'under 0.1\u00a0m' : U().fmtM(m); }   // a mean that rounds to 0 m
   /** "the voice 5 dB over the crowd", "… 3 dB under …", "… as loud as the crowd" (Audiogram minus signs not needed). */
   function voice(db) { var r = Math.round(db * 2) / 2, a = Math.abs(r); return r === 0 ? 'the voice as loud as the crowd' : 'the voice ' + a + ' dB ' + (r > 0 ? 'over' : 'under') + ' the crowd'; }
+  /** fix3-ui (FRESH-B L8): words for the player's pointer: a finger on a touch screen, else the mouse and the arrow keys. */
+  function touch() { try { return !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } }
+  function startWords() { return touch() ? 'Put your finger on the ring and slide' : 'Press on the ring and drag with the mouse, or press an arrow key'; }
 
   function css() {
     if (SC()) SC().css();
@@ -38,7 +41,12 @@
       '.tr-trail { fill: none; stroke: var(--ink-3); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }',
       '.tr-band { fill: none; stroke: var(--red); stroke-opacity: .13; stroke-linejoin: round; stroke-linecap: round; }',
       '.tr-path { fill: none; stroke: var(--red); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; } .tr-end { fill: var(--red); }',
-      '.tr-err { font-family: var(--mono); }'].join('\n');
+      '.tr-err { font-family: var(--mono); }',
+      // fix3-ui (FRESH-B H1): a thin bar of the time left while tracing, moved in 1-s steps (no transition)
+      '.tr-time { height: 4px; margin: 2px auto 0; max-width: 360px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }',
+      '.tr-time > i { display: block; height: 100%; background: var(--ink-3); transform-origin: left center; }',
+      '.tr-time[hidden] { display: none; } .tr-ex-you { fill: var(--ink); } .tr-ex-lab { font: 600 8px var(--font); fill: var(--ink); }',
+      '.trial-status.tr-ex-status { min-height: 2.7em; font: 600 var(--fs-3)/1.35 var(--font); color: var(--ink); }'].join('\n');
     doc.head.appendChild(st);
   }
 
@@ -86,10 +94,13 @@
     try { scene = A.live.scene(board.live); scene.prepare().then(null, function (e) { report('prepare', e); }); } catch (e) { report('scene', e); }
     u.clear(host);
     var fv = fieldView(board), svg = fv.svg, inv = null, scale = 1;
-    var prompt = u.el('p', { class: 'trial-prompt' }), status = u.el('p', { class: 'trial-status', 'aria-live': 'polite' });
+    // RV11-a11y M5: the visible status is not a live region; `live` speaks only before the sound starts and after it stops
+    var prompt = u.el('p', { class: 'trial-prompt' }), status = u.el('p', { class: 'trial-status' }), live = u.el('p', { class: 'sr-only', 'aria-live': 'polite', role: 'status' });
+    var timeBar = u.el('div', { class: 'tr-time', hidden: true, 'aria-hidden': 'true' }, u.el('i'));
+    function say(t) { live.textContent = t || ''; }
     var fb = u.el('div', { class: 'trial-feedback' }), answerBox = u.el('div', { class: 'trial-answer' }), actions = u.el('div', { class: 'trial-actions' });
     var body = u.el('div', { class: 'trial-body sk-body tr-body', 'data-mode': cfg.practice ? 'practice' : 'set', 'data-board': 'trace' }, [
-      u.el('div', { class: 'trial-field' }, svg), u.el('div', { class: 'trial-text' }, [prompt, status, fb]), answerBox, actions]);
+      u.el('div', { class: 'trial-field' }, svg), u.el('div', { class: 'trial-text' }, [timeBar, prompt, status, fb, live]), answerBox, actions]);
     host.appendChild(body);
     function phase(p, text) { st.phase = p; body.setAttribute('data-state', p); if (text != null) status.textContent = text; }
     function quiet(on) { if (st.held === on) return; st.held = on; if (ES.ui.quiet) ES.ui.quiet(on); var s = ES.core.store; if (s && s.hold && s.release) { if (on) s.hold(); else s.release(); } }
@@ -98,13 +109,15 @@
 
     /* -- texts and buttons per state -- */
     var limitText = board.limitS + ' s';
+    function cornersText() { return board.corners ? board.corners + (board.corners === 1 ? ' corner: the path turns once' : ' corners: the path turns ' + board.corners + ' times') : 'a straight line'; }
     function ready(note) {
-      var lvl = 'Voice ' + U().fmtDb(board.ceil, 1) + ' over the crowd on the path · ' + (board.corners ? board.corners + (board.corners === 1 ? ' corner' : ' corners') : 'a straight line');
+      var lvl = 'Voice ' + U().fmtDb(board.ceil, 1) + ' over the crowd on the path · ' + cornersText();
       phase('ready', note || (cfg.practice ? 'A straight line · up to ' + limitText + '.' : board.yard ? 'Yardstick board, always the same: ' + lvl.charAt(0).toLowerCase() + lvl.slice(1) +
         '. Up to ' + limitText + '.' : lvl + ' · up to ' + limitText + '.'));
-      prompt.textContent = cfg.practice ? 'Practice: put your finger on the ring and slide. The voice is clearest along a hidden straight line. Keep it clear until the board ends.'
-        : 'Put your finger on the ring and slide. The voice is clearest along a hidden path: follow it to its end.';
-      buttons([['Hear the voice', 'secondary', 'tr-hear', hear]]);
+      prompt.textContent = (cfg.practice ? 'Practice: ' + startWords().charAt(0).toLowerCase() + startWords().slice(1) + '. The voice is clearest along a hidden straight line.'
+        : startWords() + '. The voice is clearest along a hidden path.') + ' The board ends at the path’s end, or when the time runs out.';
+      say(prompt.textContent + ' ' + status.textContent);
+      buttons([['Hear the voice alone (optional)', 'secondary', 'tr-hear', hear]]);
     }
     function buttons(list) {
       u.clear(actions);
@@ -115,12 +128,12 @@
       var clip = board.live && board.live.target.clips[0];
       if (!clip || st.player || st.live || st.starting) return;
       var tok = ++st.tok, b = actions.querySelector('.tr-hear');
-      if (b) b.disabled = true;
+      if (b) { b.disabled = true; b.textContent = 'Playing the voice…'; }     // FRESH-B H1: a visible playing state
       quiet(true);
       Promise.resolve(A.render({ out: { db: -20 }, spatial: 'mono', parts: [{ clip: clip, at: 0.15, db: 0, role: 'target' }], beds: [], room: null }, { seed: String(board.seed) }))
         .then(function (r) { if (tok !== st.tok) return null; var h = A.play(r && r.buffer ? r.buffer : r); st.player = h; return h.ended; })
         .then(null, function (e) { report('hear', e); return null; })
-        .then(function () { if (tok !== st.tok) return; st.player = null; quiet(st.live); var c = actions.querySelector('.tr-hear'); if (c) c.disabled = false; });
+        .then(function () { if (tok !== st.tok) return; st.player = null; quiet(st.live); var c = actions.querySelector('.tr-hear'); if (c) { c.disabled = false; c.textContent = 'Hear the voice alone again'; } });
     }
     function stopPlayer() { st.tok++; if (st.player) { try { st.player.stop(); } catch (e) { /* ignore */ } st.player = null; } }
 
@@ -147,16 +160,23 @@
     }
     function noSound() {
       st.live = false; quiet(false);
-      var text = 'The sound didn’t play. ' + (st.trail.length ? 'Touch the end of your trail (the dot) to try again.' : 'Touch the ring to try again.');
+      var text = 'The sound didn’t play. ' + (st.trail.length ? (touch() ? 'Touch' : 'Press on') + ' the end of your trail (the dot) to try again.' : (touch() ? 'Touch' : 'Press on') + ' the ring to try again.');
       if (st.trail.length) phase('lifted', text); else ready(text);
     }
     function go() {
       scene.mute(false);
       var t = now(), q = tr.add(st.pos.x, st.pos.y, t), m = TT.mixAt(board, q.d);
       st.snr = m.snrDb; st.lp = m.lpHz; scene.mix(m.snrDb, m.lpHz);
-      phase('trace', st.keys ? 'Tracing… the arrow keys move you.' : 'Tracing… lift your finger to pause.');
+      phase('trace', st.keys ? 'Tracing… the arrow keys move you.' : touch() ? 'Tracing… lift your finger to pause.' : 'Tracing… let go of the mouse to pause.');
       buttons([['Show the path', 'ghost', 'tr-give', function () { if (tr.activeMs(now()) > 0) finish('gave up'); }]]);
-      arm(); framesOn();
+      arm(); framesOn(); clock();
+    }
+    /** The time left, in 1-s steps while tracing (fix3-ui, FRESH-B H1); it holds while the board is paused. */
+    function clock() {
+      clearInterval(st.tick);
+      var tick = function () { var left = Math.max(0, 1 - tr.activeMs(now()) / (board.limitS * 1000)); timeBar.firstChild.style.transform = 'scaleX(' + (Math.round(left * 100) / 100) + ')'; };
+      timeBar.hidden = false; tick();
+      st.tick = setInterval(function () { if (st.phase !== 'trace') { clearInterval(st.tick); return; } tick(); }, 1000);
     }
     function arm() {
       clearTimeout(st.timer);
@@ -165,14 +185,17 @@
     }
     function lift(text) {
       if (st.phase !== 'trace' && st.phase !== 'starting') return;
-      clearTimeout(st.timer); framesOff();
+      clearTimeout(st.timer); framesOff(); clearInterval(st.tick);
       tr.pause(now());
       if (scene) scene.mute(true);
       quiet(false);
-      phase('lifted', text || 'Paused. Touch the end of your trail (the dot) to go on.');
+      phase('lifted', text || pausedText());
+      say(status.textContent);
       buttons([['Show the path', 'ghost', 'tr-give', function () { if (tr.activeMs(now()) > 0) finish('gave up'); }]]);
     }
     function stopScene() { if (scene) { try { scene.stop(); } catch (e) { /* ignore */ } st.stops++; } st.live = false; }
+    /** RV11-a11y L8: a keyboard player goes on with the arrow keys, a mouse player from the dot. */
+    function pausedText() { return st.keys ? 'Paused. Press an arrow key to go on.' : touch() ? 'Paused. Touch the end of your trail (the dot) to go on.' : 'Paused. Press on the end of your trail (the dot) to go on, or press an arrow key.'; }
     function resumeTrace() {
       if (st.live && ctxState() === 'running') { quiet(true); go(); }
       else { stopScene(); begin(); }
@@ -199,18 +222,21 @@
     function local(e) { var p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(inv); }
     svg.addEventListener('pointerdown', function (e) {
       if (st.done || st.paused || st.grab || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      if (['ready', 'lifted'].indexOf(st.phase) < 0) return;
+      var fromKeys = st.phase === 'trace' && st.keys;                // keyboard tracing: a press on the dot takes over
+      if (['ready', 'lifted'].indexOf(st.phase) < 0 && !fromKeys) return;
       var m = svg.getScreenCTM();
       if (!m) return;
       inv = m.inverse(); scale = Math.sqrt(m.a * m.a + m.b * m.b) || 1;
       var p = local(e), at = st.phase === 'ready' ? sv(board.start[0], board.start[1]) : sv(st.pos.x, st.pos.y);
+      if (fromKeys && Math.hypot(p.x - at.x, p.y - at.y) * scale > GRAB_PX) return;
       if (Math.hypot(p.x - at.x, p.y - at.y) * scale > GRAB_PX) {
-        status.textContent = st.phase === 'ready' ? 'Put your finger on the ring marked “start”.' : 'Touch the end of your trail (the dot) to go on.';
+        status.textContent = st.phase === 'ready' ? (touch() ? 'Put your finger on the ring marked “start”.' : 'Press on the ring marked “start”, or press an arrow key.') : pausedText();
         return;
       }
       e.preventDefault();
       try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       st.grab = { id: e.pointerId, type: e.pointerType || 'mouse' }; st.keys = false;
+      if (fromKeys) { status.textContent = touch() ? 'Tracing… lift your finger to pause.' : 'Tracing… let go of the mouse to pause.'; return; }
       if (st.phase === 'ready') { st.pos = { x: board.start[0], y: board.start[1] }; fv.dot.setAttribute('visibility', 'visible'); moveTo(st.pos.x, st.pos.y); begin(); }
       else resumeTrace();
     });
@@ -264,8 +290,8 @@
     function finish(why) {
       if (st.done) return;
       st.done = true;
-      clearTimeout(st.timer); framesOff(); stopPlayer(); stopScene(); quiet(false);
-      st.grab = null;
+      clearTimeout(st.timer); clearInterval(st.tick); framesOff(); stopPlayer(); stopScene(); quiet(false);
+      st.grab = null; timeBar.hidden = true;
       var res = tr.result(now());
       res.finished = res.finished && why === 'done'; res.why = why;
       var fs = frameStats();
@@ -281,11 +307,13 @@
       phase('feedback', '');
       drawReveal(fv, board);
       fv.dot.setAttribute('visibility', 'hidden');
-      var lines = [], sec = Math.round(res.ms / 1000), ok = res.finished;
+      var lines = [], sec = Math.round(res.ms / 1000), ok = res.finished, pct = Math.round(res.prog * 100), band = Math.round((res.inBand || 0) * 100);
+      // FRESH-B M5: how far along counts only what was traced inside the clear band, and the time spent outside it is said
+      var along = pct + ' % of the way along the path', off = band < 60 ? ', but you were inside its clear band only ' + band + ' % of the time' : '';
       if (ok) lines.push('You traced the whole path in ' + sec + ' s, on average ' + fmtM(res.err) + ' from it.');
-      else if (res.why === 'time') lines.push('The time ran out with ' + Math.round(res.prog * 100) + ' % of the path traced (on average ' + fmtM(res.err) + ' from it).');
-      else lines.push('You traced ' + Math.round(res.prog * 100) + ' % of the path, on average ' + fmtM(res.err) + ' from it. Here it is.');
-      if (cfg.practice) lines.push(ok ? 'That is Trace: the voice was clearest on the line, and you kept to it.' : 'The line runs from the ring. Slide slowly and keep the voice at its clearest.');
+      else if (res.why === 'time') lines.push('The time ran out. ' + (pct ? 'You traced ' + along + off : 'You did not reach the path’s clear band') + ' (on average ' + fmtM(res.err) + ' from the path).');
+      else lines.push((pct ? 'You traced ' + along + off : 'You stayed outside the path’s clear band') + ', on average ' + fmtM(res.err) + ' from it. Here it is.');
+      if (cfg.practice) lines.push(ok ? 'That is Trace: the voice was clearest on the line, and you kept to it.' : 'The line starts at the ring. Go slowly, and where the voice fades, sweep a little to each side.');
       (out.notes || []).forEach(function (n) { var t = noteText(n); if (t) lines.push(t); });
       var mt = out.meter;
       if (mt && !cfg.practice && mt.recentN >= 3) lines.push('Your tracking, last ' + mt.recentN + ' boards: ' + fmtM(mt.recent) + ' (median).');
@@ -295,9 +323,13 @@
           u.el('span', { class: 'sk-sep', 'aria-hidden': 'true' }, '·'), u.el('span', { class: 'tr-err' }, fmtM(res.err))]));
       fb.appendChild(u.el('p', { class: 'fb-text' }, lines.join(' ')));
       u.clear(actions);
+      var alt = cfg.altLabelFor ? cfg.altLabelFor(result) : null;    // practice: "Start the set" beside "Try again"
+      if (alt) actions.appendChild(ES.ui.button(alt, { kind: 'secondary', attrs: { 'data-alt': '' },
+        onClick: function () { if (!st.ended) { st.ended = true; resolveDone({ result: result, response: response, board: board, alt: true }); } } }));
       var nx = ES.ui.button(cfg.nextLabelFor ? cfg.nextLabelFor(result) : 'Next', { kind: 'primary', cls: 'next', attrs: { 'data-next': '' },
         onClick: function () { if (!st.ended) { st.ended = true; resolveDone({ result: result, response: response, board: board }); } } });
       actions.appendChild(nx);
+      say((ok ? 'Finished. ' : 'Not finished. ') + lines[0]);
       if (u.focus) u.focus(nx);
     }
     function noteText(n) {
@@ -317,7 +349,7 @@
 
     /* -- Play's controls: Pause, Help, a hidden tab, unmount; the audio context's state -- */
     var handle = {
-      _ctx: function (state) { if (state !== 'running' && (st.phase === 'trace' || st.phase === 'starting') && !st.done) { stopScene(); lift('The sound stopped. Touch the end of your trail (the dot) to go on.'); } },
+      _ctx: function (state) { if (state !== 'running' && (st.phase === 'trace' || st.phase === 'starting') && !st.done) { stopScene(); lift('The sound stopped. ' + pausedText().replace(/^Paused\. /, '')); } },
       done: done, board: board,
       state: function () { return st.paused ? 'paused' : st.phase; },
       pause: function () {
@@ -329,9 +361,9 @@
       resume: function () {
         if (!st.paused) return;
         st.paused = false;
-        if (st.phase === 'lifted') status.textContent = 'Paused. Touch the end of your trail (the dot) to go on.';
+        if (st.phase === 'lifted') status.textContent = pausedText();
       },
-      abort: function () { if (!st.done) { st.done = true; clearTimeout(st.timer); framesOff(); stopPlayer(); stopScene(); quiet(false); } if (!st.ended) { st.ended = true; resolveDone({ aborted: true }); } },
+      abort: function () { if (!st.done) { st.done = true; clearTimeout(st.timer); clearInterval(st.tick); framesOff(); stopPlayer(); stopScene(); quiet(false); } if (!st.ended) { st.ended = true; resolveDone({ aborted: true }); } },
       peek: function () {
         var ms = scene && scene.state ? scene.state() : null;
         return { phase: st.phase, practice: !!cfg.practice, pos: { x: st.pos.x, y: st.pos.y }, trail: st.trail.length, track: tr.peek(), snrDb: st.snr, lpHz: st.lp,
@@ -350,7 +382,85 @@
     return handle;
   }
 
-  var api = { run: run, css: css, voice: voice };
+  /* ---- the tutorial's marked example (fix3-ui, FRESH-B H1): about 10 s on a practice board with its path drawn: the
+     voice on the path (clear), 2.5 m off it (faded into the crowd), back on it. The picture and the words change only
+     in the short silences between the three parts, never while the sound plays. cfg.next: the button's label.
+     → {done, pause, resume, abort, state, peek} ---- */
+  var PARTS = [{ d: 0, ms: 3200, text: 'On the path: the voice is clear.' }, { d: 2.5, ms: 3200, text: '2.5 m off the path: the voice fades into the crowd.' },
+    { d: 0, ms: 2600, text: 'Back on the path: clear again.' }];
+  function example(host, cfg) {
+    css();
+    cfg = cfg || {};
+    var u = U(), TT = T(), A = ES.audio, board = null, scene = null, tok = 0, st = { phase: 'loading', i: -1, timer: 0, ended: false, paused: false, plays: 0 };
+    var resolveDone, done = new Promise(function (r) { resolveDone = r; });
+    try { board = TT.board(ES.core.rng('seek-example'), TT.fresh(), { practice: true, seed: 'seek-example', learner: ES.engine.learner }); } catch (e) { report('example', e); }
+    if (!board || !board.live) { resolveDone({ skipped: true }); return { done: done, pause: function () {}, resume: function () {}, abort: function () {}, state: function () { return 'done'; }, peek: function () { return null; } }; }
+    try { scene = A.live.scene(board.live); scene.prepare().then(null, function (e) { report('example prepare', e); }); } catch (e) { report('example scene', e); }
+    u.clear(host);
+    var fv = fieldView(board), pts = board.path.pts, a = pts[0], b = pts[pts.length - 1], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    var L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+    drawReveal(fv, board);
+    var you = u.svg('circle', { class: 'tr-ex-you', r: 4.5 }), lab = u.svg('text', { class: 'tr-ex-lab', 'text-anchor': 'middle' }, 'you');
+    fv.svg.appendChild(you); fv.svg.appendChild(lab);
+    var status = u.el('p', { class: 'trial-status tr-ex-status', 'data-example-status': '' }, 'Getting the sound ready…'), actions = u.el('div', { class: 'trial-actions' });
+    host.appendChild(u.el('div', { class: 'trial-body sk-body tr-body', 'data-mode': 'demo', 'data-board': 'example' }, [
+      u.el('div', { class: 'trial-field' }, fv.svg), u.el('div', { class: 'trial-text' }, [status]), u.el('div', { class: 'trial-answer' }), actions]));
+    function place(d) {
+      var m = d / T().M_PER_UNIT, q = sv(mid[0] + nx * m, mid[1] + ny * m);
+      you.setAttribute('cx', q.x); you.setAttribute('cy', q.y); lab.setAttribute('x', q.x); lab.setAttribute('y', q.y + (q.y > 70 ? -9 : 14));
+    }
+    place(0);
+    function end() {
+      st.phase = 'done'; clearTimeout(st.timer);
+      if (scene) { try { scene.stop(); } catch (e) { /* ignore */ } }
+      if (ES.ui.quiet) ES.ui.quiet(false);
+      place(0);
+      status.textContent = st.plays ? 'That is Trace: follow the voice where it is clearest.' : 'The sound didn’t play. Tap Hear it again.';
+      buttons();
+    }
+    function buttons() {
+      u.clear(actions);
+      actions.appendChild(ES.ui.button('Hear it again', { kind: 'secondary', attrs: { 'data-example-again': '' }, onClick: function () { if (st.phase === 'done') start(); } }));
+      var go = ES.ui.button(cfg.next || 'Continue', { kind: 'primary', cls: 'next', attrs: { 'data-continue': '' }, onClick: function () { if (!st.ended) { st.ended = true; stop(); resolveDone({}); } } });
+      actions.appendChild(go);
+      if (u.focus) u.focus(go);
+    }
+    function part(i, my) {
+      if (my !== tok || st.paused) return;
+      if (i >= PARTS.length) { end(); return; }
+      var p = PARTS[i], m = TT.mixAt(board, p.d);
+      st.i = i;
+      place(p.d); status.textContent = p.text;                       // in the silence before this part
+      scene.mix(m.snrDb, m.lpHz); scene.mute(false);
+      st.timer = setTimeout(function () {
+        if (my !== tok) return;
+        scene.mute(true);
+        st.timer = setTimeout(function () { part(i + 1, my); }, 450);   // the silence the picture changes in
+      }, p.ms);
+    }
+    function start() {
+      var my = ++tok, C = A && A.ctx, un;
+      st.phase = 'play'; u.clear(actions);
+      status.textContent = 'Getting the sound ready…';
+      try { un = C && typeof C.unlock === 'function' ? C.unlock(1500) : 'none'; } catch (e) { un = 'none'; }
+      Promise.resolve(un).then(function (state) {
+        if (my !== tok) return;
+        if (state !== 'running' || !scene) { end(); return; }
+        if (ES.ui.quiet) ES.ui.quiet(true);
+        scene.mute(true);
+        return scene.start().then(function () { if (my !== tok) return; st.plays++; part(0, my); });
+      }).then(null, function (e) { report('example start', e); if (my === tok) end(); });
+    }
+    function stop() { tok++; clearTimeout(st.timer); if (scene) { try { scene.stop(); } catch (e) { /* ignore */ } } if (ES.ui.quiet) ES.ui.quiet(false); }
+    start();
+    return { done: done, state: function () { return st.paused ? 'paused' : st.phase; },
+      pause: function () { if (st.phase === 'play') { stop(); st.paused = true; status.textContent = 'Paused.'; } },
+      resume: function () { if (st.paused) { st.paused = false; start(); } },
+      abort: function () { stop(); st.phase = 'done'; if (!st.ended) { st.ended = true; resolveDone({ aborted: true }); } },
+      peek: function () { return { phase: st.phase, part: st.i, plays: st.plays, board: { pts: board.path.pts, ceil: board.ceil } }; } };
+  }
+
+  var api = { run: run, css: css, voice: voice, example: example, PARTS: PARTS };
   try { Object.defineProperty(ES.ex, '_seekTrace', { value: api, enumerable: false, configurable: true, writable: true }); }
   catch (e) { ES.ex._seekTrace = api; }
 })(typeof window !== 'undefined' ? window : globalThis);

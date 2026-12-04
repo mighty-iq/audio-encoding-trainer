@@ -32,7 +32,8 @@
           : 'A voice says a name, a word and a number, and one word is lost under a burst of noise or a gap. Listen to the whole phrase, then tap the word that was there.',
         dials: {
           gap: 'How much of the lost word is covered.',
-          context: full ? 'How strongly the rest of the sentence points to the word.' : false,   // no context in call-sign phrases
+          // R14 (fix3-items): a sentence frame narrows the gap to a kind of thing; every option of four fits it
+          context: full ? 'How much the rest of the sentence narrows the gap: to a kind of thing (strong), or hardly at all (little). Every option fits the sentence; the sound decides which word it was.' : false,   // no context in call-sign phrases
           gate: 'The whole ' + (full ? 'sentence' : 'phrase') + ' switches on and off; less of it is kept.',
           fill: 'Noise lets your hearing fill in; silence makes the cuts obvious. Past silence the voice fades out into the gap (by 12 dB), then a second word is lost too (only one of them is asked), then babble plays behind the sentence (speech 6 dB above it).'
         },
@@ -59,7 +60,7 @@
       'Chopped-up speech keeps its rhythm. Follow its beat through the cuts.'
     ];
     if (sentences() && later()) t.unshift('Wait for the end: the words after a gap can repair it, sometimes better than the words before it.');
-    else if (sentences()) t.unshift('Hold the sentence in mind: the words before the gap can point to the word that was lost.');
+    else if (sentences()) t.unshift('Hold the sentence in mind: it narrows the lost word down to a kind of thing, and the sound decides which.');
     return t;
   } });
   M.hasSentences = sentences;
@@ -133,7 +134,7 @@
     var parts = [];
     var f = k.dialOf('repair', 'fill');
     if (g && s.gap != null) parts.push(k.fmt(g, s.gap) + ' of the word lost');
-    if (c && s.context != null) parts.push(k.fmt(c, s.context));
+    if (c && s.context != null && hasContext(t)) parts.push(k.fmt(c, s.context));   // a call-sign phrase has none (FRESH-B M1)
     if (f && s.fill != null && Math.round(s.fill) >= 4) parts.push(k.fmt(f, s.fill));          // fading out, 2 words lost, babble
     return 'Repaired' + (parts.length ? ': ' + parts.join(', ') : '') + '.';
   }
@@ -179,37 +180,41 @@
   function weakClueStep() {
     var A = ES.engine && ES.engine.items && ES.engine.items.adapt, has = {};
     try { A.repairItems().forEach(function (it) { if (A.voicesWith([it]).length) has[it.pred] = 1; }); } catch (e) { has.lo = 1; }
+    var phrase = function (t) { return hasContext(t) ? null : 'A name, a word and a number give no clue to each other: listen for the word itself.'; };
     if (has.lo) return { kind: 'practice', force: { dials: { gap: 1, context: 2, gate: 0, fill: 0 }, answerAt: [0] },
-      text: 'Now the sentence gives little away: listen for the word itself.' };
+      textFor: function (t) { return phrase(t) || 'Now the sentence says little about the word: listen for the word itself.'; } };
     if (has.mid) return { kind: 'practice', force: { dials: { gap: 1, context: 1, gate: 0, fill: 0 }, answerAt: [0] },
-      text: 'The clue is weaker now: listen closely for the word itself.' };
+      textFor: function (t) { return phrase(t) || 'The sentence narrows it less now: listen closely for the word itself.'; } };
     return { kind: 'practice', force: { dials: { gap: 3, context: 0, gate: 0, fill: 0 }, answerAt: [0] },
       text: 'Now ' + lv('gap', 3, '75 %') + ' of the word is lost.' };
   }
+  /** What the step's item is: a sentence or a call-sign phrase (the first sounds of a build may hold only phrases). */
+  function what(t) { return hasContext(t) ? 'sentence' : 'phrase'; }
   function steps() {
     if (!sentences()) return phraseSteps();
+    var v = K() ? K().verb() : 'tap';
     return [
       { kind: 'caption', minMs: 3000, then: 'tap',
-        text: 'In each sentence one word is lost under a burst of noise. Hold the whole sentence in mind, then tap the word that was there.' },
+        text: 'In each sentence one word is lost under a burst of noise. Hold the whole sentence in mind, then ' + v + ' the word that was there.' },
       { kind: 'demo', force: { dials: { gap: 0, context: 0, gate: 0, fill: 0 } },
-        notes: { context: 'fits the sentence, not the sound', neighbour: 'sounds alike', random: 'not in the sentence' },
-        text: 'An example first: ' + lv('gap', 0, '30 %') + ' of the word is covered, and the sentence gives a strong clue.' },
+        notes: { context: 'fits too, but not the sound', neighbour: 'sounds alike', random: 'doesn’t fit here' },
+        textFor: function (t) { return 'An example first: ' + lv('gap', 0, '30 %') + ' of the word is covered.' + (hasContext(t) ? ' The sentence narrows it down to a few words; the sound decides which.' : ''); } },
       { kind: 'practice', force: { dials: { gap: 0, context: 0, gate: 0, fill: 0 }, answerAt: [1] },
-        text: 'Your turn. Listen to the whole sentence first.' },
+        textFor: function (t) { return 'Your turn. Listen to the whole ' + what(t) + ' first.'; } },
       { kind: 'practice', force: { dials: { gap: 2, context: 0, gate: 0, fill: 0 }, answerAt: [3] },
         text: 'More of the word is lost now: ' + lv('gap', 2, '60 %') + '.' },
       weakClueStep(),
-      { kind: 'caption', minMs: 3500, then: 'tap',
-        text: 'From here the gaps grow, the clues thin out and whole sentences break up as you improve; later a word fades out, or two are lost. After each answer you can hear the sentence whole, then broken again with its words.' }
+      { kind: 'caption', minMs: 3000, then: 'tap',
+        text: 'From here more of the word is lost and the clues thin out as you improve. After each answer you can hear it whole.' }
     ];
   }
   /** While the build has only call-sign phrases ("Tyler, drum, eight."), the tutorial talks about phrases and gaps. */
   function phraseSteps() {
     return [
       { kind: 'caption', minMs: 3000, then: 'tap',
-        text: 'A voice says a name, a word and a number. One word is lost under a burst of noise. Listen to the whole phrase, then tap the word that was there.' },
+        text: 'A voice says a name, a word and a number. One word is lost under a burst of noise. Listen to the whole phrase, then ' + (K() ? K().verb() : 'tap') + ' the word that was there.' },
       { kind: 'demo', force: { dials: { gap: 0, context: 0, gate: 0, fill: 0 } },
-        notes: { context: 'fits, but was not said', neighbour: 'sounds alike', random: 'not in the phrase' },
+        notes: { context: 'fits, but was not said', neighbour: 'sounds alike', random: 'doesn’t fit here' },
         text: 'An example first: ' + lv('gap', 0, '30 %') + ' of the word is covered.' },
       { kind: 'practice', force: { dials: { gap: 0, context: 0, gate: 0, fill: 0 }, answerAt: [1] },
         text: 'Your turn. Listen to the whole phrase first.' },

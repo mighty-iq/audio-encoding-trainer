@@ -49,11 +49,11 @@
     var text = p ? (n === 0 ? 'A new week. Your plan: ' + U.plural(p, 'session') + '; any day works.'
       : n < p ? 'Your plan: ' + U.plural(p, 'session') + ' this week. Missed days cost nothing.'
       : n <= p + 1 ? 'Your plan for this week is met. Extra sessions are welcome, never needed.'
-      : 'Beyond your plan this week. Rest days help learning settle.')
+      : 'Beyond your plan this week. Sleep between sessions helps learning settle; extra sessions are never needed.')
       : n === 0 ? 'A new week. Four or five sessions make a good rhythm; any day works.'
       : n < GOOD_RHYTHM[0] ? 'Four or five sessions a week make a good rhythm. Missed days cost nothing.'
       : n <= GOOD_RHYTHM[1] ? 'You are in the good rhythm for this week. Extra sessions are welcome, never needed.'
-      : 'Beyond the good rhythm this week. Rest days help learning settle.';
+      : 'Beyond the good rhythm this week. Sleep between sessions helps learning settle; extra sessions are never needed.';
     return U.el('section', { class: 'card week', 'aria-label': 'This week', 'data-week-plan': p ? String(p) : '' }, [
       weekRing(n, p),
       U.el('div', { class: 'week-text' }, [U.el('h2', { class: 'h-small' }, 'This week · ' + U.plural(n, 'session')), U.el('p', { class: 'hint' }, text)])
@@ -64,12 +64,14 @@
     var t = tally(results);
     function kind(r) { var n = Math.max(1, r.slots | 0); return r.correct ? 'right' : n > 1 && (+r.prop || 0) > 0 ? 'partial' : 'wrong'; }
     // M4: a fast tap set aside is not scored: a plain dot, out of the counts (plan A7)
-    return U.el('ol', { class: 'glyph-row', 'aria-label': t.right + ' right, ' + (t.partial ? t.partial + ' partly right, ' : '') + (t.trials - t.right - t.partial) + ' wrong' +
+    var ol = U.el('ol', { class: 'glyph-row', 'aria-label': t.right + ' right, ' + (t.partial ? t.partial + ' partly right, ' : '') + (t.trials - t.right - t.partial) + ' wrong' +
       (t.aside ? ', ' + t.aside + ' set aside' : '') },
       results.map(function (r) {
-        if (r.aside) return U.el('li', { class: 'is-aside', title: 'Set aside: answered faster than you can hear' }, U.el('span', { class: 'glyph-dot', 'aria-hidden': 'true' }));
+        if (r.aside) return U.el('li', { class: 'is-aside', title: 'Set aside: faster than your own quickest answers' }, U.el('span', { class: 'glyph-dot', 'aria-hidden': 'true' }));
         var k = kind(r); return U.el('li', { class: 'is-' + k }, ES.ui.glyph(k));
       }));
+    // FRESH-A L5: labelled, so a lone ✕ reads as a missed trial, not a close button
+    return U.el('div', { class: 'glyph-wrap' }, [U.el('span', { class: 'glyph-lab', 'aria-hidden': 'true' }, results.length === 1 ? 'Your trial:' : 'Your trials:'), ol]);
   }
   function mark() {
     return U.svg('svg', { class: 'wordmark-mark', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, [

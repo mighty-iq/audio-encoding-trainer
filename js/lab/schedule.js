@@ -52,15 +52,18 @@
     var everWeekly = allRuns.some(function (r) { return r.kind === 'weekly' || r.kind === 'retention'; });
     var diary = ((st.diary && st.diary.entries) || []).filter(function (e) { return e && e.at; });
     var sessions = (st.sessions || []).filter(function (s) { return s && !s.demo && (s.activeMs || 0) > 0; });
-    var count = {}, countAny = {}, today = dayKey(now);
+    var count = {}, countAny = {}, countBefore = {}, today = dayKey(now);
     var lastAt = {};
     runs.forEach(function (r) { count[r.probe] = (count[r.probe] || 0) + 1; });
-    allRuns.forEach(function (r) { countAny[r.probe] = (countAny[r.probe] || 0) + 1; if (!(lastAt[r.probe] >= r.at)) lastAt[r.probe] = r.at; });
+    allRuns.forEach(function (r) {
+      countAny[r.probe] = (countAny[r.probe] || 0) + 1; if (!(lastAt[r.probe] >= r.at)) lastAt[r.probe] = r.at;
+      if (dayKey(r.at) < today) countBefore[r.probe] = (countBefore[r.probe] || 0) + 1;
+    });
     count.diary = Math.max(count.diary || 0, diary.length); countAny.diary = Math.max(countAny.diary || 0, diary.length);
     var out = { phase: 'start', baseline: null, due: null, next: null, extra: [], todayDone: false };
 
     // ---- baseline progress (unavailable probes are left out until their materials arrive)
-    var steps = [], doneN = 0, total = 0, firstOpen = -1;
+    var steps = [], doneN = 0, total = 0, firstOpen = -1, openBefore = -1;
     BLOCKS.forEach(function (b, bi) {
       b.forEach(function (s) {
         var ok = avail(s[0]), done = (countAny[s[0]] || 0) >= s[1];
@@ -68,10 +71,14 @@
         if (!ok) return;
         total++; if (done) doneN++;
         else if (firstOpen < 0) firstOpen = bi;
+        if (openBefore < 0 && (countBefore[s[0]] || 0) < s[1]) openBefore = bi;
       });
     });
     var baselineRuns = allRuns.filter(function (r) { return r.kind === 'baseline'; });
-    var blockToday = baselineRuns.some(function (r) { return dayKey(r.at) === today; });
+    // fix3-ui (FRESH-B M3): today's block is done only once every run of it is in. A run ended without saving leaves no
+    // record, so the block that today's runs worked on stays open until its other runs are done (any later day too).
+    var ranToday = baselineRuns.some(function (r) { return dayKey(r.at) === today; });
+    var blockToday = ranToday && !(firstOpen >= 0 && firstOpen === openBefore);
     // a player who finished the 1.0 baseline or already reached the weekly check-ins is past the baseline: the 1.1
     // probes come to them through the rotation (practice runs first), never as new baseline blocks
     var done10 = BLOCKS_10.every(function (s) { return !avail(s[0]) || (countAny[s[0]] || 0) >= s[1]; });
@@ -105,8 +112,9 @@
         return { probe: s.probe, role: s.role, minutes: minutes(s.probe) };
       });
       out.due = { kind: 'baseline', title: 'Baseline block ' + (firstOpen + 1) + ' of ' + BLOCKS.length, items: items,
-        minutes: items.reduce(function (a, it) { return a + it.minutes; }, 0),
-        note: items.some(function (it) { return it.role === 'practice'; }) ? 'First runs are practice: they teach the task and do not count.' : 'These runs set your baseline.' };
+        minutes: items.reduce(function (a, it) { return a + it.minutes; }, 0), resume: ranToday,
+        note: (ranToday ? 'Today’s block goes on where it stopped. ' : '') +
+          (items.some(function (it) { return it.role === 'practice'; }) ? 'First runs are practice: they get you used to the task and do not count.' : 'These runs set your baseline.') };
       return out;
     }
 

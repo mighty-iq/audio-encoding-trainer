@@ -224,8 +224,18 @@
     var dials = { cast: 0, similar: 0, snr: 30, length: 0 };
     Object.keys(f.dials || {}).forEach(function (d) { dials[d] = f.dials[d]; });
     var setting = { dials: dials, focus: null, anchor: true, warmup: true }, t = null;
-    try { t = G.make(rng, setting, { tutorial: true, mode: 'tutorial', breadth: 0, task: f.task || 'meet', met: met, playerSeed: playerSeed() }); }
-    catch (e) { k.report('voices tutorial', e); return null; }
+    // fix3-ui (FRESH-B M2): the second voice met differs clearly in pitch from the first (≥ 40 Hz where the cast allows),
+    // so the first "Who is it?" is the easy kind the step promises
+    var f1 = (f.task || 'meet') === 'meet' && met.length === 1 ? f0Of(met[0]) : null;
+    for (var n = 0; n < 16; n++) {
+      var r = n && rng && typeof rng.fork === 'function' ? rng.fork('apart' + n) : rng, c = null;
+      try { c = G.make(r, setting, { tutorial: true, mode: 'tutorial', breadth: 0, task: f.task || 'meet', met: met, playerSeed: playerSeed() }); }
+      catch (e) { k.report('voices tutorial', e); return null; }
+      if (!c) break;
+      t = c;
+      var f2 = f1 !== null && c.meta && c.meta.newVoice ? f0Of(c.meta.newVoice) : null;
+      if (f1 === null || f2 === null || Math.abs(f2 - f1) >= 40) break;
+    }
     if (!t) return null;
     if (t.meta && t.meta.task === 'meet' && t.meta.newVoice) tut.byStep[i] = t.meta.newVoice;
     t.setting = t.setting || setting;

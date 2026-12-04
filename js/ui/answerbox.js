@@ -19,6 +19,9 @@
   var KIND = { exact: '', typo: 'a typo, counted', homophone: 'sounds the same, counted', number: 'the same number, counted' };
 
   function notThereValue() { var s = ES.engine && ES.engine.score; return (s && s.NOT_THERE) || '(not there)'; }
+  /** fix3-ui (FRESH-A L3): the two extra keys are explained where they first appear, once per player (profile.cards). */
+  function cardSeen(id) { try { var c = (ES.core.store.peek('profile') || {}).cards || {}; return !!c[id]; } catch (e) { return true; } }
+  function cardMark(ids) { if (!ids.length) return; ES.core.store.update('profile', function (r) { r.cards = r.cards || {}; ids.forEach(function (id) { if (!r.cards[id]) r.cards[id] = Date.now(); }); }); }
   function tapAllowed() { try { var p = ES.core.store.peek('profile'); return !!(p && p.settings && p.settings.answerTap); } catch (e) { return false; } }
   function hasOptions(slots) { return slots.length > 0 && slots.every(function (s) { return s && s.options && s.options.length >= 2 && s.kind !== 'locate'; }); }
   function str(v) { return v === null || v === undefined ? '' : String(v); }
@@ -30,7 +33,7 @@
     var layout = q.typeLayout === 'each' && slots.length > 1 ? 'each' : 'one';
     var root = U.el('div', { class: 'answer-box', 'data-mode': typing ? 'type' : 'tap' });
     var enabled = false, locked = false, enabledAt = 0, firstAt = 0, switched = false, panel = null, panelAt = 0;
-    var form = null, inputs = [], doneBtn = null, typedOut = null, extras = null, ntKey = null, agKey = null, answeredBy = null;
+    var form = null, inputs = [], doneBtn = null, typedOut = null, extras = null, ntKey = null, agKey = null, answeredBy = null, extrasTip = null, tipIds = [];
 
     function first() { if (enabled && !locked && !firstAt) firstAt = Date.now(); }
     function finish(resp) {
@@ -51,7 +54,7 @@
         var resp = { picks: r.picks, idx: r.idx, rts: r.rts, mode: 'tap' };
         if (switched) resp.switched = true;
         finish(resp);
-      }, { enabled: false, label: opts.label });
+      }, { enabled: false, label: opts.label, onPick: opts.onPick });
       return panel.el;
     }
     // ---- typed lines ----
@@ -84,9 +87,10 @@
       form.appendChild(row);
       form.addEventListener('submit', function (e) { e.preventDefault(); submit(); });
       // while a line has the focus the trial's picture steps aside (css .trial-body.is-typing), so a phone keyboard
-      // leaves the prompt, the line and Done in view
+      // leaves the prompt, the line and Done in view; the layout holds while the focus is anywhere in the answer box,
+      // so pressing "I didn't catch it" or "Not there" never moves the key away before the press ends (RV11-a11y M3)
       form.addEventListener('focusin', function () { typingLayout(true); });
-      form.addEventListener('focusout', function () { setTimeout(function () { if (!form.contains(win.document.activeElement)) typingLayout(false); }, 0); });
+      root.addEventListener('focusout', function () { setTimeout(function () { if (!root.contains(win.document.activeElement)) typingLayout(false); }, 0); });
       typedOut = U.el('div', { class: 'typed-result', hidden: true, 'data-typed-result': '' });
       return U.el('div', { class: 'answer-typed' }, [form, typedOut]);
     }
@@ -138,18 +142,25 @@
         } } }, U.el('span', { class: 'key-t' }, q.again.label || 'I didn’t catch it'));
         extras.appendChild(agKey);
       }
+      var tips = [];
+      if (agKey && !cardSeen('x-again')) { tips.push('Not sure? “I didn’t catch it” plays it once more, a little louder. It counts as a miss, without a guess.'); tipIds.push('x-again'); }
+      if (ntKey && !cardSeen('x-notthere')) { tips.push('“Not there”: when the voice you follow says nothing this time.'); tipIds.push('x-notthere'); }
+      if (tips.length) extrasTip = U.el('p', { class: 'hint answer-tip', 'data-extras-tip': '' }, tips.join(' '));
       return extras;
     }
 
     root.appendChild(typing ? buildForm() : buildPanel());
     var ex = buildExtras();
     if (ex) root.appendChild(ex);
+    if (extrasTip) root.appendChild(extrasTip);
 
     function paint() {
       var live = enabled && !locked;
       inputs.forEach(function (x) { x.disabled = !live; });
       if (doneBtn) doneBtn.disabled = !live;
-      [ntKey, agKey].forEach(function (k) { if (k) { k.disabled = !live; k.setAttribute('aria-disabled', live ? 'false' : 'true'); } });
+      // aria-disabled only (as the option keys): a pressed key keeps the focus through the replay (RV11-a11y L2)
+      [ntKey, agKey].forEach(function (k) { if (k) k.setAttribute('aria-disabled', live ? 'false' : 'true'); });
+      if (locked) typingLayout(false);
       root.classList.toggle('is-enabled', live);
       root.classList.toggle('is-locked', locked);
     }
@@ -163,6 +174,8 @@
       var list = U.el('ul', { class: 'typed-keys', 'aria-label': 'Keywords' });
       slots.forEach(function (s, i) {
         var r = rs[i] || {}, ok = !!r.correct, note = ok && r.kind && KIND[r.kind] ? ' (“' + str(r.picked) + '”: ' + KIND[r.kind] + ')' : '';
+        // R15 (fix3-engine): a line that held two candidates for a slot scores wrong and says so
+        if (!ok && r.note) note = ' (' + str(r.note) + ')';
         list.appendChild(U.el('li', { class: 'typed-key ' + (ok ? 'is-right' : 'is-wrong'), 'data-kind': r.kind || '' }, [
           ES.ui.glyph(ok ? 'right' : 'wrong'),
           U.el('span', null, (layout === 'each' && s.label ? s.label + ' ' : '') + str(r.answer != null ? r.answer : s.answer) + note),
@@ -188,6 +201,7 @@
       enable: function () {
         if (locked) return;
         enabled = true; enabledAt = Date.now();
+        if (tipIds.length) { cardMark(tipIds); tipIds = []; }   // seen once the answers (and the tip) show
         if (panel) { panel.enable(); panelAt = enabledAt; }
         paint();
       },
@@ -211,6 +225,13 @@
         markExtra(result);
       },
       annotate: function (notes) { if (panel) panel.annotate(notes); },
+      /** A typed answer in words for the live region (RV11-a11y L4): "Counted: cup. Missed: seven." ('' otherwise). */
+      summary: function (result) {
+        if (!typing || !form || !result || result.isCatch || result.notThere || result.again) return '';
+        var got = [], miss = [];
+        slots.forEach(function (s, i) { var r = (result.slots || [])[i] || {}, w = str(r.answer != null ? r.answer : s.answer); (r.correct ? got : miss).push(w); });
+        return (got.length ? 'Counted: ' + got.join(', ') + '.' : '') + (miss.length ? (got.length ? ' ' : '') + 'Missed: ' + miss.join(', ') + '.' : '');
+      },
       destroy: function () { enabled = false; locked = true; if (panel) panel.destroy(); if (root.parentNode) root.parentNode.removeChild(root); },
       supports: { type: true, notThere: true, again: true }
     };

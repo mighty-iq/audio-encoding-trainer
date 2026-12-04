@@ -42,11 +42,11 @@
   // Why a set ended without its trials (RV P7, P16): said on the screen, not only in a toast.
   var SKIPPED = {
     ended: 'You ended it before the first answer, so nothing was counted.',
-    sounds: 'Its sounds could not be prepared on this device, so it was passed over. Nothing was counted.',
+    sounds: 'Its sounds could not be loaded or prepared (a connection, or this device), so it was passed over. Nothing was counted.',
     voided: 'Its trials were interrupted too often, so it was passed over. Nothing was counted against you.'
   };
   var ENDED = {
-    sounds: 'The set ended here because its sounds could not be prepared on this device.',
+    sounds: 'The set ended here because its sounds could not be loaded or prepared (a connection, or this device).',
     voided: 'The set ended here because its trials were interrupted too often; nothing was counted against you.'
   };
   function actionsFor(S, set) {
@@ -109,7 +109,7 @@
       U.el('h1', { class: 'h-big', 'data-autofocus': '', 'data-headline': T.multi ? 'answers' : 'trials' }, head),
       T.multi ? U.el('p', { class: 'hint', 'data-trials-line': '' }, T.right + ' of ' + T.trials + ' trials fully right' + (T.partial ? ', ' + T.partial + ' partly right' : '') + '.') : null,
       ES.ui.w.glyphRow(set.results),
-      T.aside ? U.el('p', { class: 'hint', 'data-aside-line': '' }, (T.aside === 1 ? '1 answer came' : T.aside + ' answers came') + ' faster than you can hear, so ' + (T.aside === 1 ? 'it was' : 'they were') + ' set aside, not scored.') : null,
+      T.aside ? U.el('p', { class: 'hint', 'data-aside-line': '' }, (T.aside === 1 ? '1 answer came' : T.aside + ' answers came') + ' faster than your own quickest answers, so ' + (T.aside === 1 ? 'it was' : 'they were') + ' set aside, not scored.') : null,
       U.el('p', { class: 'facts mono' }, ['Active ' + U.fmtClock(set.activeMs || 0), levelLine(set, entry) ? ' · ' + levelLine(set, entry) : '']),
       set.demo ? U.el('p', { class: 'hint' }, 'A demo set: tone trials stand in until the voice exercises are installed. Nothing here counts toward your levels.') : null,
       set.endReason && ENDED[set.endReason] ? U.el('p', { class: 'lead', 'data-end-reason': set.endReason }, ENDED[set.endReason]) : null,

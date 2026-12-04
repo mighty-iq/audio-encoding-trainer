@@ -26,7 +26,8 @@ export const tests = {
     for (const ex of EXS) {
       for (const tag of ['a', 'b']) {
         const ts = tutorialTrials(ES, ex, tag), keys = Object.values(ts).filter(Boolean).map(key);
-        assert.ok(keys.length >= 4, ex + ': every demo/practice step has a trial');
+        // fix3-ui (FRESH-A M4): Far's tutorial has an example and two practice steps, the others an example and three
+        assert.ok(keys.length >= (ex === 'far' ? 3 : 4), ex + ': every demo/practice step has a trial');
         assert.equal(new Set(keys).size, keys.length, ex + ' (' + tag + '): items repeat: ' + keys.join(' | '));
       }
     }

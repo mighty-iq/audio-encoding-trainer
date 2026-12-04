@@ -142,7 +142,10 @@
           seg('Session length', LENGTHS.map(function (n) { return [n, n + ' min']; }), s.sessionMin || 15, function (v) { setSetting('sessionMin', v); })]),
         // 1.1 M4 (plan A4): typed rounds keep their field; this adds a "Tap instead" link to them
         toggle('Answer by tapping', 'Rounds that ask you to type what you heard get a Tap instead link, to pick from the options. A typed answer can’t be guessed from a list; turn this on if typing is hard for you.',
-          !!s.answerTap, function (on) { setSetting('answerTap', on); }, { key: 'answerTap' })
+          !!s.answerTap, function (on) { setSetting('answerTap', on); }, { key: 'answerTap' }),
+        // fix3-ui (RV11-a11y M5, FRESH-A L9): no moving on by itself after a right answer; for screen readers and slow reading
+        toggle('Wait for me after each answer', 'After a right answer the next trial starts only when you tap Next. Handy with a screen reader, or to read the feedback at your pace.',
+          !!s.waitNext, function (on) { setSetting('waitNext', on); }, { key: 'waitNext' })
       ]), 'training'),
       section('Sound', [
         U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Comfortable level'),

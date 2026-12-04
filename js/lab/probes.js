@@ -98,6 +98,7 @@
     unit: 'dB', better: -1, sigmaW: 0.6, sigmaX: 0.3, practice: { c0: 0.5, sd: 0.4, q: 0.35 }, ref: { m: -6, s: 2 },
     short: 'Five-word sentences in steady noise, from voices you never train with.',
     measures: 'The noise level at which you catch half the words. Lower (more negative) is better.',
+    reads: { who: 'the voice', vs: 'the noise' },   // fix3-ui (FRESH-B M4): the result in words (runner.js betterLine)
     answerHow: 'Tap one word in each column: the name, verb, number, kind and object you heard. Guess when unsure.',
     temper: 1, targets: [0.7, 0.5], grid: { lo: -22, hi: 12, step: 0.25, mu: -6, sd: 6, slopes: [0.08, 0.11, 0.15, 0.2, 0.26], slopeW: [1, 2, 3, 2, 1],
       lapses: [0.01, 0.04, 0.1], lapseW: [0.6, 0.3, 0.1], guess: 0.1 },
@@ -143,7 +144,8 @@
     unit: 'dB', better: -1, sigmaW: 0.9, sigmaX: 0.4, practice: { c0: 0.3, sd: 0.4, q: 0.35 }, ref: { m: -9, s: 2 },
     short: 'Three digits in steady noise, spoken by real people you never train with.',
     measures: 'The noise level at which you get half of the triplets fully right. Lower is better.',
-    answerHow: 'Type the three digits in the order you heard them. Guess when unsure.',
+    reads: { who: 'the digits', vs: 'the noise' },
+    answerHow: 'Type the three digits in the order you heard them, then OK: they also send by themselves a moment after the third, and ⌫ corrects. Guess when unsure.',
     available: function () {
       return M.idx().digits.voices.length ? { ok: true } : { ok: false, why: 'The recorded digit talkers arrive in a later build.' };
     },
@@ -195,7 +197,9 @@
     // true for both forms: 1.0 (twovoices-1) plays a held-out recorded talker, the weekly form (twovoices-2, probes-11.js) a
     // held-out synthetic voice; no comma, since the Lab card shows the text up to its first comma (screen-lab.js)
     short: 'Follow one voice you never train with while two others talk over it.',
-    measures: 'How much louder the two other voices can be while you still follow yours. Lower is better.',
+    // C11-07: the value is your voice's level against the others (better −1), so it is worded from that side
+    measures: 'Your voice’s level against the two other voices when you still follow it. Lower (more negative) is better.',
+    reads: { who: 'the voice you followed', vs: 'the two others' },
     answerHow: 'Meet the voice first. Then, after each mix, tap what that voice said. Guess when unsure.',
     grid: { lo: -25, hi: 20, step: 0.25, mu: 0, sd: 8, slopes: [0.03, 0.05, 0.08, 0.12], slopeW: [1, 2, 2, 1],
       lapses: [0.02, 0.06, 0.12], lapseW: [0.6, 0.3, 0.1] },
