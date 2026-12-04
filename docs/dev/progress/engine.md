@@ -980,3 +980,8 @@ Plan (resume here after a restart; each task gets its own commit and a dated lin
   run; 2,000 seeds: frequent 0.492 → 0.313, seen 0.477 → 0.351 vs chance 0.339; the 7 bins still flagged are the R13
   talker responders in bins of 70–278 trials); L8 done (drift.mjs header: the target is the signed median shift
   ±0.5; the median |Δm| is reported). engine-m0's M0.3 claim test follows f84de0a's pack-phase Repair card.
+- 09:51 UTC fix4-engine done (823dd34, 06d95c6, c2f7a70 requests, 5b978fa). Final checks on 5b978fa's engine: unit
+  511/511 (node tests/unit/run.mjs), browser ex_a 3/3 and ex_b 7/7 suites (tools/with-browser.sh), Edge 40 × 60:
+  typed below the floor 0.2 %, worst typed planned gap 0.028. Open: Echo is rarely typed (one typed question per
+  message would need the answer box per question); M1's gap stays (DECISIONS 09:27); requests to the items owner
+  (six alike options), the play screen (intro from sc.answer) and the guide (numbers).
