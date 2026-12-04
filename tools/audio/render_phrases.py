@@ -75,7 +75,7 @@ def render_variant(it, rec, res, log):
             x, spans = eng.synth_timed(say, it['voice'], speed=sp, lang=it.get('lang'),
                                        clause=it.get('clause', 0.1), sentence=it.get('sentence', 0.3))
         else:
-            x, spans = eng.synth(say, it['voice'], speed=sp), None
+            x, spans = eng.synth(say, it['voice'], speed=sp, noise_scale=it.get('noise_scale'), noise_w=it.get('noise_w')), None
         if it.get('gap') and spans:
             x, spans = word_gaps(x, spans, it['gap'])
         y, off = trim_with_offset(x)

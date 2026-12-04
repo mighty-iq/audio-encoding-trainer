@@ -158,7 +158,11 @@ SUS_VERBS = ['sings', 'paints', 'kicks', 'folds', 'chases', 'follows', 'washes',
 SUS_ACCENT = {1: ['ef_dora', 'em_alex', 'pf_dora'], 2: ['if_sara', 'im_nicola', 'zm_yunjian'],
               3: ['ff_siwis', 'hf_beta', 'jm_kumo']}
 SUS_PLAIN = ['p8684', 'p8152', 'p5123', 'p2592', 'p1383', 'p7484']
-SUS_FIRST = {'ef_dora', 'em_alex', 'pf_dora', 'p8684', 'p8152'}     # first-session pack strange-a
+SUS_FIRST = {'ef_dora', 'em_alex', 'pf_dora', 'pm_alex', 'p8684', 'p8152'}     # first-session pack strange-a
+# A voice of the same tier (voice_tiers.json) takes over the families and verb of an accented voice that could not
+# say all 16 of its sentences to the recogniser (fix round 3 render: pf_dora 14, if_sara 10, zm_yunjian 3 of 16);
+# r14.select ships whichever of the two is complete.
+SUS_STANDIN = {'pf_dora': 'pm_alex', 'if_sara': 'hm_psi', 'zm_yunjian': 'hm_omega'}
 
 
 def sus_voices():
@@ -176,6 +180,8 @@ def sus_plan():
     out = {}
     for i, (src, v) in enumerate(sus_voices()):
         out[v] = {'src': src, 'verb': verbs[i], 's': fams[2 * i], 'o': fams[2 * i + 1]}
+    for v, w in SUS_STANDIN.items():
+        out[w] = dict(out[v])
     return out
 
 

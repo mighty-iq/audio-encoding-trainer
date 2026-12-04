@@ -46,7 +46,7 @@ def select(rows):
     """(rows to ship: one per planned item of a complete set, report). `rows`: render-database rows (ok, with WAVs)
     tagged 'r14'; other rows are returned unchanged by the caller."""
     plan = _plan()
-    need = collections.Counter(v[1] for v in plan.values() if v[0] in ('crowd', 'far', 'strange', 'repair'))
+    need = collections.Counter((v[0], v[1]) for v in plan.values() if v[0] in ('crowd', 'far', 'strange', 'repair'))
     got, by_key = collections.defaultdict(dict), {}
     for r in sorted(rows, key=lambda r: (len(r['id']), r['id'])):      # the main id before its alternatives
         k = (r['src'], r['voice'], r['text'])
@@ -59,13 +59,13 @@ def select(rows):
     voices_ok = set()
     for (ex, sk), items in sorted(got.items(), key=lambda x: str(x[0])):
         if ex in ('crowd', 'far', 'strange', 'repair'):
-            if len(items) == need[sk]:
+            if len(items) == need[(ex, sk)]:
                 keep += items.values()
                 report['complete'][ex] += 1
                 if ex == 'far':
                     voices_ok.add(sk)
             else:
-                report['dropped'].append(f'{ex} {sk}: {len(items)} of {need[sk]} rendered')
+                report['dropped'].append(f'{ex} {sk}: {len(items)} of {need[(ex, sk)]} rendered')
     for (ex, sk), items in got.items():                                   # Far's room cues follow their voice
         if ex == 'farcue' and sk in voices_ok:
             keep += items.values()

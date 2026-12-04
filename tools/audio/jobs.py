@@ -228,6 +228,12 @@ JOBS = {
 import content_r14 as R14  # noqa: E402
 
 
+# R14 sets: the scored words (keywords) must be heard exactly; the carrier around them, which every item of the voice's
+# set shares and the player hears on every trial of that voice, may differ in up to this share of the words (the
+# recogniser heard p6509's "Could you pass me" as "But you passed me" on most of its 16 Far sentences).
+CARRIER_WER = {'far': 0.34, 'strange': 0.2, 'repair': 0.2}
+
+
 def job_crowd14():
     out = []
     for it in R14.crowd_items():
@@ -245,7 +251,7 @@ def job_far14():
         iid = f"r14far-{it['voice']}-{a}-{b}"
         out.append({'id': f"piper-libritts.{it['voice']}.sentence.{iid}", 'src': 'piper-libritts', 'voice': it['voice'],
                     'kind': 'sentence', 'text': it['text'], 'words': it['words'], 'keywords': [a, b], 'pack': 'far',
-                    'set': 'train', 'item': iid, 'tags': ['far', 'r14']})
+                    'set': 'train', 'item': iid, 'tags': ['far', 'r14'], 'wer_max': CARRIER_WER['far']})
     for c in R14.far_cue_items():
         iid = f"r14farcue-{c['voice']}-{c['k']}"
         out.append({'id': f"piper-libritts.{c['voice']}.sentence.{iid}", 'src': 'piper-libritts', 'voice': c['voice'],
@@ -261,7 +267,7 @@ def job_sus14():
         iid = f"r14sus-{it['voice']}-{s}-{o}"
         row = {'id': f"{it['src']}.{it['voice']}.phrase.{iid}", 'src': it['src'], 'voice': it['voice'], 'kind': 'phrase',
                'text': it['text'], 'words': it['words'], 'keywords': it['keywords'], 'pack': 'strange', 'set': 'train',
-               'item': iid, 'tags': ['sus', 'r14'] + (['accent'] if it['src'] == 'kokoro' else [])}
+               'item': iid, 'tags': ['sus', 'r14'] + (['accent'] if it['src'] == 'kokoro' else []), 'wer_max': CARRIER_WER['strange']}
         if it['src'] == 'kokoro':
             row['lang'] = 'en-us'
         out.append(row)
@@ -275,7 +281,8 @@ def job_repair14():
         iid = f"r14rep-{it['voice']}-{slug(it['text'], 40)}"
         out.append({'id': f"piper-libritts.{it['voice']}.sentence.{iid}", 'src': 'piper-libritts', 'voice': it['voice'],
                     'kind': 'sentence', 'text': it['text'], 'words': it['words'], 'keywords': [it['keyword']],
-                    'pack': 'repair', 'set': 'train', 'item': iid, 'tags': ['repair', 'r14', it['pred']]})
+                    'pack': 'repair', 'set': 'train', 'item': iid, 'tags': ['repair', 'r14', it['pred']],
+                    'wer_max': CARRIER_WER['repair']})
     return out
 
 
@@ -292,12 +299,20 @@ def job_echo14():
 
 def with_alts(items):
     """Retries for a crossed set (its voice is fixed): Kokoro with a longer pause after commas, then slower; Piper
-    slower, then faster. Each alternative keeps the item, text and voice (another clip id)."""
+    slower, then faster, then with less sampling noise (noise_scale 0.4, noise_w 0.5: a steadier, plainer reading; a
+    retry pass after the first found 9 of 320 Repair endings missing), then another sample of the plain reading and
+    two with still less noise (Piper samples, so every try differs). Each alternative keeps the item, text and voice
+    (another clip id)."""
     for it in items:
         if it['src'] == 'kokoro':
             it['alts'] = [{'id': it['id'] + '-c2', 'clause': 0.25}, {'id': it['id'] + '-s9', 'clause': 0.2, 'speed': 0.9}]
         else:
-            it['alts'] = [{'id': it['id'] + '-s9', 'speed': 0.9}, {'id': it['id'] + '-s11', 'speed': 1.1}]
+            it['alts'] = [{'id': it['id'] + '-s9', 'speed': 0.9}, {'id': it['id'] + '-s11', 'speed': 1.1},
+                          {'id': it['id'] + '-n4', 'noise_scale': 0.4, 'noise_w': 0.5},
+                          {'id': it['id'] + '-n4s9', 'noise_scale': 0.4, 'noise_w': 0.5, 'speed': 0.9},
+                          {'id': it['id'] + '-r2'},                    # another sample of the plain reading
+                          {'id': it['id'] + '-n3', 'noise_scale': 0.3, 'noise_w': 0.4, 'speed': 0.95},
+                          {'id': it['id'] + '-n3f', 'noise_scale': 0.3, 'noise_w': 0.4, 'speed': 1.05}]
     return items
 
 
