@@ -197,6 +197,21 @@ export const tests = {
     const out2 = SC.compactLog(more), echo2 = out2.map((x) => x.sets[0]).filter((t) => t.ex === 'echo');
     assert.equal(echo2.filter((t) => t.avg).length, SC.KEEP_SETS, 'still KEEP_SETS whole: the older ones became summaries');
   },
+  'RV11-code M1: confusions keep the CONF_KEEP words written last; bed hearings drop recordings unheard for over two weeks'(ES, assert) {
+    const SC = ES.core.storeSchema, conf = {};
+    for (let i = 0; i < SC.CONF_KEEP + 50; i++) conf['w' + i] = ['a'];
+    const rec = SC.sanitizeRecord('learner', { v: 2, conf });
+    assert.equal(Object.keys(rec.conf).length, SC.CONF_KEEP);
+    assert.ok(!('w0' in rec.conf) && 'w' + (SC.CONF_KEEP + 49) in rec.conf, 'the oldest go');
+    // the engine moves a word it notes again to the end: after a save (merge with the stored record) it stays
+    const inc = JSON.parse(JSON.stringify(rec)), old = Object.keys(rec.conf)[0];
+    delete inc.conf[old]; inc.conf[old] = ['b']; inc.conf.fresh = ['c'];
+    const m = SC.sanitizeRecord('learner', SC.mergeLearner(rec, inc));
+    assert.deepEqual(Object.keys(m.conf).slice(-2), [old, 'fresh'], 'written last, kept last');
+    assert.equal(Object.keys(m.conf).length, SC.CONF_KEEP);
+    const beds = SC.sanitizeRecord('learner', { v: 2, bedx: { a: { w: 100, c: ['1'], at: 1 }, b: { w: 97, c: ['1'], at: 1 }, c: { w: 98, c: ['1'], at: 1 } } }).bedx;
+    assert.deepEqual(Object.keys(beds), ['a', 'c'], 'a recording last heard three weeks before the newest is dropped');
+  },
   async 'RV11-code L7: a migration that throws keeps the record at its old version, unsaved; the player is told; export carries it; such an import is refused'(ES0, assert, env) {
     const { st, ES } = load(env, SAVE_100), M = ES.engine.migrate, orig = M.learner;
     M.learner = () => { throw new Error('a step that fails'); };

@@ -181,6 +181,13 @@
       bedx: byAt, fmt: byAt, fa: byAt, ep: byAt, rt: longer, conf: theirs, trace: byAt, items: mergeItems,
       live: function (a, b) { var o = U.isObj(a) ? U.copy(a) : {}; if (U.isObj(b)) Object.keys(b).forEach(function (k) { if (!U.badKey(k) && !has(o, k)) o[k] = b[k]; }); return o; } };
     Object.keys(V2).forEach(function (f) { if (U.isObj(cur[f]) || U.isObj(inc[f])) per(f, V2[f]); });
+    // confusions in the saving side's order (its most recent last; CONF_KEEP keeps the end), the other side's own first
+    if (U.isObj(cur.conf) || U.isObj(inc.conf)) {
+      var ca0 = U.isObj(cur.conf) ? cur.conf : {}, cb0 = U.isObj(inc.conf) ? inc.conf : {}, co = {};
+      Object.keys(ca0).forEach(function (k) { if (!U.badKey(k) && !has(cb0, k)) co[k] = ca0[k]; });
+      Object.keys(cb0).forEach(function (k) { if (!U.badKey(k)) co[k] = cb0[k]; });
+      out.conf = co;
+    }
     if (num(cur.first) > 0 && !(num(inc.first) > 0 && inc.first <= cur.first)) out.first = cur.first;     // the earliest first day
     if (cur.d0 || inc.d0) out.d0 = earlierDay(cur.d0, inc.d0);                                            // D1: the day training began
     if (U.isObj(cur.assign) && cur.assign.schedule && (!U.isObj(inc.assign) || num(cur.assign.at) < num(inc.assign.at))) out.assign = U.copy(cur.assign);   // assigned once (B7)
