@@ -128,6 +128,12 @@ def turn_item(c, t_index, voice):
             'role': t['role'], 'tags': ['conversation'], 'clause': 0.1, 'sentence': 0.3}
 
 
+def text_sig(c):
+    """The exchange's turn texts as a short hash: a convs row is settled only for the texts it was voiced with."""
+    import hashlib
+    return hashlib.sha1('\n'.join(t['text'] for t in c['turns']).encode()).hexdigest()[:12]
+
+
 def render(limit=None):
     import asr
     import render_phrases as RP
@@ -142,9 +148,9 @@ def render(limit=None):
         if limit is not None and done >= limit:
             break
         c = by_id[p['id']]
-        prev = convs.get(c['id'])
-        if prev and prev.get('ok') is not None and prev.get('plan') == p['voices']:
-            continue                                   # settled (voiced, or given up) for this plan
+        prev, sig = convs.get(c['id']), text_sig(c)
+        if prev and prev.get('ok') is not None and prev.get('plan') == p['voices'] and prev.get('sig') == sig:
+            continue                                   # settled (voiced, or given up) for this plan and these texts
         voices = list(p['voices'])
         ok_all = True
         for role in range(c['talkers']):
@@ -157,9 +163,10 @@ def render(limit=None):
                 for i in turns:
                     it = turn_item(c, i, v)
                     r = res.get(it['id'])
-                    if r and r.get('ok') and r.get('pack') == 'conversation' and wav_path(it['id']).exists():
+                    same = bool(r) and r.get('text') == it['text']        # a re-texted turn is voiced again
+                    if same and r.get('ok') and r.get('pack') == 'conversation' and wav_path(it['id']).exists():
                         continue
-                    if r and r.get('ok') is False:
+                    if same and r.get('ok') is False:
                         good = False
                         break
                     if not RP.render_variant(it, rec, res, log):
@@ -180,7 +187,7 @@ def render(limit=None):
             if not ok_all:
                 break
         gaps = [st(meta[a]['f0'], meta[b]['f0']) for i, a in enumerate(voices) for b in voices[i + 1:]]
-        convs.put({'id': c['id'], 'ok': ok_all, 'plan': p['voices'], 'voices': voices, 'cls': p['cls'],
+        convs.put({'id': c['id'], 'ok': ok_all, 'plan': p['voices'], 'sig': sig, 'voices': voices, 'cls': p['cls'],
                    'f0gap': round(min(gaps), 2), 'sexes': [meta[v]['sex'] for v in voices]})
         log(c['id'], 'OK' if ok_all else 'DROPPED', p['cls'], voices)
         done += 1
