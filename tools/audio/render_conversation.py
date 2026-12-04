@@ -149,9 +149,13 @@ def render(limit=None):
             break
         c = by_id[p['id']]
         prev, sig = convs.get(c['id']), text_sig(c)
-        if prev and prev.get('ok') is not None and prev.get('plan') == p['voices'] and prev.get('sig') == sig:
-            continue                                   # settled (voiced, or given up) for this plan and these texts
-        voices = list(p['voices'])
+        # settled (voiced, or given up) for these texts: never voiced again because the plan moved (fix round 4: the
+        # plan follows the voice registry, which changes with every publish; a re-plan would re-voice exchanges whose
+        # audio the R13/R17 checks were run on)
+        if prev and prev.get('ok') is not None and prev.get('sig') == sig:
+            continue
+        # a re-texted exchange keeps the voices it shipped with (only its changed turns are voiced again)
+        voices = list(prev['voices']) if prev and prev.get('ok') and prev.get('voices') else list(p['voices'])
         ok_all = True
         for role in range(c['talkers']):
             tried = set()

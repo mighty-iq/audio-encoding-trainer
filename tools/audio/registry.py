@@ -225,7 +225,7 @@ def build_vocab(log, man=None):
     import r14                                      # fix round 3: the R14 crossed sets replace the old items
     rv = r14.vocab(man) if man else None
     if rv:
-        for k in ('phrases', 'sus', 'repair', 'echo14', 'echo', 'echoValues'):
+        for k in ('phrases', 'sus', 'repair', 'echo14', 'echo', 'echoValues', 'sixExtra'):    # sixExtra: fix round 4
             voc[k] = rv[k]
         for fam in rv['families']:                  # a crossed family's words are each other's sound-alikes
             for w in fam:

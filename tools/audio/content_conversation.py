@@ -85,7 +85,7 @@ EXCHANGES = [
         'Are we still going hiking on Sunday?',
         "Only if the rain stops, the wind doesn't matter.",
         'The forecast says fog until ten, then sun.',
-        'Then pack a flask, we can skip the map.'], [
+        'Then bring a coat, and we can leave after lunch.'], [
         ('What does not matter, according to one of them?', 'wind', ['rain', 'fog', 'ice'], 1),
         ('What is forecast until ten?', 'fog', ['rain', 'wind', 'mist'], 2)]),
     ('conv-009', 'a cracked phone', 'ABAB', [
@@ -297,11 +297,11 @@ EXCHANGES = [
     ('conv-037', 'piano lessons', 'ABAB', [
         'How long have you been learning the piano?',
         'Nearly a year, since I gave up the guitar.',
-        'I still play the violin every week.',
+        'I still play the cello every week.',
         'Next I want to try the drums.'], [
-        ('Which instrument does one of them want to try?', 'drums', ['guitar', 'violin', 'harp'], 3),
-        ('Which instrument was given up?', 'guitar', ['piano', 'violin', 'drums'], 1),
-        ('Which instrument is played every week?', 'violin', ['piano', 'guitar', 'drums'], 2)]),
+        ('Which instrument does one of them want to try?', 'drums', ['guitar', 'cello', 'harp'], 3),
+        ('Which instrument was given up?', 'guitar', ['piano', 'cello', 'drums'], 1),
+        ('Which instrument is played every week?', 'cello', ['piano', 'guitar', 'drums'], 2)]),
     ('conv-038', 'a parking ticket', 'ABCA', [
         'I got a parking ticket outside the gym.',
         'The signs by the library are just as confusing.',
@@ -326,12 +326,12 @@ EXCHANGES = [
         ('What will be used for the eyes?', 'stones', ['carrots', 'coal', 'pepper'], 2),
         ('What will be used for the nose?', 'pepper', ['carrots', 'onion', 'stones'], 3),
         ('Where will the snowman be built?', 'garden', ['park', 'school', 'field'], 1)]),
-    ('conv-041', 'an umbrella left behind', 'ABAB', [
-        'I left my umbrella on the train again.',
+    ('conv-041', 'a book left behind', 'ABAB', [
+        'I left my book on the tram again.',
         'Ring the station, not the bus depot.',
         'Will they still have it next week?',
         'Yes, then it goes to the main office.'], [
-        ('Where was the umbrella left?', 'train', ['bus', 'station', 'office', 'plane', 'taxi'], 0),
+        ('Where was the book left?', 'tram', ['bus', 'station', 'office', 'track', 'taxi'], 0),
         ('Which place should be called?', 'station', ['depot', 'office', 'police'], 1),
         ('Where do lost things go after a while?', 'office', ['depot', 'station', 'police'], 3)]),
     ('conv-042', 'meeting at a cafe', 'ABAB', [

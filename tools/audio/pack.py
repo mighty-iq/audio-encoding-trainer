@@ -62,9 +62,11 @@ def word_pack(row):
 
 def excluded_items():
     """Item ids the content modules keep out of the build (rendered before a rule excluded them)."""
+    import content_babble as CB
     import content_echo as CE
     import content_repair as CR
     out = {it['id'] for it in CR.sentences(include_excluded=True) if it['keyword'] in CR.EXCLUDED}
+    out |= CB.RETIRED                                   # fix round 4 (S11b-02): re-worded background sentences
     return out | {m['id'] for m in CE.all_items() if m.get('template') in CE.EXCLUDED_TEMPLATES}
 
 
@@ -84,6 +86,14 @@ def rows():
         out = [r for r in out if not (r['kind'] == 'digit' and r.get('set') == 'train')]
     # R14 (fix round 3): the replaced 1.0/1.1 items never ship; R14 rows ship only as complete crossed sets
     out = [r for r in out if not r14.retired(r)]
+    # Conversation turns ship only in the voicing their exchange has (convs database): a role voiced again in another
+    # voice used to leave its earlier clips in the build (10 unused turns at 1cabb5b; fix round 4)
+    if (WORK / 'db' / 'convs.jsonl').exists():
+        cv = {r['id']: r for r in Results('convs').values() if r.get('ok')}
+        def voiced(r):
+            c = cv.get(r.get('item'))
+            return bool(c) and 0 <= r.get('role', -1) < len(c['voices']) and c['voices'][r['role']] == f"{r['src']}.{r['voice']}"
+        out = [r for r in out if r['kind'] != 'turn' or voiced(r)]
     keep, rep = r14.select([r for r in out if 'r14' in (r.get('tags') or [])])
     ids = {r['id'] for r in keep}
     out = [r for r in out if 'r14' not in (r.get('tags') or []) or r['id'] in ids]

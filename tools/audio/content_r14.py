@@ -29,6 +29,8 @@ import plan as P
 # ---------------------------------------------------------------- Crowd (call-sign phrases)
 NAMES = ['bella', 'daisy', 'felix', 'gavin', 'harper', 'jasper', 'kevin', 'logan',
          'molly', 'nora', 'parker', 'ruby', 'sasha', 'tyler', 'victor', 'wendy']
+# the six-option step's two extra words for each cohort's rhyme family (S11b-04); numbers keep the pool pair
+CROWD_EXTRA = {'A': ['man', 'tan'], 'B': ['bake', 'flake']}
 CROWD_COHORTS = {
     # cohort: (voices (Kokoro), rhyme family, numbers)
     'A': (P.STARTER, ['fan', 'pan', 'van', 'can'], ['two', 'three', 'seven', 'eight']),
@@ -119,6 +121,18 @@ FAR_CUES = [
     'Let me say it more slowly.', 'You will want to remember this.', 'One more thing before you go.',
     'Excuse me, over here!', 'Did you catch that last part?', 'This is the important bit.',
 ]
+# Fix round 4 (RV11b-stimuli S11b-04): the six-option step adds two options to a crossed set's four. They are never an
+# answer for that cue (a player who remembers the voice's set can drop them: the learner's floor there is 1 in 4,
+# answers.fitOf), so they should at least not stand out by sound: two more rhymes of the family, never a word of any
+# set. Families without two good rhymes keep the pool pair (items/common.js).
+FAR_EXTRA = {
+    'at': ['rat', 'pat'], 'air': ['snare', 'spare'], 'ock': ['stock', 'frock'], 'ee': ['flea', 'tea'],
+    'ane': ['drain', 'grain'], 'ail': ['jail', 'bail'], 'one': ['drone', 'zone'], 'og': ['cog', 'clog'],
+    'ing': ['sling', 'sting'], 'ed': ['thread', 'shred'], 'art': ['tart', 'part'], 'ar': ['scar', 'tar'],
+    'ip': ['drip', 'grip'], 'oot': ['loot', 'flute'], 'ug': ['plug', 'slug'], 'um': ['thumb', 'hum'],
+    'ig': ['jig', 'rig'], 'est': ['quest', 'pest'], 'ice': ['mice', 'price'], 'ape': ['ape', 'drape'],
+    'eel': ['eel', 'meal'], 'oo': ['crew', 'brew'], 'ie': ['pie', 'guy'], 'ab': ['slab', 'jab'],
+}
 # 12 Piper voices (6 f, 6 m); the first four (cast voices) go in the first-session pack far-a
 FAR_VOICES = ['p6509', 'p2577', 'p708', 'p8824', 'p8684', 'p8152', 'p4434', 'p93', 'p1100', 'p637', 'p7169', 'p3187']
 FAR_FIRST = {'p6509', 'p2577', 'p708', 'p8824'}
@@ -166,7 +180,7 @@ SUS_FAMILIES_COMMON = {
     'izard': ['lizard', 'wizard', 'blizzard', 'gizzard'], 'oster': ['poster', 'toaster', 'coaster', 'roaster'],
     'ubble': ['bubble', 'rubble', 'stubble', 'trouble'], 'uddle': ['puddle', 'muddle', 'huddle', 'cuddle'],
     'erry': ['cherry', 'berry', 'ferry', 'sherry'], 'allet': ['wallet', 'mallet', 'ballot', 'pallet'],
-    'elly': ['jelly', 'belly', 'telly', 'deli'], 'acker': ['cracker', 'packer', 'tracker', 'backer'],
+    'elly': ['jelly', 'belly', 'telly', 'deli'], 'acker': ['hacker', 'packer', 'tracker', 'backer'],
 }
 SUS_FAMILIES_MORE = {
     'ickle': ['pickle', 'nickel', 'sickle', 'tickle'], 'ipper': ['zipper', 'slipper', 'skipper', 'clipper'],
@@ -177,6 +191,13 @@ SUS_FAMILIES_MORE = {
     'ammer': ['hammer', 'grammar', 'stammer', 'glamour'], 'ummy': ['dummy', 'tummy', 'mummy', 'rummy'],
 }
 SUS_FAMILIES = dict(SUS_FAMILIES_COMMON, **SUS_FAMILIES_MORE)
+# two more rhymes where the language has common ones (S11b-04; the others keep the pool pair)
+SUS_EXTRA = {
+    'utter': ['clutter', 'flutter'], 'able': ['stable', 'gable'], 'ickle': ['trickle', 'fickle'],
+    'ipper': ['dipper', 'flipper'], 'opper': ['stopper', 'popper'], 'aker': ['breaker', 'taker'],
+    'itty': ['witty', 'gritty'], 'ummy': ['gummy', 'yummy'],
+}
+
 SUS_VERBS = ['sings', 'paints', 'kicks', 'folds', 'chases', 'follows', 'washes', 'lifts', 'pulls', 'pushes',
              'drops', 'throws', 'catches', 'carries', 'hides']
 # accent family: three voices per tier (tier = how hard the voice is to understand); plain families: six Piper voices
@@ -222,50 +243,56 @@ def sus_items():
 
 
 # ---------------------------------------------------------------- Repair (frames shared by four endings)
-# 'hi': class-constrained (the sentence narrows the gap to a kind of thing; all four endings fit); 'lo': neutral
-# frames whose four endings rhyme. {x} = the lost word. Every voice has its own two 'hi' frames, two 'lo' frames and
-# two rhyme sets (40 of each for the 20 Piper voices).
+# 'hi': class-constrained (the sentence narrows the gap to a kind of thing; every ending fits); 'lo': neutral frames
+# whose endings rhyme. {x} = the lost word. Every voice has its own two 'hi' frames, two 'lo' frames and two rhyme
+# sets (40 of each for the 20 Piper voices).
+# Fix round 4 (RV11b-stimuli S11b-03): the gap is as long as the lost word, so a frame's endings must not differ in
+# length: every frame lists six candidates of one syllable count, all of them are rendered, and r14.select ships the
+# four whose lost stretches (word times) are closest in length (REPAIR_SHIP); the two left over are the six-option
+# step's extra options (they fit the sentence, or rhyme). S11b-02: no frame shares a phrase or two keywords with a Lab
+# probe sentence (probe_near.py; the fence, kitchen, pigeon and tulip frames were re-worded).
+REPAIR_SHIP = 4
 REPAIR_HI = [
-    ('For dessert she baked a {x}.', ['pie', 'tart', 'loaf', 'crumble']),
-    ('We took the {x} into town.', ['bus', 'tram', 'taxi', 'coach']),
-    ('Every morning the farmer feeds the {x}.', ['cows', 'goats', 'hens', 'horses']),
-    ('He plays the {x} every evening.', ['flute', 'harp', 'piano', 'cello']),
-    ('She hurt her {x} playing tennis.', ['knee', 'wrist', 'back', 'ankle']),
-    ('Tomorrow we expect a lot of {x}.', ['rain', 'snow', 'wind', 'sunshine']),
-    ('Pass me the {x} from the toolbox.', ['wrench', 'drill', 'saw', 'spanner']),
-    ('It is cold outside, so wear your {x}.', ['coat', 'scarf', 'fleece', 'shawl']),
-    ('The keys are on the shelf in the {x}.', ['kitchen', 'bedroom', 'hallway', 'garage']),
-    ('On Saturdays he plays {x} with his friends.', ['football', 'rugby', 'cricket', 'chess']),
-    ('Her necklace is made of real {x}.', ['gold', 'silver', 'pearl', 'jade']),
-    ('A {x} landed on the garden fence.', ['crow', 'robin', 'pigeon', 'sparrow']),
-    ('She poured the milk into a {x}.', ['glass', 'flask', 'bottle', 'beaker']),
-    ('For breakfast I ate some {x}.', ['porridge', 'cereal', 'toast', 'pancakes']),
-    ('The doctor told him to rest his {x}.', ['leg', 'arm', 'neck', 'shoulder']),
-    ('They sailed across the {x} in a small boat.', ['river', 'bay', 'sea', 'channel']),
-    ('In spring she planted {x} by the door.', ['tulips', 'lilies', 'poppies', 'orchids']),
-    ('After school the children went to the {x}.', ['park', 'beach', 'museum', 'cinema']),
-    ('For lunch we had some hot {x}.', ['soup', 'pasta', 'curry', 'stew']),
-    ('She keeps her money in a {x}.', ['purse', 'safe', 'tin', 'drawer']),
-    ('In the evening we watched a {x} together.', ['film', 'play', 'match', 'concert']),
-    ('The baby is sleeping in her {x}.', ['cot', 'crib', 'cradle', 'stroller']),
-    ('Late at night we heard a {x} barking outside.', ['fox', 'puppy', 'terrier', 'beagle']),
-    ('My sister works as a {x} in the city.', ['nurse', 'teacher', 'pilot', 'lawyer']),
-    ('She painted the fence {x} last summer.', ['red', 'green', 'blue', 'yellow']),
-    ('For the trip she packed her {x}.', ['suitcase', 'rucksack', 'sunglasses', 'swimsuit']),
-    ('He likes his coffee with a little {x}.', ['milk', 'sugar', 'cream', 'honey']),
-    ('The children built a {x} in the garden.', ['snowman', 'bonfire', 'fort', 'swing']),
-    ('For her birthday she got a {x}.', ['bike', 'watch', 'dress', 'puzzle']),
-    ('The museum has a famous old {x}.', ['painting', 'statue', 'carpet', 'vase']),
-    ('We need more {x} for the fire.', ['wood', 'coal', 'paper', 'kindling']),
-    ('He fixed the broken {x} in the kitchen.', ['tap', 'oven', 'fridge', 'cooker']),
-    ('At the zoo the kids loved the {x}.', ['lions', 'monkeys', 'penguins', 'zebras']),
-    ('In the morning she drinks a glass of {x}.', ['juice', 'water', 'lemonade', 'cola']),
-    ('The farmer grows {x} in that field.', ['wheat', 'barley', 'potatoes', 'carrots']),
-    ('We heard a {x} singing in the trees.', ['blackbird', 'thrush', 'lark', 'starling']),
-    ('Her favourite season is {x}.', ['spring', 'summer', 'autumn', 'winter']),
-    ('He hung his coat on the {x}.', ['hook', 'door', 'peg', 'railing']),
-    ('She wiped the table with a {x}.', ['cloth', 'sponge', 'tissue', 'napkin']),
-    ('The plumber came to fix the {x}.', ['boiler', 'toilet', 'pipe', 'radiator']),
+    ('For dessert she baked a {x}.', ['crumble', 'muffin', 'pudding', 'cookie', 'brownie', 'pastry']),
+    ('We took the {x} into town.', ['bus', 'tram', 'coach', 'bike', 'boat', 'tube']),
+    ('Every morning the farmer feeds the {x}.', ['cows', 'goats', 'hens', 'lambs', 'geese', 'mules']),
+    ('He plays the {x} every evening.', ['cello', 'banjo', 'trumpet', 'organ', 'fiddle', 'guitar']),
+    ('She hurt her {x} playing tennis.', ['knee', 'wrist', 'back', 'hip', 'foot', 'calf']),
+    ('Tomorrow we expect a lot of {x}.', ['rain', 'snow', 'wind', 'hail', 'frost', 'sleet']),
+    ('Pass me the {x} from the toolbox.', ['spanner', 'pliers', 'chisel', 'scraper', 'ruler', 'level']),
+    ('It is cold outside, so wear your {x}.', ['coat', 'scarf', 'fleece', 'shawl', 'hood', 'cloak']),
+    ('The keys are on the shelf in the {x}.', ['kitchen', 'bedroom', 'hallway', 'garage', 'attic', 'pantry']),
+    ('At weekends he plays {x} with his friends.', ['rugby', 'cricket', 'hockey', 'snooker', 'poker', 'baseball']),
+    ('Her necklace is made of real {x}.', ['silver', 'amber', 'coral', 'crystal', 'topaz', 'garnet']),
+    ('A {x} was sitting on the garden wall.', ['crow', 'owl', 'hawk', 'gull', 'dove', 'jay']),
+    ('She poured the milk into a {x}.', ['bottle', 'beaker', 'pitcher', 'tumbler', 'saucepan', 'thermos']),
+    ('For breakfast I ate some {x}.', ['porridge', 'pancakes', 'bacon', 'yogurt', 'waffles', 'bagels']),
+    ('The doctor told him to rest his {x}.', ['leg', 'arm', 'neck', 'jaw', 'eyes', 'voice']),
+    ('They sailed across the {x} in a small boat.', ['river', 'channel', 'harbour', 'lagoon', 'ocean', 'canal']),
+    ('Every spring she grows {x} by the door.', ['lilies', 'poppies', 'orchids', 'pansies', 'bluebells', 'asters']),
+    ('After school the children went to the {x}.', ['park', 'beach', 'shops', 'gym', 'farm', 'woods']),
+    ('For lunch we had some hot {x}.', ['pasta', 'curry', 'chili', 'goulash', 'dumplings', 'gravy']),
+    ('She keeps her money in a {x}.', ['purse', 'safe', 'tin', 'drawer', 'box', 'pouch']),
+    ('In the evening we watched a {x} together.', ['film', 'play', 'match', 'show', 'game', 'race']),
+    ('The baby is sleeping in her {x}.', ['cradle', 'stroller', 'buggy', 'basket', 'playpen', 'hammock']),
+    ('Late at night we heard a {x} barking outside.', ['puppy', 'beagle', 'collie', 'spaniel', 'boxer', 'husky']),
+    ('My sister works as a {x} in the city.', ['teacher', 'pilot', 'lawyer', 'dentist', 'driver', 'cleaner']),
+    ('For the wedding she wore a {x} dress.', ['red', 'green', 'blue', 'pink', 'black', 'grey']),
+    ('For the trip she packed her {x}.', ['suitcase', 'rucksack', 'swimsuit', 'toothbrush', 'raincoat', 'pillow']),
+    ('He likes his coffee with a little {x}.', ['sugar', 'honey', 'brandy', 'whisky', 'syrup', 'nutmeg']),
+    ('The children built a {x} in the garden.', ['snowman', 'shelter', 'igloo', 'scarecrow', 'birdhouse', 'tunnel']),
+    ('For her birthday she got a {x}.', ['puzzle', 'necklace', 'kitten', 'scooter', 'bracelet', 'tablet']),
+    ('The museum has a famous old {x}.', ['painting', 'statue', 'carpet', 'mirror', 'sculpture', 'fossil']),
+    ('We need more {x} for the fire.', ['paper', 'kindling', 'cardboard', 'timber', 'charcoal', 'matches']),
+    ('Someone is coming to repair the {x} on Monday.', ['oven', 'cooker', 'freezer', 'heater', 'dryer', 'blender']),
+    ('At the zoo the kids loved the {x}.', ['lions', 'monkeys', 'penguins', 'zebras', 'tigers', 'pandas']),
+    ('In the morning she drinks a glass of {x}.', ['water', 'cola', 'seltzer', 'milkshake', 'soda', 'tonic']),
+    ('The farmer grows {x} in that field.', ['barley', 'carrots', 'turnips', 'onions', 'cabbage', 'lettuce']),
+    ('We heard a {x} singing in the trees.', ['blackbird', 'starling', 'skylark', 'cuckoo', 'warbler', 'robin']),
+    ('Her favourite colour is {x}.', ['purple', 'orange', 'crimson', 'scarlet', 'turquoise', 'lilac']),
+    ('He hung his coat on the {x}.', ['hook', 'door', 'peg', 'rack', 'post', 'stand']),
+    ('She wiped the table with a {x}.', ['tissue', 'napkin', 'duster', 'flannel', 'washcloth', 'hanky']),
+    ('The plumber came to fix the {x}.', ['boiler', 'toilet', 'basin', 'cistern', 'faucet', 'bathtub']),
 ]
 REPAIR_LO = [
     'She kept talking about the {x}.', 'Nobody mentioned the {x}.', 'He wrote a short note about the {x}.',
@@ -283,21 +310,29 @@ REPAIR_LO = [
     'The last thing she said was {x}.', 'Did anyone notice the {x}?', 'He drew a circle around the {x}.',
     'We all agreed on the {x}.',
 ]
+# six rhymes a set (S11b-03: four of them ship, chosen by length); the fork and house sets had too few rhymes and
+# were replaced in place (the shuffled plan keeps every other frame's voice)
 REPAIR_RHYMES = [
-    ['moon', 'spoon', 'tune', 'dune'], ['pool', 'tool', 'stool', 'spool'], ['duck', 'truck', 'puck', 'buck'],
-    ['bell', 'shell', 'well', 'spell'], ['hand', 'sand', 'band', 'land'], ['map', 'cap', 'lap', 'nap'],
-    ['wall', 'ball', 'hall', 'stall'], ['gate', 'plate', 'crate', 'skate'], ['flag', 'bag', 'rag', 'tag'],
-    ['lamp', 'stamp', 'camp', 'ramp'], ['fork', 'cork', 'stork', 'pork'], ['nose', 'rose', 'hose', 'toes'],
-    ['ink', 'sink', 'rink', 'mink'], ['hill', 'pill', 'mill', 'quill'], ['kite', 'light', 'night', 'sight'],
-    ['oil', 'coil', 'foil', 'soil'], ['hound', 'mound', 'pound', 'sound'], ['sheep', 'jeep', 'sweep', 'heap'],
-    ['mast', 'cast', 'past', 'blast'], ['dust', 'crust', 'rust', 'bust'], ['house', 'mouse', 'blouse', 'spouse'],
-    ['bank', 'tank', 'plank', 'rank'], ['stick', 'chick', 'wick', 'tick'], ['tub', 'cub', 'club', 'hub'],
-    ['brush', 'crush', 'blush', 'rush'], ['deer', 'beer', 'pier', 'gear'], ['rope', 'soap', 'slope', 'scope'],
-    ['sail', 'mail', 'whale', 'scale'], ['bun', 'nun', 'sun', 'ton'], ['mole', 'pole', 'hole', 'goal'],
-    ['lane', 'cane', 'mane', 'pane'], ['port', 'court', 'sport', 'quart'], ['stair', 'fair', 'mare', 'lair'],
-    ['sock', 'dock', 'shock', 'flock'], ['bean', 'queen', 'screen', 'teen'], ['cage', 'page', 'stage', 'wage'],
-    ['dime', 'lime', 'chime', 'time'], ['nut', 'hut', 'cut', 'rut'], ['pen', 'hen', 'den', 'wren'],
-    ['leaf', 'chief', 'thief', 'reef'],
+    ['moon', 'spoon', 'tune', 'dune', 'prune', 'noon'], ['pool', 'tool', 'stool', 'spool', 'fool', 'school'],
+    ['duck', 'truck', 'puck', 'buck', 'luck', 'tuck'], ['bell', 'shell', 'well', 'spell', 'cell', 'smell'],
+    ['hand', 'sand', 'band', 'land', 'brand', 'strand'], ['map', 'cap', 'lap', 'nap', 'gap', 'trap'],
+    ['wall', 'ball', 'hall', 'stall', 'mall', 'fall'], ['gate', 'plate', 'crate', 'skate', 'date', 'slate'],
+    ['flag', 'bag', 'rag', 'tag', 'stag', 'snag'], ['lamp', 'stamp', 'camp', 'ramp', 'clamp', 'cramp'],
+    ['pump', 'lump', 'bump', 'stump', 'jump', 'dump'], ['nose', 'rose', 'hose', 'toes', 'pose', 'doze'],
+    ['ink', 'sink', 'rink', 'mink', 'link', 'drink'], ['hill', 'pill', 'mill', 'quill', 'bill', 'spill'],
+    ['kite', 'light', 'night', 'sight', 'bite', 'flight'], ['oil', 'coil', 'foil', 'soil', 'boil', 'spoil'],
+    ['hound', 'mound', 'pound', 'sound', 'ground', 'bound'], ['sheep', 'jeep', 'sweep', 'heap', 'leap', 'beep'],
+    ['mast', 'cast', 'past', 'blast', 'fast', 'last'], ['dust', 'crust', 'rust', 'bust', 'trust', 'gust'],
+    ['sack', 'stack', 'snack', 'shack', 'tack', 'jack'], ['bank', 'tank', 'plank', 'rank', 'blank', 'crank'],
+    ['stick', 'chick', 'wick', 'tick', 'trick', 'click'], ['tub', 'cub', 'club', 'hub', 'rub', 'grub'],
+    ['brush', 'crush', 'blush', 'rush', 'hush', 'slush'], ['deer', 'beer', 'pier', 'gear', 'spear', 'cheer'],
+    ['rope', 'soap', 'slope', 'scope', 'hope', 'cope'], ['sail', 'mail', 'whale', 'scale', 'rail', 'trail'],
+    ['bun', 'nun', 'sun', 'ton', 'fun', 'pun'], ['mole', 'pole', 'hole', 'goal', 'coal', 'foal'],
+    ['lane', 'cane', 'mane', 'pane', 'brain', 'stain'], ['port', 'court', 'sport', 'quart', 'fort', 'short'],
+    ['stair', 'fair', 'mare', 'lair', 'square', 'glare'], ['sock', 'dock', 'shock', 'flock', 'knock', 'smock'],
+    ['bean', 'queen', 'screen', 'teen', 'scene', 'lean'], ['cage', 'page', 'stage', 'wage', 'sage', 'rage'],
+    ['dime', 'lime', 'chime', 'time', 'rhyme', 'mime'], ['nut', 'hut', 'cut', 'rut', 'gut', 'strut'],
+    ['pen', 'hen', 'den', 'wren', 'men', 'glen'], ['leaf', 'chief', 'thief', 'reef', 'beef', 'brief'],
 ]
 REPAIR_VOICES = ['p5123', 'p3094', 'p7383', 'p2592', 'p93', 'p1100', 'p2628', 'p8725', 'p1383', 'p7484', 'p637', 'p3187',
                  'p6509', 'p4434', 'p8684', 'p2577', 'p8152', 'p708', 'p7169', 'p8824']
@@ -360,7 +395,7 @@ ECHO_POOLS = {
               'Nina', 'Diane', 'Olivia', 'Mia', 'Ella', 'Leo', 'Noah', 'Henry', 'Julia', 'Kevin', 'Martin', 'Susan',
               'Eric', 'Linda', 'Alan', 'Carol'],
     'places': ['the north gate', 'the side entrance', 'the main hall', 'the old bridge', 'the library steps', 'the corner cafe',
-               'the bus shelter', 'the ticket office', 'the car park', 'the fountain', 'the clock tower', 'the bike racks',
+               'the bus shelter', 'the ticket office', 'the bandstand', 'the fountain', 'the clock tower', 'the bike racks',
                'the food court', 'the east exit', 'the boat house', 'the front desk', 'the market square', 'the post office',
                'the train station', 'the town hall', 'the bakery', 'the bookshop', 'the hotel lobby', 'the garden centre',
                'the sports hall', 'the gym', 'the chemist', 'the flower shop', 'the stadium', 'the old church',
@@ -453,13 +488,50 @@ def word_sets():
     return {'crowd': crowd, 'far': far, 'strange': sus, 'repair': rep}
 
 
+def six_extras():
+    """{set word: [the six-option step's extra words]} for the crossed families of Crowd (words), Far and Strange
+    (S11b-04). Repair's extras are a frame's candidates that did not ship (r14.vocab)."""
+    out = {}
+    for c, (_, ws, _) in CROWD_COHORTS.items():
+        for w in ws:
+            out[w] = list(CROWD_EXTRA.get(c, []))
+    for f, ws in FAR_FAMILIES.items():
+        for w in ws:
+            out[w] = list(FAR_EXTRA.get(f, []))
+    for f, ws in SUS_FAMILIES.items():
+        for w in ws:
+            out[w] = list(SUS_EXTRA.get(f, []))
+    return {w: e for w, e in out.items() if e}
+
+
 def stem(w):
     return w[:-2] if w.endswith('es') and len(w) > 4 else w[:-1] if w.endswith('s') and len(w) > 3 else w
 
 
-def check():
+# phon.py's block list catches "butter" through the stem "butt" (RV11b-stimuli S11b-07 notes it as a false positive)
+BLOCK_OK = {'butter'}
+
+
+def syllables(w):
+    """Syllables of a word's first CMUdict pronunciation (None when CMUdict lacks it)."""
+    import lexicon
+    p = lexicon.prons(w, stress=True)
+    return sum(1 for x in p[0] if x[-1:].isdigit()) if p else None
+
+
+def probe_vocab():
+    """The Lab's probe sentences as published (data/vocab.js; they do not change with the training content)."""
+    import json
+    from common import REPO
+    line = (REPO / 'data' / 'vocab.js').read_text().split('\n', 2)[1]
+    j = line.rindex('||', 0, 200)
+    return json.loads(line[line.find('= {', j) + 2:].rstrip().rstrip(';'))
+
+
+def check(probes=True):
     import content_probe as CP
     import lexicon
+    import phon
     from common import norm_words
     probs = []
     mx = {w for k, v in CP.vocab('matrix').items() if k != 'slots' for w in v}
@@ -470,6 +542,8 @@ def check():
                 probs.append(f'{ex}: not in CMUdict: {w}')
             if w in mx:
                 probs.append(f'{ex}: Lab matrix word: {w}')
+            if phon.blocked(w) and w not in BLOCK_OK:                    # S11b-07
+                probs.append(f'{ex}: blocked word: {w}')
         for ex2, ws2 in sets.items():
             st1, st2 = {stem(w) for w in ws}, {stem(w) for w in ws2}
             if ex2 > ex and (st1 & st2):
@@ -479,14 +553,24 @@ def check():
     if dup:
         probs.append(f'a word in two sets: {dup}')
     families = [ws for _, ws, _ in CROWD_COHORTS.values()] + [ns for _, _, ns in CROWD_COHORTS.values()] + \
-        list(FAR_FAMILIES.values()) + list(SUS_FAMILIES.values()) + [e for _, e in REPAIR_HI] + REPAIR_RHYMES
-    for fam in families:
-        if len(set(fam)) != 4:
+        list(FAR_FAMILIES.values()) + list(SUS_FAMILIES.values())
+    candidates = [e for _, e in REPAIR_HI] + REPAIR_RHYMES
+    for fam in families + candidates:
+        if len(set(fam)) != (4 if fam in families else 6):
             probs.append(f'set of {len(set(fam))}: {fam}')
         for i, a in enumerate(fam):
             for b in fam[i + 1:]:
                 if lexicon.same_word(a, b):
                     probs.append(f'homophones in one set: {a} {b}')
+    for fam in candidates:                                                # S11b-03: one syllable count a frame
+        syl = {syllables(w) for w in fam}
+        if len(syl) != 1:
+            probs.append(f'Repair candidates of mixed syllable counts: {[(w, syllables(w)) for w in fam]}')
+    stems_all = {stem(w) for w in allw}
+    for w, ex6 in six_extras().items():                                   # S11b-04
+        for x in ex6:
+            if not lexicon.known(x) or x in mx or phon.blocked(x) or stem(x) in stems_all or lexicon.same_word(x, w):
+                probs.append(f'six-option extra {x} (of {w}): unknown, matrix, blocked, a set word or a homophone')
     texts = [it['text'] for it in far_items()] + [c['text'] for c in far_cue_items()] + [it['text'] for it in sus_items()] + \
         [it['text'] for it in repair_items()] + [it['text'] for it in echo_items()] + [it['text'] for it in crowd_items()]
     for t in texts:
@@ -498,6 +582,10 @@ def check():
     cue_words = {w for c in far_cue_items() for w in c['words']}
     if cue_words & sets['far']:
         probs.append(f'Far room cues hold slot words: {sorted(cue_words & sets["far"])}')
+    if probes:                                                            # S11b-02
+        import probe_near
+        for kind, pt, t, why in probe_near.scan(texts, probe_vocab()):
+            probs.append(f'near a Lab {kind} probe sentence: "{t}" ~ "{pt}" ({"; ".join(why)})')
     return sorted(set(probs))
 
 

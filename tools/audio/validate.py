@@ -84,6 +84,51 @@ def r14_checks(clips, vocab, errs):
                 errs.append(f"R14 Echo {e['voice']} {f['fact']}: values in two packs")
 
 
+def fix4_checks(clips, vocab, errs, warn, rep):
+    """Fix round 4 (RV11b-stimuli): no training text near a Lab probe sentence (S11b-02, probe_near.py); every Repair
+    frame's shipped endings of one syllable count and close in length (S11b-03: longest/shortest lost stretch, warned
+    above 1.25); the six-option extras are never an answer of a crossed set (S11b-04)."""
+    import collections
+    import probe_near
+    import content_r14
+    train = [e['text'] for e in clips.values() if e['set'] == 'train' and e.get('text') and e['kind'] not in ('bed', 'rir')]
+    near = probe_near.scan(train, vocab)
+    for kind, pt, t, why in near[:20]:
+        errs.append(f'training text near a Lab {kind} probe sentence: "{t}" ~ "{pt}" ({"; ".join(why)})')
+    if len(near) > 20:
+        errs.append(f'... {len(near) - 20} more training texts near a Lab probe sentence')
+    by_item = {e['item']: cid for cid, e in clips.items() if e.get('item')}
+    frames = collections.defaultdict(list)
+    for it in vocab.get('repair', []):
+        cid = by_item.get(it['id'])
+        wt = clips[cid].get('wt') if cid else None
+        d = wt[it['key']][1] - wt[it['key']][0] if wt and it['key'] < len(wt) and wt[it['key']] else None
+        frames[(it.get('voice'), it.get('frame'))].append((it['keyword'], d))
+    ratios = []
+    for (v, f), ends in frames.items():
+        syl = {content_r14.syllables(w) for w, _ in ends}
+        if len(syl) > 1:
+            errs.append(f'Repair {v} "{f}": endings of mixed syllable counts {ends}')
+        ds = [d for _, d in ends if d]
+        if len(ds) == len(ends) and min(ds) > 0:
+            r = max(ds) / min(ds)
+            ratios.append(r)
+            if r > 1.25:
+                warn.append(f'Repair {v} "{f}": lost stretches {max(ds):.3f}/{min(ds):.3f} s (ratio {r:.2f} > 1.25)')
+    if ratios:
+        ratios.sort()
+        rep['repair_ratio'] = {'frames': len(ratios), 'median': round(ratios[len(ratios) // 2], 3), 'max': round(ratios[-1], 3),
+                               'over_1_25': sum(1 for r in ratios if r > 1.25)}
+    answers = {w for it in vocab.get('repair', []) for w in it.get('set', [])} | \
+        {w for it in vocab.get('phrases', []) for k in it.get('keys', []) for w in [it['words'][k]]} | \
+        {w for it in vocab.get('sus', []) for k in it.get('keys', []) for w in [it['words'][k]]} | \
+        {w for e in clips.values() if 'callsign' in (e.get('tags') or []) for w in (e.get('words') or [])[1:2]}
+    for w, ex in (vocab.get('sixExtra') or {}).items():
+        bad = sorted(set(ex) & answers)
+        if bad:
+            errs.append(f'six-option extras of {w} are answers elsewhere: {bad}')
+
+
 def minimums(clips, vocab, reg, errs, warn, voices=None):
     """Plan D1-D4 (brief m3-stimuli): pools with audio, recorded beds, held-out natural readers, measured rooms,
     the shared Voices lines and the first-session download."""
@@ -297,12 +342,14 @@ def main(argv=()):
         errs.append(f'ASR pass rate {rate:.3f} < 0.98')
     minimums(clips, vocab, reg, errs, warn, voices)
     check_phon(root, vocab, errs, warn)
+    rep4 = {}
+    fix4_checks(clips, vocab, errs, warn, rep4)
     total = sum(p['bytes'] for p in reg.values())
     if total > BUDGET:
         errs.append(f'audio budget exceeded: {total / 1e6:.3f} MB > {BUDGET / 1e6:.1f} MB')
     rep = {'clips': len(clips), 'voices': len(voices), 'asr_pass': round(rate, 4), 'mp3_bytes': total,
            'packs': {k: {'clips': v['clips'], 'bytes': v['bytes'], 'dur': v['dur']} for k, v in reg.items()},
-           'errors': errs[:200], 'n_errors': len(errs), 'warnings': warn[:100], 'n_warnings': len(warn)}
+           'errors': errs[:200], 'n_errors': len(errs), 'warnings': warn[:100], 'n_warnings': len(warn), **rep4}
     json.dump(rep, open(WORK / 'validate.json', 'w'), indent=1)
     for e in errs[:30]:
         log('ERROR', e)

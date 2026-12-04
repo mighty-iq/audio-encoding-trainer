@@ -26,9 +26,16 @@ def refine_onsets(x, starts):
         lo = max(out[-1] + 0.05, t - 0.12)
         hi = t + 0.04
         a, b = int(lo / 0.0025), min(len(e), int(hi / 0.0025) + 1)
-        k = a + int(np.argmin(e[a:b])) if b > a else int(t / 0.0025)
+        # a recogniser onset at or before the previous word's (window empty) used to be kept as it was, which gave a
+        # word an inverted or 3-12 ms time (RV11b-stimuli S11b-06); the onset now goes no earlier than 50 ms after it
+        k = a + int(np.argmin(e[a:b])) if b > a else a
         out.append(round(k * 0.0025 + 0.005, 3))
     return out
+
+
+def bad_times(wt):
+    """True when word times run backwards or a word lasts under 30 ms (S11b-06: refined again)."""
+    return any(b - a < 0.03 for a, b in wt) or any(wt[i + 1][0] < wt[i][0] for i in range(len(wt) - 1))
 
 
 def aligned_starts(words, hw, dur):
@@ -78,7 +85,7 @@ def main():
     res = Results('sentences')
     rec = asr.recogniser('parakeet')
     rows = [r for r in res.values() if r.get('ok') and r['kind'] in KINDS
-            and ((r['src'] != 'kokoro' and r.get('wt_src') != 'asr+energy') or not r.get('wt'))]
+            and ((r['src'] != 'kokoro' and (r.get('wt_src') != 'asr+energy' or bad_times(r['wt']))) or not r.get('wt'))]
     fixed = 0
     for r in rows:
         x = load_audio(wav_path(r['id']))
