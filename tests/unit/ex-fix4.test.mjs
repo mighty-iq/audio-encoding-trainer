@@ -35,3 +35,63 @@ export const tests = {
     assert.ok(!/louder/.test(line) && /10 dB weaker/.test(line) && /3\.4 s/.test(line), line);
   }
 };
+
+// Repair (FRESH-C 3): the first day draws from the 'first' packs (call-sign phrases), later days from every pack
+// (sentences); the tutorial, the card and Help must name what the player gets.
+function asPlayer(ES, returning) {
+  const L = ES.engine.learner, st = L.state;
+  const keep = { n: st.n, d0: st.d0 };
+  st.n = returning ? 40 : 0;
+  st.d0 = returning ? new Date(Date.now() - 3 * 86400e3).toDateString() : undefined;
+  return () => { st.n = keep.n; st.d0 = keep.d0; };
+}
+Object.assign(tests, {
+  'Repair: a first-day player meets call-sign phrases, and the tutorial, card and Help say so'(ES, assert) {
+    const back = asPlayer(ES, false);
+    try {
+      const M = ES.ex.repair, P = ES.engine.packs;
+      assert.equal(P.phase(ES.engine.learner), 'first');
+      const st = M.tutorial.steps;
+      assert.ok(/a name, a word and a number/.test(st[0].text), st[0].text);
+      st.forEach((s, k) => {
+        if (s.kind !== 'demo' && s.kind !== 'practice') return;
+        const t = M.tutorialTrial(s, k, ES.core.rng('fix4-rep-first:' + k));
+        assert.ok((t.meta.relaxed || []).some((r) => /call-sign/.test(r)), 'step ' + k + ' plays a call-sign phrase: ' + t.meta.text);
+        const text = typeof s.textFor === 'function' ? s.textFor(t) : s.text;
+        assert.ok(!/sentence/i.test(text), 'step ' + k + ' text: ' + text);
+      });
+      assert.ok(/next day of training/.test(st[st.length - 1].text), 'the end says when sentences come: ' + st[st.length - 1].text);
+      assert.ok(/Catch them through the gaps/.test(M.card.trains) && !/hold the sentence/.test(M.card.bet), M.card.trains + ' | ' + M.card.bet);
+      const H = M.helpData();
+      assert.equal(H.dials.context, false);
+      assert.ok(/name, a word and a number/.test(H.goal) && /next day of training/.test(H.goal), H.goal);
+    } finally { back(); }
+  },
+  'Repair: a returning player meets sentences; Help says that two options at the six-option step come from other sentences'(ES, assert) {
+    const back = asPlayer(ES, true);
+    try {
+      const M = ES.ex.repair;
+      assert.equal(ES.engine.packs.phase(ES.engine.learner), null);
+      const st = M.tutorial.steps;
+      assert.ok(/In each sentence/.test(st[0].text), st[0].text);
+      const k = st.findIndex((s) => s.kind === 'practice'), t = M.tutorialTrial(st[k], k, ES.core.rng('fix4-rep-later'));
+      assert.ok(!(t.meta.relaxed || []).some((r) => /call-sign/.test(r)), 'a sentence: ' + t.meta.text);
+      assert.ok(/Rebuild them from what came before/.test(M.card.trains) && /hold the sentence/.test(M.card.bet), M.card.trains);
+      assert.ok(/six-option step two words from other sentences/.test(M.helpData().dials.context), M.helpData().dials.context);
+      assert.ok(!/as you improve/.test(st[st.length - 1].text), st[st.length - 1].text);
+    } finally { back(); }
+  },
+  'tutorials: a practice item avoids the answers of the two trials before it'(ES, assert) {
+    for (const ex of ['far', 'crowd', 'repair']) {
+      const M = ES.ex[ex], st = M.tutorial.steps, seen = [];
+      st.forEach((s, k) => {
+        if (s.kind !== 'demo' && s.kind !== 'practice') return;
+        const t = M.tutorialTrial(s, k, ES.core.rng('fix4-ans:' + ex + ':' + k));
+        const ans = t.question.slots.map((x) => String(x.answer).toLowerCase());
+        const prev = [].concat(...seen.slice(-2));
+        assert.ok(!ans.some((a) => prev.includes(a)), ex + ' step ' + k + ': ' + ans.join(' ') + ' after ' + prev.join(' '));
+        seen.push(ans);
+      });
+    }
+  }
+});

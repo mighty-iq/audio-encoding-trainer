@@ -179,7 +179,7 @@
     { kind: 'practice', force: { dials: { tmr: 6, talkers: 0, similar: 1 }, answerAt: [3, 1] },
       text: 'Now a voice of the same sex talks over it.' },
     { kind: 'caption', minMs: 3000, then: 'tap',
-      text: 'From here either voice may be the louder one: follow the call sign, not the loudness. The crowd grows harder as you improve.' }
+      text: 'From here either voice may be the louder one: follow the call sign, not the loudness. The crowd adapts to your answers, always near your edge.' }
   ]; }
   M.tutorial = {};
   Object.defineProperty(M.tutorial, 'steps', { get: steps, enumerable: true });

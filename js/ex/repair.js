@@ -21,19 +21,20 @@
   var M = {
     id: 'repair', name: 'Repair',
     short: 'Rebuild words lost under bursts of noise.',
-    card: { bet: 'a general strategy: hold the sentence, then repair it' },   // trains: below (follows the build)
+    card: {},   // trains and bet: below (they follow the items the player gets: phrases on the first day, then sentences)
     betNew: false,
     view: 'keyword', feedback: 'standard',
     strategies: ['repair.wait', 'repair.fill', 'repair.glimpse'],
     helpData: function () {
       var full = sentences();
       return {
-        goal: sentences() ? 'One word in each sentence is lost under a burst of noise or a gap. Hold the whole sentence in mind, then tap the word that was there.'
-          : 'A voice says a name, a word and a number, and one word is lost under a burst of noise or a gap. Listen to the whole phrase, then tap the word that was there.',
+        goal: full ? 'One word in each sentence is lost under a burst of noise or a gap. Hold the whole sentence in mind, then tap the word that was there.'
+          : 'A voice says a name, a word and a number, and the word is lost under a burst of noise or a gap. Listen to the whole phrase, then tap the word that was there.' + laterNote(),
         dials: {
           gap: 'How much of the lost word is covered.',
-          // R14 (fix3-items): a sentence frame narrows the gap to a kind of thing; every option of four fits it
-          context: full ? 'How much the rest of the sentence narrows the gap: to a kind of thing (strong), or hardly at all (little). Every option fits the sentence; the sound decides which word it was.' : false,   // no context in call-sign phrases
+          // R14 (fix3-items): a sentence frame narrows the gap to a kind of thing; every option of four fits it. fix4-ui
+          // (RV11b-C2): at the six-option step two endings of other sentences join them (js/engine/items/common.js pairMore)
+          context: full ? 'How much the rest of the sentence narrows the gap: to a kind of thing (strong), or hardly at all (little). With four options every option fits the sentence, so the sound decides which word it was; at the six-option step two words from other sentences join them.' : false,   // no context in call-sign phrases
           gate: 'The whole ' + (full ? 'sentence' : 'phrase') + ' switches on and off; less of it is kept.',
           fill: 'Noise lets your hearing fill in; silence makes the cuts obvious. Past silence the voice fades out into the gap (by 12 dB), then a second word is lost too (only one of them is asked), then babble plays behind the sentence (speech 6 dB above it).'
         },
@@ -43,12 +44,30 @@
     }
   };
 
-  /** True when the build has Repair sentences (with context) to play; false while only call-sign phrases exist. */
+  /** fn() in the pack phase the player's next Repair items come from: on a new player's first day only the packs
+      staged 'first' are drawn from, and they hold Repair's call-sign phrases but none of its sentences (those are in the
+      'repair' pack: js/engine/packs.js phase, data/packs.js), so the first day plays phrases and later days sentences
+      (fix4-ui, FRESH-C 3: the texts were worked out outside the phase and spoke of sentences on the first day). */
+  function inPhase(fn) {
+    var E = ES.engine || {}, P = E.packs, X = E.items && E.items.data, ph = null;
+    try { ph = P && typeof P.phase === 'function' ? P.phase(E.learner) : null; } catch (e) { ph = null; }
+    return X && typeof X.using === 'function' ? X.using(ph, fn) : fn();
+  }
+  /** True when the player's next Repair items are sentences (with context); false while they are call-sign phrases
+      (a new player's first day, or a build without sentences). */
   function sentences() {
     var A = ES.engine && ES.engine.items && ES.engine.items.adapt;
     if (!A || typeof A.voicesWith !== 'function' || typeof A.repairItems !== 'function') return true;
-    try { return A.voicesWith(A.repairItems()).length > 0; } catch (e) { return true; }
+    try { return inPhase(function () { return A.voicesWith(A.repairItems()).length > 0; }); } catch (e) { return true; }
   }
+  /** Whether the build has sentences at all (any phase): then phrase mode is only the first day's. */
+  function laterSentences() {
+    var A = ES.engine && ES.engine.items && ES.engine.items.adapt, X = ES.engine && ES.engine.items && ES.engine.items.data;
+    var all = function () { return !!(A && A.voicesWith(A.repairItems()).length > 0); };
+    try { return X && typeof X.using === 'function' ? X.using(null, all) : all(); } catch (e) { return false; }
+  }
+  /** In phrase mode, when sentences come later: one sentence saying so (the first day's phrases are not all of Repair). */
+  function laterNote() { return !sentences() && laterSentences() ? ' From your next day of training, whole sentences take their place.' : ''; }
   // Bet line and tips follow the build: the context half needs sentences (call-sign phrases carry no context).
   Object.defineProperty(M, 'bet', { enumerable: true, get: function () {
     return sentences() ? 'A general strategy, hold the sentence and then repair it, plus listening in the gaps.'
@@ -68,13 +87,18 @@
       where the lost word is always the sentence's last (R0 C4). Texts about later clues appear only then (C9). */
   function later() {
     var G = ES.engine && ES.engine.items && ES.engine.items.repair;
-    try { return !!(G && typeof G.hasLaterWords === 'function' && G.hasLaterWords()); } catch (e) { return false; }
+    try { return !!(G && typeof G.hasLaterWords === 'function' && inPhase(function () { return G.hasLaterWords(); })); } catch (e) { return false; }
   }
   M.hasLaterWords = later;
   // Home and map card (1.0.1, C9): in the 1.0 material the lost word is always the last one, so the clue comes before
   // it; "before and after" only once the build has lost words with words after them.
   Object.defineProperty(M.card, 'trains', { enumerable: true, get: function () {
+    if (!sentences()) return 'Words vanish under bursts of noise. Catch them through the gaps' + (laterSentences() ? '; whole sentences to rebuild them from come from your next day of training.' : '.');
     return 'Words vanish under bursts of noise. Rebuild them from what came before' + (later() ? ' and after.' : '.');   // as the guide's card
+  } });
+  // fix4-ui (FRESH-C 3): the card's bet names what the player meets now (call-sign phrases carry no sentence to hold)
+  Object.defineProperty(M.card, 'bet', { enumerable: true, get: function () {
+    return sentences() ? 'a general strategy: hold the sentence, then repair it' : 'listening in the gaps (whole sentences to repair from your next day of training)';
   } });
 
   function lostWord(t) { var m = t.meta || {}; return m.items && m.items[0] ? String(m.items[0]) : null; }
@@ -114,6 +138,9 @@
     s = s.charAt(0).toUpperCase() + s.slice(1);
     return /[.!?]["”’)\]]*$/.test(s) && !/\]$/.test(s) ? s : s + '.';
   }
+  /** A call-sign phrase ("Ruby, pan, seven."), the first day's items: no sentence, no context (fix4-ui: a sentence with
+      little context is still a sentence, and its texts say so). */
+  function isPhrase(t) { var m = t.meta || {}; return (m.relaxed || []).some(function (r) { return /call-sign/.test(r); }); }
   /** Whether the rest of the utterance carries a clue (a real sentence with some context, not a call-sign phrase). */
   function hasContext(t) {
     var m = t.meta || {};
@@ -134,7 +161,7 @@
     var parts = [];
     var f = k.dialOf('repair', 'fill');
     if (g && s.gap != null) parts.push(k.fmt(g, s.gap) + ' of the word lost');
-    if (c && s.context != null && hasContext(t)) parts.push(k.fmt(c, s.context));   // a call-sign phrase has none (FRESH-B M1)
+    if (c && s.context != null && !isPhrase(t)) parts.push(k.fmt(c, s.context));   // a call-sign phrase has none (FRESH-B M1)
     if (f && s.fill != null && Math.round(s.fill) >= 4) parts.push(k.fmt(f, s.fill));          // fading out, 2 words lost, babble
     return 'Repaired' + (parts.length ? ': ' + parts.join(', ') : '') + '.';
   }
@@ -152,7 +179,7 @@
     t.feedback = t.feedback || {};
     var whole = k.findReplay(t, /whole|clear/i);
     // 1.0.1 (plan A5): 1.0's "Again with the gap" is the with-words replay (the same sound, the words on screen)
-    t.feedback.replays = k.withWords(t, [{ label: hasContext(t) ? 'The whole sentence' : 'The whole phrase', audio: whole ? whole.audio : k.audioClean(t.audio) }]);
+    t.feedback.replays = k.withWords(t, [{ label: isPhrase(t) ? 'The whole phrase' : 'The whole sentence', audio: whole ? whole.audio : k.audioClean(t.audio) }]);
     return t;
   };
   M.review = function (t, result) {
@@ -180,7 +207,7 @@
   function weakClueStep() {
     var A = ES.engine && ES.engine.items && ES.engine.items.adapt, has = {};
     try { A.repairItems().forEach(function (it) { if (A.voicesWith([it]).length) has[it.pred] = 1; }); } catch (e) { has.lo = 1; }
-    var phrase = function (t) { return hasContext(t) ? null : 'A name, a word and a number give no clue to each other: listen for the word itself.'; };
+    var phrase = function (t) { return isPhrase(t) ? 'A name, a word and a number give no clue to each other: listen for the word itself.' : null; };
     if (has.lo) return { kind: 'practice', force: { dials: { gap: 1, context: 2, gate: 0, fill: 0 }, answerAt: [0] },
       textFor: function (t) { return phrase(t) || 'Now the sentence says little about the word: listen for the word itself.'; } };
     if (has.mid) return { kind: 'practice', force: { dials: { gap: 1, context: 1, gate: 0, fill: 0 }, answerAt: [0] },
@@ -189,7 +216,7 @@
       text: 'Now ' + lv('gap', 3, '75 %') + ' of the word is lost.' };
   }
   /** What the step's item is: a sentence or a call-sign phrase (the first sounds of a build may hold only phrases). */
-  function what(t) { return hasContext(t) ? 'sentence' : 'phrase'; }
+  function what(t) { return isPhrase(t) ? 'phrase' : 'sentence'; }
   function steps() {
     if (!sentences()) return phraseSteps();
     var v = K() ? K().verb() : 'tap';
@@ -205,7 +232,7 @@
         text: 'More of the word is lost now: ' + lv('gap', 2, '60 %') + '.' },
       weakClueStep(),
       { kind: 'caption', minMs: 3000, then: 'tap',
-        text: 'From here more of the word is lost and the clues thin out as you improve. After each answer you can hear it whole.' }
+        text: 'From here the gaps and the clues adapt to your answers, always near your edge. After each answer you can hear it whole.' }
     ];
   }
   /** While the build has only call-sign phrases ("Tyler, drum, eight."), the tutorial talks about phrases and gaps. */
@@ -223,7 +250,7 @@
       { kind: 'practice', force: { dials: { gap: 3, context: 0, gate: 0, fill: 1 }, answerAt: [0] },
         text: 'Now ' + lv('gap', 3, '75 %') + ' is lost, under softer noise.' },
       { kind: 'caption', minMs: 3500, then: 'tap',
-        text: 'From here the gaps grow and the phrase breaks up as you improve. After each answer you can hear it whole, then broken again with its words.' }
+        text: 'From here the gaps adapt to your answers, always near your edge. After each answer you can hear it whole.' + (laterSentences() ? ' From your next day of training, whole sentences take the place of these phrases.' : '') }
     ];
   }
   M.tutorial = {};

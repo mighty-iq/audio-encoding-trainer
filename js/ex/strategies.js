@@ -249,10 +249,19 @@
      and draws again (up to 16 forks of the rng, then 16 more from a wider voice pool) rather than reuse one, so the
      example, every practice step and every retry get their own item, and a retry never brings back words just shown;
      with tiny pools a repeat stays possible after 32 draws. */
-  var RECENT = {};
+  /* fix4-ui (FRESH-C 5): a practice item also avoids the answers of the two tutorial trials before it (Far's practice
+     asked for "cab" again after the example; Repair's crossed sets give every item of a voice the same four options,
+     so "pan" again could be answered from the example), when a draw allows it. */
+  var RECENT = {}, RECENT_ANS = {};
   function itemKey(t) {
     var m = (t && t.meta) || {};
     return String(m.text || (m.items || []).join(' ')).toLowerCase().replace(/[^a-z0-9 ]+/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function answersOf(t) {
+    return ((t && t.question && t.question.slots) || []).map(function (s) {
+      var a = s ? s.answer : null;
+      return String(a && typeof a === 'object' ? (a.id != null ? a.id : a.value) : a == null ? '' : a).toLowerCase().trim();
+    }).filter(Boolean);
   }
   function tutorialTrial(mod, step, i, rng) {
     var force = (step && step.force) || {}, dials = {};
@@ -260,7 +269,8 @@
     Object.keys(force.dials || {}).forEach(function (k) { dials[k] = force.dials[k]; });
     var items = ES.engine && ES.engine.items && ES.engine.items[mod.id], t = null;
     if (!rng && ES.core && ES.core.rng) rng = ES.core.rng('tutorial:' + mod.id + ':' + i);
-    var used = RECENT[mod.id] = RECENT[mod.id] || [], key = '';
+    var used = RECENT[mod.id] = RECENT[mod.id] || [], key = '', first = null, firstKey = '';
+    var shown = [].concat.apply([], RECENT_ANS[mod.id] = RECENT_ANS[mod.id] || []);
     for (var n = 0; n < 32; n++) {
       var r = !n ? rng : rng && typeof rng.fork === 'function' ? rng.fork('again' + n) : ES.core.rng(mod.id + ':' + i + ':again' + n);
       var c = null, setting = { dials: clone(dials), focus: force.focus || null, anchor: true, warmup: true };
@@ -270,11 +280,17 @@
       }
       if (!c && typeof mod.shim === 'function') c = mod.shim(r, setting);   // SHIM until the generator lands
       if (!c) break;
-      t = c; key = itemKey(c);
-      if (!key || used.indexOf(key) < 0) break;
+      var k = itemKey(c);
+      if (!first) { first = c; firstKey = k; }
+      if (k && used.indexOf(k) >= 0) continue;                              // an item shown in this run
+      if (!t) { t = c; key = k; }                                           // the first new item
+      if (!answersOf(c).some(function (a) { return shown.indexOf(a) >= 0; })) { t = c; key = k; break; }   // and no answer just shown
     }
+    if (!t) { t = first; key = firstKey; }                                  // tiny pools: a repeat stays possible
     if (!t) return null;
     if (key) { used.push(key); if (used.length > 16) used.shift(); }
+    RECENT_ANS[mod.id].push(answersOf(t));
+    if (RECENT_ANS[mod.id].length > 2) RECENT_ANS[mod.id].shift();
     if (!t.setting) t.setting = { dials: dials, focus: force.focus || null, anchor: true, warmup: true };
     if (t.seed == null) t.seed = rng && rng.seed;
     if (!t.ex) t.ex = mod.id;

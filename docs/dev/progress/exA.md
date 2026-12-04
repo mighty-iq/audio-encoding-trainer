@@ -228,3 +228,16 @@ Next: rerun ex_a_tutorial.py --miss once the shell fix lands; then final report.
   named for call-sign phrases, short ending. Kit: verb() 'pick' with a mouse, alike(), a run's items remembered.
 - Measured (390×844, immediate taps, one near miss and one full miss where there are steps): first scored trial's
   answers open at Far 44.5 s, Crowd 29.5 s, Strange 31.9 s, Repair 28.0 s, Conversation 50.9 s (one near miss).
+
+## 2026-12-04 09:24 UTC — fix4-ui (brief docs/dev/briefs/fix4-ui.md)
+- Far (43e2542, RV11b-C1): after a miss at 2 m or more the echo line follows meta.acoustics.drrDb: "the voice is still
+  about N dB louder than its echo" (≥ 1.5), "about as loud" (|drr| < 1.5), "about N dB louder" (to −6), "much louder …
+  by about N dB" (≤ −6); the relative fact (6 dB per doubling against 1 m) stays; echo times "3.4 s", not "3.409 s".
+- Repair (FRESH-C 3, RV11b-C2, C6): texts follow the pack phase of the player's next items (inPhase: a first-day
+  player gets call-sign phrases from the 'first' packs; sentences come from the next day of training): tutorial
+  (phrase steps, ending says when sentences come), card trains and bet (getters), Help goal; a little-context sentence
+  is a sentence in every text (isPhrase, not hasContext: its weak-clue step had said "a name, a word and a number");
+  Help: at four options every option fits, at the six-option step two words from other sentences join; endings
+  "adapt to your answers, always near your edge" (also Crowd's).
+- Kit (FRESH-C 5): a tutorial item also avoids the answers of the two tutorial trials before it, when a draw allows.
+- Tests: tests/unit/ex-fix4 (5). engine-m0 M0.3 reads the card with a fresh learner: request to fix4-engine.
