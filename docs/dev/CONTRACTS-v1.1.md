@@ -312,3 +312,29 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
   independent blind reader answering from question and options only scores ≤ chance + 0.05 (run by the lead with a
   fresh agent); (2) a "caught any word" responder (picks an option said anywhere in the exchange, uniform among those)
   ≤ chance + 0.10 in tests/sim; (3) R13's longest-talker responder stays within chance + 0.05.
+- R16 amended (2026-12-04 03:13 UTC; answers fix3-game's report and the unit check at be29593: improvers earn no
+  counted mark in eight weeks) A one-step gain cannot be certified dial by dial (per-dial posterior SD 2–3 steps), so
+  the level counts growth per exercise from pooled evidence. (1) At the end of an exercise's measuring week, freeze its
+  start model: the learner's posterior means for that exercise plus one calibration offset (an ability shift in
+  steps fitted so the frozen model's predicted accuracy equals the observed accuracy over the measuring week's scored
+  trials). (2) Over a window of the exercise's last N scored trials (N fixed; memory-possible, catch, set-aside and
+  listen-only trials left out), estimate the growth δ: the single ability shift, in steps, that best explains the
+  window's outcomes under the frozen start model, with its standard error from the Fisher information. (3) The
+  exercise has grown k half-steps when δ − 1.28·SE ≥ k/2 on two training days; the level is the sum over exercises
+  of the highest k reached, never taken away. Start marks stay shown as "where you started"; rungs, venue masteries
+  and Trace ceilings stay as achievements and count toward the level only through (3). Check (C3 sims, ≥ 4 seeds,
+  12 non-learners and 12 improvers × 56 days): improvers' median level ≥ 2 at day 28 and ≥ 4 at day 56; a non-learner's
+  median level at day 56 ≤ 10 % of an improver's; ≤ 5 % of players hold a counted half-step their true ability does
+  not support (true δ from the sim's abilities).
+- R16 second amendment (2026-12-04 03:47 UTC; answers fix3-game's report on the pooled test: one step moves accuracy
+  by about 4 points, so 120 trials give an SE of 1–1.3 steps, and per-dial start values are off by 2–7 steps; no
+  in-app measure certifies a one-step gain within weeks except the Lab's probes, which were designed for it). The
+  Earshot level describes what a player handles now; it makes no growth claim. Level = the number of rungs (absolute
+  levels of the dials, venue masteries, Trace ceilings) whose careful value from a fixed-size recent window of the
+  exercise's scored trials (memory-possible, catch, set-aside and listen-only trials left out) is past them on two
+  training days; never taken away. The measuring week shows "measuring", then the level appears as "your level". Texts
+  say "you handled X" (a fact), never "you improved"; claims of improvement come only from the Lab's verdicts. Season
+  goals are practice and variety goals (days trained, exercises, firsts), not growth goals. Check (C3 sims, ≥ 4 seeds,
+  12 non-learners and 12 improvers × 56 days): ≤ 5 % of players hold a counted rung their true ability does not support
+  at day 28 and at day 56; a non-learner's median level change from day 28 to day 56 ≤ 10 % of an improver's over the
+  same days; improvers' median level rises by ≥ 2 from day 14 to day 56.
