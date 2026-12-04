@@ -339,3 +339,37 @@ docs/dev/requests.md (18:13 proposal, superseded by m4-engine 18:29; replies 19:
   (dial name, then its value's start). All names whole at 360/390 px with and without the Note button; tutorial:
   .tut-count whole, its title takes the rest; own-voices practice splits "level" from its value.
 - tests/e2e/shell_fix2.py 33/33 (C and E). layout 549/549, m4 75/75, playtest 13/13, round2 42/42.
+
+## 2026-12-04 01:12 UTC — fix3-core started (brief docs/dev/briefs/fix3-core.md; resumable notes)
+Plan, in order: (1) H1 packs: js/engine/packs.js gets one table of target needs beyond data/packs.js tags
+(conversation → beds, …), clipsOf(spec)/packsOf(specs) (a complete walk incl. live seats and target.clips); the gate
+(js/ui/packgate.js) unions set.plan.clipPacks (fix3-game's shape, relayed 01:12) and reads plan.packs 'all' as phase
+null; tests/unit/engine-packs.test.mjs checks reach with a fake ES.core.loader (strict part needs fix3-items' filter:
+incidental draws use ES.core.loader.present at draw time); tests/e2e/shell_packs.py counts every pack loaded after a
+set's first trial starts. (2) M1 storage budget (store-merge caps, slimmer v2 row, NEAR_FULL_CHARS, the year test).
+(3) L1 SW pause (needs sw.js: asked the lead), L2 listen-block specs in the snapshot (flow.js is fix3-engine's: the
+snapshot's KEEP list), L6 pwa.test --release, L7 migration that throws.
+Probes (scratch, /tmp/fix3core, not committed): planner 3 players × 21 days — trials reading a pack the gate did not
+load: Conversation 376/376, Far 900/900, Echo 363/364, Crowd 814/1032, Voices 246/508, Strange 378/1176, Seek 30/162
+(+ seats, not walked by flow.clipsOf), Repair 0/772; first-day sets 0.
+
+## 2026-12-04 01:15 UTC — fix3-ui: plan (intent, written before the code; brief docs/dev/briefs/fix3-ui.md)
+Builder fix3-ui: shell, js/ex/**, js/lab/**, js/engine/items/seek.js, tools/build-{index,licences,single}.mjs,
+licences/ (new). Inputs: FRESH-A-11, FRESH-B-11 (not Conversation content), RV11-claims C11-03/05/06/07/08/10,
+RV11-code L5, RV11-stimuli S11-04, RV11-a11y (lead 01:20: M1–M5 and the Lows in my paths), fix3-core (01:31: Seek's
+incidental draws only from loaded packs, at draw time). Order of work (commit after each; resume from the first open):
+1. Tutorial runner (js/ui/tutorial.js): per-step tries (default 3), a partly-right answer moves on, retries say
+   "Another one" and never reuse an item shown in this run (kit RECENT keyed per run, not the last 5), Discord link
+   ≥ 44 px, "I didn't catch it"/New chip/desktop 1–4 keys explained at first sight. Far: 2 practice steps, shorter end
+   caption. Conversation: shorter example and captions. Voices: first pair far apart in pitch. Repair: wording per
+   fix3-items' new shape (ask the lead). Echo "Which name did you hear?".
+2. Answer box: selected key filled + tick, "Your answers:" filled at the first tap; typed hedge note (fix3-engine);
+   a11y M3 (typing layout while focus is in the answer box), L2 (focus after extra keys), L4 (typed marks announced).
+3. Trial view: L9/M5 (wait after a right answer; short live verdict; no speech over sounds), L1 (spaces between
+   paragraphs), M1 (condition in the heading and the announcement), M2 (label wraps / run text short), M4 (extras
+   hidden in sideways feedback), set summary marks labelled.
+4. Seek: an example step before the first timed board, how a board ends, time bar while tracing, Hear the voice
+   playing state, "paths turn", practice not counted as trial 1, pause sheet = header, mouse/keyboard wording, mouse
+   drag after keys; seek.js: progress only inside the band + honest text; loaded-pack draws (fix3-core).
+5. Home/Exercises reach, "1 of 40" explained. 6. Lab M3/M4/Lows, C11-07. 7. Texts C11-03/05/06/08/10, jargon,
+   headers at 360/390. 8. Licences (S11-04). 9. L5 logged n/correct. 10. Screenshots, suites, notes.
