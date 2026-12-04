@@ -214,8 +214,13 @@
     var b = noteButton(null, { cls: 'note-float' });
     b.id = 'pt-float';
     d.body.appendChild(b);
+    d.documentElement.classList.add('pt-note');                       // the page's right gutter clears the tab (FRESH-C 10)
   }
-  function unmountFloating() { var b = win.document && win.document.getElementById('pt-float'); if (b) b.parentNode.removeChild(b); }
+  function unmountFloating() {
+    var d = win.document, b = d && d.getElementById('pt-float');
+    if (b) b.parentNode.removeChild(b);
+    if (d) d.documentElement.classList.remove('pt-note');
+  }
 
   // ---- Saved for the developer: in a test build running as a claude.ai artifact, the report object goes to the
   // artifact's database as doc playtest/<deviceId>. Debounced; one write at a time; only off the trial and

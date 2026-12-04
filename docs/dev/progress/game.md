@@ -450,3 +450,13 @@ Resume: check `git log -- js/game` for the fix3 commits; numbers go in the final
   trials) against rung spacing and a 98 % bound. Options for the lead: amend the check to climbs on dials measured by
   day 28, or accept that the level also grows with what a player has tried.
 - Unit: game-* all pass except game-calib's R16 check (the change ratio); browser --only=game 213/213.
+
+## 2026-12-04 09:40 UTC — fix4-ui (brief docs/dev/briefs/fix4-ui.md; RV11b-claims C4, C7–C11, C14)
+- C4 rhythm.nextRoom: one gift per room (the 20 responses are 6 rooms), short names, rooms the variety record has not
+  seen in Far first; the card never says "new" and says "that you have heard in Far" when the record has it.
+- C7 Progress: "(Trace ceilings: from your last 12 boards)". C8: "A rung, once counted, stays counted." (Progress,
+  Home); marks.oldMarks(r) counts confirmed marks of earlier rules (test builds of 1.1 only) and Progress says they
+  count toward nothing, so a test player's level may read lower. C9 record.inviteText: "(and N more)" inside one
+  sentence. C10 season share text: singulars, "Rungs by exercise". C11 yardstick.due gives lastTier; the Home card
+  names a step up after two runs at 85 % or more. C14 "today's reading is lower".
+- Tests: tests/unit/game-fix4 (5).

@@ -156,14 +156,18 @@
     var c = G().window ? G().window.compact(p.trial, p.result) : null;
     if (c) (pendingRows[c.ex] = pendingRows[c.ex] || []).push(c.row);
   }
+  /** RV11b-C9: the rung invitation's text: "(and N more)" inside the sentence and one full stop, whatever the mark's own
+      text ends with (a Trace ceiling's has none), then the level. */
+  function inviteText(mk, more, level) {
+    return String(mk.text || mk.name || '').replace(/[\s.!?]+$/, '') + (more > 0 ? ' (and ' + more + ' more)' : '') + '.' + (level ? ' Earshot level ' + level.to + '.' : '');
+  }
   function onSet(p) {
     var sp = sessionPlan(p && p.index), news = settle(p, { plan: sp.plan });
     NEWS[sp.sid + ':' + (p && p.index)] = news;
     // the Chimera invitation between sets: a rung handled, else a milestone (one a set; bests
     // come through `pb`)
     var mk = news.marks[news.marks.length - 1], more = news.marks.length - 1;
-    if (mk) ES.hooks.emit('milestone', { title: 'You handled: ' + mk.name, text: mk.text + (more > 0 ? ' (and ' + more + ' more)' : '') +
-      (news.level ? ' Earshot level ' + news.level.to + '.' : '') });
+    if (mk) ES.hooks.emit('milestone', { title: 'You handled: ' + mk.name, text: inviteText(mk, more, news.level) });
     else if (news.milestones.length) {
       var m = news.milestones[news.milestones.length - 1], mm = news.milestones.length - 1;
       ES.hooks.emit('milestone', { title: 'Milestone: ' + m.name, text: m.text + (mm > 0 ? ' (and ' + mm + ' more)' : '') });
@@ -181,6 +185,6 @@
     ES.hooks.on('cast:met', function (p) { if (p && p.voice && G().cast.noteMet(p.voice)) pendingMet[p.voice] = 1; });
   }
 
-  ES.game.record = { settle: settle, onTrial: onTrial, onSet: onSet, newsFor: newsFor, _news: NEWS, _asked: ASKED, _lowerFirst: lowerFirst, dateWords: dateWords,
+  ES.game.record = { settle: settle, onTrial: onTrial, onSet: onSet, inviteText: inviteText, newsFor: newsFor, _news: NEWS, _asked: ASKED, _lowerFirst: lowerFirst, dateWords: dateWords,
     _pendingRows: function () { return pendingRows; } };
 })(typeof window !== 'undefined' ? window : globalThis);

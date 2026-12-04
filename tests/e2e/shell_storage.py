@@ -3,7 +3,7 @@ version (read-only banner, nothing overwritten), full storage (early warning, th
 and two tabs (a change in one shows in the other; changes to different fields in both tabs all survive)."""
 import json
 
-from harness import Checks, new_tab, wait_ready, close_sheets, wait_state, answer_current, preset, shot
+from harness import Checks, new_tab, wait_ready, close_sheets, wait_state, answer_current, preset, shot, skip_tutorial
 
 FILL = """(() => { try {
   if (localStorage.getItem('zz-fill-0') !== null) return;
@@ -35,7 +35,7 @@ def run(h):
     shot(pg, 'storage_blocked_390')
     pg.click('[data-start]')
     pg.wait_for_selector('[data-skip-tutorial]', timeout=8000)
-    pg.click('[data-skip-tutorial]')
+    skip_tutorial(pg)
     wait_state(pg, 'answer', 15000)
     c.ok(pg.locator('.tb-chip').count() == 1, 'blocked: a Not saved chip in the trial bar')
     answer_current(pg, True)

@@ -474,3 +474,10 @@ from the first open one; per-task notes below as they land):
   offline context that never renders, at app:ready or when headphones go on) ≥ 700 ms before ES.audio.warm().
   After: 10/10 speaker runs and 10/10 headphone runs (hrtfOk true) reload fine under CPU load; bare page 5/30 stuck
   → 0/30 with the preload. tests/unit/ui-sound (3). Request to the audio owner for render-native.js (requests.md).
+- 09:40 UTC — task 5/6 shell texts and layout: Today's example uses a trial-counted row, or says "N Conversation
+  trials, each counted as 2" (RV11b-C3, FRESH-C 7), and its lead says the plan rotates and any exercise can be played;
+  the week card says why sessions with answers did not count (FRESH-C 6: a set played at least halfway; fixed sets
+  apart); "Not there" tip (C12); ring labels drawn above the room outline with a halo, 8.5 units (FRESH-C 8);
+  tutorial header stacks title and count under 560 px (9); Skip asks first ("Skip the tutorial?", Back / Skip it;
+  harness.skip_tutorial; 13); the floating Note keeps a clear right gutter (pt-note) and the bar's pencil is 44 px
+  (10); light welcome and invitation links are 44 px targets (11); Exercises header sticky (14).

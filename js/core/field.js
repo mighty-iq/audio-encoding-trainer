@@ -61,12 +61,13 @@
     // Cross-hairs and rings: the paper the voices sit on.
     svg.appendChild(U.svg('line', { class: 'f-axis', x1: -R - 6, y1: 0, x2: R + 6, y2: 0 }));
     svg.appendChild(U.svg('line', { class: 'f-axis', x1: 0, y1: -R - 6, x2: 0, y2: R + 6 }));
+    var distLabels = [];                          // drawn after the room outline, on their halo (fix4-ui, FRESH-C 8)
     if (metric) {
       rings.forEach(function (d, i) {
         var r = U.round(d * k, 2);
         svg.appendChild(U.svg('circle', { class: 'f-ring' + (i === rings.length - 1 ? ' f-ring-outer' : ''), r: r, cx: 0, cy: 0 }));
         if (showLabels) {
-          svg.appendChild(U.svg('text', { class: 'f-dist', x: U.round(r * 0.7071 + 2, 2), y: U.round(r * 0.7071 + 7, 2) }, U.fmtM(d)));
+          distLabels.push(U.svg('text', { class: 'f-dist', x: U.round(r * 0.7071 + 2, 2), y: U.round(r * 0.7071 + 8, 2) }, U.fmtM(d)));
         }
       });
     } else {
@@ -81,6 +82,7 @@
       svg.appendChild(U.svg('rect', { class: 'f-room', x: U.round((cx - w / 2) * k, 2), y: U.round((-cy - dd / 2) * k, 2),
         width: U.round(w * k, 2), height: U.round(dd * k, 2), rx: 3 }));
     }
+    distLabels.forEach(function (t) { svg.appendChild(t); });
 
     // You: a dot with a short tick pointing ahead.
     svg.appendChild(U.svg('line', { class: 'f-you-tick', x1: 0, y1: -5.5, x2: 0, y2: -11 }));

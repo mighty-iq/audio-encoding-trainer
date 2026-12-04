@@ -24,7 +24,7 @@
     kids.push(el('p', { class: 'g-level', 'data-level': lv.level, 'data-level-measuring': lv.measuring ? '' : null }, [el('span', { class: 'g-level-lab' }, lv.measuring ? 'Earshot level' : 'Your level'),
       el('span', { class: 'g-level-num' }, levelText(lv))]));
     if (lv.measuring) kids.push(el('p', { class: 'hint' }, 'Measuring' + (lv.until ? ' until ' + G.record.dateWords(lv.until) : ' your first week') + '. Then your level counts the rungs you handle: steps on each exercise’s ladders, venues mastered and Trace ceilings, each seen on two training days.'));
-    else if (!lv.level) kids.push(el('p', { class: 'hint' }, 'Your level counts the rungs you handle now: steps on each exercise’s ladders, venues mastered and Trace ceilings, each seen on two training days. None is ever taken away.'));
+    else if (!lv.level) kids.push(el('p', { class: 'hint' }, 'Your level counts the rungs you handle now: steps on each exercise’s ladders, venues mastered and Trace ceilings, each seen on two training days. A rung, once counted, stays counted.'));
     else if (lv.band > 1) kids.push(el('p', { class: 'hint', 'data-band': lv.band }, 'The ± is wider after time away from some exercises: we are less sure of today’s ear. The number never drops; a sitting narrows the band again.'));
     if (se && !se.ended) kids.push(el('p', { class: 'hint', 'data-season': se.i }, 'Season ' + se.i + ' · ' + U().plural(se.daysLeft, 'day') + ' left · ' +
       (se.progress ? 'goal ' + se.progress.have + ' of ' + se.progress.need + (se.progress.done ? ' (reached)' : '') : 'no goal picked yet')));
@@ -98,8 +98,10 @@
     var rm = gift.room, nm = rm.name || 'room';
     if (rm.clip && !running()) G.ui.preload([rm.clip.id, rm.id]);
     var echo = typeof rm.rt60 === 'number' ? ' (about ' + K().num(rm.rt60, 1) + ' s of echo)' : '';
+    // RV11b-C4: never "new" (Far may have played it): the record says whether it has
     var box = card('data-game-gift', [el('p', { class: 'eyebrow mono' }, 'Welcome back'),
-      el('p', null, 'A small gift for coming back: a new room. Hear ' + (rm.voice || 'a voice you know') + ' in a real ' + nm + echo + ', a room measured for its echo.')]);
+      el('p', null, 'A small gift for coming back: a real room. Hear ' + (rm.voice || 'a voice you know') + ' in a ' + nm + echo + ', a room measured for its echo' +
+        (rm.heard ? ' that you have heard in Far.' : ', one of the rooms that Far plays.'))]);
     var bt = ES.ui.button('Hear the ' + nm, { kind: 'primary', small: true, disabled: running(), attrs: { 'data-gift-room': rm.id }, onClick: function () {
       bt.disabled = true;
       K().update(function (g) { G.rhythm.give(g, gift, K().now()); });
@@ -131,7 +133,10 @@
     if (!due) return null;
     return card('data-game-yard', [el('p', { class: 'eyebrow mono' }, 'Yardstick · ' + due.name),
       el('p', { class: 'hint' }, due.first ? 'A short set at a fixed setting (about two minutes). In two weeks the same setting returns with new items, and Progress sets the two results side by side.'
-        : 'The same fixed setting as last time, with new items (about two minutes): its result sits beside the earlier ones, apart from the sets that follow your edge.'),
+        // RV11b-C11: after two runs at 85 % or more the setting moves one step harder (yardstick.js), and the card says so
+        : typeof due.lastTier === 'number' && typeof due.tier === 'number' && due.tier > due.lastTier
+          ? 'One step harder than last time, after two runs at ' + Math.round(G.yardstick.P.upP * 100) + ' % or more, with new items (about two minutes): this run is the first at the new setting, and later ones sit beside it.'
+          : 'The same fixed setting as last time, with new items (about two minutes): its result sits beside the earlier ones, apart from the sets that follow your edge.'),
       ES.ui.button('Play the yardstick', { small: true, disabled: running(), attrs: { 'data-yard-play': due.ex }, onClick: function () { G.ui.startPlan(G.yardstick.plan(due.ex)); } })]);
   }
   function seasonEndCard(r, now) {

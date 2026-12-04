@@ -97,7 +97,7 @@
     id: 'matrix', name: 'Matrix', distance: 'near–mid', reach: 'close to training', minutes: 3, core: true, proc: 'matrix-1', n: 20,
     unit: 'dB', better: -1, sigmaW: 0.6, sigmaX: 0.3, practice: { c0: 0.5, sd: 0.4, q: 0.35 }, ref: { m: -6, s: 2 },
     short: 'Five-word sentences in steady noise, from voices you never train with.',
-    measures: 'The noise level at which you catch half the words. Lower (more negative) is better.',
+    measures: 'The voice’s level against the noise when you catch half the words. Lower (more negative) is better.',   // RV11b-C13
     reads: { who: 'the voice', vs: 'the noise' },   // fix3-ui (FRESH-B M4): the result in words (runner.js betterLine)
     answerHow: 'Tap one word in each column: the name, verb, number, kind and object you heard. Guess when unsure.',
     temper: 1, targets: [0.7, 0.5], grid: { lo: -22, hi: 12, step: 0.25, mu: -6, sd: 6, slopes: [0.08, 0.11, 0.15, 0.2, 0.26], slopeW: [1, 2, 3, 2, 1],
@@ -143,7 +143,7 @@
     id: 'digits', name: 'Digits', distance: 'mid', reach: 'a step from training', minutes: 2.5, core: true, proc: 'digits-1', n: 24,
     unit: 'dB', better: -1, sigmaW: 0.9, sigmaX: 0.4, practice: { c0: 0.3, sd: 0.4, q: 0.35 }, ref: { m: -9, s: 2 },
     short: 'Three digits in steady noise, spoken by real people you never train with.',
-    measures: 'The noise level at which you get half of the triplets fully right. Lower is better.',
+    measures: 'The voice’s level against the noise when you get half of the triplets fully right. Lower (more negative) is better.',   // RV11b-C13
     reads: { who: 'the digits', vs: 'the noise' },
     answerHow: 'Type the three digits in the order you heard them, then OK: they also send by themselves a moment after the third, and ⌫ corrects. Guess when unsure.',
     available: function () {

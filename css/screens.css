@@ -26,6 +26,7 @@
 .wr-seg.is-on { stroke: var(--ink); }
 .wr-num { font: 600 22px var(--mono); fill: var(--ink); text-anchor: middle; }
 .week-text p { margin: 0; }
+.week-text p.week-why { margin-top: 4px; }
 .venue p:last-child { margin-bottom: 0; }
 .index ul { list-style: none; margin: 22px 0 0; padding: 0; border-top: 1px solid var(--rule); }
 .index-row { display: grid; grid-template-columns: 6.6em minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 54px; padding: 8px 2px;
@@ -64,7 +65,7 @@
 .tb-chip { flex: none; }
 /* Test builds: the in-bar Note stays small so titles and the step count keep their room (RV P19). */
 .tb-note { flex: none; padding: 0 8px; min-width: 0; font-size: 12px; }
-@media (max-width: 420px) { .tb-note { width: 36px; padding: 0; font-size: 0; } .tb-note::before { content: '✎'; font-size: 16px; } }
+@media (max-width: 420px) { .tb-note { width: var(--tap); padding: 0; font-size: 0; } .tb-note::before { content: '✎'; font-size: 16px; } }   /* FRESH-C 10: a 44 px target */
 .dots { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .dots li { flex: 1; height: 4px; border-radius: 2px; background: var(--rule-2); }
 .dots li.is-done { background: var(--ink-3); }
@@ -167,6 +168,11 @@
 .tut-count { flex: none; font-size: 12px; color: var(--ink-3); }
 /* The tutorial's step count stays whole; its longer title ("How to play: …") takes the room left. */
 .tut-bar .tb-title { flex-shrink: 1; min-width: 0; max-width: none; }
+/* fix4-ui (FRESH-C 9): on a phone the count goes under the title, so "How to play: Conversation" is never cut */
+@media (max-width: 560px) {
+  .tut-bar .tut-line { flex-direction: column; align-items: flex-start; gap: 1px; }
+  .tut-bar .tut-line .tb-title { max-width: 100%; }
+}
 .tut-caption { margin: 0; text-align: center; font-size: var(--fs-2); font-weight: 600; }
 .tut-next-inline { display: block; font: 400 12px/1.4 var(--mono); color: var(--ink-3); }
 /* FRESH-A p-072: once the example has played (or the answer is marked) the "Next: listen…" hint has done its job,
@@ -265,6 +271,9 @@
 .btn-one { margin-top: 2px; }
 .t-explain { margin: 2px 0 0; font-size: var(--fs-1); }
 .ex-row { padding: 14px 16px; scroll-margin-top: 8px; }
+/* fix4-ui (FRESH-C 14): the header with Back stays at the top of the long list; a jump lands each card below it */
+.exercises > .page-head { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: 0 -4px; padding-left: 4px; padding-right: 4px; }
+.exercises .ex-row { scroll-margin-top: 72px; }
 .ex-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ex-head .h-small { margin: 0; }
 .ex-short { margin: 6px 0 2px; }

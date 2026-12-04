@@ -144,7 +144,7 @@
       }
       var tips = [];
       if (agKey && !cardSeen('x-again')) { tips.push('Not sure? “I didn’t catch it” replays it louder and counts as a miss.'); tipIds.push('x-again'); }
-      if (ntKey && !cardSeen('x-notthere')) { tips.push('“Not there”: the voice you follow said nothing.'); tipIds.push('x-notthere'); }
+      if (ntKey && !cardSeen('x-notthere')) { tips.push('“Not there”: the voice you follow did not say the words this time.'); tipIds.push('x-notthere'); }
       if (tips.length) extrasTip = U.el('p', { class: 'hint answer-tip', 'data-extras-tip': '' }, tips.join(' '));
       return extras;
     }

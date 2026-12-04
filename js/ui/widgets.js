@@ -23,6 +23,15 @@
     var log = ES.core.store.peek('log'), wk = U.weekKey(), real = ES.ui.session.realAvailable();
     return (log.sessions || []).filter(function (s) { return U.weekKey(s.start) === wk && (!s.demo || !real) && counts(s); }).length;
   }
+  /** Sessions this week with answered trials that the week does not count (every set ended before halfway, or a fixed
+      set alone: the Daily minute, the weekly night out, a yardstick), for the line that says why (FRESH-C 6). */
+  function uncountedThisWeek() {
+    var log = ES.core.store.peek('log'), wk = U.weekKey(), real = ES.ui.session.realAvailable();
+    return (log.sessions || []).filter(function (s) {
+      var answered = typeof s.answered === 'number' ? s.answered >= 1 : (s.sets || []).some(function (x) { return x && (x.n | 0) >= 1; });
+      return U.weekKey(s.start) === wk && (!s.demo || !real) && answered && !counts(s);
+    }).length;
+  }
   function sessionsToday() {
     var log = ES.core.store.peek('log'), d = U.dayKey(), real = ES.ui.session.realAvailable();
     return (log.sessions || []).filter(function (s) { return U.dayKey(s.start) === d && (!s.demo || !real) && counts(s); }).length;
@@ -59,9 +68,11 @@
       : n < GOOD_RHYTHM[0] ? 'Four or five sessions a week make a good rhythm. Missed days cost nothing.'
       : n <= GOOD_RHYTHM[1] ? 'You are in the good rhythm for this week. Extra sessions are welcome, never needed.'
       : 'Beyond the good rhythm this week. Sleep between sessions helps learning settle; extra sessions are never needed.';
+    var why = uncountedThisWeek() ? 'A session counts once one of its sets is played at least halfway (fixed sets such as the Daily minute do not count here).' : '';
     return U.el('section', { class: 'card week', 'aria-label': 'This week', 'data-week-plan': p ? String(p) : '' }, [
       weekRing(n, p),
-      U.el('div', { class: 'week-text' }, [U.el('h2', { class: 'h-small' }, 'This week · ' + U.plural(n, 'session')), U.el('p', { class: 'hint' }, text)])
+      U.el('div', { class: 'week-text' }, [U.el('h2', { class: 'h-small' }, 'This week · ' + U.plural(n, 'session')), U.el('p', { class: 'hint' }, text),
+        why ? U.el('p', { class: 'hint week-why', 'data-week-why': '' }, why) : null])
     ]);
   }
   /** ✓/✕ glyphs for the trials of a finished set (shown only after the set). */

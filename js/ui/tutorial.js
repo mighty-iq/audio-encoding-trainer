@@ -98,10 +98,12 @@
     cur = { timer: null, view: null, aborted: false };
     var count = U.el('span', { class: 'mono tut-count' });
     var host = U.el('div', { class: 'tut-host' });
-    var skip = U.el('button', { type: 'button', class: 'btn btn-ghost btn-small', 'data-skip-tutorial': '', on: { click: function () { finish(true); } } }, 'Skip');
+    // fix4-ui (FRESH-C 13): Skip asks first and says what happens; the step on screen waits meanwhile
+    var skip = U.el('button', { type: 'button', class: 'btn btn-ghost btn-small', 'data-skip-tutorial': '', 'aria-label': 'Skip the tutorial', on: { click: function () { askSkip(); } } }, 'Skip');
     root.appendChild(U.el('div', { class: 'tut trial' }, [
       U.el('header', { class: 'trial-bar tut-bar' }, [
-        U.el('div', { class: 'tb-mid' }, [U.el('div', { class: 'tb-line' }, [U.el('span', { class: 'tb-title' }, 'How to play: ' + info.name), count])]),
+        // FRESH-C 9: on a phone the step count goes under the title, so the exercise's name is never cut
+        U.el('div', { class: 'tb-mid' }, [U.el('div', { class: 'tb-line tut-line' }, [U.el('span', { class: 'tb-title' }, 'How to play: ' + info.name), count])]),
         ES.core.playtest.enabled() ? ES.core.playtest.noteButton(function () { return 'tutorial:' + exId + ':' + (k + 1); }, { cls: 'tb-note' }) : null,
         skip]),
       host]));
@@ -229,6 +231,23 @@
         ES.ui.button(params.resume ? 'Back to the set' : 'Start the set', { kind: 'primary', wide: true, attrs: { 'data-continue': '' }, onClick: function () { finish(false); } })
       ]));
       U.focus(host.querySelector('[data-step="end"] [data-continue]'));
+    }
+    function askSkip() {
+      if (!cur || cur.aborted || cur.asking) return;
+      var s = ES.ui.session, set = !params.resume && s.active() && s.currentSet() && s.currentSet().exId === exId && !s.currentSet().results.length;
+      var v = cur.view, paused = false;
+      if (v && typeof v.pause === 'function' && (!v.state || v.state() !== 'paused')) { try { v.pause(); paused = true; } catch (e) { paused = false; } }
+      cur.asking = true;
+      var h = ES.ui.sheet({ title: 'Skip the tutorial?', role: 'alertdialog', cls: 'sheet-skip',
+        body: (set ? 'The set starts at once, with no practice: its first trial counts.' : 'You leave the tutorial here.') + ' Help can replay the tutorial at any time.',
+        actions: [{ label: 'Back to the tutorial', kind: 'secondary', value: 'back', attrs: { 'data-skip-cancel': '' } },
+          { label: 'Skip it', kind: 'primary', value: 'skip', attrs: { 'data-skip-confirm': '' } }] });
+      h.closed.then(function (val) {
+        if (!cur || cur.aborted) return;
+        cur.asking = false;
+        if (val === 'skip') { finish(true); return; }
+        if (paused && cur.view === v && typeof v.resume === 'function') { try { v.resume(); } catch (e) { /* the step goes on from its own button */ } }
+      });
     }
     function finish(skipped) {
       if (!cur || cur.aborted) return;

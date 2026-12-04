@@ -240,6 +240,13 @@
   }
   /** Does a confirmed mark count toward the level: a rung, a mastery or encore, a Trace ceiling. */
   function counted(m) { return !!m && typeof m.c === 'number' && !!COUNTED[m.kind]; }
+  /** RV11b-C8: confirmed marks of earlier rules (steps beyond a start, growth and yardstick marks), which only test builds
+      of 1.1 wrote: they stay in the record and count toward nothing, so a test player's level may read lower after the
+      update; Progress says why. */
+  function oldMarks(r) {
+    var ms = obj(obj(r).marks);
+    return Object.keys(ms).filter(function (id) { var m = ms[id]; return !!m && typeof m.c === 'number' && !COUNTED[m.kind] && !m.start; }).length;
+  }
   /** Rungs confirmed (what the level counts), newest first: [{id, kind, ex, name, text, at}]. */
   function confirmed(r) {
     var ms = obj(obj(r).marks);
@@ -393,5 +400,5 @@
   ES.game.marks = { P: P, DAY: DAY, TRACE: TRACE, families: families, step: step, stepWords: stepWords, measuring: measuring, noteSet: noteSet, check: check,
     pass: pass, passAs: passAs, traceMeter: traceMeter, traceYardDrop: traceYardDrop, counts: counts, counted: counted, countTop: countTop,
     describe: describe, confirmed: confirmed, level: level, meters: meters, noteMeter: noteMeter, bests: bests, dayKey: dayKey, contexts: contexts,
-    windowMap: windowMap, throughWindow: throughWindow, careful: careful, boundPct: boundPct };
+    windowMap: windowMap, throughWindow: throughWindow, careful: careful, boundPct: boundPct, oldMarks: oldMarks };
 })(typeof window !== 'undefined' ? window : globalThis);

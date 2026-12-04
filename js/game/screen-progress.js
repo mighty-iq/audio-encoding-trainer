@@ -68,8 +68,10 @@
       el('p', { class: 'g-level', 'data-level-measuring': lv.measuring ? '' : null }, [el('span', { class: 'g-level-lab' }, lv.measuring ? 'Earshot level' : 'Your level'), el('span', { class: 'g-level-num' }, G.home.levelText(lv))]),
       el('p', { class: 'g-note' }, (lv.measuring ? 'Measuring' + (lv.until ? ' until ' + G.record.dateWords(lv.until) : ' your first week') + '. ' : '') +
         'Your level counts the rungs you handle: steps on each exercise’s ladders in real units, venues mastered and Trace ceilings. A rung counts when your recent scored trials of that exercise (up to the last ' + G.window.P.n +
-        ') show it on the careful side (the ' + G.marks.boundPct() + ' % bound), on two training days, the second time on mostly new trials. It says what you handle, not how far you have come: the Lab’s check-ins measure change. Nothing is ever taken away. ' +
+        ') show it on the careful side (the ' + G.marks.boundPct() + ' % bound), on two training days, the second time on mostly new trials (Trace ceilings: from your last ' + G.marks.P.traceN + ' boards). It says what you handle, not how far you have come: the Lab’s check-ins measure change. A rung, once counted, stays counted. ' +
         (lv.band > 1 ? 'The ± is wider after time away from some exercises; it narrows again as you train them.' : 'The ± says how sure the number is today; it widens after time away and never lowers the number.')),
+      // RV11b-C8: a record from a test build of 1.1 keeps its earlier marks, which this level does not count
+      G.marks.oldMarks(r) ? el('p', { class: 'g-note', 'data-old-marks': G.marks.oldMarks(r) }, U().plural(G.marks.oldMarks(r), 'mark') + ' from a test build of 1.1 (steps beyond your start, growth and yardstick marks) stay in your record but count toward nothing: this level counts rungs only, so it may read lower than the test build did.') : null,
       el('div', { class: 'g-row' }, [el('span', { class: 'g-note' }, 'This week: ' + st.done + ' of ' + st.n + ' sittings · sittings in all: ' + st.total),
         el('a', { href: '#season', class: 'g-link', 'data-go': 'season' }, se ? 'Season ' + se.i + (se.goal ? ' · goal ' + se.progress.have + ' of ' + se.progress.need : ' · pick a goal') : 'Seasons')])]);
   }
@@ -89,7 +91,7 @@
       var n = m.next, pct = Math.round(n.frac * 100);
       kids.push(el('div', { class: 'g-bar', role: 'img', 'aria-label': 'Next rung ' + pct + ' % of the way' }, [el('span', { style: 'width:' + pct + '%' })]));
       kids.push(el('p', { class: 'g-note', 'data-next-rung': m.ex }, (n.pending ? 'Handled on one day; a second training day confirms it: ' : 'Next: ') + lowerFirst(n.goal) + ' (now ' + n.nowText + ' on the careful side, from your last ' + U().plural(n.n, 'trial') + ' on this scale).' +
-        (n.held ? ' The bar holds the furthest you have reached toward it; today’s reading is a little lower.' : '')));
+        (n.held ? ' The bar holds the furthest you have reached toward it; today’s reading is lower.' : '')));
     }
     return el('li', { class: 'g-meter', 'data-meter': m.ex }, kids);
   }

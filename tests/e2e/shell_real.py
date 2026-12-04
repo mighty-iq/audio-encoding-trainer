@@ -2,7 +2,7 @@
 when the planner, the audio engine and voice clips are present. Starts a session on a phone size, skips any
 tutorial, plays and answers real trials (rendered by ES.audio, scored by ES.engine.flow), ends the set from the
 pause sheet and checks what was logged. Errors from other owners' files are reported as warnings."""
-from harness import ROOT, Checks, new_tab, file_url, wait_ready, close_sheets, wait_state, answer_current, layout, shot, preset
+from harness import ROOT, Checks, new_tab, file_url, wait_ready, close_sheets, wait_state, answer_current, layout, shot, preset, skip_tutorial
 
 
 def tutorial_then_set(h, c, ex='crowd'):
@@ -85,7 +85,7 @@ def run(h):
         for _ in range(4):
             for _ in range(3):   # a tutorial or a set intro may come first
                 if pg.locator('[data-skip-tutorial]').count():
-                    pg.click('[data-skip-tutorial]')
+                    skip_tutorial(pg)
                 if pg.locator('[data-intro-start]').count():
                     pg.click('[data-intro-start]')
                 pg.wait_for_timeout(200)

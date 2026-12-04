@@ -67,19 +67,34 @@
     var rm = nextRoom(r);
     return rm ? { week: wk, forWeek: last, room: rm } : null;
   }
-  /** Once every cast voice is met (RV11-play P7): the next measured room not given yet (the D3 rooms, kind 'rir', in the
-      manifest's order), heard with a sentence of a cast voice already met. {id, name, rt60, dist, size, clip} or null. */
+  /** A measured room's short name: "church hall", not "church hall (Aula Carolina, Aachen)" (RV11b-C4). */
+  function roomName(c) { return String((c.room && c.room.name) || String(c.text || '').split(',')[0] || 'room').replace(/\s*\(.*\)\s*$/, '').trim(); }
+  /** Measured responses the player has heard in Far, from the game's weekly variety record (its last ten weeks). */
+  function heardIr(r) {
+    var out = {}, v = obj(obj(r).variety);
+    Object.keys(v).forEach(function (w) { (obj(v[w]).r || []).forEach(function (k) { if (/^ir:/.test(k)) String(k).slice(3).split('+').forEach(function (id) { out[id] = 1; }); }); });
+    return out;
+  }
+  /** Once every cast voice is met (RV11-play P7): a measured room (the D3 rooms, kind 'rir') not given yet, heard with a
+      sentence of a cast voice already met. fix4-ui (RV11b-C4): the 20 responses are 6 rooms at several distances, so a
+      gift is a room, never one given before under another distance, and rooms the variety record has not seen in Far come
+      first (heard: true says the record has). {id, name, rt60, dist, size, heard, clip, voice} or null. */
   function nextRoom(r) {
     var M = ES.data && ES.data.manifest && ES.data.manifest.clips;
     if (!M) return null;
-    var given = obj(obj(r).gifts), room = null;
-    Object.keys(M).some(function (id) {
+    var given = obj(obj(r).gifts), heard = heardIr(r), gotName = {}, heardName = {}, first = {}, order = [];
+    Object.keys(M).forEach(function (id) {
       var c = M[id];
-      if (!c || c.kind !== 'rir' || given[id] || !c.room) return false;
-      room = { id: id, name: c.room.name || String(c.text || '').split(',')[0], rt60: c.rt60, dist: c.room.dist, size: c.room.size || 'medium' };
-      return true;
+      if (!c || c.kind !== 'rir' || !c.room) return;
+      var nm = roomName(c);
+      if (given[id]) gotName[nm] = 1;
+      if (heard[id]) heardName[nm] = 1;
+      if (!first[nm]) { first[nm] = { id: id, c: c }; order.push(nm); }
     });
-    if (!room) return null;
+    var cand = order.filter(function (nm) { return !gotName[nm]; });
+    if (!cand.length) return null;
+    var pick = cand.filter(function (nm) { return !heardName[nm]; })[0] || cand[0], f = first[pick];
+    var room = { id: f.id, name: pick, rt60: f.c.rt60, dist: f.c.room.dist, size: f.c.room.size || 'medium', heard: !!heardName[pick] };
     var cast = ES.game.cast && typeof ES.game.cast.list === 'function' ? ES.game.cast.list() : [];
     for (var i = 0; i < cast.length; i++) { var cl = introClip(cast[i].id || cast[i].voice); if (cl) { room.clip = cl; room.voice = cast[i].name; break; } }
     return room.clip ? room : null;

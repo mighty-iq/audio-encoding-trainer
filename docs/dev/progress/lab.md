@@ -328,3 +328,6 @@ and answer speed.
   worse/better" without a margin; every result says which way is better (probe.reads: Matrix, Digits, Two voices,
   Open); pause sheet: ending leaves today's baseline block open. probes: C11-07 wording. Digits: OK key, the third
   digit sends after 1.5 s (⌫ corrects), Enter sends. lab_common taps OK.
+
+## 2026-12-04 09:40 UTC — fix4-ui (RV11b-C13)
+- js/lab/probes.js: Matrix and Digits cards name the voice's level against the noise, as their result line does.

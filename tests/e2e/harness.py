@@ -222,6 +222,13 @@ def wait_ready(page, timeout=15000):
     page.wait_for_function("() => window.ES && ES.app && ES.app.booted && document.documentElement.classList.contains('ready')", timeout=timeout)
 
 
+def skip_tutorial(page, timeout=8000):
+    """Skip a running tutorial: its Skip asks first (fix4-ui, FRESH-C 13), so press Skip, then "Skip it". page may be a
+    Page or a Frame/FrameLocator."""
+    page.locator('[data-skip-tutorial]').first.click(timeout=timeout)
+    page.locator('[data-skip-confirm]').first.click(timeout=timeout)
+
+
 def close_sheets(page):
     """Dismiss the Chimera pop-up (full or light) and any other sheet with its primary button."""
     for _ in range(4):

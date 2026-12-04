@@ -78,7 +78,7 @@
       if (!(s.last >= now - P.every * DAY)) return;                         // trained in the last two weeks
       var y = yrec(r, ex), lr = lastRun(y);
       if (lr && now - lr.at < P.dueDays * DAY) return;
-      out.push({ ex: ex, name: exName(ex), tier: y && typeof y.tier === 'number' ? y.tier : null, first: !lr, last: lr ? lr.at : null });
+      out.push({ ex: ex, name: exName(ex), tier: y && typeof y.tier === 'number' ? y.tier : null, first: !lr, last: lr ? lr.at : null, lastTier: lr ? lr.tier : null });
     });
     return out;
   }

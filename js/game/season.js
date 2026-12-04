@@ -126,15 +126,16 @@
     return { i: s.i, start: s.start, end: end, at: now, marks: ms.length, families: fams, level0: s.level0 || 0, level1: ms.length + (s.level0 || 0),
       voices: voices, venues: venues, dailies: dailies, sittings: sittings, goal: s.goal ? { text: s.goal.text, have: pg.have, need: pg.need, done: pg.done } : null };
   }
+  function pl(n, one) { return n + ' ' + (n === 1 ? one : one + 's'); }   // RV11b-C10
   /** Text of a season card for chats: the nickname only, and the Chimera link. */
   function shareText(c, opts) {
     opts = opts || {};
     if (!c) return '';
     var fam = Object.keys(c.families).map(function (ex) { return exName(ex) + ' ' + c.families[ex]; }).join(', ');
     return ['Earshot · Season ' + c.i + (opts.nickname ? ' · ' + opts.nickname : ''),
-      c.marks + ' rungs handled · Earshot level ' + c.level0 + ' → ' + c.level1,
-      fam ? 'Marks by exercise: ' + fam : null,
-      (c.voices ? c.voices + ' new voices · ' : '') + (c.venues.length ? c.venues.length + ' venues opened · ' : '') + (c.sittings !== null ? c.sittings + ' sittings' : ''),
+      pl(c.marks, 'rung') + ' handled · Earshot level ' + c.level0 + ' → ' + c.level1,
+      fam ? 'Rungs by exercise: ' + fam : null,
+      (c.voices ? pl(c.voices, 'new voice') + ' · ' : '') + (c.venues.length ? pl(c.venues.length, 'venue') + ' opened · ' : '') + (c.sittings !== null ? pl(c.sittings, 'sitting') : ''),
       c.goal ? 'Goal: ' + c.goal.text + ' (' + c.goal.have + ' of ' + c.goal.need + ')' : null,
       'Built by the Chimera community: ' + LINK].filter(Boolean).join('\n');
   }

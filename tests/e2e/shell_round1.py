@@ -4,7 +4,7 @@ session rules; real sessions (need data/ and audio/, skipped otherwise) cover th
 import json
 import time
 
-from harness import ROOT, Checks, new_tab, file_url, wait_ready, close_sheets, wait_state, answer_current, shot, preset
+from harness import ROOT, Checks, new_tab, file_url, wait_ready, close_sheets, wait_state, answer_current, shot, preset, skip_tutorial
 
 DONE = {k: 1 for k in ('demo', 'crowd', 'far', 'strange', 'repair', 'echo', 'voices', 'seek')}
 PROFILE = {'v': 1, 'welcomeSeen': 1, 'tutorials': DONE}
@@ -488,7 +488,7 @@ def c06(h, c):
           return { route: ES.core.router.current().name, state: b ? b.dataset.state : null,
             intro: !!document.querySelector('[data-intro-start]'), tut: !!document.querySelector('[data-skip-tutorial]') }; }""")
         if st['tut']:
-            pg.click('[data-skip-tutorial]')
+            skip_tutorial(pg)
         elif st['intro']:
             pg.click('[data-intro-start]')
         elif st['state'] and st['state'] != 'done':

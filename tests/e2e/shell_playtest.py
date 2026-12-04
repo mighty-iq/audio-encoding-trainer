@@ -1,7 +1,7 @@
 """Playtest report saved for the developer (test builds inside a claude.ai artifact): a stand-in `window.claude`
 appears late (1.5 s); the report object is written to doc playtest/<deviceId> off the trial screens, nothing is
 written during a set, Settings says "Saved for the developer", and a failing database leaves one error entry."""
-from harness import Checks, new_tab, file_url, wait_ready, close_sheets, wait_state, answer_current
+from harness import Checks, new_tab, file_url, wait_ready, close_sheets, wait_state, answer_current, skip_tutorial
 
 FAKE = """window.__dbWrites = [];
 setTimeout(function () {
@@ -33,7 +33,7 @@ def run(h):
         c.eq(w['obj'].get('deviceId'), dev, 'the object names its device id')
     pg.click('[data-start]')
     pg.wait_for_selector('[data-skip-tutorial]', timeout=8000)
-    pg.click('[data-skip-tutorial]')
+    skip_tutorial(pg)
     wait_state(pg, 'answer', 15000)
     before = pg.evaluate('window.__dbWrites.length')
     for _ in range(2):

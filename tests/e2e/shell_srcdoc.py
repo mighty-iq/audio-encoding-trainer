@@ -3,7 +3,7 @@ iframe (allow-scripts only: opaque origin, storage blocked, downloads and clipbo
 trial, and an export that falls back to the copy box."""
 import subprocess
 
-from harness import ROOT, Checks, new_tab, file_url, wait_ready, close_sheets, shot
+from harness import ROOT, Checks, new_tab, file_url, wait_ready, close_sheets, shot, skip_tutorial
 
 
 def frame_ready(fr, timeout=15000):
@@ -45,7 +45,7 @@ def run(h):
     fr.locator('.sheet .sheet-actions .btn-primary').last.click()
     c.ok('not saved' in fr.locator('#banners').inner_text().lower(), 'srcdoc: a lasting not-saved banner')
     fr.locator('[data-start]').click()
-    fr.locator('[data-skip-tutorial]').click()
+    skip_tutorial(fr)
     frame.wait_for_function("() => document.querySelector('.trial-body') && document.querySelector('.trial-body').dataset.state === 'answer'", timeout=15000)
     ans = frame.evaluate("() => { const s = ES.ui.trialView.current.trial.question.slots; return s.map(x => x.options.map(String).indexOf(String(x.answer))); }")
     for si, idx in enumerate(ans):

@@ -29,11 +29,17 @@
     var f = of > 0 ? Math.max(0, Math.min(1, done / of)) : 0;
     return U.el('span', { class: 't-bar', 'aria-hidden': 'true' }, U.el('i', { style: 'width:' + Math.round(f * 100) + '%' }));
   }
+  /** fix4-ui (RV11b-C3, FRESH-C 7): the example is a row whose numbers are trials when the card has one; an Echo, Seek or
+      Conversation row counts each trial as 2 or 3, so its example says how many trials its count holds. */
   function explain(rs) {
-    var r = rs.filter(function (x) { return x.heardNeed <= 0; })[0];
+    var plain = rs.filter(function (x) { return x.heardNeed <= 0; }), r = plain.filter(function (x) { return x.unit === 1; })[0] || plain[0];
     if (!r) return 'Trials done today, of the amount that makes a full day for each exercise.';
-    var n = Math.min(r.scored, r.need);
-    return '“' + n + ' of ' + r.need + '”: ' + U.plural(n, 'trial') + ' done today, of the ' + r.need + ' that make a full day of ' + r.name + '.';
+    var n = Math.min(r.scored, r.need), head = '“' + n + ' of ' + r.need + '”: ';
+    if (r.unit > 1) {
+      var tr = Math.round(n / r.unit);
+      return head + U.plural(tr, r.name + ' trial') + ' done today, ' + (tr === 1 ? 'counted' : 'each counted') + ' as ' + r.unit + ', of the ' + r.need + ' that make a full day of ' + r.name + '.';
+    }
+    return head + U.plural(n, 'trial') + ' done today, of the ' + r.need + ' that make a full day of ' + r.name + '.';
   }
   /** The card, or null when no listed exercise has an amount. opts: {title, lead}. */
   function card(exIds, opts) {
@@ -44,7 +50,8 @@
     var maxEx = E().dose && E().dose.DOSE ? E().dose.DOSE.maxEx : 3;
     return U.el('section', { class: 'card today', 'data-today': '', 'aria-label': 'Today’s amount' }, [
       U.el('h2', { class: 'h-small' }, opts.title || 'Today'),
-      opts.lead === false ? null : U.el('p', { class: 'hint' }, opts.lead || 'A full block of up to ' + maxEx + ' exercises a day; the others come on other days.'),
+      // FRESH-C 7: the plan's rotation, not a limit on play
+      opts.lead === false ? null : U.el('p', { class: 'hint' }, opts.lead || 'Each day’s plan brings up to ' + maxEx + ' exercises to a full amount; the others come on other days. You can play any exercise any day.'),
       // FRESH-B L13: what "1 of 40" means, with the card's own numbers
       U.el('p', { class: 'hint t-explain', 'data-today-explain': '' }, explain(rs)),
       U.el('ul', { class: 'today-list' }, rs.map(function (r) {
