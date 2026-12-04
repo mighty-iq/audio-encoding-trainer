@@ -139,11 +139,39 @@ export const tests = [
     }
     for (const [name, bins] of Object.entries(out)) {
       for (const [bin, v] of Object.entries(bins)) {
-        assert.deepEqual(v.flag, [], name + ' ' + bin + ': ' + JSON.stringify(v.dev));
+        // A responder below chance is no shortcut by itself; its opposite (pick among the other options) is, so a low
+        // flag passes when that opposite stays within chance + 0.05 (the bound is one-sided: "within chance + 0.05").
+        const k = Math.max(2, Math.round(1 / v.chance));
+        const bad = v.flag.filter((r) => typeof v.dev[r] !== 'number' || v.dev[r] > v.chance || (1 - v.dev[r]) / (k - 1) - v.chance > 0.05);
+        assert.deepEqual(bad, [], name + ' ' + bin + ': ' + JSON.stringify(v.dev));
         // the brief's bound, chance + 0.05, with room for sampling error in small bins (2.5 standard errors)
         assert.ok(v.worst <= 0.05 + 2.5 * Math.sqrt(v.chance * (1 - v.chance) / v.n), name + ' ' + bin + ': worst ' + v.worst + ' (n ' + v.n + ')');
       }
     }
+  } },
+  { name: 'a centre the questions were never written against (the option closest in spelling to the others, by letter edit distance) is the answer at chance + 0.05 at most over every scored question, and every option word is in tests/sim/cmudict-subset.dict', fn(ES, assert) {
+    // Lead, 2026-12-04. The responders above were the checks the question rewrites were made against; this one was not.
+    // It is judged over the whole pool, because each question's four options are fixed: per voice class (20 to 27
+    // questions) a fixed set spreads by about 0.09 around chance on its own (0.175 to 0.308 on the 1.1 questions).
+    const K = ES.engine.items.conversation.content(), qs = Object.values(K.byClass).flat().flatMap((e) => e.qs);
+    const lev = (a, b) => {
+      const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+      for (let j = 1; j <= b.length; j++) d[0][j] = j;
+      for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      return d[a.length][b.length] / Math.max(1, a.length, b.length);
+    };
+    let hit = 0, chance = 0;
+    for (const q of qs) {
+      const opts = [q.answer, ...q.wrong].map((o) => norm(o).replace(/ /g, '')), D = opts.map((o, i) => opts.reduce((a, p, j) => (j === i ? a : a + lev(o, p)), 0));
+      const m = Math.min(...D), top = opts.filter((o, i) => D[i] - m < 1e-9);
+      hit += top.includes(opts[0]) ? 1 / top.length : 0; chance += 1 / opts.length;
+    }
+    console.log('    conversation: letter centre ' + (hit / qs.length).toFixed(3) + ' vs chance ' + (chance / qs.length).toFixed(3) + ' over ' + qs.length + ' questions');
+    assert.ok(qs.length >= 100, 'scored questions: ' + qs.length);
+    assert.ok((hit - chance) / qs.length <= 0.05, 'letter centre ' + (hit / qs.length).toFixed(3) + ' vs chance ' + (chance / qs.length).toFixed(3));
+    const lex = new Set(fs.readFileSync(new URL('../sim/cmudict-subset.dict', import.meta.url), 'utf8').split('\n').filter((l) => /^[a-z']/.test(l)).map((l) => l.split(' ')[0]));
+    const missing = [...new Set(qs.flatMap((q) => [q.answer, ...q.wrong]).flatMap((o) => norm(o).split(' ')))].filter((w) => w && !lex.has(w));
+    assert.deepEqual(missing, [], 'option words missing from the subset (node tools/make-cmudict-subset.mjs)');
   } },
   { name: 'responders that hear the talkers (most speech, most turns, last word) or every word said stay at their chance (R13)', fn(ES, assert) {
     const C = ES.data.manifest.clips, acc = { most: [0, 0], longest: [0, 0], last: [0, 0], heard: [0, 0] };

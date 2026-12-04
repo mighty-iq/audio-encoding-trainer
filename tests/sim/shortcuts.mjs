@@ -17,14 +17,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { norm } from './solver.mjs';
 
-// CMUdict (BSD) for the hub responder: $EARSHOT_CMUDICT, else ../corpora/cmudict/cmudict.dict next to the
-// repository (raw corpora live outside it); without it, letters stand in for phonemes.
+// CMUdict (BSD) for the hub responder: tests/sim/cmudict-subset.dict, the dictionary's lines for every word in data/
+// (tools/make-cmudict-subset.mjs), so every copy of the repository gets the same result; $EARSHOT_CMUDICT overrides
+// it. Words it does not list (names, clip ids) fall back to letters. (Before 1.1.0 the full dictionary was read from
+// the corpora folder outside the repository when it was there, and a clean clone ran letters for every word.)
+const SUBSET = path.join(path.dirname(fileURLToPath(import.meta.url)), 'cmudict-subset.dict');
+function dictFile() { return [process.env.EARSHOT_CMUDICT, SUBSET].find((f) => f && fs.existsSync(f)); }
 let LEX = null;
 function lexicon() {
   if (LEX) return LEX;
   LEX = new Map();
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const file = [process.env.EARSHOT_CMUDICT, path.join(root, '..', 'corpora', 'cmudict', 'cmudict.dict')].find((f) => f && fs.existsSync(f));
+  const file = dictFile();
   if (file) for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
     const m = line.match(/^([a-z'.-]+)(\(\d+\))?\s+(.+?)\s*(#.*)?$/); if (!m || m[2]) continue;
     LEX.set(m[1], m[3].split(' ').map((p) => p.replace(/[0-9]/g, '')));
@@ -289,8 +292,7 @@ let LEXS = null;
 function lexStress() {
   if (LEXS) return LEXS;
   LEXS = new Map();
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const file = [process.env.EARSHOT_CMUDICT, path.join(root, '..', 'corpora', 'cmudict', 'cmudict.dict')].find((f) => f && fs.existsSync(f));
+  const file = dictFile();
   if (file) for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
     const m = line.match(/^([a-z'.-]+)(\(\d+\))?\s+(.+?)\s*(#.*)?$/); if (!m || m[2]) continue;
     LEXS.set(m[1], m[3].split(' '));

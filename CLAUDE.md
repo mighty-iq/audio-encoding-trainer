@@ -37,6 +37,7 @@ Branches: work on `build`; `main` only by merge with the owner's yes. GitHub Pag
   [filters]` (three machine-wide browser slots; one owner: `--only=shell|ex_a|ex_b|lab|game|audio`) · script block `node tools/build-index.mjs` (after adding files; `--check` in CI) · licence texts
   `node tools/build-licences.mjs` (`--check`) · all browser suites `tools/with-browser.sh python3 tests/e2e/run_all.py --all` · single file
   `node tools/build-single.mjs` → dist/earshot.html (`--test` = playtest build)
-  · stimuli `python3 tools/audio/build_all.py` (raw corpora outside the repo)
+  · stimuli `python3 tools/audio/build_all.py` (raw corpora outside the repo) · CMUdict subset for the shortcut tests
+  `node tools/make-cmudict-subset.mjs` (`--check`; after any change to data/)
   · service worker precache `node tools/build-sw.mjs --rev HEAD` (commit sw.js; required before pushing `main`)
   · icons `node tools/make-icons.mjs` · PWA browser test `tools/with-browser.sh python3 tests/e2e/pwa.py`.

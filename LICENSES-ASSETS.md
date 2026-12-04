@@ -66,6 +66,10 @@ app can ask for, its CMUdict pronunciation, up to eight common sound-alike words
 the common real words within a typo's distance (so a typed answer can be told apart from a typo). It is offered
 under CC BY-SA 4.0 together with the CMU, SCOWL and WordNet notices below, which its first line also names.
 
+`tests/sim/cmudict-subset.dict` (1.1, tests only; nothing in it ships in the app) holds the CMUdict lines of the
+words in `data/`, written by `tools/make-cmudict-subset.mjs`, so the shortcut checks give the same result in every
+copy of the repository. It carries the CMU notice in its header.
+
 All word lists, sentences, messages, stories and questions written for this app are original (CC BY-SA 4.0
 with the other texts), and none is copied from a clinical or commercial test. The exceptions are the corpora's
 own texts: the twelve CREMA-D sentences (Lab only) and the LibriVox readings (background talkers, open-set
