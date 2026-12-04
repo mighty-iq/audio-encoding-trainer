@@ -167,3 +167,18 @@
   ship (r14.select).
 - The Conversation render (fix3-conv) finished at 03:12 UTC ("conversations voiced: 69 of 69").
 - Chain now: chain.sh crowd14 (retry: 30 phrases) → repair14 → far14 → sus14 → echo14, then pack.
+
+## 2026-12-04 06:41 UTC — fix3-items: R14 data published and checked
+- Published 283932e, then 1cabb5b (twin-only phrases): 2,444 clips, 18.455 MB, validate 0 errors. Sets shipped:
+  Crowd 17 voices (A 12, B 5) + 66 twin phrases, Far 12, Strange 13 (stand-ins pm_alex, hm_psi), Repair 78 frames,
+  Echo 10 voices (355 fact sentences); 36 training beds. Dropped sets: ../stimwork/r14_sets.json.
+- Fixes on the way: Strange Kokoro clip names without '_' (rows and WAVs copied by a one-off script, old rows marked
+  not ok); fix_wt (word times) is part of the pack run now; incidental pack tags back to 1.1 (fix3-core's gate);
+  pack.py drops a crossed set that the MP3 check leaves incomplete; Crowd targets fit their cohort's talkers (solver
+  0 failures); Echo 'context' labels as the solver judges them.
+- Checks on the final data (../stimwork/fix3/after3, after2/items36.txt): R14 memory responder within target in every
+  exercise and week (36 players, low variety: 0.216-0.268; six options within 1/4 + 0.05; typed 0.21-0.30); solvers
+  0 failures on 10,000 trials per generator (--real); shortcut responders: one Strange bin (first option, n 312);
+  beds: most-heard half-second 4 a fortnight with the again key, recorded share Far 0.43, Echo 0.37; unit 485/489
+  (the four failures are in other owners' tests, requests 06:3x UTC); single file 28.78 MB; first visit 3.45 MB gzip.
+- Open: Echo's recorded share under 0.45 (its stretches are long); sw.js needs a rebuild before a main push.
