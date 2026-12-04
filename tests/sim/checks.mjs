@@ -8,15 +8,17 @@ import { makeShortcutState, scoreSpec, summarise, binsOf } from './shortcuts.mjs
 // Conversation (D7) has its own independent solver and setting draw (every dial level, typed rounds, yardsticks)
 import { buildIndex as convIndex, checkSpec as convCheck, randomSetting as convSetting } from '../unit/engine-conv-solver.mjs';
 
-// Fix round 4 (RV11b-C2): a quarter of the trials of the exercises with a six-option step are made at six options
-// (bins 'answer=six', and 'answer=six|pred=…' for Repair), and a responder that uses the sentence picks among the
-// options that still fit it (ES.engine.answers.fitOf); its expected accuracy is checked against the floor the learner
-// uses for the slot (learner.slotFloor after flow.answer11's `fit`), flagged above it + 0.05.
+// Fix round 4 (RV11b-C2): a quarter of the trials of the exercises with a six-option step are made at six options.
+// They are scored in a shortcut state of their own (fix4-items 09:38: their extras are never answers, so 'seen' and
+// 'frequent' reach 1 in 4 there, above 1/6, and mixed into the four-option bins they flagged some), by dial bin and
+// Repair's frame kind, and every responder is judged against the floor the learner uses for the slot (1 in the
+// options that fit: ES.engine.answers.fitOf, learner.slotFloor after flow.answer11's `fit`), flagged above it + 0.05
+// (or 3.5 standard errors in small bins); a guesser who drops the extras is reported too (fits).
 const SIX_EVERY = +(globalThis.process && process.env.CHECK_SIX_EVERY !== undefined ? process.env.CHECK_SIX_EVERY : 4);   // 0: none
 export function runChecks(ES, { seeds = 10000, gens = ES.engine.exercises, solo = null } = {}) {
   gens = gens.filter((ex) => !ES.engine.items[ex].ready || ES.engine.items[ex].ready());
   const X = buildIndex(ES), solver = {}, st = makeShortcutState(), cast = ES.engine.items.voices.cast(), XC = gens.includes('conversation') ? convIndex(ES) : null, convLr = {}, soloLrs = {};
-  const A = ES.engine.answers, SIX = (A && A.SIX) || {}, fits = {};
+  const A = ES.engine.answers, SIX = (A && A.SIX) || {}, fits = {}, st6 = makeShortcutState();
   const rr = ES.core.rng('shortcut-responders');
   for (const ex of gens) {
     const r = { n: 0, fail: 0, errors: {}, examples: [], msPerMake: 0 };
@@ -73,24 +75,29 @@ export function runChecks(ES, { seeds = 10000, gens = ES.engine.exercises, solo 
           st.player = was;
         }
       } else if (!(ex === 'voices' && spec.meta.task === 'meet')) {
-        const six = !!(spec.setting.answer && spec.setting.answer.n === 6), bins = binsOf(ES, spec);
-        if (six) { bins.push('answer=six'); if (spec.meta.pred) bins.push('answer=six,pred=' + spec.meta.pred); }
-        scoreSpec(ES, st, spec, bins, rr);
-        if (six && A && A.fitOf) fitResponder(ES, fits, spec, ['all', ...bins.filter((b) => b.indexOf('answer=') === 0)]);
+        const six = !!(spec.setting.answer && spec.setting.answer.n === 6);
+        if (six) {
+          const bins6 = binsOf(ES, spec).concat(spec.meta.pred ? ['pred=' + spec.meta.pred] : []);
+          st6.player = st.player;
+          scoreSpec(ES, st6, spec, bins6, rr);
+          if (A && A.fitOf) fitResponder(ES, fits, spec, ['all', ...bins6]);
+        } else scoreSpec(ES, st, spec, binsOf(ES, spec), rr);
       }
     }
     r.msPerMake = +(tMake / Math.max(1, r.n)).toFixed(3);
     solver[ex] = r;
   }
-  const shortcuts = summarise(st), fs = fitSummary(fits);
-  // the option responders on the six-option bins against the floor the learner uses there (1 in the options that fit)
+  const shortcuts = summarise(st), six = summarise(st6), fs = fitSummary(fits);
+  // every option responder on six-option slots against the floor the learner uses there (1 in the options that fit)
   for (const [ex, bins] of Object.entries(fs)) for (const [bin, F] of Object.entries(bins)) {
-    const B = bin !== 'all' && shortcuts[ex] && shortcuts[ex][bin];
+    const B = six[ex] && six[ex][bin];
     if (!B) continue;
     const top = Object.entries(B.dev).filter(([, v]) => typeof v === 'number').sort((a, b) => b[1] - a[1])[0];
-    if (top) F.responders = { top: top[0], acc: top[1], excess: +(top[1] - F.floor).toFixed(3), flag: top[1] - F.floor > Math.max(0.05, B.tol) };
+    const tol = Math.max(0.05, 3.5 * Math.sqrt(F.floor * (1 - F.floor) / Math.max(1, B.n)));
+    // a bin of fewer than 30 six-option slots is reported, not flagged (one in a dozen trials decides it)
+    if (top) F.responders = { top: top[0], acc: top[1], excess: +(top[1] - F.floor).toFixed(3), tol: +tol.toFixed(3), flag: B.n >= 30 && top[1] - F.floor > tol };
   }
-  return { solver, shortcuts, fits: fs };
+  return { solver, shortcuts, fits: fs, fitsFlagged: Object.fromEntries(Object.entries(fs).map(([ex, b]) => [ex, Object.entries(b).filter(([, F]) => F.flag || (F.responders && F.responders.flag)).map(([bin, F]) => ({ bin, n: F.n, floor: F.floor, responders: F.responders }))])) };
 }
 // The guesser who drops the pool pair (RV11b-C2: it does not fit the sentence or the crossed set): expected accuracy
 // 1/(options that fit) against the learner's floor for the slot as flow marks it (`fit`), and against the floor

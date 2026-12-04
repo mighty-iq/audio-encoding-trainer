@@ -985,3 +985,25 @@ Plan (resume here after a restart; each task gets its own commit and a dated lin
   typed below the floor 0.2 %, worst typed planned gap 0.028. Open: Echo is rarely typed (one typed question per
   message would need the answer box per question); M1's gap stays (DECISIONS 09:27); requests to the items owner
   (six alike options), the play screen (intro from sc.answer) and the guide (numbers).
+
+## 2026-12-04 09:58 UTC — fix4-engine, the lead's three more items (resume here)
+- R1 RV11b-code H2b: Path mode and Conversation (no Path steps; path.js:86 throws). Plan: Conversation (any exercise
+  without STAGES) runs at the edge in Path mode, as venue sets do (controller, flow.answer's path.record, path.next and
+  record guards); the engine tags errors thrown by flow.next (err.earshot = {kind 'code' | 'material', where}) and
+  keeps sc.lastError, so the shell can tell a code error from sounds (fix4-ui owns the text).
+- R2 fix4-items 09:38: rebuild data/phon.js (their publish's new words); phon.py blocked() via SCOWL's own derivations
+  ("butter" is not "butt" + er); checks.mjs: six-option slots in their own shortcut state, judged against the fit floor.
+- R3 engine-conv 'hub' 0.291 vs 0.25 (RV11b-code, at 97235c5): passes at HEAD (17/17); check and report.
+- 10:10 UTC R1 done (uncommitted until the suites end): path.has(); controller.nextRaw sends only exercises with steps
+  to path.next; flow.answer and path.record skip Path progress for Conversation; flow.next → nextRaw wrapped, errors
+  tagged (err.earshot {kind code|material, where plan|make}), sc.lastError, flow.skip returns error, flow.errorKind.
+  Real data, Path mode, 2 players × 8 days through the planner and flow: 0 errors (Conversation 2 sets, 16 trials;
+  before: every trial threw). engine-fix4 8/8 (two new tests). R2 done: data/phon.js rebuilt from a26c86e's vocab
+  (1,422 keys, 127 new, 97 gone; nb 601; real 10,362); realwords 0 of 557,174 pairs; NOT_FORMS in blocked();
+  checks.mjs six-option state (real data 2,000 seeds: four-option bins 0 flagged in the 7 option exercises; six-option
+  best responders within +0.004 of the fit floor; Strange phone=1 flagged at n 12, 'first' 0.75, was noise: 0.263 vs
+  0.241 at n 76 with 8,000 seeds, hence the 30-slot minimum). R3: engine-conv passes 17/17 at HEAD; its 'hub' failure
+  (0.291 vs 0.25, bin gist similar=1) was at 97235c5, before d994e48 re-chose 45 questions' wrong options for the
+  option-text responders: content, fixed; the test is unchanged.
+- 10:24 UTC checks before the commit: unit 516/516; browser ex_a 3/3 and ex_b 7/7 suites; run.mjs Path and Edge (12 ×
+  30, fixture) run clean; real-data generator checks as above.

@@ -69,6 +69,11 @@
   }
   var CACHE = {};
   function list(ex) { return CACHE[ex] || (CACHE[ex] = steps(ex)); }
+  /* Whether an exercise has a path. Conversation has none (RV11b-code H2b, fix round 4): its 62 scored exchanges are
+     too few for fixed steps that repeat until mastered (a return is answerable from memory, R14 c), and its own stage
+     table already walks its conditions (voices, overlap, similarity: B2). In Path mode its sets run at the edge, as a
+     venue set does (controller.nextRaw); nothing here is read or written for it. */
+  function has(ex) { return list(ex).length > 0; }
   function state(lr, ex) {
     var p = lr.state.path[ex];
     if (!p || typeof p !== 'object') p = lr.state.path[ex] = { i: 0, hist: [], run: 0, n: 0, best: 0 };
@@ -81,6 +86,7 @@
   function v11() { return E.SCHEDULE !== '1.0' && !!E.stage; }
   function next(ex, ctx) {
     ctx = ctx || {};
+    if (!has(ex)) throw new Error('path: ' + ex + ' has no path steps');     // callers check has() first (controller)
     var lr = E.lrOf(ctx.learner), rng = ctx.rng || ES.core.rng('path'), md = E.model, set = ctx.set || {};
     var all = list(ex), ps = state(lr, ex), st = all[Math.min(ps.i, all.length - 1)], ck = lr.ctxKey(ex, !!ctx.headphones);
     var src = st.mix ? all[st.mix[Math.floor(rng.next() * st.mix.length)]] : st, review = false;
@@ -119,6 +125,7 @@
   // Called after each Path trial. Returns { advanced, back, i }.
   function record(ex, trial, result, lr) {
     lr = lr || E.learner;
+    if (!has(ex)) return { advanced: false, back: false, i: 0, none: true };    // no path: nothing to record
     var all = list(ex), ps = state(lr, ex), prop = result.prop || 0, out = { advanced: false, back: false, i: ps.i };
     if (trial.setting && trial.setting.warmup) return out;
     ps.n++; ps.hist.push(Math.round(prop * 100) / 100); if (ps.hist.length > 15) ps.hist.shift();
@@ -147,5 +154,5 @@
     return out;
   }
 
-  E.path = { next: next, record: record, steps: list, STAGES: STAGES };
+  E.path = { next: next, record: record, steps: list, has: has, STAGES: STAGES };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -131,12 +131,29 @@
     if (spec.meta && spec.meta.preview) out.push(spec.meta.preview);
     return out;
   }
+  /* RV11b-code H2b (fix round 4): an error while a trial is planned or made is the app's, never the player's connection
+     or device. It is tagged for the shell (err.earshot = {kind, where, ex}; flow.errorKind(err)): kind 'material' when
+     a generator says the build has nothing for it ("… in this build"), else 'code' (a fault in the app); where 'plan'
+     (controller, Path) or 'make' (the generator). The set keeps the last one (sc.lastError), and flow.skip returns it
+     when the set ends after its replacements. */
+  var MATERIAL = /in this build/;
+  function tagError(sc, e) {
+    var err = e && typeof e === 'object' ? e : new Error(String(e));
+    if (!err.earshot) err.earshot = { kind: MATERIAL.test(String(err.message || '')) ? 'material' : 'code', where: sc.stageNow || 'plan', ex: sc.ex };
+    sc.lastError = { kind: err.earshot.kind, where: err.earshot.where, message: String(err.message || err).slice(0, 160), i: sc.i };
+    return err;
+  }
+  function errorKind(err) { return err && err.earshot ? err.earshot.kind : null; }
   function next(sc) {
+    try { return nextRaw(sc); } catch (e) { throw tagError(sc, e); } finally { sc.stageNow = null; }
+  }
+  function nextRaw(sc) {
     if (sc.pending) return sc.pending; // an aborted, unanswered trial is shown again
     if (sc.i >= sc.n || sc.ended) return null;
     var lr = sc.lr, ex = sc.ex, plat = lr.state.plat[ex] || {};
     // a replacement (k > 0) keeps the decision of this trial index: same level, new item
     var dec = sc.k > 0 && sc.dec && sc.dec.i === sc.i ? sc.dec.d : null;
+    sc.stageNow = 'plan';
     if (!dec) {
       if (plat.anchorBoost > 0) sc.set.anchorGap = Math.min(sc.set.anchorGap, 2);
       fmtGuard(sc);
@@ -145,6 +162,7 @@
       sc.dec = { i: sc.i, d: dec };
     }
     var spec = null;
+    sc.stageNow = 'make';
     for (var t = 0; t < 6; t++) {
       var tag = sc.i + (sc.k ? ':' + sc.k : '');
       var setting = { dials: JSON.parse(JSON.stringify(dec.dials || {})), focus: dec.focus, anchor: !!dec.anchor, warmup: !!dec.warmup, seed: sc.seed + ':' + tag, breadth: dec.breadth };
@@ -278,7 +296,7 @@
         if (fm && !spec.setting.warmup && !memo) A.learnFmt(lr, spec.meta.ctxKey || lr.ctxKey(ex, sc.headphones), fm, spec.meta.decision.p, res.prop);
       }
     }
-    if (sc.mode === 'path' && sc.learn && !isCatch && !memo) pr = E.path.record(ex, spec, res, lr);
+    if (sc.mode === 'path' && sc.learn && !isCatch && !memo && (!E.path.has || E.path.has(ex))) pr = E.path.record(ex, spec, res, lr);
     var st = spec.setting, plat = lr.state.plat[ex];
     if (sc.learn && plat && plat.forceN > 0) plat.forceN--;
     if (sc.learn && plat && plat.anchorBoost > 0) plat.anchorBoost--;
@@ -377,7 +395,8 @@
     if (p && p.id && sc.voided.indexOf(p.id) < 0) { sc.voided.push(p.id); if (sc.voided.length > 50) sc.voided.shift(); }
     sc.pending = null; sc.k++;
     if (!opts.free) sc.replaced++;
-    if (sc.replaced > 3) { sc.partial = true; sc.ended = 'replacements'; return { ended: true, partial: true, replaced: sc.replaced }; }
+    // a set ended by errors says which (RV11b-code H2b): the shell words a code error or missing material apart from sounds
+    if (sc.replaced > 3) { sc.partial = true; sc.ended = 'replacements'; return { ended: true, partial: true, replaced: sc.replaced, error: sc.lastError || null }; }
     return { replaced: true, left: 3 - sc.replaced };
   }
   // The set record. opts.early: the player ended the set ("End set"); with fewer than half its trials answered it is
@@ -504,5 +523,5 @@
   }
 
   E.flow = { start: start, next: next, answer: answer, skip: skip, end: end, snapshot: snapshot, resume: resume, exposure: exposure, index: index, clipsOf: clipsOf,
-    listen: listen, heard: heard, listenDue: listenDue, liveOf: liveOf, supports: { listen: true, cond: true, answers: true } };
+    listen: listen, heard: heard, listenDue: listenDue, liveOf: liveOf, errorKind: errorKind, supports: { listen: true, cond: true, answers: true, errors: true } };
 })(typeof window !== 'undefined' ? window : globalThis);

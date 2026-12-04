@@ -61,7 +61,8 @@ if (!flag('skip-checks')) {
   report.checks.quieter = quietSummary(res.shortcuts.crowd);
   console.log('  level and moving-voice responders (Crowd) vs the B9 floor:', JSON.stringify(report.checks.quieter));
   report.checks.fits = res.fits;
-  console.log('  six options, a guesser who uses the sentence vs the floor (RV11b-C2):', JSON.stringify(res.fits));
+  console.log('  six options vs the fit floor (RV11b-C2): ' + Object.entries(res.fits).map(([ex, b]) => ex + ' n ' + b.all.n + ' floor ' + b.all.floor + ' best responder ' +
+    (b.all.responders ? b.all.responders.top + ' ' + b.all.responders.acc : '–') + ', flagged bins ' + res.fitsFlagged[ex].length).join('; '), JSON.stringify(res.fitsFlagged));
 }
 
 // generator checks on the stimulus data as built (exercises with material only)
@@ -80,7 +81,8 @@ if (flag('real')) {
     report.checksReal.quieter = quietSummary(res.shortcuts.crowd);
     console.log('  level and moving-voice responders (Crowd) vs the B9 floor:', JSON.stringify(report.checksReal.quieter));
     report.checksReal.fits = res.fits;
-    console.log('  six options, a guesser who uses the sentence vs the floor (RV11b-C2):', JSON.stringify(res.fits));
+    console.log('  six options vs the fit floor (RV11b-C2): ' + Object.entries(res.fits).map(([ex, b]) => ex + ' n ' + b.all.n + ' floor ' + b.all.floor + ' best responder ' +
+      (b.all.responders ? b.all.responders.top + ' ' + b.all.responders.acc : '–') + ', flagged bins ' + res.fitsFlagged[ex].length).join('; '), JSON.stringify(res.fitsFlagged));
   }
 }
 

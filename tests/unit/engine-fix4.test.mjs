@@ -121,6 +121,38 @@ export const tests = [
     }
     assert.ok(marked >= 3, 'six-option trials marked: ' + marked);
   } },
+  { name: 'RV11b-code H2b: in Path mode an exercise without a path (Conversation) plays at the edge; nothing is read or written for its path', fn(ES0, assert) {
+    const ES = real() || ES0, E = ES.engine, now = { t: T0 };
+    assert.equal(E.path.has('conversation'), false, 'Conversation has no path');
+    assert.ok(['crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices'].every((ex) => E.path.has(ex)), 'the others have one');
+    assert.deepEqual(E.path.record('conversation', { setting: {} }, { prop: 1 }, E.learner.create(null, () => now.t)), { advanced: false, back: false, i: 0, none: true });
+    if (ES.data.__fixture) return;
+    const lr = seasoned(E, now), sc = E.flow.start('conversation', { learner: lr, mode: 'path', seed: 'fx4-path', trials: 6 });
+    let spec, n = 0;
+    while ((spec = E.flow.next(sc))) {
+      assert.equal(spec.meta.decision.mode, 'path'); assert.equal(spec.meta.decision.path, null, 'no path step');
+      E.flow.answer(sc, spec, { picks: spec.question.slots.map((x) => x.answer) }); now.t += 9000; n++;
+    }
+    assert.equal(n, 6, 'every trial played');
+    assert.ok(!lr.state.path.conversation, 'no path record');
+  } },
+  { name: 'RV11b-code H2b: an error while a trial is planned or made is tagged code or material, and the set that ends on it says which', fn(ES, assert) {
+    const E = ES.engine, now = { t: T0 }, lr = seasoned(E, now);
+    const run = (msg) => {
+      const sc = E.flow.start('far', { learner: lr, mode: 'edge', seed: 'fx4-err:' + msg, trials: 4, synth: () => { throw new Error(msg); } });
+      let kind = null, end = null;
+      for (let i = 0; i < 6 && !end; i++) { try { E.flow.next(sc); } catch (e) { kind = E.flow.errorKind(e); assert.equal(e.earshot.where, 'make'); } const r = E.flow.skip(sc, { reason: 'error' }); if (r.ended) end = r; }
+      return { kind, end, last: sc.lastError };
+    };
+    const a = run('Cannot read properties of undefined (reading \'mix\')');
+    assert.equal(a.kind, 'code'); assert.equal(a.end.error.kind, 'code', 'the ended set reports a code error');
+    const b = run('far: no speech material in this build');
+    assert.equal(b.kind, 'material'); assert.equal(b.last.kind, 'material');
+    // an error while planning is 'plan'
+    const sc = E.flow.start('far', { learner: lr, mode: 'edge', seed: 'fx4-err-plan', trials: 2 }), ctl = E.controller.next;
+    E.controller.next = () => { throw new TypeError('x is undefined'); };
+    try { E.flow.next(sc); assert.fail('threw'); } catch (e) { assert.deepEqual([E.flow.errorKind(e), e.earshot.where], ['code', 'plan']); } finally { E.controller.next = ctl; }
+  } },
   { name: 'Delivered p keeps the trial\'s format: a typed trial whose delivered setting differs is predicted with its typed floor and offset', fn(ES, assert) {
     const E = ES.engine, now = { t: T0 }, A = E.answers;
     const lr = seasoned(E, now);

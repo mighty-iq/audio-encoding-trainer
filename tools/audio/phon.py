@@ -364,9 +364,18 @@ def stems(w):
     return out
 
 
+# Words of their own that stems() reads as a form of a blocked word ("butter" is not "butt" + er: RV11b-stimuli S11b-07;
+# "pubs", "spices", "assess" likewise); found by listing every option candidate blocked through a stem (fix round 4).
+NOT_FORMS = set('''
+assess assessed assessing assesses butcher butchers butter butters buttered buttery bummer pubs spices twitter
+'''.split())
+
+
 def blocked(w):
-    """A blocked word or an inflected form of one ("deaths" of "death": RV11-stimuli S11-11)."""
-    return bool(({w} | stems(w)) & BLOCK)
+    """A blocked word or an inflected form of one ("deaths" of "death": RV11-stimuli S11-11), except NOT_FORMS."""
+    if w in BLOCK:
+        return True
+    return w not in NOT_FORMS and bool(stems(w) & BLOCK)
 
 
 def homophones(word, by_pron, cmu, common, is_name=False):

@@ -224,8 +224,9 @@
     var lr = lrOf(ctx), rng = rnd(ctx), md = M(), mode = ctx.mode || 'edge';
     if (mode === 'focus' && !hasTarget(ctx.lab, !!ctx.headphones)) mode = 'edge';
     var set = setView(ctx, lr, ex), meta = E.dialMeta[ex] || {};
-    // Path's staged steps run normal sets; a venue set (pins, focus dial or family) keeps its condition at the edge
-    if (mode === 'path' && E.path && E.path.next && !pinnedSet(set)) return label(ex, E.path.next(ex, ctx), set);
+    // Path's staged steps run normal sets; a venue set (pins, focus dial or family) keeps its condition at the edge, and
+    // so does an exercise without a path (Conversation: path.has; RV11b-code H2b)
+    if (mode === 'path' && E.path && E.path.next && !pinnedSet(set) && (!E.path.has || E.path.has(ex))) return label(ex, E.path.next(ex, ctx), set);
     var ck = lr.ctxKey(ex, !!ctx.headphones), zs = lr.zStar(ex, ck), breadth = effBreadth(lr, ex, mode, ctx);
     var family = meta.families ? runFamily(ex, { learner: lr, rng: rng, set: set, breadth: breadth, family: ctx.family, lab: ctx.lab }, mode) : null;
     var out0 = decide(ex, ctx, lr, rng, md, set, mode, meta, ck, zs, family);
