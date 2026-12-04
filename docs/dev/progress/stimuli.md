@@ -121,3 +121,22 @@
 - Plan: (1) small requests first; (2) R14 memory responder (strict cue model) in tests/sim/items.mjs, S11-02 responder
   in tests/sim/shortcuts.mjs; (3) cue-matched foils in common.slot; (4) crossed sets per exercise, prototyped on
   virtual data in the sim before any render; (5) render, pack, validate, budget; (6) Task 2 findings.
+
+## 2026-12-04 01:41 UTC — fix3-items: R14 design fixed, renders running
+- Strict R14 responder (tests/sim/memory.mjs + tests/sim/items.mjs, 12 players × 28 days, variety pinned low/high,
+  default options and the forced six-option step; ../stimwork/fix3/r14-before.txt): week 4 at low variety Crowd
+  0.973 vs 0.182, Far 0.939, Repair 0.855, Strange 0.946, Echo 1.000 (every message known by heart), Seek 0.669,
+  Conversation 0.546 (fix3-conv), Voices at chance (0.45); call-sign-only responder 0.756 vs 0.182. D1 pack check
+  (fake loader = the gate's packs + first packs): no draw outside them.
+- Design (tools/audio/content_r14.py; jobs crowd14, far14, sus14, repair14, echo14 in jobs.py): every scored word
+  in a set crossed inside ONE voice, answer drawn uniformly within it, options = the set (cue-matched). Crowd: one
+  name per voice, cohort A = 12 starter voices {fan, pan, van, can} × {two, three, seven, eight}, cohort B = 10
+  second-wave voices {cake, lake, snake, rake} × {four, five, six, nine} (16 phrases a voice); other talkers from the
+  target's cohort. Far: 12 Piper voices, one carrier each with two rhyme families crossed (16) + 2 room cues. Strange:
+  9 accented (3 per tier) + 6 Piper voices, "The A verbs the B." two two-syllable rhyme families crossed (16).
+  Repair: 12 Piper voices × (2 class-constrained 'hi' + 2 neutral 'lo' frames) × 4 endings. Echo: messages composed
+  of one-fact sentences, 10 Piper voices × 6 fact frames × 6 values (36). 1,360 clips (352 + 216 + 240 + 192 + 360).
+- Running: ../stimwork/fix3/chain.sh crowd14 repair14 far14 sus14 echo14 (each job under flock
+  ../stimwork/render.lock; outputs ../stimwork/fix3/render-<job>.out, logs ../stimwork/logs/phrases-<job>.log).
+  Resume = run the same command (finished clips are skipped). Next: engine (cue-matched slot, cohorts, composition),
+  virtual-data sim of the plan while the renders run, then pack (old call-sign, Far, SUS, Repair, Echo rows retired).

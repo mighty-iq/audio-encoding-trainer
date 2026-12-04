@@ -220,3 +220,74 @@ JOBS = {
     'matrix': job_matrix, 'stories': job_stories, 'far': job_far, 'voices': job_voices,
     'twovoices': job_twovoices,
 }
+
+
+# ---------------------------------------------------------------- R14 crossed sets (content_r14.py; fix round 3)
+# One voice per crossed set and no alternative voices (the crossing is per voice); a miss is re-rendered at speed
+# x0.95 and x1.05 and then dropped; validate.py and the registry keep only voices whose crossings are complete.
+import content_r14 as R14  # noqa: E402
+
+
+def job_crowd14():
+    out = []
+    for it in R14.crowd_items():
+        out.append({'id': f"kokoro.{it['voice']}.phrase.r14-{it['name']}-{it['word']}-{it['number']}", 'src': 'kokoro',
+                    'voice': it['voice'], 'kind': 'phrase', 'text': it['text'], 'words': it['words'],
+                    'pack': 'starter' if it['cohort'] == 'A' else 'words2', 'set': 'train',
+                    'tags': [CALLSIGN_TAG, 'r14', 'cohort-' + it['cohort']], 'clause': 0.12})
+    return out
+
+
+def job_far14():
+    out = []
+    for it in R14.far_items():
+        a, b = (it['words'][k] for k in it['keys'])
+        iid = f"r14far-{it['voice']}-{a}-{b}"
+        out.append({'id': f"piper-libritts.{it['voice']}.sentence.{iid}", 'src': 'piper-libritts', 'voice': it['voice'],
+                    'kind': 'sentence', 'text': it['text'], 'words': it['words'], 'keywords': [a, b], 'pack': 'far',
+                    'set': 'train', 'item': iid, 'tags': ['far', 'r14']})
+    for c in R14.far_cue_items():
+        iid = f"r14farcue-{c['voice']}-{c['k']}"
+        out.append({'id': f"piper-libritts.{c['voice']}.sentence.{iid}", 'src': 'piper-libritts', 'voice': c['voice'],
+                    'kind': 'sentence', 'text': c['text'], 'words': c['words'], 'pack': 'far', 'set': 'train',
+                    'item': iid, 'tags': ['far-cue', 'r14']})
+    return out
+
+
+def job_sus14():
+    out = []
+    for it in R14.sus_items():
+        s, o = it['slots']['subject'], it['slots']['object']
+        iid = f"r14sus-{it['voice']}-{s}-{o}"
+        row = {'id': f"{it['src']}.{it['voice']}.phrase.{iid}", 'src': it['src'], 'voice': it['voice'], 'kind': 'phrase',
+               'text': it['text'], 'words': it['words'], 'keywords': it['keywords'], 'pack': 'strange', 'set': 'train',
+               'item': iid, 'tags': ['sus', 'r14'] + (['accent'] if it['src'] == 'kokoro' else [])}
+        if it['src'] == 'kokoro':
+            row['lang'] = 'en-us'
+        out.append(row)
+    return out
+
+
+def job_repair14():
+    from common import slug
+    out = []
+    for it in R14.repair_items():
+        iid = f"r14rep-{it['voice']}-{slug(it['text'], 40)}"
+        out.append({'id': f"piper-libritts.{it['voice']}.sentence.{iid}", 'src': 'piper-libritts', 'voice': it['voice'],
+                    'kind': 'sentence', 'text': it['text'], 'words': it['words'], 'keywords': [it['keyword']],
+                    'pack': 'repair', 'set': 'train', 'item': iid, 'tags': ['repair', 'r14', it['pred']]})
+    return out
+
+
+def job_echo14():
+    from common import slug
+    out = []
+    for it in R14.echo_items():
+        iid = f"r14echo-{it['voice']}-{it['fact']}-{slug(it['value'], 24)}"
+        out.append({'id': f"piper-libritts.{it['voice']}.sentence.{iid}", 'src': 'piper-libritts', 'voice': it['voice'],
+                    'kind': 'sentence', 'text': it['text'], 'words': it['words'], 'pack': 'echo', 'set': 'train',
+                    'item': iid, 'tags': ['echo', 'r14', 'fact-' + it['fact']]})
+    return out
+
+
+JOBS.update({'crowd14': job_crowd14, 'far14': job_far14, 'sus14': job_sus14, 'repair14': job_repair14, 'echo14': job_echo14})

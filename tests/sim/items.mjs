@@ -1,86 +1,160 @@
-// A3 fresh items (PLAN-v1.1 A3; fix-2, the lead's list (A)): how often a typical simulated player meets an item again
-// by week 4. Simulated players (tests/sim/learners.mjs: the usual mix of improvers, early, stalled and weak learners,
-// with their adherence) train in Edge through the real planner, flow, controller and generators on the data as built
-// (no synthetic trials). Per exercise: the share of week-4 trials (days 22–28) whose item — its text: a sentence, a
-// message, a call-sign phrase, an exchange, a Seek word — the player had heard before (in a trial or a listen-only
-// block), and a memory responder's accuracy on those trials (it answers each slot with the answer shown last time for
-// that item, else guesses) against the slots' chance. Target ≤ 25 % of week-4 trials (PLAN A3); every exercise is
-// reported, also where it misses. --no-fresh switches the A3 preference off (the 1.0/1.1-before behaviour).
-// Usage: node tests/sim/items.mjs [--learners 12] [--days 28] [--no-fresh] [--all-voices] [--json out.json]
+// R14 (CONTRACTS-v1.1 §7, 2026-12-04): memory must not answer. Simulated players (tests/sim/learners.mjs: the usual
+// mix of improvers, early, stalled and weak learners, with their adherence) train in Edge through the real planner,
+// flow, controller and generators on the data as built. Every scored slot is answered by R14's memory responder
+// (tests/sim/memory.mjs: the item's other words, the voice and the prompt; most specific remembered cue first),
+// reported per exercise and week against the target:
+//   default options: within chance + 0.05;  the six-option step: within 1/4 + 0.05;  typed rounds (no options): the
+//   answer typed from memory right ≤ 1/4 + 0.05 (assumed: the same cue sets of four).
+// Profiles: variety pinned low (0: the fewest voices, the strongest case for memory) and high (1). Formats: the
+// player's own ladder ('tap') and the six-option step forced wherever an exercise has it ('six').
+// Information beside it: replays (the share of trials whose item the player had heard before; PLAN A3's 25 % was
+// withdrawn by R14), the per-part responder, the call-sign responder of RV11-stimuli S11-02 (only the call sign on
+// screen; target chance + 0.05) and, with --packs, the D1 check of RV11-code H1: every clip a planned set draws is in
+// a pack the gate loads for it (packsNeeded) or a first-stage pack (a fake loader holds exactly those).
+// Usage: node tests/sim/items.mjs [--learners 12] [--days 28] [--variety low,high|edge] [--format tap,six]
+//        [--packs] [--no-fresh] [--all-voices] [--check] [--json out.json]
 import fs from 'node:fs';
 import { loadEngine } from './load.mjs';
 import { makeLearner, respond, newDay, hear } from './learners.mjs';
 import { norm } from './solver.mjs';
+import { itemOf, spanOf, makeMemory, remember, rememberWho, answerSlot, callSign, rememberCallSign } from './memory.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const N = +opt('learners', 12), DAYS = +opt('days', 28), DAY = 86400000, DAY0 = Date.UTC(2026, 0, 5, 17, 0, 0);
-const ES = loadEngine({ realData: true }), E = ES.engine, C = E.items.common, CL = ES.data.manifest.clips;
+const VARIETY = opt('variety', 'low,high').split(','), FORMATS = opt('format', 'tap,six').split(','), PACKS = args.includes('--packs');
+const ES = loadEngine({ realData: true }), E = ES.engine, C = E.items.common, CL = ES.data.manifest.clips, PK = ES.data.packs || {};
 if (args.includes('--no-fresh')) C.FRESH.ex = {};
-// what-if: every voice allowed from the start (variety no longer limits which sentences are reachable: each sentence
-// is recorded by one voice), to separate the pools' size from the variety limit (B2)
 if (args.includes('--all-voices')) { const vp = E.items.data.voicePool; E.items.data.voicePool = (o) => vp(Object.assign({}, o, { breadth: undefined })); }
-// the item a trial plays (what a memory responder keys on): its text, else the target clip's text
-function itemOf(spec) {
-  const m = spec.meta || {}, t = (spec.audio.parts || []).find((p) => p.role === 'target');
-  if (m.text) return norm(m.text);
-  if (t && CL[t.clip]) return norm(CL[t.clip].text);
-  if (spec.audio.live && spec.audio.live.target && CL[spec.audio.live.target.clip]) return norm(CL[spec.audio.live.target.clip].text);
-  return null;
+const FIRST = Object.keys(PK).filter((n) => PK[n] && PK[n].stage === 'first');
+const setFormat0 = E.answers && E.answers.setFormat;
+
+// every clip a spec plays (fix3-core's ES.engine.packs.clipsOf when present), with its role
+function clipsOf(spec) {
+  if (E.packs && typeof E.packs.clipsOf === 'function') return E.packs.clipsOf(spec).map((id) => ({ id, role: roleOf(spec, id) }));
+  const out = [], add = (id, role) => { if (id) out.push({ id, role }); }, A = spec.audio || {};
+  const walk = (a) => {
+    (a.parts || []).forEach((p) => add(p.clip, p.role || 'target'));
+    (a.beds || []).forEach((b) => { add(b.bed, 'bed'); (b.clips || []).forEach((id) => add(id, 'bed')); (b.seats || []).forEach((s) => (s.clips || []).forEach((id) => add(id, 'bed'))); });
+    if (a.room && a.room.ir) add(a.room.ir, 'room');
+    if (a.live) { const L = a.live; if (L.target) { add(L.target.clip, 'target'); (L.target.clips || []).forEach((id) => add(id, 'target')); } (L.decoys || []).forEach((d) => { add(d.clip, 'decoy'); (d.clips || []).forEach((id) => add(id, 'decoy')); }); if (L.bed) { add(L.bed.bed, 'bed'); (L.bed.clips || []).forEach((id) => add(id, 'bed')); } }
+  };
+  walk(A); ((spec.feedback && spec.feedback.replays) || []).forEach((r) => r && r.audio && walk(r.audio));
+  return out;
 }
-const per = {};      // ex → {n4, rep4, memHits, memChance, memN, all, repAll, trials (by the end of week 4), distinct}
-const rows = [];
-for (let li = 0; li < N; li++) {
-  const r = ES.core.rng('items:' + li), S = makeLearner(ES, li, r.fork('who'));
-  let now = DAY0;
-  const lr = E.learner.create(null, () => now); lr.state.seed = 'items' + li;
-  const log = { sessions: [] }, heardBy = {}, mem = {}, mine = {};
-  const noteHeard = (ex, key, answers) => { if (!key) return; (heardBy[ex] = heardBy[ex] || new Set()).add(key); if (answers) mem[ex + '|' + key] = answers; };
-  let sid = 0;
-  for (let day = 0; day < DAYS; day++) {
-    newDay(S, 'd' + day, DAY0 + day * DAY);
-    if (r.next() > S.adherence) continue;
-    const nSess = r.next() < 0.1 ? 2 : 1;
-    for (let k = 0; k < nSess; k++) {
-      now = DAY0 + day * DAY + k * 3 * 3600000;
-      const plan = E.planner.session({ learner: lr, log, now, mode: 'edge', rng: r.fork('plan' + day + ':' + k) });
-      const sess = { id: 's' + sid++, start: now, end: now, answered: 0, sets: [] };
-      for (const st of plan.sets) {
-        const sc = E.flow.start(st.exId, { mode: 'edge', learner: lr, seed: 'items:' + li + ':' + sid + ':' + sess.sets.length, headphones: S.headphones, kind: st.kind, hint: st.hint,
-          avoidVoices: st.avoidVoices, daysAway: st.daysAway, trials: st.trials, role: st.role, packs: plan.phase });
-        let spec, n = 0;
-        while ((spec = E.flow.next(sc))) {
-          const ex = spec.ex, key = itemOf(spec), slots = spec.question.slots.filter((s) => s.kind !== 'locate' && Array.isArray(s.options) && s.options.length > 1);
-          const seen = !!(key && heardBy[ex] && heardBy[ex].has(key)), P = (per[ex] = per[ex] || { n4: 0, rep4: 0, memHits: 0, memChance: 0, memN: 0, all: 0, repAll: 0 });
-          P.all++; P.trials = (P.trials || 0) + 1; if (seen) P.repAll++;
-          if (day >= 21) {
-            P.n4++; if (seen) P.rep4++;
-            const was = seen ? mem[ex + '|' + key] : null;
-            slots.forEach((sl, i) => { P.memN++; P.memChance += 1 / sl.options.length; P.memHits += was && was[i] !== undefined ? (norm(was[i]) === norm(sl.answer) ? 1 : 0) : 1 / sl.options.length; });
+function roleOf(spec, id) { const p = ((spec.audio || {}).parts || []).find((x) => x.clip === id); return p ? p.role || 'target' : 'other'; }
+
+function run(variety, format) {
+  const per = {}, packFails = {};
+  const P = (ex, w) => { const k = ex + '|' + w; return (per[k] = per[k] || { ex, w, n: 0, acc: 0, ch: 0, tg: 0, inf: 0, part: 0, tn: 0, tacc: 0, cn: 0, cacc: 0, cch: 0, trials: 0, rep: 0, n6: 0 }); };
+  // the six-option step forced wherever an exercise has it (A2), else the player's own ladder
+  if (E.answers) E.answers.setFormat = format === 'six'
+    ? function (lr, ex, o, write) { const f = setFormat0.apply(this, arguments); if (f.mode !== 'type' && E.answers.SIX[ex]) { f.n = 6; f.step = 'six'; } return f; }
+    : setFormat0;
+  for (let li = 0; li < N; li++) {
+    const r = ES.core.rng('items:' + li), S = makeLearner(ES, li, r.fork('who'));
+    let now = DAY0;
+    const lr = E.learner.create(null, () => now); lr.state.seed = 'items' + li;
+    const pin = () => { if (variety === 'edge') return; lr.state.breadth = lr.state.breadth || {}; for (const ex of E.exercises) lr.state.breadth[ex] = variety === 'low' ? 0 : 1; };
+    const log = { sessions: [] }, M = makeMemory(), heard = {};
+    let sid = 0;
+    for (let day = 0; day < DAYS; day++) {
+      newDay(S, 'd' + day, DAY0 + day * DAY);
+      if (r.next() > S.adherence) continue;
+      const nSess = r.next() < 0.1 ? 2 : 1, week = Math.floor(day / 7) + 1;
+      for (let k = 0; k < nSess; k++) {
+        now = DAY0 + day * DAY + k * 3 * 3600000;
+        pin();
+        const plan = E.planner.session({ learner: lr, log, now, mode: 'edge', rng: r.fork('plan' + day + ':' + k) });
+        const sess = { id: 's' + sid++, start: now, end: now, answered: 0, sets: [] };
+        for (const st of plan.sets) {
+          // D1 (RV11-code H1): a fake loader holds what the gate loads for this set, plus the first-stage packs
+          let allowed = null;
+          if (PACKS) {
+            allowed = new Set(FIRST.concat(E.packsNeeded([st.exId], { phase: plan.phase === 'first' ? 'first' : null, learner: lr, now }), st.clipPacks || []));
+            ES.core = ES.core || {}; ES.core.loader = { present: (n) => allowed.has(n) };
           }
-          const { picks } = respond(S, spec, 0);
-          now += 7000;
-          const ans = E.flow.answer(sc, spec, { picks });
-          if (!(spec.meta && spec.meta.catch)) noteHeard(ex, key, spec.question.slots.map((s) => s.answer));
-          if (ans.listen) { const blk = E.flow.listen(sc); if (blk && blk.n) { hear(S, st.exId, blk.n); E.flow.heard(sc, blk, blk.n); blk.items.forEach((it) => noteHeard(st.exId, it.text ? norm(it.text) : null, null)); now += blk.n * 4500; } }
-          n++;
+          const sc = E.flow.start(st.exId, { mode: 'edge', learner: lr, seed: 'items:' + li + ':' + sid + ':' + sess.sets.length, headphones: S.headphones, kind: st.kind, hint: st.hint,
+            avoidVoices: st.avoidVoices, daysAway: st.daysAway, trials: st.trials, role: st.role, packs: plan.phase });
+          const checkPacks = (spec) => {
+            if (!allowed) return;
+            for (const c of clipsOf(spec)) {
+              const pk = (CL[c.id] || {}).pack;
+              if (pk && !allowed.has(pk)) { const f = (packFails[spec.ex] = packFails[spec.ex] || { trials: 0, by: {} }), key = c.role + ':' + pk; f.by[key] = (f.by[key] || 0) + 1; f.bad = true; }
+            }
+            if (packFails[spec.ex] && packFails[spec.ex].bad) { packFails[spec.ex].trials++; packFails[spec.ex].bad = false; }
+          };
+          let spec, n = 0;
+          while ((pin(), spec = E.flow.next(sc))) {
+            const ex = spec.ex, it = itemOf(ES, spec.audio, spec.meta), key = it.toks.join(' '), A = P(ex, week);
+            checkPacks(spec);
+            const caught = !!(spec.meta && spec.meta.catch), learnable = !(spec.setting && spec.setting.noUpdate) && !(ex === 'voices' && spec.meta.task === 'meet');
+            A.trials++; if (heard[ex + '|' + key]) A.rep++;
+            if (!caught && learnable) {
+              spec.question.slots.forEach((sl, si) => {
+                const m = answerSlot(M, ES, spec, it, si);
+                if (!m) return;
+                if (m.typed) { A.tn++; A.tacc += m.acc; return; }
+                const six = sl.options.length >= 6;
+                A.n++; A.acc += m.acc; A.ch += m.chance; A.part += m.part; A.inf += m.informed ? 1 : 0; if (six) A.n6++;
+                A.tg += six ? Math.max(m.chance + 0.05, 0.3) : m.chance + 0.05;
+              });
+              const cs = callSign(M, spec);
+              if (cs) cs.forEach((c) => { if (c) { A.cn++; A.cacc += c.acc; A.cch += c.chance; } });
+            }
+            const { picks } = respond(S, spec, 0);
+            now += 7000;
+            const ans = E.flow.answer(sc, spec, { picks });
+            if (!caught) {
+              remember(M, ex, it); heard[ex + '|' + key] = 1; rememberCallSign(M, spec);
+              spec.question.slots.forEach((sl, si) => { if (Array.isArray(sl.options) && sl.kind !== 'locate' && !spanOf(spec, it, si, sl.answer)) rememberWho(M, ex, it, sl.label, sl.answer); });
+            }
+            if (ans.listen) {
+              const blk = E.flow.listen(sc);
+              if (blk && blk.n) {
+                hear(S, st.exId, blk.n); E.flow.heard(sc, blk, blk.n);
+                blk.items.forEach((x) => { const xi = itemOf(ES, x.audio, { voices: [x.voice] }); remember(M, st.exId, xi); heard[st.exId + '|' + xi.toks.join(' ')] = 1; checkPacks({ ex: st.exId, audio: x.audio, feedback: {} }); });
+                now += blk.n * 4500;
+              }
+            }
+            n++;
+          }
+          const rec = E.flow.end(sc); sess.sets.push(Object.assign({ ex: st.exId, n }, rec)); sess.answered += n;
+          if (PACKS) delete ES.core.loader;
         }
-        const rec = E.flow.end(sc); sess.sets.push(Object.assign({ ex: st.exId, n }, rec)); sess.answered += n;
+        log.sessions.push(sess);
       }
-      log.sessions.push(sess);
     }
   }
-  Object.entries(heardBy).forEach(([ex, set]) => { if (per[ex]) per[ex].distinct = (per[ex].distinct || 0) + set.size; });
-  rows.push(Object.fromEntries(Object.entries(per).map(([ex, P]) => [ex, { n4: P.n4 }])));
+  if (E.answers) E.answers.setFormat = setFormat0;
+  return { per, packFails };
 }
-const out = {};
-console.log('A3: replays of a known item in week 4 (days 22–28), ' + N + ' simulated players, Edge, data as built' + (C.FRESH.ex && Object.keys(C.FRESH.ex).length ? '' : ' (fresh items OFF)') + (args.includes('--all-voices') ? ' (what-if: every voice allowed)' : ''));
-console.log('exercise      week-4 trials  replays  memory responder vs chance   all 4 weeks: replays · trials/player · distinct items/player');
-for (const [ex, P] of Object.entries(per).sort()) {
-  out[ex] = { week4Trials: P.n4, replays4: P.n4 ? +(P.rep4 / P.n4).toFixed(3) : null, memory: P.memN ? +(P.memHits / P.memN).toFixed(3) : null, chance: P.memN ? +(P.memChance / P.memN).toFixed(3) : null,
-    replaysAll: P.all ? +(P.repAll / P.all).toFixed(3) : null, trialsPerPlayer: +((P.trials || 0) / N).toFixed(1), distinctPerPlayer: +((P.distinct || 0) / N).toFixed(1), target: 0.25 };
-  const o = out[ex];
-  console.log(ex.padEnd(13) + String(P.n4).padStart(14) + (o.replays4 === null ? '      —' : ((o.replays4 * 100).toFixed(1) + ' %').padStart(9)) + (o.replays4 !== null && o.replays4 > 0.25 ? ' *' : '  ') +
-    (o.memory === null ? '' : ('   ' + o.memory + ' vs ' + o.chance).padEnd(30)) + '   ' + (o.replaysAll === null ? '' : (o.replaysAll * 100).toFixed(1) + ' %') + ' · ' + o.trialsPerPlayer + ' · ' + o.distinctPerPlayer);
+
+const f3 = (x) => (x === null || x === undefined || !isFinite(x) ? '  —  ' : x.toFixed(3));
+const out = { learners: N, days: DAYS, runs: {} };
+let missed = 0;
+console.log('R14 memory responder: ' + N + ' simulated players × ' + DAYS + ' days, Edge, real planner, flow and generators, data as built');
+console.log('acc = expected accuracy of the memory responder; target = chance + 0.05 (six options: 1/4 + 0.05); * = above target');
+for (const variety of VARIETY) for (const format of FORMATS) {
+  const t0 = Date.now(), res = run(variety, format), rows = Object.values(res.per).sort((a, b) => (a.ex < b.ex ? -1 : a.ex > b.ex ? 1 : a.w - b.w));
+  const name = 'variety ' + variety + ', ' + (format === 'six' ? 'six-option step' : 'default options');
+  console.log('\n== ' + name + ' (' + ((Date.now() - t0) / 1000).toFixed(0) + ' s)');
+  console.log('exercise      wk   slots   memory   chance  target  informed  per-part   typed n  typed acc   call-sign vs chance   replays');
+  const R = (out.runs[name] = {});
+  for (const A of rows) {
+    const acc = A.n ? A.acc / A.n : null, ch = A.n ? A.ch / A.n : null, tg = A.n ? A.tg / A.n : null, bad = A.n >= 20 && acc > tg + 1e-9;
+    const tacc = A.tn ? A.tacc / A.tn : null, tbad = A.tn >= 20 && tacc > 0.3 + 1e-9, cacc = A.cn ? A.cacc / A.cn : null, cch = A.cn ? A.cch / A.cn : null, cbad = A.cn >= 20 && cacc > cch + 0.05 + 1e-9;
+    if (bad || tbad || cbad) missed++;
+    (R[A.ex] = R[A.ex] || {})['w' + A.w] = { slots: A.n, memory: acc, chance: ch, target: tg, informed: A.n ? A.inf / A.n : null, part: A.n ? A.part / A.n : null, six: A.n6,
+      typed: A.tn, typedAcc: tacc, callSign: cacc, callSignChance: cch, replays: A.trials ? A.rep / A.trials : null, trials: A.trials };
+    console.log(A.ex.padEnd(13) + String(A.w).padStart(3) + String(A.n).padStart(8) + '   ' + f3(acc) + (bad ? '*' : ' ') + '  ' + f3(ch) + '  ' + f3(tg) + '   ' + f3(A.n ? A.inf / A.n : null) + '    ' + f3(A.n ? A.part / A.n : null) +
+      String(A.tn).padStart(10) + '   ' + f3(tacc) + (tbad ? '*' : ' ') + '    ' + (A.cn ? f3(cacc) + (cbad ? '*' : ' ') + ' vs ' + f3(cch) : '          —       ') + '     ' + (A.trials ? (100 * A.rep / A.trials).toFixed(1) + ' %' : '—'));
+  }
+  if (PACKS) {
+    const pf = res.packFails;
+    console.log('D1 draws outside the gate\'s packs (trials; role:pack × clips): ' + (Object.keys(pf).length ? Object.entries(pf).map(([ex, f]) => ex + ' ' + f.trials + ' (' + Object.entries(f.by).map(([k, v]) => k + '×' + v).join(', ') + ')').join('; ') : 'none'));
+    R.packFails = pf; if (Object.keys(pf).length) missed++;
+  }
 }
-console.log('* above the 25 % target');
-const jf = opt('json', null); if (jf) fs.writeFileSync(jf, JSON.stringify({ learners: N, days: DAYS, fresh: !!Object.keys(C.FRESH.ex).length, out }, null, 1));
+console.log('\n' + (missed ? missed + ' row(s) above target' : 'every row within target'));
+const jf = opt('json', null); if (jf) fs.writeFileSync(jf, JSON.stringify(out, null, 1));
+if (args.includes('--check') && missed) process.exit(1);
