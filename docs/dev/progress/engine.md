@@ -963,3 +963,20 @@ Plan (resume here after a restart; each task gets its own commit and a dated lin
   shear, moss, stroke, query, prior, choke, cruise, fury, spray, bias, frame, cure, enter all wrong now). R15 cases
   307/307 (the "kink" case no longer waits), typed agreement 309/309; tests/sim/answers.mjs: two candidates typed
   0–0.102 vs committing 0.475–0.529, three ≤ 0.007, every option ≤ 0.016; typed guessing below tapping everywhere.
+- 09:27 UTC T3 (RV11b-science M1, Edge planned vs observed): not fixed in the shipped model; cause found and two
+  fixes tried (numbers in DECISIONS 09:27). tests/sim/run.mjs --calib-detail splits each edge trial's plan: Edge 24 ×
+  60 (T1 code): planned 0.734 (p − switch cost), p 0.738, at the posterior means ("plug-in") 0.751, observed 0.774;
+  by type gap/gap-to-plug-in: stalled +0.029/+0.012, improvers +0.037/+0.020, early +0.052/+0.034. So about 0.017 is
+  the plan's expected components over wide posteriors (each component pulled toward one half; the update fits each
+  dial with the others at their means), 0.004 the switch cost the plan subtracts, the rest learners improving
+  between updates (and, for non-learners, +0.01 of lapse and slope mismatch). Tried: (a) a learned plan calibration
+  z0 per context (edge trials' residual, rate 0.03): gap +0.013/+0.015 at 40 × 60, but non-learners' estimates drift
+  further (drift.mjs signed median shift over 8 weeks, seeds drift3/drift2/drift/drift4: +0.24/+0.31/+0.51/+0.76 vs
+  +0.19/+0.19/+0.16/+0.31 without; drift2's from before this round), removed; (b) plans at the posterior means (E.model.plugIn, kept as an off switch; run.mjs/drift.mjs
+  --plug-in): gap +0.025 overall, non-learners +0.002…+0.010, drift +0.12/+0.40 (2 seeds), but a beginner's first
+  plans lose the margin their wide posteriors give. Left for the lead: accept per-exercise gaps (+0.01…+0.05) or
+  enable (b) after a multi-seed check of first-week trials.
+- 09:27 UTC Lows: L5 done (tests/sim/checks.mjs: Conversation's 'frequent' and 'seen' tables per player in the mixed
+  run; 2,000 seeds: frequent 0.492 → 0.313, seen 0.477 → 0.351 vs chance 0.339; the 7 bins still flagged are the R13
+  talker responders in bins of 70–278 trials); L8 done (drift.mjs header: the target is the signed median shift
+  ±0.5; the median |Δm| is reported). engine-m0's M0.3 claim test follows f84de0a's pack-phase Repair card.

@@ -36,8 +36,11 @@
     return { get: function (d) { return c[d.id] || (c[d.id] = lr.post(ex, d, ck)); } };
   }
   var PC = null;
-  function comp(lr, ex, d, x, ck, zs) { return PC ? lr.compP(d, x, PC.get(d), zs, 0) : lr.compE(ex, d, x, ck, zs, 0); }
-  function solv(lr, ex, d, need, ck, zs) { return PC ? lr.solveP(d, need, PC.get(d), zs, 0) : lr.solve(ex, d, need, ck, zs, 0); }
+  // E.model.plugIn (an experiment switch, off): plan with every component at its posterior mean instead of its expected
+  // value over the posterior (RV11b-science M1, fix round 4: tests/sim/run.mjs --plug-in --calib-detail; not shipped on)
+  function pin0(p) { return M().plugIn ? { m: p.m, s: 0, n: p.n, at: p.at } : p; }
+  function comp(lr, ex, d, x, ck, zs) { return PC ? lr.compP(d, x, pin0(PC.get(d)), zs, 0) : M().plugIn ? lr.compP(d, x, pin0(lr.post(ex, d, ck)), zs, 0) : lr.compE(ex, d, x, ck, zs, 0); }
+  function solv(lr, ex, d, need, ck, zs) { return PC ? lr.solveP(d, need, pin0(PC.get(d)), zs, 0) : M().plugIn ? lr.solveP(d, need, pin0(lr.post(ex, d, ck)), zs, 0) : lr.solve(ex, d, need, ck, zs, 0); }
   // p at the setting the generator will deliver (delivery limits, dials.js: e.g. Crowd with one other voice never
   // below 0 dB), so plans and predictions never count on a level that is not played (1.0.1, plan A1 interim)
   function dlv(ex, dials) { return E.deliver ? E.deliver(ex, dials) : dials; }

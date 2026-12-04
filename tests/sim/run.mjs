@@ -3,7 +3,7 @@
 // learner, path and plateau code. Most simulated trials use a synthetic spec with the fields the engine reads;
 // every 25th trial, and every Voices trial, uses the real generator.
 // Usage: node tests/sim/run.mjs [--seeds 10000] [--learners 200] [--days 60] [--modes edge,path,variety,focus]
-//        [--skip-checks] [--skip-sim] [--json out.json] [--salt s] [--room margin] [--schedule 1.1|1.0] [--assume T=40,rove=0.5,sc=0.25,consol=1,b9=1]
+//        [--skip-checks] [--skip-sim] [--json out.json] [--salt s] [--room margin] [--plug-in] [--calib-detail] [--schedule 1.1|1.0] [--assume T=40,rove=0.5,sc=0.25,consol=1,b9=1]
 //        [--compare] (Edge under the 1.0 and the 1.1 schedule, for several learner assumptions: time to +1 dB-eq,
 //        gain at the end, retention 30 days after the last session)
 import fs from 'node:fs';
@@ -91,15 +91,31 @@ function trueIdx(ES, S, ex, ck, now) {
   return act.reduce((a, d) => a + d.dir * d.slope * (trueTheta(S, ex, ck, d, now) - d.prior.m), 0) / act.length / ref;
 }
 
+// The model's p for a trial's delivered setting with every component at its posterior mean (no uncertainty), in the
+// trial's answer format (offset and slot floors): --calib-detail compares it with the plan's p (RV11b-science M1).
+const CALIB_DETAIL = flag('calib-detail');
+function plugIn(E, lr, spec) {
+  const ex = spec.ex, ck = spec.meta.ctxKey || lr.ctxKey(ex, false), dials = spec.setting.dials || {}, zs = lr.zStar(ex, ck), L = E.math.L, lg = E.math.logit;
+  const act = lr.active(ex, { ctxKey: ck, family: lr.familyOf(ex, dials) }).filter((d) => typeof dials[d.id] === 'number');
+  let F = 1;
+  for (const d of act) { const p = lr.post(ex, d, ck); F *= lr.compP(d, dials[d.id], { m: p.m, s: 0 }, zs, 0); }
+  const q = spec.question || {}, a = spec.setting.answer, typed = q.mode === 'type', six = !typed && a && a.n === 6, A = E.answers;
+  const z = A ? (typed ? A.fmtZ(lr, ck, 'type') : six ? A.fmtZ(lr, ck, 'six') : 0) : 0;
+  if (z) F = L(lg(Math.max(1e-6, Math.min(1 - 1e-6, F))) - z);
+  const sl = (q.slots || []).filter((x) => x.kind !== 'locate');
+  const g = sl.length && (typed || six) ? sl.reduce((t, x) => t + (typed ? lr.typedFloor(ex, x) : lr.slotFloor(x)), 0) / sl.length : lr.gammaOf(ex, dials);
+  return Math.max(0, g + (1 - g - E.model.lapse) * F - (spec.meta.decision.sw || 0));
+}
 function simMode(mode, sopt = {}) {
   const ES = loadEngine(), E = ES.engine, schedule = sopt.schedule || SCHEDULE, assume = sopt.assume || ASSUMED, NL = sopt.learners || N;
   E.SCHEDULE = schedule;
   if (sopt.b9 !== undefined) E.B9 = sopt.b9; else if (ENGINE_B9 !== undefined) E.B9 = ENGINE_B9;
   if (opt('drift', null)) E.model.driftScale = +opt('drift', 1);
   if (opt('room', null) !== null && E.answers) E.answers.P.roomMargin = +opt('room');      // answers.setFormat's margin (H2)
+  if (flag('plug-in')) E.model.plugIn = true;                                                // plans at the posterior means (M1 experiment)
   const out = { mode, schedule, assume, learners: [], times: [], plateau: [], path: [], first: { n: 0, all: 0, maxNew: 0 }, variety: { diffVoice: 0, n: 0, diffFam: 0, nFam: 0 },
     focus: { dist: 0, farEdge: 0, farSets: 0, sets: 0 }, runs: { n: 0, short: 0, labelled: 0, trials: 0, perSetEx: [], dose: { days: 0, reached: 0 }, exPerSession: [] },
-    calib: {}, condP: {}, typed: {}, fell: {}, target: E.model.target, floor: E.model.floor };
+    calib: {}, calibD: {}, condP: {}, typed: {}, fell: {}, target: E.model.target, floor: E.model.floor };
   const lab = mode === 'focus' ? { weakest: 'rooms' } : null, targetEx = E.controller.hasTarget(lab) ? E.controller.PROBE_MAP[lab.weakest].ex : null;
   const ctrlNext = E.controller.next;
   E.controller.next = function (ex, ctx) { const t = performance.now(); const r = ctrlNext(ex, ctx); out.times.push(performance.now() - t); return r; };
@@ -137,6 +153,7 @@ function simMode(mode, sopt = {}) {
             avoidVoices: st.avoidVoices, lab, synth, daysAway: st.daysAway, trials: st.trials, role: st.role });
           let spec, runLen = 0, prevC = null, prevKind = null, prevStage = null;
           while ((spec = E.flow.next(sc))) {
+            const pre = CALIB_DETAIL && day >= 7 ? plugIn(E, lr, spec) : null;      // before the answer updates the posterior
             const { response, typed } = respond(S, spec, dayOff);
             now += 7000;
             const ans = E.flow.answer(sc, spec, response), res = ans.result, setg = spec.setting;
@@ -152,7 +169,7 @@ function simMode(mode, sopt = {}) {
                 if (low) { ty.below++; const dp = spec.meta.decision; ty.why = ty.why || { sw: 0, easiest: 0, other: 0 }; ty.why[dp.p >= E.model.floor - 1e-9 ? 'sw' : dp.floor ? 'easiest' : 'other']++; }
               }
               else if (setg.answer && setg.answer.n === 6) { ty.six++; ty.sixP += pl; if (low) ty.sixBelow++; }
-              else { ty.tap++; if (low) ty.tapBelow++; }
+              else { ty.tap++; if (low) { ty.tapBelow++; ty.tapBy = ty.tapBy || {}; ty.tapBy[li] = (ty.tapBy[li] || 0) + 1; } }
             }
             if (ans.listen) { const blk = E.flow.listen(sc); if (blk && blk.n) { hear(S, st.exId, blk.n); E.flow.heard(sc, blk, blk.n); now += blk.n * 4500; } }
             // runs of one condition (B2): lengths of maximal runs of confusable conditions, warm-ups left out
@@ -172,6 +189,12 @@ function simMode(mode, sopt = {}) {
             // planned vs observed accuracy per exercise on edge trials (B9 check), planned p per mixed condition (R7 §13.5)
             if (day >= 7 && !setg.anchor && !setg.warmup && !spec.meta.decision.overnight) {
               const c = (out.calib[st.exId] = out.calib[st.exId] || { n: 0, p: 0, o: 0 }); c.n++; c.p += spec.meta.planned !== undefined ? spec.meta.planned : spec.meta.decision.p; c.o += res.prop;
+              // --calib-detail (RV11b-science M1): the same trials planned without the switch cost, and at the posterior
+              // means (no uncertainty in the components), by learner type
+              if (CALIB_DETAIL && pre) {
+                const k = st.exId + '|' + S.type, cd = (out.calibD[k] = out.calibD[k] || { n: 0, planned: 0, p: 0, plug: 0, o: 0, sw: 0 });
+                cd.n++; cd.planned += spec.meta.planned !== undefined ? spec.meta.planned : spec.meta.decision.p; cd.p += spec.meta.decision.p; cd.plug += pre; cd.o += res.prop; cd.sw += spec.meta.decision.sw || 0;
+              }
               // reviews of mastered levels (B3) and capped sets (difficulty or variety) are easier by design
               if (setg.stage && setg.stage !== 'blocked' && setg.cond && !spec.meta.decision.floor && !spec.meta.decision.saturated && !setg.review && !spec.meta.decision.capped) {
                 const k = st.exId + '|' + setg.cond.id, q = (out.condP[k] = out.condP[k] || { n: 0, p: 0 }); q.n++; q.p += spec.meta.planned !== undefined ? spec.meta.planned : spec.meta.decision.p;
@@ -291,10 +314,12 @@ function summarise(o) {
   if (o.mode === 'focus') s.focus = { farShareOfSets: r3(o.focus.farSets / Math.max(1, o.focus.sets)), distShareOfFarEdge: r3(o.focus.dist / Math.max(1, o.focus.farEdge)) };
   s.schedule = o.schedule;
   s.calibByEx = Object.fromEntries(Object.entries(o.calib).map(([ex, c]) => [ex, { n: c.n, planned: r3(c.p / c.n), observed: r3(c.o / c.n), gap: r3((c.o - c.p) / c.n) }]));
+  if (Object.keys(o.calibD).length) s.calibDetail = Object.fromEntries(Object.entries(o.calibD).map(([k, c]) => [k, { n: c.n, planned: r3(c.planned / c.n), p: r3(c.p / c.n),
+    plugIn: r3(c.plug / c.n), observed: r3(c.o / c.n), sw: r3(c.sw / c.n), gap: r3((c.o - c.planned) / c.n), gapPlugIn: r3((c.o - c.plug) / c.n) }]));
   s.typedByEx = Object.fromEntries(Object.entries(o.typed).map(([ex, c]) => [ex, { trials: c.n, plannedShare: r3(c.planned / Math.max(1, c.n)), typedShare: r3(c.typed / Math.max(1, c.n)),
     plannedAcc: c.typed ? r3(c.p / c.typed) : null, observedAcc: c.typed ? r3(c.o / c.typed) : null,
     belowFloor: c.typed ? r3(c.below / c.typed) : null, belowWhy: c.why || null, sixPlanned: c.six ? r3(c.sixP / c.six) : null, sixBelow: c.six ? r3(c.sixBelow / c.six) : null,
-    tapBelow: c.tap ? r3(c.tapBelow / c.tap) : null }]));
+    tapBelow: c.tap ? r3(c.tapBelow / c.tap) : null, tapBelowByLearner: c.tapBy || null }]));
   // RV11b-science H2 check: typed trials planned within 0.05 of the target in every exercise; < 2 % of them below the floor
   const tyAll = Object.values(o.typed).reduce((a, c) => ({ typed: a.typed + c.typed, below: a.below + c.below }), { typed: 0, below: 0 }), tgt = o.target;
   s.typedCheck = { target: tgt, worstGap: r3(Math.max(0, ...Object.values(s.typedByEx).filter((x) => x.plannedAcc !== null).map((x) => Math.abs(x.plannedAcc - tgt)))),

@@ -2,8 +2,10 @@
 // fixed) through the real planner, flow, controller and learner. Per (learner, context, dial) with data: the posterior
 // mean at the end of the measuring week (day 7) and at the last day, in mark steps (js/game/marks.js: 1.5 dB on a dB
 // dial, half a level on an ordinal one), and its distance from the true threshold; and Edge's planned vs observed
-// accuracy after the first week. Targets: median |Δm| ≤ 0.5 step (worst dial reported), planned vs observed ±0.03.
-// Usage: node tests/sim/drift.mjs [--learners 24] [--days 56] [--type stalled] [--json out.json] [--assume k=v,…]
+// accuracy after the first week. Targets (RV11b-science L8: which median): the signed median shift within ±0.5 step
+// (a bias: estimates that creep one way); the median |Δm| is reported, not a target (a posterior that tracks with drift
+// wanders about a step either way over 8 weeks: driftScale 1.5); worst dial reported; planned vs observed ±0.03.
+// Usage: node tests/sim/drift.mjs [--learners 24] [--days 56] [--type stalled] [--json out.json] [--assume k=v,…] [--plug-in]
 import fs from 'node:fs';
 import { loadEngine } from './load.mjs';
 import { makeLearner, respond, synthSpec, newDay, hear, trueTheta, ASSUME } from './learners.mjs';
@@ -14,8 +16,9 @@ const r3 = (x) => (x === null || x === undefined || !isFinite(x) ? null : Math.r
 const med = (a) => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[Math.floor((b.length - 1) / 2)]; };
 function stepOf(d) { return d.kind === 'ord' ? 0.5 : d.unit === 'dB' ? 1.5 : (d.step || 1) * 6; }
 
-export function drift({ learners = 24, days = 56, type = 'stalled', seed = 'drift', assume = {} } = {}) {
+export function drift({ learners = 24, days = 56, type = 'stalled', seed = 'drift', assume = {}, tune = null } = {}) {
   const ES = loadEngine(), E = ES.engine, rows = [], cal = { n: 0, p: 0, o: 0, byEx: {} };
+  if (typeof tune === 'function') tune(E);                      // engine switches for experiments (--plug-in)
   for (let li = 0; li < learners; li++) {
     const r = ES.core.rng(seed + ':' + li), S = makeLearner(ES, li, r.fork('who'), type, Object.assign({}, ASSUME, assume));
     let now = DAY0;
@@ -68,7 +71,8 @@ export function drift({ learners = 24, days = 56, type = 'stalled', seed = 'drif
 
 if (process.argv[1] && process.argv[1].endsWith('drift.mjs')) {
   const as = {}; (opt('assume', '') || '').split(',').filter(Boolean).forEach((kv) => { const [k, v] = kv.split('='); as[k] = +v; });
-  const t0 = Date.now(), out = drift({ learners: +opt('learners', 24), days: +opt('days', 56), type: opt('type', 'stalled'), seed: opt('seed', 'drift'), assume: as });
+  const plug = args.includes('--plug-in'), tune = plug ? (E) => { E.model.plugIn = true; } : null;   // E.model.plugIn: M1 experiment
+  const t0 = Date.now(), out = drift({ learners: +opt('learners', 24), days: +opt('days', 56), type: opt('type', 'stalled'), seed: opt('seed', 'drift'), assume: as, tune });
   out.secs = (Date.now() - t0) / 1000;
   if (opt('json', null)) fs.writeFileSync(opt('json'), JSON.stringify(out, null, 1));
   const { dials, ...head } = out;

@@ -63,7 +63,15 @@ export function runChecks(ES, { seeds = 10000, gens = ES.engine.exercises, solo 
       }
       if (ex === 'conversation') {
         // typed rounds have no options; the gist questions share one key (a responder that learns the answers' words)
-        if (!spec.setting.answer && spec.meta.memoryPossible !== true) { const c = JSON.parse(JSON.stringify(spec)); c.question.slots.forEach((sl) => { if (sl.ask === 'gist') sl.label = 'gist'; }); scoreSpec(ES, st, c, binsOf(ES, spec), rr); }
+        // the answer tables of the 'frequent' and 'seen' responders are each player's own (RV11b-science L5: one table
+        // shared by the mixed run's players flagged answer words that recur across exchanges; no player has that history)
+        if (!spec.setting.answer && spec.meta.memoryPossible !== true) {
+          const c = JSON.parse(JSON.stringify(spec)), was = st.player;
+          c.question.slots.forEach((sl) => { if (sl.ask === 'gist') sl.label = 'gist'; });
+          if (!pl) st.player = 'mix-' + ctx.playerSeed + ':';
+          scoreSpec(ES, st, c, binsOf(ES, spec), rr);
+          st.player = was;
+        }
       } else if (!(ex === 'voices' && spec.meta.task === 'meet')) {
         const six = !!(spec.setting.answer && spec.setting.answer.n === 6), bins = binsOf(ES, spec);
         if (six) { bins.push('answer=six'); if (spec.meta.pred) bins.push('answer=six,pred=' + spec.meta.pred); }

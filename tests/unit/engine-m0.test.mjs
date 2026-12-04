@@ -194,8 +194,10 @@ export const tests = [
         assert.equal(E.limits.hardAny('voices', 'length'), 0);
         assert.equal(E.deliver('voices', { cast: 2, similar: 0, snr: 12, length: 2 }).length, 0);
         // the texts follow the build: R14's crossed frames put some lost words before the end (hasLaterWords true)
+        // (f84de0a: the card follows the pack phase, so a new player's first day of phrases says sentences come next)
         if (E.items.repair.hasLaterWords()) {
-          assert.ok(/before and after\.$/.test(ES.ex.repair.card.trains), 'a build with later lost words: ' + ES.ex.repair.card.trains);
+          const tr = ES.ex.repair.card.trains, sent = typeof ES.ex.repair.hasSentences === 'function' ? ES.ex.repair.hasSentences() : true;
+          assert.ok(sent ? /before and after\.$/.test(tr) : /next day of training\.$/.test(tr), 'a build with later lost words: ' + tr);
         } else {
           const M = ES.ex.repair, all = JSON.stringify([M.tips, M.tutorial.steps, ES.ex.strategies.forEx('repair')]);
           assert.ok(!/after (a|the) gap|wait for the end|early or late/i.test(all), (all.match(/.{40}(after (a|the) gap|wait for the end).{20}/i) || [''])[0]);
