@@ -22,7 +22,7 @@
     var lv = G.marks.level(r, now), se = G.season.current(r, now), st = G.rhythm.status(r, now), kids = [];
     kids.push(el('p', { class: 'eyebrow mono' }, 'Your ear'));
     kids.push(el('p', { class: 'g-level', 'data-level': lv.level }, [el('span', { class: 'g-level-lab' }, 'Earshot level'), el('span', { class: 'g-level-num' }, levelText(lv))]));
-    if (!lv.level) kids.push(el('p', { class: 'hint' }, 'Your level counts growth: each step beyond where you started, shown on two different days. The first week of each exercise measures your start.' +
+    if (!lv.level) kids.push(el('p', { class: 'hint' }, 'Your level counts growth: one for every half step an exercise shows beyond where you started, on the careful side and on two training days. The first week of each exercise measures your start.' +
       (lv.started ? ' Where you started: ' + lv.started + (lv.started === 1 ? ' ability' : ' abilities') + ', in Progress.' : '')));
     else if (lv.band > 1) kids.push(el('p', { class: 'hint', 'data-band': lv.band }, 'The ± is wider after time away from some exercises: we are less sure of today’s ear. The number never drops; a sitting narrows the band again.'));
     if (se && !se.ended) kids.push(el('p', { class: 'hint', 'data-season': se.i }, 'Season ' + se.i + ' · ' + U().plural(se.daysLeft, 'day') + ' left · ' +

@@ -1,33 +1,28 @@
 /* ES.game.marks — the Earshot level (plan C1), skill meters measured against the player's own start (C2) and the
    honest start (C3). Pure; loads in Node with the engine.
    - Measuring week (C3): an exercise's first scored set starts it; for P.measureDays the exercise reads "measuring your
-     start" and gives no personal bests, milestones or marks. When it is over, each dial's start is its estimate at the
-     end of the next set (taken later for a dial with fewer than P.startN updates) and is frozen there. A 1.0 player's
-     measuring week is long over (migrate.js), so their starts are taken at their first 1.1 set.
-   - The level counts growth, never time played (ruling R16). A dial's estimate is read through a window of fixed size:
-     its SD never falls below what P.winN updates give (the start's own SD scaled to P.winN updates), so its careful side
-     does not tighten as trials pile up. Growth = dir·(m − m0) − Z·√(s_w² + s0²) (Z = 1.28, the one-sided 90 % bound,
-     core.Z), never beyond the hardest level of that dial the player has heard and never into a dial's stress steps
-     (plan D9). One step is P.stepDb (1.5 dB) on a dB dial and P.stepOrd (half a level) on an ordinal dial.
-   - Marks (C1, C2), each passed at the end of a set of its exercise and confirmed when passed on two different days
-     within P.windowDays, the second with new trials of that dial; once confirmed, never lost:
-     · steps beyond the start: k steps of growth;
-     · rungs of the ladders in real units (milestones.js). Rungs passed in the measuring week, rungs within the start's
-       careful value and rungs of a dial with no start yet are the start: confirmed and shown as "where you started",
-       never counted. A later rung counts when the window's careful value is at or past it and the growth is at least
-       one step;
-     · yardstick gains (yardstick.js), venue masteries and encores (recap.js) and Seek's Trace (below): a mastery or a
-       Trace ceiling counts only with growth shown at the time, else it too is the start.
-   - The Earshot level = the number of confirmed marks that count. Its ± band is Glicko-style: a break widens it, it
-     never lowers the number: band = √(1 + Σ over families of (that family's share of the marks) × (weeks since the
-     family was last trained, beyond a grace week)), rounded, at most the level (R8 §2.3; Whitton 2017 saw a game's
-     transfer gone about two months after play stopped, R10 §4). It narrows again as soon as the family is trained.
+     start" and gives no personal bests or growth. When it is over, each dial's start is its estimate at the end of the
+     next set (taken later for a dial with fewer than P.startN updates), and the exercise's start model is frozen
+     (growth.js). A 1.0 player's measuring week is long over (migrate.js): their starts are taken at their first 1.1 set.
+   - The level counts growth, never time played (ruling R16 amended, CONTRACTS-v1.1 §7): growth is measured per exercise
+     from pooled evidence (growth.js: the ability shift δ that explains the last trials under the frozen start model);
+     an exercise has grown k half-steps when δ − 1.28·SE ≥ k/2 on two training days (marks 'g:ex#k'). A step is
+     P.stepDb (1.5 dB) on a dB dial and P.stepOrd (half a level) on an ordinal dial. The level = the sum over exercises
+     of the highest k confirmed, plus marks that counted under earlier rules (`legacy`, never taken away).
+   - Achievements, confirmed when passed on two different days within P.windowDays, the second with new trials, never
+     lost, and never counted: rungs of the ladders in real units (milestones.js: the careful claim, never beyond a level
+     heard), venue masteries and encores (recap.js), Seek's Trace ceilings and yardstick gains. Those passed in the
+     measuring week, within a dial's start or before it has one (a ceiling at or above Seek's start) are "where you
+     started"; later ones are achievements.
+   - The ± band is Glicko-style: a break widens it, it never lowers the number: band = √(1 + Σ over families of (that
+     family's share of the level) × (weeks since the family was last trained, beyond a grace week)), rounded, at most
+     the level (R8 §2.3; Whitton 2017 saw a game's transfer gone about two months after play stopped, R10 §4).
    - Personal bests (C3): only on the careful value (core.claim), only after the measuring week, only for the set's main
      dial, and only when it beats the best careful value so far by P.pbDb (2 dB) or P.pbOrd (one whole level); the
      first careful value after the measuring week is the bar. record.js puts them on the set's log entry (the shell
      reads entry.pb/pbs after set:done), so the Results text, the Chimera invitation and the plateau check use them.
-   Record (game v3): start[ex] = {at, day, last, done, low0}; base['ck.dial'] = {m, s, n, at}; marks[id] = {kind, ex, ck,
-   dial, k, rung, cls, wk, p:[days], n, at, c, start}; pbs['ck.dial'] = dir·value of the best careful value. */
+   Record (game v4): start[ex] = {at, day, last, done, low0}; base['ck.dial'] = {m, s, n, at}; marks[id] = {kind, ex, ck,
+   dial, k, rung, cls, wk, p:[days], n, at, c, start, legacy}; gbuf, gstart, gseen (growth.js); pbs['ck.dial']. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -154,38 +149,6 @@
   function basesOf(r, ex, d) {
     return contexts(ex).map(function (ck) { var b = obj(obj(r).base)[ck + '.' + d.id]; return b && typeof b.m === 'number' ? { ck: ck, b: b } : null; }).filter(Boolean);
   }
-  /** The exercise's own growth in one context: the mean, over its dials with a start, of dir·(m − m0) in steps. A dial's
-      estimate can move for reasons that are not growth (a start taken before it settled, one dial absorbing what
-      another did); growth of the exercise as a whole corroborates it (p.corr). */
-  function exGrowth(r, ex, ck, p) {
-    p = p || P;
-    var sum = 0, k = 0;
-    withBase(r, ex, ck).forEach(function (x) {
-      var e = K().est(ex, x.d, ck);
-      if (!e || e.prior || !(e.n >= p.minN)) return;
-      sum += x.d.dir * (e.m - x.b.m) / step(x.d, p); k++;
-    });
-    return k ? sum / k : null;
-  }
-  /** One step of growth for dial d in context ck, corroborated by its exercise (p.corr), or null: {G}. */
-  function grownIn(r, ex, d, ck, b, p) {
-    var G = gainOf(ex, d, ck, b, p);
-    if (!G || !(G.n >= p.minN) || G.steps < 1 - 1e-9) return null;
-    if (p.corr) { var xg = exGrowth(r, ex, ck, p); if (xg === null || xg < p.corr - 1e-9) return null; }
-    return G;
-  }
-  /** Has a dial grown at least one step over its start (in either context): the growth that lets a rung, a mastery or
-      a Trace ceiling count. Returns the best {ck, G} or null. */
-  function grown(r, ex, dialId, p) {
-    p = p || P;
-    var d = typeof dialId === 'object' ? dialId : K().dialDef(ex, dialId), best = null;
-    if (!d) return null;
-    basesOf(r, ex, d).forEach(function (x) {
-      var G = grownIn(r, ex, d, x.ck, x.b, p);
-      if (G && (!best || G.g > best.G.g)) best = { ck: x.ck, G: G };
-    });
-    return best;
-  }
   function withBase(r, ex, ck) {
     var base = obj(obj(r).base), out = [];
     dialsOf(ex, ck).forEach(function (d) { var b = base[ck + '.' + d.id]; if (b && typeof b.m === 'number') out.push({ d: d, b: b }); });
@@ -199,9 +162,9 @@
     m.p.push(today); m.n = n;
     return m.p.length >= p.passes;
   }
-  /** Pass a mark of an absolute kind (rung, mastery, Trace ceiling) under its class (R16): 'start' marks are confirmed
-      as where you started (mk.start), 'growth' marks count. Passes count under one class only (a change clears them);
-      in the measuring week passes are kept (mk.wk: the start) and nothing is confirmed. Returns true when confirmed. */
+  /** Pass an achievement (rung, mastery, Trace ceiling) under its class: 'start' marks are confirmed as where you
+      started (mk.start), 'ach' marks as achievements. Passes count under one class only (a change clears them); in the
+      measuring week passes are kept (mk.wk: the start) and nothing is confirmed. Returns true when confirmed. */
   function passAs(mk, cls, ok, n, today, now, hold, p) {
     if (mk.cls !== cls) { mk.cls = cls; mk.p = []; mk.n = 0; }
     if (!ok) return false;
@@ -217,10 +180,9 @@
   function reachedN(ex, d, at, minN) {
     return contexts(ex).some(function (ck) { var c = K().claim(ex, d, ck); return !!c && c.n >= minN && d.dir * (c.value - at) >= -1e-9; });
   }
-  /** Rungs of the dial ladders in real units (milestones.js), by class (R16): a rung passed in the measuring week,
-      within a frozen start's careful value or of a dial with no start yet is the start (passed when the careful claim
-      reaches it, milestones.reached); a later rung counts when the window's careful value reaches it with at least
-      one step of growth. */
+  /** Rungs of the dial ladders in real units (milestones.js), passed when the careful claim reaches them: in the
+      measuring week, within a dial's start or before the dial has one they are where the player started; later ones
+      are achievements. Neither counts toward the level (R16 amended). */
   function checkRungs(r, ex, ck, now, p, out, hold) {
     var MS = ES.game.milestones;
     if (!MS || typeof MS.all !== 'function') return;
@@ -230,9 +192,8 @@
       var id = 'r:' + rg.id, mk = r.marks[id], d = K().dialDef(ex, rg.dial);
       if ((mk && mk.c) || !d) return;
       var bs = basesOf(r, ex, d);
-      var cls = hold || (mk && mk.wk) || !bs.length || bs.some(function (x) { return d.dir * (careful(d, x.b, p) - rg.at) >= -1e-9; }) ? 'start' : 'growth';
-      var ok = cls === 'start' ? reachedN(ex, d, rg.at, p.startMinN || MS.MIN_N)
-        : bs.some(function (x) { var G = grownIn(r, ex, d, x.ck, x.b, p); return !!G && d.dir * (G.win.value - rg.at) >= -1e-9; });
+      var cls = hold || (mk && mk.wk) || !bs.length || bs.some(function (x) { return d.dir * (careful(d, x.b, p) - rg.at) >= -1e-9; }) ? 'start' : 'ach';
+      var ok = reachedN(ex, d, rg.at, p.startMinN || MS.MIN_N);
       if (!mk && !ok) return;
       var n = 0;
       contexts(ex).forEach(function (c) { var e = K().est(ex, d, c); if (e && !e.prior) n += e.n || 0; });
@@ -246,10 +207,10 @@
   }
   // ---- Seek's Trace (plan D8; the m6-seek request 2026-12-03 18:53): its skill meter is the tracking error, from
   // ES.ex.seek.meter() (js/ex/seek.js) — {boards, finished, ceil, low, recent, yard:[m], yardFirst, yardNow, yardN}.
-  // Marks: a board finished with the voice at most L dB on its path (the ratchet's ceiling), confirmed on two days; and
-  // the yardstick boards' tracking error (fixed +6 dB, three corners) falling by steps of TRACE_YARD of the first. R16:
-  // ceilings at or above the lowest one finished by the end of Seek's measuring week (start.seek.low0) are the start; a
-  // lower one counts only while the yardstick boards show at least one step of drop (the Trace's growth).
+  // Achievements: a board finished with the voice at most L dB on its path (the ratchet's ceiling), confirmed on two
+  // days; and the yardstick boards' tracking error (fixed +6 dB, three corners) falling by steps of TRACE_YARD of the
+  // first. Ceilings at or above the lowest one finished by the end of Seek's measuring week (start.seek.low0) are where
+  // the player started.
   var TRACE = [6, 3, 0, -3, -6, -9, -12, -15, -18], TRACE_YARD = 0.15;
   function traceMeter() {
     var S = ES.ex && ES.ex.seek;
@@ -270,13 +231,13 @@
   function checkTrace(r, now, p, out, hold, results) {
     var m = traceMeter(), today = dayKey(now), fin = (results || []).filter(function (x) { return counts(x) && x.focus === 'ceil' && x.correct && typeof x.level === 'number'; });
     var low = fin.length ? Math.min.apply(null, fin.map(function (x) { return x.level; })) : null, n = m ? m.finished : fin.length;
-    var yd = traceYardDrop(m), grew = !!(yd && yd.first > 0 && yd.careful >= TRACE_YARD * yd.first - 1e-9), low0 = obj(obj(r.start).seek).low0;
+    var yd = traceYardDrop(m), low0 = obj(obj(r.start).seek).low0;
     if (low !== null) TRACE.forEach(function (L) {
       var id = 't:seek@' + L, mm = r.marks[id];
       if ((mm && mm.c) || low > L + 1e-9) return;
-      var cls = hold || (mm && mm.wk) || typeof low0 !== 'number' || L >= low0 - 1e-9 ? 'start' : 'growth';
+      var cls = hold || (mm && mm.wk) || typeof low0 !== 'number' || L >= low0 - 1e-9 ? 'start' : 'ach';
       if (!mm) mm = r.marks[id] = { kind: 'trace', ex: 'seek', at: now, ceil: L, cls: cls, p: [], n: 0 };
-      if (passAs(mm, cls, cls === 'start' || grew, n, today, now, hold, p)) out.push(describe(id, mm));
+      if (passAs(mm, cls, true, n, today, now, hold, p)) out.push(describe(id, mm));
     });
     if (hold || !yd || !(yd.first > 0)) return;
     for (var k = 1; k <= Math.min(5, Math.floor(yd.careful / (TRACE_YARD * yd.first) + 1e-9)); k++) {
@@ -286,35 +247,29 @@
       if (pass(mk, m ? m.yardN : 0, today, p)) { mk.c = now; out.push(describe(id, mk)); }
     }
   }
-  /** Pass and confirm marks after a set of ex (inside a store update). o = {results} (the set's answered trials).
-      Returns the newly confirmed marks, the start's ones flagged `start` (record.js shows them apart). */
+  /** Pass and confirm achievements after a set of ex (inside a store update). o = {results} (the set's answered
+      trials). Returns the newly confirmed ones, the start's flagged `start`. Growth (what the level counts) is
+      growth.js's, called by record.js. */
   function check(r, ex, ck, now, p, o) {
     p = p || P;
     r.marks = r.marks || {};
-    var out = [], today = dayKey(now), hold = measuring(r, ex, now, p).on;
+    var out = [], hold = measuring(r, ex, now, p).on;
     if (p.rungs !== 0) checkRungs(r, ex, ck, now, p, out, hold);
     if (ex === 'seek') checkTrace(r, now, p, out, hold, o && o.results);
-    if (hold) return out;
-    withBase(r, ex, ck).forEach(function (x) {
-      var G = gainOf(ex, x.d, ck, x.b, p, p.zs);
-      if (!G || G.n < p.minN) return;
-      var kmax = Math.min(20, Math.floor(G.steps + 1e-9));
-      for (var k = 1; k <= kmax; k++) {
-        var id = markId(ck, x.d.id, k), m = r.marks[id];
-        if (m && m.c) continue;
-        if (!m) m = r.marks[id] = { kind: 'dial', ex: ex, ck: ck, dial: x.d.id, k: k, p: [], n: 0, at: now };
-        if (pass(m, G.n, today, p)) { m.c = now; out.push(describe(id, m)); }
-      }
-    });
     return out;
   }
   /** A mark in words: {id, kind, ex, name, text, start}. */
   function describe(id, m) {
     var o = describe0(id, m || {});
     if (m && m.start) o.start = true;
+    if (m && !m.start && !counted(m)) o.ach = true;
     return o;
   }
   function describe0(id, m) {
+    if (m.kind === 'grow') {
+      var GW = ES.game.growth, w = GW ? GW.halfWords(m.k) : m.k / 2 + ' steps';
+      return { id: id, kind: 'grow', ex: m.ex, k: m.k, at: m.c || 0, name: exName(m.ex) + ' · growth', text: exName(m.ex) + ': grown ' + w + ' beyond your start (careful)' };
+    }
     if (m.kind === 'dial') {
       var d = K().dialDef(m.ex, m.dial);
       var label = d ? d.label : m.dial, hp = String(m.ck || '').indexOf('@hp') > 0 ? ' (headphones)' : '';
@@ -339,8 +294,9 @@
     var V = m.venue && ES.game.data ? ES.game.data.venue(m.venue) : null;
     return V ? V.head.ex : null;
   }
-  /** Does a confirmed mark count toward the level (R16: the start's marks do not)? */
-  function counted(m) { return !!m && typeof m.c === 'number' && !m.start; }
+  /** Does a confirmed mark count toward the level? Growth half-steps (R16 amended), and marks that counted under earlier
+      rules (legacy, never taken away). */
+  function counted(m) { return !!m && typeof m.c === 'number' && !m.start && (m.kind === 'grow' || !!m.legacy); }
   function listOf(r, pred) {
     var ms = obj(obj(r).marks);
     return Object.keys(ms).filter(function (id) { return pred(ms[id]); })
@@ -351,121 +307,70 @@
   function confirmed(r) { return listOf(r, counted); }
   /** Where you started (R16): the start's confirmed marks, newest first; shown, never counted. */
   function startMarks(r) { return listOf(r, function (m) { return !!m && typeof m.c === 'number' && !!m.start; }); }
+  /** Achievements: confirmed marks that are neither the start nor counted (later rungs, masteries, Trace, yardsticks). */
+  function achievements(r) { return listOf(r, function (m) { return !!m && typeof m.c === 'number' && !m.start && !counted(m); }); }
 
-  /** The Earshot level: {level, band, byFamily:{ex:n}, away:{ex:weeks}, marks, started}. */
+  /** The Earshot level: {level, band, byFamily:{ex:n}, away:{ex:weeks}, marks, started}: the highest growth half-step
+      of each exercise (growth.js), plus legacy marks; never lowered (a confirmed mark stays). */
   function level(r, now) {
     r = r || K().rec(); now = now === undefined ? K().now() : now;
-    var list = confirmed(r), by = {}, L = list.length, st = obj(r.start), away = {}, s2 = P.bandBase * P.bandBase;
-    list.forEach(function (m) { var f = m.ex || '_'; by[f] = (by[f] || 0) + 1; });
+    var ms = obj(r.marks), by = {}, st = obj(r.start), away = {}, s2 = P.bandBase * P.bandBase, top = {};
+    Object.keys(ms).forEach(function (id) {
+      var m = ms[id];
+      if (!counted(m)) return;
+      var f = m.ex || exOfMark(m) || '_';
+      if (m.kind === 'grow') { if (!top[f] || m.k > top[f]) top[f] = m.k; }
+      else by[f] = (by[f] || 0) + 1;
+    });
+    Object.keys(top).forEach(function (f) { by[f] = (by[f] || 0) + top[f]; });
+    var L = Object.keys(by).reduce(function (a, f) { return a + by[f]; }, 0);
     Object.keys(by).forEach(function (f) {
       var last = st[f] && st[f].last ? st[f].last : 0, wk = last ? Math.max(0, (now - last) / DAY - P.graceDays) / 7 : 0;
       away[f] = Math.round(wk * 10) / 10;
       s2 += (by[f] / L) * wk;
     });
     var band = L ? Math.min(L, Math.round(Math.sqrt(s2))) : 0;
-    return { level: L, band: band, byFamily: by, away: away, marks: list, started: startMarks(r).length };
+    return { level: L, band: band, byFamily: by, away: away, marks: confirmed(r), started: startMarks(r).length };
   }
 
-  /** Skill meters (C2), one per family: {ex, name, started, measuring, until, marks, pending, next, starts}. next:
-      the closest unconfirmed mark {dial, label, k, frac, goal, startText, nowText, pending}. */
+  /** Skill meters (C2), one per exercise: {ex, name, started, measuring, until, marks, pending, next, growth, trace}.
+      growth: the exercise's pooled growth over its frozen start {delta, se, careful, n} (growth.js) or null; next: the
+      next half-step {k, frac, goal, nowText, pending, held}. The bar never goes back without a mark (RV11-play P17):
+      the fullest it has been toward the same half-step is kept and shown, "held". */
   function meters(r, now) {
     r = r || K().rec(); now = now === undefined ? K().now() : now;
     var mb = obj(r.mbest);
     return meters0(r, now).map(function (o) {
       var b = mb[o.ex], n = o.next;
-      if (n && b && b.key === nextKey(n) && !n.pending && b.frac > n.frac + 1e-9) { n.frac = b.frac; n.held = true; }
+      if (n && b && b.key === n.key && !n.pending && b.frac > n.frac + 1e-9) { n.frac = b.frac; n.held = true; }
       return o;
     });
   }
   function meters0(r, now, only) {
-    var lv = level(r, now), ms = obj(r.marks);
+    var lv = level(r, now), ms = obj(r.marks), GW = ES.game.growth;
     return families().filter(function (ex) { return !only || ex === only; }).map(function (ex) {
       var mm = measuring(r, ex, now), o = { ex: ex, name: exName(ex), started: mm.started, measuring: mm.started && mm.on, until: mm.until,
-        marks: lv.byFamily[ex] || 0, pending: 0, next: null, starts: 0 };
-      if (!mm.started || mm.on) return o;
-      var best = null;
-      contexts(ex).forEach(function (ck) {
-        withBase(r, ex, ck).forEach(function (x) {
-          o.starts++;
-          var G = gainOf(ex, x.d, ck, x.b, P, P.zs), kc = 0, pend = false;
-          while (ms[markId(ck, x.d.id, kc + 1)] && ms[markId(ck, x.d.id, kc + 1)].c) kc++;
-          var nx = ms[markId(ck, x.d.id, kc + 1)], tp = countTop(x.d);
-          // no next mark that lies in the dial's stress steps (D9): it could never be passed
-          if (tp !== null && (kc + 1) * step(x.d) > x.d.dir * (tp - x.b.m) + 1e-9) return;
-          if (nx && nx.p && nx.p.length) { pend = true; o.pending++; }
-          var frac = G ? Math.max(0, Math.min(1, G.steps - kc)) : 0;
-          var cand = { ck: ck, dial: x.d.id, label: x.d.label + (ck.indexOf('@hp') > 0 ? ' (headphones)' : ''), k: kc + 1, frac: pend ? 1 : frac, pending: pend,
-            goal: stepWords(x.d, kc + 1) + ' beyond your start', startText: K().levelText(ex, x.d, careful(x.d, x.b)),
-            nowText: G ? K().levelText(ex, x.d, G.win.value) : null, n: G ? G.n : 0 };
-          if (!best || cand.frac > best.frac + 1e-9 || (Math.abs(cand.frac - best.frac) < 1e-9 && cand.n > best.n)) best = cand;
-        });
-      });
-      // the next rung of each dial's ladder beyond the start (C1, R16), measured on the same careful scale
-      var cands = rungCands(r, ex, ms);
-      if (ex === 'seek') { o.trace = traceMeter(); var tc = traceCand(o.trace, ms, obj(obj(r.start).seek).low0); if (tc) cands = [tc]; }   // Seek's meter is the Trace (D8)
-      cands.forEach(function (cand) { if (!best || cand.frac > best.frac + 1e-9 || (Math.abs(cand.frac - best.frac) < 1e-9 && cand.n > best.n)) best = cand; });
-      o.next = best;
+        marks: lv.byFamily[ex] || 0, pending: 0, next: null, growth: null };
+      if (ex === 'seek') o.trace = traceMeter();                       // Seek's meter also shows the Trace (D8)
+      if (!mm.started || mm.on || !GW) return o;
+      var G = GW.estimate(r, ex);
+      o.growth = G;
+      if (!G) return o;
+      var kc = (GW.confirmedK(r)[ex] || 0), k = kc + 1, key = 'g:' + ex + '#' + k, nx = ms[key], pend = !!(nx && nx.p && nx.p.length);
+      if (pend) o.pending++;
+      var frac = Math.max(0, Math.min(1, (G.careful - kc / 2) / 0.5));
+      o.next = { key: key, k: k, frac: pend ? 1 : frac, pending: pend, label: exName(ex) + ' · growth', goal: 'grow ' + GW.halfWords(k) + ' beyond your start',
+        nowText: 'growth so far ' + signed(G.delta) + ' steps, careful ' + signed(G.careful), n: G.n };
       return o;
     });
   }
-  // ---- the bar never goes back without a mark (RV11-play P17): the fullest it has been toward the same next mark is
-  // kept (record.js after each learning set) and shown, "held", when today's estimate reads lower
-  function nextKey(n) { return n ? (n.rung || (n.ck + '.' + n.dial + '#' + n.k)) : null; }
+  function signed(x) { var t = K().num(Math.round(x * 10) / 10, 1); return (x > 0.04 ? '+' : '') + t; }
   function noteMeter(r, ex, now) {
-    var m = meters0(r, now, ex)[0], k = m && nextKey(m.next);
-    if (!k) return;
+    var m = meters0(r, now, ex)[0], n = m && m.next;
+    if (!n) return;
     r.mbest = r.mbest || {};
     var b = r.mbest[ex];
-    if (!b || b.key !== k || m.next.frac > b.frac + 1e-9) r.mbest[ex] = { key: k, frac: round(m.next.frac, 3), at: now };
-  }
-  /** Seek: the next Trace ceiling below the start's lowest (R16), the bar from the last confirmed one (or the start). */
-  function traceCand(m, ms, low0) {
-    if (!m) return null;
-    var prev = typeof low0 === 'number' ? Math.min(9, low0) : 9, nx = null;
-    for (var i = 0; i < TRACE.length; i++) {
-      var L = TRACE[i], x = ms['t:seek@' + L];
-      if (typeof low0 === 'number' && L >= low0 - 1e-9) continue;      // the start's ceilings
-      if (x && x.c) { prev = L; continue; }
-      nx = L; break;
-    }
-    if (nx === null) return null;
-    var pm = ms['t:seek@' + nx], pend = !!(pm && pm.cls === 'growth' && pm.p && pm.p.length), low = typeof m.low === 'number' ? m.low : null;
-    var frac = pend ? 1 : low === null ? 0 : Math.max(0, Math.min(1, (prev - low) / Math.max(1e-6, prev - nx)));
-    return { ck: 'seek', dial: 'ceil', label: 'Trace at ' + K().fmtDb(nx), k: 0, frac: frac, pending: pend, rung: 't:seek@' + nx,
-      goal: 'finish a board with the voice at ' + K().fmtDb(nx) + ' on its path while your yardstick boards show a drop', startText: typeof low0 === 'number' ? K().fmtDb(low0) + ' finished' : null,
-      nowText: low === null ? null : K().fmtDb(low) + ' finished', n: m.finished };
-  }
-  /** Next-rung candidates of a family (R16): per dial with a start, the first rung beyond the start's careful value not
-      confirmed; the bar runs from the last rung confirmed (or the start's careful value) to that rung, or to one step
-      of growth beyond the start when that is further: both are needed. */
-  function rungCands(r, ex, ms) {
-    var MS = ES.game.milestones, out = [], byDial = {};
-    if (!MS) return out;
-    MS.all().forEach(function (rg) { if (rg.ex === ex) (byDial[rg.dial] = byDial[rg.dial] || []).push(rg); });
-    Object.keys(byDial).forEach(function (id) {
-      var d = K().dialDef(ex, id), best = null;
-      if (!d) return;
-      basesOf(r, ex, d).forEach(function (x) {
-        var w = windowOf(ex, d, x.ck, x.b);
-        if (w && w.n >= P.minN && (!best || d.dir * (careful(d, x.b) - careful(d, best.b)) > 0)) best = { ck: x.ck, b: x.b, w: w };
-      });
-      if (!best) return;
-      var c0 = careful(d, best.b), us = d.dir * c0, u0 = us, nx = null;
-      for (var i = 0; i < byDial[id].length; i++) {
-        var rg = byDial[id][i], m = ms['r:' + rg.id];
-        if (m && m.c) { u0 = Math.max(u0, d.dir * rg.at); continue; }  // the bar starts at the last rung confirmed
-        if (d.dir * rg.at <= us + 1e-9) continue;                        // the start's rungs
-        nx = rg; break;
-      }
-      if (!nx) return;
-      var u1 = Math.max(d.dir * nx.at, us + step(d)), uc = d.dir * best.w.value;
-      if (u1 - u0 < 1e-6) u0 = us;
-      var pm = ms['r:' + nx.id], pend = !!(pm && pm.cls === 'growth' && pm.p && pm.p.length);
-      var frac = pend ? 1 : Math.max(0, Math.min(1, (uc - u0) / Math.max(1e-6, u1 - u0)));
-      out.push({ ck: best.ck, dial: id, label: nx.name, k: 0, frac: frac, pending: pend, rung: nx.id, goal: nx.text.replace(/, about 7 times in 10\.?$/, '').replace(/\.$/, ''),
-        startText: K().levelText(ex, d, c0), nowText: K().levelText(ex, d, best.w.value), n: best.w.n });
-    });
-    return out;
+    if (!b || b.key !== n.key || n.frac > b.frac + 1e-9) r.mbest[ex] = { key: n.key, frac: round(n.frac, 3), at: now };
   }
 
   /** C3 personal bests for a finished set (inside a store update): [{dial, m}] on the careful value, or [] in the
@@ -520,7 +425,7 @@
   ES.game.sure = sure;
 
   ES.game.marks = { P: P, DAY: DAY, TRACE: TRACE, families: families, step: step, stepWords: stepWords, measuring: measuring, noteSet: noteSet, check: check, pass: pass,
-    passAs: passAs, traceMeter: traceMeter, traceYardDrop: traceYardDrop, careful: careful, windowOf: windowOf, grown: grown, counts: counts, counted: counted,
-    gainOf: gainOf, countTop: countTop, markId: markId, describe: describe, confirmed: confirmed, startMarks: startMarks, level: level, meters: meters, rungCands: rungCands, bests: bests,
-    exGrowth: exGrowth, noteMeter: noteMeter, dayKey: dayKey, contexts: contexts };
+    passAs: passAs, traceMeter: traceMeter, traceYardDrop: traceYardDrop, careful: careful, windowOf: windowOf, counts: counts, counted: counted, achievements: achievements,
+    gainOf: gainOf, countTop: countTop, markId: markId, describe: describe, confirmed: confirmed, startMarks: startMarks, level: level, meters: meters, bests: bests,
+    noteMeter: noteMeter, dayKey: dayKey, contexts: contexts };
 })(typeof window !== 'undefined' ? window : globalThis);

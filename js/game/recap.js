@@ -8,8 +8,8 @@
      1.0 player's history counts.
    - Encore marks: a venue whose careful earshot reaches the top of its scale on two days is mastered (a mark); an
      encore of it opens (closer voices, a harsher room) with its own mastery mark; the venue keeps everything it had.
-     Ruling R16: a mastery counts toward the level only while the venue's dial shows a step of growth over its start
-     (marks.grown); otherwise it is where the player started (shown, not counted).
+     Ruling R16 amended: masteries are achievements, never counted; passed in the measuring week they are where the
+     player started.
    Record: game.variety[week] = {v, r, n, c, t}; game.firsts['ex.dial'] = dir·level; game.marks['v:…'|'e:…']. */
 (function (root) {
   'use strict';
@@ -150,9 +150,8 @@
         // a pass after a set played at this venue, or else one pass a day per line of venues (RV11-play P3)
         if (o.venue !== v.id && linePassedToday(r, v.line, today)) return;
         var e = Vs.condEarshot(cond);
-        // R16: a mastery counts only while the venue's dial shows a step of growth over its start; else it is where the
-        // player started (shown, not counted). Held in the measuring week (C3), whose passes are the start.
-        var cls = o.measuring || (m && m.wk) || !MK().grown(r, v.head.ex, v.head.dial) ? 'start' : 'growth';
+        // an achievement, never counted (R16 amended): passed in the measuring week (C3) it is where the player started
+        var cls = o.measuring || (m && m.wk) ? 'start' : 'ach';
         if (!m) m = r.marks[id] = { kind: x[1], venue: v.id, ex: v.head.ex, cls: cls, p: [], n: 0, at: o.now };
         if (MK().passAs(m, cls, true, e.n || 0, today, o.now, !!o.measuring, MK().P)) out.push(MK().describe(id, m));
       });

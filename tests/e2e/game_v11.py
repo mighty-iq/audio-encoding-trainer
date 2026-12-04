@@ -104,7 +104,7 @@ def longterm(c, browser, base):
         p = tab.page
         boot(p, base)
         g = p.evaluate("() => ES.core.store.get('game')")
-        c.eq(g.get('v'), 3, 'long-term %s: the 1.0 game record loads as v3' % tag)
+        c.eq(g.get('v'), 4, 'long-term %s: the 1.0 game record loads as v4' % tag)
         c.ok(g.get('start') and len(g['start']) >= 4, 'long-term %s: starts from the 1.0 log' % tag, list((g.get('start') or {}).keys()))
         p.evaluate(SETTLE)
         # the next day, with new trials of every dial (a second pass needs them)
@@ -113,7 +113,9 @@ def longterm(c, browser, base):
         open_screen(p, 'progress')
         n_m = p.locator('[data-meter]').count()
         c.ok(n_m >= 4, 'long-term %s: skill meters (%d)' % (tag, n_m))
-        c.ok(p.locator('[data-meter] .g-bar').count() >= 1, 'long-term %s: a next-mark bar' % tag)
+        # R16 amended: growth is pooled per exercise from trials played in 1.1; a migrated profile has none yet
+        c.ok(p.locator('[data-meter] .g-bar').count() >= 1 or 'more scored trials past your start' in p.locator('[data-meter]').first.inner_text(),
+             'long-term %s: a growth bar, or when growth will show' % tag)
         # R16: a 1.0 player's start is taken at their first 1.1 sets, so what two days show is where they started:
         # confirmed and listed, never counted; the level waits for growth beyond it
         lv = p.evaluate("() => ES.game.marks.level(ES.core.store.get('game'), Date.now() + 864e5)")

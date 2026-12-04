@@ -5,10 +5,11 @@
    to the Chimera invitation and the plateau check), marks and the Earshot level (C1, C2), level-up lines after the
    measuring week, venue earshots, bests and openings, milestones (cast, lines), the weekly stop, the daily minute, a
    yardstick set, venue masteries and surprise firsts (C7), fresh-ears and overnight results, met and known voices;
-   then news lines for the screen after the set. Ruling R16: marks that show where the player started (news.startMarks)
-   are said apart from marks of growth (news.marks) and never reach the level or the Chimera invitation. Confirmed
-   marks of growth and milestones reach the Chimera invitation through the `milestone` hook (one a set, shown between
-   sets by the shell); bests through the shell's own `pb` hook.
+   then news lines for the screen after the set. Ruling R16 amended: the level counts the exercise's pooled growth
+   (growth.js; news.marks), from the scored trials kept in memory during the set (trial:done) and added at its end;
+   rungs, masteries, Trace ceilings and yardstick gains are achievements (news.ach), those of the start apart
+   (news.startMarks). Growth, else an achievement, else a milestone reaches the Chimera invitation through the
+   `milestone` hook (one a set, shown between sets by the shell); bests through the shell's own `pb` hook.
    Pure except for the hooks; settle(payload) is callable directly (tests, other runners). */
 (function (root) {
   'use strict';
@@ -33,7 +34,7 @@
       the news. Changes entry.pb / entry.pbs in place (C3). */
   function settle(payload, opts) {
     opts = opts || {};
-    var entry = payload && payload.set, news = { lines: [], opened: [], milestones: [], marks: [], startMarks: [], returns: [], weekly: null, daily: null, yard: null,
+    var entry = payload && payload.set, news = { lines: [], opened: [], milestones: [], marks: [], startMarks: [], ach: [], returns: [], weekly: null, daily: null, yard: null,
       venueBest: [], measuring: null, started: null, level: null, pbs: [], firsts: [], sure: null };
     if (!entry || payload.demo || entry.ex === 'demo') { if (G().cast) G().cast._reset(); if (G().recap) G().recap._reset(); return news; }
     var ex = entry.ex, now = opts.now || K().now(), ck = entry.ctxKey || K().ctxKey(ex), plan = opts.plan || sessionPlan(payload.index).plan || {};
@@ -91,7 +92,7 @@
       if (kind === 'daily' && G().daily) news.daily = G().daily.onSet(r, plan, payload.results, now);
       if (kind === 'yardstick' && G().yardstick) {
         news.yard = G().yardstick.onSet(r, plan, payload.results, now);
-        if (news.yard && news.yard.marks) news.marks = news.marks.concat(news.yard.marks);
+        if (news.yard && news.yard.marks) news.ach = news.ach.concat(news.yard.marks);      // achievements (R16 amended)
       }
       // cast: met and known voices from this set's trials
       var before = G().cast.storedCounts(r), metNow = Object.keys(pendingMet);
@@ -112,10 +113,12 @@
         news.firsts = rc.firsts || [];
         found = found.concat(rc.marks || []);
       }
-      // C1: marks (rungs, steps beyond the start), confirmed on two days; never in a fixed-item set. R16: the start's
-      // marks (rungs and masteries the player showed from the start) are said apart and never counted
+      // achievements (rungs, masteries, Trace), confirmed on two days; never in a fixed-item set; the start's apart
       if (learns) found = found.concat(MK.check(r, ex, ck, now, null, { results: payload.results || [] }));
-      found.forEach(function (m) { (m.start ? news.startMarks : news.marks).push(m); });
+      found.forEach(function (m) { (m.start ? news.startMarks : news.ach).push(m); });
+      // C1, R16 amended: what the level counts, the exercise's pooled growth over its frozen start (growth.js)
+      if (learns && G().growth) news.marks = news.marks.concat(G().growth.onSet(r, ex, pendingRows[ex] || [], now, ms.on));
+      pendingRows = {};
       // milestones that are not marks (cast voices known, whole lines of venues open)
       M.check(r, { venues: V.state({ rec: r }) }).forEach(function (m) { if (m.kind === 'dial') return; r.badges[m.id] = now; news.milestones.push(m); });
       if (learns && MK.noteMeter) MK.noteMeter(r, ex, now);             // the bar never goes back without a mark (RV11-play P17)
@@ -139,20 +142,25 @@
 
   // "Rings the bells on Sundays" → "rings the bells on Sundays": the blurb keeps its own capitals (RV-play P12).
   function lowerFirst(t) { t = String(t || ''); return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; }
-  var pendingMet = {};
+  var pendingMet = {}, pendingRows = {};
   function onTrial(p) {
     if (!p || p.demo || !p.trial) return;
     var out = G().cast.noteTrial(p.trial, p.result);
     out.met.forEach(function (id) { pendingMet[id] = 1; });
     if (G().recap) G().recap.noteTrial(p.trial, p.result);
+    // the pooled evidence of growth (R16 amended): the scored trial in compact form, kept in memory until the set ends
+    var c = G().growth ? G().growth.compact(p.trial, p.result) : null;
+    if (c) (pendingRows[c.ex] = pendingRows[c.ex] || []).push(c.row);
   }
   function onSet(p) {
     var sp = sessionPlan(p && p.index), news = settle(p, { plan: sp.plan });
     NEWS[sp.sid + ':' + (p && p.index)] = news;
-    // the Chimera invitation between sets: a confirmed mark, else a milestone (one a set; bests come through `pb`)
-    var mk = news.marks[news.marks.length - 1], more = news.marks.length - 1;
-    if (mk) ES.hooks.emit('milestone', { title: 'Mark confirmed: ' + mk.name, text: mk.text + (more > 0 ? ' (and ' + more + ' more)' : '') +
+    // the Chimera invitation between sets: growth confirmed, else an achievement, else a milestone (one a set; bests
+    // come through `pb`)
+    var mk = news.marks[news.marks.length - 1], more = news.marks.length - 1, ac = news.ach[news.ach.length - 1];
+    if (mk) ES.hooks.emit('milestone', { title: 'Growth confirmed: ' + G().venues.exName(mk.ex), text: mk.text + (more > 0 ? ' (and ' + more + ' more)' : '') +
       (news.level ? '. Earshot level ' + news.level.to + '.' : '') });
+    else if (ac) ES.hooks.emit('milestone', { title: 'Achievement: ' + ac.name, text: ac.text + (news.ach.length > 1 ? ' (and ' + (news.ach.length - 1) + ' more)' : '') });
     else if (news.milestones.length) {
       var m = news.milestones[news.milestones.length - 1], mm = news.milestones.length - 1;
       ES.hooks.emit('milestone', { title: 'Milestone: ' + m.name, text: m.text + (mm > 0 ? ' (and ' + mm + ' more)' : '') });
@@ -170,5 +178,6 @@
     ES.hooks.on('cast:met', function (p) { if (p && p.voice && G().cast.noteMet(p.voice)) pendingMet[p.voice] = 1; });
   }
 
-  ES.game.record = { settle: settle, onTrial: onTrial, onSet: onSet, newsFor: newsFor, _news: NEWS, _asked: ASKED, _lowerFirst: lowerFirst, dateWords: dateWords };
+  ES.game.record = { settle: settle, onTrial: onTrial, onSet: onSet, newsFor: newsFor, _news: NEWS, _asked: ASKED, _lowerFirst: lowerFirst, dateWords: dateWords,
+    _pendingRows: function () { return pendingRows; } };
 })(typeof window !== 'undefined' ? window : globalThis);

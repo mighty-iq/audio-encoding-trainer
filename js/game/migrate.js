@@ -16,18 +16,22 @@
    - keep                             B8 the lighter rhythm offered at a season's end and the Lab re-check.
    - gifts {id: at}                   C5 rooms given as welcome-back gifts once every cast voice is met (RV11-play P7).
    - mbest {ex: {key, frac, at}}      C2 the fullest each meter's bar has been toward its next mark (RV11-play P17).
+   - gbuf {ex: [rows]}, gstart {ex}, gseen {ex: n}   R16 amended: the pooled evidence of growth (growth.js).
    Merge (two tabs): starts and dial starts keep the earliest; marks join their pass days and stay confirmed; runs,
    taps and codes join by time; seasons keep the later chapter; plans and gifts the newer write.
    v2 → v3 (ruling R16, the level counts growth): confirmed marks are kept as they are and still count (never taken
    away); passes not yet confirmed are cleared, so every mark confirmed from now on follows the new rules against the
-   dial starts already taken (marks.js reads each start's careful value from base). A 1.0 record goes v1 → v2 → v3. */
+   dial starts already taken (marks.js reads each start's careful value from base).
+   v3 → v4 (R16 amended: the level counts growth per exercise): a mark that counted under the earlier rules stays
+   counted (legacy, never taken away); rungs, masteries and Trace ceilings confirmed from now on are achievements.
+   A 1.0 record goes v1 → v2 → v3 → v4. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
   ES.game = ES.game || {};
-  var V = 3;
+  var V = 4;
   var FIELDS_V1 = ['venues', 'cast', 'badges', 'pbs', 'weekly'];
-  var MAPS_V2 = ['start', 'base', 'marks', 'yard', 'seasons', 'daily', 'firsts', 'variety', 'last', 'gifts', 'mbest'];
+  var MAPS_V2 = ['start', 'base', 'marks', 'yard', 'seasons', 'daily', 'firsts', 'variety', 'last', 'gifts', 'mbest', 'gbuf', 'gstart', 'gseen'];
 
   function isObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
   function num(x) { return typeof x === 'number' && isFinite(x); }
@@ -85,6 +89,18 @@
     return r;
   }
 
+  /** v3 → v4 (R16 amended): marks that counted keep counting (legacy). */
+  function fromV3(rec) {
+    var r = isObj(rec) ? copy(rec) : {};
+    ensure(r);
+    Object.keys(r.marks).forEach(function (id) {
+      var m = r.marks[id];
+      if (isObj(m) && num(m.c) && !m.start && m.kind !== 'grow') m.legacy = 1;
+    });
+    r.v = V;
+    return r;
+  }
+
   // ---- merge rules (two-way: the three-way merge calls them when both sides changed a value)
   function earliest(a, b) {
     if (!isObj(a)) return b; if (!isObj(b)) return a;
@@ -109,7 +125,7 @@
     // R16: a pass in the measuring week keeps a mark with the start; a confirmed mark keeps the class of the side that
     // confirmed it first
     if (a.wk || b.wk) o.wk = 1;
-    if (num(o.c)) { var first = num(a.c) && (!num(b.c) || a.c <= b.c) ? a : b; if (first.start) o.start = 1; if (first.cls !== undefined) o.cls = first.cls; }
+    if (num(o.c)) { var first = num(a.c) && (!num(b.c) || a.c <= b.c) ? a : b; if (first.start) o.start = 1; if (first.cls !== undefined) o.cls = first.cls; if (first.legacy) o.legacy = 1; }
     return o;
   }
   function byAt(list) {
@@ -157,6 +173,17 @@
     o.t = Math.max(num(a.t) ? a.t : 0, num(b.t) ? b.t : 0);
     return o;
   }
+  function mergeBuf(a, b) {                                              // growth rows from two tabs: joined by time
+    var seen = {}, out = [];
+    (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : []).forEach(function (row) {
+      if (!Array.isArray(row) || !num(row[0])) return;
+      var k = row[0] + '|' + row[1] + '|' + row[7];
+      if (seen[k]) return;
+      seen[k] = 1; out.push(row);
+    });
+    out.sort(function (p, q) { return p[0] - q[0]; });
+    return out.length > 150 ? out.slice(out.length - 150) : out;
+  }
   function mergeCrew(a, b) {
     if (!isObj(a)) return b; if (!isObj(b)) return a;
     var o = copy(num(a.at) && num(b.at) && b.at > a.at ? b : a);
@@ -170,7 +197,8 @@
     if (!SC || !SC.SCHEMAS || !SC.SCHEMAS.game || !SC.T) return false;
     var T = SC.T, F = SC.SCHEMAS.game.desc.fields;
     SC.SCHEMAS.game.v = V;
-    SC.MIGRATIONS.game = { 1: function (rec, ctx) { var r = fromV1(rec, ctx && typeof ctx.log === 'function' ? ctx.log() : null); r.v = 2; return r; }, 2: fromV2 };
+    SC.MIGRATIONS.game = { 1: function (rec, ctx) { var r = fromV1(rec, ctx && typeof ctx.log === 'function' ? ctx.log() : null); r.v = 2; return r; },
+      2: function (rec) { var r = fromV2(rec); r.v = 3; return r; }, 3: fromV3 };
     var FN = function (fn, def) { return T.any(def === undefined ? null : def, { merge: 'fn', fn: fn }); };
     F.start = T.map(FN(mergeStart));
     F.base = T.map(FN(earliest));
@@ -189,10 +217,13 @@
     F.last = T.map(T.any(null));
     F.gifts = T.map(T.num(0, { merge: 'max' }));
     F.mbest = T.map(T.any(null, { merge: 'newest', by: 'at' }));
+    F.gbuf = T.map(FN(mergeBuf, []));
+    F.gstart = T.map(FN(earliest));
+    F.gseen = T.map(T.num(0, { merge: 'max' }));
     return true;
   }
 
-  ES.game.migrate = { V: V, blank: blank, ensure: ensure, fromV1: fromV1, fromV2: fromV2, install: install, dayKey: dayKey,
+  ES.game.migrate = { V: V, blank: blank, ensure: ensure, fromV1: fromV1, fromV2: fromV2, fromV3: fromV3, install: install, dayKey: dayKey,
     rules: { earliest: earliest, start: mergeStart, mark: mergeMark, yard: mergeYard, season: mergeSeason, daily: mergeDaily, set: mergeSet, crew: mergeCrew, rows: joinRows } };
   install();
 })(typeof window !== 'undefined' ? window : globalThis);

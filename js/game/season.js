@@ -11,15 +11,16 @@
      R1:116; review C11-02), so a finished season offers a lighter rhythm (P.keepPerWeek sittings a week, set in the
      weekly plan) and, after a season, a Lab re-check P.recheckFrom–P.recheckTo days after the last sitting.
    - Goals (review C11-11; the plan names none): "grow" picks the exercise with the most scored trials in the last
-     P.recentDays days (the most recent one when none), "bring up" the one with the fewest marks. Marks count only
-     growth (ruling R16): the start's marks are not season marks.
+     P.recentDays days (the most recent one when none), "bring up" the one with the fewest marks; both ask for
+     P.goalMarks half steps of growth. Only growth counts (ruling R16 amended): achievements and the start are not
+     season marks.
    Record: game.season = {i, start, at, goal, opts}; game.seasons[i] = the card; game.keep = {at, offered, recheck}. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
   ES.game = ES.game || {};
   var DAY = 864e5;
-  var P = { days: 42, recheckFrom: 28, recheckTo: 42, keepPerWeek: 2, goalMarks: 3, goalFamilies: 4, recentDays: 14 };
+  var P = { days: 42, recheckFrom: 28, recheckTo: 42, keepPerWeek: 2, goalMarks: 2, goalFamilies: 3, recentDays: 14 };
   var LINK = 'https://discord.gg/chmr';
 
   function K() { return ES.game.core; }
@@ -30,7 +31,7 @@
     var ms = obj(obj(r).marks), out = [];
     Object.keys(ms).forEach(function (id) {
       var m = ms[id];
-      if (!m || typeof m.c !== 'number' || m.c < t || m.start) return;      // R16: the start's marks are not growth
+      if (!m || typeof m.c !== 'number' || m.c < t || !MK().counted(m)) return;   // R16: only growth counts
       var e = m.ex || (m.venue && ES.game.data && ES.game.data.venue(m.venue) ? ES.game.data.venue(m.venue).head.ex : null);
       if (!ex || e === ex) out.push({ id: id, ex: e, kind: m.kind });
     });
@@ -57,13 +58,14 @@
     var most = fams.slice().sort(function (a, b) { return (tr[b] || 0) - (tr[a] || 0) || (st[b].last || 0) - (st[a].last || 0); })[0] || 'crowd';
     // never the same exercise twice (RV11-play P8): "bring up" takes another exercise the player has started
     var fewest = fams.slice().sort(function (a, b) { return (by[a] || 0) - (by[b] || 0); }).filter(function (ex) { return ex !== most; })[0] || null;
-    var out = [{ id: 'grow:' + most, kind: 'grow', ex: most, n: P.goalMarks, text: 'Grow your ' + exName(most) + ' ear: ' + P.goalMarks + ' new marks in ' + exName(most) }];
+    var HS = ES.game.growth ? ES.game.growth.halfWords(P.goalMarks) : P.goalMarks / 2 + ' steps';
+    var out = [{ id: 'grow:' + most, kind: 'grow', ex: most, n: P.goalMarks, text: 'Grow your ' + exName(most) + ' ear: ' + HS + ' of growth this season' }];
     var nx = ES.game.venues ? ES.game.venues.next({ rec: r }) : null;
     if (nx && nx.id && obj(r.venues)[nx.id] && obj(r.venues)[nx.id].open) nx = null;
     if (nx && nx.id) out.push({ id: 'venue:' + nx.id, kind: 'venue', venue: nx.id, n: 1, text: 'Open the ' + nx.name.toLowerCase() + ': ' + nx.text.replace(/^Opens when /, 'it opens when ') });
-    else if (fewest) out.push({ id: 'grow:' + fewest, kind: 'grow', ex: fewest, n: P.goalMarks, text: 'Bring up ' + exName(fewest) + ': ' + P.goalMarks + ' new marks in ' + exName(fewest) });
-    else out.push({ id: 'wide2', kind: 'wide', n: 2, text: 'Branch out: a new mark in 2 different exercises' });
-    out.push({ id: 'wide', kind: 'wide', n: P.goalFamilies, text: 'Widen your ear: a new mark in ' + P.goalFamilies + ' different exercises' });
+    else if (fewest) out.push({ id: 'grow:' + fewest, kind: 'grow', ex: fewest, n: P.goalMarks, text: 'Bring up ' + exName(fewest) + ': ' + HS + ' of growth this season' });
+    else out.push({ id: 'wide2', kind: 'wide', n: 2, text: 'Branch out: growth in 2 different exercises' });
+    out.push({ id: 'wide', kind: 'wide', n: P.goalFamilies, text: 'Widen your ear: growth in ' + P.goalFamilies + ' different exercises' });
     return out;
   }
   /** The goals on offer now: the stored ones once a goal is picked, else built from the record as it is today (the

@@ -388,3 +388,30 @@ Resume: check `git log -- js/game` for the fix3 commits; numbers go in the final
 - Open: requests.md 02:38 (fix3-ui: the shell's session count and recOf's memoryPossible; lead: guide wording;
   fix3-engine: estimate drift); fix3-core reads set.plan.clipPacks in the gate (01:09); P3's optional cap on new marks
   per set not added (with R16 a set confirms few marks).
+
+## 2026-12-04 03:45 UTC — fix3-game, R16 amended (lead 03:13): the level counts pooled growth per exercise
+- Built: js/game/growth.js (new; load-order and index.html line): compact rows of scored training trials per exercise
+  (memory-possible, catch, set-aside, warm-up and fixed sets left out; last 150 kept), the start frozen at the end of
+  the measuring week (each dial's own start where it has one, plus one calibration c0 fitted on the week), δ and SE over
+  the last 120 trials after the freeze (Newton on the likelihood under learner.predict of a frozen learner copy;
+  weights k^0.7), half steps confirmed on two training days, level = Σ highest k + legacy (record v4). Rungs, masteries,
+  Trace ceilings and yardsticks are achievements (shown, not counted); per-dial step marks retired. Texts: Progress level
+  card, meters ("growth so far +x steps, careful +y"), Growth confirmed / Achievements / Where you started lists, Home
+  line, results news ("Growth confirmed: …", "Achievement: …"), season goals in half steps. Harness: respond() →
+  response passed to flow.answer (game-simlib, game-calibrate); half steps checked against the true growth of the
+  window's focus dials since the freeze.
+- Unit: the estimator recovers a known 3-step shift within 3 SE and reads none where there is none (synthetic outcomes
+  from the engine's own model); game- 84/85 — game-calib's amended check fails (below). Browser --only=game 208/208.
+- Sims, 12 non-learners + 12 improvers × 56 days, median level days 7/14/28/42/56:
+  fix3-g1 non-learners 0/0/0/0.5/3, improvers 0/0/0/2.5/4 (unsupported half steps: 58 % of players);
+  fix3-g2 0/0/0/0/1 vs 0/0/0/2/5.5 (67 %); fix3-g3 0/0/0/1.5/3 vs 0/0/0/0/5.5 (58 %); fix3-g4 0/0/2/4.5/6.5 vs
+  0/0/0/2/3.5 (63 %); calib-r16 improvers 0/0/0/2/6. Targets (improvers ≥ 2 at day 28, ≥ 4 at 56; non-learners ≤ 10 %;
+  ≤ 5 % unsupported) are not met on any seed.
+- Why (diagnosed, /tmp scripts not kept): a step moves accuracy by about 4 points, so SE ≈ 1.0–1.3 steps over 120
+  trials (2–3 over 40–80); the frozen means of non-learners are off their true thresholds by ±2–7 steps per dial
+  (engine estimates after one week), and one calibration shift cannot absorb dial-specific errors, so as the trial mix
+  changes (later stages, live dials, typed rounds) δ swings from −12 to +8 steps (c0 from −7 to +12). Tried: longer
+  windows (200, 300: little change), a calibration per focus dial (worse), priors frozen for unmeasured dials (better
+  separation, 3.5 vs 11.5, but 92 % unsupported). Improvers' true growth by day 56 is about one step per dial.
+- Open for the lead: a growth measure that does not rest on per-dial starts (fixed-setting yardsticks repeated, or
+  accuracy compared on matched settings), or targets the sims can reach; guide wording in requests.md (not final).

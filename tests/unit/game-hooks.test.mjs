@@ -43,7 +43,8 @@ export const tests = {
     ES.game.record.onSet({ set: Object.assign({}, entry), index: 1, session: 's', results: [], demo: false });
     const inv = got.filter((g) => g[0] === 'milestone');
     assert.equal(inv.length, 1, JSON.stringify(got));
-    assert.ok(/^Mark confirmed: /.test(inv[0][1].title) && /Earshot level \d+/.test(inv[0][1].text), JSON.stringify(inv[0][1]));
+    // R16 amended: growth, else an achievement (rungs are achievements now), reaches the invitation
+    assert.ok(/^(Growth confirmed|Achievement): /.test(inv[0][1].title), JSON.stringify(inv[0][1]));
     assert.equal(got.filter((g) => g[0] === 'pb').length, 0, 'bests reach the invitation through the shell’s pb hook (entry.pb), never from the game');
   },
   'no streak, lives or absence-warning wording in any player-facing string'(ES, assert) {

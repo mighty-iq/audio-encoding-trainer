@@ -6,6 +6,7 @@ venues.js
 cast.js
 milestones.js
 marks.js
+growth.js
 weekly.js
 daily.js
 yardstick.js

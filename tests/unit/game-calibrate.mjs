@@ -42,7 +42,7 @@ export function simulate(opts = {}) {
           hint: st.hint, avoidVoices: st.avoidVoices, synth, daysAway: st.daysAway });
         let spec;
         while ((spec = E.flow.next(sc))) {
-          const { picks } = respond(S, spec, off); now += 7000; const res = E.flow.answer(sc, spec, { picks }).result;
+          const { response } = respond(S, spec, off); now += 7000; const res = E.flow.answer(sc, spec, response).result;   // {picks} or a typed line
           const f = spec.setting.focus, x = spec.setting.dials[f], d = E.dialDef(spec.ex, f), k = spec.ex + '.' + f;
           if (d && typeof x === 'number' && (tested[k] === undefined || d.dir * (x - tested[k]) > 0)) tested[k] = x;
           if (opts.rows) trialRows.push([now, spec.ex, f, x, res.correct ? 1 : 0, Math.round(res.prop * 1000) / 1000, res.intrusions | 0]);
