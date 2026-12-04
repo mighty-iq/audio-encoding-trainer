@@ -151,9 +151,11 @@ export const tests = {
     const later = Date.now() + 8 * DAY;
     const n6 = ES.game.record.settle(runSet(ES, 'crowd', () => true, { tag: 6, flow: TMR }), { plan: {}, now: later });
     const rec3 = ES.core.store.get('game');
-    assert.ok(n6.marks.some((m) => m.kind === 'rung') && n6.marks.every((m) => m.kind === 'rung' || m.kind === 'venue'), 'after the measuring week a second day confirms: ' + JSON.stringify(n6.marks));
+    // R16: what the first week showed, confirmed on a second day, is where the player started: shown, never counted
+    assert.ok(n6.startMarks.some((m) => m.kind === 'rung') && n6.startMarks.every((m) => m.start && (m.kind === 'rung' || m.kind === 'venue')), 'after the measuring week a second day confirms the start: ' + JSON.stringify(n6.startMarks));
+    assert.ok(n6.marks.every((m) => !m.start), 'news.marks holds growth only');
     assert.ok(Object.keys(rec3.badges).some((id) => /^crowd\./.test(id)), 'a confirmed rung is a milestone too: ' + Object.keys(rec3.badges).join());
-    assert.ok(n6.level && n6.level.to === ES.game.marks.level(rec3, later).level);
+    assert.equal(ES.game.marks.level(rec3, later).level, n6.marks.length, 'the level counts no start mark');
     assert.ok(writes >= 1);
   },
   async 'settle: an overnight set reports its re-test trials as a plain count (FC-04)'(ES0, assert, env) {

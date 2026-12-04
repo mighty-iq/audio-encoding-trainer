@@ -1,11 +1,14 @@
-// Calibration sims for the game layer 1.1 (plan C1–C3; CONTRACTS-v1.1 §9): simulated learners from tests/sim/learners.mjs
-// (read only; the engine's) go through the engine's real planner and flow in Edge mode with the 1.1 learner assumptions
-// (daily dose threshold, overnight consolidation, listen-only blocks), and after every set the game layer runs as the
-// app runs it (marks.noteSet → marks.bests → marks.check on a game record in memory). Measured:
+// Calibration sims for the game layer 1.1 (plan C1–C3; CONTRACTS-v1.1 §9, ruling R16): simulated learners from
+// tests/sim/learners.mjs (read only; the engine's) go through the engine's real planner and flow in Edge mode with the
+// 1.1 learner assumptions (daily dose threshold, overnight consolidation, listen-only blocks), and after every set the
+// game layer runs as the app runs it (marks.noteSet → marks.bests → marks.check on a game record in memory). Measured:
 // - personal bests: the share of sessions with at least one best, per learner type (C3 check: stalled learners ≤ 10 %);
-// - the level: a confirmed mark overclaims when the learner's true gain since the dial's start (its true threshold at
-//   the moment the start was taken) is below the mark's k steps at the moment it is confirmed; a player overclaims
-//   when any of their marks does (C3 check: ≤ 5 % of players);
+// - every confirmed mark against its own dial's true ability at the moment it is confirmed (R16): a rung is supported
+//   when the dial's true threshold (in the hardest context the player trained) is at or past it; a step mark when the
+//   true gain since the dial's start (its true threshold when the start was taken) is at least its k steps. A player
+//   overclaims when they hold any unsupported mark that counts (check: ≤ 5 % of players); the start's marks (shown as
+//   "where you started", not counted) are reported apart;
+// - the level after each day (R16 check: a non-learner's median level at day 56 ≤ 10 % of an improver's);
 // - marks per type after the season, for the season goals and the level's pace.
 import { loadEngine } from '../sim/load.mjs';
 import { engineFiles, gamePure } from './game-load.mjs';
@@ -32,13 +35,14 @@ export async function simulate(opts = {}) {
     G.core.setLearner(lr);
     const tested = {};
     G.core.setTested((ex, id) => (tested[ex + '.' + id] === undefined ? null : tested[ex + '.' + id]));
-    const log = { sessions: [] }, vs = variants.map((v) => ({ v, rec: G.migrate.blank(), pbSessions: 0, pbs: 0, marks: [], over: [], truthAtBase: {}, pbThis: false }));
+    const log = { sessions: [] }, vs = variants.map((v) => ({ v, rec: G.migrate.blank(), pbSessions: 0, pbs: 0, marks: [], over: [], overStart: [], truthAtBase: {}, pbThis: false, levels: [] }));
     const out = { li, type: S.type, sessions: 0, setsAfterMeasuring: 0, v: {} };
     const synth = (ex, setting, ctx, sc) => (ex === 'voices' || sc.i % synthEvery === 7) ? E.items[ex].make(sc.rng.fork('m' + sc.i), setting, ctx) : synthSpec(ES, ex, setting, ctx, sc.rng.fork('s' + sc.i));
     let sid = 0;
     for (let day = 0; day < days; day++) {
       newDay(S, 'd' + day, DAY0 + day * DAY);
-      if (r.next() > S.adherence) continue;
+      // the level after each day, played or not (levels[d] = after day d + 1)
+      if (r.next() > S.adherence) { vs.forEach((x) => x.levels.push(M.level(x.rec, DAY0 + (day + 1) * DAY - 1).level)); continue; }
       now = DAY0 + day * DAY;
       const dayOff = 0.12 * gauss(r), plan = E.planner.session({ learner: lr, log, now, mode: 'edge', rng: r.fork('plan' + day) });
       const sess = { id: 's' + sid++, start: now, end: now, activeMs: 0, mode: 'edge', sets: [] };
@@ -83,32 +87,24 @@ export async function simulate(opts = {}) {
               const t = trueTheta(S, kex, kck, dd, now); if (b === null || dd.dir * (t - b) > 0) b = t; }
             return b;
           };
+          // every confirmed mark against its own dial's true ability (R16; the review's per-mark count, RV11-science H2)
           fresh.forEach((m) => {
             const mm = rec.marks[m.id], dd = E.dialDef(ex, mm.dial);
             let o;
             if (mm.kind === 'rung') {
               const at = +mm.rung.split('@')[1], tb = trueBest(ex, mm.dial);
-              o = { id: m.id, kind: 'rung', day, ex, dial: mm.dial, at, truth: tb === null ? null : Math.round(tb * 100) / 100, over: tb === null || dd.dir * (tb - at) < -1e-9 };
+              // the true gain since the start in the context the growth was read in (information: a counted rung claims growth)
+              let tg = null;
+              for (const kck of [ex, ex + '@hp']) { const t0 = x.truthAtBase[kck + '.' + mm.dial]; if (t0 === undefined) continue; const g0 = dd.dir * (trueTheta(S, ex, kck, dd, now) - t0); if (tg === null || g0 > tg) tg = g0; }
+              o = { id: m.id, kind: 'rung', start: !!mm.start, day, ex, dial: mm.dial, at, truth: tb === null ? null : Math.round(tb * 100) / 100, over: tb === null || dd.dir * (tb - at) < -1e-9,
+                tgain: tg === null ? null : Math.round(tg * 100) / 100, step: M.step(dd, p) };
             } else {
               const t0 = x.truthAtBase[mm.ck + '.' + mm.dial], gain = dd.dir * (trueTheta(S, ex, mm.ck, dd, now) - t0), need = mm.k * M.step(dd, p);
-              o = { id: m.id, kind: 'dial', day, ex, dial: mm.dial, k: mm.k, gain: Math.round(gain * 100) / 100, need, over: gain < need - 1e-9 };
+              o = { id: m.id, kind: 'dial', start: false, day, ex, dial: mm.dial, k: mm.k, gain: Math.round(gain * 100) / 100, need, over: gain < need - 1e-9 };
             }
             x.marks.push(o);
-            if (o.over) x.over.push(o);
+            if (o.over) (o.start ? x.overStart : x.over).push(o);
           });
-          if (fresh.length) {
-            // the level against the truth (CONTRACTS-v1.1 §9 C3): every confirmed mark against the level the learner's true
-            // abilities earn under the same rules — the rungs its true thresholds pass on every dial it trained, plus the
-            // true steps gained over each dial's start (no floor per dial: the level is a count of steps).
-            let truth = 0;
-            for (const [key, t0] of Object.entries(x.truthAtBase)) {
-              const i = key.lastIndexOf('.'), kck = key.slice(0, i), did = key.slice(i + 1), kex = kck.split('@')[0], dd = E.dialDef(kex, did);
-              truth += Math.max(0, dd.dir * (trueTheta(S, kex, kck, dd, now) - t0)) / M.step(dd, p);
-            }
-            G.milestones.all().forEach((rg) => { const tb = trueBest(rg.ex, rg.dial); if (tb !== null && E.dialDef(rg.ex, rg.dial).dir * (tb - rg.at) >= -1e-9) truth++; });
-            const L = Object.values(rec.marks).filter((q) => q && q.c && (q.kind === 'dial' || q.kind === 'rung')).length;
-            if (L > truth + 1e-9) x.aggOver = (x.aggOver || 0) + 1;
-          }
         });
         if (opts.onSet) opts.onSet({ ES, S, lr, rec: vs[0].rec, entry, now, day, out });
       }
@@ -116,10 +112,11 @@ export async function simulate(opts = {}) {
       log.sessions.push(sess);
       endSession(S);
       out.sessions++;
-      vs.forEach((x) => { if (x.pbThis) x.pbSessions++; });
+      vs.forEach((x) => { if (x.pbThis) x.pbSessions++; x.levels.push(M.level(x.rec, DAY0 + (day + 1) * DAY - 1).level); });
     }
     newDay(S, 'end', DAY0 + days * DAY);
-    vs.forEach((x) => { out.v[x.v.name] = { pbSessions: x.pbSessions, pbs: x.pbs, venueBests: x.venueBests || 0, marks: x.marks, over: x.over, aggOver: x.aggOver || 0, level: M.level(x.rec, now), rec: x.rec, truthAtBase: x.truthAtBase }; });
+    vs.forEach((x) => { out.v[x.v.name] = { pbSessions: x.pbSessions, pbs: x.pbs, venueBests: x.venueBests || 0, marks: x.marks, over: x.over, overStart: x.overStart, levels: x.levels,
+      level: M.level(x.rec, now), rec: x.rec, truthAtBase: x.truthAtBase }; });
     runs.push(out);
   }
   G.core.setLearner(null);
@@ -127,24 +124,49 @@ export async function simulate(opts = {}) {
   return { ES, runs };
 }
 
-/** Summary numbers for one variant: per type the share of sessions with a best, the share of players whose level
-    overclaims, marks. */
-export function summarize(runs, name = 'default') {
-  const types = {}, all = { players: 0, over: 0, agg: 0, marks: 0, overMarks: 0, sessions: 0, pbSessions: 0 };
+export const CHECK_DAYS = [7, 14, 28, 42, 56];
+export function median(a) { if (!a.length) return null; const b = a.slice().sort((p, q) => p - q); const i = (b.length - 1) / 2; return (b[Math.floor(i)] + b[Math.ceil(i)]) / 2; }
+/** Summary numbers for one variant: per type the share of sessions with a best, the share of players holding a mark
+    their ability does not support (counted marks; the start's apart), marks, and the median level after given days. */
+export function summarize(runs, name = 'default', days = CHECK_DAYS) {
+  const types = {}, all = { players: 0, over: 0, overStart: 0, marks: 0, startMarks: 0, overMarks: 0, overStartMarks: 0, sessions: 0, pbSessions: 0 };
   for (const r0 of runs) {
     const x = Object.assign({ type: r0.type, sessions: r0.sessions }, r0.v[name]);
-    const t = types[x.type] = types[x.type] || { players: 0, over: 0, marks: [], sessions: 0, pbSessions: 0, overMarks: 0, levels: [] };
-    t.players++; t.sessions += x.sessions; t.pbSessions += x.pbSessions; t.marks.push(x.marks.length); t.levels.push(x.level.level);
+    const counted = x.marks.filter((m) => !m.start), started = x.marks.filter((m) => m.start);
+    const t = types[x.type] = types[x.type] || { players: 0, over: 0, overStart: 0, marks: [], startMarks: [], sessions: 0, pbSessions: 0, overMarks: 0, overStartMarks: 0, levels: [], byDay: {} };
+    t.players++; t.sessions += x.sessions; t.pbSessions += x.pbSessions; t.marks.push(counted.length); t.startMarks.push(started.length); t.levels.push(x.level.level);
+    days.forEach((d) => { if (x.levels.length >= d) (t.byDay[d] = t.byDay[d] || []).push(x.levels[d - 1]); });
     if (x.over.length) t.over++;
-    t.overMarks += x.over.length;
-    all.players++; all.sessions += x.sessions; all.pbSessions += x.pbSessions; all.marks += x.marks.length; all.overMarks += x.over.length; if (x.over.length) all.over++;
-    if (x.aggOver) { all.agg++; t.agg = (t.agg || 0) + 1; }
+    if (x.overStart.length) t.overStart++;
+    t.overMarks += x.over.length; t.overStartMarks += x.overStart.length;
+    all.players++; all.sessions += x.sessions; all.pbSessions += x.pbSessions; all.marks += counted.length; all.startMarks += started.length;
+    all.overMarks += x.over.length; all.overStartMarks += x.overStart.length;
+    if (x.over.length) all.over++;
+    if (x.overStart.length) all.overStart++;
   }
-  const med = (a) => { if (!a.length) return null; const b = a.slice().sort((p, q) => p - q); return b[Math.floor((b.length - 1) / 2)]; };
-  const out = { all: { players: all.players, overShare: all.over / Math.max(1, all.players), aggShare: all.agg / Math.max(1, all.players), pbShare: all.pbSessions / Math.max(1, all.sessions), marks: all.marks, overMarks: all.overMarks }, types: {} };
+  const out = { all: { players: all.players, overShare: all.over / Math.max(1, all.players), overStartShare: all.overStart / Math.max(1, all.players), pbShare: all.pbSessions / Math.max(1, all.sessions),
+    marks: all.marks, startMarks: all.startMarks, overMarks: all.overMarks, overStartMarks: all.overStartMarks }, types: {} };
   for (const [k, t] of Object.entries(types)) {
-    out.types[k] = { players: t.players, overShare: t.over / t.players, aggShare: (t.agg || 0) / t.players, pbShare: t.pbSessions / Math.max(1, t.sessions), marksMedian: med(t.marks), levelMedian: med(t.levels),
-      marksMax: Math.max(...t.marks), overMarks: t.overMarks, sessions: t.sessions };
+    const byDay = {}; days.forEach((d) => { byDay[d] = t.byDay[d] ? median(t.byDay[d]) : null; });
+    const lastD = Math.max(...days), any = t.byDay[lastD] ? t.byDay[lastD].filter((v) => v >= 1).length / t.byDay[lastD].length : null;
+    out.types[k] = { players: t.players, anyShare: any, meanLast: t.byDay[lastD] ? t.byDay[lastD].reduce((a, v) => a + v, 0) / t.byDay[lastD].length : null, overShare: t.over / t.players, overStartShare: t.overStart / t.players, pbShare: t.pbSessions / Math.max(1, t.sessions), marksMedian: median(t.marks),
+      startMedian: median(t.startMarks), levelMedian: median(t.levels), levelByDay: byDay, marksMax: Math.max(...t.marks), overMarks: t.overMarks, overStartMarks: t.overStartMarks, sessions: t.sessions };
+  }
+  return out;
+}
+/** The R16 check on one run of non-learners ('stalled') and improvers: median levels after CHECK_DAYS, their ratio at
+    the last day, and the share of players holding an unsupported mark that counts. */
+export async function r16(opts = {}) {
+  const n = opts.learners || 12, days = opts.days || 56, seed = opts.seed || 'r16', variants = opts.variants;
+  const a = await simulate({ learners: n, days, type: 'stalled', seed: seed + ':stalled', variants });
+  const b = await simulate({ learners: n, days, type: 'improver', seed: seed + ':improver', variants });
+  const out = {};
+  for (const v of (variants && variants.length ? variants : [{ name: 'default' }])) {
+    const sa = summarize(a.runs, v.name, CHECK_DAYS.filter((d) => d <= days)), sb = summarize(b.runs, v.name, CHECK_DAYS.filter((d) => d <= days));
+    const st = sa.types.stalled, im = sb.types.improver, last = Math.max(...CHECK_DAYS.filter((d) => d <= days));
+    out[v.name] = { stalled: st, improver: im, ratio: im.levelByDay[last] > 0 ? st.levelByDay[last] / im.levelByDay[last] : (st.levelByDay[last] > 0 ? Infinity : 0),
+      overShare: (st.overShare * st.players + im.overShare * im.players) / (st.players + im.players),
+      overStartShare: (st.overStartShare * st.players + im.overStartShare * im.players) / (st.players + im.players), runs: { stalled: a.runs, improver: b.runs } };
   }
   return out;
 }
@@ -153,14 +175,27 @@ if (process.argv[1] && process.argv[1].endsWith('game-simlib.mjs')) {
   const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
   // --variants 'z=1.28;z=0.8,newTrials=20' (semicolon between variants, comma between fields)
   const variants = (opt('variants', '') || '').split(';').filter(Boolean).map((vstr) => {
-    const o = { name: vstr }; vstr.split(',').forEach((kv) => { const [k, v] = kv.split('='); o[k] = +v; }); return o; });
+    const o = { name: vstr }; vstr.split(',').forEach((kv) => { const [k, v] = kv.split('='); o[k] = v !== '' && !isNaN(+v) ? +v : v; }); return o; });
   const t0 = Date.now();
+  if (args.includes('--r16')) {
+    // node tests/unit/game-simlib.mjs --r16 [--seed s] [--learners 12] [--days 56] [--variants '…']
+    const res = await r16({ learners: +opt('learners', 12), days: +opt('days', 56), seed: opt('seed', 'r16'), variants });
+    console.log(`R16: ${opt('learners', 12)} non-learners + ${opt('learners', 12)} improvers × ${opt('days', 56)} days, seed ${opt('seed', 'r16')}, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    for (const [name, x] of Object.entries(res)) {
+      const row = (t) => Object.entries(t.levelByDay).map(([d, v]) => d + ':' + v).join(' ');
+      console.log(`[${name}] median level non-learners ${row(x.stalled)} | improvers ${row(x.improver)} | ratio ${(100 * x.ratio).toFixed(1)} % | level ≥ 1 at the end: ${(100 * x.stalled.anyShare).toFixed(0)} % vs ${(100 * x.improver.anyShare).toFixed(0)} %, mean ${x.stalled.meanLast.toFixed(2)} vs ${x.improver.meanLast.toFixed(2)}`);
+      console.log(`[${name}] players holding an unsupported counted mark ${(100 * x.overShare).toFixed(1)} % (non-learners ${x.stalled.overMarks} marks, improvers ${x.improver.overMarks}); start marks unsupported: players ${(100 * x.overStartShare).toFixed(1)} %, marks ${x.stalled.overStartMarks + x.improver.overStartMarks}; median start marks ${x.stalled.startMedian} / ${x.improver.startMedian}`);
+      if (args.includes('--over')) for (const g of ['stalled', 'improver']) x.runs[g].forEach((q) => q.v[name].over.concat(q.v[name].overStart).forEach((o) => console.log('  over', g, JSON.stringify(o))));
+      if (args.includes('--marks')) for (const g of ['stalled', 'improver']) x.runs[g].forEach((q) => console.log('  marks', g, q.li, q.v[name].marks.filter((m) => !m.start).map((m) => m.id + '@' + m.day).join(' ')));
+    }
+    process.exit(0);
+  }
   const res = await simulate({ learners: +opt('learners', 40), days: +opt('days', 42), type: opt('type', null), seed: opt('seed', 'gcal'), variants });
   console.log(`learners ${res.runs.length}, days ${opt('days', 42)}, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   for (const v of (variants.length ? variants : [{ name: 'default' }])) {
     const s = summarize(res.runs, v.name);
-    const t = Object.entries(s.types).map(([k, x]) => `${k}: n ${x.players} over ${(100 * x.overShare).toFixed(0)}/${(100 * x.aggShare).toFixed(0)}% pb ${(100 * x.pbShare).toFixed(0)}% marks med ${x.marksMedian} max ${x.marksMax}`).join(' | ');
-    console.log(`[${v.name}] players over (per mark) ${(100 * s.all.overShare).toFixed(1)}% · level over (aggregate) ${(100 * s.all.aggShare).toFixed(1)}% · sessions with a best ${(100 * s.all.pbShare).toFixed(1)}% · marks ${s.all.marks} (over ${s.all.overMarks}) || ${t}`);
+    const t = Object.entries(s.types).map(([k, x]) => `${k}: n ${x.players} over ${(100 * x.overShare).toFixed(0)}% (start ${(100 * x.overStartShare).toFixed(0)}%) pb ${(100 * x.pbShare).toFixed(0)}% marks med ${x.marksMedian} max ${x.marksMax} level med ${x.levelMedian}`).join(' | ');
+    console.log(`[${v.name}] players over (per counted mark) ${(100 * s.all.overShare).toFixed(1)}% · start marks ${(100 * s.all.overStartShare).toFixed(1)}% · sessions with a best ${(100 * s.all.pbShare).toFixed(1)}% · marks ${s.all.marks} (over ${s.all.overMarks}), start ${s.all.startMarks} (over ${s.all.overStartMarks}) || ${t}`);
     if (args.includes('--over')) res.runs.forEach((x) => x.v[v.name].over.forEach((o) => console.log('  over', x.type, JSON.stringify(o))));
   }
 }

@@ -31,8 +31,10 @@ export const tests = {
   async 'set:done → one invitation at most (a confirmed mark, else a milestone); the game never raises pb for a venue (1.1 C3)'(ES0, assert, env) {
     const ES = await spawnGame(env), got = [], t0 = Date.now() - 20 * DAY;
     ['milestone', 'pb'].forEach((k) => ES.hooks.on(k, (p) => got.push([k, p])));
-    // a 1.0 player: the measuring week is long over (migrate.js marks the start v1)
-    ES.game.core.update((r) => { r.start = { crowd: { at: t0, day: '2026-01-01', v1: true, last: t0 } }; r.venues.cafe = { open: 1, best: 9 }; });
+    // a 1.0 player: the measuring week is long over (migrate.js marks the start v1); R16: a start well behind today's
+    // ear (+12 dB, careful +16 dB), so the rungs passed now are growth and count
+    ES.game.core.update((r) => { r.start = { crowd: { at: t0, day: '2026-01-01', v1: true, last: t0, done: t0 } }; r.venues.cafe = { open: 1, best: 9 };
+      r.base = { 'crowd.tmr': { m: 12, s: 3, n: 60, at: t0 } }; });
     trainDial(ES, 'crowd', 'tmr', { tmr: 2, talkers: 0, similar: 0 }, Array(30).fill(1));
     const entry = { ex: 'crowd', n: 20, correct: 15, pb: false, ctxKey: 'crowd', focus: 'tmr', foci: { tmr: 20 } };
     ES.game.record.settle({ set: Object.assign({}, entry), index: 0, session: 's', results: [], demo: false }, { plan: {}, now: Date.now() - DAY });

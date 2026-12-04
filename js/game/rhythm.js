@@ -6,7 +6,10 @@
    - Welcome back: after a calendar week below the plan (without a plan: a week with no sitting), the next visit offers a
      small real gift (Milkman 2021: a small
      bonus for returning after a missed plan raised gym visits by 27 %, R8 §8): a cast voice met early, with its own
-     introduction. One gift per return; never a warning before a week runs out.
+     introduction; once every cast voice is met, a measured room heard with a voice the player knows (plan C5: "a new
+     voice or room"; RV11-play P7). One gift per return; never a warning before a week runs out.
+   - A sitting counts toward the plan when it holds a complete training set: not a set tried for a trial or two and
+     left (FRESH-B-11 M6), not a fixed set alone (the daily minute, the weekly night out, a yardstick; RV11-play P18).
    - Keep it (B8, season.js): a finished season suggests KEEP sittings a week; the player chooses.
    Record: game.plan = {n, at}; game.gift = {week, voice, at, given}. Sittings come from the session log. */
 (function (root) {
@@ -19,11 +22,19 @@
   function obj(x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; }
   function weekKey(t) { var U = ES.core && ES.core.util; return U && U.weekKey ? U.weekKey(t) : ES.game.weekly.weekKey(t); }
   function logRec(log) { if (log) return log; try { return ES.core.store.peek('log') || { sessions: [] }; } catch (e) { return { sessions: [] }; } }
-  /** Sittings (logged sessions with answers) per calendar week: {week: n}. */
+  var FIXED = { weekly: 1, daily: 1, yardstick: 1 };
+  /** A sitting: a logged session with at least one complete training set (answered trials, not ended early as
+      partial, not a fixed set: the daily minute, the weekly night out or a yardstick count no sitting). The shell's week
+      card counts sessions the same way (requests.md). */
+  function sitting(s) {
+    if (!s || s.demo || !s.start || FIXED[s.kind]) return false;
+    return (s.sets || []).some(function (t) { return t && (t.n | 0) >= 1 && !t.partial && t.learn !== false && !FIXED[t.kind]; });
+  }
+  /** Sittings per calendar week: {week: n}. */
   function perWeek(log) {
     var out = {};
     (logRec(log).sessions || []).forEach(function (s) {
-      if (!s || s.demo || !s.start || !(s.answered > 0 || (s.sets || []).some(function (t) { return t && t.n > 0; }))) return;
+      if (!sitting(s)) return;
       var w = weekKey(s.start); out[w] = (out[w] || 0) + 1;
     });
     return out;
@@ -52,7 +63,26 @@
     var g = obj(r.gift);
     if (g.week === wk || g.forWeek === last) return null;
     var v = nextVoice(r);
-    return v ? { week: wk, forWeek: last, voice: v } : null;
+    if (v) return { week: wk, forWeek: last, voice: v };
+    var rm = nextRoom(r);
+    return rm ? { week: wk, forWeek: last, room: rm } : null;
+  }
+  /** Once every cast voice is met (RV11-play P7): the next measured room not given yet (the D3 rooms, kind 'rir', in the
+      manifest's order), heard with a sentence of a cast voice already met. {id, name, rt60, dist, size, clip} or null. */
+  function nextRoom(r) {
+    var M = ES.data && ES.data.manifest && ES.data.manifest.clips;
+    if (!M) return null;
+    var given = obj(obj(r).gifts), room = null;
+    Object.keys(M).some(function (id) {
+      var c = M[id];
+      if (!c || c.kind !== 'rir' || given[id] || !c.room) return false;
+      room = { id: id, name: c.room.name || String(c.text || '').split(',')[0], rt60: c.rt60, dist: c.room.dist, size: c.room.size || 'medium' };
+      return true;
+    });
+    if (!room) return null;
+    var cast = ES.game.cast && typeof ES.game.cast.list === 'function' ? ES.game.cast.list() : [];
+    for (var i = 0; i < cast.length; i++) { var cl = introClip(cast[i].id || cast[i].voice); if (cl) { room.clip = cl; room.voice = cast[i].name; break; } }
+    return room.clip ? room : null;
   }
   /** The next cast voice not met yet (in the cast's own order), with an introduction clip when the build has one. */
   function nextVoice(r) {
@@ -79,8 +109,15 @@
     });
     return best ? { id: best.id, text: best.text } : null;
   }
-  /** Give the gift (inside a store update): the voice counts as met (the engine's learner.noteMet, the game's cast). */
+  /** Give the gift (inside a store update): the voice counts as met (the engine's learner.noteMet, the game's cast); a
+      room is noted as given. */
   function give(r, gift, now) {
+    if (gift && gift.room && gift.room.id) {
+      r.gift = { week: gift.week, forWeek: gift.forWeek, room: gift.room.id, at: now, given: true };
+      r.gifts = r.gifts || {};
+      r.gifts[gift.room.id] = now;
+      return true;
+    }
     if (!gift || !gift.voice) return false;
     r.gift = { week: gift.week, forWeek: gift.forWeek, voice: gift.voice.id, at: now, given: true };
     r.cast = r.cast || {};
@@ -92,5 +129,5 @@
     return true;
   }
 
-  ES.game.rhythm = { SUGGEST: SUGGEST, perWeek: perWeek, status: status, setPlan: setPlan, giftDue: giftDue, nextVoice: nextVoice, introClip: introClip, give: give, weekKey: weekKey };
+  ES.game.rhythm = { SUGGEST: SUGGEST, sitting: sitting, nextRoom: nextRoom, perWeek: perWeek, status: status, setPlan: setPlan, giftDue: giftDue, nextVoice: nextVoice, introClip: introClip, give: give, weekKey: weekKey };
 })(typeof window !== 'undefined' ? window : globalThis);

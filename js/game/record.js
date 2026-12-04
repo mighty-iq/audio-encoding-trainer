@@ -5,8 +5,10 @@
    to the Chimera invitation and the plateau check), marks and the Earshot level (C1, C2), level-up lines after the
    measuring week, venue earshots, bests and openings, milestones (cast, lines), the weekly stop, the daily minute, a
    yardstick set, venue masteries and surprise firsts (C7), fresh-ears and overnight results, met and known voices;
-   then news lines for the screen after the set. Confirmed marks and milestones reach the Chimera invitation through
-   the `milestone` hook (one a set, shown between sets by the shell); bests through the shell's own `pb` hook.
+   then news lines for the screen after the set. Ruling R16: marks that show where the player started (news.startMarks)
+   are said apart from marks of growth (news.marks) and never reach the level or the Chimera invitation. Confirmed
+   marks of growth and milestones reach the Chimera invitation through the `milestone` hook (one a set, shown between
+   sets by the shell); bests through the shell's own `pb` hook.
    Pure except for the hooks; settle(payload) is callable directly (tests, other runners). */
 (function (root) {
   'use strict';
@@ -31,7 +33,7 @@
       the news. Changes entry.pb / entry.pbs in place (C3). */
   function settle(payload, opts) {
     opts = opts || {};
-    var entry = payload && payload.set, news = { lines: [], opened: [], milestones: [], marks: [], returns: [], weekly: null, daily: null, yard: null,
+    var entry = payload && payload.set, news = { lines: [], opened: [], milestones: [], marks: [], startMarks: [], returns: [], weekly: null, daily: null, yard: null,
       venueBest: [], measuring: null, started: null, level: null, pbs: [], firsts: [], sure: null };
     if (!entry || payload.demo || entry.ex === 'demo') { if (G().cast) G().cast._reset(); if (G().recap) G().recap._reset(); return news; }
     var ex = entry.ex, now = opts.now || K().now(), ck = entry.ctxKey || K().ctxKey(ex), plan = opts.plan || sessionPlan(payload.index).plan || {};
@@ -42,7 +44,8 @@
       var lv0 = MK.level(r, now).level, ms = MK.measuring(r, ex, now);
       // C3: the measuring week, dial starts and the bar for bests
       var ns = learns ? MK.noteSet(r, ex, ck, now) : null;
-      if (ns && ns.measuring) news.measuring = { ex: ex, until: ns.until, text: 'Measuring your start in ' + G().venues.exName(ex) + ' until ' + dateWords(ns.until) +
+      // said once per exercise, at its first scored set (RV11-play P19); Progress shows it all week
+      if (ns && ns.measuring && ns.started) news.measuring = { ex: ex, until: ns.until, text: 'Measuring your start in ' + G().venues.exName(ex) + ' until ' + dateWords(ns.until) +
         ': your marks for growth and your personal bests count from then.' };
       // level-up lines: the posterior mean, after the measuring week only
       r.last = r.last || {};
@@ -102,19 +105,24 @@
       if (c2.known > before.known) news.lines.push({ kind: 'cast', text: 'You can now pick out ' + c2.known + ' cast voice' + (c2.known === 1 ? '' : 's') + ' by ear.' });
       pendingMet = {};
       // C7: the week's variety, surprise firsts, venue masteries and encores
+      var found = [];
       if (G().recap) {
-        var rc = G().recap.onSet(r, { ex: ex, ck: ck, learns: learns, measuring: ms.on, now: now, sid: sessionPlan(payload.index).sid, results: payload.results || [] });
+        var rc = G().recap.onSet(r, { ex: ex, ck: ck, learns: learns, measuring: ms.on, now: now, sid: sessionPlan(payload.index).sid, results: payload.results || [],
+          venue: kind === 'venue' && plan.venue ? plan.venue : null });
         news.firsts = rc.firsts || [];
-        news.marks = news.marks.concat(rc.marks || []);
+        found = found.concat(rc.marks || []);
       }
-      // C1: marks (rungs, steps beyond the start), confirmed on two days; never in a fixed-item set
-      if (learns) news.marks = news.marks.concat(MK.check(r, ex, ck, now, null, { results: payload.results || [] }));
+      // C1: marks (rungs, steps beyond the start), confirmed on two days; never in a fixed-item set. R16: the start's
+      // marks (rungs and masteries the player showed from the start) are said apart and never counted
+      if (learns) found = found.concat(MK.check(r, ex, ck, now, null, { results: payload.results || [] }));
+      found.forEach(function (m) { (m.start ? news.startMarks : news.marks).push(m); });
       // milestones that are not marks (cast voices known, whole lines of venues open)
       M.check(r, { venues: V.state({ rec: r }) }).forEach(function (m) { if (m.kind === 'dial') return; r.badges[m.id] = now; news.milestones.push(m); });
+      if (learns && MK.noteMeter) MK.noteMeter(r, ex, now);             // the bar never goes back without a mark (RV11-play P17)
       var lv1 = MK.level(r, now);
       if (news.marks.length) news.level = { from: lv0, to: lv1.level, band: lv1.band };
-      if (ns && ns.startDone) news.started = { ex: ex, marks: news.marks.filter(function (m) { return m.kind === 'rung'; }).length,
-        text: 'Your start in ' + G().venues.exName(ex) + ' is measured. From now on your marks also count steps beyond it, and personal bests count.' };
+      if (ns && ns.startDone) news.started = { ex: ex, marks: news.startMarks.length,
+        text: 'Your start in ' + G().venues.exName(ex) + ' is measured. From now on your marks count growth beyond it, and personal bests count.' };
       // C4 seasons and C5 the weekly plan follow every learning set
       if (G().season && learns) { var sn = G().season.onSet(r, { ex: ex, now: now, marks: news.marks }); if (sn && sn.line) news.lines.push(sn.line); }
     });

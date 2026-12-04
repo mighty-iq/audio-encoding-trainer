@@ -67,7 +67,8 @@
     box.appendChild(img);
     box.appendChild(el('div', { class: 'g-nick' }, [nick]));
     box.appendChild(actions);
-    box.appendChild(el('p', { class: 'g-note' }, ['No leaderboard: compare nights with friends in the Chimera community, ', ES.core.chimera.linkEl('discord.gg/chmr', { where: 'weekly' }), '.']));
+    // the fixed Chimera invitation (review C11-09 applies here too): built by the community, post the card there
+    box.appendChild(el('p', { class: 'g-note', 'data-weekly-chimera': '' }, ['No leaderboard. Earshot was built by the Chimera community on Discord. Post your card there: ', ES.core.chimera.linkEl('discord.gg/chmr', { where: 'weekly' }), '.']));
     refresh();
     return box;
   }

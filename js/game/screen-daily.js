@@ -60,7 +60,8 @@
         text: function (nick) { return D.shareText(res, { nickname: nick }); },
         draw: function (nick) { return G.share.drawCard({ kicker: 'Daily minute · ' + day, title: res.label + (nick ? ' · ' + nick : ''), rows: [{ name: res.name, sub: res.exName + (res.furthest ? ' · to ' + res.furthest : ''), marks: res.marks }],
           big: res.right + '/' + res.n, bigSub: 'right, first run', ident: res.identity }); } }),
-      el('p', { class: 'g-note' }, ['Compare with friends in the Chimera community, ', ES.core.chimera.linkEl('discord.gg/chmr', { where: 'daily' }), '.'])]) : null;
+      // the fixed Chimera invitation (review C11-09): built by the community, post the card there, the link
+      el('p', { class: 'g-note', 'data-daily-chimera': '' }, ['Earshot was built by the Chimera community on Discord. Post your card there: ', ES.core.chimera.linkEl('discord.gg/chmr', { where: 'daily' }), '.'])]) : null;
     root.appendChild(el('div', { class: 'wrap narrow g-wrap g-daily', 'data-day': day }, [
       ES.ui.w.header({ back: true, title: 'Daily minute' }),
       el('p', { class: 'eyebrow mono' }, 'Daily minute · ' + day),

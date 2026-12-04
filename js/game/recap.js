@@ -8,6 +8,8 @@
      1.0 player's history counts.
    - Encore marks: a venue whose careful earshot reaches the top of its scale on two days is mastered (a mark); an
      encore of it opens (closer voices, a harsher room) with its own mastery mark; the venue keeps everything it had.
+     Ruling R16: a mastery counts toward the level only while the venue's dial shows a step of growth over its start
+     (marks.grown); otherwise it is where the player started (shown, not counted).
    Record: game.variety[week] = {v, r, n, c, t}; game.firsts['ex.dial'] = dir·level; game.marks['v:…'|'e:…']. */
 (function (root) {
   'use strict';
@@ -98,7 +100,7 @@
     r.firsts = r.firsts || {};
     var out = [], ex = o.ex, cand = null;
     (results || []).forEach(function (x) {
-      if (!x || !x.correct || x.aside || !x.focus || typeof x.level !== 'number') return;
+      if (!x || !x.correct || x.aside || x.memoryPossible === true || !x.focus || typeof x.level !== 'number') return;   // R14 c: memory could answer
       var d = K().dialDef(ex, x.focus), key = ex + '.' + x.focus;
       if (!d) return;
       if (typeof r.firsts[key] !== 'number') { var fl = firstsFromLog(ex, x.focus); r.firsts[key] = fl === null ? d.dir * x.level : fl; if (fl === null) return; }
@@ -126,6 +128,15 @@
     return { ex: V.head.ex, pin: pin, dial: V.head.dial, label: 'Encore: ' + e.label, encore: true };
   }
   function mastered(cond) { var e = ES.game.venues.condEarshot(cond); return !!e && e.status === 'beyond' && !e.capped; }
+  /** Has a venue or encore mark of this line been passed today (RV11-play P3: one estimate must not confirm a whole
+      line at once)? */
+  function linePassedToday(r, line, today) {
+    var ms = obj(r.marks);
+    return Object.keys(ms).some(function (id) {
+      var m = ms[id], V = m && (m.kind === 'venue' || m.kind === 'encore') ? ES.game.data.venue(m.venue) : null;
+      return !!V && V.line === line && Array.isArray(m.p) && m.p.indexOf(today) >= 0;
+    });
+  }
   function venueMarks(r, o) {
     var out = [], today = MK().dayKey(o.now), Vs = ES.game.venues;
     r.marks = r.marks || {};
@@ -136,10 +147,14 @@
         if (!cond || (x[1] === 'encore' && !(r.marks['v:' + v.id] && r.marks['v:' + v.id].c))) return;
         var m = r.marks[id];
         if ((m && m.c) || !mastered(cond)) return;
+        // a pass after a set played at this venue, or else one pass a day per line of venues (RV11-play P3)
+        if (o.venue !== v.id && linePassedToday(r, v.line, today)) return;
         var e = Vs.condEarshot(cond);
-        if (!m) m = r.marks[id] = { kind: x[1], venue: v.id, ex: v.head.ex, p: [], n: 0, at: o.now };
-        MK().pass(m, e.n || 0, today, MK().P);
-        if (!o.measuring && m.p.length >= MK().P.passes) { m.c = o.now; out.push(describeMark(id, m)); }   // held in the measuring week (C3)
+        // R16: a mastery counts only while the venue's dial shows a step of growth over its start; else it is where the
+        // player started (shown, not counted). Held in the measuring week (C3), whose passes are the start.
+        var cls = o.measuring || (m && m.wk) || !MK().grown(r, v.head.ex, v.head.dial) ? 'start' : 'growth';
+        if (!m) m = r.marks[id] = { kind: x[1], venue: v.id, ex: v.head.ex, cls: cls, p: [], n: 0, at: o.now };
+        if (MK().passAs(m, cls, true, e.n || 0, today, o.now, !!o.measuring, MK().P)) out.push(MK().describe(id, m));
       });
     });
     return out;

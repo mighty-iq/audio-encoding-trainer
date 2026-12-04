@@ -52,7 +52,7 @@
   function keepBox(r, now) {
     var st = G.rhythm.status(r, now), rc = G.season.recheck(r, now);
     return el('section', { class: 'card', 'data-keep': '' }, [el('p', { class: 'eyebrow mono' }, 'Keep it'),
-      el('p', null, 'In the one placebo-controlled game study with transfer, the gain was gone about two months after play stopped (Whitton 2017). Our bet for keeping what you built after a season: ' + G.season.keepWords() +
+      el('p', null, 'In the placebo-controlled game studies we know of, the gains were gone one to two months after play stopped (Whitton 2017; Lelo de Larrea-Mancera 2022). Our bet for keeping what you built after a season: ' + G.season.keepWords() +
         '. And a Lab check-in ' + Math.round(G.season.P.recheckFrom / 7) + '–' + Math.round(G.season.P.recheckTo / 7) + ' weeks after your last sitting shows what stayed.'),
       el('p', { class: 'g-note' }, 'Your plan now: ' + st.n + ' sitting' + (st.n === 1 ? '' : 's') + ' a week.'),
       st.n !== G.season.P.keepPerWeek ? ES.ui.button('Plan ' + G.season.keepWords(), { small: true, attrs: { 'data-keep-plan': '' }, onClick: function (e, b) {

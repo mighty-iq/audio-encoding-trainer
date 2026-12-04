@@ -22,7 +22,8 @@
     var lv = G.marks.level(r, now), se = G.season.current(r, now), st = G.rhythm.status(r, now), kids = [];
     kids.push(el('p', { class: 'eyebrow mono' }, 'Your ear'));
     kids.push(el('p', { class: 'g-level', 'data-level': lv.level }, [el('span', { class: 'g-level-lab' }, 'Earshot level'), el('span', { class: 'g-level-num' }, levelText(lv))]));
-    if (!lv.level) kids.push(el('p', { class: 'hint' }, 'Your level counts what you have shown you can hear, each on two different days. The first week of each exercise measures your start.'));
+    if (!lv.level) kids.push(el('p', { class: 'hint' }, 'Your level counts growth: each step beyond where you started, shown on two different days. The first week of each exercise measures your start.' +
+      (lv.started ? ' Where you started: ' + lv.started + (lv.started === 1 ? ' ability' : ' abilities') + ', in Progress.' : '')));
     else if (lv.band > 1) kids.push(el('p', { class: 'hint', 'data-band': lv.band }, 'The ± is wider after time away from some exercises: we are less sure of today’s ear. The number never drops; a sitting narrows the band again.'));
     if (se && !se.ended) kids.push(el('p', { class: 'hint', 'data-season': se.i }, 'Season ' + se.i + ' · ' + U().plural(se.daysLeft, 'day') + ' left · ' +
       (se.progress ? 'goal ' + se.progress.have + ' of ' + se.progress.need + (se.progress.done ? ' (reached)' : '') : 'no goal picked yet')));
@@ -71,6 +72,7 @@
   function giftCard(r, now) {
     var gift = G.rhythm.giftDue(r, now);
     if (!gift) return null;
+    if (gift.room) return roomGift(gift);
     var v = gift.voice;
     if (v.clip && !running()) G.ui.preload([v.clip.id]);             // the cast pack loads while the card is read (D1)
     var box = card('data-game-gift', [el('p', { class: 'eyebrow mono' }, 'Welcome back'),
@@ -90,12 +92,32 @@
   }
   function lowerFirst(t) { t = String(t || ''); return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; }
   /** Play one clip at the app's level (render → play) inside the tap. → Promise<bool> */
-  function playClip(clip) {
+  /** The welcome-back gift once every cast voice is met (RV11-play P7): a measured room, heard with a known voice. */
+  function roomGift(gift) {
+    var rm = gift.room, nm = rm.name || 'room';
+    if (rm.clip && !running()) G.ui.preload([rm.clip.id, rm.id]);
+    var echo = typeof rm.rt60 === 'number' ? ' (about ' + K().num(rm.rt60, 1) + ' s of echo)' : '';
+    var box = card('data-game-gift', [el('p', { class: 'eyebrow mono' }, 'Welcome back'),
+      el('p', null, 'A small gift for coming back: a new room. Hear ' + (rm.voice || 'a voice you know') + ' in a real ' + nm + echo + ', a room measured for its echo.')]);
+    var bt = ES.ui.button('Hear the ' + nm, { kind: 'primary', small: true, disabled: running(), attrs: { 'data-gift-room': rm.id }, onClick: function () {
+      bt.disabled = true;
+      K().update(function (g) { G.rhythm.give(g, gift, K().now()); });
+      playClip(rm.clip, rm).then(function (ok) {
+        U().clear(box);
+        box.appendChild(el('p', { class: 'eyebrow mono' }, 'Welcome back'));
+        box.appendChild(el('p', null, ok ? 'That was the ' + nm + ', one of the real rooms that Far plays.' : 'The ' + nm + ' could not play here; it is one of the real rooms that Far plays.'));
+      });
+    } });
+    box.appendChild(bt);
+    return box;
+  }
+  function playClip(clip, room) {
     try {
       if (!clip || !ES.audio || typeof ES.audio.render !== 'function') return Promise.resolve(false);
       if (ES.ui.sound && ES.ui.sound.unlock) ES.ui.sound.unlock();
-      var spec = { out: { db: -20 }, spatial: 'mono', parts: [{ clip: clip.id, at: 0, db: 0, role: 'target' }], beds: [], room: null };
-      return G.ui.preload([clip.id]).then(function () { return ES.audio.render(spec, { seed: 'gift:' + clip.id }); }).then(function (o) {
+      var rs = room ? { rt60: room.rt60, dist: room.dist, size: room.size, seed: 1, ir: room.id, name: room.name } : null;
+      var spec = { out: { db: -20 }, spatial: 'mono', parts: [{ clip: clip.id, at: 0, db: 0, role: 'target', room: !!rs }], beds: [], room: rs };
+      return G.ui.preload(rs ? [clip.id, room.id] : [clip.id]).then(function () { return ES.audio.render(spec, { seed: 'gift:' + clip.id }); }).then(function (o) {
         var buf = o && o.buffer ? o.buffer : o;
         if (!buf) return false;
         ES.audio.play(buf);
@@ -120,7 +142,7 @@
     var st = G.rhythm.status(K().rec(), now);
     var box = card('data-game-season-end', [el('p', { class: 'eyebrow mono' }, 'Season ' + last.i + ' complete'),
       el('p', null, last.marks + ' marks confirmed · Earshot level ' + last.level0 + ' → ' + last.level1 + '. Everything you built carries over.'),
-      el('p', { class: 'hint' }, 'Keep it: in the one placebo-controlled game study with transfer, the gain was gone about two months after play stopped. Our bet for keeping what you built: ' + G.season.keepWords() + '.'),
+      el('p', { class: 'hint' }, 'Keep it: in the placebo-controlled game studies we know of, the gains were gone one to two months after play stopped. Our bet for keeping what you built: ' + G.season.keepWords() + '.'),
       el('div', { class: 'g-row' }, [link('season', 'Your season card', { i: last.i }),
         st.n !== G.season.P.keepPerWeek ? ES.ui.button('Plan ' + G.season.keepWords(), { small: true, attrs: { 'data-keep-plan': '' }, onClick: function (e, b) {
           K().update(function (g) { G.rhythm.setPlan(g, G.season.P.keepPerWeek, K().now()); if (g.keep) g.keep.seen = K().now(); });
@@ -134,7 +156,7 @@
     var rc = G.season.recheck(r, now);
     if (!rc) return null;
     return card('data-game-recheck', [el('p', { class: 'eyebrow mono' }, 'Lab re-check'),
-      el('p', null, 'It has been ' + U().plural(rc.weeks, 'week') + ' since your last sitting. A Lab check-in now shows what stayed with you: in the one placebo-controlled game study with transfer, the gain was gone about two months after play stopped.'),
+      el('p', null, 'It has been ' + U().plural(rc.weeks, 'week') + ' since your last sitting. A Lab check-in now shows what stayed with you: in the placebo-controlled game studies we know of, the gains were gone one to two months after play stopped.'),
       link('lab', 'Open the Lab')]);
   }
 

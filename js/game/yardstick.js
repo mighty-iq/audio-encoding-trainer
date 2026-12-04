@@ -112,7 +112,7 @@
   function score(results) {
     var k = 0, n = 0;
     (results || []).forEach(function (x) {
-      if (!x || x.aside || x.notThere) return;
+      if (!x || x.aside || x.notThere || x.memoryPossible === true) return;   // R14 c: an answer memory could give
       var s = Math.max(1, x.slots | 0);
       n += s; k += Math.round((+x.prop || (x.correct ? 1 : 0)) * s);
     });

@@ -104,7 +104,7 @@ def longterm(c, browser, base):
         p = tab.page
         boot(p, base)
         g = p.evaluate("() => ES.core.store.get('game')")
-        c.eq(g.get('v'), 2, 'long-term %s: the 1.0 game record loads as v2' % tag)
+        c.eq(g.get('v'), 3, 'long-term %s: the 1.0 game record loads as v3' % tag)
         c.ok(g.get('start') and len(g['start']) >= 4, 'long-term %s: starts from the 1.0 log' % tag, list((g.get('start') or {}).keys()))
         p.evaluate(SETTLE)
         # the next day, with new trials of every dial (a second pass needs them)
@@ -114,9 +114,12 @@ def longterm(c, browser, base):
         n_m = p.locator('[data-meter]').count()
         c.ok(n_m >= 4, 'long-term %s: skill meters (%d)' % (tag, n_m))
         c.ok(p.locator('[data-meter] .g-bar').count() >= 1, 'long-term %s: a next-mark bar' % tag)
-        lv = p.evaluate("() => ES.game.marks.level(ES.core.store.get('game'), Date.now() + 864e5).level")
-        c.ok(lv >= 1, 'long-term %s: marks confirmed over two days (level %s)' % (tag, lv))
-        c.ok(p.locator('[data-marks] li').count() >= 1, 'long-term %s: marks listed' % tag)
+        # R16: a 1.0 player's start is taken at their first 1.1 sets, so what two days show is where they started:
+        # confirmed and listed, never counted; the level waits for growth beyond it
+        lv = p.evaluate("() => ES.game.marks.level(ES.core.store.get('game'), Date.now() + 864e5)")
+        c.ok(lv['started'] >= 1 and lv['level'] == 0, 'long-term %s: start marks confirmed over two days, level 0 (%s)' % (tag, {k: lv[k] for k in ('level', 'started')}))
+        c.ok(p.locator('[data-start-marks] li').count() >= 1, 'long-term %s: where you started is listed' % tag)
+        c.ok('counts growth' in p.locator('[data-level-card]').inner_text(), 'long-term %s: the level card says it counts growth' % tag)
         no_scroll(c, p, 'long-term progress ' + tag)
         no_chain_words(c, p, 'long-term progress ' + tag)
         shot(p, 'v11_progress_long_' + tag)
