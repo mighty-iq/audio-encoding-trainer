@@ -151,15 +151,17 @@ const worst = allQ.slice().sort((x, y) => y[1] - x[1]).slice(0, 8);
 console.log('questions a word-catcher finds easiest (1/k over their parts heard): ' + worst.map((q) => q[0] + ' ' + q[1]).join(', '));
 
 /* ---- the blind set (outside the repository): options as a whole-exchange trial shows them, in random order ---- */
-const rr = ES.core.rng('conv-blind-r17'), qs = [], key = {};
-let bi = 0;
+// ids follow the shuffled order, so neighbouring ids never tell a reader which questions share an exchange
+const rr = ES.core.rng('conv-blind-r17b'), qs = [], key = {};
 K.list.slice().sort((a, b) => (a.id < b.id ? -1 : 1)).forEach((e) => e.qs.forEach((q) => {
   const all = wordsOf(e.turns), s = P.gistSlot(rr.fork(q.id), q, Object.fromEntries([...all].map((w) => [w, 1])));
-  const id = 'b' + String(++bi).padStart(3, '0'), options = Cm.shuffle(rr.fork('order:' + q.id), s.options.slice());
-  qs.push({ id, question: q.q, options });
-  key[id] = { question: q.id, answer: q.answer };
+  qs.push({ q, options: Cm.shuffle(rr.fork('order:' + q.id), s.options.slice()) });
 }));
-const order = Cm.shuffle(rr.fork('items'), qs.map((x, i) => i)).map((i) => qs[i]);
+const order = Cm.shuffle(rr.fork('items'), qs).map((x, i) => {
+  const id = 'b' + String(i + 1).padStart(3, '0');
+  key[id] = { question: x.q.id, answer: x.q.answer };
+  return { id, question: x.q.q, options: x.options };
+});
 fs.mkdirSync(BLIND, { recursive: true });
 fs.writeFileSync(path.join(BLIND, 'questions.json'), JSON.stringify({ note: 'Answer each question from its wording and options only; one option is right.', items: order }, null, 1));
 fs.writeFileSync(path.join(BLIND, 'key.json'), JSON.stringify(key, null, 1));

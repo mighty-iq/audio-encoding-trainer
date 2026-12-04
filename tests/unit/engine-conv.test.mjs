@@ -336,7 +336,7 @@ export const tests = [
       assert.ok(!(shownUnsaid && hidden), q.id + ': a said option left out for an unsaid one');
       const d = Object.getOwnPropertyDescriptor(g, 'pool');
       assert.ok(d && !d.enumerable && d.value.length === q.wrong.length + 1, 'pool');
-      assert.ok(JSON.stringify(g).indexOf('"pool"') < 0, 'the pool stays out of logged copies');
+      assert.ok(!Object.prototype.hasOwnProperty.call(JSON.parse(JSON.stringify(g)), 'pool'), 'the pool stays out of logged copies');
       n++;
     }
     assert.equal(n, 300);

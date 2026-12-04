@@ -843,6 +843,19 @@ Status: in progress (notes written to resume after a restart).
   patch_conversations.py --check, unit engine-conv without overlay, the sim, commit if anything differs); the lead's
   blind reader on /tmp/conv-blind; fix3-engine's checks.mjs will flag frequent/seen for Conversation (requests
   02:08); 65→66 scored exchanges give each player 66 counted Conversation trials in all (R13/R14 limit).
+- 06:05 UTC R17 amended (lead, resume round; isolated blind readers 0.460 = 69/150; flagged list
+  /tmp/fix3conv/conv-guessable.json). Text only. Of the 55 questions both readers got: 37 reworded or re-optioned, 16
+  ask another detail of the same turns, 2 dropped (conv-012 midnight, conv-060 data). Of the 28 one reader got: 22
+  reworded or re-optioned, 6 kept (neutral, same-kind options). Unflagged: 4 reworded (hint words, one leak), 10
+  fillers swapped to keep the option-text responders at chance (static shares per test bin within 0.035 of 0.25).
+  Scored questions 150 → 148. check() now rejects hint words (HINTS) and allows one said option only for conv-028-q2.
+  Blind set rewritten (/tmp/conv-blind, 148 questions; ids in shuffled order). Checks on the working-tree data (the
+  rendered clips are published there): content check clean; tests/sim/conversation.mjs PASS ((a) caught-any 0.340,
+  (b) R13 and statement-maker exact at 1/k in every class, (c) all 148); unit engine-conv 20/20 (also on the overlay);
+  browser ex_conv 38/38; full unit 478/489, the 11 failures in others' in-flight data (rooms, pack gate, near-twin,
+  crowd, echo, repair; engine-packs' "a first-day Conversation reads its own pack only" and H1 are the pack gate's).
+  data/vocab.js: conversations patched in the working tree (patch --check "current"), not committed: the file also
+  holds fix3-items' unpublished keys; their publish carries it (a registry run gives the same bytes).
 - 01:37 UTC T1 done: 3126f09 (R15 scorer, score.js hedge foil and intrusions by value, answers.js hedge kind/tip),
   7750139 (held-out categories 1, 3, 4, 5 from the lead's 01:35 check: 97.3 % / clear 99.0 % at 3126f09; new
   tests/unit/engine-typed-r15.test.mjs 301/301 over 175 lines + hedging on real trials; score-typed 309/309). Side
