@@ -182,3 +182,40 @@
   beds: most-heard half-second 4 a fortnight with the again key, recorded share Far 0.43, Echo 0.37; unit 485/489
   (the four failures are in other owners' tests, requests 06:3x UTC); single file 28.78 MB; first visit 3.45 MB gzip.
 - Open: Echo's recorded share under 0.45 (its stretches are long); sw.js needs a rebuild before a main push.
+
+## 2026-12-04 08:53 UTC — fix round 4, fix4-items (brief docs/dev/briefs/fix4-items.md) — started
+- Findings: docs/dev/reviews/RV11b-stimuli.md S11b-01 … S11b-10. Scratch (outside the repository): stimwork/fix4.
+- Content (no render yet published): content_r14.py — Repair frames list six candidates of one syllable count (hi and
+  lo); r14.select ships the four whose lost stretches are closest in length (S11b-03); four 'hi' frames re-worded and
+  one Echo place replaced (S11b-02); "cracker" → "hacker" (S11b-07); rhyming extras per family for the six-option step
+  (S11b-04, vocab.sixExtra). probe_near.py: the near-match rule (four words with two content words; three keywords;
+  two keywords together, one not among the commoner words) used by content checks and validate.py. Conversation
+  conv-008 t4, conv-037 t3, conv-041 t1 and six babble sentences re-worded (new ids '-r2'; old ones never ship).
+  fix_wt.py: onsets never before the previous word's + 50 ms (S11b-06; rows with bad times refined again).
+- Running: stimwork/fix4/chain.sh sus14 echo14 babble1 babble2 conversation repair14 (each job under flock
+  ../stimwork/render.lock; outputs stimwork/fix4/render-<job>.out). Resume = run the same command. Then the pack
+  (fixwt pack lilt pack2 registry, validate, publish; restore the committed data/phon.js before committing).
+
+## 2026-12-04 09:57 UTC — fix4-items: published and checked (a5f04b1, a26c86e, bb800e5; notes b0574f7, dce603c)
+- Renders (all under the lock): Repair 248 new candidates (478 of 480 kept), Strange 4 ("hacker"), Echo 1, babble 6,
+  Conversation 3 turns in their shipped voices. A first Conversation run re-planned voices (the plan follows the
+  voice registry) and began re-voicing conv-002–005; stopped at 08:57 UTC, its rows restored before any pack, and
+  render_conversation.py fixed (settled exchanges stay; re-texted ones keep their voices).
+- Publish: 2,442 clips, 18.438 MB; validate 0 errors, 30 warnings (Repair length ratios > 1.25); data/phon.js restored
+  to the committed one (the pack group's validate step publishes, and the registry rebuilt phon.js with the
+  working-tree phon.py; candidate kept in stimwork/fix4). Single file 28.85 MB (scratch build); first visit 3.48 MB
+  gzip.
+- Checks (outputs in stimwork/fix4/after): items sim 12 × 28, low/high, default/six, --packs: every judged row within
+  target, D1 none; drop-last-1/3 on Voices 0.40–0.48 vs chance 0.41–0.48 (before 0.59–0.80 vs 0.42–0.47); syllable
+  responder = chance; rhyme-majority at six 0.167 (Far, Crowd, Repair), Strange 0.18–0.22; gap-length responder
+  (information) hi 0.39–0.42, lo 0.33–0.43. Solvers --real 0 failures (8 × 10,000). Shortcut bins: Far rt60=5/swell=4,
+  Repair gate=2/fill=1/fill=2 flag 'seen'/'frequent' (six-option extras are never answers: 1/4 at six, mixed with
+  four-option slots against 1/n; request to the owner of checks.mjs). Unit 505/506 in the full run (audio-budget, a
+  render-time test, 30.1 ms vs 30 under load; passes alone). Beds pass (max 4 a fortnight). Conversation sim PASS
+  (caught-any 0.342; R13 exact; blind set written to stimwork/fix4, not /tmp/conv-blind); patch_conversations current.
+- S11b-05 report (tools/audio/asr_margin.py, 30 ms of silence after the decoded MP3): 92 of 1,437 R14 clips flip
+  (Crowd 13/272, twins 1/66, Strange 14/208, Far 24/192 + cues 2/24, Repair 24/320, Echo 14/355), mostly short-phrase
+  readings ("Daisy Rake V", "Van Ayht", "Lakes"); list in stimwork/asr_margin.json. Not re-rendered.
+- Open: the gap-length responder needs a gap of fixed length per frame (audio parts that play a clip segment);
+  data/phon.js rebuild for the new words (fix4-engine); About → Credits to show `air`, Crowd's call-sign wording
+  (fix4-ui); S11b-08 names (would need every Crowd phrase rendered again).
