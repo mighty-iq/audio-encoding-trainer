@@ -27,7 +27,7 @@
   "file": "figures/crowd-feedback.png",
   "screen": "play",
   "state": "feedback",
-  "text": "1 m\n2 m\n3 m\nyou\nfirst voice\n\nAgain, with the words…\n\nNot quite\n\n“pan, seven” came from another voice; the first voice said “van, three”. Real words, from the wrong voice: stay with the voice you follow from its first word.\n\nThe red voice said “van, three”.\n\nNot quite. The words are on screen.\n\nWord\nvan\n(the right answer)\npan\n(your answer, wrong)\nfan\ncan\nNumber\nthree\n(the right answer)\nseven\n(your ",
+  "text": "1 m\n2 m\n3 m\nyou\nfirst voice\n\nAgain, with the words…\n\nNot quite\n\n“fan, two” came from another voice; the first voice said “can, three”. Real words, from the wrong voice: stay with the voice you follow from its first word.\n\nThe red voice said “can, three”.\n\nNot quite. The words are on screen.\n\nWord\nfan\n(your answer, wrong)\ncan\n(the right answer)\npan\nvan\nNumber\neight\ntwo\n(your answer, wrong)\nseven\nth",
   "trial": {
    "dials": {
     "pace": 0,
@@ -185,7 +185,7 @@
   },
   "meters": 7,
   "screen": "progress",
-  "text": "‹ Back\nProgress\nSettings\n\nPROGRESS\n\nYour ear\n\nYOUR LEVEL\n12 ± 1\n\nYour level counts the rungs you handle: steps on each exercise’s ladders in real units, venues mastered and Trace ceilings. A rung counts when your recent scored trials of that exercise (up to the last 150) show it on the careful side (the 98 % bound), on two training days, the second time on mostly new trials. It says what you handle, not how far you have come: the Lab’s check-ins measure change. Nothing is ever taken away. The ± says how sure the number is today; it widens after time away and never lowers the number.\n\nThis week: 4 of 4 sittings · sittings in all: 32\nSeason 1 · goal 12 of 12\nSkill meters\n\nEach meter reads your",
+  "text": "‹ Back\nProgress\nSettings\n\nPROGRESS\n\nYour ear\n\nYOUR LEVEL\n12 ± 1\n\nYour level counts the rungs you handle: steps on each exercise’s ladders in real units, venues mastered and Trace ceilings. A rung counts when your recent scored trials of that exercise (up to the last 150) show it on the careful side (the 98 % bound), on two training days, the second time on mostly new trials (Trace ceilings: from your last 12 boards). It says what you handle, not how far you have come: the Lab’s check-ins measure change. A rung, once counted, stays counted. The ± says how sure the number is today; it widens after time away and never lowers the number.\n\nThis week: 4 of 4 sittings · sittings in all: 32\nSeason 1",
   "viewport": [
    390,
    844
@@ -198,7 +198,7 @@
   "state": "answer",
   "trial": {
    "dials": {
-    "context": 0,
+    "context": 2,
     "fill": 0,
     "gap": 0,
     "gate": 0
@@ -206,7 +206,7 @@
    "ex": "repair",
    "focus": "gap",
    "level": null,
-   "prompt": "One word is lost. Hold the whole sentence, then tap the word that was there.",
+   "prompt": "One word is lost. Tap the word that was there.",
    "title": "One voice ahead of you; one of its words is lost"
   },
   "viewport": [
@@ -225,7 +225,7 @@
   "file": "figures/results.png",
   "pattern": "RRPRWR",
   "screen": "results",
-  "text": "SET 1 OF 1 · CROWD\n\n9 of 12 answers right\n\n4 of 6 trials fully right, 1 partly right.\n\nYour trials:\n\nPlayed: The voice you follow vs the others: +6 dB · Other voices: 2 other voices · Voice similarity: same sex, similar pitch\n\nAfter this set\nNew voice: Jonah (answers calls on the help line).\nNew voi",
+  "text": "SET 1 OF 1 · CROWD\n\n9 of 12 answers right\n\n4 of 6 trials fully right, 1 partly right.\n\nYour trials:\n\nPlayed: The voice you follow vs the others: +6 dB\n\nAfter this set\nNew voice: Freya (pours the drinks at the bar on the square).\nNew voice: Jonah (answers calls on the help line).\nFinish session",
   "viewport": [
    390,
    844
