@@ -88,19 +88,25 @@ export const tests = [
   } },
   { name: 'B10 similarity level 1: a same-sex voice 2–6 semitones from the target when the build has one', fn(ES0, assert) {
     for (const ES of both(ES0)) {
-      const C = clips(ES), V = ES.data.voices;
-      let n = 0, inBand = 0;
+      const C = clips(ES), V = ES.data.voices, A = ES.engine.items.adapt;
+      // R14: the other talkers come from the target's cohort, so "the build has one" means the cohort has an unused
+      // same-sex voice 2–6 semitones away (as tests/sim/solver.mjs judges B10)
+      const coh = (v) => (A && A.cohortOf ? A.cohortOf(v) : '') || '';
+      const crowdV = [...new Set(Object.values(C).filter((c) => c.set === 'train' && ((c.kind === 'phrase' && (c.words || []).length === 3) || c.kind === 'word')).map((c) => c.voice))];
+      const band = (a, b) => { const st = Math.abs(12 * Math.log2(V[a].f0 / V[b].f0)); return st >= 2 - 1e-9 && st <= 6 + 1e-9; };
+      let n = 0, inBand = 0, missed = 0;
       for (let s = 0; s < 300; s++) {
         const sp = make(ES, 'crowd', 'b10:' + s, { tmr: 3, talkers: s % 3, similar: 1 }, { breadth: (s % 4) / 3 });
         if (sp.setting.dials.similar !== 1) continue;
-        const tv = C[sp.audio.parts.find((p) => p.role === 'target').clip].voice;
-        groups(ES, sp).forEach((g) => {
+        const tv = C[sp.audio.parts.find((p) => p.role === 'target').clip].voice, gs = groups(ES, sp), usedV = gs.map((g) => C[g[0].clip].voice);
+        gs.forEach((g) => {
           const v = C[g[0].clip].voice; if (v === tv) return;
           n++; assert.equal(V[v].sex, V[tv].sex, 'same sex at level 1');
-          const st = Math.abs(12 * Math.log2(V[v].f0 / V[tv].f0)); if (st >= 2 - 1e-9 && st <= 6 + 1e-9) inBand++;
+          if (band(v, tv)) inBand++;
+          else if (crowdV.some((u) => u !== tv && !usedV.includes(u) && V[u] && V[u].sex === V[tv].sex && coh(u) === coh(tv) && band(u, tv))) missed++;
         });
       }
-      assert.ok(n > 150 && inBand / n >= 0.97, tag(ES) + ' level-1 voices 2–6 st: ' + inBand + '/' + n);
+      assert.ok(n > 150 && missed / n <= 0.03, tag(ES) + ' level-1 voices 2–6 st: ' + inBand + '/' + n + ', out of band while the cohort had one: ' + missed);
     }
   } },
   { name: 'A1 Far and Echo: a fresh mix each trial (babble, ssn|mod|rev, a recording on about 45 % of trials at 10–30 % from an offset: R7), one tilt, powers add up to the dial', fn(ES0, assert) {

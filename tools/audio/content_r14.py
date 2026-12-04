@@ -47,6 +47,31 @@ def crowd_plan():
     return out
 
 
+# Near-twins (the hardest similarity step: the target's own voice shifted by about a semitone, saying another phrase)
+# need a name the target does not say, and every voice says one name in its crossed set. So each voice also says four
+# twin-only phrases, with two names that no voice of its cohort has as a call sign (alternating, so two twins can say
+# different names), on a diagonal of its words and numbers (any target phrase leaves at least two with another word
+# and number). They are never targets, never other
+# voices' maskers and never options (tag 'twin', not 'callsign'). Voices whose crossed set did not ship get none.
+CROWD_NO_TWIN = {'af_aoede', 'am_liam', 'bf_alice', 'bf_lily', 'bm_daniel'}
+
+
+def crowd_twin_items():
+    plan, out = crowd_plan(), []
+    for c in sorted(CROWD_COHORTS):
+        vs = [v for v in CROWD_COHORTS[c][0] if v in plan]
+        free = [n for n in NAMES if n not in {plan[v]['name'] for v in vs}]
+        for i, v in enumerate(vs):
+            if v in CROWD_NO_TWIN:
+                continue
+            d, names = plan[v], [free[i % len(free)], free[(i + 1) % len(free)]]
+            for j, w in enumerate(d['words']):
+                n, name = d['numbers'][(j + i) % len(d['numbers'])], names[j % 2]   # two names: two twins never share one
+                out.append({'voice': v, 'name': name, 'word': w, 'number': n, 'cohort': c,
+                            'text': f"{name.capitalize()}, {w}, {n}.", 'words': [name, w, n]})
+    return out
+
+
 def crowd_items():
     """[{voice, name, word, number, text, words, cohort}] — 16 per voice."""
     out = []

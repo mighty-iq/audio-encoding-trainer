@@ -29,6 +29,8 @@ def _plan():
     out = {}
     for it in R.crowd_items():
         out[('kokoro', it['voice'], it['text'])] = ('crowd', it['voice'], it)
+    for it in R.crowd_twin_items():
+        out[('kokoro', it['voice'], it['text'])] = ('twin', it['voice'], it)
     for it in R.far_items():
         out[('piper-libritts', it['voice'], it['text'])] = ('far', it['voice'], it)
     for c in R.far_cue_items():
@@ -56,7 +58,7 @@ def select(rows):
         ex, sk, _ = plan[k]
         got[(ex, sk)][k] = r
     keep, report = [], {'complete': collections.Counter(), 'dropped': []}
-    voices_ok = set()
+    voices_ok, crowd_ok = set(), set()
     for (ex, sk), items in sorted(got.items(), key=lambda x: str(x[0])):
         if ex in ('crowd', 'far', 'strange', 'repair'):
             if len(items) == need[(ex, sk)]:
@@ -64,11 +66,16 @@ def select(rows):
                 report['complete'][ex] += 1
                 if ex == 'far':
                     voices_ok.add(sk)
+                if ex == 'crowd':
+                    crowd_ok.add(sk)
             else:
                 report['dropped'].append(f'{ex} {sk}: {len(items)} of {need[(ex, sk)]} rendered')
     for (ex, sk), items in got.items():                                   # Far's room cues follow their voice
         if ex == 'farcue' and sk in voices_ok:
             keep += items.values()
+        if ex == 'twin' and sk in crowd_ok:                               # Crowd's twin-only phrases too
+            keep += items.values()
+            report['complete']['twin'] += 1
     echo = collections.defaultdict(dict)
     for (ex, sk), items in got.items():
         if ex == 'echo' and len(items) >= 4:

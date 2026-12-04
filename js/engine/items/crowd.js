@@ -30,10 +30,14 @@
   function dialVal(id, i) { var d = E.dialDef('crowd', id); return d.values[Math.max(d.min, Math.min(d.max, Math.round(i)))]; }
   function cap(w) { w = String(w || ''); return w.charAt(0).toUpperCase() + w.slice(1); }
   // a phrase of voice v whose name, word and number all differ from those already used
-  function phraseFor(rng, v, used, askNum) {
+  function phraseFor(rng, v, used, askNum, twin) {
     // (only phrases whose pack is in now: the other talkers are incidental to the target's packs; items/data.js)
-    var okP = X.packTest(), ok = I.adapt.callsignBy(v).filter(function (p) { return used.n.indexOf(p.name) < 0 && used.w.indexOf(p.word) < 0 && (!askNum || used.k.indexOf(p.number) < 0) && okP(X.clip(p.clip).pack || ''); });
-    return C.pick(rng, ok);
+    // twin: the target's own voice as a near-twin says one of its twin-only phrases first (R14: every voice says ONE
+    // name in its crossed set, so its call-sign phrases all carry the target's name)
+    // (each voice's twin phrases carry two names in turn, so two twins say different names too)
+    var okP = X.packTest(), fits = function (p) { return used.n.indexOf(p.name) < 0 && used.w.indexOf(p.word) < 0 && (!askNum || used.k.indexOf(p.number) < 0) && okP(X.clip(p.clip).pack || ''); };
+    var tw = twin && I.adapt.twinsBy ? I.adapt.twinsBy(v).filter(fits) : [];
+    return C.pick(rng, tw.length ? tw : I.adapt.callsignBy(v).filter(fits));
   }
 
   // Preview cue (phrase mode): another phrase by the target voice with none of the trial's words; else one whose
@@ -86,8 +90,15 @@
         var same = others.filter(function (o) { return X.voice(o).sex === sx; }).length;
         return simLevel <= 0 ? others.length - same >= nMask : same >= (simLevel >= 3 ? nMask - 2 : nMask);
       };
-      var vFit = vPool.filter(fits);
-      if (vFit.length) vPool = vFit;
+      // B10: at level 1 the others are 2–6 semitones away too where the cohort has enough such voices for the target
+      var inBand = function (v) {
+        var c = A.cohortOf(v), tv = X.voice(v);
+        if (!c) return true;
+        return cohAll[c].filter(function (o) { return o !== v && X.voice(o).sex === tv.sex && X.bandDist(X.semis(X.voice(o).f0, tv.f0)) === 0; }).length >= nMask;
+      };
+      var vFit = vPool.filter(fits), vBand = simLevel === 1 ? vFit.filter(inBand) : [];
+      if (vBand.length) vPool = vBand;
+      else if (vFit.length) vPool = vFit;
     }
     if (phrase) {
       vPool.forEach(function (v) { A.callsignBy(v).forEach(function (p) { (byWord[C.norm(p.word)] = byWord[C.norm(p.word)] || []).push(p); }); });
@@ -126,7 +137,7 @@
       var e;
       if (phrase) {
         var taken = tal.some(function (t) { return t.v === m.v && !t.fx && !m.fx; });
-        var p = taken ? null : phraseFor(rng, m.v, used, askNum), mv = m.v, fx = m.fx;
+        var p = taken ? null : phraseFor(rng, m.v, used, askNum, !!m.fx), mv = m.v, fx = m.fx;
         if (!p) {
           // another voice of the same kind (same sex from level 1 up, other sex at level 0)
           if (fx) twinLost = true;

@@ -78,11 +78,11 @@ The table below is generated from `data/manifest.js` by `tools/audio/report.py` 
 current build ships; a source that is not listed there is not in the build.
 
 <!-- ships:start -->
-_What ships in this build (generated 2026-12-04 06:02 UTC)._
+_What ships in this build (generated 2026-12-04 06:29 UTC)._
 
 | Source | Licence | Clips | Seconds | Packs | Use |
 |---|---|---|---|---|---|
-| Kokoro-82M v1.0 by hexgrad | Apache-2.0 | 838 | 1778 | babble, cast, conversation, probe, starter, strange, strange-a, words2 | Lab probes and training |
+| Kokoro-82M v1.0 by hexgrad | Apache-2.0 | 904 | 1876 | babble, cast, conversation, probe, starter, strange, strange-a, words2 | Lab probes and training |
 | Piper voice en_US-libritts-high, trained on LibriTTS | CC BY 4.0 (training data) | 1203 | 2054 | babble, cast, conversation, echo, far, far-a, probe-weekly, repair, strange, strange-a | Lab probes and training |
 | AudioMNIST (Becker et al.) | MIT | 80 | 51 | probe | Lab probes |
 | CREMA-D (Cao et al., 2014) | ODbL 1.0 / DbCL 1.0 | 81 | 202 | probe | Lab probes |

@@ -31,6 +31,7 @@
         if (vk.split('|')[1] !== 'phrase') return;
         x.byVK[vk].forEach(function (id) {
           var c = x.man[id], w = (c.words || []).map(C.norm);
+          if ((c.tags || []).indexOf('twin') >= 0) return;          // twin-only phrases (twinsBy) are never call signs
           var tagged = (c.tags || []).indexOf('callsign') >= 0 || (w.length === 3 && names[w[0]] && nums[w[2]]);
           if (!tagged || w.length !== 3 || x.probeWords[w[1]] || x.probeWords[w[2]]) return;
           out.push({ clip: id, voice: c.voice, name: w[0], word: w[1], number: w[2], text: c.text, words: w });
@@ -41,6 +42,24 @@
   }
   function callsignBy(voice) {
     var m = memo('callsignBy', function () { var o = {}; callsign().forEach(function (p) { (o[p.voice] = o[p.voice] || []).push(p); }); return o; });
+    return m[voice] || [];
+  }
+  /** R14: the phrases a voice says only as its own near-twin (tag 'twin': a second name no voice of its cohort has as a
+      call sign, words and numbers of its set; tools/audio/content_r14.py crowd_twin_items), as [{clip, voice, name,
+      word, number, text, words}]. Never targets, never options. */
+  function twinsBy(voice) {
+    var m = memo('twinsBy', function () {
+      var x = X.idx(), o = {};
+      Object.keys(x.byVK).forEach(function (vk) {
+        if (vk.split('|')[1] !== 'phrase') return;
+        x.byVK[vk].forEach(function (id) {
+          var c = x.man[id], w = (c.words || []).map(C.norm);
+          if ((c.tags || []).indexOf('twin') < 0 || w.length !== 3) return;
+          (o[c.voice] = o[c.voice] || []).push({ clip: id, voice: c.voice, name: w[0], word: w[1], number: w[2], text: c.text, words: w });
+        });
+      });
+      return o;
+    });
     return m[voice] || [];
   }
   /* R14 (CONTRACTS-v1.1 §7; tools/audio/content_r14.py): every call-sign voice says ONE name with every word of its
@@ -166,7 +185,7 @@
   }
   function voicesCount(list) { var s = {}; list.forEach(function (p) { s[p.voice] = 1; }); return Object.keys(s).length; }
 
-  I.adapt = { withClips: withClips, fallbackItems: fallbackItems, isNative: isNative, callsign: callsign, callsignBy: callsignBy, phraseMode: phraseMode, farItems: farItems, susItems: susItems,
+  I.adapt = { withClips: withClips, fallbackItems: fallbackItems, isNative: isNative, callsign: callsign, callsignBy: callsignBy, twinsBy: twinsBy, phraseMode: phraseMode, farItems: farItems, susItems: susItems,
     familyOf: familyOf, numbersOf: numbersOf, cohortOf: cohortOf, cohortVoices: cohortVoices, crossed: crossed, farCues: farCues, echoVoices: echoVoices,
     repairItems: repairItems, echoItems: echoItems, clipsOf: clipsOf, voicesWith: voicesWith, ready: ready, anyClips: anyClips, words: words };
 })(typeof window !== 'undefined' ? window : globalThis);

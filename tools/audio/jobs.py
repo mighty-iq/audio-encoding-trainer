@@ -244,6 +244,17 @@ def job_crowd14():
     return out
 
 
+def job_crowdtwin():
+    """Crowd's twin-only phrases (content_r14.crowd_twin_items): tag 'twin', never 'callsign'."""
+    out = []
+    for it in R14.crowd_twin_items():
+        out.append({'id': f"kokoro.{it['voice']}.phrase.r14twin-{it['name']}-{it['word']}-{it['number']}", 'src': 'kokoro',
+                    'voice': it['voice'], 'kind': 'phrase', 'text': it['text'], 'words': it['words'],
+                    'pack': 'starter' if it['cohort'] == 'A' else 'words2', 'set': 'train',
+                    'tags': ['twin', 'r14', 'cohort-' + it['cohort']], 'clause': 0.12})
+    return out
+
+
 def job_far14():
     out = []
     for it in R14.far_items():
@@ -342,6 +353,7 @@ def sus_alts(items):
 SUS_SLOWER = {'hm_psi', 'pf_dora', 'if_sara'}
 
 
-JOBS.update({'crowd14': lambda: crowd_alts(job_crowd14()), 'far14': lambda: with_alts(job_far14()),
+JOBS.update({'crowd14': lambda: crowd_alts(job_crowd14()), 'crowdtwin': lambda: crowd_alts(job_crowdtwin()),
+             'far14': lambda: with_alts(job_far14()),
              'sus14': lambda: sus_alts(job_sus14()), 'repair14': lambda: with_alts(job_repair14()),
              'echo14': lambda: with_alts(job_echo14())})

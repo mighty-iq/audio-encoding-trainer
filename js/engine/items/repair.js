@@ -1,9 +1,10 @@
 /* Earshot engine — Repair: a sentence in which one word is lost under a noise burst or a gap, while the rest of
    the sentence may be broken up by periodic gating; choose the lost word. Dials: gap (share of the word lost),
    context (sentence predictability), gate (how much of the sentence survives), fill (noise-filled gaps help
-   restoration; silence is hardest: Benard & Başkent 2013). Variety: more voices. The lost word is the last word
-   of every item in the 1.0 material (R0 C4), so every clue comes before the gap; the position filter below only
-   matters once items with words after the gap exist (hasLaterWords(): none in this build).
+   restoration; silence is hardest: Benard & Başkent 2013). Variety: more voices. The lost word was the last word
+   of every item in the 1.0 material (R0 C4); the R14 frames (fix round 3) put it before the end in 92 of 312
+   sentences (23 frames), so at low variety the position filter below keeps the gap late and from 0.4 the clue can
+   come after it (hasLaterWords(): true in this build; the texts follow it).
    Feedback: the broken sentence again with its words (first replay, after every miss: 1.0.1, plan A5), and the
    whole sentence. Bet: a general strategy (hold the sentence, then repair it) plus dip listening (R3 §4, §6).
    1.1 (PLAN-v1.1 B5, D9, A1; CONTRACTS-v1.1 §6): the fill ladder goes on past silence: the voice fades out into the
