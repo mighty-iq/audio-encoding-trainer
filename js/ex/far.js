@@ -64,6 +64,24 @@
     return 'the ' + L.join(' and the ');
   }
   function drrDrop(dist) { return Math.round(20 * Math.log(Math.max(1, dist)) / Math.LN10); }
+  /** Seconds of echo for the words: "0.35 s", "0.6 s", "3.4 s" (a measured room's time has three decimals). */
+  function fmtS(x) { x = +x; return x > 0 ? (x < 1 ? String(Math.round(x * 100) / 100) : x.toFixed(1)) + ' s' : ''; }
+  /** fix4-ui (RV11b-C1): what this trial delivered, from meta.acoustics.drrDb (the direct-to-echo ratio the renderer
+      used: a synthetic room's from its critical distance, a measured room's from its own response; js/engine/items/
+      far.js acoustics): the voice louder than its echo, about as loud, or the echo louder by N dB ("much louder" only
+      from 6 dB). The relative fact (6 dB weaker per doubling of distance against 1 m) holds in every room. */
+  function echoLine(t, dist, r) {
+    var ac = (t.meta && t.meta.acoustics) || {}, drr = typeof ac.drrDb === 'number' && isFinite(ac.drrDb) ? ac.drrDb : null;
+    var rt = fmtS(r.rt60 || ac.rt60), rel = 'its direct sound is ' + drrDrop(dist) + ' dB weaker against the echo than at 1 m';
+    var tail = ' (' + rel + (rt ? '; this room’s echo lasts ' + rt : '') + ').', at = 'At ' + fmtM(dist) + ' ';
+    var n = drr === null ? 0 : Math.round(Math.abs(drr));
+    if (drr === null) return at + rel + (rt ? ' (this room’s echo lasts ' + rt + ').' : '.');
+    if (drr <= -6) return at + 'the echo is much louder than the voice itself, by about ' + n + ' dB' + tail;
+    if (drr <= -1.5) return at + 'the echo is about ' + n + ' dB louder than the voice itself' + tail;
+    if (drr < 1.5) return at + 'the echo is about as loud as the voice itself' + tail;
+    return at + 'the voice is still about ' + n + ' dB louder than its echo' + tail;
+  }
+  M.echoLine = echoLine;
 
   // The field's outer ring radius in viewBox units (js/core/field.js R = 86) and how far below "you" the back wall
   // must sit to clear the "you" label (baseline 15 units below the dot, ~8 units tall).
@@ -90,7 +108,7 @@
     tv.label = fmtM(dist);
     var box = layout(r.size, dist);
     return { voices: [tv], room: { w: box.w, d: box.d, cx: box.cx, cy: box.cy }, maxDist: maxDistOf(box, dist),
-      title: 'A talker ' + fmtM(dist) + ' ahead in ' + (SIZE_WORD[r.size] || 'a room') + (r.rt60 ? ' with ' + r.rt60 + ' s of echo' : '') };
+      title: 'A talker ' + fmtM(dist) + ' ahead in ' + (SIZE_WORD[r.size] || 'a room') + (r.rt60 ? ' with ' + fmtS(r.rt60) + ' of echo' : '') };
   }
   M.prepare = function (t) {
     var k = K();
@@ -113,11 +131,8 @@
     if (!k || !result || !result.slots) return null;
     var lines = [], dist = distOf(t), r = room(t) || {};
     result.slots.forEach(function (x, i) { if (x && !x.correct) lines.push(k.missLine(t, i, x, null)); });
-    if (!result.correct && dist >= 2) {
-      lines.push('At ' + fmtM(dist) + ' the echo is much louder than the voice itself (its direct sound is ' + drrDrop(dist) + ' dB weaker against the echo than at 1 m' +
-        (r.rt60 ? '; this room’s echo lasts ' + r.rt60 + ' s).' : ').'));
-    }
-    if (result.correct) lines.push('Heard from ' + fmtM(dist) + ' in ' + (SIZE_WORD[r.size] || 'a room') + (r.rt60 ? ', its echo lasting ' + r.rt60 + ' s.' : '.'));
+    if (!result.correct && dist >= 2) lines.push(echoLine(t, dist, r));
+    if (result.correct) lines.push('Heard from ' + fmtM(dist) + ' in ' + (SIZE_WORD[r.size] || 'a room') + (r.rt60 ? ', its echo lasting ' + fmtS(r.rt60) + '.' : '.'));
     var words = (t.meta && t.meta.text) || null;
     return { text: lines.map(k.cap).join(' '), words: words, auto: result.correct ? [] : [0] };
   };
