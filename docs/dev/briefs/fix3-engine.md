@@ -1,6 +1,6 @@
 # Brief fix3-engine — typed answers commit to one guess (R15), learner and planner follow-ups
 
-Written 2026-12-04 01:12 UTC by the lead. Times you write: from `date -u` (the container clock is not UTC).
+Written 2026-12-04 01:02 UTC by the lead. Times you write: from `date -u` (the container clock is not UTC).
 
 ## Your paths (only writer until you report)
 `js/engine/**` except `js/engine/items/**` (fix3-items and fix3-conv own those); `tests/sim/**` except `items.mjs`,

@@ -1,6 +1,6 @@
 # Brief fix3-conv — every Conversation question needs the sound (R17)
 
-Written 2026-12-04 01:10 UTC by the lead. Times you write: from `date -u` (the container clock is not UTC).
+Written 2026-12-04 01:02 UTC by the lead. Times you write: from `date -u` (the container clock is not UTC).
 
 ## Your paths (only writer until you report)
 `tools/audio/content_conversation.py` (questions, answers and options; the audio and turns stay as they are),

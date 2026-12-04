@@ -1,6 +1,6 @@
 # Brief fix3-game — the level counts growth (R16), mark and season texts
 
-Written 2026-12-04 01:14 UTC by the lead. Times you write: from `date -u` (the container clock is not UTC).
+Written 2026-12-04 01:02 UTC by the lead. Times you write: from `date -u` (the container clock is not UTC).
 
 ## Your paths (only writer until you report)
 `js/game/**`, `tests/unit/game*`, `tests/e2e/game_*.py`; appending to `docs/dev/progress/game.md`,

@@ -1,6 +1,6 @@
 # Brief fix3-items — memory must not answer (R14), plus the stimuli review's other item findings
 
-Written 2026-12-04 01:05 UTC by the lead. Times you write: from `date -u` (the container clock is not UTC).
+Written 2026-12-04 01:02 UTC by the lead. Times you write: from `date -u` (the container clock is not UTC).
 
 ## Your paths (only writer until you report)
 `tools/audio/**` except `tools/audio/content_conversation.py`; `data/**` and `audio/**` (generated only, never by hand);
