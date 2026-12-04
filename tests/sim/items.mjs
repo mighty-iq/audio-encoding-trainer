@@ -48,7 +48,7 @@ function roleOf(spec, id) { const p = ((spec.audio || {}).parts || []).find((x) 
 
 function run(variety, format) {
   const per = {}, packFails = {};
-  const P = (ex, w) => { const k = ex + '|' + w; return (per[k] = per[k] || { ex, w, n: 0, acc: 0, ch: 0, tg: 0, inf: 0, part: 0, tn: 0, tacc: 0, cn: 0, cacc: 0, cch: 0, trials: 0, rep: 0, n6: 0, mpn: 0, mpacc: 0, inv: 0 }); };
+  const P = (ex, w) => { const k = ex + '|' + w; return (per[k] = per[k] || { ex, w, n: 0, acc: 0, ch: 0, tg: 0, inf: 0, part: 0, tn: 0, tacc: 0, cn: 0, cacc: 0, cch: 0, trials: 0, rep: 0, n6: 0, mpn: 0, mpacc: 0, inv: 0, ctg: 0 }); };
   // the six-option step forced wherever an exercise has it (A2), else the player's own ladder
   if (E.answers) E.answers.setFormat = format === 'six'
     ? function (lr, ex, o, write) { const f = setFormat0.apply(this, arguments); if (f.mode !== 'type' && E.answers.SIX[ex]) { f.n = 6; f.step = 'six'; } return f; }
@@ -103,8 +103,9 @@ function run(variety, format) {
                 A.n++; A.acc += m.acc; A.ch += m.chance; A.part += m.part; A.inf += m.informed ? 1 : 0; A.inv += m.inverse; if (six) A.n6++;
                 A.tg += six ? Math.max(m.chance + 0.05, 0.3) : m.chance + 0.05;
               });
+              // S11-02's call-sign responder, judged like the memory responder (six options: within 1/4 + 0.05)
               const cs = callSign(M, spec);
-              if (cs) cs.forEach((c) => { if (c) { A.cn++; A.cacc += c.acc; A.cch += c.chance; } });
+              if (cs) cs.forEach((c) => { if (c) { A.cn++; A.cacc += c.acc; A.cch += c.chance; A.ctg += c.chance < 0.2 ? Math.max(c.chance + 0.05, 0.3) : c.chance + 0.05; } });
             }
             const { picks } = respond(S, spec, 0);
             now += 7000;
@@ -147,7 +148,7 @@ for (const variety of VARIETY) for (const format of FORMATS) {
   const R = (out.runs[name] = {});
   for (const A of rows) {
     const acc = A.n ? A.acc / A.n : null, ch = A.n ? A.ch / A.n : null, tg = A.n ? A.tg / A.n : null, bad = A.n >= 20 && acc > tg + 1e-9;
-    const tacc = A.tn ? A.tacc / A.tn : null, tbad = A.tn >= 20 && tacc > 0.3 + 1e-9, cacc = A.cn ? A.cacc / A.cn : null, cch = A.cn ? A.cch / A.cn : null, cbad = A.cn >= 20 && cacc > cch + 0.05 + 1e-9;
+    const tacc = A.tn ? A.tacc / A.tn : null, tbad = A.tn >= 20 && tacc > 0.3 + 1e-9, cacc = A.cn ? A.cacc / A.cn : null, cch = A.cn ? A.cch / A.cn : null, cbad = A.cn >= 20 && cacc > A.ctg / A.cn + 1e-9;
     if (bad || tbad || cbad) missed++;
     (R[A.ex] = R[A.ex] || {})['w' + A.w] = { slots: A.n, memory: acc, chance: ch, target: tg, informed: A.n ? A.inf / A.n : null, part: A.n ? A.part / A.n : null, six: A.n6,
       inverse: A.n ? A.inv / A.n : null, typed: A.tn, typedAcc: tacc, callSign: cacc, callSignChance: cch, replays: A.trials ? A.rep / A.trials : null, trials: A.trials,

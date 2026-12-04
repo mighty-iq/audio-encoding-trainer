@@ -193,7 +193,7 @@ def sus_items():
 # ---------------------------------------------------------------- Repair (frames shared by four endings)
 # 'hi': class-constrained (the sentence narrows the gap to a kind of thing; all four endings fit); 'lo': neutral
 # frames whose four endings rhyme. {x} = the lost word. Every voice has its own two 'hi' frames, two 'lo' frames and
-# two rhyme sets (24 of each for 12 voices).
+# two rhyme sets (40 of each for the 20 Piper voices).
 REPAIR_HI = [
     ('For dessert she baked a {x}.', ['pie', 'tart', 'loaf', 'crumble']),
     ('We took the {x} into town.', ['bus', 'tram', 'taxi', 'coach']),
@@ -219,6 +219,22 @@ REPAIR_HI = [
     ('The baby is sleeping in her {x}.', ['cot', 'crib', 'cradle', 'stroller']),
     ('Late at night we heard a {x} barking outside.', ['fox', 'puppy', 'terrier', 'beagle']),
     ('My sister works as a {x} in the city.', ['nurse', 'teacher', 'pilot', 'lawyer']),
+    ('She painted the fence {x} last summer.', ['red', 'green', 'blue', 'yellow']),
+    ('For the trip she packed her {x}.', ['suitcase', 'rucksack', 'sunglasses', 'swimsuit']),
+    ('He likes his coffee with a little {x}.', ['milk', 'sugar', 'cream', 'honey']),
+    ('The children built a {x} in the garden.', ['snowman', 'bonfire', 'fort', 'swing']),
+    ('For her birthday she got a {x}.', ['bike', 'watch', 'dress', 'puzzle']),
+    ('The museum has a famous old {x}.', ['painting', 'statue', 'carpet', 'vase']),
+    ('We need more {x} for the fire.', ['wood', 'coal', 'paper', 'kindling']),
+    ('He fixed the broken {x} in the kitchen.', ['tap', 'oven', 'fridge', 'cooker']),
+    ('At the zoo the kids loved the {x}.', ['lions', 'monkeys', 'penguins', 'zebras']),
+    ('In the morning she drinks a glass of {x}.', ['juice', 'water', 'lemonade', 'cola']),
+    ('The farmer grows {x} in that field.', ['wheat', 'barley', 'potatoes', 'carrots']),
+    ('We heard a {x} singing in the trees.', ['blackbird', 'thrush', 'lark', 'starling']),
+    ('Her favourite season is {x}.', ['spring', 'summer', 'autumn', 'winter']),
+    ('He hung his coat on the {x}.', ['hook', 'door', 'peg', 'railing']),
+    ('She wiped the table with a {x}.', ['cloth', 'sponge', 'tissue', 'napkin']),
+    ('The plumber came to fix the {x}.', ['boiler', 'toilet', 'pipe', 'radiator']),
 ]
 REPAIR_LO = [
     'She kept talking about the {x}.', 'Nobody mentioned the {x}.', 'He wrote a short note about the {x}.',
@@ -229,6 +245,12 @@ REPAIR_LO = [
     'They will talk about the {x} later.', 'We heard a story about the {x}.', 'The next thing on the list is the {x}.',
     'Can you spell the {x} for me?', 'He could not stop laughing at the {x}.', 'My friend asked about the {x}.',
     'The {x} came up again today.', 'She whispered something about the {x}.', 'Let us not forget the {x}.',
+    'I never saw the {x} again.', 'He forgot to mention the {x}.', 'They laughed about the {x} all evening.',
+    'Please write down the {x}.', 'She was surprised by the {x}.', 'We kept quiet about the {x}.',
+    'Nobody could explain the {x}.', 'The word on the card was {x}.', 'He had never heard of the {x}.',
+    'I wanted to ask about the {x}.', 'Her answer was the {x}.', 'They searched for ages for the {x}.',
+    'The last thing she said was {x}.', 'Did anyone notice the {x}?', 'He drew a circle around the {x}.',
+    'We all agreed on the {x}.',
 ]
 REPAIR_RHYMES = [
     ['moon', 'spoon', 'tune', 'dune'], ['pool', 'tool', 'stool', 'spool'], ['duck', 'truck', 'puck', 'buck'],
@@ -239,8 +261,15 @@ REPAIR_RHYMES = [
     ['oil', 'coil', 'foil', 'soil'], ['hound', 'mound', 'pound', 'sound'], ['sheep', 'jeep', 'sweep', 'heap'],
     ['mast', 'cast', 'past', 'blast'], ['dust', 'crust', 'rust', 'bust'], ['house', 'mouse', 'blouse', 'spouse'],
     ['bank', 'tank', 'plank', 'rank'], ['stick', 'chick', 'wick', 'tick'], ['tub', 'cub', 'club', 'hub'],
+    ['brush', 'crush', 'blush', 'rush'], ['deer', 'beer', 'pier', 'gear'], ['rope', 'soap', 'slope', 'scope'],
+    ['sail', 'mail', 'whale', 'scale'], ['bun', 'nun', 'sun', 'ton'], ['mole', 'pole', 'hole', 'goal'],
+    ['lane', 'cane', 'mane', 'pane'], ['port', 'court', 'sport', 'quart'], ['stair', 'fair', 'mare', 'lair'],
+    ['sock', 'dock', 'shock', 'flock'], ['bean', 'queen', 'screen', 'teen'], ['cage', 'page', 'stage', 'wage'],
+    ['dime', 'lime', 'chime', 'time'], ['nut', 'hut', 'cut', 'rut'], ['pen', 'hen', 'den', 'wren'],
+    ['leaf', 'chief', 'thief', 'reef'],
 ]
-REPAIR_VOICES = ['p5123', 'p3094', 'p7383', 'p2592', 'p93', 'p1100', 'p2628', 'p8725', 'p1383', 'p7484', 'p637', 'p3187']
+REPAIR_VOICES = ['p5123', 'p3094', 'p7383', 'p2592', 'p93', 'p1100', 'p2628', 'p8725', 'p1383', 'p7484', 'p637', 'p3187',
+                 'p6509', 'p4434', 'p8684', 'p2577', 'p8152', 'p708', 'p7169', 'p8824']
 
 
 def repair_plan():

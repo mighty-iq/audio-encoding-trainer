@@ -47,13 +47,56 @@ def publish(log):
     log('published the staged set to data/ and audio/')
 
 
+def r14_checks(clips, vocab, errs):
+    """R14 (CONTRACTS-v1.1 §7): every scored word's cue (its voice and every other word of the item) is shared by at
+    least four items with different answers, in every pack stage (a set lies in one pack); the call-sign voices say
+    every word of their family with every number of their set."""
+    from collections import defaultdict
+    def cue_check(name, items, keys_of, voice_of):
+        if not items or not all(voice_of(it) for it in items):
+            return                                      # a build before R14 (items without their voice)
+        cues = defaultdict(set)
+        for it in items:
+            w = list(it['words'])
+            for j, k in enumerate(keys_of(it)):
+                c = w[:k] + ['_'] + w[k + 1:]
+                cues[(voice_of(it), j, ' '.join(c))].add(w[k])
+        bad = [(k, len(v)) for k, v in cues.items() if len(v) < 4]
+        if bad:
+            errs.append(f'R14 {name}: {len(bad)} cues with fewer than four answers, e.g. {bad[:2]}')
+    cue_check('Far', vocab.get('phrases', []), lambda it: it['keys'], lambda it: it.get('voice'))
+    cue_check('Strange', vocab.get('sus', []), lambda it: it['keys'], lambda it: it.get('voice'))
+    cue_check('Repair', vocab.get('repair', []), lambda it: [it['key']], lambda it: it.get('voice'))
+    cs = [e for e in clips.values() if 'callsign' in (e.get('tags') or []) and e['set'] == 'train']
+    if any('r14' in (e.get('tags') or []) for e in cs):
+        cue_check('Crowd', [{'words': e['words'], 'voice': e['voice']} for e in cs], lambda it: [1, 2], lambda it: it['voice'])
+        packs = defaultdict(set)
+        for e in cs:
+            packs[e['voice']].add(e['pack'])
+        split = sorted(v for v, p in packs.items() if len(p) > 1)
+        if split:
+            errs.append(f'R14 Crowd: voices whose phrases sit in two packs: {split}')
+    for e in vocab.get('echo14', []):
+        for f in e['facts']:
+            if len(f['values']) < 4:
+                errs.append(f"R14 Echo {e['voice']} {f['fact']}: {len(f['values'])} values")
+            if len({clips[v['clip']]['pack'] for v in f['values'] if v['clip'] in clips}) > 1:
+                errs.append(f"R14 Echo {e['voice']} {f['fact']}: values in two packs")
+
+
 def minimums(clips, vocab, reg, errs, warn, voices=None):
     """Plan D1-D4 (brief m3-stimuli): pools with audio, recorded beds, held-out natural readers, measured rooms,
     the shared Voices lines and the first-session download."""
     need = {'phrases': 150, 'echo': 150, 'repair': 300}
+    if vocab.get('echo14'):           # R14: Echo's messages are composed of one-fact sentences (count those)
+        need.pop('echo')
+        n_echo = sum(len(f['values']) for e in vocab['echo14'] for f in e['facts'])
+        if n_echo < 150:
+            errs.append(f'vocab.echo14: {n_echo} fact sentences with audio (plan D4 needs 150)')
     for key, n in need.items():
         if len(vocab.get(key, [])) < n:
             errs.append(f'vocab.{key}: {len(vocab.get(key, []))} items with audio (plan D4 needs {n})')
+    r14_checks(clips, vocab, errs)
     beds = [e for e in clips.values() if e['kind'] == 'bed' and e['set'] == 'train']
     long_ = [e for e in beds if e['dur'] >= 60]
     if len(long_) < 20:

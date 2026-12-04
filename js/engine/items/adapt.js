@@ -52,7 +52,9 @@
   function setOf(voice, k) { var s = {}, o = []; callsignBy(voice).forEach(function (p) { var w = p[k]; if (!s[w]) { s[w] = 1; o.push(w); } }); return o.sort(); }
   function familyOf(voice) { return memo('fam:' + voice, function () { return setOf(voice, 'word'); }).slice(); }
   function numbersOf(voice) { return memo('num:' + voice, function () { return setOf(voice, 'number'); }).slice(); }
-  function cohortOf(voice) { return memo('coh:' + voice, function () { var f = familyOf(voice); return f.length ? f.join(',') + '|' + numbersOf(voice).join(',') : ''; }); }
+  /** Whether voice v's phrases are a complete crossing (every word with every number, at least 4 × 4): the R14 build. */
+  function crossed(voice) { return memo('x:' + voice, function () { var n = callsignBy(voice).length, f = familyOf(voice).length, k = numbersOf(voice).length; return f >= 4 && k >= 4 && n === f * k; }); }
+  function cohortOf(voice) { return memo('coh:' + voice, function () { var f = familyOf(voice); return f.length && crossed(voice) ? f.join(',') + '|' + numbersOf(voice).join(',') : ''; }); }
   function cohortVoices(voice) {
     var k = cohortOf(voice), m = memo('cohorts', function () { var o = {}; callsign().forEach(function (p) { var c = cohortOf(p.voice); (o[c] = o[c] || []); if (o[c].indexOf(p.voice) < 0) o[c].push(p.voice); }); return o; });
     return k ? (m[k] || []).slice() : [];
@@ -165,6 +167,6 @@
   function voicesCount(list) { var s = {}; list.forEach(function (p) { s[p.voice] = 1; }); return Object.keys(s).length; }
 
   I.adapt = { withClips: withClips, fallbackItems: fallbackItems, isNative: isNative, callsign: callsign, callsignBy: callsignBy, phraseMode: phraseMode, farItems: farItems, susItems: susItems,
-    familyOf: familyOf, numbersOf: numbersOf, cohortOf: cohortOf, cohortVoices: cohortVoices, farCues: farCues, echoVoices: echoVoices,
+    familyOf: familyOf, numbersOf: numbersOf, cohortOf: cohortOf, cohortVoices: cohortVoices, crossed: crossed, farCues: farCues, echoVoices: echoVoices,
     repairItems: repairItems, echoItems: echoItems, clipsOf: clipsOf, voicesWith: voicesWith, ready: ready, anyClips: anyClips, words: words };
 })(typeof window !== 'undefined' ? window : globalThis);

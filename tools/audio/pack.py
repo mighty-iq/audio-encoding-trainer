@@ -21,6 +21,7 @@ import numpy as np
 sys.path.insert(0, __import__('os').path.dirname(__file__))
 import layout  # noqa: E402
 import plan as P  # noqa: E402
+import r14  # noqa: E402
 from common import (MP3_VERSION, SR, STAGE, WORK, Log, Results, active_level_db, code_level, load_audio,  # noqa: E402
                     mp3_decode, mp3_encode, norm_words, rms_db, utc_now, wav_path, write_js)
 
@@ -30,18 +31,20 @@ BUDGET = 19.5e6      # 1.1 M6: with the single offline file <= 28 MB (R6 / brief
 BED_KBPS = 12        # training beds, ABR (M6; was 16 kbps CBR in M3)
 BABBLE_KBPS = 16     # masker-only background talkers (M6; was 24)
 
-# which exercises read which pack (for data/packs.js; the app decides what to load)
+# which exercises read which pack (data/packs.js; the gate loads a set's packs from it: js/engine/packs.js). Fix round 3
+# (RV11-code H1, R14): a pack is listed for the exercises whose targets or noise draw from it; incidental draws
+# (babble talkers, Far's room cue, Voices' own clips) take only packs that are in (items/data.js packOk)
 PACK_EXERCISES = {
-    'starter': ['crowd', 'far', 'seek', 'voices'],
-    'words2': ['crowd', 'far', 'seek', 'voices', 'strange'],
-    'natural': ['strange', 'crowd', 'voices', 'echo', 'repair'],
+    'starter': ['crowd', 'seek', 'voices'],
+    'words2': ['crowd', 'seek', 'voices'],
+    'natural': ['strange'],
     'strange': ['strange'], 'strange-a': ['strange'],
     'repair': ['repair'],
     'echo': ['echo'],
     'cast': ['voices', 'game'],
-    'babble': ['crowd', 'echo', 'repair', 'far', 'seek', 'strange'],
-    'beds': ['crowd', 'echo', 'far', 'seek', 'repair', 'strange', 'voices'],
-    'beds-a': ['crowd', 'echo', 'far', 'seek', 'repair', 'strange', 'voices'],
+    'babble': ['crowd', 'echo', 'repair', 'far', 'seek', 'strange', 'voices', 'conversation'],
+    'beds': ['crowd', 'echo', 'far', 'seek', 'repair', 'strange', 'voices', 'conversation'],
+    'beds-a': ['crowd', 'echo', 'far', 'seek', 'repair', 'strange', 'voices', 'conversation'],
     'far': ['far'], 'far-a': ['far'],
     'rooms': ['far'],
     'probe': ['lab'], 'probe-open': ['lab'],
@@ -79,6 +82,12 @@ def rows():
                     out.append(r)
     if not layout.SHIP_TRAINING_DIGITS:                 # M6: no generator reads them (budget R6); renders kept
         out = [r for r in out if not (r['kind'] == 'digit' and r.get('set') == 'train')]
+    # R14 (fix round 3): the replaced 1.0/1.1 items never ship; R14 rows ship only as complete crossed sets
+    out = [r for r in out if not r14.retired(r)]
+    keep, rep = r14.select([r for r in out if 'r14' in (r.get('tags') or [])])
+    ids = {r['id'] for r in keep}
+    out = [r for r in out if 'r14' not in (r.get('tags') or []) or r['id'] in ids]
+    json.dump({'complete': dict(rep['complete']), 'dropped': rep['dropped']}, open(WORK / 'r14_sets.json', 'w'), indent=1)
     weekly = sorted((r for r in out if 'weekly' in (r.get('tags') or [])), key=lambda r: r.get('item', ''))
     drop = {r['id'] for r in weekly[layout.WEEKLY_SHIP:]}
     out = [r for r in out if r['id'] not in drop]

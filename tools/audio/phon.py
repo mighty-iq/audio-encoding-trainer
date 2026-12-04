@@ -33,7 +33,8 @@ import lexicon  # noqa: E402
 from common import CORPORA, STAGE, Log, norm_words, utc_now  # noqa: E402
 
 SCOWL = CORPORA / 'scowl'
-Z_REAL = 2.5          # a typed word this common is taken as meant (a different real word), not as a typo
+Z_REAL = 1.5          # a typed word this common is taken as meant (a different real word), not as a typo
+                      # (fix round 3, RV11-science M2: 2.5 let "basked" and "kink" pass as typos of basket and king)
 Z_REAL_NB = 1.0       # ... and a rarer real word too when it sounds like the key (a likely mishearing)
 Z_NB = 3.2            # options must be words players know
 Z_NAMEISH = 4.0       # below this, a word that SCOWL also lists capitalised reads as a name (barton, myrtle)
@@ -62,7 +63,11 @@ sexual erotic kinky lewd pervert perverted stripper brothel prostitute pimp pimp
 pussies douche crotch nipple nipples erection pissing bondage sucker suckers butch booty buttock buttocks groin
 scrotum testes ejaculate masturbate condoms hooters boobies thong poo twit prat git sod wally tits titties
 raping hanged slain fetus fetal thug thugs gore bloody bleeding corpse carcass massacre aroused arousal
+dong dongs schlong torture tortured tumor tumors tumour tumours war wars missile missiles knife knives grave graves
+shoot shoots shot wound wounds wounded weapon weapons rifle rifles bullet bullets
 '''.split())
+# fix round 3 (RV11-stimuli S11-11): inflected forms of a blocked word are blocked too ("deaths" passed while "death"
+# was blocked); see blocked()
 
 # Not options either: informal or archaic forms, and words better known as first names (they read as names on a
 # button); the app's own call-sign and cast names are added in build().
@@ -250,6 +255,10 @@ def askable(voc, voices):
     for it in voc.get('echo', []):
         for f in it.get('facts', []):
             add([w for w in norm_words(f['value']) if w not in ARTICLES], 'echo')
+    for e in voc.get('echo14', []):                 # R14: Echo's one-fact sentences (fix round 3)
+        for f in e.get('facts', []):
+            for v in f.get('values', []):
+                add([w for w in norm_words(v['value']) if w not in ARTICLES], 'echo')
     for it in voc.get('open', []):
         add([it['words'][k] for k in it.get('keys', [])], 'open')
     # open-set probe keys are ordinary words (even, city): scored when typed, still allowed as options elsewhere
@@ -351,6 +360,11 @@ def stems(w):
     return out
 
 
+def blocked(w):
+    """A blocked word or an inflected form of one ("deaths" of "death": RV11-stimuli S11-11)."""
+    return bool(({w} | stems(w)) & BLOCK)
+
+
 def homophones(word, by_pron, cmu, common, is_name=False):
     """Other spellings that sound the same: the first CMUdict pronunciation of each is one of the other's (so a
     variant pronunciation such as non-rhotic "cars" does not make "cause" a homophone). Ordinary words (CMUdict
@@ -446,7 +460,7 @@ def build(voc, voices, log=print):
     names = {norm_words(n)[0] for n in voc.get('names', [])} | {w for w, c in ask.items() if c & {'name', 'cast'}}
     upper = scowl()['upper']
     opt_words = sorted(w for w in common if len(w) >= 3 and zipf(w) >= Z_NB and re.search('[aeiouy]', w)
-                       and not (BLOCK | FUNCTION | NOT_OPTIONS) & {w} and w not in probe and w not in names
+                       and not (FUNCTION | NOT_OPTIONS) & {w} and not blocked(w) and w not in probe and w not in names
                        and not (w in upper and zipf(w) < Z_NAMEISH))
     by_len = collections.defaultdict(list)
     for w in opt_words:

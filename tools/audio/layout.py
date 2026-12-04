@@ -47,6 +47,13 @@ def pack_of(r):
     pk, v = r.get('pack'), r.get('voice')
     if r.get('set') == 'probe':
         return pk if pk in LAB else 'probe'
+    if 'r14' in (r.get('tags') or []):               # R14 sets (content_r14.py): first-session voices by plan
+        import content_r14 as R
+        if pk == 'far':
+            return 'far-a' if v in R.FAR_FIRST else 'far'
+        if pk == 'strange':
+            return 'strange-a' if v in R.SUS_FIRST else 'strange'
+        return pk
     if pk == 'far':
         return 'far-a' if v in CAST_PIPER else 'far'
     if pk == 'strange':

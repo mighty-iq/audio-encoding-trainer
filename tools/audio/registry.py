@@ -222,9 +222,17 @@ def build_vocab(log, man=None):
                                                               key=lambda e: e['text']) if e['kind'] == 'intro'},
            'stories': with_audio(CP.vocab('stories'), texts), 'matrix': CP.vocab('matrix'),
            'twovoices': with_audio(CP.vocab('twovoices'), texts)}
+    import r14                                      # fix round 3: the R14 crossed sets replace the old items
+    rv = r14.vocab(man) if man else None
+    if rv:
+        for k in ('phrases', 'sus', 'repair', 'echo14', 'echo', 'echoValues'):
+            voc[k] = rv[k]
+        for fam in rv['families']:                  # a crossed family's words are each other's sound-alikes
+            for w in fam:
+                voc['neighbours'][w] = sorted(set(voc['neighbours'].get(w, [])) | (set(fam) - {w}))
     import vocab11                                  # 1.1: lost words anywhere, shared Voices lines, open sentences
     if man:
-        pool = vocab11.repair_lose(voc['repair'], man)
+        pool = {it['keyword'] for it in voc['repair']} if rv else vocab11.repair_lose(voc['repair'], man)
         voc['repairNeighbours'] = vocab11.repair_neighbours(pool)
         voc['voicesLines'] = vocab11.voices_lines(man)
         voc['open'], voc['openProbe'] = vocab11.open_lists(man)
@@ -232,7 +240,8 @@ def build_vocab(log, man=None):
         voc['twovoicesWeekly'] = vocab11.twovoices_weekly(man)     # M6: plan E2 (Lab)
     write_js(STAGE / 'data' / 'vocab.js', 'window.ES = window.ES || {}; ES.data = ES.data || {}; ES.data.vocab', voc)
     log(f"vocab: {len(voc['nouns'])} nouns, {len(voc['sus'])} sus, {len(voc['phrases'])} phrases, "
-        f"{len(voc['repair'])} repair, {len(voc['echo'])} echo, {len(voc['stories'])} stories, "
+        f"{len(voc['repair'])} repair, {len(voc['echo'])} echo, {len(voc.get('echo14', []))} Echo voices, "
+        f"{sum(len(v['values']) for e in voc.get('echo14', []) for v in e['facts'])} Echo fact sentences, {len(voc['stories'])} stories, "
         f"{len(voc.get('open', []))} open + {len(voc.get('openProbe', []))} open probe sentences, "
         f"{len(voc.get('conversations', []))} conversations, {len(voc.get('twovoicesWeekly', []))} weekly Two-voices "
         f"sentences")
@@ -287,16 +296,17 @@ CREDITS = {   # source key -> credit; only sources present in the build are writ
                'licence': 'ODbL 1.0 / DbCL 1.0', 'licenceUrl': 'https://opendatacommons.org/licenses/odbl/1-0/',
                'attribution': 'Contains information from CREMA-D, which is made available under the Open Database '
                               'License (ODbL 1.0); its contents under the Database Contents License (DbCL 1.0).'},
-    'librivox': {'asset': 'Background talkers', 'source': 'LibriVox recordings via the Microsoft DNS Challenge data',
+    'librivox': {'asset': 'Natural read speech', 'source': 'LibriVox recordings via the Microsoft DNS Challenge data',
                  'licence': 'Public domain', 'licenceUrl': 'https://librivox.org',
-                 'attribution': 'Read speech by LibriVox volunteers (public domain).'},
-    'ms-snsd.demand': {'asset': 'Ambience', 'source': 'DEMAND noise database via Microsoft MS-SNSD',
+                 'attribution': 'Read speech by LibriVox volunteers (public domain): sentences heard in Strange voices, '
+                                'background talkers, and the Lab\'s open-set check.'},
+    'ms-snsd.demand': {'asset': 'Ambience (cafés, kitchens, living rooms, offices, streets, stations, buses)', 'source': 'DEMAND noise database via Microsoft MS-SNSD',
                        'licence': 'CC BY-SA 3.0', 'licenceUrl': 'https://creativecommons.org/licenses/by-sa/3.0/',
                        'attribution': 'Ambience from DEMAND (Thiemann, Ito & Vincent, 2013), CC BY-SA 3.0, via '
                                       'Microsoft MS-SNSD; the loops are adaptations under the same licence.'},
-    'ms-snsd.freesound': {'asset': 'Crowd babble and room hum', 'source': 'Freesound clips via Microsoft MS-SNSD',
+    'ms-snsd.freesound': {'asset': 'Crowd babble', 'source': 'Freesound clips via Microsoft MS-SNSD',
                           'licence': 'CC0 1.0', 'licenceUrl': 'https://creativecommons.org/publicdomain/zero/1.0/',
-                          'attribution': 'Crowd babble and room hum from Freesound (CC0), via Microsoft MS-SNSD.'},
+                          'attribution': 'Crowd babble from Freesound (CC0), via Microsoft MS-SNSD.'},
     'air': {'asset': 'Measured rooms', 'source': 'Aachen Impulse Response (AIR) database, RWTH Aachen University, '
                                                    'via OpenSLR 28',
             'licence': 'Apache-2.0 (OpenSLR 28 package; AIR itself: MIT)',

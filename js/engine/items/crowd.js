@@ -42,7 +42,7 @@
     var words = {};
     [T].concat(tal).forEach(function (t) { [t.name, t.word, t.num].forEach(function (w) { words[C.norm(w)] = 1; }); });
     var okP = X.packTest(), fam = I.adapt.familyOf(v);
-    if (fam.length >= 4) {
+    if (I.adapt.crossed(v)) {
       // R14: the voice's phrases are one crossed set (each says a word and a number the options hold), so the preview is
       // another clip of that voice — a shared line, else its introduction — that says none of the set's words (only
       // clips whose pack is in: they are incidental here)
