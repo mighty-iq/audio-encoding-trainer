@@ -1,19 +1,23 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-04 06:54 UTC
+Updated: 2026-12-04 10:45 UTC
 
 ## Phase
-1.1, phase 3 (review, fix, release). Fix round 3 is done: R14 data published (2,444 clips; memory responder within
-target in every exercise), R15 typed scorer, R16 final (descriptive level), R17 Conversation (re-texted, rewritten
-questions; fresh isolated blind readers 0.351 / 0.291; 25 questions both readers got are being retired from scoring
-by fix3-conv now). Version set to 1.1.0. Next: freeze F2, re-checks (docs/dev/briefs/m7-recheck.md; messages ready in
-the container file recheck-msgs.md), full browser suites, guide final facts, release candidate, owner's yes.
+1.1, phase 3, release steps. Fix rounds 3 and 4 are done; re-checks of fix round 3 (RV11b-science, -code, -stimuli,
+-claims, FRESH-C-11) led to fix round 4 (typed rounds at the floor, real words never typos, Voices answer and pack
+fixes, Repair gap and six-option fixes, Path mode Conversation, texts, an HRTF reload freeze). Release candidate:
+4148cee (version 1.1.0). Running: full unit and browser suites on 7bc0ce7 plus the audio change, the guide's last
+facts pass. Then: release files (earshot.html, sw.js), VERIFY.md, test build, checklist page, owner's yes.
 1.0.1 still waits for the owner's yes (branch release-1.0.1); 1.1 contains all of it.
 Owner checks still open: the 1.0.1 checklist, the lilt blind check (decides D9 melody), the 1.1 test build.
 
 ## Running subagents
-- fix3-conv: retiring 25 blind-guessable questions from scoring (practice only).
-- m7-guide waits for F2 (final fact check, re-shot figures, version 1.1.0, D9 melody state, README, announcement).
+- Guide builder (resumed): facts against 4148cee, fix round 4 texts, PDF, announcement.
+
+## Checks that passed (details in DECISIONS and the reviews)
+- R14 memory responders within target in every exercise (builder and independent re-check, new seeds); R15 held-out
+  typed agreement 98.3 %, hedging ≤ committing, real words never typos; R16 final gates (≤ 4.2 % unsupported rungs,
+  improvers +9..+11); R17 blind readers 0.223 / 0.264 (chance 0.25); packs never load mid-set; saves load.
 
 ## Review results (docs/dev/reviews/)
 - High: Conversation answerable from text (FRESH-A H1, S11-01); Crowd call sign + memory (S11-02); memory responder
