@@ -8,8 +8,11 @@ Every number stored is measured on the response itself:
   have the system latency removed: booth positions give 0.56, 1.07 and 1.54 m), `delay` the removed lead (ms);
 - noise floor: the 20th percentile of the 10-ms envelope after its peak; the decay is used up to where the
   envelope comes within 5 dB of it (a simple form of Lundeby's truncation);
-- `rt60`: T20 (Schroeder decay -5 to -25 dB, x3), `edt` (0 to -10 dB, x6), `drr` (direct window -1 to +2.5 ms
-  around the direct peak vs the rest, dB), `c50` (first 50 ms after the direct sound vs the rest, dB).
+- `rt60`: T_mid, the mean of the T20s (Schroeder decay -5 to -25 dB, x3) of the 500 Hz and 1 kHz octave bands, where
+  speech has its energy (fix round 3, RV11-stimuli S11-09: the broadband T20, kept as `rt60bb`, is dominated by the
+  low frequencies and read the booth and the office one dial step wetter than they sound); `edt` (0 to -10 dB, x6,
+  broadband), `drr` (direct window -1 to +2.5 ms around the direct peak vs the rest, dB), `c50` (first 50 ms after the
+  direct sound vs the rest, dB).
 The shipped response starts 1 ms before the direct sound (the propagation delay is removed, so word times hold),
 is the mean of both ears for frontal sources (ears within 0.15 ms) or the earlier ear otherwise, is cut where the
 decay meets the noise floor or reaches -50 dB (at most MAX_S, with a raised-cosine fade over the last 20 %, at
@@ -87,6 +90,23 @@ def decay_time(d, a, b):
     return round(float(-60 / p[0]), 3) if p[0] < 0 else None
 
 
+def t_mid(h, k, end):
+    """Mean of the octave-band T20s at 500 Hz and 1 kHz (band-pass, then Schroeder from the direct sound), s."""
+    from scipy.signal import butter, sosfiltfilt
+    out = []
+    for fc in (500.0, 1000.0):
+        sos = butter(3, [fc / math.sqrt(2), fc * math.sqrt(2)], btype='bandpass', fs=SR, output='sos')
+        b = sosfiltfilt(sos, np.asarray(h, dtype=np.float64))
+        seg = b[k:end] if end > k + int(0.05 * SR) else b[k:]
+        t = decay_time(edc_db(seg), -5, -25)
+        if t is None:
+            t = decay_time(edc_db(seg), -5, -15)
+            t = None if t is None else t
+        if t is not None:
+            out.append(t)
+    return round(float(np.mean(out)), 3) if out else None
+
+
 def measures(h):
     """{rt60, edt, drr, c50, dist, k, end} of one ear (or the mean of both); h from the file start."""
     k = first_arrival(h)
@@ -99,7 +119,8 @@ def measures(h):
     drr = 10 * math.log10(np.sum(hh[w0:w1] ** 2) / max(np.sum(hh[w1:] ** 2), 1e-30))
     c = k + int(0.05 * SR)
     c50 = 10 * math.log10(np.sum(hh[w0:c] ** 2) / max(np.sum(hh[c:] ** 2), 1e-30))
-    return {'rt60': t20, 'edt': edt, 'drr': round(drr, 2), 'c50': round(c50, 2),
+    tm = t_mid(h, k, end)
+    return {'rt60': tm if tm is not None else t20, 'rt60bb': t20, 'edt': edt, 'drr': round(drr, 2), 'c50': round(c50, 2),
             'dist': round(k / SR * C_SOUND, 2), 'k': k, 'end': end}
 
 
@@ -132,7 +153,8 @@ def main():
     src = CORPORA / 'air' / 'wav'
     for stem, short in PICK.items():
         cid = f'air.aachen.rir.{short}'
-        if res.get(cid, {}).get('ok') and wav_path(cid).exists():
+        r0 = res.get(cid, {})
+        if r0.get('ok') and wav_path(cid).exists() and 'rt60bb' in r0:
             continue
         x, sr = sf.read(str(src / f'air_type1_air_binaural_{stem}.wav'), always_2d=True, dtype='float64')
         assert sr == SR and x.shape[1] == 2, (stem, sr, x.shape)
@@ -144,12 +166,12 @@ def main():
         row = {'id': cid, 'src': 'air', 'voice': 'aachen', 'kind': 'rir', 'ok': True,
                'text': f'{label}, {m["dist"]:.1f} m', 'words': [], 'pack': 'rooms', 'set': 'train',
                'dur': round(len(y) / SR, 3), 'adb': round(20 * math.log10(float(np.sqrt(np.mean(y ** 2))) + 1e-12), 2),
-               'rt60': m['rt60'], 'edt': m['edt'], 'drr': m['drr'], 'c50': m['c50'],
+               'rt60': m['rt60'], 'rt60bb': m['rt60bb'], 'edt': m['edt'], 'drr': m['drr'], 'c50': m['c50'],
                'room': {'type': room.replace('_carolina', ''), 'name': label, 'size': size, 'dist': m['dist'],
                         'head': '_1_' in stem, 'az': az, 'ear': m['ear'], 'delayMs': m['delay']},
                'tags': ['rir', 'measured', room], 'source': f'AIR {stem}'}
         res.put(row)
-        log(f"{cid}: {label}, {m['dist']} m, rt60 {m['rt60']} s, edt {m['edt']} s, drr {m['drr']} dB, "
+        log(f"{cid}: {label}, {m['dist']} m, rt60 (T_mid) {m['rt60']} s (broadband {m['rt60bb']} s), edt {m['edt']} s, drr {m['drr']} dB, "
             f"c50 {m['c50']} dB, {row['dur']} s ({m['ear']})")
 
 
