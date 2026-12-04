@@ -5,9 +5,9 @@
   'use strict';
   var cfg = root.ES_CONFIG && typeof root.ES_CONFIG === 'object' ? root.ES_CONFIG : {};
   var ES = root.ES && typeof root.ES === 'object' ? root.ES : {};
-  // 1.1 test builds say '1.1.0-dev' so their playtest reports are told apart from 1.0.1 (lead, 2026-12-03); the
-  // release sets 1.1.0. Nothing compares versions: saves carry their own schema versions (js/core/store-schema.js).
-  ES.VERSION = '1.1.0-dev';
+  // 1.1.0 (lead, 2026-12-04); 1.1 test builds before the release candidate said '1.1.0-dev'.
+  // Nothing compares versions: saves carry their own schema versions (js/core/store-schema.js).
+  ES.VERSION = '1.1.0';
   ['core', 'audio', 'engine', 'ex', 'lab', 'game', 'ui', 'data', 'packs', 'hooks'].forEach(function (k) {
     if (!ES[k] || typeof ES[k] !== 'object') ES[k] = {};
   });
