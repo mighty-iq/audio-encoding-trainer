@@ -10,7 +10,8 @@
 // Tolerant loading: a script that throws while loading fails only the tests of the files that load it, and
 // each test file gets a fresh context, so a half-written module never breaks other owners' tests.
 // env: { ROOT, win, ES, errors, spawn({storage, scripts}) → {win, ES}, sharedStorage(opts), makeStorage(opts) }.
-// Usage: node tests/unit/run.mjs [filter …]    (a filter matches part of a file name)
+// Usage: node tests/unit/run.mjs [filter …] [--release]    (a filter matches part of a file name; --release: checks that
+// only a release must pass, such as sw.js being current: tests/unit/pwa.test.mjs)
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -146,7 +147,7 @@ function list(tests) {
 }
 
 async function main() {
-  const filters = process.argv.slice(2);
+  const filters = process.argv.slice(2).filter((x) => !x.startsWith('--'));   // --release and other flags are for the tests
   const dir = path.join(ROOT, 'tests', 'unit');
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.test.mjs') && (!filters.length || filters.some((x) => f.includes(x)))).sort();
   let pass = 0, fail = 0;

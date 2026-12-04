@@ -9,6 +9,8 @@ import { pathToFileURL } from 'node:url';
 export const scripts = ['js/core/ns.js', 'js/core/pwa.js'];
 
 const tool = (env, name) => import(pathToFileURL(path.join(env.ROOT, 'tools', name)).href);
+/** Release checks (`node tests/unit/run.mjs --release`, or EARSHOT_RELEASE=1): a stale sw.js fails instead of warning. */
+const release = () => process.argv.includes('--release') || process.env.EARSHOT_RELEASE === '1';
 
 // [user agent, expected app or null]
 const UAS = [
@@ -127,10 +129,23 @@ export const tests = {
     for (const f of list) assert.ok(fs.existsSync(path.join(env.ROOT, f)), f + ' exists');
     assert.ok(list.some((f) => f.startsWith('audio/pack-')) && list.some((f) => f.startsWith('fonts/')) && list.some((f) => f.startsWith('data/')));
     assert.ok(!list.includes('sw.js'), 'the worker is not in its own precache');
-    // sw.js as committed may lag behind other builders' edits (the pre-push hook checks it); only say so here
-    const listed = B.parseBlock(fs.readFileSync(path.join(env.ROOT, 'sw.js'), 'utf8')).files.map((f) => f[0]);
+    // sw.js as committed may lag behind other builders' edits while they work (the pre-push hook checks the commit):
+    // said here, and a failure with --release (RV11-code L6: before pushing main, `node tests/unit/run.mjs --release`),
+    // where the whole block must be what tools/build-sw.mjs writes for these files: lists, hashes and version
+    const worker = fs.readFileSync(path.join(env.ROOT, 'sw.js'), 'utf8'), block = B.parseBlock(worker), listed = block.files.map((f) => f[0]);
     const extra = list.filter((f) => !listed.includes(f)), gone = listed.filter((f) => !list.includes(f));
-    if (extra.length || gone.length) console.log('  ! sw.js lists other files than index.html loads (+' + extra.length + ' −' + gone.length + '): node tools/build-sw.mjs');
+    const fresh = B.generate(B.diskReader(env.ROOT), worker), stale = [];
+    if (extra.length || gone.length) stale.push('files +' + extra.length + ' −' + gone.length + (extra.length ? ' (' + extra.slice(0, 4).join(', ') + ')' : ''));
+    const hashes = (a) => a.map((f) => f.join(' ')).join('\n');
+    if (!stale.length && hashes(block.files) !== hashes(fresh.files)) stale.push('file hashes differ (' + fresh.files.filter((f, i) => !block.files[i] || block.files[i][1] !== f[1]).slice(0, 4).map((f) => f[0]).join(', ') + ')');
+    if (hashes(block.lazy) !== hashes(fresh.lazy)) stale.push('lazy packs differ (' + block.lazy.length + ' listed, ' + fresh.lazy.length + ' now)');
+    if (!stale.length && block.version !== fresh.version) stale.push('version ' + block.version + ' ≠ ' + fresh.version);
+    if (release()) assert.deepEqual(stale, [], 'sw.js is stale for a release: node tools/build-sw.mjs --rev HEAD, then commit sw.js');
+    else if (stale.length) console.log('  ! sw.js is not current for these files (' + stale.join('; ') + '): node tools/build-sw.mjs');
+  },
+  'release mode: run.mjs passes --release through; EARSHOT_RELEASE=1 does the same': (ES, assert) => {
+    assert.equal(typeof release(), 'boolean');
+    assert.equal(release(), process.argv.includes('--release') || process.env.EARSHOT_RELEASE === '1');
   },
   'sw.js: one hash per file; the version changes with any file or with the worker code': async (ES, assert, env) => {
     const B = await tool(env, 'build-sw.mjs');

@@ -3,14 +3,21 @@
    later. So a new player's first day draws voices, items, beds and rooms only from 'first' packs (Far, Crowd and
    Strange voices have their own material there; Seek and Voices play the starter call signs), and exercises whose
    own material is all in later packs (Repair, Echo) wait for the second day. From the second day every pack is in
-   play: a clip whose pack has not arrived yet is waited for by ES.audio.assets (ES.core.loader.pack).
+   play, loaded before the set that reads it (below); ES.audio.assets still waits for a clip whose pack is missing
+   (ES.core.loader.pack), as a last resort that the gate makes unnecessary.
    - phase(learner, now) → 'first' | null: 'first' for a player with no answered trial yet, or whose first answered
      trial was today (state.d0, stamped by flow.start for a new player); never for a 1.0 player (trials before d0).
    - packsNeeded(plan, opts) → pack names the plan's exercises read in this phase (plan: the planner's result, a list
      of exercise ids or one id; 'lab' asks for the Lab's packs), for the shell's loader; bedsNeeded(plan, opts) → the
      recorded beds it will most likely play first (to decode early).
    - Every generator call (make, exposure) runs in the phase its ctx names (ctx.packs: 'first' | 'all'); a tutorial
-     without one takes the app learner's phase. flow and the planner pass it. */
+     without one takes the app learner's phase. flow and the planner pass it.
+   RV11-code H1 (fix round 3): a set never waits for a pack between trials. The shell's gate (js/ui/packgate.js) loads,
+   before the set, what packsNeeded names: the packs tagged with the exercise in data/packs.js plus TARGETS below (what
+   an exercise's own material reads beyond its tags), and a fixed-item set's clipPacks (js/game: the exact packs of its
+   trials). Incidental draws (babble, masker and bed clips, Far's room cue, Seek's crowd and preview) take only clips of
+   packs already loaded (ES.core.loader.present; items/data.js, items/seek.js), so what they play is in by then.
+   - clipsOf(spec) → every clip id a spec plays; packsOf(specs) → the pack names of those clips (sorted). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -52,9 +59,15 @@
     if (Array.isArray(plan)) return plan.map(function (x) { return typeof x === 'string' ? x : x && x.exId; }).filter(Boolean);
     return (plan.sets || []).map(function (s) { return s && s.exId; }).filter(Boolean);
   }
+  /* What an exercise's own material reads beyond the exercises data/packs.js names for each pack (phase 'all'; on a
+     first day the generators draw from 'first' packs only). Measured with the generators (tests/unit/engine-packs):
+     - conversation: the party and café recordings under every exchange (beds; its own beds-a is staged 'first');
+     - far, seek, conversation: the natural readers' sentences, the largest pool of real voices for their live babble
+       and crowds (0.55 MB; the other babble exercises are tagged with it already). */
+  var TARGETS = { conversation: ['beds', 'natural'], far: ['natural'], seek: ['natural'] };
   function packsNeeded(plan, opts) {
     opts = opts || {};
-    var P = (ES.data && ES.data.packs) || {}, exs = exercisesOf(plan), want = {}, lab = exs.indexOf('lab') >= 0;
+    var P = (ES.data && ES.data.packs) || {}, exs = exercisesOf(plan), want = {}, lab = exs.indexOf('lab') >= 0, extra = {};
     exs.forEach(function (ex) { want[ex] = 1; });
     var ph = opts.phase !== undefined ? opts.phase : phase(opts.learner, opts.now), own = {};
     // an exercise that no 'first' pack serves (Conversation, D7: its turns are all in a later pack) reads its own later
@@ -63,12 +76,42 @@
     if (ph === 'first') exs.forEach(function (ex) {
       if (!Object.keys(P).some(function (n) { var p = P[n] || {}; return (p.stage || 'later') === 'first' && (p.exercises || []).indexOf(ex) >= 0; })) own[ex] = 1;
     });
+    else exs.forEach(function (ex) { (TARGETS[ex] || []).forEach(function (n) { extra[n] = 1; }); });
     return Object.keys(P).filter(function (name) {
       var p = P[name] || {}, st = p.stage || 'later', exs2 = p.exercises || [], uses = exs2.some(function (ex) { return want[ex]; });
       if (st === 'lab') return lab;
+      if (extra[name]) return true;
       if (!uses) return false;
       return ph !== 'first' || st === 'first' || exs2.some(function (ex) { return own[ex]; });
     }).sort();
+  }
+  /** Every clip id a spec plays (H1): its parts, the measured room, beds (bed, clips, a crowd's seats), the live scene
+      (the target's clip or playlist, decoys, the bed and its seats), the feedback replays and Seek's preview. A
+      listen-only item ({audio, …}) walks the same way. */
+  function clipsOf(spec) {
+    var out = [], seen = {};
+    function arr(x) { return Array.isArray(x) ? x : []; }
+    function add(id) { if (typeof id === 'string' && id && !seen[id]) { seen[id] = 1; out.push(id); } }
+    function bed(b) { if (!b || typeof b !== 'object') return; add(b.bed); arr(b.clips).forEach(add); arr(b.seats).forEach(function (s) { arr(s).forEach(add); }); }
+    function voice(v) { if (!v || typeof v !== 'object') return; add(v.clip); arr(v.clips).forEach(add); }
+    function walk(a) {
+      if (!a || typeof a !== 'object') return;
+      arr(a.parts).forEach(function (p) { if (p) add(p.clip); });
+      if (a.room && a.room.ir) [].concat(a.room.ir).forEach(add);
+      arr(a.beds).forEach(bed);
+      if (a.live && typeof a.live === 'object') { voice(a.live.target); arr(a.live.decoys).forEach(voice); bed(a.live.bed); }
+    }
+    if (!spec || typeof spec !== 'object') return out;
+    walk(spec.audio);
+    arr(spec.feedback && spec.feedback.replays).forEach(function (r) { walk(r && r.audio); });
+    if (spec.meta && spec.meta.preview) add(spec.meta.preview);
+    return out;
+  }
+  /** The packs (sorted names) that hold the clips of a spec or a list of specs. */
+  function packsOf(specs) {
+    var M = (ES.data && ES.data.manifest && ES.data.manifest.clips) || {}, out = {};
+    (Array.isArray(specs) ? specs : [specs]).forEach(function (s) { clipsOf(s).forEach(function (id) { var c = M[id]; if (c && c.pack) out[c.pack] = 1; }); });
+    return Object.keys(out).sort();
   }
   /* The recorded beds a plan will most likely play first, for the shell to decode before the session starts (a bed's
      first decode delays a trial by 110–160 ms on a slow phone: requests 2026-12-03, m23-audio). The bed scheduler
@@ -120,7 +163,8 @@
   }
   wrap();
 
-  E.packs = { phase: phase, stamp: stamp, ownReady: ownReady, runnable: runnable, packsNeeded: packsNeeded, bedsNeeded: bedsNeeded, exercisesOf: exercisesOf, wrap: wrap };
+  E.packs = { phase: phase, stamp: stamp, ownReady: ownReady, runnable: runnable, packsNeeded: packsNeeded, bedsNeeded: bedsNeeded, exercisesOf: exercisesOf, wrap: wrap,
+    clipsOf: clipsOf, packsOf: packsOf, TARGETS: TARGETS };
   E.packsNeeded = packsNeeded;
   E.bedsNeeded = bedsNeeded;
 })(typeof window !== 'undefined' ? window : globalThis);

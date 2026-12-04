@@ -7,7 +7,11 @@
    before the trial view mounts, so never during a stimulus; nothing shows when nothing is missing (a first day, the
    single file, packs already loaded), and the card appears only if loading takes longer than SHOW_MS.
    - needed(what) → pack names the set or exercise reads (loaded or not); missing(what) → those not loaded yet.
-     what: a session set ({exId, plan:{packs:'first'|'all'}}), an exercise id, 'lab', or a list of them.
+     what: a session set ({exId, plan:{packs:'first'|'all', clipPacks}}), an exercise id, 'lab', or a list of them.
+     RV11-code H1: a set never waits for a pack between trials. needed() is the exercise's packsNeeded in the set's
+     phase ('all' → every pack its own material reads) joined with a fixed-item set's clipPacks (the Daily minute,
+     weekly stops and yardsticks: js/game names the exact packs of their trials); a fixed-item set without that list
+     gets the packs of its trials (plan.make). Incidental draws follow what is loaded (ES.engine.packs).
    - run(host, what, opts) → {done: Promise<{ok, failed, waited}>, abort()}; opts: {name (shown), onSkip (adds
      "Skip this set" after a failure)}. A failure says so and offers Try again; done resolves only when every pack
      is in (or with skipped:true after Skip).
@@ -19,22 +23,46 @@
 
   function E() { return ES.engine || {}; }
   function L() { return ES.core.loader; }
-  /** [exercise ids], and the pack phase a session set was planned in ('first' | null | undefined = the player's). */
+  /** [exercise ids], the pack phase a session set was planned in ('first' | null | undefined = the player's), and the
+      exact packs of fixed-item sets (clip). */
   function parse(what) {
-    var list = Array.isArray(what) ? what : [what], ex = [], phase;
+    var list = Array.isArray(what) ? what : [what], ex = [], phase, clip = [];
     list.forEach(function (w) {
       if (!w) return;
       if (typeof w === 'string') { ex.push(w); return; }
       if (w.exId) ex.push(w.exId);
       var p = w.plan && w.plan.packs;
       if (p === 'first') phase = 'first'; else if (p === 'all' && phase !== 'first') phase = null;
+      fixedPacks(w).forEach(function (n) { if (clip.indexOf(n) < 0) clip.push(n); });
     });
-    return { ex: ex.filter(function (x, i, a) { return a.indexOf(x) === i; }), phase: phase };
+    return { ex: ex.filter(function (x, i, a) { return a.indexOf(x) === i; }), phase: phase, clip: clip };
+  }
+  var made = typeof WeakMap === 'function' ? new WeakMap() : null;
+  /** A fixed-item set's own packs: plan.clipPacks (js/game), else the packs of its trials (plan.make), once per set;
+      names the pack table does not know are left out. */
+  function fixedPacks(w) {
+    var p = w.plan || {}, T = (ES.data && ES.data.packs) || {}, names = Array.isArray(p.clipPacks) ? p.clipPacks : null;
+    if (!names && typeof p.make === 'function') {
+      names = made && made.get(p);
+      if (!names) {
+        var P = E().packs, n = Math.min(64, Math.max(1, (w.n || p.trials) | 0)), specs = [];
+        for (var i = 0; i < n && P && typeof P.packsOf === 'function'; i++) {
+          try { var t = p.make(i); if (t) specs.push(t); } catch (e) { report(e); break; }
+        }
+        names = P && typeof P.packsOf === 'function' ? P.packsOf(specs) : [];
+        if (made) made.set(p, names);
+      }
+    }
+    return (names || []).filter(function (n) { return typeof n === 'string' && Object.prototype.hasOwnProperty.call(T, n); });
   }
   function needed(what) {
-    var q = parse(what), fn = E().packsNeeded;
-    if (!q.ex.length || typeof fn !== 'function' || !L()) return [];
-    try { return fn(q.ex, q.phase === undefined ? {} : { phase: q.phase }) || []; } catch (e) { report(e); return []; }
+    var q = parse(what), fn = E().packsNeeded, out = [];
+    if (!L() || (!q.ex.length && !q.clip.length)) return [];
+    if (q.ex.length && typeof fn === 'function') {
+      try { out = (fn(q.ex, q.phase === undefined ? {} : { phase: q.phase }) || []).slice(); } catch (e) { report(e); out = []; }
+    }
+    q.clip.forEach(function (n) { if (out.indexOf(n) < 0) out.push(n); });
+    return out.sort();
   }
   /** Clips per pack in the manifest (a table may name packs no clip uses, as test fixtures do: those are never waited for). */
   function clipCounts() {
