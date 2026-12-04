@@ -16,9 +16,10 @@ import { fileURLToPath } from 'node:url';
 import { lazyPacks } from './build-index.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-// Lead ruling R6 (CONTRACTS-v1.1 §7, 2026-12-03): the single offline file keeps every pack and may grow to about 26 MB;
-// test builds are published with publish_files, 32 MiB per file.
-const LIMIT_WARN = 26e6, LIMIT_FAIL = 32 * 1024 * 1024;
+// Lead ruling R6 (CONTRACTS-v1.1 §7, 2026-12-03): the single offline file keeps every pack; ruling R14 (2026-12-04) set
+// its budget at 31.0 MB (a warning above it: RV11b-stimuli S11b-10); test builds are published with publish_files,
+// 32 MiB per file (an error above it).
+const LIMIT_WARN = 31.0e6, LIMIT_FAIL = 32 * 1024 * 1024;
 const MIME = { '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg' };
 
 function arg(name, dflt) {
@@ -91,6 +92,6 @@ function main() {
   }
   warnings.forEach((w) => console.warn('warning: ' + w));
   if (size > LIMIT_FAIL) { console.error('error: larger than 32 MiB (the publish limit per file)'); process.exitCode = 1; }
-  else if (size > LIMIT_WARN) console.warn('warning: larger than the 26 MB budget (ruling R6)');
+  else if (size > LIMIT_WARN) console.warn('warning: larger than the 31.0 MB budget (ruling R14)');
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

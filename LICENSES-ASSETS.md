@@ -37,7 +37,7 @@ so players know where the synthetic voices come from.
 
 | Source | Licence | What we used | Attribution |
 |---|---|---|---|
-| Aachen Impulse Response (AIR) database, RWTH Aachen University, as packaged in OpenSLR 28 (folder datasets/wideband/impulse_responses_wideband/SLR28 of github.com/microsoft/DNS-Challenge, branch interspeech2021/adddata) | Apache License 2.0 (the package's licence file in that folder); AIR itself is published under the MIT licence (stated on the AIR page and in public dataset indexes; AIR's own notice could not be opened from the build machine) | 20 room impulse responses measured in a studio booth, an office, a meeting room, a lecture room, a stairwell and a church hall at 0.6-15 m, each trimmed after its decay, started 1 ms before the direct sound (propagation delay removed), mixed to mono and stored as 16-bit WAV; reverberation time, direct-to-reverberant ratio and distance are measured on each response (`data/manifest.js`) | "Room impulse responses from the Aachen Impulse Response (AIR) database of RWTH Aachen University (A Binaural Room Impulse Response Database for the Evaluation of Dereverberation Algorithms, 2009), as packaged in OpenSLR 28 (Apache License 2.0); trimmed, delay-aligned and mixed to mono for this app." |
+| Aachen Impulse Response (AIR) database, RWTH Aachen University, as packaged in OpenSLR 28 (folder datasets/wideband/impulse_responses_wideband/SLR28 of github.com/microsoft/DNS-Challenge, branch interspeech2021/adddata) | Apache License 2.0 (the package's licence file in that folder); AIR itself is published under the MIT licence (stated on the AIR page and in public dataset indexes); its MIT notice travels with the app (`licences/AIR-MIT.txt`, About → Credits), with the copyright line as the AIR page and paper give it, because the release's own licence file could not be opened from the build machine | 20 room impulse responses measured in a studio booth, an office, a meeting room, a lecture room, a stairwell and a church hall at 0.6-15 m, each trimmed after its decay, started 1 ms before the direct sound (propagation delay removed), mixed to mono and stored as 16-bit WAV; reverberation time, direct-to-reverberant ratio and distance are measured on each response (`data/manifest.js`) | "Room impulse responses from the Aachen Impulse Response (AIR) database of RWTH Aachen University (A Binaural Room Impulse Response Database for the Evaluation of Dereverberation Algorithms, 2009), as packaged in OpenSLR 28 (Apache License 2.0); trimmed, delay-aligned and mixed to mono for this app." |
 
 Not used: the HybridReverb2 impulse-response database (CC BY-SA 4.0) was checked and left out: its own preset
 notes say the responses were generated with an auralisation program, so they are simulated rather than measured
@@ -78,12 +78,12 @@ The table below is generated from `data/manifest.js` by `tools/audio/report.py` 
 current build ships; a source that is not listed there is not in the build.
 
 <!-- ships:start -->
-_What ships in this build (generated 2026-12-04 06:29 UTC)._
+_What ships in this build (generated 2026-12-04 09:27 UTC)._
 
 | Source | Licence | Clips | Seconds | Packs | Use |
 |---|---|---|---|---|---|
-| Kokoro-82M v1.0 by hexgrad | Apache-2.0 | 904 | 1876 | babble, cast, conversation, probe, starter, strange, strange-a, words2 | Lab probes and training |
-| Piper voice en_US-libritts-high, trained on LibriTTS | CC BY 4.0 (training data) | 1203 | 2054 | babble, cast, conversation, echo, far, far-a, probe-weekly, repair, strange, strange-a | Lab probes and training |
+| Kokoro-82M v1.0 by hexgrad | Apache-2.0 | 898 | 1861 | babble, cast, conversation, probe, starter, strange, strange-a, words2 | Lab probes and training |
+| Piper voice en_US-libritts-high, trained on LibriTTS | CC BY 4.0 (training data) | 1207 | 2064 | babble, cast, conversation, echo, far, far-a, probe-weekly, repair, strange, strange-a | Lab probes and training |
 | AudioMNIST (Becker et al.) | MIT | 80 | 51 | probe | Lab probes |
 | CREMA-D (Cao et al., 2014) | ODbL 1.0 / DbCL 1.0 | 81 | 202 | probe | Lab probes |
 | LibriVox recordings via the Microsoft DNS Challenge data | Public domain | 119 | 362 | babble, natural, probe-open | Lab probes and training |
