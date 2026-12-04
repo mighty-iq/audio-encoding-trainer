@@ -920,3 +920,46 @@ Status: in progress (notes written to resume after a restart).
   beating a lagging estimate); plateau detection 0.22 → 0.41, false alarms 0.037; learning unchanged. Without typing
   or without the sim's switch cost the drift stays (typing is not the cause; switch-cost fading explains a little).
   Open: Crowd tmr past 0 dB; per-player noise of 24-learner runs is about ±0.5 step per dial.
+
+## 2026-12-04 07:57 UTC — fix4-engine (brief docs/dev/briefs/fix4-engine.md; RV11b-science H2, H3, M1, Lows)
+Plan (resume here after a restart; each task gets its own commit and a dated line below):
+- T1 H2 typed rounds at the floor: answers.setFormat checks the format's planned p at the easiest levels
+  (controller helper) before a set takes it; below the bar the set plays the step below (type → six/tap, six → four,
+  "Type it" → tapped); after a few such sets the ladder steps back (record field, learner CLEAN). Per-trial guard in
+  flow.next (a typed decision still below the floor → that trial tapped). Echo: one typed question per message if
+  needed. run.mjs: typed planned accuracy vs target per exercise, share of typed trials planned below the floor.
+- T2 H3 real words as typos on the sound path: phon.py lists real words within the sound path's reach (same rough
+  sound code as typed.js sound(), ≤ allowed + 2 edits, vowelsDropped too), keys through typed.js SPELL; rebuild
+  data/phon.js from the repo's data (phon step only); scan: every lexicon real word vs every answer word of real
+  typed trials → none right unless a homophone.
+- T3 M1 Edge calibration gap (Far +0.05): find the per-exercise bias.
+- T4 Lows in my paths (L5 checks.mjs Conversation per player, L8 drift.mjs header).
+- 08:50 UTC T1 (RV11b-science H2) and the lead's RV11b-C2 item done: 823dd34. answers.setFormat checks a format's
+  room (controller.room: every dial at its easiest level with the format's offset and floor, the lowest of the
+  families a Strange set rotates through) against the floor + roomMargin 0.05; without room the set plays the step
+  below (answer.why 'room', answer.fell), 3 such sets in a row step the ladder back (fmt record `fb`, kept by learner
+  CLEAN); flow fmtGuard switches a set mid-set when its room falls under the floor + 0.02 (answer.mid); decideRun's
+  floor holds for p − switch cost. Six options: answers.fitOf/planFloor (1 in 4 from crossed sets), flow.answer11
+  sets slot.fit, learner.slotFloor reads it; flow.deliveredP keeps typed/six formats. Edge 40 × 60, before → after
+  (salts '' and b2): typed below the floor 27.6/29.0 % → 0.3/0.1 % (Echo 75.4/83.3 % → no typed trials; Far
+  26.9/26.4 → 0.7/0.3; Repair 20.8/24.9 → 0.4/0.1); typed planned accuracy worst gap to 0.72: 0.154/0.155 →
+  0.025/0.022 (crowd 0.735/0.733, far 0.718/0.711, strange 0.734/0.736, repair 0.724/0.719, voices 0.745/0.742);
+  typed shares crowd 15.6 → 13.6, far 14.6 → 6.6, strange 12.7 → 7.2, repair 42.8 → 6.9, echo 69.2 → 0, voices 11.3
+  → 11.1 %; all trials with decision.p below the floor 8,471/7,528 → 641/135 (≈ 0.1–0.5 %); learning gain 2.48/2.05 →
+  2.49/2.03; plateau detection 0.50/0.38 → 0.31/0.40, false alarms 3.4/6.5 % → 4.8/5.7 %. Sets that left their
+  format: at the start 1,062/975 (Echo 552/529), mid-set 66/52. Six options (real data, 2,000 seeds a generator): the
+  pool-pair-dropping guesser 1/4 vs the old floor 1/6 (+0.083 Far, Repair; +0.073 Strange) → 0; best option responder
+  vs the floor: Far hub +0.006, Strange typical +0.004, Repair neutral typical +0.023. Tests: unit 498/498;
+  engine-fix4 6/6 (new), engine-m4 7/7 (Echo/Repair typed step now needs room: test players given good thresholds);
+  browser ex_a 3/3 suites, ex_b 7/7 suites (tools/with-browser.sh, --only=ex_a / ex_b).
+- 08:50 UTC T2 (RV11b-science H3): tools/audio/phon.py mirrors typed.js's sound(), vgroups/vowelsFit, soundOk and
+  vowelsDropped (keep in step); `real` = every SCOWL lower-case word with Zipf ≥ 1.5 (CMUdict or not: "kink") that
+  the scorer could take as a typo of a key by the plain limit, the sound path or dropped vowels, keys and pool read
+  through SPELL, number and time words as keys. `python3 -I tools/audio/phon.py --repo` rebuilds data/phon.js from
+  data/vocab.js and data/voices.js (phon step only); `--words FILE` writes the scan list. data/phon.js: real 7,718 →
+  10,132 words (432 only by sound or dropped vowels), 158 → 179 kB; pron, nb, hom, forms unchanged.
+  tests/sim/realwords.mjs (new; 66,554 words, answer words of 200 typed trials an exercise + every phon key, 550,759
+  pairs): real words scoring right as a typo 281 → 0 (the reviewer's list: flea, forge, trio, stray, dorm, dies,
+  shear, moss, stroke, query, prior, choke, cruise, fury, spray, bias, frame, cure, enter all wrong now). R15 cases
+  307/307 (the "kink" case no longer waits), typed agreement 309/309; tests/sim/answers.mjs: two candidates typed
+  0–0.102 vs committing 0.475–0.529, three ≤ 0.007, every option ≤ 0.016; typed guessing below tapping everywhere.

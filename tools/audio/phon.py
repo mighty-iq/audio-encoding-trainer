@@ -16,15 +16,19 @@ ES.data.phon = {
   nb: {word: [w, ...]}                    phoneme neighbours, most confusable first (see neighbours())
   hom: {word: [w, ...]}                   other spellings with the same pronunciation (count as the word)
   forms: {word: [w, ...]}                 plural / singular and third-person -s forms (count as the word)
-  real: [w, ...]                          common real words within `typo` of some key (a different real word)
+  real: [w, ...]                          common real words the typed scorer could take as a typo of some key (a
+                                          different real word): within `typo`, or by its sound-spelling or
+                                          dropped-vowel paths (fix round 4)
   num: {word: value}                      number words
 }
 Keys are lower-case words as they appear in data/vocab.js. Usage: python3 -I tools/audio/phon.py (standalone run
-reads the staged vocab and voices; registry.py calls build()).
+reads the staged vocab and voices; registry.py calls build()); --repo: the phon step alone on the repository's
+data/vocab.js and data/voices.js, writing data/phon.js; --words FILE: the real-word list for tests/sim/realwords.mjs.
 """
 import collections
 import functools
 import json
+import pathlib
 import re
 import sys
 
@@ -436,7 +440,7 @@ def near_real(keys, real_pool):
                 idx3[x].add(w)
     out = set()
     for k in keys:
-        if not k.isalpha():
+        if not k.replace("'", '').isalpha():
             continue
         d = typo_max(len(k))
         idx = idx3 if d > 2 else idx2
@@ -445,6 +449,162 @@ def near_real(keys, real_pool):
             cands |= idx.get(x, set())
         out |= {w for w in cands if w != k and osa(k, w) <= d}
     return out
+
+
+# ---------------------------------------------------------------- the typed scorer's typo paths (js/engine/typed.js)
+# fix round 4 (RV11b-science H3): R15 says a real word is never accepted as a typo of another real word, and the scorer
+# only knows a word as real when it is in its lexicon (data/vocab.js texts plus `real` and `nb` here). Besides the plain
+# edit limit, the scorer accepts a non-word spelt as the word sounds (soundOk: the same rough sound code, vowels that
+# fit, up to allowed + 1 or + 2 edits) and texting with up to two vowels left out (vowelsDropped), so every common real
+# word those paths reach must be listed too. The functions below mirror typed.js exactly (keep them in step).
+
+# typed.js SPELL: one spelling for words spelt two ways; the scorer reads typed words and answers through it
+SPELL = {'colour': 'color', 'grey': 'gray', 'jewellery': 'jewelry', 'theatre': 'theater', 'centre': 'center', 'tyre': 'tire',
+         'cheque': 'check', 'aluminium': 'aluminum', 'pyjamas': 'pajamas', 'programme': 'program', 'favourite': 'favorite',
+         'neighbour': 'neighbor', 'harbour': 'harbor', 'mould': 'mold', 'plough': 'plow', 'ok': 'okay', 'nite': 'night',
+         'tonite': 'tonight', 'thru': 'through', 'lite': 'light', 'doughnut': 'donut', 'catalogue': 'catalog',
+         'organise': 'organize', 'realise': 'realize', 'oclock': "o'clock", 'oclok': "o'clock", "o'clok": "o'clock",
+         'midday': 'noon'}
+# typed.js TIMEW (time words the scorer reads with a plain typo inside a time) and the number words (numTok)
+TIME_WORDS = ['half', 'past', 'quarter', 'to', 'after', 'till', 'noon', 'midnight', 'minutes', 'am', 'pm']
+
+
+def scorer_allowed(n):
+    """typed.js allowed(L): no edit up to 3 letters (an adjacent swap only), then TYPO's limits."""
+    return 0 if n <= 3 else typo_max(n)
+
+
+def scorer_sound(w):
+    """typed.js sound(): a rough sound code (consonants as heard, vowels out except a leading one)."""
+    s = re.sub('[^a-z]', '', w.lower())
+    if not s:
+        return ''
+    s = re.sub('^[kgp]n', 'n', s)
+    s = re.sub('^wr', 'r', s)
+    s = re.sub('^ps', 's', s)
+    s = re.sub('^wh', 'w', s)
+    s = re.sub('^x', 's', s)
+    s = re.sub('([cnrt])ough$', r'\1of', s)
+    s = re.sub('augh$', 'af', s)
+    s = re.sub('^gh', 'g', s)
+    s = re.sub('gh(?![aeiouy])', '', s)
+    s = re.sub('mb$', 'm', s)
+    s = re.sub('gn$', 'n', s)
+    s = s.replace('ph', 'f').replace('ck', 'k').replace('sch', 'sk').replace('tch', 'ch').replace('dge', 'je').replace('dg', 'j')
+    s = s.replace('ch', 'X').replace('sh', 'X')
+    s = re.sub('[ts]i(?=[oa])', 'X', s)
+    s = s.replace('th', '0')
+    s = re.sub('c(?=[eiy])', 's', s)
+    s = s.replace('c', 'k').replace('q', 'k').replace('x', 'ks')
+    s = re.sub('(.)z', r'\1s', s)
+    s = re.sub('([aeiouy])w(?![aeiouy])', r'\1', s)
+    s = re.sub('(.)h(?![aeiouy])', r'\1', s)
+    lead = s[0].upper() if re.match('[aeiou]', s) else ('Y' if s.startswith('y') else '')
+    body = s[1:] if lead else s
+    return lead + re.sub(r'(.)\1+', r'\1', re.sub('[aeiouy]', '', body))
+
+
+VCLS = {'a': 'AE EI AH ER', 'ai': 'EI ER', 'ay': 'EI', 'ei': 'EI IY', 'ey': 'EI IY', 'e': 'EH IY ER AH', 'ee': 'IY',
+        'ea': 'IY EH EI', 'ie': 'IY AY', 'i': 'IH AY IY', 'y': 'IY AY IH', 'o': 'AA OW AH UW', 'oa': 'OW', 'oe': 'OW',
+        'ow': 'OW AW', 'ou': 'AW AH UW OW', 'oo': 'UW UH', 'ew': 'UW', 'ue': 'UW', 'ui': 'UW IH', 'u': 'AH UW UH',
+        'au': 'AO', 'aw': 'AO', 'oi': 'OY', 'oy': 'OY', 'ia': 'IY AH', 'io': 'IY AH', 'eau': 'OW', 'ae': 'EI IY', 'eu': 'UW',
+        'uy': 'AY', 'ye': 'AY'}
+LONG_V = {'a': 'EI', 'e': 'IY', 'i': 'AY', 'o': 'OW', 'u': 'UW', 'y': 'AY'}
+SHORT_V = {'a': 'AE', 'e': 'EH', 'i': 'IH', 'o': 'AA AH', 'u': 'AH UH'}
+
+
+def scorer_vgroups(w):
+    """typed.js vgroups(): the rough vowel sounds each vowel spelling of w can stand for."""
+    s0 = re.sub('^y', '', w)
+    # as typed.js: the replace callback looks at the original word at the match's offset in the shortened one
+    s = re.sub('w(?=[^aeiouy]|$)', lambda m: 'w' if m.start() > 0 and w[m.start() - 1:m.start()] in ('a', 'e', 'o') and m.start() - 1 < len(w) else '', s0)
+    g = re.findall('[aeiouyw]+', s)
+    silent = bool(re.search('[^aeiouy][e]$', s)) and len(g) > 1
+    if silent:
+        g.pop()
+    out, at = [], 0
+    for i, x in enumerate(g):
+        c = VCLS.get(x) or VCLS.get(re.sub('w$', '', x)) or VCLS.get(x[:1]) or ''
+        at = s.find(x, at)
+        after = s[at + len(x):]
+        at += len(x)
+        if silent and i == len(g) - 1 and len(x) == 1 and x in LONG_V:
+            c = LONG_V[x] + ' ' + c
+        elif len(x) == 1 and x in SHORT_V and re.match('[^aeiouyr]([^aeiouy]|$)', after) and not (silent and i == len(g) - 1):
+            c = SHORT_V[x]
+        out.append(c.split(' '))
+    return out
+
+
+def scorer_vowels_fit(t, w):
+    a, b = scorer_vgroups(t), scorer_vgroups(w)
+    return len(a) == len(b) and len(a) > 0 and all(any(x and x in b[i] for x in ca) for i, ca in enumerate(a))
+
+
+def scorer_dist(a, b):
+    """typed.js dist(): optimal string alignment, or the length difference when it is over 4."""
+    return abs(len(a) - len(b)) if abs(len(a) - len(b)) > 4 else osa(a, b)
+
+
+def scorer_sound_ok(t, w):
+    """typed.js soundOk(t, w, d) for a word that is no name (a name adds a rule, so this reaches at least as far)."""
+    n = len(w)
+    if n < 3 or len(t) < 3:
+        return False
+    a, b = scorer_sound(t), scorer_sound(w)
+    if not a or a != b or (len(a) < 2 and n > 3):
+        return False
+    if not scorer_vowels_fit(t, w):
+        return False
+    d = scorer_dist(t, w)
+    if n <= 3:
+        return d <= 2
+    return d <= scorer_allowed(n) + (2 if n >= 5 else 1)
+
+
+def scorer_vowels_dropped(t, w):
+    """typed.js vowelsDropped(): t is w with up to two vowels after its first letter left out (at least four letters)."""
+    if len(t) < 4 or t[:1] != w[:1] or len(w) - len(t) > 2 or len(w) <= len(t):
+        return False
+    i = 1
+    for j in range(1, len(w)):
+        if i < len(t) and t[i] == w[j]:
+            i += 1
+            continue
+        if w[j] not in 'aeiou':
+            return False
+    return i == len(t)
+
+
+def sound_real(keys, real_pool):
+    """Words of real_pool the scorer's sound path or vowel-dropping path would take as a typo of some key."""
+    by_code = collections.defaultdict(list)
+    for w in real_pool:
+        if len(w) >= 3:
+            by_code[scorer_sound(w)].append(w)
+    pool, out = set(real_pool), set()
+    for k in keys:
+        if not k.replace("'", '').isalpha() or len(k) < 3:        # contractions too ("didn't": the scorer keeps the apostrophe)
+            continue
+        for t in by_code.get(scorer_sound(k), ()):
+            if t != k and scorer_sound_ok(t, k):
+                out.add(t)
+        # texting style: up to two vowels after the first letter left out
+        vi = [i for i in range(1, len(k)) if k[i] in 'aeiou']
+        for a in range(len(vi)):
+            for b in [None] + list(range(a + 1, len(vi))):
+                drop = {vi[a]} | ({vi[b]} if b is not None else set())
+                t = ''.join(ch for i, ch in enumerate(k) if i not in drop)
+                if t in pool and t != k and scorer_vowels_dropped(t, k):
+                    out.add(t)
+    return out
+
+
+def scorer_keys(keys):
+    """The answer words as the scorer reads them (SPELL), the keys as written, the number and time words it reads with
+    a typo inside a number or a time."""
+    out = set(keys) | {SPELL.get(k, k) for k in keys} | set(NUM) | set(TIME_WORDS)
+    return sorted(w for w in out if w and w.replace("'", '').isalpha())
 
 
 def build(voc, voices, log=print):
@@ -482,15 +642,23 @@ def build(voc, voices, log=print):
         n = neighbours(k, by_len, cmu, avoid)
         if n:
             nb[k] = n
-    real_pool = {w for w in common if zipf(w) >= Z_REAL}
+    # every ordinary lower-case word SCOWL lists, with or without a CMUdict entry ("kink" has none): a pronunciation is
+    # needed for options, not for knowing that a typed word is real (fix round 4)
+    real_pool = {w for w in scowl()['lower'] if w.isalpha() and zipf(w) >= Z_REAL}
     sound = {w for ws in nb.values() for w in ws}
     real_pool |= {w for w in common if zipf(w) >= Z_REAL_NB and w in sound}
-    real = sorted(near_real(keys, real_pool) - set(keys))
+    # every real word the scorer could take as a typo of a key: the plain edit limit, and (fix round 4, RV11b-science
+    # H3) the sound-spelling and vowel-dropping paths; keys as the scorer reads them (SPELL: "centre" is "center")
+    # typed words are read through SPELL as well ("doughnut" is "donut", one edit from "don't")
+    skeys, spool = scorer_keys(keys), {SPELL.get(w, w) for w in real_pool}
+    plain = near_real(skeys, spool)
+    by_sound = sound_real(skeys, spool)
+    real = sorted((plain | by_sound) - set(keys))
     out = {'v': 1, 'built': utc_now(), 'typo': TYPO, 'pron': pron, 'nb': nb, 'hom': hom, 'forms': forms,
            'real': real, 'num': NUM}
     stats = {'keys': len(keys), 'pron': len(pron), 'closed': len(closed), 'nb': len(nb),
              'nb_ge4': sum(1 for v in nb.values() if len(v) >= 4), 'nb_ge5': sum(1 for v in nb.values() if len(v) >= 5),
-             'hom': len(hom), 'forms': len(forms), 'real': len(real),
+             'hom': len(hom), 'forms': len(forms), 'real': len(real), 'real_sound_only': len(by_sound - plain - set(keys)),
              'no_pron': sorted(k for k in keys if k not in pron and k.isalpha())}
     return out, stats
 
@@ -507,15 +675,45 @@ def run(voc, voices, log):
     size = write(obj, STAGE / 'data' / 'phon.js')
     log(f"phon: {st['keys']} keys ({st['pron']} with a pronunciation), options for {st['nb']} of {st['closed']} "
         f"closed-set words ({st['nb_ge5']} with >= 5), {st['hom']} with homophones, {st['forms']} with forms, "
-        f"{st['real']} real words near keys; {size / 1e3:.1f} kB; no pronunciation: {st['no_pron'][:20]}")
+        f"{st['real']} real words near keys ({st['real_sound_only']} only by sound or dropped vowels); {size / 1e3:.1f} kB; "
+        f"no pronunciation: {st['no_pron'][:20]}")
     import common as C
     json.dump(st, open(C.WORK / 'phon-stats.json', 'w'), indent=1)
     return obj, st
 
 
+def run_repo(log):
+    """The phon step alone on the repository's published data: reads data/vocab.js and data/voices.js, writes
+    data/phon.js (fix round 4: rebuild after a change to this file without running the pipeline)."""
+    import common as C
+    voc, voices = js_data(C.REPO / 'data' / 'vocab.js'), js_data(C.REPO / 'data' / 'voices.js')
+    obj, st = build(voc, voices, log)
+    size = write(obj, C.REPO / 'data' / 'phon.js')
+    log(f"phon (repository): {st['keys']} keys, {st['real']} real words near keys ({st['real_sound_only']} only by sound or "
+        f"dropped vowels); {size / 1e3:.1f} kB")
+    return obj, st
+
+
+def js_data(path):
+    line = path.read_text().split('\n', 2)[1]
+    i = line.index('= {', line.rindex('||', 0, 200))
+    return json.loads(line[i + 2:].rstrip().rstrip(';'))
+
+
+def common_words(path):
+    """The real words a scan of the scorer types (RV11b-science H3 used SCOWL lower-case forms in CMUdict with Zipf >=
+    1.5; this list drops the CMUdict condition, as `real` does), as a JSON list, for tests/sim/realwords.mjs; written
+    outside the repository (word lists stay out of it)."""
+    words = sorted(w for w in scowl()['lower'] if w.isalpha() and zipf(w) >= Z_REAL)
+    pathlib.Path(path).write_text(json.dumps(words))
+    return len(words)
+
+
 if __name__ == '__main__':
-    def js(name):
-        line = (STAGE / 'data' / name).read_text().split('\n', 2)[1]
-        i = line.index('= {', line.rindex('||', 0, 200))
-        return json.loads(line[i + 2:].rstrip().rstrip(';'))
-    run(js('vocab.js'), js('voices.js'), Log('phon'))
+    args = sys.argv[1:]
+    if '--words' in args:
+        print(common_words(args[args.index('--words') + 1]), 'words')
+    elif '--repo' in args:
+        run_repo(Log('phon'))
+    else:
+        run(js_data(STAGE / 'data' / 'vocab.js'), js_data(STAGE / 'data' / 'voices.js'), Log('phon'))
