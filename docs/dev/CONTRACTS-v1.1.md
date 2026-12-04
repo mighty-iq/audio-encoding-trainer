@@ -338,6 +338,13 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
   12 non-learners and 12 improvers × 56 days): ≤ 5 % of players hold a counted rung their true ability does not support
   at day 28 and at day 56; a non-learner's median level change from day 28 to day 56 ≤ 10 % of an improver's over the
   same days; improvers' median level rises by ≥ 2 from day 14 to day 56.
+- R17 amended (2026-12-04 05:14 UTC; answers the lead's blind readers on fix3-conv's re-text: 0.533 for one reader
+  seeing all 150 questions, who used cross-question cues; 0.46–0.49 for isolated readers who saw one question per
+  exchange, from typical answers and wording): a scored trial shows one content question (taps) or two typed ones (no
+  options), so the measure is isolated readers. Questions right for an isolated reader are rewritten (text only, the
+  audio stays): neutral wording with no hint word ("already", "finally", "must"), and wrong options at least as typical
+  as the answer for that question, said in the exchange where possible. Check: two fresh sets of isolated readers
+  average ≤ chance + 0.05; a question right for both fresh readers is retired from scoring (practice only).
 - R16 final (2026-12-04 05:01 UTC; answers fix3-game, bdd2085): the level is descriptive, so it may rise when a player
   first plays an exercise or a condition and when the window confirms what the player already handles; that is not a
   claim of improvement and no text calls it one. The binding checks are: ≤ 5 % of players hold a rung their true
