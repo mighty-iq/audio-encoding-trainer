@@ -201,7 +201,8 @@ def main():
         page.wait_for_function("() => ES.core.router.current() && ES.core.router.current().name === 'tutorial'", timeout=15000)
         dt, seen = play_tutorial(page, rep)
         rep.check('tutorial finished in ≤ %d s of simulated play' % LIMIT_S, dt is not None and dt <= LIMIT_S, 'n/a' if dt is None else '%.1f s' % dt)
-        rep.check('tutorial: both practice conversations answered right', seen['practice'] == 2 and seen['right'] == 2, seen)
+        # fix3-ui (FRESH-A M5): one practice conversation now
+        rep.check('tutorial: the practice conversation answered right', seen['practice'] == 1 and seen['right'] == 1, seen)
         rep.check('tutorial: the answers stay out of sight while a conversation plays', seen['held'])
         try:
             page.wait_for_function("() => ES.core.router.current().name === 'play'", timeout=10000)

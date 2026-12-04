@@ -18,6 +18,9 @@
   'use strict';
   var U = ES.core.util;
   var cur = null, LOCK_MS = 600, MAX_FAILS = 2;
+  /** FRESH-A L10: "tap" on a touch screen, "click" (and "pick" for answers) with a mouse. */
+  function fine() { try { return !!(win.matchMedia && win.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch (e) { return false; } }
+  function tap() { return fine() ? 'click' : 'tap'; }
 
   function stepsOf(exId) {
     var info = ES.ui.session.exInfo(exId);
@@ -131,7 +134,7 @@
     }
     function caption(st) {
       var minMs = Math.max(3000, st.minMs | 0), auto = st.then === 'auto', label = st.next || 'Continue', X = ES.ex[exId];
-      var nextNote = U.el('p', { class: 'tut-next' }, auto ? 'Next: the following step starts by itself.' : 'Next: tap ' + label + '.');
+      var nextNote = U.el('p', { class: 'tut-next' }, auto ? 'Next: the following step starts by itself.' : 'Next: ' + tap() + ' ' + label + '.');
       // Ready-looking at once (FRESH-A #2, FRESH-B C5): for its first 0.6 s the button keeps its normal look but takes
       // no click (a tap that lands then, or Enter, is kept and acted on at 0.6 s).
       var early = false, step = k;
@@ -161,7 +164,7 @@
       var btn = ES.ui.button('Continue', { kind: 'primary', wide: true, attrs: { 'data-continue': '' }, onClick: function () { k++; show(); } });
       host.appendChild(U.el('div', { class: 'tut-card card', 'data-step': 'failed' }, [
         U.el('p', { class: 'tut-text' }, 'This step’s sound could not be prepared on this device, so the tutorial moves on.'),
-        U.el('p', { class: 'tut-next' }, 'Next: tap Continue.'), btn]));
+        U.el('p', { class: 'tut-next' }, 'Next: ' + tap() + ' Continue.'), btn]));
       U.focus(btn);
     }
     /** An exercise's own example (kind 'show'): it draws its screen and its Continue; nothing else runs meanwhile. */
@@ -185,7 +188,7 @@
       // a retry says it is a new one (FRESH-B L1): its words have not been on screen
       var cap = U.el('p', { class: 'tut-caption', 'data-step': st.kind }, [attempt > 1 ? 'A new one. ' : '', text || '', ' ', U.el('span', { class: 'tut-next-inline' },
         // 1.0.1 (plan A2): the options appear only when the sound has ended, and the hint says so
-        st.kind === 'demo' ? 'Next: listen; when the sound ends, the answer is marked.' : 'Next: listen; when the sound ends, tap your answer.')]);
+        st.kind === 'demo' ? 'Next: listen; when the sound ends, the answer is marked.' : 'Next: listen; when the sound ends, ' + (fine() ? 'pick' : 'tap') + ' your answer.')]);
       var slot = U.el('div', { class: 'tut-trial' });
       host.appendChild(cap);
       host.appendChild(slot);
@@ -222,7 +225,7 @@
       host.appendChild(U.el('div', { class: 'tut-card card', 'data-step': 'end' }, [
         U.el('p', { class: 'tut-text' }, 'You are ready.'),
         U.el('p', null, ['Earshot was built by the Chimera community on Discord. Join us: ', ES.core.chimera.linkEl('discord.gg/chmr', { where: 'tutorial', cls: 'chimera-tap' })]),
-        U.el('p', { class: 'tut-next' }, params.resume ? 'Next: tap Back to the set.' : 'Next: tap Start the set.'),
+        U.el('p', { class: 'tut-next' }, 'Next: ' + tap() + ' ' + (params.resume ? 'Back to the set.' : 'Start the set.')),
         ES.ui.button(params.resume ? 'Back to the set' : 'Start the set', { kind: 'primary', wide: true, attrs: { 'data-continue': '' }, onClick: function () { finish(false); } })
       ]));
       U.focus(host.querySelector('[data-step="end"] [data-continue]'));

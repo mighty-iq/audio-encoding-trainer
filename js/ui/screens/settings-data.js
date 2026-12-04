@@ -10,6 +10,8 @@
     var st = ES.core.store.status(), kb = Math.max(1, Math.round(st.bytes / 1024));
     if (st.readOnly) return 'Read-only: a newer version of Earshot saved this record. Changes in this tab are not saved.';
     if (st.mode === 'memory') return 'Not saved: this view blocks storage. Export a backup to keep this session.';
+    // fix3-core (RV11-code L7): a record this version could not bring up to date
+    if (st.lastError === 'migrate') return 'Part of your progress could not be updated by this version. It is kept as it was and not saved here; export a backup below.';
     if (!st.saved) return st.lastError === 'quota' ? 'Not saved: storage is full. Export a backup, then delete data to free space.' : 'Not saved: the last write failed.';
     return 'Saved on this device only · ' + kb + ' KB' + (st.nearFull ? ' · storage is nearly full' : '');
   }

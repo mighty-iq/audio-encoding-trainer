@@ -29,6 +29,12 @@
     var f = of > 0 ? Math.max(0, Math.min(1, done / of)) : 0;
     return U.el('span', { class: 't-bar', 'aria-hidden': 'true' }, U.el('i', { style: 'width:' + Math.round(f * 100) + '%' }));
   }
+  function explain(rs) {
+    var r = rs.filter(function (x) { return x.heardNeed <= 0; })[0];
+    if (!r) return 'Trials done today, of the amount that makes a full day for each exercise.';
+    var n = Math.min(r.scored, r.need);
+    return '“' + n + ' of ' + r.need + '”: ' + U.plural(n, 'trial') + ' done today, of the ' + r.need + ' that make a full day of ' + r.name + '.';
+  }
   /** The card, or null when no listed exercise has an amount. opts: {title, lead}. */
   function card(exIds, opts) {
     opts = opts || {};
@@ -39,11 +45,13 @@
     return U.el('section', { class: 'card today', 'data-today': '', 'aria-label': 'Today’s amount' }, [
       U.el('h2', { class: 'h-small' }, opts.title || 'Today'),
       opts.lead === false ? null : U.el('p', { class: 'hint' }, opts.lead || 'A full block of up to ' + maxEx + ' exercises a day; the others come on other days.'),
-      // FRESH-B L13: what "1 of 40" means
-      U.el('p', { class: 'hint t-explain', 'data-today-explain': '' }, '“1 of 40”: trials done today, of the amount that makes a full day for that exercise.'),
+      // FRESH-B L13: what "1 of 40" means, with the card's own numbers
+      U.el('p', { class: 'hint t-explain', 'data-today-explain': '' }, explain(rs)),
       U.el('ul', { class: 'today-list' }, rs.map(function (r) {
         var accent = r.heardNeed > 0, got = accent ? r.scored + Math.min(r.heard, r.heardNeed) : r.scored, of = accent ? r.total : r.need;
-        var nums = accent ? r.scored + ' of ' + r.need + ' answered · ' + Math.min(r.heard, r.heardNeed) + ' of ' + r.heardNeed + ' heard' : r.scored + ' of ' + r.need;
+        // RV11-play P10: past the amount the count stops at it, the extra trials in brackets ("40 of 40 (+8)")
+        var upTo = function (n, of2) { return Math.min(n, of2) + ' of ' + of2 + (n > of2 ? ' (+' + (n - of2) + ')' : ''); };
+        var nums = accent ? upTo(r.scored, r.need) + ' answered · ' + Math.min(r.heard, r.heardNeed) + ' of ' + r.heardNeed + ' heard' : upTo(r.scored, r.need);
         return U.el('li', { class: 'today-row' + (r.reached ? ' is-reached' : '') + (accent ? ' is-accent' : ''), 'data-today-ex': r.ex, 'data-reached': r.reached ? '1' : '0' }, [
           U.el('span', { class: 't-name' }, r.name), bar(got, of), U.el('span', { class: 't-num mono' }, nums),
           r.reached ? U.el('span', { class: 't-ok' }, [ES.ui.glyph('right'), ' Today’s amount reached']) : null]);

@@ -38,11 +38,12 @@
     var words = U.el('p', { class: 'listen-words', 'data-listen-words': '' });
     var status = U.el('p', { class: 'listen-status mono', 'data-listen-status': '' }, 'Starting in a moment…');
     var live = U.el('p', { class: 'sr-only', 'aria-live': 'polite', role: 'status' });
-    var next = ES.ui.button('Next', { kind: 'primary', wide: true, attrs: { 'data-listen-next': '' }, onClick: function () { stop(true); } });
+    // RV11-play P15: before the end the button skips the rest of the block (what was heard counts); then it is Next
+    var next = ES.ui.button('Skip the rest', { kind: 'primary', wide: true, attrs: { 'data-listen-next': '' }, onClick: function () { stop(true); } });
     var card = U.el('section', { class: 'card listen-card', 'data-listen': '', 'data-state': state }, [
       U.el('p', { class: 'eyebrow mono' }, (blk.label || 'Listen only') + ' · ' + U.plural(items.length, 'sentence')),
       U.el('h2', { class: 'h-small' }, 'Rest and listen'),
-      U.el('p', { class: 'hint' }, 'New sentences from the voices and conditions you just practised, with their words. Nothing to answer: just listen. Next goes on whenever you like.'),
+      U.el('p', { class: 'hint' }, 'New sentences from the voices and conditions you just practised, with their words. Nothing to answer: just listen. You can skip the rest at any time; the sentences you heard to the end still count.'),
       words, status, live, next]);
     host.appendChild(U.el('div', { class: 'listen-host' }, card));
     U.focus(next);
@@ -104,7 +105,7 @@
     }
     function finishAll() {
       setState('end', 'Done: ' + played + ' of ' + items.length + ' heard. Next when you are ready.');
-      words.textContent = '';
+      words.textContent = ''; next.textContent = 'Next';
       live.textContent = 'Listening done. Use Next to go on.';
       settle(false);
       U.focus(next);

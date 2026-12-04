@@ -437,7 +437,8 @@ def c02(h, c):
         txt = pg.inner_text('.credits')
         for needle in ('CC BY-SA 3.0', 'CC BY 4.0', 'Apache', 'CC0', 'Open Font License', 'CMU', 'MIT', 'CC BY-SA 4.0'):
             c.ok(needle in txt, f'{tag}: Credits names {needle}')
-        c.eq(pg.locator('details.notice').count(), 3, f'{tag}: the OFL, CMU and AudioMNIST notices travel with the app')
+        # fix3-ui (RV11-stimuli S11-04): the Apache License 2.0, SCOWL and WordNet notices travel with them
+        c.eq(pg.locator('details.notice').count(), 6, f'{tag}: the OFL, CMU, AudioMNIST, Apache 2.0, SCOWL and WordNet notices travel with the app')
         pg.locator('details.notice summary').first.click()
         c.ok('SIL OPEN FONT LICENSE' in pg.inner_text('details.notice[open]').upper(), f'{tag}: the OFL text opens')
         links = pg.evaluate("() => [...document.querySelectorAll('.credits a[href^=\"http\"]')].every(a => a.target === '_blank' && /noopener/.test(a.rel))")

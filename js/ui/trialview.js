@@ -260,12 +260,12 @@
     function waitForMe() { try { var p = ES.core.store.peek('profile'); return !!(p && p.settings && p.settings.waitNext); } catch (e) { return false; } }
     function holdOnTouch() {
       function hold(e) {
-        body.removeEventListener('pointerdown', hold, true); win.document.removeEventListener('keydown', hold, true);
+        win.document.removeEventListener('pointerdown', hold, true); win.document.removeEventListener('keydown', hold, true);
         if (!autoT || (e && e.target && e.target.closest && e.target.closest('[data-next]'))) return;
         cancelAuto(); status.textContent = 'Waiting for you: tap Next.';
         if (nextBtn) U.focus(nextBtn);
       }
-      body.addEventListener('pointerdown', hold, true); win.document.addEventListener('keydown', hold, true);
+      win.document.addEventListener('pointerdown', hold, true); win.document.addEventListener('keydown', hold, true);
     }
     /** Play replays in order after feedback; Next stays enabled and stops them. text: one status for the run (1.0
         trials), or null: each replay's label, and a with-words replay that comes first waits WORDS_LEAD_MS. */

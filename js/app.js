@@ -12,12 +12,15 @@
     var meta = doc.querySelector('meta[name="theme-color"]:not([media])');
     if (meta) meta.setAttribute('content', t === 'dark' ? '#111317' : '#FAFAF7');
   }
+  var MIGRATE = 'Part of your progress could not be updated by this version. It is kept as it was and not saved here; export a backup in Settings.';
   function storageBanner(st) {
     st = st || ES.core.store.status();
     var B = ES.ui.banner;
     B('storage', null);
     if (st.readOnly) B('storage', { kind: 'warn', text: 'A newer version of Earshot saved your record. This tab is read-only: changes here are not saved.' });
     else if (st.mode === 'memory') B('storage', { kind: 'warn', text: 'Progress is not saved in this view: storage is blocked here. Export a backup in Settings to keep it.', action: { label: 'Settings', go: 'settings' } });
+    // fix3-core (RV11-code L7): a record this version could not bring up to date is kept as it was and not saved
+    else if (st.lastError === 'migrate') B('storage', { kind: 'warn', text: MIGRATE, action: { label: 'Settings', go: 'settings' } });
     else if (!st.saved && st.lastError === 'quota') B('storage', { kind: 'warn', text: 'Not saved: storage is full. Export a backup in Settings, then free some space.', action: { label: 'Settings', go: 'settings' } });
     else if (!st.saved && st.lastError) B('storage', { kind: 'warn', text: 'Not saved: the last write failed. Your session continues in memory.' });
     else if (st.nearFull) B('storage', { kind: 'info', text: 'Storage is nearly full. Export a backup soon.', action: { label: 'Settings', go: 'settings' } });

@@ -6,15 +6,25 @@
   'use strict';
   var U = ES.core.util;
 
+  /** RV11-play P13: the level line names what the set played (each trained dial's level on its last trial, the dials
+      trained most first), not the learner's end estimate, which can name a step the set never played. */
   function levelLine(set, entry) {
     if (set.demo) {
       var last = set.results[set.results.length - 1];
       return last && last.level != null ? 'Ended at: ' + ES.ui.demo.levelText(last.level) : '';
     }
-    var end = entry && entry.end || {}, parts = [];
-    Object.keys(end).slice(0, 3).forEach(function (k) { var t = ES.ui.w.dialText(set.exId, k, end[k]); if (t) parts.push(t); });
-    return parts.join(' · ');
+    var defs = (ES.engine.dials || {})[set.exId] || [], n = {}, lastOf = {}, parts = [];
+    set.results.forEach(function (r) { if (!r || r.aside || !r.focus || r.level == null || typeof r.level !== 'number') return; n[r.focus] = (n[r.focus] || 0) + 1; lastOf[r.focus] = r.level; });
+    Object.keys(n).filter(function (k) { return defs.some(function (d) { return d && d.id === k; }); }).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 3)
+      .forEach(function (k) { var t = ES.ui.w.dialText(set.exId, k, lastOf[k]); if (t) parts.push(t); });
+    if (!parts.length) {   // no trial named a dial (custom views): the set's end, as before
+      var end = entry && entry.end || {};
+      Object.keys(end).slice(0, 3).forEach(function (k) { var t = defs.some(function (d) { return d && d.id === k; }) ? ES.ui.w.dialText(set.exId, k, end[k]) : ''; if (t) parts.push(t); });
+    }
+    return parts.length ? 'Played: ' + parts.join(' · ') : '';
   }
+  /** RV11-play P14: minutes are for playtest reports only (plan B1 counts trials, never minutes). */
+  function minutes() { return !!(ES.core.playtest && ES.core.playtest.enabled && ES.core.playtest.enabled()); }
   /** One tip between sets (plan A7; flow.end's tip {kind, title, text, n, of}) when one kind of miss led the set; never
       beside a plateau card, which already says what changes. */
   function tipCard(set) {
@@ -110,14 +120,15 @@
       T.multi ? U.el('p', { class: 'hint', 'data-trials-line': '' }, T.right + ' of ' + T.trials + ' trials fully right' + (T.partial ? ', ' + T.partial + ' partly right' : '') + '.') : null,
       ES.ui.w.glyphRow(set.results),
       T.aside ? U.el('p', { class: 'hint', 'data-aside-line': '' }, (T.aside === 1 ? '1 answer came' : T.aside + ' answers came') + ' faster than your own quickest answers, so ' + (T.aside === 1 ? 'it was' : 'they were') + ' set aside, not scored.') : null,
-      U.el('p', { class: 'facts mono' }, ['Active ' + U.fmtClock(set.activeMs || 0), levelLine(set, entry) ? ' · ' + levelLine(set, entry) : '']),
+      levelLine(set, entry) || minutes() ? U.el('p', { class: 'facts mono' }, [minutes() ? 'Active ' + U.fmtClock(set.activeMs || 0) : '', minutes() && levelLine(set, entry) ? ' · ' : '', levelLine(set, entry)]) : null,
       set.demo ? U.el('p', { class: 'hint' }, 'A demo set: tone trials stand in until the voice exercises are installed. Nothing here counts toward your levels.') : null,
       set.endReason && ENDED[set.endReason] ? U.el('p', { class: 'lead', 'data-end-reason': set.endReason }, ENDED[set.endReason]) : null,
       set.partial ? U.el('p', { class: 'hint', 'data-partial': '' }, 'Ended early, so this set is logged as partial: it sets no personal best and does not count as a completed set.') : null,
       set.reached ? ES.ui.today.reachedLine(set.exId) : null,
       set.index === 0 && notesOf(S).length ? U.el('div', { class: 'plan-notes' }, notesOf(S).map(function (n) { return U.el('p', { class: 'hint' }, n.text); })) : null,
       pathCard(set),
-      set.demo || !ES.ui.today ? null : ES.ui.today.card(planned(S), { lead: set.index === 0 ? undefined : false }),
+      // RV11-play P20: a fixed set (daily minute, weekly, yardstick: learn false) never counts toward today's amount
+      set.demo || !ES.ui.today || ES.ui.session.noLearn(set) ? null : ES.ui.today.card(planned(S), { lead: set.index === 0 ? undefined : false }),
       interlude,
       set.plateau ? plateauCard(set) : null,
       tipCard(set),
@@ -147,12 +158,12 @@
       U.el('ul', { class: 'set-list' }, S.sets.filter(function (s) { return s.finished; }).map(function (s) {
         var T = ES.ui.w.tally(s.results), score = T.multi ? T.answersRight + '/' + T.answers + ' answers' : T.right + '/' + T.trials + ' right';
         return U.el('li', null, [U.el('span', null, ES.ui.session.exInfo(s.exId).name),
-          U.el('span', { class: 'mono' }, s.skipped ? 'passed over' : score + ' · ' + U.fmtClock(s.activeMs || 0))]);
+          U.el('span', { class: 'mono' }, s.skipped ? 'passed over' : score + (minutes() ? ' · ' + U.fmtClock(s.activeMs || 0) : ''))]);
       })),
-      U.el('p', { class: 'facts mono' }, 'Active time ' + U.fmtClock(total)),
-      S.demo ? null : ES.ui.today.card(planned(S), { lead: false }),
+      minutes() ? U.el('p', { class: 'facts mono' }, 'Active time ' + U.fmtClock(total)) : null,
+      S.demo || S.sets.every(function (x) { return ES.ui.session.noLearn(x); }) ? null : ES.ui.today.card(planned(S), { lead: false }),
       ES.ui.w.weekCard(),
-      today >= 3 ? U.el('p', { class: 'hint sleep-note' }, 'That is ' + today + ' sessions today. Sleep consolidates practice, so tomorrow is a good time for the next session.') : null,
+      today >= 3 ? U.el('p', { class: 'hint sleep-note' }, 'That is ' + today + ' sessions today. Sleep helps practice settle, so tomorrow is a good time for the next session.') : null,
       news,
       after,
       invites,

@@ -107,6 +107,7 @@ def answer_trial(page, st, right=True):
         digits = t['answer'] if right else ['0', '0', '0']
         for d in digits:
             page.locator('[data-digit="%s"]' % d).click()
+        page.locator('[data-digit="ok"]').click()   # fix3-ui: OK sends at once (alone, the third digit sends after 1.5 s)
     elif t['kind'] == 'choice':
         pick = t['answer'] if right else next(o for o in t['options'] if o != t['answer'])
         page.locator('.lab-choice [data-choice="%s"]' % pick).click()

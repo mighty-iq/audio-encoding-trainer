@@ -50,6 +50,16 @@ def tutorial(page, ex, rep, miss=False):
                 click(page, '.tut-card [data-continue]')
                 time.sleep(0.15)
                 continue
+        elif page.locator('.tut-show [data-continue]').count():
+            # fix3-ui (FRESH-B H1): Seek's marked example (the voice on the path, then off it) ends with Continue
+            if 'show' not in shots:
+                shots.add('show')
+                rep.check(ex + ': the marked example fits 360×640', C.fits(page)['ok'], C.fits(page))
+                rep.check(ex + ': the example ends with what Trace is', 'That is Trace' in page.inner_text('[data-example-status]'), page.inner_text('[data-example-status]'))
+                C.shot(page, '%s-tutorial-example' % ex)
+            click(page, '.tut-show [data-continue]')
+            time.sleep(0.15)
+            continue
         elif s['trial'] == 'example' and s['next']:
             rep.check(ex + ': example fits 360×640', C.fits(page)['ok'], C.fits(page))
             C.shot(page, '%s-tutorial-example' % ex)
@@ -78,7 +88,7 @@ def tutorial(page, ex, rep, miss=False):
                 time.sleep(0.25)
                 if miss and missed and picks != tr['answers']:
                     s2 = C.state(page)
-                    rep.check(ex + ': a wrong practice answer does not advance', s2['route'] == 'tutorial' and page.locator('[data-next]').first.inner_text().strip() == 'Try again',
+                    rep.check(ex + ': a wrong practice answer does not advance', s2['route'] == 'tutorial' and page.locator('[data-next]').first.inner_text().strip() == 'Try a new one',
                               page.locator('[data-next]').first.inner_text())
                 continue
         elif s['trial'] == 'feedback':

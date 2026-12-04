@@ -56,7 +56,7 @@ def one(h, c, size):
     pos.append(pg.evaluate(ANSWER_IDX))
     answer_current(pg, False)
     wait_state(pg, 'feedback')
-    c.eq(pg.inner_text('[data-next]').strip(), 'Try again', 'tutorial: a wrong practice answer offers Try again')
+    c.eq(pg.inner_text('[data-next]').strip(), 'Try a new one', 'tutorial: a wrong practice answer offers Try a new one (fix3-ui)')
     pg.click('[data-next]')
     wait_state(pg, 'answer', 15000)
     answer_current(pg, True)

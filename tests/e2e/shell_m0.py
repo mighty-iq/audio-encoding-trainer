@@ -6,6 +6,8 @@
   first (about 1 s ahead); Next stays available and stops it; a review's own order is kept; a trial without such a
   replay keeps the 1.0 behaviour; a right answer gets no automatic replay; a real trial, when its TrialSpec has one.
 - Version 1.0.1 in About, the backup file and the playtest report."""
+import re
+
 from harness import ROOT, Checks, new_tab, file_url, wait_ready, close_sheets, wait_state, answer_current, layout, shot, preset
 
 SEEN = {'profile': {'v': 1, 'welcomeSeen': 1, 'tutorials': {'demo': True}}}
@@ -258,14 +260,15 @@ def tutorial(h, c):
     c.ok(b and not b['held'] and pg.locator('.key.answer').count() >= 1, 'tutorial example: then the options appear with the answer marked', b)
     pg.click('[data-next]')
     c.ok(snap_listen(pg)['held'], 'tutorial practice: the options wait for the end of the sound')
-    c.ok('when the sound ends, tap your answer' in pg.inner_text('.tut-next-inline'), 'tutorial practice: the hint says when to tap')
+    c.ok(re.search(r'when the sound ends, (tap|pick) your answer', pg.inner_text('.tut-next-inline')), 'tutorial practice: the hint says when to answer (tap, or pick with a mouse)')
     wait_state(pg, 'answer', 15000)
     c.ok(not pg.evaluate(PANEL)['held'], 'tutorial practice: then they appear')
     answer_current(pg, False)
     wait_state(pg, 'feedback', 5000)
     f = pg.evaluate(FB)
-    c.ok(f['playing'] == 'auto' and f['words'] and pg.inner_text('[data-next]').strip() == 'Try again',
-         'tutorial practice: a miss replays the mix with the words; Try again stays available', f)
+    # fix3-ui (FRESH-B L1): a retry brings a new item and says so
+    c.ok(f['playing'] == 'auto' and f['words'] and pg.inner_text('[data-next]').strip() == 'Try a new one',
+         'tutorial practice: a miss replays the mix with the words; Try a new one stays available', f)
     L = layout(pg)
     c.ok(L['sh'] <= L['ih'], 'tutorial practice feedback with the words fits 360×640', L)
     shot(pg, 'm0_tutorial_feedback_360x640')

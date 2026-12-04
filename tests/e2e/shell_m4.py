@@ -131,7 +131,8 @@ def typed_round(h, c):
     wait_state(pg, 'feedback', 8000)
     o = pg.evaluate("() => window.__outs.slice(-1)[0]")
     kinds = o.get('kinds') or []
-    c.ok(o['correct'] and (not typo or kinds[j] == 'typo'), f'typed: "{words[j]}" for "{t["answers"][j]}", in another order, counts' + (' as a typo' if typo else ''), [o, room])
+    # R15 (fix3-engine): a misspelt number word may be read as the number itself ('number', "the same number, counted")
+    c.ok(o['correct'] and (not typo or kinds[j] in ('typo', 'number')), f'typed: "{words[j]}" for "{t["answers"][j]}", in another order, counts' + (' as a typo' if typo else ''), [o, room])
     if typo and kinds[j] == 'typo':
         note = pg.evaluate("() => (document.querySelector('.typed-key[data-kind=\"typo\"]') || {}).textContent || ''")
         c.ok('a typo, counted' in note, 'typed: the keyword says the typo was counted', note)
@@ -216,6 +217,9 @@ def not_there(h, c):
     tab, pg = page(h)
     pg.evaluate("""() => { const A = ES.engine.answers; A.firstWeekOver = () => true; A.eligible = () => true; window.__catch = true;
       const due = A.catchDue; A.catchDue = function () { return window.__catch; }; }""")
+    # fix3-ui: the extra keys' one-time tip (shown on their first appearance ever, whatever the trial) is already seen here,
+    # so both trials have the same layout
+    pg.evaluate("() => ES.core.store.update('profile', function (r) { r.cards = r.cards || {}; r.cards['x-again'] = 1; r.cards['x-notthere'] = 1; })")
     start(pg, [{'exId': 'crowd', 'trials': 2}])
     past_intro(pg)
     wait_state(pg, 'answer', 30000)

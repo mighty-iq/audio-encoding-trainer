@@ -305,7 +305,7 @@
     var value = fin.est.m == null ? 'No items answered' : L.exporter.showValue(def.id, fin.est.m), invites = u.el('div', { class: 'invites' });
     var edgeWord = fin.est.m == null || def.id === 'diary' ? '' : fin.edge === 'bottom' ? ' or worse' : fin.edge === 'top' ? ' or better' : '';
     var margin = fin.est.s && def.id !== 'diary' && !fin.edge ? ' give or take ' + (def.unit === 'dB' ? U().round(fin.est.s, 1) + '\u00a0dB' : def.id === 'rooms' ? '×' + U().round(Math.pow(2, fin.est.s / 6.02), 1) + ' in distance' : Math.round(fin.est.s) + ' points') : '';
-    var line = def.id === 'diary' ? (fin.extra.answered + ' of ' + def.items.length + ' answered; saved for this week.') : cur.practice ? 'Practice run: it taught the task and does not count toward your trend.'
+    var line = def.id === 'diary' ? (fin.extra.answered + ' of ' + def.items.length + ' answered; saved for this week.') : cur.practice ? 'Practice run: it got you used to the task and does not count toward your trend.'
       : tr.ok ? 'Trend: ' + (L.stats.VERDICT_TEXT[tr.verdict] || tr.verdict) + '.' : (L.stats.VERDICT_TEXT[tr.verdict] || 'Saved') + '.';
     panel([
       u.el('p', { class: 'eyebrow mono' }, def.name + ' · ' + (cur.practice ? 'practice run' : KIND[cur.kind] || 'run') + (saved ? ' · saved' : ' · not saved on this device')),

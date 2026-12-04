@@ -69,7 +69,7 @@ def set_skips(h, c):
         pg.click('[data-skip]')
         pg.wait_for_timeout(120)
     pg.wait_for_selector('[data-skipped="sounds"]', timeout=8000)
-    c.ok('could not be prepared' in pg.inner_text('[data-skip-reason]'), 'P16: the screen says the sounds could not be prepared')
+    c.ok('could not be loaded or prepared' in pg.inner_text('[data-skip-reason]'), 'P16: the screen says the sounds could not be loaded or prepared (RV11-a11y L8)')
     c.ok(ES_ACTIVE(pg), 'P16: the session goes on')
     shot(pg, 'round2_set_passed_over_390')
     pg.evaluate(RESTORE)

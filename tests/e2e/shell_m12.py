@@ -57,9 +57,12 @@ def errors(c, tab, tag):
 
 def cue_demo(h, c):
     tab, pg = page(h)
-    r = pg.evaluate(RUN, {'cond': 'Same-sex voice', 'run': {'n': 3, 'len': 6, 'review': False}})
+    # fix3-ui (FRESH-A L4): "New" marks a change within the set; a set's first trial shows no chip (it still waits LEAD_MS)
+    r0 = pg.evaluate(RUN, {'cond': 'Same-sex voice', 'run': {'n': 1, 'len': 6, 'review': False}})
+    c.ok(r0['text'] and not r0['isNew'] and r0['cue']['isNew'], 'cue: a set\'s first trial names its condition without the "New" chip', r0)
+    r = pg.evaluate(RUN, {'cond': 'Same-sex voice', 'prev': 'Other-sex voice', 'run': {'n': 3, 'len': 6, 'review': False}})
     c.ok(r['text'] and 'Same-sex voice' in r['text'] and '3 of 6 in a row' in r['text'] and r['isNew'] and r['run'] == '3/6',
-         'cue: the condition, its place in the run and "New" are on screen from the start', r)
+         'cue: the condition, its place in the run and "New" (a change) are on screen from the start', r)
     wait_state(pg, 'answer', 15000)
     st = pg.evaluate('window.__states')
     seq = [x['s'] for x in st]

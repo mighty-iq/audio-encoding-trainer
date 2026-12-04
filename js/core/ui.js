@@ -143,6 +143,8 @@
     box.appendChild(t);
     setTimeout(drop, opts.ms || (act ? 8000 : 3200));
   }
+  /** Remove every toast on screen (RV11-play P11: a toast set off on Home must not stay into a set's first trial). */
+  toast.clear = function () { var box = doc().getElementById('toasts'); if (box) while (box.firstChild) box.removeChild(box.firstChild); };
   /** Quiet mode while a stimulus plays: toasts wait until it ends. */
   function setQuiet(on) {
     quiet = !!on;

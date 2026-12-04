@@ -39,7 +39,7 @@
   /** The level in the bar: the dial's name shortens first, its value only when it alone is too long for the bar,
       and then from its start (FRESH-B C6; css/screens.css .tb-val). The value sits in a <bdi> so its own
       left-to-right order holds inside the right-to-left box that puts the cut at the start. */
-  function setLevel(el, text) {
+  function setLevel(el, text, keepLab) {
     U.clear(el);
     text = String(text || '');
     el.title = text;
@@ -49,17 +49,19 @@
       el.appendChild(U.el('span', { class: 'tb-lab' }, text.slice(0, i + 3)));
       el.appendChild(U.el('span', { class: 'tb-val' }, U.el('bdi', null, text.slice(i + 3))));
     }
-    fitLevel(el);
+    fitLevel(el, keepLab);
   }
   /** fix3-ui (FRESH-A L1, FRESH-B L9): no cut words in the bar. A dial name that does not fit whole steps aside (the
       condition label above the prompt names it); a value that does not fit whole keeps its part after the last comma
-      ("+10 dB"). Measured once, before the trial's sound starts; nothing changes while it plays. */
-  function fitLevel(el) {
+      ("+10 dB"), else from its first number ("5 dB apart"). Measured once, before the trial's sound starts; nothing
+      changes while it plays. */
+  function fitLevel(el, keepLab) {
     var lab = el.querySelector('.tb-lab'), val = el.querySelector('.tb-val'), b = val && val.firstChild;
     function cut(x) { return !!x && x.scrollWidth > x.clientWidth + 1; }
     if (!val || !el.isConnected) return;
-    if (lab && (cut(lab) || lab.clientWidth < 12)) lab.style.display = 'none';
+    if (lab && !keepLab && (cut(lab) || lab.clientWidth < 12)) lab.style.display = 'none';
     if (cut(val) && b) { var t = b.textContent, j = t.lastIndexOf(', '); if (j > 0) b.textContent = t.slice(j + 2); }
+    if (cut(val) && b) { var m = b.textContent.match(/[+\u2212-]?\d[\s\S]*$/); if (m && m.index > 0) b.textContent = m[0]; }   // "5 dB apart"
   }
   function savedChip() {
     var st = ES.core.store.status();
@@ -71,6 +73,7 @@
     if (!sess.active() || !sess.currentSet()) { ES.core.router.go('home', {}, { reset: true }); return; }
     var set = sess.currentSet(), info = sess.exInfo(set.exId);
     ES.ui.inSet = true;
+    if (ES.ui.toast && ES.ui.toast.clear) ES.ui.toast.clear();     // RV11-play P11: nothing from Home stays into the set
     ES.core.clock.resume('away');
     document.documentElement.classList.add('in-trial');
     var level = U.el('span', { class: 'tb-level mono' });
@@ -128,7 +131,7 @@
       if (place) {                                   // Path mode shows its stage and step (RV P4)
         title.textContent = place.stage;
         var lv = sess.levelText(trial), j = lv.lastIndexOf(' · ');
-        setLevel(level, 'Path step ' + place.pos + ' of ' + place.of + ' · ' + (j >= 0 ? lv.slice(j + 3) : lv));
+        setLevel(level, 'Path step ' + place.pos + ' of ' + place.of + ' · ' + (j >= 0 ? lv.slice(j + 3) : lv), true);   // the step is not a dial name: it stays
       } else setLevel(level, sess.levelText(trial));
       root.querySelector('.trial').setAttribute('data-index', String(set.results.length));
       // the condition's name, before the sound and static during it; Path's stage is already the title (plan B2)
