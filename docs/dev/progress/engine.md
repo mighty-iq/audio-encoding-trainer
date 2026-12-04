@@ -783,3 +783,105 @@ stimuli: packs lists, content size; lead: the talk-time responder, A3 with 69 ex
 Open: A3 needs PLAN A3's larger pools (more sentences per voice, or voices per sentence); R13's memory responder
 with one player reaches 0.43 vs 0.334 (69 exchanges); Echo's fresh preference raises replays (100 vs 88 %), as its
 balanced draw keeps fewer candidates.
+
+## 2026-12-04 01:10 UTC — fix3-engine (brief docs/dev/briefs/fix3-engine.md; R15, R14 c, RV11-science M4/M5/L8, RV11-code L3/L4, FRESH-A M4)
+Plan (resume here after a restart; tick tasks off below as they land, each with its own commit):
+- T1 R15 scorer (js/engine/typed.js): hedge = another candidate for a matched slot in the line (other options, the
+  slot's non-enumerable `pool` from items/common.js slot() — requested from fix3-items 01:08 —, other voices' words
+  (foils 'masker'), another number value in a number slot, a sound-alike real word not attributable to another
+  sentence word) → kind 'hedge', note 'two answers: pick one'; typo limits = data/phon.js typo (≤ 6 letters 1 edit,
+  ≤ 9 two, else 3; ≤ 3 letters 0 + one swap); numbers as values (consecutive number keywords = one value; "1945" =
+  "nineteen forty five"); times with am/pm attached/spaced, 12 pm noon, 12 am midnight; compounds joined/split;
+  sound-code spellings of non-words; names: no edit-distance match for real words or other names; accents folded;
+  irregular plurals from phon.forms; "im"/"i am"; L4 partials judged against slot.pool. New unit cases from real items.
+- T2 tests/sim/answers.mjs hedging responders (two, three, typed the options) ≤ committing responder per exercise.
+- T3 typed slots: B9 floor 1/(1+k) where k masker foils (learner.js, flow.fmtCtx); typed offset may go below 0.
+- T4 tests/sim/learners.mjs types on typed sets (planned rate), incl. hedging off; report planned vs observed shares.
+- T5 learner/plateau/thresholds skip spec.meta.memoryPossible === true (still logged).
+- T6 days by the sitting's start (stage roll, dose rows by key, set counts on the sitting's day; L8, L3, L4).
+- T7 first-week planner opens with Crowd.
+
+## 2026-12-04 01:19 UTC — fix3-conv (brief docs/dev/briefs/fix3-conv.md; R17, R14 c, FRESH-A M1/M2/M6, S11-01, S11-10)
+Status: in progress (notes written to resume after a restart).
+- 01:19 Read the brief and its files. Finding sent to the lead (SendMessage, 01:19): with the turns fixed, few
+  exchanges name ≥ 3 things of one kind, so R17 (1) blind ≤ 0.30 and (2) caught-any ≤ 0.35 conflict (by hand: k =
+  options said in the exchange incl. the answer is 1 for ~45 % of questions, 2 for ~45 %). Asked: "re-text" (new turns
+  in content_conversation.py, fix3-items re-renders) or "keep turns". Waiting; building the parts that hold either way.
+- Plan: (a) picker: authored wrong options (q.foils = ≥ 3 written per question), said-in-played first; slot.pool
+  non-enumerable (fix3-engine 01:08); (b) who rule in content check(); (c) 4 mixed exchanges tutorial-only (questions
+  carry `tutorial: true`; JS keeps them out of the scored classes); (d) meta.memoryPossible on returns (learner
+  `items` record: meta.itemKey = 'conv:' + exchange id; FRESH.ex.conversation registered at load); (e)
+  tests/sim/conversation.mjs + /tmp/conv-blind; (f) tools/audio/patch_conversations.py.
+- 01:23 Lead: "re-text" (keep topic, talkers, turn count, voices; kind named ≥ 3 times; the fact in one talker's
+  statement). Renders run by fix3-conv under ../stimwork/render.lock (fix3-items' request 01:23); packing and publish
+  stay with fix3-items.
+- 01:32 render 1 (14 re-texted: 001–011, 025, 041, 051): all 14 voiced; conv-002 and -005 went back to their planned
+  voice for one role (class unchanged). 01:43 render 2 queued for the other 55 (log /tmp/fix3conv/render2.out; it
+  reads the content when it gets the lock, after fix3-items' crowd14).
+- Content after review (4dc8a75): every talker states something (11 question-only turns rewritten; the generator
+  plays only parts in which every talker states: the statement-maker responder was +0.05–0.10, now at chance);
+  stereotyped answers turned into wrong options (lorry→tractor, carrot→pepper, coffee→tea "bitter", green bin
+  →cans, chickens→ducks, battery→fuel, packed beach→market, the son's part question replaced); fillers tuned for
+  the option-text responders. Tutorial-only conv-009, -025, -041 (the tutorial is now example + one practice).
+- Preview (synthetic word times for unrendered turns, /tmp/fix3conv/scripts/overlay.py --synthetic): R17 sim PASS:
+  caught-any 0.333 (bound 0.35; per class 0.324–0.343), R13 and statement-maker exact at 1/k, every question passes
+  (c); unit engine-conv 20/20 on the preview, 20/20 on the old data (7 checks waiting for the R17 data, logged).
+  Blind set (150 scored questions): /tmp/conv-blind/questions.json and key.json.
+- Still to do after fix3-items publishes the clips: python3 -I tools/audio/patch_conversations.py (refuses while
+  any turn's words differ from its clip) → node tests/unit/run.mjs engine-conv (the R17 checks then run in full) →
+  node tests/sim/conversation.mjs (real word times; rewrites /tmp/conv-blind) → registry equivalence (vocab11 on the
+  stage manifest = the patched value) → commit data/vocab.js; browser suite --only=ex_a.
+- 01:37 UTC T1 done: 3126f09 (R15 scorer, score.js hedge foil and intrusions by value, answers.js hedge kind/tip),
+  7750139 (held-out categories 1, 3, 4, 5 from the lead's 01:35 check: 97.3 % / clear 99.0 % at 3126f09; new
+  tests/unit/engine-typed-r15.test.mjs 301/301 over 175 lines + hedging on real trials; score-typed 309/309). Side
+  tasks from the lead: 9eb03d8 (C11-05 fast-answer tip wording), ce47e15 (RV11-code L2 flow snapshot blockSpecs).
+- 01:40 UTC T2 done: tests/sim/answers.mjs hedging() (real generated trials, 400 a exercise; second candidates the
+  closest options): share right committing to one of two vs typing two / three / every option (Crowd: every word
+  heard): crowd 0.516 vs 0.004/0/0 (heard 0.001), far 0.497 vs 0.015/0.003/0.031, strange 0.500 vs 0.015/0.109/0.116,
+  repair 0.500 vs 0/0/0, echo 0.503 vs 0.001/0/0, voices 0.507 vs 0/0/0, conversation 0.497 vs 0.004/0/0 (review at
+  07caae4: two candidates 100 % everywhere but Echo 85.5 %). Typed guessing (hears nothing) still below tapping in
+  every exercise. Lead's held-out rerun on 7750139: 98.3 % of decisions, clear 99.1 %, whole answers 97.0 %.
+- 02:00 UTC T3, T5, T6, T7 done (b3efa39): typed slots keep B9's floor where they hold other voices' words and Voices'
+  tapped floor (learner.typedFloor; flow.fmtCtx plans typed Crowd/Voices with the exercise's own floor), typed offset
+  down to −1.5; memory-possible trials (R14 c) train, are logged (set record `memory`) and move nothing (learner,
+  learnFmt, noteRT, switch cost, Path, focus counts; plateau windows subtract them); dose.dayOf: a sitting counts on
+  the day it started (a pause > 45 min ends it; learner `sit` = {d, at}); dose rows by key in day order, stage records
+  roll only forward, level days by key (RV11-code L3/L4); set records carry `day`; Crowd opens a new player's first
+  session (planner introOrder). tests/unit/engine-fix3.test.mjs. Full unit suite on HEAD + these files 454/454.
+- 02:01 UTC 66c2266: R15 cases with fixed word lists; engine-a3's Far replay test → R14 within-voice χ² (fix3-items).
+- 02:46 UTC RV11-play (lead 01:50) and M5 done: 2597822 (engine: P1 prior 0 dB, early-day cap, step-down after 4
+  misses in 6; P2 live kinds never held at step 0, no label at step 0; P5 dose lever first with time kept, text in
+  answers/trials; P6 misfits skipped, no sets past the amount, a third exercise only when its amount fits; P12 "Voice
+  from another language"; P16 no card in a fresh-ears sitting or across a > 14-day break), 30093dc (sims: learners type,
+  run.mjs typed shares, tests/sim/play.mjs, solver R14 prep, checks.mjs Conversation first hearings).
+  tests/sim/play.mjs, 24 learners × 30 days, Edge (before = b3efa39 → after = 30093dc, learners typing):
+  P1 near-twin share of a beginner's first two Crowd days 0.414 → 0; Repair "fading out" 0.084 → 0;
+  P2 live-run trials at step 0 0.384 → 0, labelled "none" 1,957 → 0, trials with movement 3,469 → 4,964;
+  P5 dosed sittings reaching the amount: no lever fired before (30 days), 2 of 2 after;
+  P6 exercises per sitting 1.67 → 1.73, one-exercise sittings 43 % → 37 % (the B7 80-trial arm: one exercise
+  fills 15 min by design; 40-trial players ≈ 2), trials past the amount 12.4 % → 5.7 %; Strange training-day share
+  0.355 → 0.369; P9 Strange stages runs 21 / blocked 3 of 24 (unchanged; the 40-trial day rule stays).
+  tests/sim/run.mjs --skip-checks --learners 60 --days 40 --modes edge (before → after; after with typing off):
+  edge accuracy 0.785 → 0.754 (0.787) vs planned 0.720; calibration median 0.359 → 0.374 (0.358) logit; plateau
+  detection 0.452 → 0.222 (0.212), false alarms 0.010 → 0.032 (0.027); dose reached 0.769 → 0.770; exercises per
+  sitting 1.53 → 1.59; trials per learner 2,625 → 2,413; gain 2.21 → 2.09 dB-eq. Cause of the detection and gain
+  drop: P6 (with the old leftover loop restored: detection 0.455, gain 2.20, trials 2,622); not P16 (no effect) nor
+  typing (no effect). Typed, planned share = observed share (crowd 13.8 %, far 13.2, strange 10.2, repair 31.9, echo
+  60.5, voices 7.4 %); planned vs observed typed accuracy crowd 0.729/0.736, far 0.661/0.667, strange 0.717/0.723,
+  repair 0.682/0.696, echo 0.554/0.571, voices 0.741/0.752 (review at 07caae4 with taps: e.g. crowd 0.593/0.866).
+  Open: the plateau operating point (DEFAULTS11) was tuned with sittings that ran past the amount; retune or accept.
+- 03:00 UTC fix3-game's R16 drift (lead 02:50): be29593. tests/sim/drift.mjs (stalled learners, real planner/flow,
+  24 × 56 days; per dial the estimate's shift day 7 → 56 and its error against the true threshold, in mark steps).
+  Found: most dials' estimates end about a step better than the truth (median error +0.25 at day 7 → +0.79 at day 56):
+  the update multiplied the focus dial's likelihood by the other dials' predictive E[F], which with their wide (drifted)
+  posteriors understated how easy their comfort levels are, so the focus dial absorbed the gap on every trial; and
+  Crowd's tmr, stuck at its 0-dB delivery limit while a held step varied, absorbed that step's evidence. Fix: the other
+  dials at their estimates (plug-in) in the update; a level dial delivered at its limit with its estimate past it does
+  not learn from a held-step trial (the held step learns fully). Tried and dropped: splitting held-step evidence by
+  uncertainty (worse: shift +0.52). After: median shift +0.32 → +0.15 steps (target ±0.5), median end error +0.79 →
+  +0.44; worst dial strange.accent +1.04 (before crowd.tmr +1.51; tmr now +0.88, its end error still +1.68); median
+  |shift| ≈ 1.1 steps either way (the posterior's random-walk drift, driftScale 1.5, not a bias). Edge planned vs
+  observed: stalled 0.707/0.730; all learners (run.mjs 60 × 40) 0.721/0.760 (b3efa39: 0.720/0.785; improvers keep
+  beating a lagging estimate); plateau detection 0.22 → 0.41, false alarms 0.037; learning unchanged. Without typing
+  or without the sim's switch cost the drift stays (typing is not the cause; switch-cost fading explains a little).
+  Open: Crowd tmr past 0 dB; per-player noise of 24-learner runs is about ±0.5 step per dial.
