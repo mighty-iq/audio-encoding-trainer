@@ -196,7 +196,8 @@
     binding: { title: 'Right detail, wrong question', text: 'Most misses were details from the message given to the wrong question. As each detail comes, tie it to what it is: who, where, when.' },
     number: { title: 'The number at the end', text: 'Most misses were the number. Keep some attention for the end of the phrase, where the number comes.' },
     notthere: { title: 'Not there is an answer', text: 'You picked a word when the voice never called. When you did not hear the call, "Not there" is the right answer.' },
-    fast: { title: 'A breath before the tap', text: 'Some answers came before you could have heard much, so they were set aside. Waiting a moment after the sound costs nothing.' },
+    // R8 (RV11-claims C11-05): a tap is set aside when it is faster than the player's own quickest correct answers
+    fast: { title: 'A breath before the tap', text: 'Some answers came faster than your own quickest answers, so they were set aside. A moment after the sound costs nothing.' },
     again: { title: 'Hear it again', text: 'You asked to hear several trials again. That is what the key is for; the louder replay shows what was said.' },
     talker: { title: 'Who said it', text: 'Most misses were a right word given to the wrong voice. As each voice starts, give it a label and tie its key words to it.' }
   };
