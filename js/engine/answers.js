@@ -160,8 +160,9 @@
 
   // ---- error profiles, confusions, tips
   // talker: Conversation's "Who said it?" given to another voice (the right word, the wrong talker)
+  // hedge: a typed line with two guesses for one word (R15)
   var KIND_OF = { masker: 'voice', neighbour: 'soundalike', context: 'binding', number: 'number', random: 'other', none: 'none', absent: 'notthere', again: 'again', typed: 'typed',
-    talker: 'talker' };
+    talker: 'talker', hedge: 'hedge' };
   function noteErrors(lr, ex, spec, res) {
     var st = lrOf(lr).state; st.ep = st.ep || {}; st.conf = st.conf || {};
     var e = st.ep[ex] = st.ep[ex] || { n: 0 };
@@ -199,7 +200,8 @@
     // R8 (RV11-claims C11-05): a tap is set aside when it is faster than the player's own quickest correct answers
     fast: { title: 'A breath before the tap', text: 'Some answers came faster than your own quickest answers, so they were set aside. A moment after the sound costs nothing.' },
     again: { title: 'Hear it again', text: 'You asked to hear several trials again. That is what the key is for; the louder replay shows what was said.' },
-    talker: { title: 'Who said it', text: 'Most misses were a right word given to the wrong voice. As each voice starts, give it a label and tie its key words to it.' }
+    talker: { title: 'Who said it', text: 'Most misses were a right word given to the wrong voice. As each voice starts, give it a label and tie its key words to it.' },
+    hedge: { title: 'One answer per word', text: 'Several answers held two guesses for one word, and two guesses count as a miss. Type the one you heard best.' }
   };
   /** One tip for the set just played, from its misses (and fast answers), or null. */
   function tipFor(results) {
@@ -218,7 +220,8 @@
     var p = profile(lr, ex);
     if (!p || !p.top) return '';
     var what = { voice: 'another voice’s words', soundalike: 'sound-alikes of the right word', binding: 'details given to the wrong question', number: 'the number',
-      notthere: 'a word picked when the voice never called', again: 'trials you asked to hear again', talker: 'a right word given to the wrong voice' }[p.top];
+      notthere: 'a word picked when the voice never called', again: 'trials you asked to hear again', talker: 'a right word given to the wrong voice',
+      hedge: 'two guesses typed for one word' }[p.top];
     return what ? 'About ' + Math.round(p.kinds[p.top] * 100) + ' % of your recent misses here were ' + what + '.' : '';
   }
   function noteCatch(lr, ex, fa) {
