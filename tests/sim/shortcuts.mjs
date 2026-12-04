@@ -10,6 +10,8 @@
 // item within its last 300 trials of the exercise, about a month, else guesses). 1.1 D7 (ruling R13): on Conversation's
 // "Who said it?" three responders that hear the talkers (not the words): the voice with the most speech, the most turns
 // and the last word; scored by expected accuracy (ties share) against 1/k for k talkers, flagged above chance + 0.05.
+// Fix round 3 (R14, RV11-stimuli S11-02): the call-sign responder for single players (callSign below). R14's strict
+// memory responder runs over a planner-driven month in tests/sim/items.mjs (tests/sim/memory.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,7 +43,7 @@ function lev(a, b) {
 function bigrams(s) { s = ' ' + norm(s) + ' '; const out = new Set(); for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2)); return out; }
 function dice(a, b) { const A = bigrams(a), B = bigrams(b); let n = 0; A.forEach((x) => { if (B.has(x)) n++; }); return (2 * n) / (A.size + B.size || 1); }
 
-export function makeShortcutState() { return { past: {}, pos: {}, acc: {}, bins: {}, mem: {} }; }
+export function makeShortcutState() { return { past: {}, pos: {}, acc: {}, bins: {}, mem: {}, cs: {} }; }
 
 function choose(rng, arr) { return arr[Math.floor(rng.next() * arr.length)]; }
 
@@ -107,6 +109,24 @@ function itemKey(ES, spec) {
   return null;
 }
 
+// RV11-stimuli S11-02 (fix round 3, R14): the call-sign responder of a single player. On a Crowd trial whose cue is the
+// call sign it sees only the name on screen and the options, and picks the option most often right before with that
+// call sign (from earlier feedback), uniform among ties and when it knows nothing; expected accuracy. R14's crossed
+// phrases (every voice says every word of its family with every number) and cue-matched options keep it at chance.
+function callSignAcc(st, spec, sl) {
+  const m = spec.meta || {};
+  if (!st.player || spec.ex !== 'crowd' || !m.callSign || m.cue !== 'callsign' || spec.question.mode === 'type') return null;
+  const c = st.cs[st.player + '|' + norm(m.callSign) + '|' + norm(sl.label)] || {}, o = sl.options.map(norm), cnt = o.map((x) => c[x] || 0), mx = Math.max(...cnt);
+  if (!(mx > 0)) return 1 / o.length;
+  const top = o.filter((x, i) => cnt[i] === mx);
+  return top.includes(norm(sl.answer)) ? 1 / top.length : 0;
+}
+function noteCallSign(st, spec) {
+  const m = spec.meta || {};
+  if (!st.player || spec.ex !== 'crowd' || !m.callSign) return;
+  spec.question.slots.forEach((sl) => { const k = st.player + '|' + norm(m.callSign) + '|' + norm(sl.label), c = (st.cs[k] = st.cs[k] || {}); c[norm(sl.answer)] = (c[norm(sl.answer)] || 0) + 1; });
+}
+
 // Score every responder on every word slot of a spec; `bins` are the level labels this spec belongs to.
 export function scoreSpec(ES, st, spec, bins, rng) {
   const heard = heardWords(ES, spec), ex = spec.ex, hv = voicesHeard(ES, spec);
@@ -133,10 +153,12 @@ export function scoreSpec(ES, st, spec, bins, rng) {
       shortest: pickBy((o) => -norm(o).length, Math.max),
       heard: heardOpts.length >= 2 ? choose(rng, heardOpts) : null
     };
-    const chance = 1 / n, heardChance = heardOpts.length >= 2 ? 1 / heardOpts.length : null, th = talkersHeard(spec, sl);
+    const chance = 1 / n, heardChance = heardOpts.length >= 2 ? 1 / heardOpts.length : null, th = talkersHeard(spec, sl), csA = callSignAcc(st, spec, sl);
     for (const b of ['all', ...bins]) {
       const B = (st.bins[ex + '|' + b] = st.bins[ex + '|' + b] || { n: 0, chance: 0, hn: 0, hchance: 0, hits: Object.fromEntries(RESP.map((r) => [r, 0])), pos: {},
-        vn: 0, vfloor: 0, vq: 0, vl: 0, vm: 0, vquieter: 0, vn0: 0, vfloor0: 0, vl0: 0, mn: 0, mhits: 0, mchance: 0, mseen: 0, tn: 0, tfloor: 0, tl: 0, tm: 0, ts: 0 });
+        vn: 0, vfloor: 0, vq: 0, vl: 0, vm: 0, vquieter: 0, vn0: 0, vfloor0: 0, vl0: 0, mn: 0, mhits: 0, mchance: 0, mseen: 0, tn: 0, tfloor: 0, tl: 0, tm: 0, ts: 0,
+        csn: 0, cshits: 0, cschance: 0 });
+      if (csA !== null) { B.csn++; B.cshits += csA; B.cschance += chance; }
       B.n++; B.chance += chance;
       // responders that hear the mix (expected accuracy) against the B9 floor of the slot
       if (hv) {
@@ -154,6 +176,7 @@ export function scoreSpec(ES, st, spec, bins, rng) {
     }
     past[ans] = (past[ans] || 0) + 1;
   });
+  noteCallSign(st, spec);
   if (M && item) {
     M.map.set(item, spec.question.slots.map((sl) => sl.answer));
     M.order.push(item);
@@ -217,6 +240,12 @@ export function summarise(st) {
         dev[r] = { acc: +a.toFixed(3), chance: +fl.toFixed(3), n: B.tn, excess: +(a - fl).toFixed(3) };
         if (a - fl > 0.05) flag.push(r);
       });
+    }
+    // S11-02's call-sign responder (single players): flagged above chance + 0.05 beyond sampling noise
+    if (B.csn) {
+      const ca = B.cshits / B.csn, cc = B.cschance / B.csn;
+      dev.callSign = { acc: +ca.toFixed(3), chance: +cc.toFixed(3), n: B.csn, excess: +(ca - cc).toFixed(3) };
+      if (ca - cc > 0.05 + 2.5 * Math.sqrt(cc * (1 - cc) / B.csn)) flag.push('callSign');
     }
     // memory responder (single players): flagged above chance + 0.05 beyond sampling noise
     if (B.mn) {
