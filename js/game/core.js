@@ -196,8 +196,11 @@
   function now() { return Date.now(); }
 
   // ---- sound packs of a game plan (PLAN-v1.1 D1; review RV11-code H1)
-  /** Names of the packs that hold the clips some trials play (their sound and the replays after them), sorted. */
+  /** Names of the packs that hold the clips some trials play (their sound and the replays after them), sorted: the
+      engine's complete walk (ES.engine.packs.packsOf) when present, else a walk of every clip id in audio and feedback. */
   function clipPacksOf(trials) {
+    var PO = E().packs && E().packs.packsOf;
+    if (typeof PO === 'function') { try { var got = PO(trials || []); if (Array.isArray(got)) return got.slice().sort(); } catch (e) { /* the walk below */ } }
     var man = ES.data && ES.data.manifest && ES.data.manifest.clips, out = {};
     if (!man) return [];
     function walk(x, depth) {
@@ -208,6 +211,20 @@
     }
     (trials || []).forEach(function (t) { if (t) { walk(t.audio, 0); walk(t.feedback, 0); } });
     return Object.keys(out).sort();
+  }
+  /** The packs a fixed set (the weekly, the daily minute, a yardstick) draws from, the same on every device: the packs
+      staged 'first' and the exercise's own (packsNeeded in the 'all' phase). */
+  function fixedPacks(ex) {
+    var P = (ES.data && ES.data.packs) || {}, fn = E().packsNeeded, out = {};
+    Object.keys(P).forEach(function (n) { if (P[n] && P[n].stage === 'first') out[n] = 1; });
+    try { (typeof fn === 'function' ? fn([ex], { phase: null }) || [] : []).forEach(function (n) { out[n] = 1; }); } catch (e) { /* no pack table */ }
+    return Object.keys(out).sort();
+  }
+  /** fn() with the items' incidental draws (babble, maskers, beds) limited to fixedPacks(ex) when the engine has that
+      scope (ES.engine.items.data.fromPacks), so a fixed set stays identical on every device whatever it has loaded. */
+  function fixedScope(ex, fn) {
+    var D = E().items && E().items.data;
+    return D && typeof D.fromPacks === 'function' ? D.fromPacks(fixedPacks(ex), fn) : fn();
   }
   /** A game plan (the weekly, the daily minute, a yardstick) names its pack phase and packs the way the planner's
       plans do (ES.engine.packsNeeded): its trials are made outside any first-day phase (the weekly and the daily minute
@@ -232,6 +249,6 @@
 
   ES.game.core = { learner: learner, setLearner: setLearner, settings: settings, headphones: headphones, dialDef: dialDef,
     ctxKey: ctxKey, model: model, est: est, predict: predict, comfortLevel: comfortLevel, levelText: levelText, fmtDb: fmtDb,
-    claim: claim, testedMax: testedMax, setTested: setTested, Z: Z, phrase: phrase, clipPacksOf: clipPacksOf, withPacks: withPacks,
+    claim: claim, testedMax: testedMax, setTested: setTested, Z: Z, phrase: phrase, clipPacksOf: clipPacksOf, withPacks: withPacks, fixedPacks: fixedPacks, fixedScope: fixedScope,
     fmtM: fmtM, num: num, harder: harder, ability: ability, rec: rec, update: update, setRec: setRec, now: now, MINUS: MINUS };
 })(typeof window !== 'undefined' ? window : globalThis);

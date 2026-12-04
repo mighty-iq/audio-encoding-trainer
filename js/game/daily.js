@@ -71,7 +71,8 @@
     var lr0 = E().learner && typeof E().learner.create === 'function' ? E().learner.create() : null;
     var ctx = { breadth: 0.5, headphones: false, recentVoices: [], playerSeed: 'daily:' + day, learner: lr0, lastRoom: null, family: st.family, avoidVoices: null, tutorial: false };
     var W = ES.game.weekly;
-    var out = st.ramp.map(function (lvl, i) {
+    // the same packs on every device (D1; RV11-code H1): identical for everyone whatever a device has loaded
+    var out = K().fixedScope(st.ex, function () { return st.ramp.map(function (lvl, i) {
       var dials = W.rungDials(st, lvl);
       var setting = { dials: dials, focus: st.dial, anchor: false, warmup: false, noUpdate: true, seed: st.seed + ':' + i };
       var t = gen.make(ES.core.rng(st.seed + ':' + i), setting, ctx);
@@ -86,7 +87,7 @@
       t.meta.learn = false;
       t.meta.levelText = 'Daily minute · ' + (i + 1) + ' of ' + st.ramp.length + ' · ' + W.rungText(st, lvl);
       return t;
-    });
+    }); });
     cache[key] = out;
     return out;
   }

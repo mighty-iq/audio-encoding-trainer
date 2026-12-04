@@ -40,10 +40,11 @@
     var st = G.rhythm.status(), pick = st.n;
     ES.ui.sheet({ title: 'Your weekly plan', body: function (b) {
       b.appendChild(el('p', { class: 'hint' }, 'How many sittings a week suit you? Any days count, and a missed week costs nothing: coming back after one brings a small gift.'));
-      var row = el('div', { class: 'g-row g-plan-pick', role: 'radiogroup', 'aria-label': 'Sittings a week' });
+      // toggle buttons (aria-pressed), each a Tab stop picked with Enter or Space: the Settings pattern (RV A6; RV11-a11y L7)
+      var row = el('div', { class: 'g-row g-plan-pick', role: 'group', 'aria-label': 'Sittings a week' });
       [1, 2, 3, 4, 5, 6, 7].forEach(function (n) {
-        var bt = el('button', { type: 'button', class: 'btn btn-secondary btn-small' + (n === pick ? ' is-on' : ''), role: 'radio', 'aria-checked': n === pick ? 'true' : 'false', 'data-plan-n': n }, String(n));
-        bt.addEventListener('click', function () { pick = n; Array.prototype.forEach.call(row.children, function (c) { var on = +c.getAttribute('data-plan-n') === n; c.classList.toggle('is-on', on); c.setAttribute('aria-checked', on ? 'true' : 'false'); }); });
+        var bt = el('button', { type: 'button', class: 'btn btn-secondary btn-small' + (n === pick ? ' is-on' : ''), 'aria-pressed': n === pick ? 'true' : 'false', 'data-plan-n': n }, String(n));
+        bt.addEventListener('click', function () { pick = n; Array.prototype.forEach.call(row.children, function (c) { var on = +c.getAttribute('data-plan-n') === n; c.classList.toggle('is-on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); }); });
         row.appendChild(bt);
       });
       b.appendChild(row);

@@ -95,7 +95,7 @@
         if (made[i]) return JSON.parse(JSON.stringify(made[i]));
         var ctx = { breadth: 0.5, headphones: false, recentVoices: [], playerSeed: seed, learner: E().learner || null, family: FAMILY[ex] || null, tutorial: false, yardstick: true };
         var setting = { dials: JSON.parse(JSON.stringify(dials)), focus: Object.keys(dials)[0], anchor: false, warmup: false, noUpdate: true, yardstick: true, seed: seed + ':' + i };
-        var t = gen.make(ES.core.rng(seed + ':' + i), setting, ctx);
+        var t = K().fixedScope(ex, function () { return gen.make(ES.core.rng(seed + ':' + i), setting, ctx); });   // D1: no draw from a pack this set did not name
         t.setting = t.setting || {};
         t.setting.noUpdate = true; t.setting.learn = false; t.setting.yardstick = true;
         t.seed = setting.seed;

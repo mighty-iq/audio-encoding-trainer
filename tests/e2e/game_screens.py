@@ -134,6 +134,8 @@ def longterm_suite(c, browser, base):
             rest = p.locator('[data-cast-rest]')
             c.ok(rest.count() == 1 and rest.get_attribute('data-cast-rest') == str(total - len(states)) and 'more voices to meet' in rest.inner_text(),
                  'cast: the others as one line (P15)', rest.inner_text() if rest.count() else '')
+            low = p.evaluate("""() => [...document.querySelectorAll('.g-card .btn')].map(b => Math.round(b.getBoundingClientRect().height)).filter(h => h < 44)""")
+            c.ok(not low, 'cast: the Hear buttons are full tap targets (RV11-a11y L6)', low[:4])
             shot(p, 'cast_long_' + tag)
             # weekly with a finished card for this week
             wk = p.evaluate('() => ES.game.weekly.weekKey()')

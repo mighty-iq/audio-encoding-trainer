@@ -25,7 +25,9 @@
       var list = el('div', { class: 'g-goals', role: 'list' });
       opts.forEach(function (o) {
         var on = se.goal && se.goal.id === o.id;
-        list.appendChild(el('div', { role: 'listitem' }, ES.ui.button(o.text, { kind: on ? 'primary' : 'secondary', wide: true, disabled: on, attrs: { 'data-goal': o.id }, onClick: function () {
+        // the chosen goal reads as chosen (aria-pressed), not as unavailable (RV11-a11y L9); tapping it changes nothing
+        list.appendChild(el('div', { role: 'listitem' }, ES.ui.button(o.text, { kind: on ? 'primary' : 'secondary', wide: true, attrs: { 'data-goal': o.id, 'aria-pressed': on ? 'true' : 'false' }, onClick: function () {
+          if (on) return;
           K().update(function (r) { G.season.pick(r, o.id, K().now()); });
           ES.core.router.go('season', {}, { replace: true });
         } })));

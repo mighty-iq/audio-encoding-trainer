@@ -39,6 +39,11 @@ export const tests = {
         }
         s.clipPacks.forEach((n) => assert.ok(plan.packs.includes(n), plan.kind + ': plan.packs holds ' + n));
         if (s.clipPacks.some((n) => !need.includes(n))) wider++;
+        // with the engine's device-independent scope, a fixed set draws only from the 'first' packs and its exercise's own
+        if (E.items.data && typeof E.items.data.fromPacks === 'function') {
+          const fixed = G.core.fixedPacks(s.exId);
+          s.clipPacks.forEach((n) => assert.ok(fixed.includes(n), plan.kind + ' ' + s.exId + ': ' + n + ' is one of its fixed packs'));
+        }
       }
     }
     // the reason for clipPacks: babble and beds come from other exercises' packs (packsNeeded names the exercise's own)

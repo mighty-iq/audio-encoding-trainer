@@ -106,7 +106,7 @@
     '.g-card.is-known .g-card-state{color:var(--ok)}',
     '.g-pitch{display:block;width:100%;height:18px;margin-top:2px}',
     '.gp-track{stroke:var(--rule-2);stroke-width:1}', '.gp-mark{fill:var(--ink)}', '.gp-tick{font:400 9px var(--mono);fill:var(--ink-3)}',
-    '.g-card .btn{min-height:36px;padding:0 10px;font-size:var(--fs-1);margin-top:4px}',
+    '.g-card .btn{min-height:var(--tap);padding:0 10px;font-size:var(--fs-1);margin-top:4px}',   /* RV11-a11y L6: a full tap target */
     /* weekly */
     '.g-route{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 4px;padding:0;list-style:none}',
     '@media (min-width:560px){.g-route{grid-template-columns:repeat(4,minmax(0,1fr))}}',
