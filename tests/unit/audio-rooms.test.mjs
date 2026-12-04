@@ -72,7 +72,7 @@ export const tests = [
     const stt = A.assets.stats();
     assert.ok(stt.wav === 1 && stt.decodes === 2, JSON.stringify(stt));
   } },
-  { name: 'the shipped room responses: 16 kHz mono at the manifest length; D.irMeasures = tools/audio/rooms.py (DRR 0.05 dB, EDT 3 %, T20 3 %, church 8 %)', fn(ES, assert) {
+  { name: 'the shipped room responses: 16 kHz mono at the manifest length; D.irMeasures = tools/audio/rooms.py (DRR 0.05 dB, EDT 3 %; T20 3 %, church 8 % when the broadband T20 ships)', fn(ES, assert) {
     const D = ES.audio.dsp, man = ES.data.manifest.clips, R = ES.audio.assets._wavRead, ids = ROOMS(ES);
     assert.equal(ids.length, 20);
     let worst = { drr: 0, edt: 0, rt: 0, rtChurch: 0 };
@@ -82,7 +82,9 @@ export const tests = [
       const m = D.irMeasures(w.chs[0], SR, { cut: true });
       assert.equal(m.k, 16, id + ': the direct sound 1 ms after the start (rooms.py keeps 1 ms before it)');
       worst.drr = Math.max(worst.drr, Math.abs(m.drr - c.drr)); worst.edt = Math.max(worst.edt, Math.abs(m.edt / c.edt - 1));
-      const k = /church/.test(id) ? 'rtChurch' : 'rt'; worst[k] = Math.max(worst[k], Math.abs(m.rt60 / c.rt60 - 1));
+      // S11-09: the manifest's rt60 is now T_mid (500 Hz and 1 kHz octaves); D.irMeasures gives the broadband T20, which the
+      // manifest does not carry (rooms.py checks it at build time), so T20 is compared only when rt60bb ships
+      const k = /church/.test(id) ? 'rtChurch' : 'rt'; if (typeof c.rt60bb === 'number') worst[k] = Math.max(worst[k], Math.abs(m.rt60 / c.rt60bb - 1));
     }
     assert.ok(worst.drr <= 0.05 && worst.edt <= 0.03 && worst.rt <= 0.03 && worst.rtChurch <= 0.08, JSON.stringify(worst));
   } },

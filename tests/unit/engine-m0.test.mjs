@@ -193,10 +193,14 @@ export const tests = [
         assert.equal(V.lengthTop(), 0, 'no single-word clips in the 1.0 data');
         assert.equal(E.limits.hardAny('voices', 'length'), 0);
         assert.equal(E.deliver('voices', { cast: 2, similar: 0, snr: 12, length: 2 }).length, 0);
-        assert.equal(E.items.repair.hasLaterWords(), false, 'every 1.0 lost word is the last');
-        const M = ES.ex.repair, all = JSON.stringify([M.tips, M.tutorial.steps, ES.ex.strategies.forEx('repair')]);
-        assert.ok(!/after (a|the) gap|wait for the end|early or late/i.test(all), (all.match(/.{40}(after (a|the) gap|wait for the end).{20}/i) || [''])[0]);
-        assert.equal(M.card.trains, 'Words vanish under bursts of noise. Rebuild them from what came before.', 'the card, as in the guide: the clue comes before');
+        // the texts follow the build: R14's crossed frames put some lost words before the end (hasLaterWords true)
+        if (E.items.repair.hasLaterWords()) {
+          assert.ok(/before and after\.$/.test(ES.ex.repair.card.trains), 'a build with later lost words: ' + ES.ex.repair.card.trains);
+        } else {
+          const M = ES.ex.repair, all = JSON.stringify([M.tips, M.tutorial.steps, ES.ex.strategies.forEx('repair')]);
+          assert.ok(!/after (a|the) gap|wait for the end|early or late/i.test(all), (all.match(/.{40}(after (a|the) gap|wait for the end).{20}/i) || [''])[0]);
+          assert.equal(M.card.trains, 'Words vanish under bursts of noise. Rebuild them from what came before.', 'the card, as in the guide: the clue comes before');
+        }
         const H = ES.ex.voices.helpData();
         assert.equal(H.dials.length, false, 'Help hides the clip-length dial without word clips');
         assert.ok(!/clips shorter/.test(JSON.stringify(ES.ex.voices.tutorial.steps)));

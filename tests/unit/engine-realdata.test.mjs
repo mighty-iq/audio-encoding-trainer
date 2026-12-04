@@ -71,7 +71,9 @@ export const tests = [
       used.add(norm(sp.meta.text));
     }
     const withMx = (V.echo || []).filter((it) => it.facts.some((f) => hasMx(f.value)) && used.has(norm(it.text)));
-    assert.ok(withMx.length >= 5, 'messages with a matrix word are still played (others asked): ' + withMx.length);
+    // R14 Echo (vocab.echo14) leaves every Lab matrix word out of its values at build time, so no message holds one
+    if ((V.echo14 || []).length) assert.equal(withMx.length, 0, 'R14 Echo: no message holds a matrix word');
+    else assert.ok(withMx.length >= 5, 'messages with a matrix word are still played (others asked): ' + withMx.length);
   } },
   { name: 'Echo variety (FRESH-A #3): ≥ 8 different messages in a 10-trial set, and the tutorial\'s messages are not reused', fn(ES, assert) {
     const R = real(); if (!R) return;
@@ -105,7 +107,9 @@ export const tests = [
       Object.entries(sl.foils).forEach(([f, t]) => { n++; if (authored[f] && t === 'neighbour') authoredShown++; });
       assert.deepEqual(checkSpec(R, X, sp), []);
     }
-    assert.ok(n > 4000 && authoredShown > 0, 'authored sound-alikes shown as neighbours: ' + authoredShown);
+    // R14 Repair: options are the frame's four crossed endings (cue-matched); authored foils are empty by design
+    const r14 = (V.repair || []).some((it) => it.set);
+    assert.ok(n > 4000 && (r14 ? authoredShown === 0 : authoredShown > 0), 'authored sound-alikes shown as neighbours: ' + authoredShown);
   } },
   { name: 'M3: babble beds carry one talker clip per voice (never a recorded bed id the renderer cannot split)', fn(ES, assert) {
     const R = real(); if (!R) return;
