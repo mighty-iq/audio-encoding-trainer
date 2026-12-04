@@ -9,16 +9,20 @@
    week before]}, each a string with one base-36 digit per half-second of the recording (hearings, capped at 35). Any
    14-day window lies inside three calendar weeks, so the sum of the three is an upper bound on a fortnight's count.
    pick(rng, o) → {id, offset, kind} | null; note(lr, audio, times, t) counts what a trial played (flow.answer: the trial,
-   plus its with-words replay after a miss and an "I didn't catch it" replay; flow.heard: listen-only items). */
+   plus its with-words replay after a miss and an "I didn't catch it" replay; flow.heard: listen-only items).
+   Fix round 3 (RV11-science L6): a stretch plays only when its count plus every hearing the trial can still add stays
+   within LIMIT — the trial, its replay after a miss, and "I didn't catch it" where the exercise has that key (Crowd and
+   Far: answers.js P.catchEx); a listen-only item adds one. Before, a Crowd or Far stretch could reach 5. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
   var E = ES.engine = ES.engine || {}, I = E.items = E.items || {};
   // STEP: the bins (s); PREFER: extra cost per bin for a recording outside the trial's own kinds (a room's or a
-  // venue's), so the trial's own kinds win unless they are heard more; CAP: a stretch whose three-week count already
-  // reaches CAP somewhere is not played (live babble and synthetic noise stand in), so a fortnight never exceeds
-  // CAP + the trial and its replay; SHARE: the recorded share of Far and Echo trials (R7).
-  var P = { STEP: 0.5, WEEK: 7 * 86400000, PREFER: 1, CAP: 3, SHARE: 0.45, MAXC: 35 };
+  // venue's), so the trial's own kinds win unless they are heard more; LIMIT: the most hearings of any half-second in a
+  // fortnight; a stretch whose three-week count plus the hearings the trial can add (hearings()) would pass LIMIT
+  // somewhere is not played (live babble and synthetic noise stand in); CAP: the count that already stops a trial of
+  // two hearings (LIMIT + 1 - 2; the tests use it); SHARE: the recorded share of Far and Echo trials (R7).
+  var P = { STEP: 0.5, WEEK: 7 * 86400000, PREFER: 1, LIMIT: 4, CAP: 3, SHARE: 0.45, MAXC: 35 };
 
   function X() { return I.data; }
   function week(t) { return Math.floor((+t || 0) / P.WEEK); }
@@ -53,17 +57,27 @@
     (kinds || Object.keys(beds)).forEach(function (k) { (beds[k] || []).forEach(function (id) { out.push({ id: id, kind: k }); }); });
     return out;
   }
+  /** The most hearings the trial being made can add to its stretch: o.hear, else 1 for a listen-only item (nothing to
+      answer), else the trial and its replay after a miss, plus "I didn't catch it" in an exercise with that key (the
+      exercise: o.ex, else the generation in progress, items/common.js current()). */
+  function hearings(o) {
+    if (o && +o.hear > 0) return +o.hear;
+    var cur = I.common && typeof I.common.current === 'function' ? I.common.current() : null;
+    if (cur && cur.setting && cur.setting.listen) return 1;
+    var ex = (o && o.ex) || (cur && cur.ex), A = E.answers;
+    return 2 + (ex && A && A.P && A.P.catchEx && A.P.catchEx[ex] ? 1 : 0);
+  }
   /* o = {ctx, kinds: recorded kinds the trial may use (default: every kind), prefer: kinds that fit the scene (others
-     cost PREFER per bin), secs: how long the trial plays the bed}. The least-heard stretch over all candidates (sum of
-     its bins' three-week counts, its busiest bin breaking ties, then the rng); null when none exists or when even the
-     least-heard stretch reaches CAP in some bin. */
+     cost PREFER per bin), secs: how long the trial plays the bed, ex, hear (hearings())}. The least-heard stretch over
+     the stretches the trial's hearings keep within LIMIT (sum of its bins' three-week counts, its busiest bin breaking
+     ties, then the rng); null when no such stretch exists. */
   function pick(rng0, o) {
     o = o || {};
     var rng = rng0 && typeof rng0.fork === 'function' ? rng0.fork('bed-pick') : rng0;   // its own stream: no other draw moves
     // only recordings whose pack is in now (or in a fromPacks scope): a set never waits for a pack (items/data.js)
     var okP = X().packTest ? X().packTest() : null;
     var cand = candidates(o.kinds).filter(function (c) { var cl = X().clip(c.id); return !okP || !cl || okP(cl.pack || ''); });
-    var lr = lrOf(o.ctx), t = clock(lr), secs = Math.max(P.STEP, +o.secs || 3), best = null, ties = 0;
+    var lr = lrOf(o.ctx), t = clock(lr), secs = Math.max(P.STEP, +o.secs || 3), best = null, ties = 0, room = P.LIMIT - hearings(o);
     if (!cand.length) return null;
     var pref = {}; (o.prefer || []).forEach(function (k) { pref[k] = 1; });
     var hasPref = cand.some(function (c) { return pref[c.kind]; });
@@ -72,12 +86,13 @@
       for (var s = 0; s < n; s++) {
         var sum = 0, mx = 0;
         for (var j = 0; j < k; j++) { var v = tot[(s + j) % n]; sum += v; if (v > mx) mx = v; }
+        if (mx > room) continue;                          // this trial's hearings would take it past LIMIT
         var cost = sum + pen + 0.5 * mx;
         if (!best || cost < best.cost - 1e-9) { best = { cost: cost, id: c.id, kind: c.kind, s: s, mx: mx }; ties = 1; }
         else if (Math.abs(cost - best.cost) <= 1e-9 && rng.next() < 1 / ++ties) best = { cost: cost, id: c.id, kind: c.kind, s: s, mx: mx };
       }
     });
-    if (!best || best.mx >= P.CAP) return null;
+    if (!best) return null;
     // a start inside the first bin of the stretch (the bins it touches are the ones counted)
     var off = Math.round((best.s * P.STEP + rng.next() * P.STEP * 0.5) * 1000) / 1000;
     return { id: best.id, offset: off, kind: best.kind };
@@ -114,5 +129,5 @@
     return { n: m, at: at };
   }
 
-  I.beds = { P: P, pick: pick, note: note, played: played, totals: totals, rec: rec, week: week, busiest: busiest, candidates: candidates };
+  I.beds = { P: P, pick: pick, note: note, played: played, totals: totals, rec: rec, week: week, busiest: busiest, candidates: candidates, hearings: hearings };
 })(typeof window !== 'undefined' ? window : globalThis);

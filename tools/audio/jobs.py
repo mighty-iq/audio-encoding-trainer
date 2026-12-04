@@ -301,6 +301,14 @@ def with_alts(items):
     return items
 
 
-JOBS.update({'crowd14': lambda: with_alts(job_crowd14()), 'far14': lambda: with_alts(job_far14()),
+def crowd_alts(items):
+    """Crowd's call-sign phrases also try full stops between the words (a longer gap: the recogniser ran 'pan, two'
+    into 'Pantu' and 'fan, two' into 'fanned too' at the comma pauses)."""
+    for it in with_alts(items):
+        it['alts'].append({'id': it['id'] + '-p3', 'say': it['text'].replace(', ', '. '), 'clause': 0.2, 'sentence': 0.25})
+    return items
+
+
+JOBS.update({'crowd14': lambda: crowd_alts(job_crowd14()), 'far14': lambda: with_alts(job_far14()),
              'sus14': lambda: with_alts(job_sus14()), 'repair14': lambda: with_alts(job_repair14()),
              'echo14': lambda: with_alts(job_echo14())})

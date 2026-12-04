@@ -140,3 +140,18 @@
   ../stimwork/render.lock; outputs ../stimwork/fix3/render-<job>.out, logs ../stimwork/logs/phrases-<job>.log).
   Resume = run the same command (finished clips are skipped). Next: engine (cue-matched slot, cohorts, composition),
   virtual-data sim of the plan while the renders run, then pack (old call-sign, Far, SUS, Repair, Echo rows retired).
+
+## 2026-12-04 02:36 UTC — fix3-items: beds (RV11-science L6), Crowd render, retries
+- Beds: tools/audio/noise.py BEDS3 renders 16 more 60-s beds into the work folder (36 training beds, 2,162 s); two
+  uneven windows moved (Metro_1 229.5 s; station-4 from Station_1 238.5 s replaces Bus_1's second window, which is
+  marked not ok in the beds database). They ship with the next pack run (pack.py takes every ok bed row).
+- js/engine/items/beds.js: LIMIT 4 a fortnight; a stretch is skipped when its count plus the hearings the trial can
+  add (2, or 3 with "I didn't catch it" in Crowd and Far, 1 for listen-only items) would pass it. tests/sim/beds.mjs
+  --again p presses the key on a share p of the Crowd and Far trials that offer it. On the data as published (20 beds),
+  2 players × 21 days, again 0.15: most-heard half-second 4 (pass), share Far 0.395, Echo 0.355.
+- Crowd render (crowd14): the running process started before the alternates existed, so failed cells got only the
+  three speeds; misses are mostly the recogniser joining or bending a word ("pan, two" → "Pantu", "can" → "Cam").
+  jobs.py crowd_alts adds a third alternate with full stops between the words; the retry pass is the last job of
+  ../stimwork/fix3/chain2.sh (it re-runs crowd14 and tries only the alternates of failed cells).
+- Queue: crowd14 (running) → fix3-conv's Conversation render (waiting on the lock) → repair14, far14, sus14, echo14,
+  crowd14 retry (../stimwork/fix3/chain2.sh → chain.sh, nice 5). Then: python3 tools/audio/build_all.py pack.

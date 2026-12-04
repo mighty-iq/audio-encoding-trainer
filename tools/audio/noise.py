@@ -136,6 +136,26 @@ BEDS2 = {
     'babble-2': ('Babble_8', 'freesound', 'babble', 'crowd', 1, 2),
     'babble-3': ('Babble_11', 'freesound', 'babble', 'crowd', 0, 1),
 }
+# Fix round 3 (RV11-science L6, ruling R7): more recorded seconds, so a recording can play on about 45 % of Far and Echo
+# trials while no half-second is heard more than 4 times a fortnight (the 1.1 dose hears about 8,400 s of beds a
+# fortnight; docs/dev/STIMULI.md). 16 more beds of 60 s from the same scenes, each window placed (start in s) clear of
+# the windows above, and from three scenes not used before (Park, Hallway; Babble_1 and Babble_4); the probe scene
+# (Restaurant) stays out of training. Windows whose 0.5-s levels spread more than 5 dB (evenness) were moved: Metro_1
+# at 90 s (6.1 dB) to 229.5 s (4.2 dB); Bus_1 has no steady window left beside bus-1, so its second bed became
+# station-4 (0.9 dB).
+BEDS3_DROPPED = ['bus-2']
+BEDS3 = {
+    'station-2': ('Station_1', 'demand', 'station', 'PSTATION', 100.0), 'station-3': ('Station_1', 'demand', 'station', 'PSTATION', 170.0),
+    'metro-2': ('Metro_1', 'demand', 'station', 'TMETRO', 229.5), 'metro-3': ('Metro_1', 'demand', 'station', 'TMETRO', 160.0),
+    'station-4': ('Station_1', 'demand', 'station', 'PSTATION', 238.5),
+    'kitchen-2': ('Kitchen_1', 'demand', 'hum', 'DKITCHEN', 75.0), 'kitchen-3': ('Kitchen_1', 'demand', 'hum', 'DKITCHEN', 145.0),
+    'living-2': ('LivingRoom_1', 'demand', 'hum', 'DLIVING', 110.0),
+    'office-2': ('Office_1', 'demand', 'hum', 'OOFFICE', 5.0), 'office-3': ('Office_1', 'demand', 'hum', 'OOFFICE', 75.0),
+    'hallway-1': ('Hallway_1', 'demand', 'hum', 'OHALLWAY', 10.0),
+    'square-2': ('Square_1', 'demand', 'street', 'SPSQUARE', 5.0), 'street-3': ('Traffic_1', 'demand', 'street', 'STRAFFIC', 10.0),
+    'park-1': ('Park_1', 'demand', 'street', 'NPARK', 10.0),
+    'babble-4': ('Babble_1', 'freesound', 'babble', 'crowd', 10.0), 'babble-5': ('Babble_4', 'freesound', 'babble', 'crowd', 4.0),
+}
 PARTY_S = 128 * 60 / 124     # 128 beats at 124 bpm (8 cycles of the 16-beat bass line) = 61.9 s
 V1_TRAIN = ['cafe', 'hall', 'street', 'square', 'station', 'metro', 'babble', 'hum']   # 1.0 loops, superseded
 
@@ -193,6 +213,19 @@ def main():
         a = window(x, k, n, LOOP2_S + XFADE_S)
         put2(res, cid, 'ms-snsd', vid, bed, cat, scene, make_loop_n(x[a:], LOOP2_S), log,
              f'{fname}.wav @ {a / SR:.1f} s')
+    for bed in BEDS3_DROPPED:
+        old = res.get(f'ms-snsd.demand.bed.{bed}')
+        if old and old.get('ok'):
+            res.put(dict(old, ok=False, note='uneven window (0.5-s levels spread over 5 dB); replaced'))
+    for bed, (fname, vid, cat, scene, start) in BEDS3.items():
+        cid = f'ms-snsd.{vid}.bed.{bed}'
+        old = res.get(cid, {})
+        if old.get('ok') and old.get('source') == f'{fname}.wav @ {start:.1f} s' and wav_path(cid).exists():
+            continue
+        x = cache.setdefault(fname, load_audio(CORPORA / 'ms-snsd' / 'wav' / f'{fname}.wav'))
+        a = int(start * SR)
+        assert a + int((LOOP2_S + XFADE_S) * SR) <= len(x), (bed, start, len(x) / SR)
+        put2(res, cid, 'ms-snsd', vid, bed, cat, scene, make_loop_n(x[a:], LOOP2_S), log, f'{fname}.wav @ {a / SR:.1f} s')
     cid = 'synth.earshot.bed.party-1'
     if not (res.get(cid, {}).get('ok') and wav_path(cid).exists()):
         beat = club_beat(length=PARTY_S)                 # whole bass cycles: seamless at the loop point
