@@ -195,8 +195,43 @@
   function setRec(r) { memRec = r || null; }
   function now() { return Date.now(); }
 
+  // ---- sound packs of a game plan (PLAN-v1.1 D1; review RV11-code H1)
+  /** Names of the packs that hold the clips some trials play (their sound and the replays after them), sorted. */
+  function clipPacksOf(trials) {
+    var man = ES.data && ES.data.manifest && ES.data.manifest.clips, out = {};
+    if (!man) return [];
+    function walk(x, depth) {
+      if (x === null || x === undefined || depth > 12) return;
+      if (typeof x === 'string') { var c = Object.prototype.hasOwnProperty.call(man, x) ? man[x] : null; if (c && c.pack) out[c.pack] = 1; return; }
+      if (Array.isArray(x)) { for (var i = 0; i < x.length; i++) walk(x[i], depth + 1); return; }
+      if (typeof x === 'object') for (var k in x) if (Object.prototype.hasOwnProperty.call(x, k)) walk(x[k], depth + 1);
+    }
+    (trials || []).forEach(function (t) { if (t) { walk(t.audio, 0); walk(t.feedback, 0); } });
+    return Object.keys(out).sort();
+  }
+  /** A game plan (the weekly, the daily minute, a yardstick) names its pack phase and packs the way the planner's
+      plans do (ES.engine.packsNeeded): its trials are made outside any first-day phase (the weekly and the daily minute
+      are identical for everyone; a yardstick comes after the measuring week), so each set reads 'all' packs, and
+      set.clipPacks names exactly the packs its fixed trials play from, for the shell's gate to load before the first
+      trial (a babble or a bed can come from another exercise's pack). Returns the plan. */
+  function withPacks(plan) {
+    if (!plan || !Array.isArray(plan.sets)) return plan;
+    var fn = E().packsNeeded, all = {};
+    plan.phase = 'all';
+    plan.sets.forEach(function (s) {
+      s.packs = 'all';
+      var ts = [];
+      if (typeof s.make === 'function') for (var i = 0; i < (s.trials | 0); i++) { try { ts.push(s.make(i)); } catch (e) { break; } }
+      s.clipPacks = clipPacksOf(ts);
+      s.clipPacks.forEach(function (n) { all[n] = 1; });
+    });
+    try { (typeof fn === 'function' ? fn(plan, { phase: null }) || [] : []).forEach(function (n) { all[n] = 1; }); } catch (e) { /* no pack table */ }
+    plan.packs = Object.keys(all).sort();
+    return plan;
+  }
+
   ES.game.core = { learner: learner, setLearner: setLearner, settings: settings, headphones: headphones, dialDef: dialDef,
     ctxKey: ctxKey, model: model, est: est, predict: predict, comfortLevel: comfortLevel, levelText: levelText, fmtDb: fmtDb,
-    claim: claim, testedMax: testedMax, setTested: setTested, Z: Z, phrase: phrase,
+    claim: claim, testedMax: testedMax, setTested: setTested, Z: Z, phrase: phrase, clipPacksOf: clipPacksOf, withPacks: withPacks,
     fmtM: fmtM, num: num, harder: harder, ability: ability, rec: rec, update: update, setRec: setRec, now: now, MINUS: MINUS };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -96,9 +96,10 @@
   function plan(day) {
     day = validDay(day) ? day : dayKey();
     var st = route(day);
-    return { kind: 'daily', title: 'Daily minute', day: day, learn: false, done: { name: 'daily', params: { day: day, after: true } },
+    // its packs as the planner names them, plus the exact packs of its trials (D1; review RV11-code H1)
+    return K().withPacks({ kind: 'daily', title: 'Daily minute', day: day, learn: false, done: { name: 'daily', params: { day: day, after: true } },
       sets: [{ exId: st.ex, trials: st.ramp.length, kind: 'daily', day: day, venue: st.venue, learn: false, interlude: null,
-        title: 'Daily minute · ' + st.name + ' · ' + st.exName, make: function (i) { return copy(trials(day)[i]); } }] };
+        title: 'Daily minute · ' + st.name + ' · ' + st.exName, make: function (i) { return copy(trials(day)[i]); } }] });
   }
 
   // ---- results

@@ -105,7 +105,8 @@
         made[i] = t;
         return JSON.parse(JSON.stringify(t));
       } };
-    return { kind: 'yardstick', title: 'Yardstick · ' + exName(ex), learn: false, sets: [set], done: { name: 'progress', params: { yard: ex } } };
+    // its packs as the planner names them, plus the exact packs of its trials, made now (D1; review RV11-code H1)
+    return K().withPacks({ kind: 'yardstick', title: 'Yardstick · ' + exName(ex), learn: false, sets: [set], done: { name: 'progress', params: { yard: ex } } });
   }
   /** Slots right and slots answered in a set's results (set-aside trials leave out). */
   function score(results) {

@@ -178,7 +178,8 @@
       return { exId: s.ex, trials: s.ramp.length, kind: 'weekly', week: wk, stop: s.k, venue: s.venue, interlude: null, learn: false,
         title: 'Weekly · ' + s.name + ' · ' + s.exName, make: function (i) { return copy(trials(wk, s.k)[i]); } };
     });
-    return { kind: 'weekly', title: 'Weekly Night Out', week: wk, practice: !!done, learn: false, sets: sets, done: { name: 'weekly', params: { week: wk, after: true } } };
+    // its packs as the planner names them, plus the exact packs of its trials (D1; review RV11-code H1)
+    return K().withPacks({ kind: 'weekly', title: 'Weekly Night Out', week: wk, practice: !!done, learn: false, sets: sets, done: { name: 'weekly', params: { week: wk, after: true } } });
   }
   function copy(t) { return JSON.parse(JSON.stringify(t)); }
 
