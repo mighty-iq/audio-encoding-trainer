@@ -116,7 +116,7 @@
       if (typeof api.flow === 'function') api.flow(sc); else set.sc = sc;   // the set's log entry comes from flow.end
     }
     var learn = !(sc && sc.learn === false), recentTV = [];
-    function done() { if (!view.dead) { view.dead = true; if (typeof api.done === 'function') api.done({}); } }
+    function done() { if (!view.dead) { view.dead = true; game = null; if (typeof api.done === 'function') api.done({}); } }
     function counts() {
       var r = (set && set.results) || [], t = r.filter(function (x) { return x.focus === 'ceil'; });
       return { trace: t.length, fin: t.filter(function (x) { return x.correct; }).length, search: r.length - t.length };
@@ -131,6 +131,7 @@
       search();
     }
     function show(h) { view.cur = h; h.done.then(function (out) { if (out && !out.aborted) next(); }); }
+    function playing(what) { game = what; }
     /* -- Trace -- */
     function trace() {
       var T = TR(), lr = sc ? sc.lr : lrn(), st = traceState();
@@ -143,6 +144,7 @@
       if (!b || !b.live) { mode = 'search'; nS = nAll; search(); return; }   // no material for a board: Search instead
       recentTV.unshift(b.voice); if (recentTV.length > 3) recentTV.pop();
       var spec = T.spec(b);
+      playing('trace');
       try { if (api.level) api.level(traceLevel(b)); if (api.progress) api.progress(); } catch (e) { /* the bar is optional */ }
       show(TV().run(host, b, { onResult: function (res, resp) {
         var out = { notes: [], meter: null }, t = tallyOf(set.index);
@@ -163,6 +165,7 @@
       try { b = T.board(ES.core.rng(seed), T.fresh(), { practice: true, seed: seed, headphones: !!settings.headphones, learner: sc ? sc.lr : lrn(), packs: sc && sc.packs }); } catch (e) { report('trace.practice', e); }
       function passed() { var st = traceState(); st.prac = Math.max(1, st.prac); st.at = Date.now(); T.save(lrn(), st); saveL(); }
       if (!b || !b.live) { passed(); next(); return; }
+      playing('trace');
       if (api.level) api.level('Practice');
       if (api.practice) api.practice(true);                // not "trial 1 of n": the bar, heading and Pause say practice (FRESH-B L7)
       // after an unfinished practice board the player chooses: another try, or the set (fix3-ui: the two-minute start)
@@ -186,6 +189,7 @@
       if (!spec) { if (mode === 'mix') { nS = 0; next(); } else done(); return; }
       if (spec.seed == null) spec.seed = sc.seed + ':' + sc.i;
       spec.ex = 'seek';
+      playing('search');
       try { if (api.level) api.level(sess.levelText(spec)); if (api.progress) api.progress(); } catch (e) { /* the bar is optional */ }
       show(SC().run(host, spec, { score: function (t, r) { return E().flow.answer(sc, t, r).result; },
         onResult: function (res, resp) {
@@ -200,6 +204,7 @@
       if (!spec) { if (set) set.practiced = true; searchScene(); return; }
       spec.ex = 'seek';
       if (spec.seed == null) spec.seed = rng.seed;
+      playing('search');
       if (api.level) api.level('Practice');
       if (api.practice) api.practice(true);
       view.cur = SC().run(host, spec, { practice: true, score: function (t, r) { return E().score(t, r); },
@@ -214,7 +219,7 @@
     }
     next();
     return { pause: function () { if (view.cur) view.cur.pause(); }, resume: function () { if (view.cur) view.cur.resume(); },
-      abort: function () { view.dead = true; if (view.cur) view.cur.abort(); },
+      abort: function () { view.dead = true; game = null; if (view.cur) view.cur.abort(); },
       state: function () { return view.dead ? 'done' : view.cur ? view.cur.state() : 'loading'; }, peek: function () { return view.cur ? view.cur.peek() : null; } };
   };
   M.run = function (host, spec, cfg) { return SC().run(host, spec, cfg); };   // one Search scene outside a set (tests, previews)
@@ -256,8 +261,27 @@
     });
   }
 
-  /* ---- Help: both games, the study behind Trace with its dose, the Trace meter now, Seek weeks ---- */
-  M.helpBody = function (el) { addCards(); K().helpBody(M, el); traceHelp(el); return el; };
+  /* ---- Help: both games, the study behind Trace with its dose, the Trace meter now, Seek weeks. fix4-ui (FRESH-C 4):
+     the game being played comes first (Trace, the main game, when none is): the goal, then that game's part. ---- */
+  var game = null;                                         // 'trace' | 'search' while a board or a scene is on screen
+  M.helpBody = function (el) {
+    addCards();
+    var u = U(), kit = u.el('div'), tr = u.el('div');
+    K().helpBody(M, kit); traceHelp(tr);
+    var nodes = Array.prototype.slice.call(kit.childNodes), g = { lead: [], dials: [], tips: [], bet: [], why: [] }, at = 'lead';
+    nodes.forEach(function (n, i) {
+      var cls = n.classList || { contains: function () { return false; } }, nx = nodes[i + 1], nc = nx && nx.classList;
+      if (i === 0) { g.lead.push(n); return; }
+      if (n.tagName === 'H3') at = nc && nc.contains('help-dials') ? 'dials' : nc && nc.contains('tips') ? 'tips' : at;
+      else if (cls.contains('bet')) at = 'bet';
+      else if (cls.contains('help-why')) at = 'why';
+      g[at].push(n);
+    });
+    var trace = Array.prototype.slice.call(tr.childNodes), search = g.dials.concat(g.why);
+    var order = game === 'search' ? [g.lead, search, g.tips, g.bet, trace] : [g.lead, trace, g.tips, g.bet, search];
+    order.forEach(function (list) { list.forEach(function (n) { el.appendChild(n); }); });
+    return el;
+  };
   var helpSheet = null;
   M.openHelp = function (opts) {
     addCards();

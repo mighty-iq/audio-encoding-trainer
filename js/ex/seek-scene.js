@@ -317,6 +317,7 @@
       try { res = cfg.score(spec, response); } catch (e) { report('score', e); }
       if (!res || !res.slots) res = E().score(spec, response);
       st.panel.mark({ slots: [res.slots[1]] });
+      phase('feedback');                    // fix4-ui (FRESH-C 12): the bar, recounted when the scene is recorded, shows this scene
       if (cfg.onResult) { try { cfg.onResult(res, response); } catch (e) { report('record', e); } }
       feedback(res, response);
     }

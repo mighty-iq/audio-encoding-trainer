@@ -232,3 +232,9 @@ DECISIONS.md: the law (15 dB by 3 m, d0 0.4 m), the ratchet steps, the catch and
   voices-own: 44 px consent row.
 - Measured: Echo's first scored trial 35.8 s (machine); Seek's first scored board 21.2 s after the tutorial opens
   (immediate taps, the practice traced in 7 s).
+
+## 2026-12-04 09:26 UTC — fix4-ui (brief docs/dev/briefs/fix4-ui.md)
+- Seek (FRESH-C 2, 4, 12): the board's button reads "Give up and show the path" (aria: counts as not finished, or
+  practice: not counted); Help opens on the game on screen (Trace, the main game, when none is: goal, Trace part,
+  tips, bet, then Search's dials and why; Search first during a Search scene); Trace boards and Search scenes enter
+  'feedback' before they are recorded, so the bar and heading show the board just played, not the next one.

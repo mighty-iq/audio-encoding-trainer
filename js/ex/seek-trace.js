@@ -168,7 +168,7 @@
       var t = now(), q = tr.add(st.pos.x, st.pos.y, t), m = TT.mixAt(board, q.d);
       st.snr = m.snrDb; st.lp = m.lpHz; scene.mix(m.snrDb, m.lpHz);
       phase('trace', st.keys ? 'Tracing… the arrow keys move you.' : touch() ? 'Tracing… lift your finger to pause.' : 'Tracing… let go of the mouse to pause.');
-      buttons([['Show the path', 'ghost', 'tr-give', function () { if (tr.activeMs(now()) > 0) finish('gave up'); }]]);
+      buttons([giveUp()]);
       arm(); framesOn(); clock();
     }
     /** The time left, in 1-s steps while tracing (fix3-ui, FRESH-B H1); it holds while the board is paused. */
@@ -191,7 +191,13 @@
       quiet(false);
       phase('lifted', text || pausedText());
       say(status.textContent);
-      buttons([['Show the path', 'ghost', 'tr-give', function () { if (tr.activeMs(now()) > 0) finish('gave up'); }]]);
+      buttons([giveUp()]);
+    }
+    /** fix4-ui (FRESH-C 2): the button ends the board and shows the path, and its words say so: a scored board ends as
+        not finished, like one whose time ran out. */
+    function giveUp() {
+      return ['Give up and show the path', 'ghost', 'tr-give', function () { if (tr.activeMs(now()) > 0) finish('gave up'); },
+        { 'aria-label': 'Give up this board and show the path' + (cfg.practice ? ' (practice: not counted)' : ': it counts as not finished') }];
     }
     function stopScene() { if (scene) { try { scene.stop(); } catch (e) { /* ignore */ } st.stops++; } st.live = false; }
     /** RV11-a11y L8: a keyboard player goes on with the arrow keys, a mouse player from the dot. */
@@ -300,6 +306,7 @@
         correct: res.finished, prop: res.prog, intrusions: 0, mode: 'trace', trace: res };
       var response = { mode: 'trace', why: why, err: res.err, prog: res.prog, ms: res.ms, trail: st.trail.length, starts: st.starts, frames: fs };
       var out = null;
+      phase('feedback');                    // fix4-ui (FRESH-C 12): the bar, recounted when the board is recorded, shows this board
       try { out = cfg.onResult ? cfg.onResult(result, response) : null; } catch (e) { report('record', e); }
       feedback(res, result, response, out || {});
     }
