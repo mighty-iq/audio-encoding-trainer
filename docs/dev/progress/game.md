@@ -326,3 +326,65 @@ two sittings a week" after a season and a Lab re-check after 4–6 weeks (Whitto
 - B (2b3cc85): stress steps (d.stressFrom, meta.stress: Crowd's pace ±50 % and beyond, the uneven talker's matching
   steps) count toward no mark, best or next mark: marks.js countTop stops the careful gain below them; meters never
   aim inside them. Unit game-v11 +1 (a ±65 % pace estimate confirms marks up to ±35 % only).
+
+## 2026-12-04 01:08 UTC — fix3-game (brief docs/dev/briefs/fix3-game.md) — intent, written before the code
+Tasks: (1) R16 the level counts growth (start rungs = "where you started", later rungs need a fixed-window careful value
+one step past the frozen start on two training days; simlib truth per mark; new-seed 12+12 × 56-day check; save
+migration); (2) R14 c memoryPossible trials skipped by marks/level/bests/yardsticks; (3) C11-01 mark step words
+(half a level …) + game-v11 test + marks.js header; (4) C11-02 season texts (both placebo-controlled game studies);
+(5) C11-09 daily Chimera line in the fixed form; (6) C11-11 season goal = exercise trained most in the last 14 days;
+(7) FRESH-B M6 week/rhythm counts only sittings with a complete set. Lead 01:05: RV11-code H1 — daily, yardstick (and
+weekly) plans get packs like the planner (plan.phase/packs, set.packs 'all') plus set.clipPacks = exact packs of the
+fixed trials' clips; the gate (fix3-core) is asked to read clipPacks.
+Resume: check `git log -- js/game` for the fix3 commits; numbers go in the final note of this section.
+- (later) H1 committed ed74aac (01:11 UTC) and 6d942b0 (01:18 UTC) (core.withPacks; set.packs 'all', set.clipPacks; unit game-fix3). R16 "before" on the
+  unchanged code (new seeds fix3-before:stalled / :improver, 12 + 12 × 56 days, /tmp script, level carried to the
+  checkpoint days): median level days 7/14/28/42/56 stalled 0/14/21/26/29, improvers 0/11/20/27/32; players holding a
+  mark above their true ability (per mark, old truth) stalled 9/12, improvers 8/12; marks 99 % rungs.
+- Lead 01:20 (RV11-a11y lows: cast Hear buttons ≥ 44 px, plan picker radios → buttons with aria-pressed, season goal
+  as text) and 01:31 (use ES.engine.packs.packsOf; wrap fixed-set generation in the items data scope fromPacks, name
+  to follow) queued.
+- (later) R16 in progress (uncommitted: marks.js, recap.js, record.js, ui.js, season.js, rhythm.js, migrate.js v3,
+  screen-season/ui-home/screen-daily/screen-weekly texts, game-simlib.mjs). Findings so far (seed fix3-a, 12 + 12 ×
+  56 days): engine posteriors are too wide to certify one step per dial (s ≈ 0.8–1.5 levels, Crowd tmr ≈ 3.4 dB);
+  simulated improvers' true gain since the start ≈ 1 step by day 56; non-learner posterior means drift harder
+  (Δm up to 2 steps on swell, pace, tmr, repair gap). Variants: careful gain (z 1.28) on rungs and steps → everyone 0;
+  literal (careful value vs careful start) → 6 vs 9.5, every player holds an unsupported mark; step marks below
+  z 1.28 make improvers' marks unsupported (zs 0.75: 12.5 % of players). Candidate: rung/mastery gate zg 0.25 (gain
+  Δm − 0.25·√(s_w² + s0²) ≥ 1 step, capped at the hardest level heard − start mean), step marks zs 1.28 → medians
+  0 vs 1 at day 56, unsupported counted marks 0 %; start marks (shown, not counted) unsupported for 50 % of players
+  (15 of ~600, engine bias; startMinN 50 only brings it to 33 %). Seeds fix3-b/c/d running (/tmp/fix3g_r16_seeds.log).
+- (later) lead 01:50 adds RV11-play P3, P4, P7, P8, P17, P18, P19, P20 (text) — queued after R16. R16 numbers so
+  far with zg 0.25 / zs 1.28: seeds fix3-a/b/c/d, calib-r16 pass (non-learners 0, improvers 1–2 at day 56;
+  unsupported counted marks 0–4.2 %), seed fix3-before fails (0.5 vs 1, 12.5 %): per-dial estimates drift (far.dist
+  estimate 4 levels above a stalled player's truth). Looking for a sturdier growth test.
+- (later; checked with date -u at 02:37 UTC) R16 rule settled (P in marks.js: winN 50, zg 0.25, corr 0.5, zs 1.28): a later rung (and a venue mastery,
+  a Trace ceiling) counts when the window's careful value is past it, the dial's gain Δm − 0.25·√(s_w² + s0²) is at
+  least one step and the exercise's mean Δm over its dials with a start is at least half a step; steps beyond the
+  start keep z 1.28. Also done (uncommitted): R14 c skips, step words, season texts, Chimera lines (daily, weekly),
+  season goal (most trials in 14 days, distinct options, built when looked at), sittings (complete training sets
+  only), RV11-play P3 (start said once; venue marks one a day per line unless played there), P4, P7 (room gifts),
+  P8, P17 (bar holds its best), P19, P20 text; record v3 (migration clears unconfirmed passes); a11y L6/L7/L9 and H1
+  committed earlier. Unit game- all pass; game-calib passes (seed calib-r16). Next: full unit run, browser suite,
+  commit, DECISIONS, requests (shell sittings rule, guide wording).
+
+## 2026-12-04 02:49 UTC — fix3-game done (commits ed74aac, 6d942b0, 49b5870, e134083)
+- R16 (marks.js P: winN 50, zg 0.25, corr 0.5, zs 1.28; tests/unit/game-simlib.mjs `--r16`). Median level days
+  7/14/28/42/56, 12 non-learners + 12 improvers × 56 days:
+  before (unchanged code, seed fix3-before): non-learners 0/14/21/26/29, improvers 0/11/20/27/32;
+  after (same seed): non-learners 0/0/0/0/0, improvers 0/0/0/0.5/1 (any counted mark by day 56: 25 % vs 75 %; mean
+  level 0.33 vs 1.08); players holding a counted mark their ability does not support: 8.3 % (2 of 24).
+  Other seeds after: calib-r16 0 vs 1, 0 % (the unit check); fix3-e 0 vs 1, 4.2 %; fix3-a 1 vs 1 (fails the ratio),
+  4.2 %; 36 + 36 (fix3-big, earlier engine state) 42 % vs 53 % with a mark, mean 0.67 vs 1.06, 1.4 %. Start marks
+  (shown, not counted) are unsupported for 21–42 % of players (about 2 % of start marks; engine bias).
+- Honest reading: the level now counts growth (26–29 vs 32–35 before), but simulated improvers gain about one step per
+  dial after week one while the engine's posterior SD is 2–3 steps and non-learners' means drift harder after their
+  start, so discrimination is about 2 : 1 in means and the 10 % median check passes through the medians' discreteness,
+  not on every seed. Stricter gates (z 1.64 on the claim, zg 0.5, three passes, a later start) lower both groups alike;
+  looser ones let non-learners through. The engine side is in requests.md (fix3-engine). The sims move while the
+  engine changes in the working tree: the same seed gave 36 %/58 % and later 42 %/53 %.
+- Tests: unit game- 85/85 (game-fix3 new: 9); full unit 480/481 (engine-core-plan planner B1 fails: fix3-engine's
+  planner work in progress); browser `tools/with-browser.sh python3 tests/e2e/run_all.py --only=game` 208/208.
+- Open: requests.md 02:38 (fix3-ui: the shell's session count and recOf's memoryPossible; lead: guide wording;
+  fix3-engine: estimate drift); fix3-core reads set.plan.clipPacks in the gate (01:09); P3's optional cap on new marks
+  per set not added (with R16 a set confirms few marks).
