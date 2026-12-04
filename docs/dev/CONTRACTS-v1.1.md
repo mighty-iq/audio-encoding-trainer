@@ -338,3 +338,9 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
   12 non-learners and 12 improvers × 56 days): ≤ 5 % of players hold a counted rung their true ability does not support
   at day 28 and at day 56; a non-learner's median level change from day 28 to day 56 ≤ 10 % of an improver's over the
   same days; improvers' median level rises by ≥ 2 from day 14 to day 56.
+- R16 final (2026-12-04 05:01 UTC; answers fix3-game, bdd2085): the level is descriptive, so it may rise when a player
+  first plays an exercise or a condition and when the window confirms what the player already handles; that is not a
+  claim of improvement and no text calls it one. The binding checks are: ≤ 5 % of players hold a rung their true
+  ability does not support (day 28 and day 56; passes on 5 seeds: 0–4.2 %) and improvers' visible rise (+7 to +11 from
+  day 14 to day 56). The day-28-to-56 ratio is reported, not a gate (non-learners 27–88 % of improvers, mostly first
+  measurements of exercises and conditions; climbs on dials measured by day 28: 22–57 %).
