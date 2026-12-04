@@ -330,6 +330,18 @@ def crowd_alts(items):
     return items
 
 
+def sus_alts(items):
+    """Strange: an accented voice that missed one or a few sentences also tries x0.85 (hm_psi's 'muddle' was heard
+    as 'mother' at x0.9 to x1.2 and passed at x0.85 and x0.8); voices that missed most of their set are not retried."""
+    for it in with_alts(items):
+        if it['voice'] in SUS_SLOWER:
+            it['alts'].append({'id': it['id'] + '-s85', 'speed': 0.85, 'clause': 0.2})
+    return items
+
+
+SUS_SLOWER = {'hm_psi', 'pf_dora', 'if_sara'}
+
+
 JOBS.update({'crowd14': lambda: crowd_alts(job_crowd14()), 'far14': lambda: with_alts(job_far14()),
-             'sus14': lambda: with_alts(job_sus14()), 'repair14': lambda: with_alts(job_repair14()),
+             'sus14': lambda: sus_alts(job_sus14()), 'repair14': lambda: with_alts(job_repair14()),
              'echo14': lambda: with_alts(job_echo14())})

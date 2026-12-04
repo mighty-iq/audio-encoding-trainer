@@ -169,7 +169,8 @@ def main(argv):
     rec = None
     packs, manifest, stats, rejects = {}, {}, {}, []
     lilt = Results('lilt') if (WORK / 'db' / 'lilt.jsonl').exists() else None   # D9 gate (lilt_gate.py)
-    for r in rows():
+    rows_all = rows()
+    for r in rows_all:
         cid = r['id']
         kind, (kbps, abr) = r['kind'] if r['kind'] in ('bed', 'rir') else 'speech', kbps_of(r)
         data, y, m = encode(cid, cache, kind, kbps, abr)
@@ -211,6 +212,24 @@ def main(argv):
         s['clips'] += 1
         s['bytes'] += len(data)
         s['dur'] += m['dur']
+    # R14: a clip rejected here can leave its crossed set incomplete; such a set leaves this pack whole (its other
+    # clips stay rendered), so validate never sees a cue with fewer than four answers
+    rej = {rj['id'] for rj in rejects}
+    r14rows = [r for r in rows_all if 'r14' in (r.get('tags') or []) and r['id'] in manifest]
+    if rej and r14rows:
+        keep2, rep2 = r14.select(r14rows)
+        ids2 = {r['id'] for r in keep2}
+        for r in r14rows:
+            if r['id'] not in ids2:
+                e = manifest.pop(r['id'])
+                s2 = stats[e['pack']]
+                s2['clips'] -= 1
+                s2['bytes'] -= len(base64.b64decode(packs[e['pack']].pop(r['id'])))
+                s2['dur'] -= e['dur']
+                log('DROP (set incomplete after MP3 ASR)', r['id'])
+        rep = json.load(open(WORK / 'r14_sets.json'))
+        rep.update({'complete': dict(rep2['complete']), 'after_mp3': rep2['dropped']})
+        json.dump(rep, open(WORK / 'r14_sets.json', 'w'), indent=1)
     # clips the recogniser misses after MP3 coding go back to their render step (marked not ok)
     for rj in rejects:
         db = Results(rj['db'])
