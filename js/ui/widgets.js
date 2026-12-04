@@ -7,10 +7,15 @@
   var U = ES.core.util;
   var RING_SEGMENTS = 5, GOOD_RHYTHM = [4, 5];   // one number for the ring, the guide and PLAN.md (RV C29)
 
-  /** One definition of a session everywhere (round 2): at least one answered trial. Sessions logged from now on
-      carry `answered`; older entries count when any set has n ≥ 1. */
+  /** One definition of a session everywhere: the game's sitting rule when it is there (a set with an answer, not
+      partial, not fixed: daily, weekly, yardstick); else at least one answered trial (round 2). */
   function counts(s) {
     if (!s) return false;
+    // FRESH-B M6, RV11-play P18 (fix3-game): a sitting counts when one of its sets has an answer, is not partial and is
+    // not a fixed set; the game's rhythm.sitting(s) says so, so the ring, the plan line and the game always agree
+    var R = ES.game && ES.game.rhythm;
+    // (a demo session, counted only while the voice exercises are not installed, keeps the shell's own rule)
+    if (R && typeof R.sitting === 'function' && !s.demo) { try { return !!R.sitting(s); } catch (e) { /* the shell's own rule below */ } }
     if (typeof s.answered === 'number') return s.answered >= 1;
     return (s.sets || []).some(function (x) { return x && (x.n | 0) >= 1; });
   }

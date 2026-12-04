@@ -137,6 +137,7 @@
     if (result.isCatch) rec.notThere = true;
     if (result.again) rec.again = true;
     if (result.mode === 'type') rec.typed = true;
+    if (trial.meta && trial.meta.memoryPossible === true) rec.memoryPossible = true;   // R14 (c): the game skips such results
     return rec;
   }
 
