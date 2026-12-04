@@ -62,6 +62,8 @@
       T.audiomnist ? notice('AudioMNIST (MIT)', T.audiomnist) : null,
       // RV11-stimuli S11-04: the measured rooms' licence and the word lists' notices travel with every copy
       T.apache ? notice('Apache License 2.0 (measured room responses, OpenSLR 28; Kokoro-82M voices)', T.apache) : null,
+      // RV11b-stimuli S11b-09 (fix4-items' request): the measured rooms' own MIT notice beside the Apache one
+      T.air ? notice('Aachen Impulse Response database (MIT)', T.air) : null,
       T.scowl ? notice('SCOWL word lists (data/phon.js)', T.scowl) : null,
       T.wordnet ? notice('WordNet 1.6 (in SCOWL’s inflection database)', T.wordnet) : null,
       ES.ui.w.footer()

@@ -117,7 +117,7 @@
     var wrap = U.el('div', { class: 'wrap results' }, [
       U.el('p', { class: 'eyebrow mono' }, 'Set ' + (set.index + 1) + ' of ' + S.sets.length + ' · ' + info.name),
       U.el('h1', { class: 'h-big', 'data-autofocus': '', 'data-headline': T.multi ? 'answers' : 'trials' }, head),
-      T.multi ? U.el('p', { class: 'hint', 'data-trials-line': '' }, T.right + ' of ' + U.plural(T.trials, 'trial') + ' fully right' + (T.partial ? ', ' + T.partial + ' partly right' : '') + '.') : null,
+      T.multi ? U.el('p', { class: 'hint', 'data-trials-line': '' }, (T.right + ' of ' + T.trials + ' trials fully right' + (T.partial ? ', ' + T.partial + ' partly right' : '') + '.').replace(/ of 1 trials /, ' of 1 trial ')) : null,
       ES.ui.w.glyphRow(set.results),
       T.aside ? U.el('p', { class: 'hint', 'data-aside-line': '' }, (T.aside === 1 ? '1 answer came' : T.aside + ' answers came') + ' faster than your own quickest answers, so ' + (T.aside === 1 ? 'it was' : 'they were') + ' set aside, not scored.') : null,
       levelLine(set, entry) || minutes() ? U.el('p', { class: 'facts mono' }, [minutes() ? 'Active ' + U.fmtClock(set.activeMs || 0) : '', minutes() && levelLine(set, entry) ? ' · ' : '', levelLine(set, entry)]) : null,

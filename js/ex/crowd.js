@@ -65,9 +65,13 @@
   function where(az) { return ES.ui && ES.ui.field && ES.ui.field.where ? ES.ui.field.where(az) : 'ahead'; }
   function spatial(t) { return !!(t.audio && t.audio.spatial && t.audio.spatial !== 'mono'); }
   /** How the feedback names the voice to follow: "Comet", "the first voice", "the voice on your left". */
+  /* fix4-ui (RV11b-stimuli S11b-08, fix4-items' request): under R14 a voice has one call sign, often a name usually
+     given to the other sex, so the texts name the voice by what it says ("the voice that says “Daisy”", "“Daisy”"),
+     never as a person to look for by sex. */
+  function qcs(cs) { return '“' + cs + '”'; }
   function subject(t) {
     var cs = callSign(t), cue = cueOf(t);
-    if (cs) return cs;
+    if (cs) return qcs(cs);
     if (cue === 'preview') return 'the first voice';
     if (cue === 'location') return 'the voice ' + where(targetAz(t));
     return 'the voice you follow';
@@ -106,7 +110,7 @@
     k.clusterSamePlace(vs, 1.5);
     base.voices = vs;
     base.maxDist = 2.6;
-    base.title = (cs ? 'Voice to follow: ' + cs : 'The voice to follow is red') + '; ' +
+    base.title = (cs ? 'Voice to follow: ' + qcs(cs) : 'The voice to follow is red') + '; ' +
       (vs.length - 1) + (vs.length === 2 ? ' other voice' : ' other voices') + (same ? ', all from the same place' : '');
     return base;
   }
@@ -120,7 +124,7 @@
       var v = k.verb(t);                       // 'type' in a typed round (1.1 M4)
       t.question.prompt = cue === 'preview' ? 'Follow the voice you hear first: ' + v + ' the ' + what + ' it says next.'
         : cue === 'location' ? 'Follow the voice ' + where(targetAz(t)) + ': ' + v + ' its ' + what + '.'
-        : 'Follow ' + (cs || 'the red voice') + ': ' + v + ' its ' + what + '.';
+        : 'Follow ' + (cs ? 'the voice that says ' + qcs(cs) : 'the red voice') + ': ' + v + ' its ' + what + '.';
     }
     t.picture = picture(t);
     t.feedback = t.feedback || {};
@@ -128,10 +132,10 @@
     // replay (there is no voice to play alone); its question, picture and keys stay as on every trial
     var none = !!(t.meta && t.meta.catch);
     var said = none ? '' : k.slotsOf(t).map(function (s) { return s.answer; }).join(', ');
-    if (said) t.feedback.text = (cs ? cs + ' (red)' : 'The red voice') + ' said ' + k.q(said) + '.';   // shown with the worked example
+    if (said) t.feedback.text = (cs ? qcs(cs) + ' (red)' : 'The red voice') + ' said ' + k.q(said) + '.';   // shown with the worked example
     // 1.0.1 (plan A5): the crowd again, with the words on screen, first (1.0's "The crowd again" was that sound)
     var alone = k.findReplay(t, /alone/i);
-    t.feedback.replays = k.withWords(t, none ? [] : [{ label: (cs || 'The voice you follow') + ' alone', audio: alone ? alone.audio : k.audioAlone(t.audio) }]);
+    t.feedback.replays = k.withWords(t, none ? [] : [{ label: (cs ? qcs(cs) : 'The voice you follow') + ' alone', audio: alone ? alone.audio : k.audioAlone(t.audio) }]);
     return t;
   };
   /** Feedback after scoring: the intrusion message when a picked word came from another voice; after a miss the

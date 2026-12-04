@@ -32,9 +32,10 @@
           : 'A voice says a name, a word and a number, and the word is lost under a burst of noise or a gap. Listen to the whole phrase, then tap the word that was there.' + laterNote(),
         dials: {
           gap: 'How much of the lost word is covered.',
-          // R14 (fix3-items): a sentence frame narrows the gap to a kind of thing; every option of four fits it. fix4-ui
-          // (RV11b-C2): at the six-option step two endings of other sentences join them (js/engine/items/common.js pairMore)
-          context: full ? 'How much the rest of the sentence narrows the gap: to a kind of thing (strong), or hardly at all (little). With four options every option fits the sentence, so the sound decides which word it was; at the six-option step two words from other sentences join them.' : false,   // no context in call-sign phrases
+          // R14 (fix3-items): a sentence frame narrows the gap to a kind of thing; every option of four fits it. RV11b-C2:
+          // since fix4-items' publish (a26c86e, S11b-04) the six-option step adds the frame's own two unshipped endings
+          // (vocab.sixExtra: same class in strong frames, rhymes in little-context ones), so every option fits there too
+          context: full ? 'How much the rest of the sentence narrows the gap: to a kind of thing (strong), or hardly at all (little). Every option fits the sentence, also at the six-option step; the sound decides which word it was.' : false,   // no context in call-sign phrases
           gate: 'The whole ' + (full ? 'sentence' : 'phrase') + ' switches on and off; less of it is kept.',
           fill: 'Noise lets your hearing fill in; silence makes the cuts obvious. Past silence the voice fades out into the gap (by 12 dB), then a second word is lost too (only one of them is asked), then babble plays behind the sentence (speech 6 dB above it).'
         },

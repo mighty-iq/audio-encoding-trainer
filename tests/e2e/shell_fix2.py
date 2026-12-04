@@ -90,7 +90,8 @@ def bar_titles(h, c):
                 tag = f'E: {name} at {w} px' + (' with the Note button' if pt else '')
                 c.ok(b['title'] == name and not b['titleCut'] and b['note'] == pt, tag + ': the whole name in the bar', b)
                 # the value stays whole while it fits; a longer one loses its start, never its end (FRESH-B C6, 1.0.1)
-                c.ok(bool(b['val']) and b['valW'] >= 50 and b['valEnd'] is not None and b['valEnd'] <= b['valRight'] + 1 <= b['lineRight'] + 2,
+                # fix4-ui: a value shorter than 50 px ("1.9×") passes when it is whole (the drawn condition decides its length)
+                c.ok(bool(b['val']) and (b['valW'] >= 50 or not b['valCut']) and b['valEnd'] is not None and b['valEnd'] <= b['valRight'] + 1 <= b['lineRight'] + 2,
                      tag + ': the level keeps the end of its value (its number) in view, at least 50 px of it', b)
                 if ex == 'conversation' and w == 390 and not pt:
                     OUT.joinpath('fix2').mkdir(parents=True, exist_ok=True)

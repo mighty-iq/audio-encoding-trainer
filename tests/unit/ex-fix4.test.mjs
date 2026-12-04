@@ -67,7 +67,7 @@ Object.assign(tests, {
       assert.ok(/name, a word and a number/.test(H.goal) && /next day of training/.test(H.goal), H.goal);
     } finally { back(); }
   },
-  'Repair: a returning player meets sentences; Help says that two options at the six-option step come from other sentences'(ES, assert) {
+  'Repair: a returning player meets sentences; Help says every option fits, also at the six-option step'(ES, assert) {
     const back = asPlayer(ES, true);
     try {
       const M = ES.ex.repair;
@@ -77,7 +77,16 @@ Object.assign(tests, {
       const k = st.findIndex((s) => s.kind === 'practice'), t = M.tutorialTrial(st[k], k, ES.core.rng('fix4-rep-later'));
       assert.ok(!(t.meta.relaxed || []).some((r) => /call-sign/.test(r)), 'a sentence: ' + t.meta.text);
       assert.ok(/Rebuild them from what came before/.test(M.card.trains) && /hold the sentence/.test(M.card.bet), M.card.trains);
-      assert.ok(/six-option step two words from other sentences/.test(M.helpData().dials.context), M.helpData().dials.context);
+      assert.ok(/Every option fits the sentence, also at the six-option step/.test(M.helpData().dials.context), M.helpData().dials.context);
+      // the claim holds on the data: six-option extras are the frame's own unshipped endings (vocab.sixExtra)
+      const V = ES.data.vocab.sixExtra || {};
+      for (let i = 0; i < 40; i++) {
+        const t6 = ES.engine.items.repair.make(ES.core.rng('fix4-six:' + i), { dials: { gap: 2, context: i % 3, gate: 0, fill: 0 }, answer: { n: 6 } }, { breadth: 0.5, playerSeed: 'p' + (i % 5), packs: 'all' });
+        const sl = t6.question.slots[0];
+        if (sl.options.length !== 6) continue;
+        const ex = sl.options.filter((o) => (sl.src || {})[o] !== 'cue' && String(o) !== String(sl.answer));
+        assert.ok(ex.every((o) => (V[String(sl.answer).toLowerCase()] || []).includes(String(o).toLowerCase())), t6.meta.text + ': ' + sl.options.join(','));
+      }
       assert.ok(!/as you improve/.test(st[st.length - 1].text), st[st.length - 1].text);
     } finally { back(); }
   },

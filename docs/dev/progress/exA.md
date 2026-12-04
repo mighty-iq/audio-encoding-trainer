@@ -241,3 +241,6 @@ Next: rerun ex_a_tutorial.py --miss once the shell fix lands; then final report.
   "adapt to your answers, always near your edge" (also Crowd's).
 - Kit (FRESH-C 5): a tutorial item also avoids the answers of the two tutorial trials before it, when a draw allows.
 - Tests: tests/unit/ex-fix4 (5). engine-m0 M0.3 reads the card with a fresh learner: request to fix4-engine.
+- 09:51 UTC — fix4-items' publish (a26c86e) made Repair's six-option extras the frame's own endings, so Help says
+  "every option fits the sentence, also at the six-option step" (ex-fix4 checks it on 40 trials of the data); Crowd
+  names the voice by what it says (S11b-08: "Follow the voice that says “Daisy”"); Credits show AIR's MIT notice.
