@@ -1,71 +1,53 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-03 21:49 UTC
+Updated: 2026-12-04 00:38 UTC
 
 ## Phase
-1.1 — phase 2 (build), nearly done. 1.0.1 waits for the owner's yes (release-1.0.1). M0–M6 built; fix-2 integrates
-Conversation and the last follow-ups; then the frozen commit goes to M7 reviews (briefs docs/dev/briefs/m7-reviews.md).
-Owner checks pending: 1.0.1 checklist, the lilt blind check (decides D9 melody), the 1.1 test build.
+1.1, phase 3 (review, fix, release). M0–M6 are built. Reviews run on the frozen commit 07caae4, which has
+fix-2. Next: a fix round from the reviews, then the final check, then the release candidate and the owner's yes.
+1.0.1 still waits for the owner's yes (branch release-1.0.1).
+Owner checks still open: the 1.0.1 checklist, the lilt blind check (decides D9 melody), the 1.1 test build.
 
-## Running subagents
-- fix-2 (all js/**, tests, index, sw.js; brief docs/dev/briefs/fix-2.md): Conversation in planner/Home/index, R13
-  balance, measured-room delivered DRR, Seek Search babble loop, two wordings.
-- m7-guide (docs/guide/**, tools/build-pdf.py, the PDF; brief m7-guide.md): guide 1.1 draft; final fact check after
-  the freeze.
+## Running subagents (each reviewer works in its own worktree /tmp/rv11-<name> of 07caae4)
+- fix-2: its final full browser run is going in the main checkout; report pending. Its work is in 07caae4.
+- RV11-code, RV11-play, RV11-stimuli, RV11-science, RV11-a11y each write docs/dev/reviews/RV11-<name>.md.
+- Fresh players A and B write /tmp/rv11-freshA/FRESH-A.md and /tmp/rv11-freshB/FRESH-B.md (lead copies them in).
+- m7-guide waits for the release commit (final fact check, re-shot figures, version 1.1.0, D9 melody state).
+- RV11-claims is done (89acc0d): 1 high (C11-01: on level dials the mark text claims twice the gain), 3 medium
+  (C11-02 the "one placebo-controlled study" line, C11-03 Far/Echo Help says every trial has a real recording,
+  C11-04 the README still describes 1.0.1), 7 low.
 
 ## Done since the last milestone
-- M4 (typed answers 99.7 % on 309 cases, confusion options, Not there, I didn't catch it, fast answers R8), M5 game
-  (level from confirmed marks, meters, yardsticks R12, seasons, weekly plan, daily minute, ghost race; calibration:
-  overclaim 0 %, non-learner PBs 5–7 %), M6 Lab E1–E5, Seek Trace, Conversation (69 exchanges), D1 lazy packs (first
-  session 3.45 MB), m6 content (phon table, E2 sentences, lilt flags), fix-1 follow-ups. Rulings R8–R13. Unit 425/425
-  (m6-conv); browser suites passing per builder. Single file about 28 MB.
-- M1/M2 (engine dose, stages, mastery, plateau, B9; items: noise mixes, level-rank roving, floor, swell/pace dials,
-  B5, B10), M2 audio, M3 content (2,030 clips, 138 voices, 42 LibriVox readers, 20 measured rooms, 60-s beds) and the
-  interface (store v2, condition labels, listen-only blocks, Today card) are on `build`. Rulings R4–R7. Unit 320/321
-  at ce747a8 (game-m0 test premise changed by the growing cast); shell real-session suite passes; single test file
-  25.75 MB loads in 4.4 s headless.
-- M0 (1.0.1) built on branch release-1.0.1: one-voice Crowd floor at 0 dB, random near-twin direction + f0gap,
-  claim fixes, options after the sound, replay with the words after a miss, version 1.0.1, venue earshot fix, guide
-  1.0.1 (35 pp, 193 facts). Candidate checks: unit 242/242; sims as 1.0 (quieter-voice responder: no one-voice trial
-  with the target quieter); shell 1,013/1,013; game 110/110; ex_a passing.
-- M2 audio merged into `build` (live voices swell/pace/floor, beds mod/rev/tilt/offset/jitter, gated lilt, lazy-pack
-  wait); unit 265/265 on build after the merge.
-- Owner's idea (2026-11-30): voices that change while speaking → R13 → plan D9 "Live voices" (swell, pace, lilt
-  behind a gate) + A1 always-on floor; board 1.1 republished with a Live voices card and a playable sketch (both
-  voices move; DSP prototype of varying-speed WSOLA, TD-PSOLA and gain curves kept outside the repository in the
-  container folder proto/, to become js/audio/dsp code in M2). R12: listen-only blocks 1:1 with the scored block,
-  adjacent (≤ 15 min), same material; accent work ≥ 80 items a day.
-- 1.1 research: R0, R7, R8, R9; R10 (seven core papers the owner supplied, read in full) and R11 (16 papers through
-  Scholar) corrected the plan (A1 retargeted to the recorded loops + level roving; B1 numbers; B2 in days, runs ≥ 5
-  with named conditions; B8–B10; C2 yardsticks; D8 Seek Trace; E4–E5); decision board 1.1 republished with a
-  "what the papers changed" list and the two Wright papers still being fetched.
-- Fix round 2: engine (pool-matched foils, Repair without a central answer, Echo balance and variety, first-week
-  planner, session = ≥ 1 answered trial), stimuli (1,200 clips, 89 voices, 8.235 MB MP3; matrix 50/50 per talker),
-  shell (download helper, sideways phones, failures move on, Back, Continue, answer keys, Exercises list, Path and
-  Focus shown, one formatter, a11y), game (careful milestones and venues), exA, exB, lab; PWA + in-app notice.
-- Version 1.0.0; welcome says what Earshot is; release single file `earshot.html` (12.98 MB, playtest off) committed
-  at the root; sw.js precache for the candidate; README with the Pages address.
-- Guide 35 pages with the release addresses (136 code facts checked by its builder); announcement 1,803 characters.
-- Release checklist page (9 pass/fail checks, db + Copy) and the test build (candidate, playtest on) published
-  privately; links in BRIEF.md and the project status note.
+- fix-2 (9d9c01d…07caae4): Conversation in the planner and Home; R13 who-said-it balance; measured-room
+  delivered DRR; Seek Search babble loop; least-heard-first with a spacing window in five exercises; stress steps
+  count toward no mark; Results show a level this build plays; the play bar keeps the exercise name; Two voices
+  Lab text; wording.
+- Freeze 07caae4: unit 433/433, script index current, single file 28.06 MB. Test build from it smoke-tested
+  (loads in 3.8 s headless, 18 packs, no errors) and republished at the same private link (owner told).
+- Earlier: M4 (typed answers, confusion options, Not there, I didn't catch it, fast answers R8), M5 game (level
+  from confirmed marks, meters, yardsticks R12, seasons, weekly plan, daily minute, ghost race), M6 Lab E1–E5,
+  Seek Trace, Conversation (69 exchanges), D1 lazy packs (first session 3.45 MB), fix-1. Rulings R4–R13.
+- 1.0.1 candidate on release-1.0.1: unit 242/242, sims as 1.0, shell 1,014/1,014, guide 35 pp.
 
-## Last verified (candidate 2, 91b22c3; candidate 1 89818c3 also from the unpacked archive)
-- Unit 224/224 (candidate 1 from the unpacked archive 221/221 after the git-reader test fix).
-- Browser `run_all.py --all`: 958/958 shell checks, 12/12 other owners' suites (incl. pwa 57/57), 0 failures.
-- Sims: Edge/Path/Variety/Focus × 200 learners; solvers 0 failures on 10,000 trials per generator; shortcut
-  responders within chance + 0.06 in every bin.
-- Release single file: file:// at 390×844 and 1366×768, no page errors, no service worker, no playtest UI; welcome
-  fits 360×640. privacy_check clean on every push.
+## Last verified
+- 07caae4: unit 433/433 (`node tests/unit/run.mjs`), `node tools/build-index.mjs --check` clean; test build
+  smoke test (file://, headless) clean. Full browser suites: fix-2's run pending.
+- 1.0.1 candidate (release-1.0.1): see the 1.0.1 lines above; privacy_check clean on every push.
 
 ## Next three steps
-1. Collect fix-2; freeze a commit; launch the M7 reviewers and the two fresh-player testers on worktrees of it.
-2. Fix round from the reviews; final check (table of every fixed requirement and BRIEF instruction); guide final
-   facts; announcement; release candidate test build and checklist page; ask the owner's yes.
-3. On the owner's yes for 1.0.1 meanwhile: fast-forward `main` to release-1.0.1.
+1. Collect fix-2 and the seven open reviews; write one fix list (docs/dev/briefs/fix-3.md) with an owner per file;
+   launch the fix round on `build`.
+2. Release steps: version 1.1.0, single file, sw.js precache, README "What's new in 1.1", guide final facts,
+   announcement, final check table (every fixed requirement and BRIEF instruction), release candidate test build
+   and the 1.1 checklist page; ask the owner's yes.
+3. On the owner's yes for 1.0.1 meanwhile: fast-forward `main` to release-1.0.1 and check Pages.
 
 ## Open questions
+- D9 melody (lilt) stays behind its gate unless the owner's blind check passes (R11). Default if no answer by
+  the release: off.
 - Owner may rename the repo (Pages URL changes with it; the guide and announcement then need a rebuild).
-- Single file ~26 MB (R6 allows up to ~28–32 MiB): watch the owner's phone report.
+- Single file ~28 MB (R6 allows up to ~28–32 MiB): watch the owner's phone report.
+- Conversation pool is 69 exchanges in 1.1 (stated in the guide).
 
 ## Dead ends
 - gh CLI token invalid; api.github.com refused → no repo rename or Pages switch by API (owner taps).
@@ -74,3 +56,5 @@ Owner checks pending: 1.0.1 checklist, the lilt blind check (decides D9 melody),
 - Web-search budget is shared by all agents and ran out in research; WebFetch of URLs not from a search needs the
   owner's approval prompts → plan future research with few agents and known URLs.
 - Single TTS words (50–85 % recognised) and word cutting from phrases → whole call-sign phrases with word times.
+- Agent isolation "worktree" is refused here → manual git worktrees; push from a clean temp worktree when builders
+  have uncommitted files (the pre-push index check reads the working tree).
