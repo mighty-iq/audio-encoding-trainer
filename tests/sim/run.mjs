@@ -3,7 +3,7 @@
 // learner, path and plateau code. Most simulated trials use a synthetic spec with the fields the engine reads;
 // every 25th trial, and every Voices trial, uses the real generator.
 // Usage: node tests/sim/run.mjs [--seeds 10000] [--learners 200] [--days 60] [--modes edge,path,variety,focus]
-//        [--skip-checks] [--skip-sim] [--json out.json] [--schedule 1.1|1.0] [--assume T=40,rove=0.5,sc=0.25,consol=1,b9=1]
+//        [--skip-checks] [--skip-sim] [--json out.json] [--salt s] [--room margin] [--schedule 1.1|1.0] [--assume T=40,rove=0.5,sc=0.25,consol=1,b9=1]
 //        [--compare] (Edge under the 1.0 and the 1.1 schedule, for several learner assumptions: time to +1 dB-eq,
 //        gain at the end, retention 30 days after the last session)
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ import { makeLearner, respond, synthSpec, trueTheta, newDay, hear, endSession, A
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const flag = (k) => args.includes('--' + k);
-const SEEDS = +opt('seeds', 10000), N = +opt('learners', 200), DAYS = +opt('days', 60);
+const SEEDS = +opt('seeds', 10000), N = +opt('learners', 200), DAYS = +opt('days', 60), SALT = opt('salt', '');   // --salt: new seeds for the learners
 const MODES = opt('modes', 'edge,path,variety,focus').split(',');
 const DAY = 86400000, DAY0 = Date.UTC(2026, 0, 5, 17, 0, 0);
 const q = (a, p) => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(p * (b.length - 1)))]; };
@@ -50,8 +50,9 @@ if (!flag('skip-checks')) {
   const res = runChecks(ES, { seeds: SEEDS });
   report.checks = { secs: (Date.now() - t0) / 1000, solver: res.solver, shortcuts: {} };
   for (const [ex, bins] of Object.entries(res.shortcuts)) {
-    const flagged = Object.entries(bins).filter(([, v]) => v.flag.length).map(([b, v]) => ({ bin: b, n: v.n, flags: v.flag, dev: v.dev }));
-    const worst = Math.max(...Object.values(bins).map((v) => Math.abs(v.worst)));
+    // six-option bins are judged against the learner's floor there (report.checks.fits: 1 in the options that fit), not 1/6
+    const flagged = Object.entries(bins).filter(([b, v]) => v.flag.length && b.indexOf('answer=six') !== 0).map(([b, v]) => ({ bin: b, n: v.n, flags: v.flag, dev: v.dev }));
+    const worst = Math.max(...Object.entries(bins).filter(([b]) => b.indexOf('answer=six') !== 0).map(([, v]) => Math.abs(v.worst)));
     report.checks.shortcuts[ex] = { all: bins.all, bins: Object.keys(bins).length, flagged, worstDev: r3(worst) };
   }
   console.log('checks done in', report.checks.secs, 's');
@@ -59,6 +60,8 @@ if (!flag('skip-checks')) {
   for (const [ex, s] of Object.entries(report.checks.shortcuts)) console.log(`  shortcuts ${ex}: worst |acc−chance| ${s.worstDev} over ${s.bins} bins; flagged ${s.flagged.length}`, JSON.stringify(s.all.dev));
   report.checks.quieter = quietSummary(res.shortcuts.crowd);
   console.log('  level and moving-voice responders (Crowd) vs the B9 floor:', JSON.stringify(report.checks.quieter));
+  report.checks.fits = res.fits;
+  console.log('  six options, a guesser who uses the sentence vs the floor (RV11b-C2):', JSON.stringify(res.fits));
 }
 
 // generator checks on the stimulus data as built (exercises with material only)
@@ -68,14 +71,16 @@ if (flag('real')) {
     const t0 = Date.now(), res = runChecks(R, { seeds: SEEDS });
     report.checksReal = { secs: (Date.now() - t0) / 1000, ready: Object.fromEntries(R.engine.exercises.map((ex) => [ex, R.engine.items[ex].ready()])), solver: res.solver, shortcuts: {} };
     for (const [ex, bins] of Object.entries(res.shortcuts)) {
-      const flagged = Object.entries(bins).filter(([, v]) => v.flag.length).map(([b, v]) => ({ bin: b, n: v.n, flags: v.flag }));
-      report.checksReal.shortcuts[ex] = { all: bins.all, bins: Object.keys(bins).length, flagged, worstDev: r3(Math.max(...Object.values(bins).map((v) => Math.abs(v.worst)))) };
+      const flagged = Object.entries(bins).filter(([b, v]) => v.flag.length && b.indexOf('answer=six') !== 0).map(([b, v]) => ({ bin: b, n: v.n, flags: v.flag }));
+      report.checksReal.shortcuts[ex] = { all: bins.all, bins: Object.keys(bins).length, flagged, worstDev: r3(Math.max(...Object.entries(bins).filter(([b]) => b.indexOf('answer=six') !== 0).map(([, v]) => Math.abs(v.worst)))) };
     }
     console.log('real-data checks: ready', JSON.stringify(report.checksReal.ready));
     for (const [ex, r] of Object.entries(res.solver)) console.log(`  solver ${ex}: ${r.n} trials, ${r.fail} failing`, JSON.stringify(r.errors));
     for (const [ex, s] of Object.entries(report.checksReal.shortcuts)) console.log(`  shortcuts ${ex}: worst |acc−chance| ${s.worstDev}; flagged ${s.flagged.length}/${s.bins}`, JSON.stringify(s.all.dev));
     report.checksReal.quieter = quietSummary(res.shortcuts.crowd);
     console.log('  level and moving-voice responders (Crowd) vs the B9 floor:', JSON.stringify(report.checksReal.quieter));
+    report.checksReal.fits = res.fits;
+    console.log('  six options, a guesser who uses the sentence vs the floor (RV11b-C2):', JSON.stringify(res.fits));
   }
 }
 
@@ -91,14 +96,15 @@ function simMode(mode, sopt = {}) {
   E.SCHEDULE = schedule;
   if (sopt.b9 !== undefined) E.B9 = sopt.b9; else if (ENGINE_B9 !== undefined) E.B9 = ENGINE_B9;
   if (opt('drift', null)) E.model.driftScale = +opt('drift', 1);
+  if (opt('room', null) !== null && E.answers) E.answers.P.roomMargin = +opt('room');      // answers.setFormat's margin (H2)
   const out = { mode, schedule, assume, learners: [], times: [], plateau: [], path: [], first: { n: 0, all: 0, maxNew: 0 }, variety: { diffVoice: 0, n: 0, diffFam: 0, nFam: 0 },
     focus: { dist: 0, farEdge: 0, farSets: 0, sets: 0 }, runs: { n: 0, short: 0, labelled: 0, trials: 0, perSetEx: [], dose: { days: 0, reached: 0 }, exPerSession: [] },
-    calib: {}, condP: {}, typed: {} };
+    calib: {}, condP: {}, typed: {}, fell: {}, target: E.model.target, floor: E.model.floor };
   const lab = mode === 'focus' ? { weakest: 'rooms' } : null, targetEx = E.controller.hasTarget(lab) ? E.controller.PROBE_MAP[lab.weakest].ex : null;
   const ctrlNext = E.controller.next;
   E.controller.next = function (ex, ctx) { const t = performance.now(); const r = ctrlNext(ex, ctx); out.times.push(performance.now() - t); return r; };
   for (let li = 0; li < NL; li++) {
-    const r = ES.core.rng('sim:' + mode + ':' + li), S = makeLearner(ES, li, r.fork('who'), null, assume);
+    const r = ES.core.rng(SALT + 'sim:' + mode + ':' + li), S = makeLearner(ES, li, r.fork('who'), null, assume);
     let now = DAY0;
     const lr = E.learner.create(null, () => now);
     lr.state.seed = 'sim' + li;
@@ -127,7 +133,7 @@ function simMode(mode, sopt = {}) {
         out.runs.exPerSession.push(new Set(plan.sets.filter((x) => !x.check).map((x) => x.exId)).size);
         for (const st of plan.sets) {
           out.focus.sets++; if (st.exId === 'far') out.focus.farSets++;
-          const sc = E.flow.start(st.exId, { mode, learner: lr, seed: 'sim:' + li + ':' + sid + ':' + st.exId + ':' + sess.sets.length, headphones: S.headphones, kind: st.kind, hint: st.hint,
+          const sc = E.flow.start(st.exId, { mode, learner: lr, seed: SALT + 'sim:' + li + ':' + sid + ':' + st.exId + ':' + sess.sets.length, headphones: S.headphones, kind: st.kind, hint: st.hint,
             avoidVoices: st.avoidVoices, lab, synth, daysAway: st.daysAway, trials: st.trials, role: st.role });
           let spec, runLen = 0, prevC = null, prevKind = null, prevStage = null;
           while ((spec = E.flow.next(sc))) {
@@ -136,9 +142,17 @@ function simMode(mode, sopt = {}) {
             const ans = E.flow.answer(sc, spec, response), res = ans.result, setg = spec.setting;
             // typed answers (RV11-science M5): the planned share (sets in the typed format) and accuracy, planned vs observed
             if (!setg.warmup && !setg.anchor && !spec.meta.catch && !res.aside) {
-              const ty = (out.typed[st.exId] = out.typed[st.exId] || { n: 0, planned: 0, typed: 0, p: 0, o: 0 });
+              const ty = (out.typed[st.exId] = out.typed[st.exId] || { n: 0, planned: 0, typed: 0, p: 0, o: 0, below: 0, six: 0, sixBelow: 0, sixP: 0, tap: 0, tapBelow: 0 });
+              const pl = spec.meta.planned !== undefined ? spec.meta.planned : spec.meta.decision.p, low = pl < E.model.floor - 1e-9;
               ty.n++; if (sc.answer && sc.answer.mode === 'type') ty.planned++;
-              if (typed) { ty.typed++; ty.p += spec.meta.planned !== undefined ? spec.meta.planned : spec.meta.decision.p; ty.o += res.prop; }
+              // RV11b-science H2: planned accuracy of typed trials against the target, and trials planned below the floor
+              if (typed) {
+                ty.typed++; ty.p += pl; ty.o += res.prop;
+                // why: the switch cost took a plan at or above the floor below it, the easiest levels were not enough, other
+                if (low) { ty.below++; const dp = spec.meta.decision; ty.why = ty.why || { sw: 0, easiest: 0, other: 0 }; ty.why[dp.p >= E.model.floor - 1e-9 ? 'sw' : dp.floor ? 'easiest' : 'other']++; }
+              }
+              else if (setg.answer && setg.answer.n === 6) { ty.six++; ty.sixP += pl; if (low) ty.sixBelow++; }
+              else { ty.tap++; if (low) ty.tapBelow++; }
             }
             if (ans.listen) { const blk = E.flow.listen(sc); if (blk && blk.n) { hear(S, st.exId, blk.n); E.flow.heard(sc, blk, blk.n); now += blk.n * 4500; } }
             // runs of one condition (B2): lengths of maximal runs of confusable conditions, warm-ups left out
@@ -175,6 +189,8 @@ function simMode(mode, sopt = {}) {
               if (prevFam) { out.variety.nFam++; if (spec.meta.family !== prevFam) out.variety.diffFam++; } prevFam = spec.meta.family;
             }
           }
+          // H2: sets that left their format at the start (answers.setFormat) or during the set (flow's guard)
+          if (sc.answer && sc.answer.fell) { const fx = (out.fell[st.exId] = out.fell[st.exId] || { start: 0, mid: 0 }); fx[sc.answer.mid ? 'mid' : 'start']++; }
           const rec = E.flow.end(sc);
           sess.sets.push(rec);
           prevVoice = null; prevFam = null;
@@ -276,7 +292,15 @@ function summarise(o) {
   s.schedule = o.schedule;
   s.calibByEx = Object.fromEntries(Object.entries(o.calib).map(([ex, c]) => [ex, { n: c.n, planned: r3(c.p / c.n), observed: r3(c.o / c.n), gap: r3((c.o - c.p) / c.n) }]));
   s.typedByEx = Object.fromEntries(Object.entries(o.typed).map(([ex, c]) => [ex, { trials: c.n, plannedShare: r3(c.planned / Math.max(1, c.n)), typedShare: r3(c.typed / Math.max(1, c.n)),
-    plannedAcc: c.typed ? r3(c.p / c.typed) : null, observedAcc: c.typed ? r3(c.o / c.typed) : null }]));
+    plannedAcc: c.typed ? r3(c.p / c.typed) : null, observedAcc: c.typed ? r3(c.o / c.typed) : null,
+    belowFloor: c.typed ? r3(c.below / c.typed) : null, belowWhy: c.why || null, sixPlanned: c.six ? r3(c.sixP / c.six) : null, sixBelow: c.six ? r3(c.sixBelow / c.six) : null,
+    tapBelow: c.tap ? r3(c.tapBelow / c.tap) : null }]));
+  // RV11b-science H2 check: typed trials planned within 0.05 of the target in every exercise; < 2 % of them below the floor
+  const tyAll = Object.values(o.typed).reduce((a, c) => ({ typed: a.typed + c.typed, below: a.below + c.below }), { typed: 0, below: 0 }), tgt = o.target;
+  s.typedCheck = { target: tgt, worstGap: r3(Math.max(0, ...Object.values(s.typedByEx).filter((x) => x.plannedAcc !== null).map((x) => Math.abs(x.plannedAcc - tgt)))),
+    belowFloor: r3(tyAll.below / Math.max(1, tyAll.typed)), typedTrials: tyAll.typed };
+  s.typedCheck.pass = s.typedCheck.worstGap <= 0.05 && s.typedCheck.belowFloor < 0.02;
+  s.typedCheck.setsFell = o.fell;
   const cp = {}; Object.entries(o.condP).forEach(([k, q]) => { if (q.n < 50) return; const ex = k.split('|')[0]; (cp[ex] = cp[ex] || []).push(q.p / q.n); });
   s.plannedSpread = Object.fromEntries(Object.entries(cp).map(([ex, a]) => [ex, { conds: a.length, spread: r3(Math.max(...a) - Math.min(...a)), min: r3(Math.min(...a)), max: r3(Math.max(...a)) }]));
   s.learning = learning(Ls);

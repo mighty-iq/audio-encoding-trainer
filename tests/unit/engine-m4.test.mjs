@@ -16,6 +16,10 @@ function seasoned(E, now, days = 4) {
   }
   return lr;
 }
+// thresholds 1.5 prior SDs better than the prior on every dial of an exercise (room for a harder answer format)
+function skilled(E, lr, ex, now) {
+  E.dials[ex].filter((d) => !d.live).forEach((d) => { lr.state.dials[lr.ctxKey(ex, false) + '.' + d.id] = { m: d.prior.m + d.dir * 1.5 * d.prior.s, s: 0.4 * d.prior.s, n: 80, at: now.t }; });
+}
 function playSet(E, lr, ex, now, opts = {}, respond) {
   const sc = E.flow.start(ex, Object.assign({ learner: lr, mode: 'edge', seed: 'm4:' + ex + ':' + (opts.tag || '') + ':' + lr.state.n, trials: opts.trials || 12 }, opts));
   const specs = [];
@@ -44,7 +48,12 @@ export const tests = [
     six.specs.forEach(({ spec }) => spec.question.slots.forEach((sl) => assert.ok(sl.options.length === 6 || sl.options.length >= 3, 'far six: ' + sl.options.length)));
     assert.ok(six.specs.some(({ spec }) => spec.question.slots.some((sl) => sl.options.length === 6)), 'Far plays 6 options');
     six.specs.forEach(({ spec }) => spec.question.slots.forEach((sl) => assert.ok(sl.src && Object.keys(sl.src).length === sl.options.length - 1, 'every foil has a source')));
-    // Echo: tap, then the typed top step after two more training days; Repair: tap → 6 → typed
+    // Echo: tap, then the typed top step after two more training days; Repair: tap → 6 → typed. A step plays only where
+    // the plan can still reach the floor with it (fix round 4, RV11b-science H2): at the prior Echo's easiest typed plan
+    // is below it, so the set taps; with Echo thresholds that leave room it is typed
+    const e0 = playSet(E, lr, 'echo', now, { trials: 3, tag: 'e0' });
+    assert.deepEqual([e0.sc.answer.mode, e0.sc.answer.fell, e0.sc.answer.why], ['tap', 'type', 'room'], 'Echo at the prior: no room for typing');
+    skilled(E, lr, 'echo', now);
     const e1 = playSet(E, lr, 'echo', now, { trials: 3, tag: 'e1' });
     assert.equal(e1.sc.answer.step, 'type', 'Echo with a level that held: its typed top step');
     e1.specs.forEach(({ spec }) => { assert.equal(spec.question.mode, 'type'); assert.equal(spec.question.typeLayout, 'each'); });
@@ -54,6 +63,7 @@ export const tests = [
     const ck = lr.ctxKey('repair', false), dayA = new Date(now.t + DAY).toDateString(), dayB = new Date(now.t + 2 * DAY).toDateString();
     lr.state.days.repair.push([dayA, 60, 0, 'edge'], [dayB, 60, 0, 'edge']); lr.state.lvl[ck].push([dayA, 1.4], [dayB, 1.5]);
     now.t += 3 * DAY;
+    skilled(E, lr, 'repair', now);
     const p2 = playSet(E, lr, 'repair', now, { trials: 3, tag: 'r2' });
     assert.equal(p2.sc.answer.step, 'type', 'Repair: typed top step');
     // not in overnight checks, venue sets or Path; never in a tutorial (no flow)

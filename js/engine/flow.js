@@ -72,11 +72,19 @@
   function fmtCtx(sc) {
     var a = sc.answer, A = E.answers;
     if (!a || !A) return null;
-    var ck = sc.lr.ctxKey(sc.ex, sc.headphones);
-    // typed: B9's floor where the tapped step has it (Crowd, Voices: g null = the exercise's own floor), else typedGamma
-    if (a.mode === 'type') return { z: A.fmtZ(sc.lr, ck, 'type'), g: A.P.typedTapFloor && A.P.typedTapFloor[sc.ex] ? null : A.P.typedGamma, fmt: 'type' };
-    if (a.n === 6) return { z: A.fmtZ(sc.lr, ck, 'six'), g: sc.ex === 'crowd' ? null : 1 / 6, fmt: 'six' };
-    return null;
+    // the format's offset and its guessing floor (answers.fmtPlan, planFloor: null = the exercise's own): typed B9's
+    // floor where the tapped step has it (Crowd, Voices), else typedGamma; six options 1 in the options that fit (RV11b-C2)
+    return A.fmtPlan(sc.lr, sc.ex, sc.lr.ctxKey(sc.ex, sc.headphones), a.mode === 'type' ? 'type' : a.n === 6 ? 'six' : null);
+  }
+  /* RV11b-science H2 (fix round 4): a typed or six-option set whose easiest plan has fallen below the floor + midMargin
+     since it started (the learned offset or the estimates moved) plays the step below from this trial on; the set's
+     start is answers.setFormat's check. A forced format (a caller's) is kept. */
+  function fmtGuard(sc) {
+    var a = sc.answer, A = E.answers;
+    if (!A || !A.fallback || !a || a.why === 'forced' || sc.i < 1 || !(a.mode === 'type' || a.n === 6)) return;
+    var b = { mode: a.mode, n: a.n, step: a.step, why: a.why };
+    if (a.fell) b.fell = a.fell;
+    if (A.fallback(sc.lr, sc.ex, sc.lr.ctxKey(sc.ex, sc.headphones), b, A.P.midMargin)) { b.mid = sc.i; sc.answer = b; }
   }
   // The model's p for the setting the generator delivered (spec.setting.dials), or null when it is the plan's own.
   function deliveredP(lr, ex, dec, spec) {
@@ -88,7 +96,17 @@
       dl[k] = v;
     });
     if (!diff) return null;
-    var p = lr.predict(ex, dl, 0, { ctxKey: dec.ctxKey || (spec.meta && spec.meta.ctxKey), family: dec.family, focus: dec.focus });
+    var ck = dec.ctxKey || (spec.meta && spec.meta.ctxKey), o = { ctxKey: ck, family: dec.family, focus: dec.focus };
+    // the trial's answer format as the plan had it (fix round 4): typed or six options carry their offset and their
+    // slots' floors (before, the delivered p of such a trial was a four-option tapped one's)
+    var q = spec.question || {}, sl = (q.slots || []).filter(function (x) { return x && x.kind !== 'locate'; }), A = E.answers, an = spec.setting && spec.setting.answer;
+    var fm = A && sl.length ? (q.mode === 'type' ? 'type' : an && an.n === 6 && q.mode !== 'type' ? 'six' : null) : null;
+    if (fm) {
+      o.fmtZ = A.fmtZ(lr, ck || lr.ctxKey(ex, false), fm);
+      var fl = fm === 'type' ? lr.typedFloor : lr.slotFloor;
+      if (typeof fl === 'function') o.gamma = sl.reduce(function (a, x) { return a + (fm === 'type' ? fl(ex, x) : fl(x)); }, 0) / sl.length;
+    }
+    var p = lr.predict(ex, dl, 0, o);
     return typeof p === 'number' && isFinite(p) ? p : null;
   }
   function breadthFor(sc) {
@@ -121,6 +139,7 @@
     var dec = sc.k > 0 && sc.dec && sc.dec.i === sc.i ? sc.dec.d : null;
     if (!dec) {
       if (plat.anchorBoost > 0) sc.set.anchorGap = Math.min(sc.set.anchorGap, 2);
+      fmtGuard(sc);
       dec = E.controller.next(ex, { mode: sc.mode, rng: sc.rng.fork('c' + sc.i), learner: lr, headphones: sc.headphones, set: sc.set,
         breadth: sc.mode === 'variety' ? 1 : undefined, lab: sc.lab, overrides: sc.overrides, lastFocus: sc.lastFocus, forceFocus: plat.forceN > 0 ? plat.forceFocus : null, fmt: fmtCtx(sc) });
       sc.dec = { i: sc.i, d: dec };
@@ -189,6 +208,8 @@
     var A = E.answers, q = spec.question || (spec.question = {});
     if (!A) return;
     var locate = (q.slots || []).some(function (sl) { return sl.kind === 'locate'; });
+    // RV11b-C2: the options that still fit the sentence (the guessing floor counts only these; answers.fitOf)
+    if (A.fitOf) (q.slots || []).forEach(function (sl) { var f = A.fitOf(spec, sl); if (f !== null && f < (sl.options || []).length) sl.fit = f; });
     q.mode = sc.answer && sc.answer.mode === 'type' && !locate ? 'type' : 'tap';
     if (q.mode === 'type') q.typeLayout = EACH[sc.ex] ? 'each' : 'one';
     if (A.P.catchEx[sc.ex] && A.eligible(sc) && A.firstWeekOver(sc.lr, sc.lr.clock())) q.notThere = true;

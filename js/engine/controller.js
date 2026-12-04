@@ -6,7 +6,11 @@
    recent learning progress plus an uncertainty bonus, with 20 % exploration (ZPDES-style bandit: R5 §1.3).
    Variety: same targets, focus uniform, variety at maximum. Focus: 60 % of trials on the dial behind the weakest
    probe (else the dial furthest below its prior). Free: caller's dial values, with a coach suggestion.
-   Path: venue-ordered steps (path.js). No trial is planned below p = 0.65 (adaptation floor: Bradlow 2023). */
+   Path: venue-ordered steps (path.js). Adaptation floor (Bradlow 2023): a plan below p = 0.65 (the switch cost
+   included) eases the other dials, then the focus dial, to their easiest levels; only where even those are predicted
+   below it is a trial planned there (a dial whose estimate says its easiest level is beyond the edge gets the focus now
+   and then, to correct that estimate): about 0.5 % of trials in the Edge sims (fix round 4). Typed answers and six
+   options are played only where the easiest plan with them clears the floor (answers.setFormat, room() below). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -40,7 +44,7 @@
   // M4 answer formats (answers.js): a set with 6 options or typed answers plans with its floor (g) and its learned
   // offset on the hearing term (z, logits), so the edge stays at the target in every format (ctx.fmt = {z, g})
   var FMT = null;
-  function gOf(lr, ex, dl) { return FMT && typeof FMT.g === 'number' ? FMT.g : lr.gammaOf(ex, dl); }
+  function gOf(lr, ex, dl) { var g = FMT ? (typeof FMT.g === 'function' ? FMT.g(dl) : FMT.g) : null; return typeof g === 'number' ? g : lr.gammaOf(ex, dl); }
   function pAt(lr, ex, ck, act, dials, zs) {
     var dl = dlv(ex, dials), F = 1;
     for (var i = 0; i < act.length; i++) F *= comp(lr, ex, act[i], dl[act[i].id], ck, zs);
@@ -183,7 +187,7 @@
     ctx = ctx || {};
     var lr0 = lrOf(ctx), prev = PC, prevF = FMT;
     PC = cached(lr0, ex, lr0.ctxKey(ex, !!ctx.headphones));
-    FMT = ctx.fmt && (ctx.fmt.z || typeof ctx.fmt.g === 'number') ? ctx.fmt : null;
+    FMT = ctx.fmt && (ctx.fmt.z || typeof ctx.fmt.g === 'number' || typeof ctx.fmt.g === 'function') ? ctx.fmt : null;
     try { return nextRaw(ex, ctx); } finally { PC = prev; FMT = prevF; }
   }
   // Set counters: the flow runner keeps them itself (ctx.set.__flow); other callers pass the planner's set plus
@@ -429,7 +433,9 @@
       return out;
     }
     dials = JSON.parse(JSON.stringify(comfort));
-    var target = Math.min(md.anchor, md.target + swc);
+    // the floor holds for the accuracy the plan expects, the switch cost included (fix round 4: RV11b-science H2 found
+    // trials planned at or above 0.65 whose switch cost took them below it)
+    var target = Math.min(md.anchor, md.target + swc), fl = Math.min(md.anchor, md.floor + swc), mf = { floor: fl };
     if (run.level !== null) {
       dials[run.dial] = run.level;
       out.p = pAt(lr, ex, ck, act, dials, zs);
@@ -449,23 +455,23 @@
           else if (pd.dir * (dials[prim] - set.caps[prim]) > 0) { dials[prim] = set.caps[prim]; out.p = pAt(lr, ex, ck, act, dials, zs); out.capped = true; }
         }
       }
-      if (out.p < md.floor) {
+      if (out.p < fl) {
         act.forEach(function (x) { if (x !== d && pins[x.id] === undefined) dials[x.id] = easiest(x); });
         out.p = pAt(lr, ex, ck, act, dials, zs);
         var lowest = S.isLive(d) ? d.min + 1 : d.min;          // a live kind stays at a moving step (RV11-play P2)
-        while (out.p < md.floor && dials[run.dial] > lowest) { dials[run.dial]--; run.level = dials[run.dial]; out.p = pAt(lr, ex, ck, act, dials, zs); }
-        if (out.p < md.floor) out.floor = true;
+        while (out.p < fl && dials[run.dial] > lowest) { dials[run.dial]--; run.level = dials[run.dial]; out.p = pAt(lr, ex, ck, act, dials, zs); }
+        if (out.p < fl) out.floor = true;
       }
     } else {
       var r = levelFor(lr, ex, ck, act, d, dials, target, rng, zs);
       out.p = r.p;
       if (r.saturated) out.saturated = true;
-      if (out.p < md.floor) {
+      if (out.p < fl) {
         act.forEach(function (x) { if (x !== d && pins[x.id] === undefined) dials[x.id] = easiest(x); });
         var r2 = levelFor(lr, ex, ck, act, d, dials, target, rng, zs, true);
         out.p = r2.p;
-        if (out.p < md.floor && Object.keys(pins).length) { easePins(lr, ex, ck, act, dials, pins, md, zs, out); out.p = levelFor(lr, ex, ck, act, d, dials, target, rng, zs, true).p; }
-        if (out.p < md.floor) { dials[d.id] = easiest(d); out.p = pAt(lr, ex, ck, act, dials, zs); out.floor = true; }
+        if (out.p < fl && Object.keys(pins).length) { easePins(lr, ex, ck, act, dials, pins, mf, zs, out); out.p = levelFor(lr, ex, ck, act, d, dials, target, rng, zs, true).p; }
+        if (out.p < fl) { dials[d.id] = easiest(d); out.p = pAt(lr, ex, ck, act, dials, zs); out.floor = true; }
       }
     }
     // difficulty or variety, never both: a set that widened keeps each edge level at most where it started
@@ -525,6 +531,35 @@
     run.left = run.len;
     return run;
   }
+  /* RV11b-science H2 (fix round 4): the most a plan can reach in an exercise context with an answer format (opts.fmt =
+     {z, g} as answers.fmtPlan gives it): every active dial at its easiest level. An exercise with families (Strange) is
+     read per family among those its sets rotate through (played in this context; else the first in order), and the
+     lowest is returned. answers.setFormat plays a format only where this clears the floor with a margin. */
+  function room(lr0, ex, opts) {
+    opts = opts || {};
+    var lr = E.lrOf(lr0), ck = opts.ck || lr.ctxKey(ex, !!opts.headphones), meta = E.dialMeta[ex] || {}, zs = lr.zStar(ex, ck);
+    var prevPC = PC, prevF = FMT, f = opts.fmt;
+    PC = cached(lr, ex, ck);
+    FMT = f && (f.z || typeof f.g === 'number' || typeof f.g === 'function') ? f : null;
+    try {
+      var fams = [undefined];
+      if (meta.families) {
+        var all = E.dials[ex].filter(function (d) { return d.family && !d.live; }).map(function (d) { return d.family; });
+        var order = FAMILY_ORDER.filter(function (x) { return all.indexOf(x) >= 0; });
+        var played = order.concat(all.filter(function (x) { return order.indexOf(x) < 0; })).filter(function (x) { return famStats(lr, ex, x).n > 0; });
+        fams = played.length ? played : order.slice(0, 1);
+      }
+      var lo = null;
+      fams.forEach(function (fam) {
+        var act = lr.active(ex, { ctxKey: ck, family: fam }), dials = {};
+        if (!act.length) return;
+        act.forEach(function (d) { dials[d.id] = easiest(d); });
+        var p = pAt(lr, ex, ck, act, dials, zs);
+        if (lo === null || p < lo) lo = p;
+      });
+      return lo;
+    } finally { PC = prevPC; FMT = prevF; }
+  }
   function pick(act, dials) { var o = {}; act.forEach(function (d) { o[d.id] = dials[d.id]; }); return o; }
   // Pinned dials (venue sets: ctx.set.pin = {dialId: value}), snapped, active dials only.
   function pinsOf(set, act, lr) {
@@ -555,5 +590,5 @@
   }
 
   E.controller = { supports: { pin: true }, exposureN: exposureN, famStats: famStats, next: next, levelFor: levelFor, pAt: pAt, equalShare: equalShare, comfortOf: comfortOf, chooseFamily: chooseFamily,
-    bandit: bandit, PROBE_MAP: PROBE_MAP, FAMILY_ORDER: FAMILY_ORDER, hasTarget: hasTarget, targetOf: targetOf, hardOf: hardOf };
+    bandit: bandit, PROBE_MAP: PROBE_MAP, FAMILY_ORDER: FAMILY_ORDER, hasTarget: hasTarget, targetOf: targetOf, hardOf: hardOf, room: room };
 })(typeof window !== 'undefined' ? window : globalThis);

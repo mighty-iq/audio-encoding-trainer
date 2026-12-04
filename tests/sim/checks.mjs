@@ -8,9 +8,15 @@ import { makeShortcutState, scoreSpec, summarise, binsOf } from './shortcuts.mjs
 // Conversation (D7) has its own independent solver and setting draw (every dial level, typed rounds, yardsticks)
 import { buildIndex as convIndex, checkSpec as convCheck, randomSetting as convSetting } from '../unit/engine-conv-solver.mjs';
 
+// Fix round 4 (RV11b-C2): a quarter of the trials of the exercises with a six-option step are made at six options
+// (bins 'answer=six', and 'answer=six|pred=…' for Repair), and a responder that uses the sentence picks among the
+// options that still fit it (ES.engine.answers.fitOf); its expected accuracy is checked against the floor the learner
+// uses for the slot (learner.slotFloor after flow.answer11's `fit`), flagged above it + 0.05.
+const SIX_EVERY = +(globalThis.process && process.env.CHECK_SIX_EVERY !== undefined ? process.env.CHECK_SIX_EVERY : 4);   // 0: none
 export function runChecks(ES, { seeds = 10000, gens = ES.engine.exercises, solo = null } = {}) {
   gens = gens.filter((ex) => !ES.engine.items[ex].ready || ES.engine.items[ex].ready());
   const X = buildIndex(ES), solver = {}, st = makeShortcutState(), cast = ES.engine.items.voices.cast(), XC = gens.includes('conversation') ? convIndex(ES) : null, convLr = {}, soloLrs = {};
+  const A = ES.engine.answers, SIX = (A && A.SIX) || {}, fits = {};
   const rr = ES.core.rng('shortcut-responders');
   for (const ex of gens) {
     const r = { n: 0, fail: 0, errors: {}, examples: [], msPerMake: 0 };
@@ -39,7 +45,11 @@ export function runChecks(ES, { seeds = 10000, gens = ES.engine.exercises, solo 
           const k = 'conversation:' + spec.meta.cond; (lr.state.cond[k] = lr.state.cond[k] || { n: 0, acc: 0.7, at: 0 }).n++;
           if (ES.engine.items.common.noteItem && spec.meta.exchange) ES.engine.items.common.noteItem(lr, 'conversation', 'conv:' + spec.meta.exchange);
         }
-        else spec = ES.engine.items[ex].make(rng.fork('make'), { dials: set.dials, focus: Object.keys(set.dials)[0] }, ctx);
+        else {
+          const ans = SIX[ex] && SIX_EVERY > 0 && s % SIX_EVERY === SIX_EVERY - 1 ? { mode: 'tap', n: 6, step: 'six' } : null;
+          spec = ES.engine.items[ex].make(rng.fork('make'), Object.assign({ dials: set.dials, focus: Object.keys(set.dials)[0] }, ans ? { answer: ans } : {}), ctx);
+          if (ans && !spec.setting.answer) spec.setting.answer = ans;          // as flow's copy11 keeps it on the spec
+        }
       }
       catch (e) { r.fail++; const k = 'throw: ' + e.message; r.errors[k] = (r.errors[k] || 0) + 1; continue; }
       tMake += performance.now() - t0;
@@ -54,10 +64,47 @@ export function runChecks(ES, { seeds = 10000, gens = ES.engine.exercises, solo 
       if (ex === 'conversation') {
         // typed rounds have no options; the gist questions share one key (a responder that learns the answers' words)
         if (!spec.setting.answer && spec.meta.memoryPossible !== true) { const c = JSON.parse(JSON.stringify(spec)); c.question.slots.forEach((sl) => { if (sl.ask === 'gist') sl.label = 'gist'; }); scoreSpec(ES, st, c, binsOf(ES, spec), rr); }
-      } else if (!(ex === 'voices' && spec.meta.task === 'meet')) scoreSpec(ES, st, spec, binsOf(ES, spec), rr);
+      } else if (!(ex === 'voices' && spec.meta.task === 'meet')) {
+        const six = !!(spec.setting.answer && spec.setting.answer.n === 6), bins = binsOf(ES, spec);
+        if (six) { bins.push('answer=six'); if (spec.meta.pred) bins.push('answer=six,pred=' + spec.meta.pred); }
+        scoreSpec(ES, st, spec, bins, rr);
+        if (six && A && A.fitOf) fitResponder(ES, fits, spec, ['all', ...bins.filter((b) => b.indexOf('answer=') === 0)]);
+      }
     }
     r.msPerMake = +(tMake / Math.max(1, r.n)).toFixed(3);
     solver[ex] = r;
   }
-  return { solver, shortcuts: summarise(st) };
+  const shortcuts = summarise(st), fs = fitSummary(fits);
+  // the option responders on the six-option bins against the floor the learner uses there (1 in the options that fit)
+  for (const [ex, bins] of Object.entries(fs)) for (const [bin, F] of Object.entries(bins)) {
+    const B = bin !== 'all' && shortcuts[ex] && shortcuts[ex][bin];
+    if (!B) continue;
+    const top = Object.entries(B.dev).filter(([, v]) => typeof v === 'number').sort((a, b) => b[1] - a[1])[0];
+    if (top) F.responders = { top: top[0], acc: top[1], excess: +(top[1] - F.floor).toFixed(3), flag: top[1] - F.floor > Math.max(0.05, B.tol) };
+  }
+  return { solver, shortcuts, fits: fs };
+}
+// The guesser who drops the pool pair (RV11b-C2: it does not fit the sentence or the crossed set): expected accuracy
+// 1/(options that fit) against the learner's floor for the slot as flow marks it (`fit`), and against the floor
+// without it (before: 1/options, as 1.1 assumed before fix round 4).
+function fitResponder(ES, fits, spec, bins) {
+  const A = ES.engine.answers, lr = ES.engine.learner;
+  spec.question.slots.forEach((sl) => {
+    if (sl.kind === 'locate' || !sl.options || sl.options.length < 2) return;
+    const f = A.fitOf(spec, sl), n = sl.options.length, acc = 1 / (f || n);
+    const floor = lr.slotFloor(Object.assign({}, sl, f !== null && f < n ? { fit: f } : {})), old = lr.slotFloor(Object.assign({}, sl, { fit: undefined }));
+    for (const b of bins) {
+      const k = spec.ex + '|' + b, F = (fits[k] = fits[k] || { n: 0, acc: 0, floor: 0, old: 0 });
+      F.n++; F.acc += acc; F.floor += floor; F.old += old;
+    }
+  });
+}
+function fitSummary(fits) {
+  const out = {};
+  for (const [k, F] of Object.entries(fits)) {
+    const [ex, bin] = k.split('|');
+    const acc = F.acc / F.n, floor = F.floor / F.n, old = F.old / F.n;
+    (out[ex] = out[ex] || {})[bin] = { n: F.n, acc: +acc.toFixed(3), floor: +floor.toFixed(3), excess: +(acc - floor).toFixed(3), before: +(acc - old).toFixed(3), flag: acc - floor > 0.05 };
+  }
+  return out;
 }

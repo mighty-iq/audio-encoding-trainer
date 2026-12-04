@@ -123,6 +123,7 @@
     fmt: function (r) {
       if (!r || typeof r !== 'object') return null;
       var o = { s: Math.max(0, Math.min(3, Math.floor(nn(r.s)))), d: str(r.d), k: Math.floor(nn(r.k)), n6: nn(r.n6), nt: nn(r.nt), at: nn(r.at) };
+      if (num(r.fb) && r.fb > 0) o.fb = Math.min(9, Math.floor(r.fb));     // sets in a row that could not play the step (answers.setFormat)
       if (num(r.z6)) o.z6 = Math.max(0, Math.min(3, r.z6)); if (num(r.zt)) o.zt = Math.max(-1.5, Math.min(3, r.zt));
       return o;
     },
@@ -342,6 +343,8 @@
     function slotFloor(sl) {
       if (sl.gamma !== undefined) return sl.gamma;
       var n = Math.max(1, (sl.options || []).length), k = maskersOf(sl);
+      // options the sentence rules out do not count (RV11b-C2: Repair's six options in a strong-context frame; answers.fitOf)
+      if (typeof sl.fit === 'number' && sl.fit >= 1 && sl.fit < n) n = Math.floor(sl.fit);
       return k > 0 ? 1 / (1 + Math.min(k, n - 1)) : 1 / n;
     }
     function maskersOf(sl) { var k = 0; if (E.B9 !== false && sl.foils) Object.keys(sl.foils).forEach(function (f) { if (sl.foils[f] === 'masker') k++; }); return k; }

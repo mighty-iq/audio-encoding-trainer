@@ -7,6 +7,12 @@
      step); Crowd, Far, Strange and Voices play one set in four as a "Type it" round once their edge has held.
      A format's extra difficulty is a logit offset on the hearing term, learned per exercise from its trials
      (priors: 6 options 0.15, typed 0.5 logit: Clopper's 6 real-error options vs typing, 67 % vs 47 % correct).
+     Fix round 4 (RV11b-science H2): a format is played only where the plan can still reach the adaptation floor with
+     it (every dial at its easiest level ≥ 0.65 + roomMargin); else the set plays the step below, and after backAfter
+     such sets in a row the ladder steps back. In the Edge sims this keeps typed trials at the target (planned
+     0.71–0.75 in every exercise, 0.1–0.3 % below the floor; before: 28 %, Echo 75–83 %), and Echo, whose easiest
+     typed plan is below the floor for most simulated players, is rarely typed. Six options from a crossed set count
+     1 in 4 for guessing (fitOf: the pool pair can be told apart, RV11b-C2).
    - "Not there" trials (A6, a bet; Kidd 2005 on uncertainty, R9 §2.3): in Crowd and Far, at most one a set and
      about 3.5 % of scored trials, never in a tutorial or the first week: the voice with the call sign (Crowd) or the
      sentence after the room cue (Far) is left out, and "Not there" is the right answer. They never move a threshold;
@@ -32,6 +38,8 @@
     catchP: 0.035, catchEx: { crowd: 1, far: 1 }, catchMax: 1, catchFrom: 3,
     lateP: 0.1, lateMin: 0.5, lateMax: 1.0,
     typeItEvery: 4, againDb: 3, fastFloor: 400, fastPct: 0.01, fastKeep: 200, fastMin: 40,
+    // RV11b-science H2: a format needs its easiest plan at the floor + roomMargin; backAfter sets without it step back
+    roomMargin: 0.05, backAfter: 3, midMargin: 0.02,
     firstWeekDays: 7, heldDays: 2, dayTrials: 40,
     zPrior: { six: 0.15, type: 0.5 }, zMax: 2.5, zMin: { six: 0, type: -1.5 }, eta: 0.08, typedGamma: 0.02,
     // RV11-science M4: a typed slot keeps the tapped step's floor where that floor is attribution between heard voices
@@ -82,7 +90,7 @@
     var r = write ? rec(lr, ck) : JSON.parse(JSON.stringify((lr.state.fmt || {})[ck] || { s: 0, d: '', k: 0 })), ok = held(lr, ex, ck, now);
     if (!write && opts.kAdd) r.k = (r.k || 0) + opts.kAdd;       // a preview of a later set of the same plan
     // a step enters once the level has held and the step before it has been played on ≥ 2 training days
-    if (ok && r.s < steps.length - 1 && r.d !== today && (r.s === 0 || trainingDaysSince(lr, ex, r.d) >= P.heldDays)) { r.s++; r.d = today; if (write) r.at = now; }
+    if (ok && r.s < steps.length - 1 && r.d !== today && (r.s === 0 || trainingDaysSince(lr, ex, r.d) >= P.heldDays)) { r.s++; r.d = today; r.fb = 0; if (write) r.at = now; }
     var step = steps[Math.min(r.s, steps.length - 1)];
     out.step = step;
     if (step === 'six' && SIX[ex]) out.n = 6;
@@ -92,7 +100,77 @@
       r.k = (r.k || 0) + 1;
     }
     if (out.mode === 'type') out.n = null;
+    // RV11b-science H2 (fix round 4): a format makes trials harder only where the dials can still bring the plan to the
+    // edge: when even every dial at its easiest level is predicted below the floor + P.roomMargin with it, the set plays
+    // the step below (typed → the tapped step, six options → four); after P.backAfter such sets in a row the ladder
+    // itself steps back (it can step up again by the usual rule: the level held, two training days on the step below)
+    var failed = opts.room !== false ? fallback(lr, ex, ck, out, P.roomMargin) : null, fell = out.fell || null;
+    if (write && opts.room !== false) {
+      // only sets that could not play the ladder's own step count toward stepping it back ("Type it" rounds do not)
+      var own = steps[Math.min(r.s, steps.length - 1)];
+      if (fell && r.s > 0 && failed && failed[own]) {
+        r.fb = (r.fb || 0) + 1;
+        if (r.fb >= P.backAfter) { r.s--; r.d = today; r.fb = 0; r.at = now; out.back = true; }
+      } else if (!fell && (out.mode === 'type' || out.n === 6)) r.fb = 0;
+    }
     return out;
+  }
+  /** The step below for a set whose format has no room (out = {mode, n, step, why}, changed in place: typed → the
+      tapped step below it ("Type it": the ladder's own step), six options → four; out.fell = the format first left,
+      out.why 'room'). Returns the formats that had no room ({type, six}) or null. flow.next calls it mid-set too. */
+  function fallback(lr, ex, ck, out, margin) {
+    var steps = STEPS[ex] || ['tap'], failed = null;
+    for (var g = 0; g < 3 && (out.mode === 'type' || out.n === 6) && !hasRoom(lr, ex, ck, out.mode === 'type' ? 'type' : 'six', margin); g++) {
+      var f = out.mode === 'type' ? 'type' : 'six';
+      failed = failed || {}; failed[f] = 1; out.fell = out.fell || f;
+      if (f === 'type') {
+        var below = out.step === 'type' ? steps[Math.max(0, steps.indexOf('type') - 1)] : out.step;
+        out.mode = 'tap'; out.n = below === 'six' && SIX[ex] ? 6 : null; out.step = below === 'six' ? 'six' : 'tap';
+      } else { out.n = null; out.step = 'tap'; }
+      out.why = 'room';
+    }
+    return failed;
+  }
+  /** A format's plan context for the controller ({z, g, fmt}: learned offset, guessing floor at the planned dials). */
+  function fmtPlan(lr, ex, ck, fmt) {
+    if (fmt === 'type') return { z: fmtZ(lr, ck, 'type'), g: planFloor(ex, 'type'), fmt: 'type' };
+    if (fmt === 'six') return { z: fmtZ(lr, ck, 'six'), g: planFloor(ex, 'six'), fmt: 'six' };
+    return null;
+  }
+  /** Whether the plan can reach the floor + margin (default P.roomMargin) with a format here (controller.room). */
+  function hasRoom(lr, ex, ck, fmt, margin) {
+    var C = E.controller, M = E.model;
+    if (!C || typeof C.room !== 'function' || !M) return true;
+    var p = C.room(lr, ex, { ck: ck, fmt: fmtPlan(lr, ex, ck, fmt) });
+    return p === null || p >= M.floor + (typeof margin === 'number' ? margin : P.roomMargin);
+  }
+  /* RV11b-C2 (lead, fix round 4): six options built from a crossed set (R14: the answer and the frame's other endings,
+     src 'cue', after any other voices' words, src 'masker') plus a pool pair (items/common.js pairMore) can be told
+     apart: in Repair's strong-context frames the pair never fits the sentence ("For her birthday she got a … curry /
+     puppy"), and elsewhere it shares neither the crossed set's class nor its rhyme (real data, 2,000 seeds a generator:
+     the most-typical and phonetic-hub responders pick the answer 0.23–0.25 of the time at six options in Far and
+     Strange, against 1/6). A guesser drops the pair, so the floor counts only the rest: `fit` = the options that still
+     fit (set by flow.answer11; a generator that makes all six alike sets slot.fit = 6 itself); learner.slotFloor reads
+     it. Options that are not from a crossed set (no src 'cue') keep 1/options. */
+  function fitOf(spec, sl) {
+    var n = sl && Array.isArray(sl.options) ? sl.options.length : 0;
+    if (!n) return null;
+    if (typeof sl.fit === 'number') return sl.fit >= 1 && sl.fit <= n ? sl.fit : null;
+    if (!sl.src || n <= 4) return null;
+    var ks = Object.keys(sl.src), cue = ks.filter(function (w) { return sl.src[w] === 'cue'; }).length;
+    if (!cue) return null;
+    var f = 1 + cue + ks.filter(function (w) { return sl.src[w] === 'masker'; }).length;
+    return f >= 2 && f < n ? f : null;
+  }
+  /** The guessing floor a plan uses for a format before its trial exists: null = the exercise's own (lr.gammaOf: four
+      options, Crowd's B9 floor, Voices' cast); typed: typedGamma, or the exercise's own where typed slots keep it
+      (typedTapFloor); six options: 1 in the options that fit (fitOf): 1/4 where six-option slots come from a crossed set
+      (real data: Far and Repair all of them, Strange 9 in 10), else 1/6. */
+  var SIX_FIT = { far: 4, strange: 4, repair: 4 };
+  function planFloor(ex, fmt, dials) {
+    if (fmt === 'type') return P.typedTapFloor[ex] ? null : P.typedGamma;
+    if (fmt !== 'six' || ex === 'crowd') return null;
+    return 1 / (SIX_FIT[ex] || 6);
   }
   /** The format's difficulty offset (logits on the hearing term) for this exercise context: 0 for its own tap format. */
   function fmtZ(lr, ck, fmt) {
@@ -249,6 +327,7 @@
   }
 
   E.answers = { NOT_THERE: NOT_THERE, P: P, STEPS: STEPS, TYPE_IT: TYPE_IT, SIX: SIX, TIPS: TIPS, held: held, eligible: eligible, setFormat: setFormat, fmtZ: fmtZ,
+    fitOf: fitOf, planFloor: planFloor, fmtPlan: fmtPlan, hasRoom: hasRoom, fallback: fallback,
     learnFmt: learnFmt, catchDue: catchDue, makeCatch: makeCatch, againAudio: againAudio, rtOf: rtOf, threshold: threshold, noteRT: noteRT, noteErrors: noteErrors,
     profile: profile, tipFor: tipFor, profileText: profileText, noteCatch: noteCatch, faRate: faRate, confusions: confusions, firstWeekOver: firstWeekOver };
 })(typeof window !== 'undefined' ? window : globalThis);
