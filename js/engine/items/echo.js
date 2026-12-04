@@ -66,6 +66,14 @@
     return out;
   }
   function contains(text, phrase) { return (' ' + C.norm(text) + ' ').indexOf(' ' + C.norm(phrase) + ' ') >= 0; }
+  // composed messages: a foil is 'context' when every word of it but an article is said somewhere in the message ("ten
+  // past ten" after "ten" and "half past six": a mix of two parts), as the solver judges it
+  var ART = { the: 1, a: 1, an: 1, some: 1, your: 1 };
+  function saidAll(text, phrase) {
+    var said = {}; C.norm(text).split(' ').forEach(function (w) { said[w] = 1; });
+    var ws = C.norm(phrase).split(' ').filter(function (w) { return w && !ART[w]; });
+    return ws.length > 0 && ws.every(function (w) { return said[w]; });
+  }
   function uniqNorm(a) { var s = {}, o = []; a.forEach(function (v) { var k = C.norm(v); if (k && !s[k]) { s[k] = 1; o.push(v); } }); return o; }
   // The questions that can be asked among the messages in play: those with ≥ 3 different answers there. Their
   // answers there are the options (all of them when there are 3), so the answer is a uniform pick among values that
@@ -167,7 +175,7 @@
     var slots = asked.map(function (i) {
       var f = chosen[i], S = f.values.map(function (x) { return x.value; }), draw = function (r) { return S[C.ri(r, S.length)]; };
       var sl = C.slot(rng, { label: f.q, answer: vals[i].value, pool: S, cue: S, draw: draw, neighbours: function () { return []; }, type: f.cat === 'number' ? 'number' : undefined, n: 4 });
-      Object.keys(sl.foils).forEach(function (o) { if (contains(text, o)) sl.foils[o] = 'context'; });
+      Object.keys(sl.foils).forEach(function (o) { if (saidAll(text, o)) sl.foils[o] = 'context'; });
       sl.cat = f.cat;
       return sl;
     });

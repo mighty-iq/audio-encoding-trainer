@@ -300,7 +300,7 @@ CREDITS = {   # source key -> credit; only sources present in the build are writ
                  'licence': 'Public domain', 'licenceUrl': 'https://librivox.org',
                  'attribution': 'Read speech by LibriVox volunteers (public domain): sentences heard in Strange voices, '
                                 'background talkers, and the Lab\'s open-set check.'},
-    'ms-snsd.demand': {'asset': 'Ambience (cafés, kitchens, living rooms, offices, streets, stations, buses)', 'source': 'DEMAND noise database via Microsoft MS-SNSD',
+    'ms-snsd.demand': {'asset': 'Ambience (cafés, canteens, kitchens, living rooms, offices, hallways, streets, a square, a park, stations, a metro, a bus)', 'source': 'DEMAND noise database via Microsoft MS-SNSD',
                        'licence': 'CC BY-SA 3.0', 'licenceUrl': 'https://creativecommons.org/licenses/by-sa/3.0/',
                        'attribution': 'Ambience from DEMAND (Thiemann, Ito & Vincent, 2013), CC BY-SA 3.0, via '
                                       'Microsoft MS-SNSD; the loops are adaptations under the same licence.'},

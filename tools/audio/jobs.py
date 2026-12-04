@@ -264,7 +264,7 @@ def job_sus14():
     out = []
     for it in R14.sus_items():
         s, o = it['slots']['subject'], it['slots']['object']
-        iid = f"r14sus-{it['voice']}-{s}-{o}"
+        iid = f"r14sus-{it['voice'].replace('_', '-')}-{s}-{o}"      # clip names take no '_' (validate ID_RE)
         row = {'id': f"{it['src']}.{it['voice']}.phrase.{iid}", 'src': it['src'], 'voice': it['voice'], 'kind': 'phrase',
                'text': it['text'], 'words': it['words'], 'keywords': it['keywords'], 'pack': 'strange', 'set': 'train',
                'item': iid, 'tags': ['sus', 'r14'] + (['accent'] if it['src'] == 'kokoro' else []), 'wer_max': CARRIER_WER['strange']}

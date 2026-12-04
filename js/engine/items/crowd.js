@@ -73,6 +73,22 @@
     // says it, so no word is the answer more often than another, as foils are drawn (review ST-03)
     // the target from ctx.voices when the controller names talkers (listen-only blocks, B2 talker blocking)
     var vPool = C.narrow([tPool.length ? tPool : pool, pool, allVoices], ctx, relaxed), byWord = {}, tPick = null;
+    // R14 cohorts can be small (cohort B ships five voices): the target is a voice whose cohort can supply the planned
+    // talkers of the planned kind (other sex at level 0, same sex above it; at level 3 two of them are near-twins), so a
+    // trial never falls back to a voice of the wrong sex (solver: B10 and the level rules); else as before
+    if (phrase && A.cohortOf) {
+      var cohAll = {};
+      allVoices.forEach(function (v) { var c = A.cohortOf(v); if (c) (cohAll[c] = cohAll[c] || []).push(v); });
+      var fits = function (v) {
+        var c = A.cohortOf(v);
+        if (!c) return true;
+        var sx = X.voice(v).sex, others = cohAll[c].filter(function (o) { return o !== v; });
+        var same = others.filter(function (o) { return X.voice(o).sex === sx; }).length;
+        return simLevel <= 0 ? others.length - same >= nMask : same >= (simLevel >= 3 ? nMask - 2 : nMask);
+      };
+      var vFit = vPool.filter(fits);
+      if (vFit.length) vPool = vFit;
+    }
     if (phrase) {
       vPool.forEach(function (v) { A.callsignBy(v).forEach(function (p) { (byWord[C.norm(p.word)] = byWord[C.norm(p.word)] || []).push(p); }); });
       var wKeys = Object.keys(byWord);
