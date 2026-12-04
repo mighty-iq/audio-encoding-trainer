@@ -109,3 +109,15 @@
   expects twovoices-1 ("no weekly sentences ship yet"), now twovoices-2.
 - Resume: python3 tools/audio/build_all.py conversation twovoices fixwt pack (pack = pack, lilt, pack2, registry,
   validate, exposure, report).
+
+## 2026-12-04 01:12 UTC — fix round 3, fix3-items (brief docs/dev/briefs/fix3-items.md) — started
+- Baseline (tests/sim/items.mjs as committed, 12 players × 28 days): week-4 memory responder Crowd 0.732 vs 0.195,
+  Far 0.866 vs 0.212, Repair 0.820 vs 0.219, Strange 0.696 vs 0.202, Echo 0.354 vs 0.25 (old responder: same text →
+  last answers). Scratch outputs in the container folder stimwork/fix3 (outside the repository).
+- Lead's extra tasks (relayed in this session): incidental draws (babble, beds, Far's room cue, Voices' echo clips) only from
+  loaded packs (`!ES.core.loader || ES.core.loader.present(pack)`, looked up at draw time) plus a scope helper
+  `ES.engine.items.data.fromPacks(list, fn)` and a sim check; slot() keeps o.pool as a non-enumerable `pool`;
+  phon.py Z_REAL 2.5 → 1.5 (rebuild phon.js at the next publish).
+- Plan: (1) small requests first; (2) R14 memory responder (strict cue model) in tests/sim/items.mjs, S11-02 responder
+  in tests/sim/shortcuts.mjs; (3) cue-matched foils in common.slot; (4) crossed sets per exercise, prototyped on
+  virtual data in the sim before any render; (5) render, pack, validate, budget; (6) Task 2 findings.
