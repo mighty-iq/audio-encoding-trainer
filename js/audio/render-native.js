@@ -174,10 +174,22 @@
     }, function () { return null; });
   }
   var latPending = {};
+  /* HRTF data preload (FRESH-C 1, fix round 4): an offline render with an HRTF panner that starts while the browser
+     still loads its HRTF data for that rate can stick, and a stuck render then blocks the next reload for good (gdb:
+     the main thread joining the render thread). A panner made in a context that never renders starts the load; it is
+     kept for the page's life, and the first HRTF render at that rate waits PRELOAD_MS after it. js/ui/sound.js does
+     the same at app:ready for headphone players; this covers paths that reach an HRTF render sooner. */
+  var PRELOAD_MS = 700, preloaded = {};
+  function preloadAt(sr) {
+    if (preloaded[sr]) return preloaded[sr].t0;
+    try { var oc = offline(1, 128, sr); preloaded[sr] = { oc: oc, p: panner(oc, 0), t0: Date.now() }; } catch (e) { preloaded[sr] = { t0: 0 }; }
+    return preloaded[sr].t0;
+  }
+  N.preloadHrtf = preloadAt;
   N.hrtfLatency = function (sr) {
     if (latCache[sr] != null) return Promise.resolve(latCache[sr]);
     if (latPending[sr]) return latPending[sr];
-    var tries = 0;
+    var tries = 0, t0 = preloadAt(sr), lag = t0 ? Math.max(0, PRELOAD_MS - (Date.now() - t0)) : 0;
     function attempt() {
       return probe(sr).then(function (lat) {
         if (lat != null) { latCache[sr] = lat; N.hrtfOk = true; delete latPending[sr]; return lat; }
@@ -185,6 +197,6 @@
         return wait(500).then(attempt);
       });
     }
-    return (latPending[sr] = attempt());
+    return (latPending[sr] = (lag ? wait(lag) : Promise.resolve()).then(attempt));
   };
 })(typeof window !== 'undefined' ? window : globalThis);
