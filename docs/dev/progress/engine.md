@@ -856,6 +856,16 @@ Status: in progress (notes written to resume after a restart).
   crowd, echo, repair; engine-packs' "a first-day Conversation reads its own pack only" and H1 are the pack gate's).
   data/vocab.js: conversations patched in the working tree (patch --check "current"), not committed: the file also
   holds fix3-items' unpublished keys; their publish carries it (a registry run gives the same bytes).
+- 07:20 UTC R17 amended, retirements (lead: 25 questions right for both fresh reader sets, /tmp/conv-retire.json):
+  content_conversation.PRACTICE marks them `practice: true`, plus conv-012-q2 and conv-026-q2 so that same3's R13 solve
+  stays exact (without them: residual 0.10). Generator: practice questions are never asked; 4 exchanges with nothing
+  else (conv-014, -059, -067, -068) are practice only and play in listen-only blocks of their class, first. Now 62
+  scored exchanges, 121 scored questions, 27 practice questions, 3 tutorial exchanges. Fillers of 45 questions
+  re-chosen for the option-text and answer-memory responders (search with a model of the memory responders, checked
+  with a replica of the unit test). Checks: content check clean; tests/sim/conversation.mjs PASS (caught-any 0.342,
+  per class 0.331–0.349; R13 and statement-maker exact at 1/k); unit engine-conv 21/21 (new: practice never asked,
+  practice-only exchanges listen-only; returns check per exchange with ≥ 2 scored questions); browser ex_conv 38/38.
+  data/vocab.js patched (conversations only). /tmp/conv-blind is left as the lead's readers used it.
 - 01:37 UTC T1 done: 3126f09 (R15 scorer, score.js hedge foil and intrusions by value, answers.js hedge kind/tip),
   7750139 (held-out categories 1, 3, 4, 5 from the lead's 01:35 check: 97.3 % / clear 99.0 % at 3126f09; new
   tests/unit/engine-typed-r15.test.mjs 301/301 over 175 lines + hedging on real trials; score-typed 309/309). Side

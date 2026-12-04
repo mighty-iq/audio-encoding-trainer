@@ -16,11 +16,13 @@ who see only the question and its options): the wording is neutral (no hint word
 'must', 'really'; check() lists them in HINTS), every option fits the question's grammar, and the wrong options are at
 least as typical an answer to the question as the right one, so neither the stock answer nor the one odd option is a
 safe guess; where the stated fact was itself the stock answer, the question asks about another detail of the turns.
+PRACTICE: questions retired from scoring (R17 amended: both of two fresh sets of isolated blind readers got them
+right from the question and options alone); they carry `practice: true`, and the generator never asks them.
 TUTORIAL: the exchanges played only in the two-minute tutorial (FRESH-A M1: never scored, never back as a scored
 trial); their questions carry `tutorial: true`, and the example's question also has a sound-alike and an unsaid
 option so that it shows every kind of option.
 Vocab entries (registry.py): vocab.conversations = [{id, topic, talkers, pair, f0gap, voices, turns: [{role, text,
-words, clip}], questions: [{id, q, answer, keys, foils, alike, turn, role, tutorial?}]}] for the exchanges whose every
+words, clip}], questions: [{id, q, answer, keys, foils, alike, turn, role, tutorial?, practice?}]}] for the exchanges whose every
 turn was voiced and recognised (render_conversation.py); `foils` are the written wrong options and `alike` those of
 them that sound like the answer (vocab11.sound_alike).
 """
@@ -41,13 +43,13 @@ EXCHANGES = [
         'Sorry, we only have soy milk today.',
         "That's fine, and a lemon muffin, please."], [
         ('Which milk is there today?', 'soy', ['oat', 'almond', 'goat'], 2),
-        ('What kind of muffin is wanted?', 'lemon', ['oat', 'almond', 'banana'], 3)]),
+        ('What kind of muffin is wanted?', 'lemon', ['oat', 'almond', 'chocolate'], 3)]),
     ('conv-003', 'lost keys', 'ABCA', [
         'Has anyone seen my car keys?',
         'I saw them in the kitchen this morning.',
         'No, I put them in the hall last night.',
         'Found them, they were in my coat.'], [
-        ('Where did someone put the keys?', 'hall', ['kitchen', 'coat', 'car'], 2),
+        ('Where did someone put the keys?', 'hall', ['kitchen', 'coat', 'bag'], 2),
         ('Where did someone see the keys?', 'kitchen', ['hall', 'coat', 'car'], 1)]),
     ('conv-004', 'a late train', 'ABAB', [
         "Our train is late, so we'll miss the play.",
@@ -62,7 +64,7 @@ EXCHANGES = [
         "Then I'll make rice and a salad, not pasta.",
         "Perfect, I'll open some wine, there's no beer left."], [
         ('What is in the fridge?', 'fish', ['beer', 'salad', 'pizza'], 1),
-        ('What will be made to go with the salad?', 'rice', ['pasta', 'pizza', 'soup'], 2)]),
+        ('What will be made to go with the salad?', 'rice', ['pasta', 'pizza', 'chips'], 2)]),
     ('conv-006', 'a birthday present', 'ABCAB', [
         'What should we get Dad, a radio or a wallet?',
         'He keeps saying his old watch is broken.',
@@ -70,7 +72,7 @@ EXCHANGES = [
         'That sounds like more fun than a radio.',
         "Fine, I'll call them on Friday, not Monday."], [
         ('What is broken?', 'watch', ['radio', 'wallet', 'phone'], 1),
-        ('On which day will someone call?', 'friday', ['monday', 'sunday', 'tuesday'], 4),
+        ('On which day will someone call?', 'friday', ['monday', 'sunday', 'thursday'], 4),
         ('For which day would the booking be?', 'sunday', ['friday', 'monday', 'saturday'], 2)]),
     ('conv-007', 'a sore knee', 'ABAB', [
         'Did you go to spin class on Monday?',
@@ -84,7 +86,7 @@ EXCHANGES = [
         "Only if the rain stops, the wind doesn't matter.",
         'The forecast says fog until ten, then sun.',
         'Then pack a flask, we can skip the map.'], [
-        ('What does not matter, according to one of them?', 'wind', ['rain', 'fog', 'cold'], 1),
+        ('What does not matter, according to one of them?', 'wind', ['rain', 'fog', 'ice'], 1),
         ('What is forecast until ten?', 'fog', ['rain', 'wind', 'mist'], 2)]),
     ('conv-009', 'a cracked phone', 'ABAB', [
         'I dropped my phone on the stairs this morning.',
@@ -98,8 +100,8 @@ EXCHANGES = [
         'Not mine, I took him out this morning.',
         "I'll go at nine, I think the leash is by the door.",
         "No, it's in the car, not on the hook."], [
-        ('Where is the leash?', 'car', ['door', 'hook', 'table'], 3),
-        ('Where does one of them think the leash is?', 'door', ['car', 'hook', 'table'], 2)]),
+        ('Where is the leash?', 'car', ['door', 'hook', 'shelf'], 3),
+        ('Where does one of them think the leash is?', 'door', ['car', 'hook', 'mat'], 2)]),
     ('conv-011', 'choosing a film', 'ABAB', [
         'What do you want to see tonight?',
         'The thriller, not the comedy or the musical.',
@@ -112,7 +114,7 @@ EXCHANGES = [
         'Yes, and the music went on until three.',
         'I nearly knocked on their door at midnight.',
         "I couldn't sleep until two, so let's leave a note."], [
-        ('Until what time did the music go on?', 'three', ['ten', 'midnight', 'two'], 1),
+        ('Until what time did the music go on?', 'three', ['ten', 'four', 'two'], 1),
         ('Until when could someone not sleep?', 'two', ['three', 'midnight', 'ten'], 3)]),
     ('conv-013', 'a slow queue', 'ABAB', [
         'This queue at the back is barely moving.',
@@ -120,7 +122,7 @@ EXCHANGES = [
         'And I only came in for milk.',
         'Try the checkout by the exit, past the bread and eggs.'], [
         ('Where is the slow queue?', 'back', ['front', 'exit', 'door'], 0),
-        ('What does one of them want to buy?', 'milk', ['bread', 'eggs', 'cheese'], 2),
+        ('What does one of them want to buy?', 'milk', ['bread', 'eggs', 'butter'], 2),
         ('Where is the other checkout?', 'exit', ['front', 'back', 'door'], 3)]),
     ('conv-014', 'tomatoes', 'ABAB', [
         'My tomatoes are finally turning red.',
@@ -135,14 +137,14 @@ EXCHANGES = [
         "I'll find the candles under the sink.",
         'The matches are in the drawer, not the cupboard.'], [
         ('Where are the candles?', 'sink', ['drawer', 'cupboard', 'car'], 2),
-        ('What is in the drawer?', 'matches', ['candles', 'torch', 'lighter'], 3),
-        ('Where is the torch?', 'car', ['drawer', 'sink', 'cupboard'], 1)]),
+        ('What is in the drawer?', 'matches', ['candles', 'torch', 'batteries'], 3),
+        ('Where is the torch?', 'car', ['drawer', 'sink', 'kitchen'], 1)]),
     ('conv-016', 'the dentist', 'ABAB', [
         'I have to book a checkup with the dentist.',
         'They had a free slot on Thursday afternoon.',
         "I can only do Friday, I'm working the rest of the week.",
         'Then ask about Monday, they open early.'], [
-        ('On which day was there a free slot?', 'thursday', ['friday', 'monday', 'tuesday'], 1),
+        ('On which day was there a free slot?', 'thursday', ['friday', 'monday', 'wednesday'], 1),
         ('Which day can one of them do?', 'friday', ['thursday', 'monday', 'saturday'], 2),
         ('Which day should be asked about?', 'monday', ['thursday', 'friday', 'sunday'], 3)]),
     ('conv-017', 'a borrowed book', 'ABAB', [
@@ -150,7 +152,7 @@ EXCHANGES = [
         'Almost, my mother had it until Monday.',
         'No rush, but my sister wants it by Sunday.',
         "Then I'll bring it back on Friday."], [
-        ('Who wants the book?', 'sister', ['mother', 'brother', 'daughter'], 2),
+        ('Who wants the book?', 'sister', ['mother', 'brother', 'cousin'], 2),
         ('On which day will the book come back?', 'friday', ['monday', 'sunday', 'tuesday'], 3),
         ('Until which day did another person have the book?', 'monday', ['sunday', 'friday', 'tuesday'], 1)]),
     ('conv-018', 'the bus stop', 'ABCA', [
@@ -159,8 +161,8 @@ EXCHANGES = [
         'And the seven stops outside the bank.',
         "Thanks, I'd have waited by this church all day."], [
         ('Where does the nine stop now?', 'library', ['bank', 'church', 'school'], 1),
-        ('Where does the number seven stop?', 'bank', ['library', 'church', 'station'], 2),
-        ('Where would someone have waited all day?', 'church', ['library', 'bank', 'station'], 3)]),
+        ('Where does the number seven stop?', 'bank', ['library', 'church', 'bridge'], 2),
+        ('Where would someone have waited all day?', 'church', ['library', 'bank', 'bridge'], 3)]),
     ('conv-019', 'holiday photos', 'ABAB', [
         'Did you take many photos on your trip?',
         'Hundreds, mostly of the harbour at sunset.',
@@ -174,7 +176,7 @@ EXCHANGES = [
         "I've got cables in the garage, not the shed.",
         "Thanks, I'll push it out of the drive first."], [
         ('What is probably the problem?', 'fuel', ['battery', 'lights', 'engine'], 1),
-        ('Where will the car be pushed out of?', 'drive', ['garage', 'shed', 'yard'], 3)]),
+        ('Where will the car be pushed out of?', 'drive', ['garage', 'shed', 'road'], 3)]),
     ('conv-021', 'the puppy', 'ABAB', [
         'How is the puppy settling in?',
         "She's lovely, but she chews my shoes.",
@@ -187,7 +189,7 @@ EXCHANGES = [
         'I saw it sitting on the wall this morning.',
         'It was sleeping under my car at lunchtime.',
         'Good, the owners have checked the shed and the roof.'], [
-        ('Where was the cat this morning?', 'wall', ['car', 'roof', 'fence'], 1),
+        ('Where was the cat this morning?', 'wall', ['car', 'roof', 'shed'], 1),
         ('Where was the cat sleeping?', 'car', ['wall', 'shed', 'roof'], 2)]),
     ('conv-023', 'the bake sale', 'ABAB', [
         'Are you making anything for the bake sale?',
@@ -224,7 +226,7 @@ EXCHANGES = [
         'Yes, at the place near the market, not the station.',
         'Mine is by the bank, they only offer tea or water.',
         'Mine gave me a free coffee.'], [
-        ('Near which place did someone get a haircut?', 'market', ['station', 'bank', 'park'], 1),
+        ('Near which place did someone get a haircut?', 'market', ['station', 'bank', 'bridge'], 1),
         ('What did someone get for free?', 'coffee', ['tea', 'water', 'champagne'], 3),
         ('By which place is the other hairdresser?', 'bank', ['market', 'station', 'park'], 2)]),
     ('conv-028', 'a wedding in June', 'ABCA', [
@@ -239,14 +241,14 @@ EXCHANGES = [
         'Yes, and the stove, but not the torch.',
         "We'll need the matches for the campfire too.",
         "Oh no, they're still on the shelf."], [
-        ('What else was packed besides the tent?', 'stove', ['torch', 'matches', 'matchbox'], 1),
-        ('Where are the matches?', 'shelf', ['tent', 'stove', 'car'], 3)]),
+        ('What else was packed besides the tent?', 'stove', ['torch', 'matches', 'kettle'], 1),
+        ('Where are the matches?', 'shelf', ['tent', 'stove', 'bag'], 3)]),
     ('conv-030', 'the library', 'ABAB', [
         'The library is open late on Wednesdays now.',
         'Good, I work late on Mondays and Fridays.',
         'Is the fine for your books two pounds or five?',
         "Just one, they're only three days late."], [
-        ('On which day is the library open late?', 'wednesdays', ['mondays', 'fridays', 'thursdays'], 0),
+        ('On which day is the library open late?', 'wednesdays', ['mondays', 'fridays', 'tuesdays'], 0),
         ('How many pounds is the fine?', 'one', ['two', 'five', 'three'], 3)]),
     ('conv-031', 'a picnic', 'ABCA', [
         'Is it still sunny enough for a picnic by the river?',
@@ -289,8 +291,8 @@ EXCHANGES = [
         "They're from a farm, and there are four boxes left.",
         "I'll take two boxes, and some honey too.",
         "Make that three, they won't last long."], [
-        ('How many boxes does someone want, along with honey?', 'two', ['three', 'four', 'five'], 2),
-        ('What number does someone change the order to?', 'three', ['two', 'four', 'five'], 3),
+        ('How many boxes does someone want, along with honey?', 'two', ['three', 'four', 'one'], 2),
+        ('What number does someone change the order to?', 'three', ['two', 'four', 'eight'], 3),
         ('How many boxes are left?', 'four', ['two', 'three', 'five'], 1)]),
     ('conv-037', 'piano lessons', 'ABAB', [
         'How long have you been learning the piano?',
@@ -305,16 +307,16 @@ EXCHANGES = [
         'The signs by the library are just as confusing.',
         'You can appeal it at the town hall.',
         'I only stopped for a minute, not an hour.'], [
-        ('Where did someone get a parking ticket?', 'gym', ['library', 'hall', 'hospital'], 0),
+        ('Where did someone get a parking ticket?', 'gym', ['library', 'hall', 'station'], 0),
         ('Where can the ticket be appealed?', 'hall', ['gym', 'library', 'office'], 2),
-        ('Where else are the signs confusing?', 'library', ['gym', 'hall', 'station'], 1)]),
+        ('Where else are the signs confusing?', 'library', ['gym', 'hall', 'office'], 1)]),
     ('conv-039', 'swimming lessons', 'ABAB', [
         'The kids start swimming lessons on Tuesday.',
         'Mine go on Thursday, not Monday.',
         'They only need goggles, not floats or hats.',
         'Mine wore floats for the first month.'], [
-        ('On which day do the lessons start?', 'tuesday', ['monday', 'thursday', 'friday'], 0),
-        ('What do some of the kids need for their lessons?', 'goggles', ['floats', 'hats', 'swimsuits'], 2),
+        ('On which day do the lessons start?', 'tuesday', ['monday', 'thursday', 'wednesday'], 0),
+        ('What do some of the kids need for their lessons?', 'goggles', ['floats', 'hats', 'caps'], 2),
         ('On which day do the other kids go?', 'thursday', ['tuesday', 'monday', 'friday'], 1)]),
     ('conv-040', 'a snow day', 'ABCA', [
         'The school is closed because of the snow.',
@@ -344,15 +346,15 @@ EXCHANGES = [
         'Move them from the window to the shelf.',
         "Or by the door, where it's shady?",
         'The shelf, and water them at night, not in the morning.'], [
-        ('Where should the plants go?', 'shelf', ['window', 'door', 'table'], 1),
+        ('Where should the plants go?', 'shelf', ['window', 'door', 'floor'], 1),
         ('When should the plants be watered?', 'night', ['morning', 'noon', 'eight'], 3)]),
     ('conv-044', 'a missing parcel', 'ABCA', [
         "My parcel says delivered, but it's not on the porch.",
         'Maybe your sister took it in, or a neighbour.',
         'They often leave things at the shop next door.',
         "I'll ask there, it's a present for my mum."], [
-        ('Where are parcels often left?', 'shop', ['porch', 'door', 'bins'], 2),
-        ('Who is the parcel for?', 'mum', ['sister', 'neighbour', 'dad'], 3)]),
+        ('Where are parcels often left?', 'shop', ['porch', 'door', 'garage'], 2),
+        ('Who is the parcel for?', 'mum', ['sister', 'neighbour', 'brother'], 3)]),
     ('conv-045', 'concert seats', 'ABAB', [
         'Did you manage to get the concert tickets?',
         'Only for the balcony, the floor was sold out.',
@@ -366,7 +368,7 @@ EXCHANGES = [
         "I bet it's about the stars again, or the sun.",
         'I did the moon last year, it was easy.',
         'This week I have to draw Saturn.'], [
-        ('What does someone have to draw?', 'saturn', ['stars', 'moon', 'mars'], 3),
+        ('What does someone have to draw?', 'saturn', ['stars', 'moon', 'jupiter'], 3),
         ('What did someone do last year?', 'moon', ['stars', 'sun', 'saturn'], 2)]),
     ('conv-047', 'babysitting', 'ABAB', [
         'Could you watch the kids from seven on Friday?',
@@ -374,20 +376,20 @@ EXCHANGES = [
         'At nine now, after a bath and a story.',
         "Then I'll bring a puzzle, not a game."], [
         ('When do the kids go to bed now?', 'nine', ['eight', 'seven', 'ten'], 2),
-        ('What will someone bring?', 'puzzle', ['game', 'story', 'crayons'], 3)]),
+        ('What will someone bring?', 'puzzle', ['game', 'story', 'book'], 3)]),
     ('conv-048', 'a charity race', 'ABCA', [
         'Are you running the charity race on Sunday?',
         'Yes, wait for me at the bridge, not the start.',
         "I'll be at the finish with a big sign.",
         "And I'll bring a flag to wave."], [
-        ('Where should someone wait for the runner?', 'bridge', ['start', 'finish', 'bench'], 1),
+        ('Where should someone wait for the runner?', 'bridge', ['start', 'finish', 'bank'], 1),
         ('Where will someone stand with a sign?', 'finish', ['bridge', 'start', 'park'], 2)]),
     ('conv-049', 'the museum', 'ABAB', [
         'The museum has a whale skeleton on show.',
         'The kids loved the shark and the dinosaur last time.',
         "It's free on Sundays, and shut on Mondays.",
         "Then let's go early, Saturdays are always busy."], [
-        ('What skeleton is on show?', 'whale', ['shark', 'dinosaur', 'elephant'], 0),
+        ('What skeleton is on show?', 'whale', ['shark', 'dinosaur', 'lion'], 0),
         ('Which day is busy?', 'saturdays', ['sundays', 'mondays', 'fridays'], 3)]),
     ('conv-050', 'games night', 'ABCA', [
         'Shall we play chess or darts tonight?',
@@ -401,7 +403,7 @@ EXCHANGES = [
         'It must be the roof, not the pipes.',
         'The kitchen and the hall are still dry.',
         "Then I'll call a builder in the morning."], [
-        ('Which room has water dripping into it?', 'bathroom', ['kitchen', 'hall', 'bedroom'], 0),
+        ('Which room has water dripping into it?', 'bathroom', ['kitchen', 'hall', 'basement'], 0),
         ('Where is the water coming from, according to one of them?', 'roof', ['pipes', 'kitchen', 'drain'], 1)]),
     ('conv-052', 'a jacket that is too small', 'ABCA', [
         "I ordered a jacket online but it's too small.",
@@ -409,7 +411,7 @@ EXCHANGES = [
         'Most shops give you a month, some only a week.',
         "Then I'll swap it for a jumper instead."], [
         ('What is too small?', 'jacket', ['coat', 'jumper', 'scarf'], 0),
-        ('How long did someone have to return something?', 'year', ['month', 'week', 'day'], 1)]),
+        ('How long did someone have to return something?', 'year', ['month', 'week', 'fortnight'], 1)]),
     ('conv-053', 'the corner cafe', 'ABAB', [
         'Have you tried the cafe that opened on the corner?',
         'Yes, their scones are wonderful, the soup less so.',
@@ -423,7 +425,7 @@ EXCHANGES = [
         'Neither, I play it at the gym and on the bus.',
         'Send me the link, I need something for the train.'], [
         ('What is the great podcast about?', 'rockets', ['planets', 'oceans', 'space'], 0),
-        ('What does one of them need something for?', 'train', ['gym', 'bus', 'plane'], 3)]),
+        ('What does one of them need something for?', 'train', ['gym', 'bus', 'car'], 3)]),
     ('conv-055', 'something burning', 'ABCA', [
         'Is that toast burning, or the bread?',
         "Oh no, it's the pie, I forgot the timer.",
@@ -436,15 +438,15 @@ EXCHANGES = [
         'Of course not, are we hiding in the garden?',
         "No, in the garage, she'll be home at six.",
         "Then I'll leave the balloons in the kitchen."], [
-        ('Where will everyone hide?', 'garage', ['garden', 'kitchen', 'hall'], 2),
-        ('Where will the balloons be left?', 'kitchen', ['garage', 'garden', 'hall'], 3)]),
+        ('Where will everyone hide?', 'garage', ['garden', 'kitchen', 'shed'], 2),
+        ('Where will the balloons be left?', 'kitchen', ['garage', 'garden', 'shed'], 3)]),
     ('conv-057', 'a delayed flight', 'ABCA', [
         'Our flight is delayed by four hours.',
         'We should get a free meal at the desk.',
         'They give vouchers out after three hours.',
         "Then let's sit in the cafe for two hours."], [
-        ('After how many hours are vouchers handed out?', 'three', ['four', 'two', 'five'], 2),
-        ('By how many hours is the flight delayed?', 'four', ['three', 'two', 'five'], 0)]),
+        ('After how many hours are vouchers handed out?', 'three', ['four', 'two', 'nine'], 2),
+        ('By how many hours is the flight delayed?', 'four', ['three', 'two', 'eight'], 0)]),
     ('conv-058', "the neighbour's tree", 'ABCA', [
         'The tree next door is blocking all our light.',
         "I thought they'd cut it back this summer.",
@@ -465,7 +467,7 @@ EXCHANGES = [
         'Mine has unlimited data for half the price.',
         'Do the calls and texts come free as well?'], [
         ('By how much has a phone bill gone up?', 'third', ['quarter', 'half', 'fifth'], 0),
-        ('How much cheaper is the plan of the one who says to switch?', 'quarter', ['third', 'half', 'fifth'], 1)]),
+        ('How much cheaper is the plan of the one who says to switch?', 'quarter', ['third', 'half', 'tenth'], 1)]),
     ('conv-061', 'a barbecue', 'ABAB', [
         'Are we still having the barbecue on Sunday?',
         "Yes, I've already bought the corn.",
@@ -479,7 +481,7 @@ EXCHANGES = [
         'Check the sofa, things always fall behind the cushions.',
         'Found it, it was in my shoe.'], [
         ('Where was the earring found?', 'shoe', ['bed', 'sofa', 'cushions'], 3),
-        ('What do things always fall behind?', 'cushions', ['bed', 'shoe', 'fridge'], 2)]),
+        ('What do things always fall behind?', 'cushions', ['bed', 'shoe', 'shelf'], 2)]),
     ('conv-063', 'chickens next door', 'ABAB', [
         'The family next door keeps ducks in the yard.',
         'I heard chickens or goats there on Sunday.',
@@ -528,7 +530,7 @@ EXCHANGES = [
         'No, the fan is really loud now.',
         "Bring it over, I'll look at it tonight, not tomorrow."], [
         ('Which part is the problem?', 'fan', ['battery', 'screen', 'speaker'], 2),
-        ('When will someone look at the laptop?', 'tonight', ['tomorrow', 'morning', 'weekend'], 3)]),
+        ('When will someone look at the laptop?', 'tonight', ['tomorrow', 'morning', 'monday'], 3)]),
 ]
 
 # words a conversation never uses: Lab matrix words (and their singular forms), call-sign, Echo caller and cast names
@@ -544,6 +546,19 @@ ONE_SAID = {'conv-028-q2'}
 
 # words that hint at which option is right without hearing it (R17 amended: isolated blind readers won on them)
 HINTS = {'already', 'finally', 'must', 'really', 'still', 'just', 'both', 'actually', 'instead', 'even', 'only'}
+
+# R17 amended: the questions that both of two fresh sets of isolated blind readers (question and options only) got
+# right, retired from scoring (2026-12-04; 25): practice only. They carry `practice: true`; the generator never asks them,
+# and an exchange left with no other question plays only in listen-only blocks (js/engine/items/conversation-pick.js)
+PRACTICE = {
+    'conv-003-q2', 'conv-004-q1', 'conv-008-q2', 'conv-014-q1', 'conv-014-q2', 'conv-018-q1', 'conv-023-q2',
+    'conv-031-q2', 'conv-037-q1', 'conv-040-q3', 'conv-045-q3', 'conv-048-q2', 'conv-049-q2', 'conv-051-q2',
+    'conv-059-q1', 'conv-059-q2', 'conv-060-q1', 'conv-061-q2', 'conv-064-q1', 'conv-065-q1', 'conv-066-q1',
+    'conv-067-q1', 'conv-067-q2', 'conv-068-q1', 'conv-068-q2',
+    # and two of the same3 class (each right for one of the two reader sets): without the four retired questions of
+    # its second talkers, the class's parts heard can no longer give each voice, the last, the longest and the busiest
+    # talker 1/3 of the answers (R13); without these two (third-talker answers in the last turn) they can again
+    'conv-012-q2', 'conv-026-q2'}
 
 
 def _banned():
@@ -573,6 +588,8 @@ def items():
                  'alike': [w for w in wrong if sound_alike(w, ans)], 'turn': ti, 'role': tt[ti]['role']}
             if cid in TUTORIAL:
                 e['tutorial'] = True
+            if e['id'] in PRACTICE:
+                e['practice'] = True
             qq.append(e)
         out.append({'id': cid, 'topic': topic, 'talkers': len(letters), 'turns': tt, 'questions': qq})
     return out
@@ -666,6 +683,11 @@ def check():
             # R17: the question's kind is named at least three times (the answer and two said options)
             if c['id'] not in TUTORIAL and len(said_options(c, q)) < (1 if qid in ONE_SAID else 2):
                 errs.append(f"{qid}: only {len(said_options(c, q))} written option(s) said in the exchange")
+    ids = {q['id'] for c in its for q in c['questions']}
+    if PRACTICE - ids:
+        errs.append(f'PRACTICE: unknown question ids {sorted(PRACTICE - ids)}')
+    if any(q.get('tutorial') and q.get('practice') for c in its for q in c['questions']):
+        errs.append('PRACTICE: a tutorial question is marked practice (the tutorial is never scored anyway)')
     tut = [c for c in its if c['id'] in TUTORIAL]
     if len(tut) != len(TUTORIAL) or any(c['talkers'] != 2 for c in tut):
         errs.append('TUTORIAL: unknown ids or not two talkers')
@@ -688,5 +710,10 @@ if __name__ == '__main__':
     its = items()
     print(len(its), 'exchanges,', sum(len(c['turns']) for c in its), 'turns,', sum(len(c['questions']) for c in its),
           'questions,', sum(1 for c in its if c['talkers'] == 3), 'with three talkers')
+    sc = [c for c in its if c['id'] not in TUTORIAL]
+    scored = [[q for q in c['questions'] if not q.get('practice')] for c in sc]
+    print(sum(map(len, scored)), 'scored questions in', sum(1 for x in scored if x), 'exchanges;',
+          sum(1 for c in sc for q in c['questions'] if q.get('practice')), 'practice questions;',
+          sum(1 for x in scored if not x), 'practice-only exchanges;', len(TUTORIAL), 'tutorial exchanges')
     for e in check():
         print(e)

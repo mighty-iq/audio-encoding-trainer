@@ -65,7 +65,10 @@ export const tests = [
   { name: 'content: scored exchanges in five talker classes, tutorial ones apart; the parts heard are solved so that every shortcut voice says the answer 1/k of the time (R13)', fn(ES, assert) {
     if (pendingR17(ES, 'R17 content')) return;
     const G = ES.engine.items.conversation, P = ES.engine.items.convPick, K = G.content(), V = ES.data.vocab.conversations;
-    assert.equal(K.list.length + K.tut.length, V.length, 'every exchange playable');
+    assert.equal(K.list.length + K.tut.length + K.practice.length, V.length, 'every exchange playable');
+    // R17 amended: scored exchanges ask only scored questions; one left with none is practice only (listen-only)
+    assert.ok(K.list.every((e) => e.qs.length && e.qs.every((q) => !q.practice)), 'no practice question among the scored ones');
+    assert.ok(K.practice.every((e) => !e.qs.length && e.practice.length && e.practiceOnly && !Object.values(K.byClass).flat().includes(e)), 'practice-only exchanges kept apart');
     assert.ok(K.list.length >= 60, K.list.length + ' scored exchanges');
     assert.ok(K.tut.length >= 3 && K.tut.every((e) => e.cls === 'mixed' && e.talkers === 2 && e.tutorial), 'tutorial exchanges: a woman and a man, kept apart');
     assert.ok(K.list.every((e) => !e.tutorial) && Object.values(K.byClass).flat().every((e) => !e.tutorial), 'no tutorial exchange in a scored class');
@@ -168,6 +171,8 @@ export const tests = [
   { name: 'a player hears every exchange of a class before any returns; no return within six trials; returns ask another question (R13) and each voice evenly', fn(ES, assert) {
     const E = ES.engine, G = E.items.conversation, { lr } = lrAt(E, 'cycle'), K = G.content(), cls = 'same3', L = K.byClass[cls].length;
     const ids = [], qs = [], roles = [0, 0, 0], lastQ = {}, sameQ = [0, 0], lastV = {}, again = [0, 0];
+    // an exchange left with one scored question (the others practice, R17 amended) can only ask that one again
+    const multi = new Set(K.byClass[cls].filter((e) => e.qs.length > 1).map((e) => e.id));
     for (let i = 0; i < 20 * L; i++) {
       const set = { __flow: true };                    // a new set every trial: only the learner's count carries over
       const t = G.make(ES.core.rng('c' + i), { dials: { snr: 6, talkers: 1, overlap: 2, similar: 1 }, focus: 'snr' }, { learner: lr, playerSeed: 'cycle', set });
@@ -175,7 +180,7 @@ export const tests = [
       const qk = t.meta.exchange + '|' + t.meta.question;
       if (lastV[qk]) { again[1]++; if (lastV[qk] !== t.meta.version) again[0]++; }
       lastV[qk] = t.meta.version;
-      if (lastQ[t.meta.exchange]) { sameQ[1]++; if (lastQ[t.meta.exchange] === t.meta.question) sameQ[0]++; }
+      if (lastQ[t.meta.exchange] && multi.has(t.meta.exchange)) { sameQ[1]++; if (lastQ[t.meta.exchange] === t.meta.question) sameQ[0]++; }
       lastQ[t.meta.exchange] = t.meta.question;
       (lr.state.cond['conversation:' + cls] = lr.state.cond['conversation:' + cls] || { n: 0, acc: 0.7, at: 0 }).n++;
     }
@@ -184,6 +189,7 @@ export const tests = [
     roles.forEach((n) => assert.ok(Math.abs(n / ids.length - 1 / 3) < 0.05, 'voices as answers: ' + roles));
     // R13 item memory: a return never asks the question it asked last time, and asks each question once before any
     // comes back; a question back for its next round mostly comes with another part of the exchange heard
+    assert.ok(multi.size >= L / 2 && sameQ[1] > 100, multi.size + ' of ' + L + ' exchanges with two or more scored questions; ' + sameQ[1] + ' of their returns');
     assert.equal(sameQ[0], 0, 'a return repeats its last question in ' + sameQ[0] + ' of ' + sameQ[1] + ' returns');
     const byEx = {};
     ids.forEach((id, i) => (byEx[id] = byEx[id] || []).push(qs[i]));
@@ -289,6 +295,31 @@ export const tests = [
       if (ctx.learner) { const c = lr.state.cond['conversation:' + t.meta.cond] = lr.state.cond['conversation:' + t.meta.cond] || { n: 0, acc: 0.7, at: 0 }; c.n++; }
     }
     assert.ok(seen.size >= K.list.length - 2, 'the scored exchanges come round: ' + seen.size + ' of ' + K.list.length);
+  } },
+  { name: 'R17 amended: practice questions are never asked (tapped, typed, returns, yardsticks, random draws); an exchange with no other question plays only in listen-only blocks, where it comes first', fn(ES, assert) {
+    if (pendingR17(ES, 'R17 practice')) return;
+    const E = ES.engine, G = E.items.conversation, K = G.content(), V = ES.data.vocab.conversations;
+    const prQ = new Set(V.flatMap((c) => c.questions).filter((q) => q.practice === true).map((q) => q.id)), prE = new Set(K.practice.map((e) => e.id));
+    if (!prQ.size) { console.log('    (no practice questions in this build)'); return; }
+    const scored = K.list.reduce((a, e) => a + e.qs.length, 0), all = V.filter((c) => !c.questions.some((q) => q.tutorial)).reduce((a, c) => a + c.questions.length, 0);
+    assert.equal(scored + prQ.size, all, 'scored ' + scored + ' + practice ' + prQ.size + ' = every non-tutorial question');
+    const { lr } = lrAt(E, 'pr-out');
+    let listened = 0, fromPractice = 0, typedN = 0;
+    for (let i = 0; i < 600; i++) {
+      const dials = { snr: 6, talkers: i % 2, overlap: 2, similar: (i >> 1) % 3 }, set = { __flow: true }, listen = i % 5 === 1;
+      const ctx = i % 4 === 0 ? {} : { learner: lr, playerSeed: 'pr-out', set };
+      const setting = { dials, focus: 'snr', listen, yardstick: i % 7 === 3 };
+      if (i % 3 === 2) setting.answer = { mode: 'type', n: null, step: 'type' };
+      const t = G.make(ES.core.rng('pr-out' + i), setting, ctx);
+      if (listen) { listened++; if (prE.has(t.meta.exchange)) fromPractice++; continue; }
+      assert.ok(!prE.has(t.meta.exchange), 'practice-only exchange ' + t.meta.exchange + ' in scored trial ' + i);
+      t.question.slots.filter((s) => s.ask === 'gist').forEach((s) => assert.ok(!prQ.has(s.q), 'practice question ' + s.q + ' asked in trial ' + i));
+      assert.ok(t.meta.questions.every((id) => !prQ.has(id)), 'practice question in trial ' + i + ': ' + t.meta.questions);
+      if (setting.answer) typedN++;
+      if (ctx.learner) { const c = lr.state.cond['conversation:' + t.meta.cond] = lr.state.cond['conversation:' + t.meta.cond] || { n: 0, acc: 0.7, at: 0 }; c.n++; }
+    }
+    assert.ok(typedN > 100, 'typed trials checked: ' + typedN);
+    assert.ok(fromPractice > 0, 'listen-only blocks play the practice-only exchanges: ' + fromPractice + ' of ' + listened);
   } },
   { name: 'R14 c: an exchange heard before (answered in a set, or heard in a listen-only block) is memory-possible; first hearings are not', fn(ES, assert) {
     const E = ES.engine, G = E.items.conversation, P = E.items.convPick, C = E.items.common, K = G.content();

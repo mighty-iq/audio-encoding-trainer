@@ -25,6 +25,11 @@
    that said the word is the voice that stated the fact.
    Tutorial (FRESH-A M1): exchanges whose questions carry `tutorial: true` are played only in the tutorial and never
    as scored trials (k.tut); the scored classes hold the others.
+   Practice (R17 amended): questions that blind readers answered from the question and options alone carry
+   `practice: true` and are never asked (e.qs holds the others, e.practice these); an exchange left with no other
+   question is never scored (k.practice, by class in k.practiceByClass) and plays only in listen-only blocks, where it
+   comes first because hearing it spends none of the player's first hearings. Returns and the R13 solve run on the
+   scored questions only.
    Memory (R14 c): heard() says whether this player has heard an exchange before (the learner's `items` record, where
    flow notes each answered trial under meta.itemKey and each listen-only item under its words), so the generator can
    mark its trials meta.memoryPossible. */
@@ -48,7 +53,7 @@
   function content() {
     var D = ES.data || {}, V = D.vocab || {}, man = (D.manifest && D.manifest.clips) || {}, vd = D.voices || {}, P = D.phon || null;
     if (K && K.man === man && K.V === V && K.P === P) return K;
-    var k = { man: man, V: V, P: P, byClass: {}, list: [], byId: {}, tut: [], fit: {} };
+    var k = { man: man, V: V, P: P, byClass: {}, list: [], byId: {}, tut: [], practice: [], practiceByClass: {}, fit: {} };
     (V.conversations || []).forEach(function (cv) {
       if (!cv || !cv.id || !Array.isArray(cv.turns) || !cv.turns.length || !Array.isArray(cv.questions)) return;
       var turns = [], ok = true, vby = {};
@@ -68,7 +73,7 @@
         var t = q && turns[+q.turn], w = t ? t.words.indexOf(norm(q.answer)) : -1;
         if (!(t && t.role === +q.role && w >= 0 && q.q)) return null;
         var x = { id: String(q.id), q: String(q.q), answer: String(q.answer), role: t.role, turn: t.i, word: w,
-          alike: (q.alike || []).map(norm), tutorial: q.tutorial === true };
+          alike: (q.alike || []).map(norm), tutorial: q.tutorial === true, practice: q.practice === true };
         x.wrong = wrongOf(x, q.foils || [], P);
         // R17: at least three written wrong options, or the question is not asked
         return x.wrong.length >= 3 ? x : null;
@@ -88,6 +93,10 @@
       k.byId[e.id] = e;
       // tutorial exchanges are heard only in the tutorial, never as scored trials (FRESH-A M1)
       if (e.tutorial) { k.tut.push(e); return; }
+      // practice questions (R17 amended) are never asked; an exchange with nothing else plays only listen-only
+      e.practice = qs.filter(function (q) { return q.practice; });
+      e.qs = qs.filter(function (q) { return !q.practice; });
+      if (!e.qs.length) { e.practiceOnly = true; k.practice.push(e); (k.practiceByClass[cls] = k.practiceByClass[cls] || []).push(e); return; }
       k.list.push(e); (k.byClass[cls] = k.byClass[cls] || []).push(e);
     });
     Object.keys(k.byClass).forEach(function (cls) {
@@ -270,11 +279,16 @@
   function choose(rng, k, cls, setting, ctx, memo) {
     var list = k.byClass[cls], used = memo.convUsed || [], lr = ctx.learner && ctx.learner.state ? ctx.learner : null;
     if (ctx.tutorial) return chooseTutorial(rng, k, ctx.force || {});
-    // a listen-only block replays exchanges this player has heard before where it can (their questions are
-    // memory-possible already), so it does not spend the ones still unheard (R14 c)
-    if (lr && setting.listen) {
-      var open = list.filter(function (x) { return used.indexOf(x.id) < 0; }), old = open.filter(function (x) { return heard(ctx, x); });
-      if (old.length) { var eo = C().pick(rng, old), qo = C().pick(rng.fork('q'), eo.qs), vo = versionAt(qo, rng.fork('version').next()); return { e: eo, q: qo, s: vo.s, c: vo.c, key: vo.key }; }
+    // a listen-only block plays the class's practice-only exchanges (never scored, R17 amended) and replays exchanges
+    // this player has heard before where it can (their questions are memory-possible already), so it does not spend
+    // the ones still unheard (R14 c)
+    if (setting.listen) {
+      var open = list.filter(function (x) { return used.indexOf(x.id) < 0; }), old = lr ? open.filter(function (x) { return heard(ctx, x); }) : [];
+      var spare = (k.practiceByClass[cls] || []).filter(function (x) { return used.indexOf(x.id) < 0; }).concat(old);
+      if (spare.length) {
+        var eo = C().pick(rng, spare), qo = C().pick(rng.fork('q'), eo.qs.length ? eo.qs : eo.practice), vo = versionAt(qo, rng.fork('version').next());
+        return { e: eo, q: qo, s: vo.s, c: vo.c, key: vo.key };
+      }
     }
     // least-heard-first inside a set (a yardstick's trials share no set and carry no count, so they draw at random)
     if (lr && lr.state.cond && !setting.listen && !setting.yardstick && !ctx.yardstick) {

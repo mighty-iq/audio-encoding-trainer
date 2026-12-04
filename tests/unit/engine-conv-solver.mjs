@@ -3,7 +3,8 @@
 // one TrialSpec — the turns, voices and timing against the exchange, the noise mix against the dial, every answer slot
 // (one right option; the other three from the question's written wrong options, those said in what was played first;
 // truthful labels; nothing from the question, no homophone or other form of the answer; R17), who said it (the
-// answer's talker, no other talker saying the word: R17), no tutorial exchange in a scored trial (FRESH-A M1), the
+// answer's talker, no other talker saying the word: R17), no tutorial exchange in a scored trial (FRESH-A M1), no
+// practice question asked and no practice-only exchange outside listen-only blocks (R17 amended), the
 // with-words replay, the live floor and the meta fields. MIT licence.
 export const norm = (t) => String(t ?? '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const HOMO = [['two', 'to', 'too'], ['four', 'for', 'fore'], ['eight', 'ate'], ['one', 'won'], ['night', 'knight'], ['sail', 'sale'], ['tail', 'tale'],
@@ -34,6 +35,10 @@ export function checkSpec(ES, X, spec) {
   const cv = X.ex.get(m.exchange);
   if (!cv) { E('unknown exchange ' + m.exchange); return err; }
   if (cv.questions.some((q) => q.tutorial === true)) E('a tutorial exchange in a scored trial');
+  // R17 amended: a question marked practice is never asked; an exchange with nothing else is heard only listen-only
+  const pr = new Set(cv.questions.filter((q) => q.practice === true).map((q) => q.id));
+  if (!set.listen && pr.size === cv.questions.length) E('a practice-only exchange in a scored trial');
+  if (!set.listen && [m.question].concat(m.questions || []).some((id) => pr.has(id))) E('a practice question asked');
   // what was played: turns skip … n − 1 − cut (joined at the second turn, left before the last; R13), ≥ 3 turns
   const n = 1 + Math.max(...cv.turns.map((t) => t.role)), parts = a.parts || [], sk = m.skip || 0, ct = m.cut || 0, played = cv.turns.slice(sk, cv.turns.length - ct);
   // Voice 1 = whoever speaks first in what was played (from the second turn on in an overheard version)

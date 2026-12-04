@@ -1,5 +1,7 @@
 // Conversation: every question needs the sound (ruling R17; brief docs/dev/briefs/fix3-conv.md; reviews S11-01,
-// S11-10, FRESH-A H1/M2). Checks over every scored question (the tutorial's exchanges are never scored):
+// S11-10, FRESH-A H1/M2). Checks over every scored question (the tutorial's exchanges are never scored; questions
+// marked practice, retired by blind readers under R17 amended, are never asked, and an exchange with no other question
+// plays only in listen-only blocks):
 //  (a) a "caught any word" responder: it knows which options were said in what was played, not which one answers the
 //      question, and picks uniformly among those: ≤ chance + 0.10 overall and in every talker class (exact over the
 //      questions and the parts heard, as the generator draws them; also reported for words said anywhere in the
@@ -35,14 +37,15 @@ const f3 = (x) => x.toFixed(3);
 
 /* ---- (c) the written options and the who rule, on the data as shipped ---- */
 const byId = new Map((ES.data.vocab.conversations || []).map((c) => [c.id, c]));
-let nQ = 0, nTut = 0;
+let nQ = 0, nTut = 0, nPr = 0;
 for (const [cid, cv] of byId) {
   const tut = cv.questions.some((q) => q.tutorial === true);
   if (tut) { nTut++; continue; }
   const e = K.byId[cid];
   if (!e) { fail(cid + ': not playable (a turn clip missing or not recognised)'); continue; }
   for (const q of cv.questions) {
-    nQ++;
+    // R17 amended: practice questions are checked as the others but never asked (e.practice, not e.qs)
+    if (q.practice === true) nPr++; else nQ++;
     const a = norm(q.answer), qw = new Set(norm(q.q).split(' ')), foils = (q.foils || []).map(norm);
     const same = new Set([...(PH.hom && PH.hom[a]) || [], ...(PH.homo && PH.homo[a]) || [], ...(PH.forms && PH.forms[a]) || []].map(norm));
     if (foils.length < 3 || new Set(foils).size !== foils.length) fail(q.id + ': fewer than 3 written wrong options or duplicates');
@@ -51,8 +54,9 @@ for (const [cid, cv] of byId) {
       if (qw.has(f)) fail(q.id + ': option ' + f + ' is a word of the question');
     }
     if (qw.has(a)) fail(q.id + ': the question holds the answer');
-    const x = e.qs.find((y) => y.id === q.id);
+    const x = (q.practice === true ? e.practice || [] : e.qs).find((y) => y.id === q.id);
     if (!x) { fail(q.id + ': dropped by the generator'); continue; }
+    if (q.practice === true && e.qs.some((y) => y.id === q.id)) fail(q.id + ': a practice question among the scored ones');
     if (x.wrong.length !== foils.length) fail(q.id + ': the generator keeps ' + x.wrong.length + ' of ' + foils.length + ' options');
     // who said it: the answer's turn is a statement, and no other talker says the word or a form of it
     const t = cv.turns[q.turn];
@@ -60,9 +64,12 @@ for (const [cid, cv] of byId) {
     cv.turns.forEach((o, j) => { if (o.role !== q.role && o.words.map(norm).some((w) => w === a || same.has(w))) fail(q.id + ': ' + a + ' is also said by another talker (turn ' + j + ')'); });
   }
 }
-out.static = { exchanges: byId.size, tutorial: nTut, scored: K.list.length, questions: nQ };
+out.static = { exchanges: byId.size, tutorial: nTut, practiceOnly: K.practice.length, scored: K.list.length, questions: nQ, practice: nPr };
 if (nTut !== K.tut.length) fail('tutorial exchanges: ' + nTut + ' in the data, ' + K.tut.length + ' kept apart by the generator');
 if (K.list.some((e) => e.tutorial)) fail('a tutorial exchange is in a scored class');
+if (K.list.some((e) => !e.qs.length || e.qs.some((q) => q.practice))) fail('a scored exchange without scored questions, or a practice question in e.qs');
+if (K.practice.some((e) => e.qs.length || K.list.indexOf(e) >= 0)) fail('a practice-only exchange with scored questions or in a scored class');
+if (K.list.reduce((a, e) => a + e.qs.length, 0) !== nQ) fail('scored questions: ' + nQ + ' in the data, ' + K.list.reduce((a, e) => a + e.qs.length, 0) + ' asked by the generator');
 
 /* ---- exact values over the questions and versions as the generator draws them (every exchange of a class as often,
    every question of an exchange as often, versions by the solved weights q.vx) ---- */
@@ -128,7 +135,8 @@ out.mc = { trials: mc.n, caught: mc.caught / mc.n, caughtAll: mc.caughtAll / mc.
   byClass: Object.fromEntries(Object.entries(mc.byCls).map(([c, v]) => [c, { n: v.n, caught: v.caught / v.n, longest: v.longest / v.n, chance: v.chance / v.n }])) };
 
 /* ---- report and pass/fail ---- */
-console.log('Conversation (R17): ' + out.static.exchanges + ' exchanges, ' + out.static.tutorial + ' tutorial-only, ' + out.static.scored + ' scored, ' + out.static.questions + ' scored questions');
+console.log('Conversation (R17): ' + out.static.exchanges + ' exchanges, ' + out.static.tutorial + ' tutorial-only, ' + out.static.practiceOnly + ' practice-only (listen-only blocks), ' +
+  out.static.scored + ' scored; ' + out.static.questions + ' scored questions, ' + out.static.practice + ' practice questions (never asked)');
 console.log('(c) written options and who rule: ' + (fails.length ? fails.length + ' problems' : 'every question passes'));
 console.log('(a) caught-any-word responder (exact; chance 0.25, bound 0.35): played ' + f3(out.exact.caughtPlayed) + ', anywhere in the exchange ' + f3(out.exact.caughtAll));
 console.log('(b) who said it, exact (chance 1/k, bound ± 0.05):');
