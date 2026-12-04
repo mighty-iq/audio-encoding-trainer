@@ -435,6 +435,10 @@
   function snapshot(sc) {
     var o = { v: 1, pendingId: sc.pending ? sc.pending.id || null : null };
     KEEP.forEach(function (k) { if (sc[k] !== undefined) o[k] = sc[k]; });
+    // the scored trials still owed a listen-only block (RV11-code L2): a slim copy of what listen() reads
+    if (sc.blockSpecs && sc.blockSpecs.length) o.blockSpecs = sc.blockSpecs.map(function (sp) {
+      return { id: sp.id, seed: sp.seed, setting: sp.setting, meta: { text: sp.meta && sp.meta.text, voices: sp.meta && sp.meta.voices, family: sp.meta && sp.meta.family } };
+    });
     return JSON.parse(JSON.stringify(o));
   }
   function resume(snap, opts) {
@@ -449,6 +453,7 @@
     if (o.pendingId) { sc.voided.push(o.pendingId); sc.k = (sc.k || 0) + 1; }
     sc.learn = o.learn !== false; sc.replaced = sc.replaced || 0; sc.i = sc.i || 0;
     if (sc.listenPlan) { if (!Array.isArray(sc.blocks)) sc.blocks = []; sc.heardN = sc.heardN || 0; }
+    if (Array.isArray(o.blockSpecs)) sc.blockSpecs = o.blockSpecs;
     return sc;
   }
   // Listen-only exposure examples of a condition just trained (between sets; never a repeat-aloud step).
