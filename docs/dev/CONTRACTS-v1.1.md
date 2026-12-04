@@ -272,3 +272,43 @@ m2-items (plan A1 engine side, B5, B10, D9 dials)
   longest": choose the question's turn so that the talker with the most speech is the answer in about 1/k of trials
   (k talkers); check with the longest-talker responder within chance + 0.05 in every bin. Item memory: returns of an
   exchange ask a different question or turn where one is left; the 69-exchange pool is a known 1.1 limit (more in 1.2).
+- R14 (2026-12-04 00:59 UTC; answers RV11-stimuli S11-02, S11-03) Memory must not answer. A scored answer needs this
+  trial's sound, also for a player who remembers every earlier trial. Check (tests/sim/items.mjs; real planner, flow and
+  generators; ≥ 12 players × 28 days; a low-variety and a high-variety profile): a memory responder remembers every item
+  it heard with its answers; for each scored slot it knows everything else a player can take in without that word: the
+  prompt on screen, the voice, and every other word of the item, scored or not. It picks the option most often right
+  before for the most specific cue it remembers (voice + rest of the item before rest of the item alone), uniform among
+  options it cannot tell apart. Target: within chance + 0.05 in every exercise and week at the default option count; at
+  the six-option step within 1/4 + 0.05. PLAN A3's "≤ 25 % replays" is withdrawn: a pool that fits the offline file
+  cannot meet it at the 1.1 dose; replays stay reported as information. Means, in this order: (a) cue-matched foils: a
+  slot's foils come first from the answers that items sharing its cue have had in the player's reachable pool; (b)
+  crossed item sets: every cue is shared by at least four items with different answers in each stage's reachable pool,
+  preferably one rhyme family or confusion set so that the closed set stays confusable (re-text and re-render where
+  needed; every new clip passes the recogniser check on its decoded MP3; items that cannot be crossed are dropped);
+  (c) only where (a) and (b) cannot reach the target (natural recordings): the item counts toward thresholds, marks, the
+  level and plateau evidence on its first hearing per player only and trains unscored afterwards (reported). Budget:
+  single file ≤ 31.0 MB; first session ≤ 3.6 MB compressed.
+- R15 (same time; answers RV11-science H1, M2, M3, M7) Typed answers commit to one guess per slot. A line scores a slot
+  right only when it holds no other candidate for that slot: another word of the slot's options or reachable pool, a
+  word another voice said in the mix, or another number in a number slot; such a slot scores wrong and the feedback says
+  "two answers: pick one". Harmless extras stay free (function words, the call sign, the rest of the sentence, a repeated
+  word). A real word is never accepted as a typo of another real word (the typo limits match the real-word list built by
+  tools/audio/phon.py). Numbers and times are read in every common form ("nineteen forty five", "1945", "6:30pm",
+  "8 pm", "half past six"). Check: a hedging responder (two or three candidates) in tests/sim/answers.mjs scores no more
+  than a committing one; agreement with a held-out human-scored set (kept by the lead, not shown to builders) ≥ 95 % on
+  clear decisions.
+- R16 (same time; answers RV11-science H2) The Earshot level counts growth, never time played. Rungs passed by the end
+  of the measuring week are the start (shown as "where you started", not counted). A later rung counts when the careful
+  value from a recent window of fixed size (so its precision does not keep growing with trials played) beats the start's
+  careful value, frozen at the end of the measuring week, by at least one step on two training days. Marks are still
+  never taken away. Check (C3 sims with new seeds; 12 non-learners and 12 improvers × 56 days): a non-learner's median
+  level at day 56 ≤ 10 % of an improver's; counted per mark against each dial's true ability, ≤ 5 % of players hold a
+  confirmed mark their ability does not support.
+- R17 (same time; answers FRESH-B-11/FRESH-A-11 Conversation findings, RV11-stimuli S11-01, S11-10, RV11-science L)
+  Every Conversation question needs the sound. Each content question gets at least three wrong options that plausibly
+  answer it (same kind of thing, fits the question), where possible words said elsewhere in the same exchange, else
+  sound-alikes of the answer. "Who said it?" asks about a stated fact; its answer is the talker who stated it (never a
+  word said only inside a question, never one both talkers say). Tutorial exchanges are never scored. Check: (1) an
+  independent blind reader answering from question and options only scores ≤ chance + 0.05 (run by the lead with a
+  fresh agent); (2) a "caught any word" responder (picks an option said anywhere in the exchange, uniform among those)
+  ≤ chance + 0.10 in tests/sim; (3) R13's longest-talker responder stays within chance + 0.05.
