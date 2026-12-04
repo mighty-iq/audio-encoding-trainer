@@ -53,6 +53,19 @@
     return loose ? { clip: C.pick(rng, loose), relaxed: true } : null;
   }
 
+  /** R14 preview in a crossed build: another phrase of the voice always shares its word family, so the preview is a
+      shared line or the voice's introduction whose words are none of its family and numbers (loaded packs only, as
+      Crowd's previewPhrase); else no preview. */
+  function crossedPreview(rng, v) {
+    var bad = {}, A = I.adapt;
+    A.familyOf(v).concat(A.numbersOf(v)).forEach(function (w) { bad[C.norm(w)] = 1; });
+    var ids = (X.drawableOf ? X.drawableOf(v, 'sentence', clipOkPack).concat(X.drawableOf(v, 'intro', clipOkPack)) : okKinds(v, 'sentence').concat(okKinds(v, 'intro')))
+      .filter(function (id) { return !wordsOf(id).some(function (w) { return bad[w]; }); });
+    var id = C.pick(rng, ids);
+    return id ? { clip: id, relaxed: false } : null;
+  }
+  function clipOkPack(pack) { if (!pack) return true; if (typeof X.packOk === 'function') return !!X.packOk(pack); var L = ES.core && ES.core.loader; return !L || !L.present || !!L.present(pack); }
+
   function make(rng, setting, ctx) {
     ctx = ctx || {};
     var V = (ES.data && ES.data.vocab) || {}, breadth = C.breadthOf(setting, ctx);
@@ -85,9 +98,16 @@
     var target = { clip: clipOf[tv + '|' + C.norm(tw)], x: tpos.x, y: tpos.y, db: snr, gapMs: Math.round(gap * 1000) };
     // decoys from the target's voice pool first, so their words follow the same answer mix (review ST-03)
     var others = X.voicePool({ filter: function (vo, v) { return phrase ? A.callsignBy(v).length > 0 : X.kindsOf(v, 'word').length > 0; }, avoid: [tv].concat(ctx.avoidVoices || []) });
-    var inPoolD = pool.filter(function (v) { return v !== tv && others.indexOf(v) >= 0; });
-    var dvs = C.sample(rng, inPoolD, nDec);
-    if (dvs.length < nDec) dvs = dvs.concat(C.sample(rng, others.filter(function (v) { return dvs.indexOf(v) < 0; }), nDec - dvs.length));
+    // R14 (fix3-items, requests 2026-12-04 01:57 UTC): in a crossed build the decoys come from the target's cohort first,
+    // each calling another word of its family, so the decoy words that become options are words this call sign has had
+    // too; a voice of the other cohort only after them (its word is never an option: `spoken` keeps the cohort's)
+    var coh = phrase && A.cohortOf ? A.cohortOf(tv) : '', dvs;
+    if (coh) {
+      var nCoh = Math.min(nDec, A.familyOf(tv).length - 1), mates = A.cohortVoices(tv).filter(function (v) { return v !== tv && others.indexOf(v) >= 0; });
+      dvs = C.sample(rng, mates.filter(function (v) { return pool.indexOf(v) >= 0; }), nCoh);          // the player's voices first
+      if (dvs.length < nCoh) dvs = dvs.concat(C.sample(rng, mates.filter(function (v) { return dvs.indexOf(v) < 0; }), nCoh - dvs.length));
+    } else dvs = C.sample(rng, pool.filter(function (v) { return v !== tv && others.indexOf(v) >= 0; }), nDec);
+    if (dvs.length < nDec) dvs = dvs.concat(C.sample(rng, others.filter(function (v) { return dvs.indexOf(v) < 0 && (!coh || A.cohortOf(v) !== coh); }), nDec - dvs.length));
     var decoys = [], spots = [tpos];
     dvs.forEach(function (v) {
       var w = wordOf(v), p = place(rng, spots, Math.max(3 * r, 0.45), start);
@@ -106,7 +126,7 @@
     var bKind = breadth < 0.4 ? 'babble' : ['babble', 'rev', 'mod'][Math.min(2, Math.floor(rng.fork('seek-bed').next() * 3))];
     var bedLive = bSeats.length < 3 ? { kind: 'pink', db: 0 } : { kind: 'seats', each: true, style: bKind, seats: bSeats, db: 0 };
     var hp = !!ctx.headphones;
-    var pv = previewOf(rng, tv, [target.clip].concat(decoys.map(function (d) { return d.clip; })), [tw].concat(decoys.map(function (d) { return d.word; })));
+    var pv = coh ? crossedPreview(rng, tv) : previewOf(rng, tv, [target.clip].concat(decoys.map(function (d) { return d.clip; })), [tw].concat(decoys.map(function (d) { return d.word; })));
     if (!pv) relaxed.push('no preview'); else if (pv.relaxed) relaxed.push('preview shares a name or number');
     var sid = C.seedOf(rng), spatial = hp ? 'hrtf' : 'ild';
     var live = { bed: bedLive,
@@ -117,7 +137,11 @@
     var csAll = phrase ? A.callsign() : null, dist = phrase ? X.slotDist('seek:w', X.reach('seek:cs', csAll, pool, function (p) { return [p.clip]; }), csAll, function (p) { return p.word; }) : null;
     // foils uniform over the reachable words, as the answer is (no frequency weighting: answers are uniform now)
     var S2 = dist ? dist.support : nouns;
-    var w2 = C.slot(rng, { label: 'Which word was it calling?', answer: tw, spoken: decoys.map(function (d) { return d.word; }), pool: S2, draw: function (r2) { return S2[C.ri(r2, S2.length)]; }, neighbours: X.neighbours, avoid: pv ? wordsOf(pv.clip) : [] });
+    // R14 (a): the answers this call sign has had with the rest of its phrase (same voice, name and number) come first
+    var tph = coh ? A.callsignBy(tv).filter(function (p) { return p.clip === target.clip; })[0] : null;
+    var cue = tph && X.cueAnswers ? X.cueAnswers('crowd', csAll, function () { return [1, 2]; }, function (p) { return [p.voice]; }, tph, 0, tv) : null;
+    var spoken = decoys.filter(function (d) { return !coh || A.cohortOf(d.voice) === coh; }).map(function (d) { return d.word; }).slice(0, 3);
+    var w2 = C.slot(rng, { label: 'Which word was it calling?', answer: tw, spoken: spoken, pool: S2, draw: function (r2) { return S2[C.ri(r2, S2.length)]; }, neighbours: X.neighbours, avoid: pv ? wordsOf(pv.clip) : [], cue: cue });
     var loc = { label: 'Find the voice', kind: 'locate', answer: { x: tpos.x, y: tpos.y, r: r }, gamma: Math.round(Math.PI * r * r / 4 * 1000) / 1000, options: [], foils: {} };
     return {
       id: 'seek-' + sid.toString(36), ex: 'seek', seed: setting.seed || null,
