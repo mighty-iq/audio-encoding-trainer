@@ -447,3 +447,30 @@ incidental draws only from loaded packs, at draw time). Order of work (commit af
   TARGETS) and fix3-ui (a plain line for lastError 'migrate'); the Lab record grows ~0.22 M a year at weekly 4-probe
   check-ins (runs' trials feed the RT trend and item avoidance: no store-side slimming); sw.js precache needs the
   release rebuild (worker code changed for L1).
+
+## 2026-12-04 08:24 UTC — fix4-ui: plan (intent, written before the code; brief docs/dev/briefs/fix4-ui.md)
+Builder fix4-ui: shell, js/ex/**, js/lab/**, js/game/**, js/engine/items/seek.js, tests (core, lab, ui, ex, game, e2e).
+Inputs: docs/dev/reviews/RV11b-claims.md (C1–C4, C6–C14; C5 README is the guide builder's), fresh player C
+(/tmp/rv11b-freshC/FRESH-C.md findings 1–14; driver /tmp/rv11b-freshC/driver.py). Order (commit after each; resume
+from the first open one; per-task notes below as they land):
+1. C1 Far feedback from meta.acoustics.drrDb (voice louder / about as loud / echo louder by N dB; "much" only ≤ −6).
+2. FRESH-C 1 phone reload freeze after "Finish session": reproduce with the driver (phone profile), find the cause.
+3. Repair: texts follow the pack phase the trials are drawn in (day 1 = call-sign phrases from 'first' packs, later
+   days = sentences; view's sentences() ran outside the phase), card and bet too; C2 six-option Help wording.
+4. Seek: "Show the path" says it ends the board (or a true hint on practice); Help opens on the game being played;
+   result header trial number (FRESH-C 2, 4, 12).
+5. Today card (C3, FRESH-C 7), week ring "0 sessions" (6), welcome-back room gift (C4), game texts C6–C11, C14,
+   answerbox tip C12, Lab C13.
+6. Layout: Far diagram labels (8), phone tutorial header (9), Note tab overlap (10), light-welcome link height (11),
+   tutorial Skip confirmation (13), Exercises sticky header (14); tutorial practice not repeating the example (5).
+7. Screenshots 360×640, 390×844, desktop for every changed screen; unit + browser suites; notes; report.
+- 09:20 UTC — task 1 done (43e2542): Far's echo line from meta.acoustics.drrDb (tests/unit/ex-fix4).
+- 09:20 UTC — task 2 (FRESH-C 1) found and fixed: not the session, not the store. Reproduced with /tmp/fix4ui/freeze.py
+  (phone and desktop, headless shell and full Chromium new headless; mid-set reloads too): a reload freezes in runs
+  where the HRTF warm-up's offline render got stuck in Chromium (hrtfOk false 2/2 frozen; hrtfOk true 0/16 frozen;
+  warm-up off 0/8). gdb on a frozen renderer: main thread in pthread_join on an OfflineAudioRender thread, the HRTF
+  database loader and a second render thread blocked on one mutex, 0 % CPU. js/ui/sound.js: the HRIR warm-up only
+  with headphones on (others: the DSP half), and for headphone players the HRTF data preloaded (panner in a small
+  offline context that never renders, at app:ready or when headphones go on) ≥ 700 ms before ES.audio.warm().
+  After: 10/10 speaker runs and 10/10 headphone runs (hrtfOk true) reload fine under CPU load; bare page 5/30 stuck
+  → 0/30 with the preload. tests/unit/ui-sound (3). Request to the audio owner for render-native.js (requests.md).

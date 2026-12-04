@@ -33,17 +33,68 @@
     }
     return c.destination;
   }
+  /* fix4-ui (FRESH-C 1, the reload that never happened): Chromium's Web Audio can deadlock an offline render that
+     uses an HRTF panner while the browser is still loading its HRTF data for that sample rate. The render never
+     ends (render-native.js times out and uses the head model), and when the page later reloads or navigates away,
+     the main thread waits for that render thread for ever: the page freezes and the reload never commits (seen in
+     about one run in five with the warm-up below on every first tap; gdb: the main thread joining an offline render
+     thread, the HRTF loader and a second render thread blocked on one lock; never in a run whose HRTF check passed).
+     So (1) the HRTF warm-up runs only for players with headphones on, the only ones whose trials use HRTF, and (2)
+     for them the HRTF data is loaded first, by a panner in a small offline context that never renders (kept for the
+     page's life, so the loader stays), at least HRTF_PRELOAD_MS before the warm-up renders: on a bare test page 5 of
+     30 fresh browsers stuck rendering at once, 0 of 30 after such a preload. Everyone else gets only the DSP part. */
+  var hrtfPre = null, HRTF_PRELOAD_MS = 700;
+  function wantsHrtf() { try { return !!ES.core.store.peek('profile').settings.headphones; } catch (e) { return false; } }
+  function renderRate() {
+    var A = ES.audio || {};
+    try { if (A.assets && typeof A.assets.sampleRate === 'function') return A.assets.sampleRate(); } catch (e) { /* below */ }
+    return A.RENDER_SR || 16000;
+  }
+  /** Start loading the browser's HRTF data at the render rate (no gesture needed); → the time it started, 0 if not. */
+  function preloadHrtf() {
+    if (hrtfPre) return hrtfPre.at;
+    var O = win.OfflineAudioContext || win.webkitOfflineAudioContext;
+    if (!O || !ES.audio) return 0;
+    try {
+      var oc = new O(1, 128, renderRate()), p = oc.createPanner();
+      p.panningModel = 'HRTF';
+      hrtfPre = { ctx: oc, panner: p, at: Date.now() };
+    } catch (e) { hrtfPre = { at: 0 }; }
+    return hrtfPre.at;
+  }
+  /** The FFT tables and the JIT for room renders (the non-HRTF half of ES.audio.warm). */
+  function warmDsp() {
+    var A = ES.audio, D = A && A.dsp;
+    if (!D || typeof D.reverb !== 'function' || typeof D.roomModel !== 'function') return;
+    try { var sr = renderRate(); D.reverb(new Float32Array(sr), D.roomModel(sr, { rt60: 0.5, size: 'small', seed: 'warm' })); } catch (e) { /* ignore */ }
+  }
+  var warmed = { dsp: false, hrtf: false };
+  function warm() {
+    if (!ES.audio) return;
+    if (wantsHrtf() && typeof ES.audio.warm === 'function') {
+      if (warmed.hrtf) return;
+      warmed.hrtf = warmed.dsp = true;                                     // ES.audio.warm does both halves
+      var t0 = preloadHrtf(), wait = t0 ? Math.max(0, HRTF_PRELOAD_MS - (Date.now() - t0)) : 0;
+      setTimeout(function () { try { ES.audio.warm(); } catch (e) { /* ignore */ } }, wait);
+    } else if (!warmed.dsp) { warmed.dsp = true; setTimeout(warmDsp, 0); }
+  }
+  // headphone players: the HRTF data loads at start-up, long before a trial or the Lab renders with it; headphones
+  // switched on later (Settings, the Lab's check) load it then, and the HRIR table follows once sound has started
+  ES.hooks.on('app:ready', function () { if (wantsHrtf()) preloadHrtf(); });
+  ES.hooks.on('store:changed', function (ev) {
+    if (!ev || (ev.key !== 'profile' && ev.key !== '*') || !wantsHrtf()) return;
+    preloadHrtf();
+    if (warmed.dsp) warm();
+  });
+
   /** Inside a user gesture: create/resume the context and play one silent sample (iOS). → Promise<bool running> */
   function unlock() {
     var c = ctx();
     if (!c) return Promise.resolve(false);
     try { if (ES.audio && ES.audio.ctx && typeof ES.audio.ctx.unlock === 'function') ES.audio.ctx.unlock(); } catch (e) { /* ignore */ }
     try { if (c.state !== 'running' && c.resume) c.resume(); } catch (e) { /* ignore */ }
-    // Prebuild the HRIR table and FFT tables once (audio §4 warm-up); later trials render faster.
-    if (!unlock.warmed && ES.audio && typeof ES.audio.warm === 'function') {
-      unlock.warmed = true;
-      setTimeout(function () { try { ES.audio.warm(); } catch (e) { /* ignore */ } }, 0);
-    }
+    // Prebuild the FFT tables once, and the HRIR table for headphone players (audio §4 warm-up): later trials render faster.
+    warm();
     try {
       var b = c.createBuffer(1, 1, c.sampleRate || 44100), s = c.createBufferSource();
       s.buffer = b; s.connect(c.destination); s.start(0);
@@ -112,5 +163,6 @@
     return { L: x, R: x, sr: sr, duration: n / sr };
   }
 
-  ES.ui.sound = { ctx: ctx, unlock: unlock, play: play, info: info, pink: pink, available: function () { return !!ctx(); } };
+  ES.ui.sound = { ctx: ctx, unlock: unlock, play: play, info: info, pink: pink, available: function () { return !!ctx(); },
+    preloadHrtf: preloadHrtf, warmState: function () { return { dsp: warmed.dsp, hrtf: warmed.hrtf, preload: hrtfPre ? hrtfPre.at : 0 }; } };
 })(window.ES, window);
