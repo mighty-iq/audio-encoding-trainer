@@ -426,3 +426,24 @@ incidental draws only from loaded packs, at draw time). Order of work (commit af
   crossed call-sign data (today's data: 0 crossed voices) for its full check. Browser after the last changes: shell
   fix1 9/9, session 80/80, fix3 30/30, round2 42/42, ui 32/32; lab 171/171; ex_conv 38/38. Unit 486/487 (the one:
   engine-core-plan's planner test, fix3-engine's in-progress planner).
+
+## 2026-12-04 03:02 UTC — fix3-core done (H1, M1, L1, L2, L6, L7; commits d7e8554, 04c3fe9, f09a3b6, 76d8440 and this one)
+- M1 budget (js/core/store-merge.js, store-schema.js, store.js; js/engine/migrate.js): BUDGET_CHARS 2.2 M =
+  NEAR_FULL_CHARS (status().budget); log 700 K (100 whole sessions; beyond them each exercise's 16 newest sets stay
+  whole for the plateau window, the rest as summaries; oldest summaries dropped past the cap); trial rows 600 K
+  (3,000 rows, newest 150 K whole, older ones ES.engine.features.slim: no clip/voice/masker strings, trailing nulls
+  trimmed); masker column = kinds and shares of the noise mix; learner caps: conf 400 words written last (merge keeps
+  the saving side's order), bedx drops recordings unheard for over two weeks; playtest lists capped by characters.
+  tests/unit/core.budget.test.mjs: 14 real days + the rest of a year (learner maps at their caps, game, weekly Lab,
+  diary, playtest, session record) against a 2.5 M quota: peak 1.76 M, 2,729 writes, none failed, 3,000 rows and a
+  year of sessions kept.
+- L7: a migration step that throws keeps the record at its old version (repaired in memory, never written back);
+  status lastError 'migrate', migrate:[keys]; export carries it; such an import is refused ('migrate').
+- shell_packs.py first-session limit now 3.6 MB (measured 3.40 MB on the wire, 6.90 MB of files).
+- Runs: unit 473/475 on the shared tree at 02:50 UTC (the 2: engine-core-plan, game-fix3, other builders' work in
+  progress; both pass alone now), my files 165/165; browser --only=shell 1,251/1,251 (3 expected 404 warnings from
+  the failed-pack part); pwa.py 67/67; shell_packs --part=midset: 0 loads inside sets (07caae4: 4 of 13).
+- Open: requests 02:24 UTC to fix3-engine (answers.js: move a re-noted confusion to the end; engine-follow:115 and
+  TARGETS) and fix3-ui (a plain line for lastError 'migrate'); the Lab record grows ~0.22 M a year at weekly 4-probe
+  check-ins (runs' trials feed the RT trend and item avoidance: no store-side slimming); sw.js precache needs the
+  release rebuild (worker code changed for L1).
