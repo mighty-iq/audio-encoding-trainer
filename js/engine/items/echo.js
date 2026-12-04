@@ -53,7 +53,7 @@
     var nums = {}; I.adapt.callsign().forEach(function (p) { nums[p.number] = 1; });
     var withNum = Object.keys(nums).length >= 3;
     var out = I.adapt.fallbackItems().map(function (it) {
-      var f = [{ cat: 'caller', value: cap(it.words[0]), q: 'Who was calling?' }, { cat: 'word', value: it.words[1], q: 'Which word did they say?' }];
+      var f = [{ cat: 'caller', value: cap(it.words[0]), q: 'Which name did you hear?' }, { cat: 'word', value: it.words[1], q: 'Which word did they say?' }];
       if (withNum) f.push({ cat: 'number', value: it.words[2], q: 'Which number?' });
       return { id: it.id, text: it.text, words: it.words, facts: f, kind: it.kind };
     });

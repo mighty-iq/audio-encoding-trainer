@@ -27,6 +27,33 @@ def trim_with_offset(x, pad=PAD):
     return fade(x[a:b], SR, 3.0, 8.0), a
 
 
+def word_gaps(x, spans, gap, lead=0.02):
+    """Silence of `gap` s before every word but the first, cut `lead` s before the word's onset (the synthesiser's
+    spans), so the recogniser no longer runs 'pan, two' into 'Pantu'. Returns (audio, shifted spans)."""
+    cuts = [int(max(spans[i][1], spans[i + 1][0] - lead) * SR) for i in range(len(spans) - 1)]
+    parts, a = [], 0
+    for c in cuts:
+        parts += [x[a:c], np.zeros(int(gap * SR), dtype=x.dtype)]
+        a = c
+    parts.append(x[a:])
+    return np.concatenate(parts), [(s0 + gap * i, e0 + gap * i) for i, (s0, e0) in enumerate(spans)]
+
+
+def tail_cut(y, hf=3500.0, floor=-45.0):
+    """Cut the hiss some voices leave after the last word (10-ms frames from the end whose spectral centroid is above
+    `hf` Hz or whose level is under `floor` dB), keeping 15 ms; the recogniser heard it as a plural ('Nines')."""
+    n = int(0.01 * SR)
+    win, fr = np.hanning(n), np.fft.rfftfreq(n, 1 / SR)
+    last = len(y) // n - 1
+    while last > 0:
+        f = y[last * n:(last + 1) * n].astype(np.float64)
+        sp = np.abs(np.fft.rfft(f * win))
+        if 10 * np.log10(np.mean(f ** 2) + 1e-12) >= floor and (sp * fr).sum() / (sp.sum() + 1e-12) <= hf:
+            break
+        last -= 1
+    return fade(y[:min(len(y), (last + 1) * n + int(0.015 * SR))], SR, 3.0, 12.0)
+
+
 def word_times(item, spans, offset, heard_words, dur):
     words = item.get('words') or norm_words(item.get('say', item['text']))
     if spans is not None and len(spans) == len(words):
@@ -49,7 +76,11 @@ def render_variant(it, rec, res, log):
                                        clause=it.get('clause', 0.1), sentence=it.get('sentence', 0.3))
         else:
             x, spans = eng.synth(say, it['voice'], speed=sp), None
+        if it.get('gap') and spans:
+            x, spans = word_gaps(x, spans, it['gap'])
         y, off = trim_with_offset(x)
+        if it.get('tail'):
+            y = tail_cut(y)
         heard, hw = rec.run(mp3_decode(mp3_encode(code_level(y))))      # judge the audio as it will ship
         sc = asr.score(it.get('asr_text', say), heard, it.get('keywords'))
         if it.get('name'):            # intros: exact apart from the name's spelling

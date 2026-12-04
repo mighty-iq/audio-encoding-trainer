@@ -155,3 +155,15 @@
   ../stimwork/fix3/chain2.sh (it re-runs crowd14 and tries only the alternates of failed cells).
 - Queue: crowd14 (running) → fix3-conv's Conversation render (waiting on the lock) → repair14, far14, sus14, echo14,
   crowd14 retry (../stimwork/fix3/chain2.sh → chain.sh, nice 5). Then: python3 tools/audio/build_all.py pack.
+
+## 2026-12-04 03:16 UTC — fix3-items: Crowd first pass done, retry pass running
+- crowd14 first pass: 307 of 352 phrases kept; 9 voices complete (cohort A 7 of 12, B 2 of 10). Misses are mostly
+  the recogniser: a hiss after the last word heard as a plural ("Nines", "Fives"), words run together ("Pantu",
+  "fanned too"), and four cohort-B voices that bend 'cake', 'lake' and 'five' (af_aoede, am_liam, bf_alice, bf_lily).
+- Alternates tested on 16 failed phrases (../stimwork/fix3/scripts/crowd_fix.py): cutting the trailing hiss passed 5,
+  silence before each word's onset 2, full stops 1; speed x0.9 passed 7 of the 13 it was tried on in the retry.
+  render_phrases.py gains word_gaps() and tail_cut() (item keys 'gap' and 'tail'); jobs.py crowd_alts tries x0.9,
+  tail cut, full stops, gaps, the longer comma pause, in that order. After the retry, an incomplete voice does not
+  ship (r14.select).
+- The Conversation render (fix3-conv) finished at 03:12 UTC ("conversations voiced: 69 of 69").
+- Chain now: chain.sh crowd14 (retry: 30 phrases) → repair14 → far14 → sus14 → echo14, then pack.

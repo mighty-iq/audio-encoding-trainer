@@ -302,10 +302,16 @@ def with_alts(items):
 
 
 def crowd_alts(items):
-    """Crowd's call-sign phrases also try full stops between the words (a longer gap: the recogniser ran 'pan, two'
-    into 'Pantu' and 'fan, two' into 'fanned too' at the comma pauses)."""
+    """Crowd's call-sign phrases also try full stops between the words, the hiss some voices leave after the last word
+    cut (the recogniser heard 'nine' as 'Nines'), and 0.15 s of silence before each word's onset (it ran 'pan, two' into
+    'Pantu' and 'fan, two' into 'fanned too' at the comma pauses); render_phrases.py tail_cut and word_gaps.
+    Order: slower first (x0.9 passed 7 of the first 13 failed phrases it was tried on), then the tail cut, full stops,
+    the gaps, the longer comma pause."""
     for it in with_alts(items):
-        it['alts'].append({'id': it['id'] + '-p3', 'say': it['text'].replace(', ', '. '), 'clause': 0.2, 'sentence': 0.25})
+        c2, s9 = it['alts']
+        it['alts'] = [s9, {'id': it['id'] + '-t1', 'tail': True},
+                      {'id': it['id'] + '-p3', 'say': it['text'].replace(', ', '. '), 'clause': 0.2, 'sentence': 0.25},
+                      {'id': it['id'] + '-g1', 'gap': 0.15}, c2]
     return items
 
 
