@@ -415,3 +415,38 @@ Resume: check `git log -- js/game` for the fix3 commits; numbers go in the final
   separation, 3.5 vs 11.5, but 92 % unsupported). Improvers' true growth by day 56 is about one step per dial.
 - Open for the lead: a growth measure that does not rest on per-dial starts (fixed-setting yardsticks repeated, or
   accuracy compared on matched settings), or targets the sims can reach; guide wording in requests.md (not final).
+
+## 2026-12-04 04:58 UTC — fix3-game, R16 second amendment (lead 03:47): a descriptive level from a recent window
+- Built (bdd2085): js/game/window.js replaces growth.js. Each exercise keeps its last 150 scored training trials in
+  compact form (memory-possible, catch, set-aside, listen-only, warm-up and fixed sets left out). After every learning
+  set the dials of each context are estimated jointly from that window under the engine's own psychometric (a learner
+  copy with no spread or drift), each with the dial's prior; SD from the inverse information, so a dial that trades
+  off against another (Far's distance and echo) carries that uncertainty. Dials with ≥ 5 focus trials are free,
+  dials with ≥ 15 are reported. record.js reads rungs, venue masteries and encores through these estimates
+  (core.useWindow); Seek's Trace ceilings come from its last 12 boards (≥ 2 finished, ≥ 60 % of those played there).
+- Level = rungs confirmed: careful value (window m − 2·SD, the one-sided 98 % bound, capped at the hardest level heard)
+  past the rung on two training days, the second on at least as many new trials of the dial as the window held at the
+  first (marks.P.renew), within 21 days; never taken away, no start subtracted. "measuring" until a first exercise's
+  week is over; the first week's rungs are said once ("you handled N rungs"). Texts say "You handled ..."; Progress
+  says the level describes what you handle, not how far you have come (the Lab measures change). Season goals: train
+  on 12 days, train 4 exercises, find 3 firsts (r.flog). Yardsticks: facts side by side, no marks. Record v5.
+- Calibration (tests/unit/game-simlib.mjs --r16; 12 non-learners + 12 improvers × 56 days; the sim also opens venues
+  and checks masteries against the venue earshot solved with the true thresholds). Final settings, per seed:
+  g1: unsupported rungs 0.0 % of players at day 28 and 0.0 % at 56; level change 28→56 non-learners 3.5 vs improvers 4
+  (87.5 %); improvers 14→56 +9.5. g2: 4.2 % / 4.2 %; 1.5 vs 5.5 (27.3 %); +8.5. g3: 0.0 % / 4.2 %; 4 vs 5 (80 %); +7.
+  g4: 0.0 % / 0.0 %; 3 vs 4 (75 %); +9.5. calib-r16: 0.0 % / 0.0 %; 3 vs 6 (50 %); +11.
+  Median levels at day 56: non-learners 9–10.5, improvers 10.5–13.5.
+- What the settings bought (same seeds): one dial at a time, Z 1.28, no renewal: unsupported 8.3–16.7 % of players at
+  day 28 and 12.5–25 % at 56 (adding the dial prior, which an all-right window needs for a finite SD: 12.5–29.2 % and
+  33.3–41.7 %); Z 2 with renewal: 0–8.3 %; the joint estimate added: 0–4.2 %. Joint with Z 1.645: up to 12.5 %. Joint with
+  Z 2.33: 0 % everywhere, improvers +6.5 to +9. A pass rule that clears a first pass when a renewed window fails changed
+  nothing (removed). The persistent misses were dials the engine itself misreads for a player (far.dist 2.15 true
+  against 6.08 posterior; far.rt60; voices.snr), confirmed by day 14.
+- Not met: the non-learner change check (≤ 10 %). Rungs confirmed after day 28 are mostly exploration, not noise:
+  non-learners new exercise / new dial / climb 27/17/4 (g1), 19/9/2 (g2), 21/22/2 (g3), 17/16/5 (g4), 24/13/3
+  (calib); improvers 17/25/7, 31/24/9, 32/24/6, 18/26/12, 33/25/11. Exercises and Strange's conditions are first
+  measured after day 28 (the planner introduces them over weeks), and a descriptive count grows with them; on climbs
+  alone non-learners are at 22–57 % of improvers, because improvers' true gain after day 28 is small (tau 600–2000
+  trials) against rung spacing and a 98 % bound. Options for the lead: amend the check to climbs on dials measured by
+  day 28, or accept that the level also grows with what a player has tried.
+- Unit: game-* all pass except game-calib's R16 check (the change ratio); browser --only=game 213/213.
