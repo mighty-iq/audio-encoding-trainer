@@ -434,7 +434,11 @@
       if (!act.length) return out;
       var zs = zStar(ex, ck), feat = featuresOf(trial), offDb = featDb(ex, dials, { offsetDb: feat.offsetDb, levelRank: feat.levelRank, tmrDb: feat.tmrDb }), zf = feat.fmtZ || 0;
       var posts = act.map(function (d) { return post(ex, d, ck); });
-      var comps = act.map(function (d, i) { return compP(d, dials[d.id], posts[i], zs, offsetFor(ex, d, dials, offDb, set.focus)); });
+      // the other dials' components at their estimates (plug-in, fix3-game's R16 drift 2026-12-04): their predictive
+      // E[F] with a wide posterior understates how easy their comfort levels are for this player, and the dial that
+      // learns absorbed that gap trial after trial (non-learners' estimates crept harder by about a step in 8 weeks)
+      var plug = function (p) { return { m: p.m, s: 0, n: p.n }; };
+      var comps = act.map(function (d, i) { return compP(d, dials[d.id], plug(posts[i]), zs, offsetFor(ex, d, dials, offDb, set.focus)); });
       // per-slot offsets (the render report's local level of each scored word, A1/D9) and outcomes, when known
       var rs = result && Array.isArray(result.slots) && result.slots.length === slots.length ? result.slots : null;
       var wo = feat.offsets && feat.offsets.length === slots.length ? feat.offsets : null, sw = feat.sw || 0;
@@ -449,11 +453,11 @@
       // threshold still follows across runs at different steps (lead request 2026-12-03: Crowd's tmr never learned in
       // a blocked set that held another dial)
       var prim = trial.meta && trial.meta.decision && trial.meta.decision.primary;
-      var plan = prim && prim !== fid && dials[prim] !== undefined && act.some(function (d) { return d.id === prim; }) ? [[prim, 1], [fid, HELD_W]] : [[fid, 1]];
+      var plan = prim && prim !== fid && dials[prim] !== undefined && act.some(function (d) { return d.id === prim; }) ? heldPlan(ex, ck, dials, prim, fid, act) : [[fid, 1]];
       plan.forEach(function (step, si) {
       if (si > 0) {
         posts = act.map(function (d) { return post(ex, d, ck); });
-        comps = act.map(function (d, i) { return compP(d, dials[d.id], posts[i], zs, offsetFor(ex, d, dials, offDb, set.focus)); });
+        comps = act.map(function (d, i) { return compP(d, dials[d.id], plug(posts[i]), zs, offsetFor(ex, d, dials, offDb, set.focus)); });
       }
       act.forEach(function (d, j) {
         if (d.id !== step[0]) return;
@@ -493,6 +497,17 @@
       });
       });
       return out;
+    }
+    /* Which dials learn from a held-step trial (fix3-game's R16 drift, 2026-12-04): the level dial that carried the
+       staircase fully and the held step at HELD_W, except that a level dial delivered at its delivery limit (Crowd's
+       0 dB, R4) with its estimate already past that limit learns nothing from it (the trial cannot tell how far past)
+       and the held step learns fully: before, the stuck level dial absorbed the held step's evidence without end. */
+    function heldPlan(ex, ck, dials, prim, fid, act) {
+      var dp = dialDef(ex, prim), dh = dialDef(ex, fid);
+      if (!dp || !dh) return [[prim, 1], [fid, HELD_W]];
+      var pp = post(ex, dp, ck), ph = post(ex, dh, ck), lim = E.limits && E.limits.hardAt ? E.limits.hardAt(ex, prim, dials) : null;
+      if (lim !== null && Math.abs(dials[prim] - lim) < 1e-9 && dp.dir * (pp.m - lim) >= 0) return [[fid, 1]];
+      return [[prim, 1], [fid, HELD_W]];
     }
     // Variety (breadth) widens when accuracy over the last 20 edge trials ≥ 0.75 (the player is ahead of the edge
     // target 0.72), narrows below 0.55 (PLAN §7). Anchors and warm-ups are left out: they are easy by design.
