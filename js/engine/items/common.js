@@ -69,6 +69,12 @@
     // words, so a player who remembers every earlier trial cannot tell the answer from the options
     var cueW = o.cue ? uniq(o.cue).filter(function (w) { return norm(w) !== norm(T); }) : [], inCue = {};
     cueW.forEach(function (w) { inCue[norm(w)] = 1; });
+    // fix round 4 (RV11b-stimuli S11b-04): past a crossed set's four, the six-option step's first extra options are
+    // the set's own extras (vocab.sixExtra: two more rhymes of the family, or a Repair frame's candidates that did not
+    // ship, which fit the sentence) rather than another family's pair, so the six do not split into a group of four
+    // and an odd pair. They are never answers for this cue, so the guess floor stays 1 in 4 (answers.fitOf).
+    var x6 = cueW.length && n > 1 + cueW.length ? sixExtraOf(T) : [], inX = {};
+    x6.forEach(function (w) { inX[norm(w)] = 1; });
     // A2 (PLAN-v1.1; Clopper 2006, R11 §4): a word's sound-alike partners come from real confusions first — this
     // player's own (answer heard as that word), then phoneme neighbours (data/phon.js), then the vocabulary's
     // neighbours; only words that can be answers here (the pool)
@@ -77,7 +83,7 @@
       var k = norm(w);
       if (NB[k]) return NB[k];
       var seen = {}, list = [];
-      function put(x, s) { var y = norm(x); if (!y || y === k || seen[y] || (inPool && !inPool[y])) return; seen[y] = 1; list.push({ x: x, s: s }); }
+      function put(x, s) { var y = norm(x); if (!y || y === k || seen[y] || (inPool && !inPool[y] && !inX[y])) return; seen[y] = 1; list.push({ x: x, s: s }); }
       confOf(w).forEach(function (x) { put(x, 0); });
       phonOf(w).forEach(function (x) { put(x, 1); });
       ((o.neighbours ? o.neighbours(w) : []) || []).forEach(function (x) { put(x, 2); });
@@ -90,7 +96,7 @@
     function ok(w) {
       var k = norm(w);
       if (!k || used[k] || avoid[k]) return false;
-      if (inPool && !inPool[k] && !inCue[k]) return false;
+      if (inPool && !inPool[k] && !inCue[k] && !inX[k]) return false;
       for (var i = 0; i < out.length; i++) if (homophones(out[i], w)) return false;
       return true;
     }
@@ -157,6 +163,7 @@
       spoken.slice(0, n - 1).forEach(addM);
       shuffle(rng, cueW).forEach(function (w) { add(w, 'cue'); });
       unpaired = true;
+      shuffle(rng, x6).forEach(function (w) { add(w, 'extra'); });
       while (out.length + 2 <= n && pairMore()) { /* a pair at a time */ }
     } else if (spoken.length >= n - 1) {
       spoken.slice(0, n - 1).forEach(addM);
@@ -200,6 +207,8 @@
   function curN() { var a = CUR && CUR.setting && CUR.setting.answer; return a && a.n && SIX[CUR.ex] ? a.n : null; }
   function confOf(w) { var lr = CUR && CUR.ctx && CUR.ctx.learner; return lr && lr.state && ES.engine.answers ? ES.engine.answers.confusions(lr, w) : []; }
   function phonOf(w) { var P = ES.data && ES.data.phon; return P && P.nb ? (P.nb[norm(w)] || []) : []; }
+  // the six-option step's extras of a crossed set's word (vocab.sixExtra, fix round 4; none in older data)
+  function sixExtraOf(w) { var V = ES.data && ES.data.vocab, m = V && V.sixExtra; return (m && m[norm(w)]) || []; }
 
   // Normalised membership set of a (cached) pool array, memoised on the array itself.
   function normSet(a) {

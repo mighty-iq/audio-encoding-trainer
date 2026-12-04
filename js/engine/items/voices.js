@@ -78,10 +78,28 @@
       fb = 'That was ' + nameOf(target) + '. You will hear this voice again.';
       setOut.noUpdate = true;
     } else if (task === 'who') {
-      var recent = C.recentOf(ctx) || [], tp = met.filter(function (v) { return recent.indexOf(v) < 0; });
-      target = C.pick(rng, C.narrow([tp.length ? tp : met, met], ctx, relaxed));
-      var ch = choose(rng, target, met, Math.min(k, met.length), lvl);
-      others = ch.list; dials.similar = Math.min(lvl, ch.level === 0 && lvl > 0 ? 0 : lvl);
+      // RV11b-stimuli S11b-01 (fix round 4): the options first, then the talker uniformly among them. A target drawn
+      // away from the last answers while its options came from every met voice let "not the voice of the last
+      // trials" answer without sound (0.59–0.80 against chance 0.42–0.47). Recent talkers now stay out of every
+      // option while the met cast allows (else out of none), so no option is more or less likely to be the answer.
+      // A talker named by the caller (ctx.voices: listen-only items) is still the talker.
+      var recent = C.recentOf(ctx) || [], kk = Math.min(k, met.length), ch;
+      if (ctx.voices && ctx.voices.length) {
+        var tp = met.filter(function (v) { return recent.indexOf(v) < 0; });
+        target = C.pick(rng, C.narrow([tp.length ? tp : met, met], ctx, relaxed));
+        ch = choose(rng, target, met, kk, lvl);
+        others = ch.list;
+      } else {
+        var fresh = met.filter(function (v) { return recent.indexOf(v) < 0; }), P = fresh.length >= kk ? fresh : met;
+        var seed = C.pick(rng, P);
+        ch = choose(rng, seed, P, kk, lvl);
+        // the planned similarity may need the whole met cast (same-sex voices left after the recent ones are set aside)
+        if (ch.level < lvl && P !== met) { var ch2 = choose(rng, seed, met, kk, lvl); if (ch2.level > ch.level) ch = ch2; }
+        var opt0 = [seed].concat(ch.list);
+        target = C.pick(rng.fork('who-talker'), opt0);
+        others = opt0.filter(function (v) { return v !== target; });
+      }
+      dials.similar = Math.min(lvl, ch.level === 0 && lvl > 0 ? 0 : lvl);
       dials.cast = Math.max(0, Math.min(4, others.length + 1 - 2));
       // D4/D5: a sentence-length clip is one of the lines every cast voice says (vocab.voicesLines), so the words never
       // tell who is talking; only a line that the target and every voice on offer say (else the voice's own clips)

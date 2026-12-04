@@ -271,3 +271,113 @@ export function binsOf(ES, spec) {
   if (spec.meta.task) out.push('task=' + spec.meta.task);
   return out;
 }
+
+// ---- Fix round 4 (RV11b-stimuli S11b-01, S11b-03, S11b-04): responders run by tests/sim/items.mjs over the real
+// planner and flow (they need the set's own history, so the random-setting checks above cannot see them).
+
+/** S11b-01: the anti-recent responder. It drops the answers of the last `depth` scored slots with the same label in
+    the same set (a player who saw the feedback) and picks uniformly among the options left (all of them when none
+    is left); no sound, no other memory. Expected accuracy. `hist`: that set's answers so far, newest last. */
+export function antiRecentAcc(hist, sl, depth) {
+  const drop = new Set(hist.slice(-depth).map(norm)), o = sl.options.map(norm), left = o.filter((x) => !drop.has(x));
+  const pool = left.length ? left : o;
+  return pool.includes(norm(sl.answer)) ? 1 / pool.length : 0;
+}
+
+// CMUdict with stress (syllables and rhymes): the same file lexicon() reads
+let LEXS = null;
+function lexStress() {
+  if (LEXS) return LEXS;
+  LEXS = new Map();
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const file = [process.env.EARSHOT_CMUDICT, path.join(root, '..', 'corpora', 'cmudict', 'cmudict.dict')].find((f) => f && fs.existsSync(f));
+  if (file) for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    const m = line.match(/^([a-z'.-]+)(\(\d+\))?\s+(.+?)\s*(#.*)?$/); if (!m || m[2]) continue;
+    LEXS.set(m[1], m[3].split(' '));
+  }
+  LEXS.found = !!file;
+  return LEXS;
+}
+const ARPA_V = new Set(['AA', 'AE', 'AH', 'AO', 'AW', 'AY', 'EH', 'ER', 'EY', 'IH', 'IY', 'OW', 'OY', 'UH', 'UW']);
+/** Syllables of a word or phrase (CMUdict first pronunciation; data/phon.js pron as a fallback), or null. */
+export function syllablesOf(ES, w) {
+  const L = lexStress(), P = (ES.data.phon && ES.data.phon.pron) || {};
+  let n = 0;
+  for (const t of norm(w).split(' ').filter(Boolean)) {
+    const ph = L.get(t) || (P[t] ? P[t].split(' ') : null);
+    if (!ph) return null;
+    n += ph.filter((p) => ARPA_V.has(p.replace(/[0-9]/g, ''))).length;
+  }
+  return n;
+}
+/** The rhyme of a word: its phonemes from the last stressed vowel (CMUdict), or its spelling from the last vowel. */
+export function rhymeOf(w) {
+  const L = lexStress(), t = norm(w).split(' ').pop(), ph = L.get(t);
+  if (!ph) { const m = t.match(/[aeiouy]+[^aeiouy]*$/); return 'sp:' + (m ? m[0] : t); }
+  let i = -1;
+  for (let k = ph.length - 1; k >= 0; k--) if (/[12]$/.test(ph[k])) { i = k; break; }
+  if (i < 0) for (let k = ph.length - 1; k >= 0; k--) if (ARPA_V.has(ph[k].replace(/[0-9]/g, ''))) { i = k; break; }
+  return ph.slice(Math.max(0, i)).map((p) => p.replace(/[0-9]/g, '')).join(' ');
+}
+
+/** S11b-03: the syllable-counting responder (Repair). It hears how many syllables the lost stretch held (the gap's
+    rhythm; no memory, the word unheard) and picks uniformly among the options with that many. Expected accuracy;
+    null when a syllable count is unknown. */
+export function syllableAcc(ES, sl) {
+  const n = syllablesOf(ES, sl.answer);
+  if (n === null) return null;
+  const same = sl.options.filter((o) => syllablesOf(ES, o) === n);
+  return same.length ? 1 / same.length : null;
+}
+
+/** S11b-03: the gap-length responder (Repair). It remembers how long each ending of this voice's frame lasted (word
+    times of the shipped clips) and judges the gap's length with a log-normal error (sd `err`, 0.15 ≈ 10–20 %); it
+    picks the remembered ending closest in length (options it never heard with this frame are never picked).
+    Expected accuracy over `draws` judgements from `rng`; null when the trial is not a Repair one with word times. */
+let REP = null;
+function repairIndex(ES) {
+  if (REP && REP.ES === ES) return REP;
+  const C = ES.data.manifest.clips, V = ES.data.vocab || {}, byItem = new Map();
+  for (const [id, c] of Object.entries(C)) if (c.item) byItem.set(c.item, id);
+  const byText = new Map(), lens = new Map();
+  for (const it of V.repair || []) {
+    const id = byItem.get(it.id), c = id && C[id];
+    if (!c || !c.wt || !c.wt[it.key]) continue;
+    const d = c.wt[it.key][1] - c.wt[it.key][0], k = (it.voice || c.voice) + '|' + it.frame;
+    byText.set(norm(it.text), it);
+    if (!lens.has(k)) lens.set(k, new Map());
+    lens.get(k).set(norm(it.keyword), d);
+  }
+  REP = { ES, byText, lens };
+  return REP;
+}
+export function gapLengthAcc(ES, spec, sl, rng, err = 0.15, draws = 64) {
+  if (spec.ex !== 'repair') return null;
+  const X = repairIndex(ES), it = X.byText.get(norm(spec.meta.text || ''));
+  if (!it) return null;
+  const L = X.lens.get((it.voice || '') + '|' + it.frame);
+  const d0 = L && L.get(norm(sl.answer));
+  if (!d0) return null;
+  const known = sl.options.map(norm).filter((o) => L.has(o));
+  if (known.length < 2) return null;
+  let acc = 0;
+  for (let k = 0; k < draws; k++) {
+    // a normal draw (Box–Muller) for the judgement error
+    const u = Math.max(1e-9, rng.next()), v = rng.next(), z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    const heard = Math.log(d0) + err * z;
+    let best = Infinity, top = [];
+    for (const o of known) { const dd = Math.abs(Math.log(L.get(o)) - heard); if (dd < best - 1e-12) { best = dd; top = [o]; } else if (Math.abs(dd - best) <= 1e-12) top.push(o); }
+    if (top.includes(norm(sl.answer))) acc += 1 / top.length;
+  }
+  return acc / draws;
+}
+
+/** S11b-04: the rhyme-majority responder (six options and beyond). It groups the options by rhyme and picks
+    uniformly in the largest group (a random one of the largest when several tie); no sound, no memory. */
+export function rhymeMajorityAcc(sl) {
+  const g = new Map();
+  sl.options.forEach((o) => { const r = rhymeOf(o); if (!g.has(r)) g.set(r, []); g.get(r).push(norm(o)); });
+  const max = Math.max(...[...g.values()].map((a) => a.length)), top = [...g.values()].filter((a) => a.length === max);
+  const hit = top.find((a) => a.includes(norm(sl.answer)));
+  return hit ? 1 / (top.length * max) : 0;
+}

@@ -73,6 +73,49 @@ export const tests = [
       sp.question.slots.forEach((sl) => { assert.equal(sl.options.length, 6); assert.equal(Object.values(sl.src).filter((x) => x === 'cue').length, 3, 'three cue foils'); });
     }
   } },
+  { name: 'fix round 4 (S11b-04): six options are the cue\'s four plus the set\'s own extras (vocab.sixExtra) where it has two', fn(ES0, assert) {
+    const ES = real(); if (!ES) return;
+    const X6 = ES.data.vocab.sixExtra || {}; if (!Object.keys(X6).length) { console.log('    skipped: no vocab.sixExtra in this build'); return; }
+    let n = 0, withX = 0;
+    for (let s = 0; s < 120; s++) {
+      for (const [ex, dials] of [['far', { dist: 2, rt60: 2, noise: 12 }], ['repair', { gap: 3, context: s % 3, gate: 0, fill: 0 }]]) {
+        const sp = make(ES, ex, 'r14x:' + ex + ':' + s, dials, {}, { answer: { n: 6 } });
+        sp.question.slots.forEach((sl) => {
+          const x = (X6[norm(sl.answer)] || []).filter((w) => !sl.options.map(norm).includes(norm(w)) ? false : true);
+          n++; if ((X6[norm(sl.answer)] || []).length >= 2) { withX++; assert.equal(x.length, 2, ex + ' ' + sl.answer + ': both extras shown'); }
+          Object.entries(sl.src).forEach(([w, how]) => { if (how === 'extra') assert.ok((X6[norm(sl.answer)] || []).map(norm).includes(norm(w)), 'extra ' + w + ' is one of the set\'s'); });
+          assert.equal(ES.engine.answers.fitOf(sp, sl), 4, 'the floor counts the cue\'s four');
+        });
+      }
+    }
+    console.log('    six-option slots ' + n + ', with the set\'s two extras ' + withX);
+  } },
+  { name: 'fix round 4 (S11b-01): Voices "Who is talking?" — the talker is uniform among the options and recent talkers are no option', fn(ES0, assert) {
+    const ES = real(); if (!ES) return;
+    const V = ES.engine.items.voices, cast = V.cast(), met = cast.slice(0, 10), set = {}, hist = [];
+    let acc1 = 0, acc3 = 0, ch = 0, n = 0, inOpts = 0;
+    const rank = {};
+    for (let s = 0; s < 900; s++) {
+      const sp = make(ES, 'voices', 'r14v:' + s, { cast: 2, similar: s % 3, snr: 30, length: 0 }, { met, task: 'who', set });
+      const sl = sp.question.slots[0], o = sl.options.map(norm), a = norm(sl.answer);
+      const drop = (d) => { const L = o.filter((x) => !hist.slice(-d).includes(x)); const P = L.length ? L : o; return P.includes(a) ? 1 / P.length : 0; };
+      acc1 += drop(1); acc3 += drop(3); ch += 1 / o.length; n++;
+      if (hist.slice(-3).some((h) => o.includes(h))) inOpts++;
+      // the talker's place among the options by voice pitch (a set built around one voice must not give it away)
+      const f0 = (nm) => { const v = cast.find((c) => norm(V.nameOf(c)) === nm); return ES.data.voices[v].f0; };
+      const byF0 = o.slice().sort((x, y) => f0(x) - f0(y)), r = byF0.indexOf(a), key = o.length + ':' + r;
+      rank[key] = (rank[key] || 0) + 1;
+      hist.push(a);
+    }
+    console.log('    last 1 / last 3 responder ' + (acc1 / n).toFixed(3) + ' / ' + (acc3 / n).toFixed(3) + ' vs chance ' + (ch / n).toFixed(3) + '; trials with a recent talker among the options ' + inOpts);
+    assert.ok(acc1 / n - ch / n < 0.03 && acc3 / n - ch / n < 0.03, 'anti-recent responders at chance');
+    for (const k of [...new Set(Object.keys(rank).map((x) => +x.split(':')[0]))]) {
+      const counts = {}; Object.entries(rank).forEach(([x, c]) => { if (+x.split(':')[0] === k) counts[x] = c; });
+      if (Object.keys(counts).length < 2) continue;
+      const df = Object.keys(counts).length - 1, x2 = chi2(counts), crit = CRIT[df] || df + 3.1 * Math.sqrt(2 * df);
+      assert.ok(x2 < crit, k + ' options: the talker\'s pitch rank is not uniform (χ² ' + x2.toFixed(1) + ')');
+    }
+  } },
   { name: 'uniform draws inside a crossed set: within one voice every item comes up about equally often (χ², p = 0.001)', fn(ES0, assert) {
     const ES = real(); if (!ES) return;
     const C = ES.engine.items.common, report = [];
