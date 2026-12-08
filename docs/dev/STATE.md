@@ -1,21 +1,17 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-04 11:37 UTC
+Updated: 2026-12-08 09:51 UTC
 
 ## Phase
-1.1, phase 3: release candidate 1.1.0 is ready and waits for the owner's yes. `build` = b48929d plus this file
-(app code as in 4148cee; release files earshot.html and sw.js built from 88ca2ff). The test build and the
-release checklist page are republished for 1.1.0. 1.0.1 (branch release-1.0.1) also waits for a yes; 1.1 contains
-every 1.0.1 fix, so one yes for 1.1 replaces it.
-Owner checks still open: the 1.1 checklist, the lilt blind check (decides D9 melody; off by default), playing the
-test build.
+1.1.0 is released. The owner said yes on 2026-12-08 09:44 UTC; `main` was fast-forwarded to 94a6df8 (the guide's
+release date moved to the merge day first). GitHub Pages serves 1.1.0 (checked: js/core/ns.js says 1.1.0, About
+shows Version 1.1.0, welcome with the Chimera link). 1.0.1 needs nothing more: 1.1.0 contains every 1.0.1 fix.
+Still open from the owner: the 1.1 checklist taps (never done), the lilt blind check (D9 melody stays off).
 
-## On the owner's yes
-1. Fast-forward `main` to `build` from a clean temp worktree: `git push origin build:main` (main is an ancestor of
-   build; the pre-push hook checks sw.js for main). No other step: earshot.html and sw.js are current.
-2. Check the Pages deploy in the Actions runs and deployments lists; open the Pages address on a phone-sized browser.
-3. Send the owner the announcement (docs/dev/announcement.md, 1,787 characters) and the guide PDF; update the
-   project status note.
+## Release done (2026-12-08)
+1. `git push origin build:main` (fast-forward c5fbb63..94a6df8; privacy check clean on 288 commits; sw.js current).
+2. Pages deploy run #2 on 94a6df8; the live site serves 1.1.0.
+3. Announcement (docs/dev/announcement.md, 1,787 characters) and guide PDF sent to the owner on 2026-12-04.
 
 ## Running subagents
 - None.
@@ -40,11 +36,11 @@ test build.
   clone failed one test that the build checkout passed. Release files (29eb396, b48929d).
 
 ## Next three steps
-1. Wait for the owner's yes; meanwhile read the checklist page's answers (db doc answers/owner11) when the owner
-   says done, and save them word for word to BRIEF.md.
-2. On yes: the three steps above.
-3. Afterwards: the backlog for the next version (docs/dev/PLAN-v1.2.md does not exist yet; deferred items are in
-   DECISIONS "Not done" lines and the reviews' medium and low findings).
+1. Read any checklist answers (db doc answers/owner11) or playtest reports the owner sends; save them word for word
+   to BRIEF.md.
+2. Start docs/dev/PLAN-v1.2.md as the backlog: DECISIONS "Not done" lines, the reviews' medium and low findings, the
+   playtest sampler's hidden-page gap.
+3. Wait for the owner's next request.
 
 ## Open questions
 - D9 melody (lilt) stays behind its gate unless the owner's blind check passes (R11).
