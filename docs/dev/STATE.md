@@ -18,7 +18,9 @@ Updated: 2026-12-10 22:04 UTC
   docs/dev/progress/engine12.md
 - audio12 (brief …/audio12.md) → js/audio/**, tests/unit/audio*, tests/e2e/audio_*.py; progress …/audio12.md
 - stimuli12 (brief …/stimuli12.md) → tools/audio/**, data/**, audio/**, STIMULI.md, LICENSES-ASSETS.md; progress
-  …/stimuli12.md. Channel between builders: docs/dev/requests.md (append-only).
+  …/stimuli12.md.
+- shell12 (brief …/shell12.md) → shell, exA, exB paths; progress …/shell12.md. Channel between builders:
+  docs/dev/requests.md (append-only).
 
 ## Checks that passed on the release candidate (details in docs/dev/VERIFY.md and DECISIONS)
 - Unit 517/517 on 88ca2ff, in the build checkout and in a fresh worktree of the commit.
