@@ -116,7 +116,7 @@ trial seed (ES.core.rng forks), so a trial renders identically from its seed.
 
 ## 3. Milestones and order
 - Now: engine12 (M1), audio12 (M2), stimuli12 (M3) in parallel, each from its brief in docs/dev/briefs/v1.2/.
-- When engine12 and audio12 have the event path working end to end in Crowd (a unit test that renders an event trial
-  from a seed and scores it with tags): shell12 starts (M4, opt-in flow first), and the lead builds the first playable
-  test build.
+- shell12 (M4) starts at once with the work that needs no engine or audio interface (store v3, opt-in flow, settings,
+  backlog items) and wires events, coping and the timeline when engine12 and audio12 land them. When an event trial
+  renders and scores end to end in Crowd, the lead builds the first playable test build.
 - Then game12 (M5) and lab12 (M6); then reviews (M7) as in 1.1.
