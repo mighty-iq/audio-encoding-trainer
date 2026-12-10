@@ -1,12 +1,14 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-08 09:51 UTC
+Updated: 2026-12-10 16:51 UTC
 
 ## Phase
-1.1.0 is released. The owner said yes on 2026-12-08 09:44 UTC; `main` was fast-forwarded to 94a6df8 (the guide's
-release date moved to the merge day first). GitHub Pages serves 1.1.0 (checked: js/core/ns.js says 1.1.0, About
-shows Version 1.1.0, welcome with the Chimera link). 1.0.1 needs nothing more: 1.1.0 contains every 1.0.1 fix.
-Still open from the owner: the 1.1 checklist taps (never done), the lilt blind check (D9 melody stays off).
+1.2, phase 1 (research and plan). The owner asked on 2026-12-10 for the next version: more variation and/or a mode
+with extreme variation (a sudden ambulance as the example) to train staying calm and keeping on hearing, plus
+whatever else the tool needs, and offered to fetch papers. Plan: three research notes (R18 sudden events, R19 calm
+under stress, R20 variation and gaps) → papers-needed list to the owner at once → PLAN-v1.2.md, decision board 1.2
+(with a playable siren sketch and the device probe) → plan message → stop for the owner's go.
+1.1.0 is live on Pages (main = 94a6df8).
 
 ## Release done (2026-12-08)
 1. `git push origin build:main` (fast-forward c5fbb63..94a6df8; privacy check clean on 288 commits; sw.js current).
@@ -14,7 +16,10 @@ Still open from the owner: the 1.1 checklist taps (never done), the lilt blind c
 3. Announcement (docs/dev/announcement.md, 1,787 characters) and guide PDF sent to the owner on 2026-12-04.
 
 ## Running subagents
-- None.
+- R18 sudden events → docs/research/v1.2/R18-sudden-events.md (brief docs/dev/briefs/v1.2/R18-sudden-events.md)
+- R19 calm under stress → docs/research/v1.2/R19-calm-under-stress.md (brief …/R19-calm-under-stress.md)
+- R20 variation and gaps → docs/research/v1.2/R20-variation.md (brief …/R20-variation.md)
+  (shared rules: docs/dev/briefs/v1.2/research-common.md; agents write only their note and never commit)
 
 ## Checks that passed on the release candidate (details in docs/dev/VERIFY.md and DECISIONS)
 - Unit 517/517 on 88ca2ff, in the build checkout and in a fresh worktree of the commit.
@@ -36,11 +41,10 @@ Still open from the owner: the 1.1 checklist taps (never done), the lilt blind c
   clone failed one test that the build checkout passed. Release files (29eb396, b48929d).
 
 ## Next three steps
-1. Read any checklist answers (db doc answers/owner11) or playtest reports the owner sends; save them word for word
-   to BRIEF.md.
-2. Start docs/dev/PLAN-v1.2.md as the backlog: DECISIONS "Not done" lines, the reviews' medium and low findings, the
-   playtest sampler's hidden-page gap.
-3. Wait for the owner's next request.
+1. While research runs: collect the 1.1 backlog into docs/dev/PLAN-v1.2.md; prototype a synthesized siren and the
+   board's playable sketch; prepare the device probe (reuse the 1.1 board's).
+2. As notes land: send the owner the papers-needed list at once; merge unopened sources into docs/research/ACCESS.md.
+3. Write PLAN-v1.2.md, publish decision board 1.2, send the plan message, stop for the go.
 
 ## Open questions
 - D9 melody (lilt) stays behind its gate unless the owner's blind check passes (R11).
