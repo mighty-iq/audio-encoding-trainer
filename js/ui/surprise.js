@@ -64,11 +64,13 @@
 
   // ---- numbers for the texts, from the engine's table (fallbacks only where the engine is absent: the demo)
   function nums() {
-    var V = EV(), P = V ? V.P : null, L = P && P.LADDER, soft = P ? P.SOFT_MAX : 2;
-    var top = L ? L[L.length - 1] : null;
+    // engine12 (requests 2026-12-10 22:56): P.CAP {soft, full} caps every drawn level, in dB re speech; a rung's own
+    // range (LADDER[r].db) applies before the cap
+    var V = EV(), P = V ? V.P : null, L = P && P.LADDER, soft = P ? P.SOFT_MAX : 2, C = (P && P.CAP) || {};
+    var top = L ? L[L.length - 1] : null, mn = function (a, b) { return a == null ? b : b == null ? a : Math.min(a, b); };
     return {
-      softDb: L && L[soft] && L[soft].db ? L[soft].db[1] : null,
-      fullDb: top && top.db ? top.db[1] : null,
+      softDb: mn(L && L[soft] && L[soft].db ? L[soft].db[1] : null, typeof C.soft === 'number' ? C.soft : null),
+      fullDb: mn(top && top.db ? top.db[1] : null, typeof C.full === 'number' ? C.full : null),
       rates: P && P.RATES ? P.RATES.map(function (x) { return Math.round(x * 100); }) : null,
       none: P && P.NONE ? Math.round(1 / P.NONE) : null
     };
@@ -77,8 +79,8 @@
   /** One line per mode, with the engine's numbers. */
   function modeText(m) {
     var n = nums();
-    if (m === 'soft') return 'Gentler surprises, from the side, never over the words that count' + (n.softDb != null ? ', at most ' + n.softDb + ' dB over the room’s talk' : '') + '. A good place to start.';
-    if (m === 'full') return 'The whole ladder as you hold the voice: sudden, sometimes over the words that count, now and then two at once' + (n.fullDb != null ? ', up to ' + n.fullDb + ' dB over the room’s talk' : '') + '.';
+    if (m === 'soft') return 'Gentler surprises, from the side, never over the words that count' + (n.softDb != null ? ', at most ' + n.softDb + ' dB louder than the voice' : '') + '. A good place to start.';
+    if (m === 'full') return 'The whole ladder as you hold the voice: sudden, sometimes over the words that count, now and then two at once' + (n.fullDb != null ? ', up to ' + n.fullDb + ' dB louder than the voice' : '') + '.';
     return 'No surprises. Everything else in Earshot trains as before.';
   }
   function howOften() {
@@ -186,10 +188,10 @@
   var playing = null;
   function stopSample() { if (playing) { try { playing.stop(); } catch (e) { /* ignore */ } playing = null; } }
   /** Render and play one event at the cap of `m` ('full' | 'soft'). → Promise<{ok, silent?, why?}>; stopSample() ends it. */
-  function sample(m) {
+  function sample(m, opts) {
     stopSample();
     var V = EV(), spec = null;
-    try { spec = V && typeof V.sample === 'function' ? V.sample({ mode: m === 'soft' ? 'soft' : 'full', seed: 'sample:' + (m || 'full') }) : null; } catch (e) { spec = null; }
+    try { spec = V && typeof V.sample === 'function' ? V.sample({ mode: m === 'soft' ? 'soft' : 'full', seed: 'sample:' + (m || 'full'), kinds: opts && opts.kinds ? opts.kinds : get().kinds }) : null; } catch (e) { spec = null; }
     if (!spec || !spec.audio || !ES.audio || typeof ES.audio.render !== 'function') return Promise.resolve({ ok: false, why: 'no-sample' });
     if (ES.ui.sound && ES.ui.sound.unlock) ES.ui.sound.unlock();
     var T = ES.ui.trialAudio, handle = { stopped: false, stop: function () { handle.stopped = true; if (handle.inner) handle.inner.stop(); } };

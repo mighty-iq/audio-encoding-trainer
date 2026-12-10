@@ -16,8 +16,12 @@
   /** The cue for a trial, or null when it names no condition. prev: the label of the set's previous trial (null for
       the first). → {label, id, run:{n, len}|null, review, isNew, changed, text, aria} */
   function of(trial, prev) {
-    var s = trial && trial.setting, c = s && s.cond;
-    if (!c || !c.label) return null;
+    var s = trial && trial.setting, c = s && s.cond, ch = s && s.change && s.change.label ? s.change : null;
+    if ((!c || !c.label) && !ch) return null;
+    // 1.2 A2 (engine12, requests 2026-12-10 22:48): a scene change in its blocked and runs stages is named like a
+    // condition (setting.change {kind, label, stage}); random-stage changes come unnamed
+    if (!c || !c.label) c = { label: ch.label, id: 'change:' + ch.kind };
+    else if (ch) c = { label: c.label + ' · ' + ch.label, id: (c.id || '') + '+change:' + ch.kind };
     var label = String(c.label), d = trial.meta && trial.meta.decision, r = d && d.run;
     // blocked runs last the whole set (len 99) and random ones a single trial: only real runs show their place
     var run = r && r.len > 1 && r.len < 99 && r.n >= 1 && r.n <= r.len ? { n: r.n | 0, len: r.len | 0 } : null;

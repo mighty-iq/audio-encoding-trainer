@@ -315,7 +315,8 @@ def test_build(h, c):
             close_sheets(pg)
             c.ok(pg.locator('.results h1').count() == 1, f'{tag}: Results opens after a surprise set')
             c.ok(pg.locator('[data-surprise-res]').count() == 1, f'{tag}: the surprise card between sets')
-            c.ok('Surprises in this set' in pg.inner_text('[data-surprise-res]'), f'{tag}: what the surprises did', pg.inner_text('[data-surprise-res]')[:200])
+            evn = pg.evaluate("() => { const s = ES.ui.session.currentSet(); const e = s && s.entry && s.entry.ev; return e ? e.n || 0 : 0; }")
+            c.eq('Surprises in this set' in pg.inner_text('[data-surprise-res]'), evn > 0, f'{tag}: what the surprises did, when the set had any ({evn})')
             c.ok(pg.locator('[data-surprise-res] [data-surprise-stop]').count() == 1, f'{tag}: the stop control before the next set')
             shot(pg, 'surprise-results-390x844')
             pg.click('[data-breathe]')
@@ -331,8 +332,60 @@ def test_build(h, c):
         pg.context.close()
 
 
+SCENE_FORCE = """() => { const s = ES.ui.session.currentSet(); if (!s || !s.sc) return false; const i = s.sc.i;
+  s.sc.set.scn = s.sc.set.scn || { plan: {}, kinds: {} };
+  s.sc.set.scn.plan[i] = { tpl: { kind: 'retro', stage: 'blocked' } }; s.sc.set.scn.plan[i + 1] = { ch: { kind: 'swell', stage: 'blocked' } }; return i; }"""
+
+
+def scene_trials(h, c):
+    """A4 retro-cue and A2 named changes (engine12's fields): before the sound the prompt and picture do not say who
+    to report; with the keys the prompt names the call sign; a blocked-stage swell is named above the prompt."""
+    tab = new_tab(h.browser, viewport=(390, 844), real=True, touch=True, init=preset({'profile': profile()}))
+    pg = tab.page
+    pg.goto(file_url())
+    wait_ready(pg, 30000)
+    close_sheets(pg)
+    pg.evaluate("() => { ES.engine.planner.session = function () { return { sets: [{ exId: 'crowd', trials: 5 }] }; }; ES.ui.session.start(); }")
+    pg.wait_for_function("() => ES.core.router.current().name === 'play'", timeout=15000)
+    wait_state(pg, 'answer', 60000)
+    answer_current(pg, True)
+    wait_state(pg, 'feedback', 10000)
+    c.ok(pg.evaluate(SCENE_FORCE) is not False, 'scene: a retro trial and a swell planned next')
+    pg.wait_for_function("() => !document.querySelector('.trial-body').hasAttribute('data-playing')", timeout=20000)
+    pg.click('[data-next]')
+    wait_state(pg, ['listen', 'cue', 'loading'], 60000)
+    q = pg.evaluate("() => { const t = ES.ui.trialView.current.trial; return { retro: t.question.retro || null, cs: t.meta.callSign || null, prompt: document.querySelector('.trial-prompt').textContent, labels: Array.from(document.querySelectorAll('.trial-field text')).map(x => x.textContent).join('|') }; }")
+    if q['retro']:
+        cs = (q['cs'] or '').lower()
+        c.ok(cs and cs not in q['prompt'].lower(), 'retro: the prompt before the sound does not name the call sign', q['prompt'])
+        c.ok(cs and cs not in q['labels'].lower(), 'retro: the picture marks no voice before the sound', q['labels'])
+        wait_state(pg, 'answer', 60000)
+        pr = pg.inner_text('.trial-prompt')
+        c.ok(cs in pr.lower() and pg.locator('.trial-prompt[data-retro]').count() == 1, 'retro: with the keys the prompt names who to report', pr)
+        shot(pg, 'surprise-retro-answer-390x844')
+    else:
+        c.warn('scene: the engine made no retro trial from the forced plan')
+        wait_state(pg, 'answer', 60000)
+    answer_current(pg, True)
+    wait_state(pg, 'feedback', 10000)
+    pg.wait_for_function("() => !document.querySelector('.trial-body').hasAttribute('data-playing')", timeout=20000)
+    pg.click('[data-next]')
+    wait_state(pg, ['cue', 'listen', 'answer'], 60000)
+    ch = pg.evaluate("() => { const t = ES.ui.trialView.current.trial; return { change: t.setting.change || null, cue: (document.querySelector('.trial-cond') || {}).textContent || '' }; }")
+    if ch['change']:
+        c.ok(ch['change']['label'] in ch['cue'], 'change: a blocked-stage swell is named above the prompt', ch)
+    else:
+        c.warn('scene: the engine made no change trial from the forced plan')
+    mine, other = tab.split()
+    c.ok(not mine, 'scene: no page errors from shell files', mine[:3])
+    for who, text in other:
+        c.warn(f'scene: error from {who}: {text}')
+    pg.context.close()
+
+
 def run(h):
     c = Checks('surprise')
+    scene_trials(h, c)
     test_build(h, c)
     for size in ((390, 844), (640, 360)):
         event_trials(h, c, size)

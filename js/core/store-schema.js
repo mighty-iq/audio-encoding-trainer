@@ -305,7 +305,7 @@
       nickname: T.str('', { max: 40 }),
       settings: T.obj({
         theme: T.en(['system', 'light', 'dark'], 'system'),
-        mode: T.en(['edge', 'path', 'variety', 'focus', 'free'], 'edge'),
+        mode: T.en(['edge', 'path', 'variety', 'focus', 'free', 'storm'], 'edge'),   // storm: 1.2 E2 (opt-in)
         sessionMin: T.int(15, { min: 5, max: 60 }),
         headphones: T.bool(false),
         hpCheck: T.any(null),

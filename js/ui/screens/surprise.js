@@ -50,7 +50,7 @@
     function play(m) {
       if (m === 'soft') flow.mode = 'soft';
       status.textContent = m === 'soft' ? 'Playing Soft’s loudest, over a voice.' : 'Playing Full’s loudest, over a voice.';
-      SU().sample(m).then(function (r) { if (flow) done(r, m); });
+      SU().sample(m, { kinds: flow.kinds }).then(function (r) { if (flow) done(r, m); });
     }
     return stepHead(1, 'Hear the loudest one first').concat([
       U.el('p', null, 'This is the loudest surprise Full plays, over a voice, so that you meet it here rather than in a set.'),

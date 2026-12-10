@@ -9,7 +9,9 @@
     ['path', 'Path', 'Venues in order: one condition at a time, then mixed. Conversation, which has no Path, plays at your edge.', 'Right for beginners, for clear goals, or when mixing feels confusing.'],
     ['variety', 'Variety', 'A new talker, room or voice type on almost every trial.', 'Right after a plateau, or when you already do well and want breadth.'],
     ['focus', 'Focus', 'Spends 60 % of the time on your hardest situation.', 'Right when one situation bothers you most.'],
-    ['free', 'Free', 'Pick one exercise and set its dials yourself; a coach line shows your current edge on each.', 'Right when you want to explore.']
+    ['free', 'Free', 'Pick one exercise and set its dials yourself; a coach line shows your current edge on each.', 'Right when you want to explore.'],
+    // 1.2 E2 (game12, requests 2026-12-10 23:20 UTC): Storm, opt-in; the engine plays it only past an exercise's first variety stage
+    ['storm', 'Storm', 'Everything at once: places switch, the crowd swells, voices join, mixed at random, in exercises past their first variety stage (others play as Edge). Never moves your levels.', 'Right when the normal sets feel settled and you want everything at once.']
   ];
   var LENGTHS = [10, 15, 20, 30];
 

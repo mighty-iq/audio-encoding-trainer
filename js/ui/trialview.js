@@ -164,10 +164,12 @@
     function onPick(picks) { if (state === 'answer') status.textContent = answerLine(picks); }
     function openAnswer(r) {
       r = r || {};
+      // 1.2 A4 retro-cue: who to report is named only now, with the keys (question.retro.prompt)
+      if (q.retro && q.retro.prompt && mode === 'set') { prompt.textContent = String(q.retro.prompt); prompt.setAttribute('data-retro', ''); }
       setState('answer', answerLine(null));
       // RV11-a11y M1: the condition's name is said with the answers (never during the sound)
       live.textContent = (cue ? 'Condition: ' + cue.label + (cue.run ? ', ' + cue.run.n + ' of ' + cue.run.len + ' in a row' : '') + '. ' : '') +
-        (q.prompt ? q.prompt + ' ' : '') + (q.slots.length > 1 ? 'Answer now: ' + q.slots.length + ' answers.' : 'Answer now.');
+        (q.retro && q.retro.prompt && mode === 'set' ? q.retro.prompt + ' ' : q.prompt ? q.prompt + ' ' : '') + (q.slots.length > 1 ? 'Answer now: ' + q.slots.length + ' answers.' : 'Answer now.');
       showOptions();
       panel.enable();
       t0 = Date.now();

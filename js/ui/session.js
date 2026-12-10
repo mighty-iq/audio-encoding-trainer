@@ -35,14 +35,15 @@
     if (L && typeof L.save === 'function') { try { L.save(); } catch (e) { report('learner save', e); } }
   }
 
-  function buildPlan(id) {
+  function buildPlan(id, mode) {
     if (realAvailable()) {
       try {
         var avail = (E().exercises || Object.keys(E().items || {})).filter(runnable), st = settings();
+        mode = mode || st.mode || 'edge';
         // Free mode trains one exercise: the picked one (Settings, RV C06), else the first with the trial view
-        var freeEx = st.mode !== 'free' ? undefined : st.free && st.free.exId && avail.indexOf(st.free.exId) >= 0 ? st.free.exId
+        var freeEx = mode !== 'free' ? undefined : st.free && st.free.exId && avail.indexOf(st.free.exId) >= 0 ? st.free.exId
           : avail.filter(function (x) { return exInfo(x).view !== 'custom'; })[0];
-        var p = E().planner.session({ mode: st.mode || 'edge', minutes: st.sessionMin || 15, now: Date.now(), exId: freeEx,
+        var p = E().planner.session({ mode: mode, minutes: st.sessionMin || 15, now: Date.now(), exId: freeEx,
           rng: ES.core.rng('plan:' + id), log: store().peek('log'), available: avail, lab: labInfo(), headphones: !!st.headphones });
         var sets = (p && p.sets || []).filter(function (s) { return s && runnable(s.exId); });
         if (sets.length) return { sets: sets, demo: false, notes: (p.notes || []).slice() };
@@ -62,9 +63,12 @@
     opts = opts && typeof opts === 'object' ? opts : {};
     var id = U.uid('s');
     syncLearner();
-    var plan = opts.sets ? { sets: opts.sets.filter(function (x) { return x && (typeof x.make === 'function' ? !!ES.engine.score : runnable(x.exId)); }), demo: false, notes: [] } : buildPlan(id);
+    // 1.2 (game12, requests 2026-12-10 23:20): opts.mode plays one planned session in that mode (Storm) and leaves
+    // profile.settings.mode as it is
+    var mode = typeof opts.mode === 'string' && opts.mode ? opts.mode : settings().mode || 'edge';
+    var plan = opts.sets ? { sets: opts.sets.filter(function (x) { return x && (typeof x.make === 'function' ? !!ES.engine.score : runnable(x.exId)); }), demo: false, notes: [] } : buildPlan(id, mode);
     if (!plan.sets.length) plan = { sets: ES.ui.demo.plan().sets, demo: true, notes: [] };
-    S = { id: id, start: Date.now(), mode: settings().mode || 'edge', demo: plan.demo, setIndex: 0, done: false, demoTmr: 6, rows: [], notes: plan.notes,
+    S = { id: id, start: Date.now(), mode: mode, demo: plan.demo, setIndex: 0, done: false, demoTmr: 6, rows: [], notes: plan.notes,
       kind: opts.kind || null, title: opts.title || null, doneRoute: opts.done || null, learn: opts.learn === false ? false : undefined,
       sets: plan.sets.map(function (p, i) {
         return { index: i, exId: p.exId, n: Math.max(1, p.trials | 0 || 20), plan: p, results: [], pb: false, activeStart: 0, plateau: null, demo: plan.demo, sc: null };
@@ -93,13 +97,19 @@
       var free = S.mode === 'free' && settings().free && settings().free.exId === set.exId ? settings().free.dials || null : null;
       // a custom view (Seek) opens its own flow, except that Free mode's hand-set dials must reach it
       if (exInfo(set.exId).view === 'custom' && !(free && Object.keys(free).length)) return;
-      set.sc = E().flow.start(set.exId, { mode: S.mode, seed: S.id + ':' + set.index, headphones: !!settings().headphones, kind: p.kind,
+      var fo = { mode: S.mode, seed: S.id + ':' + set.index, headphones: !!settings().headphones, kind: p.kind,
         hint: p.hint, avoidVoices: p.avoidVoices, daysAway: p.daysAway, lab: labInfo(), trials: Math.max(1, set.n - set.results.length),
         pin: p.pin, focus: typeof p.focus === 'string' ? p.focus : undefined, family: typeof p.family === 'string' ? p.family : undefined,
         overrides: free && Object.keys(free).length ? free : null, role: p.role, check: p.check === true ? true : undefined,
         listen: p.listen === false ? false : undefined, learn: noLearn(set) ? false : undefined, packs: p.packs === 'first' || p.packs === 'all' ? p.packs : undefined,
-        answer: p.answer && p.answer.force ? p.answer : undefined,
-        surprise: S.evOff ? { mode: 'off' } : undefined });          // 1.2 B7: surprises stopped for the rest of the session
+        answer: p.answer && p.answer.force ? p.answer : undefined };
+      // 1.2 (game12, requests 2026-12-10 23:20): a plan set may carry flow.start options the engine built (Wild Night's
+      // stop.flow, a pressure run's options); they go over the defaults, but a set that must not teach stays learn:false
+      // and surprises stopped this session stay off (B7)
+      if (p.flow && typeof p.flow === 'object') Object.keys(p.flow).forEach(function (k) { if (!U.badKey(k)) fo[k] = p.flow[k]; });
+      if (noLearn(set)) fo.learn = false;
+      if (S.evOff) fo.surprise = { mode: 'off' };
+      set.sc = E().flow.start(set.exId, fo);
     } catch (e) { report('flow.start', e); set.sc = null; }
   }
   function beginSet(i) {
@@ -438,7 +448,7 @@
   });
   ES.hooks.on('app:ready', function () { syncLearner(); restore(); });
 
-  ES.ui.session = { supports: { plan: true, make: true, pin: true, learn: true, resume: true }, active: active, state: state, start: start, pauseEvents: pauseEvents, eventsOff: eventsOff, tense: tense,
+  ES.ui.session = { supports: { plan: true, make: true, pin: true, learn: true, resume: true, flow: true, mode: true }, active: active, state: state, start: start, pauseEvents: pauseEvents, eventsOff: eventsOff, tense: tense,
     beginSet: beginSet, afterTutorial: afterTutorial, currentSet: currentSet, exInfo: exInfo, makeTrial: makeTrial, scorer: scorer,
     plainScorer: plainScorer, record: record, skip: skip, replaceTrial: replaceTrial, levelText: levelText, finishSet: finishSet,
     endSetEarly: endSetEarly, next: next, finish: finish, failKind: failKind, abandon: abandon, resume: resume, restore: restore, persist: persist,

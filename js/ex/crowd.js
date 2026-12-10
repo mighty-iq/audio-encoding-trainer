@@ -92,7 +92,7 @@
   }
 
   /* ---- presentation hooks ---- */
-  function picture(t) {
+  function picture(t, retro) {
     var k = K(), base = k.clone(t.picture) || { voices: [] }, vs = (base.voices || []).map(k.clone);
     if (!vs.length) {
       var n = ((t.meta && t.meta.maskers) || []).length;
@@ -102,7 +102,8 @@
     var cs = callSign(t), cue = cueOf(t);
     vs.forEach(function (v) {
       v.dist = 1.5;
-      if (v.role === 'target') v.label = cs || (cue === 'preview' ? 'first voice' : cue === 'location' ? 'this one' : '');
+      // A4 retro-cue (R20 V7): who to report comes after the sound, so no voice is marked before it
+      if (v.role === 'target' && !retro) v.label = cs || (cue === 'preview' ? 'first voice' : cue === 'location' ? 'this one' : '');
       else { v.role = v.role === 'decoy' ? 'decoy' : 'other'; v.label = ''; }
     });
     var same = !spatial(t);
@@ -110,7 +111,8 @@
     k.clusterSamePlace(vs, 1.5);
     base.voices = vs;
     base.maxDist = 2.6;
-    base.title = (cs ? 'Voice to follow: ' + qcs(cs) : 'The voice to follow is red') + '; ' +
+    base.title = retro ? vs.length + ' voices; who to report comes after the sound' + (same ? ', all from the same place' : '') :
+      (cs ? 'Voice to follow: ' + qcs(cs) : 'The voice to follow is red') + '; ' +
       (vs.length - 1) + (vs.length === 2 ? ' other voice' : ' other voices') + (same ? ', all from the same place' : '');
     return base;
   }
@@ -120,19 +122,25 @@
     t._exA = true;
     var slots = k.slotsOf(t), labels = slots.map(function (s) { return String(s.label || '').toLowerCase(); }).filter(Boolean);
     var what = labels.length ? labels.join(' and ') : 'words', cs = callSign(t), cue = cueOf(t);
-    if (t.question) {
+    var retro = t.question && t.question.retro && typeof t.question.retro === 'object' ? t.question.retro : null;
+    if (t.question && retro) {
+      // 1.2 A4 (engine12, requests 2026-12-10 22:48): the engine's prompt ("Follow every voice…") stays before and during
+      // the sound; the trial view shows retro.prompt, naming the call sign, when the keys open
+      var vr = k.verb(t);
+      if (!retro.prompt) retro.prompt = 'Now the voice that said ' + (cs ? qcs(cs) : 'the call sign') + ': ' + vr + ' its ' + what + '.';
+    } else if (t.question) {
       var v = k.verb(t);                       // 'type' in a typed round (1.1 M4)
       t.question.prompt = cue === 'preview' ? 'Follow the voice you hear first: ' + v + ' the ' + what + ' it says next.'
         : cue === 'location' ? 'Follow the voice ' + where(targetAz(t)) + ': ' + v + ' its ' + what + '.'
         : 'Follow ' + (cs ? 'the voice that says ' + qcs(cs) : 'the red voice') + ': ' + v + ' its ' + what + '.';
     }
-    t.picture = picture(t);
+    t.picture = picture(t, !!retro);
     t.feedback = t.feedback || {};
     // 1.1 M4 (plan A6): a "not there" trial keeps the engine's words ("Nora did not call this time…") and has no "alone"
     // replay (there is no voice to play alone); its question, picture and keys stay as on every trial
     var none = !!(t.meta && t.meta.catch);
     var said = none ? '' : k.slotsOf(t).map(function (s) { return s.answer; }).join(', ');
-    if (said) t.feedback.text = (cs ? qcs(cs) + ' (red)' : 'The red voice') + ' said ' + k.q(said) + '.';   // shown with the worked example
+    if (said) t.feedback.text = (cs ? qcs(cs) + (retro ? '' : ' (red)') : 'The red voice') + ' said ' + k.q(said) + '.';   // shown with the worked example
     // 1.0.1 (plan A5): the crowd again, with the words on screen, first (1.0's "The crowd again" was that sound)
     var alone = k.findReplay(t, /alone/i);
     t.feedback.replays = k.withWords(t, none ? [] : [{ label: (cs ? qcs(cs) : 'The voice you follow') + ' alone', audio: alone ? alone.audio : k.audioAlone(t.audio) }]);
