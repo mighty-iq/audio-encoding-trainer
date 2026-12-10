@@ -55,3 +55,35 @@ Tests: engine unit 170/170. Quick sim (300 seeds, 12 × 14 days, edge) runs clea
 (Crowd 2, Strange 1 at 300 seeds). Controller timing in sims is noisy now (machine load 6 on 2 cores from other
 builders' renders): the median call is unchanged (0.03 ms).
 Open: the 3-talker cap reading (asked the lead); Conversation's join and walk wait for masker parts there.
+
+## 2026-12-10 23:35 UTC — tasks 4–6: composure, held-out sets and estimators, Wild Night and Storm (6f9e8ab, caea550, 6bdcfb6)
+What: C1 coping (spec.coping.again: the mix without events, others −3 dB; lean: part.lean {from, db 3}; once each a
+set), C2 notice-then-return (own call sign at about 1 in 12 Full event trials; question.notice on every Full event
+trial), C3 tension tap (question.tense on the first event of a sitting, at most 3 a set; ≥ 2.5 mean over 3 steps the rung
+down), C5 pressure runs (composure.pressure: targets ±5 points around the player's own share during/after events, 12
+trials, an event on every trial after the first two), C6 dose blocks (6–8 training days of events, then the Lab's
+held-out check is due), events.stop and events.sample (Full cap +10 dB, Soft +3 dB re speech: P.CAP). D3: heldout.js
+(each player's seed holds out beds, rooms, masker kinds and one trainable event kind; data/heldout.js when stimuli12
+publishes it, else the same rules on the manifest; training never draws them). F2: recovery.estimate (after-event cost
+in dB on each exercise's level dial, baseline-corrected, prior 4.5 dB talkers / 2 dB noise, SD 3 dB; 90 % interval about
+1.2 dB wide on 1,000 after-words); F3: adapt.rate (learning speed in logits a trial over the first 16 trials of a
+condition). E1: wild.plan (three stops by the week, the same seeds and slots for everyone, each player's own kinds and
+rung, mode 'wild' at about 80 %, learn:false). E2: Storm (every change kind, switches at 1/2 or 1, only past the first
+variety stage; never evidence).
+Tests: engine-events 6/6, engine-scene 6/6, engine-estimators 4/4 (the estimator recovers a simulated 4 dB cost);
+learner state byte-identical after a Wild Night; engine unit 177/177 at 6df5d77.
+
+## 2026-12-10 23:35 UTC — acceptance sims so far; B-03 item side (6df5d77)
+tests/sim/surprise.mjs (new; 24 players × 28 days, Full, every kind, real data; R14 targets: chance + 0.05, six options
+1/4 + 0.05): 35,202 trials, 4,070 with an event, 16,699 with a change, 8,415 with a template (retro 1,843, pre 6,572);
+planned accuracy with the event 0.707 on average (event cost 0.069), 0 trials below the 0.65 floor. Responders, pooled by
+trial kind (memory responder minus chance): Crowd plain trials +0.053, retro +0.052, talks-first +0.025, join +0.034,
+swell +0.045, walk +0.002, event trials +0.046; Far plain +0.066, swell +0.042, events +0.038; Conversation, Echo, Repair
++0.000. These match 1.1's own Crowd/Far rows (tests/sim/items.mjs: memory 0.246-0.261 against chance 0.18-0.25, inside
+the six-option target 0.30, the B-12 floor), so the new kinds add no memory route. One of 140 bins flagged (Crowd, rung 4,
+swell, retro, during: 0.490 vs 0.225, 43 slots from about five players; rungs 1-3 of the same kind read 0.12-0.29):
+clustered noise. Before-the-event responder (answers from what was audible before the onset) and event-timing responder
+(keys on the event's place in the phrase): no bin above target. After-the-onset responder (Conversation): within target.
+Learner maps after 28 days (max over players): ev 1,640, scn 2,186, evb 212 characters (shell12's budget: 40 K together).
+B-03 (audio12's span): Repair's lost stretch lasts the frame's longest in that voice; gap-length responder 0.40-0.42 →
+0.24-0.27 (chance 0.25); tests/sim/items.mjs (12 × 28, edge, tap): every row within target.
