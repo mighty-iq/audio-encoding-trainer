@@ -219,7 +219,12 @@
     if (pd !== null) { spec.meta.decision.planned = spec.meta.decision.p; spec.meta.decision.p = Math.round(pd * 1000) / 1000; }
     // 1.2 B3–B5: the trial's sudden events (events.js; never on a "not there" trial); a trial planned for an event that
     // could not be placed plays without one and loses its planned cost
-    if (E.events && E.events.planned(sc.set, sc.i) && !E.events.plan(sc, spec)) delete spec.meta.decision.ev;
+    // (and none where the trial as delivered could not hold the floor with it: the generator may deliver a harder
+    // setting than planned, or the easiest levels may not reach it; a surprise set is never a wall)
+    if (E.events && E.events.planned(sc.set, sc.i)) {
+      var dq = spec.meta.decision, withEv = (dq.p || 0) - (dec.sw || 0) - (dq.scn || 0) - (dq.ev || E.events.cost(sc.set, lr, ex));
+      if (withEv < E.model.floor - 1e-9 || !E.events.plan(sc, spec)) delete dq.ev;
+    }
     // B6: the accuracy the plan expects for this trial (switch cost and event cost included)
     spec.meta.planned = Math.round(Math.max(0, spec.meta.decision.p - (dec.sw || 0) - (spec.meta.decision.ev || 0) - (spec.meta.decision.scn || 0)) * 1000) / 1000;
     sc.pending = spec;

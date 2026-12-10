@@ -362,11 +362,14 @@ export function gapLengthAcc(ES, spec, sl, rng, err = 0.15, draws = 64) {
   if (!d0) return null;
   const known = sl.options.map(norm).filter((o) => L.has(o));
   if (known.length < 2) return null;
+  // B-03: with the mask's `span` the stretch heard is the span (the frame's longest in this voice), not the word's own
+  const part = (spec.audio.parts || []).find((p) => p.role === 'target' && (p.fx || []).some((f) => f.type === 'mask'));
+  const mk = part && part.fx.find((f) => f.type === 'mask'), scale = mk && mk.span != null && mk.t1 > mk.t0 ? mk.span / (mk.t1 - mk.t0) : 1;
   let acc = 0;
   for (let k = 0; k < draws; k++) {
     // a normal draw (Box–Muller) for the judgement error
     const u = Math.max(1e-9, rng.next()), v = rng.next(), z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
-    const heard = Math.log(d0) + err * z;
+    const heard = Math.log(d0 * scale) + err * z;
     let best = Infinity, top = [];
     for (const o of known) { const dd = Math.abs(Math.log(L.get(o)) - heard); if (dd < best - 1e-12) { best = dd; top = [o]; } else if (Math.abs(dd - best) <= 1e-12) top.push(o); }
     if (top.includes(norm(sl.answer))) acc += 1 / top.length;

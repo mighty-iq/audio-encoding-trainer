@@ -39,6 +39,25 @@
   }
   function neighboursOf(w) { var m = soundAlikes()[C.norm(w)], a = X.neighbours(w); return m ? C.uniq(a.concat(Object.keys(m))) : a; }
 
+  /* The lost stretch [t0, t1] of word k in clip c at gap share g (as make() masks it): the middle g of the word; a full
+     gap starts up to 60 ms before the word's timed onset, never reaching into the word before. */
+  function stretchOf(c, k, g) {
+    var q = c && c.wt && c.wt[k]; if (!q) return null;
+    var w0 = q[0], w1 = q[1], lost = (w1 - w0) * g, t0 = w0 + (w1 - w0 - lost) / 2, t1 = t0 + lost;
+    var prevEnd = k > 0 && c.wt[k - 1] ? c.wt[k - 1][1] : 0;
+    if (g >= 0.999) t0 = Math.min(w0, Math.max(prevEnd + 0.005, w0 - 0.06, 0));
+    return t1 - t0;
+  }
+  /* B-03: the longest lost stretch among the sentences that share this frame (the same words apart from the lost one,
+     at the same place) in the hit's voice: the gap every ending of the frame gets. */
+  function siblingStretch(all, hit, g) {
+    var fk = function (it) { var w = it.words.map(C.norm); w[it.key] = '_'; return it.key + ':' + w.join(' '); }, key = fk(hit.item), x = X.idx(), best = 0;
+    all.forEach(function (it) {
+      if (it.key !== hit.item.key || it.words.length !== hit.item.words.length || fk(it) !== key) return;
+      I.adapt.clipsOf(it).forEach(function (id) { var c = x.man[id]; if (!c || c.voice !== hit.voice) return; var s = stretchOf(c, it.key, g); if (s > best) best = s; });
+    });
+    return best;
+  }
   function make(rng, setting, ctx) {
     ctx = ctx || {};
     var V = (ES.data && ES.data.vocab) || {}, breadth = C.breadthOf(setting, ctx);
@@ -81,6 +100,11 @@
     var prevEnd = hit.item.key > 0 && c.wt[hit.item.key - 1] ? c.wt[hit.item.key - 1][1] : 0;
     if (g >= 0.999) t0 = Math.min(w0, Math.max(prevEnd + 0.005, w0 - 0.06, 0));
     var fx = [{ type: 'mask', t0: Math.round(t0 * 1000) / 1000, t1: Math.round(t1 * 1000) / 1000, fill: fill.fill, db: fill.db !== undefined ? fill.db : null }];
+    // B-03: the masked stretch lasts as long as the longest this frame's endings would have in this voice (the mask's
+    // `span`: the renderer inserts the difference and moves the words after it, js/audio/render-prep.js), so its length
+    // no longer tells which ending was said to a player who remembers every ending's length (S11b-03)
+    var longest = siblingStretch(all, hit, g);
+    if (longest > fx[0].t1 - fx[0].t0 + 0.0005) fx[0].span = Math.round(longest * 1000) / 1000;
     if (gate.rate > 0) fx.push({ type: 'gate', rateHz: gate.rate, duty: gate.duty, fill: fill.fill === 'noise' ? 'noise' : 'silence' });
     // B5: a second word lost as well (the key's mask stays the first mask), a content word at least one word away
     var lost2 = null;

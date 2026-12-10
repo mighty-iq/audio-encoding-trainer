@@ -14,8 +14,8 @@
      or over one ('over': from rung 3, one event in three); at least 1.5 s of target speech after the onset where the
      exercise has that much (Crowd's call-sign phrases last 1.2–1.8 s, so there the rule is "at least one scored word
      after the onset": logged as ev.short); from 45° to 180° away from the target, never from its place. Conversation
-     anchors each event on a word drawn among the question's options said in the exchange (the answer included), so an
-     event never points at the word that will be asked (a timing shortcut: tests/sim/shortcuts.mjs).
+     anchors each event on any content word of the exchange, so an event never points at the word that will be asked
+     (a timing shortcut: tests/sim/surprise.mjs).
    - B4 ladder (R18 §8.7; R19 §8.2 axes predictability, intensity, overlap, density, novelty; R18 addendum (Levy 2025):
      artificial alerts arouse more, so alarms come late): one axis per step on the low rungs — 1 distant (density on:
      gradual onsets, −6..0 dB, everyday kinds, never over a key word) → 2 sudden (intensity: abrupt onsets, 0..+6 dB,
@@ -245,31 +245,28 @@
       return ws.length ? ws : null;
     });
   }
-  /** Words an event may be anchored on: the scored words; in Conversation, the words of the question's options said in
-      the exchange (the answer among them), so the event's place never points at the asked word. */
+  /** Words an event may be anchored on: the scored words; in Conversation, any content word of the exchange (four
+      letters or more), because any statement can be asked about and an event that kept to the asked word, or to the
+      question's options, would point at the answer (tests/sim/surprise.mjs: the "word after the event" responder). */
   function anchorWords(spec, words, slots) {
     var scored = [];
     slots.forEach(function (ws) { (ws || []).forEach(function (w) { if (scored.indexOf(w) < 0) scored.push(w); }); });
     if (spec.ex !== 'conversation') return scored;
-    var opts = {};
-    ((spec.question && spec.question.slots) || []).forEach(function (sl) {
-      if (sl && sl.ask !== 'who' && Array.isArray(sl.options)) sl.options.forEach(function (o) { var n = C().norm(o); if (n && n.indexOf(' ') < 0) opts[n] = 1; });
-    });
-    var said = words.filter(function (w) { return w.w && opts[w.w]; });
-    // one place per option word (its first mention), so each option is as likely to be hit
-    var first = {}, out = [];
-    said.forEach(function (w) { if (!first[w.w]) { first[w.w] = 1; out.push(w); } });
-    return out.length >= 2 ? out : scored;
+    var content = words.filter(function (w) { return w.w && w.w.length >= 4; });
+    return content.length >= 4 ? content : scored;
   }
 
   // ---- kinds, levels, places
   function pickKind(r, ex, kinds, last) {
     var w = P.W[ex] || {}, pool = kinds.filter(function (k) { return last.indexOf(k) < 0; });
     if (!pool.length) pool = kinds.slice();
-    var tot = 0, ws = pool.map(function (k) { var x = w[k] || 1; tot += x; return x; }), u = r.next() * tot;
+    // the season's event pool (game12: ES.game.season.weight(kind), 2.5 for a featured kind, else 1), a soft read
+    var sw = ES.game && ES.game.season && typeof ES.game.season.weight === 'function' ? ES.game.season.weight : null;
+    var tot = 0, ws = pool.map(function (k) { var x = (w[k] || 1) * (sw ? seasonW(sw, k) : 1); tot += x; return x; }), u = r.next() * tot;
     for (var i = 0; i < pool.length; i++) { u -= ws[i]; if (u <= 0) return pool[i]; }
     return pool[pool.length - 1];
   }
+  function seasonW(sw, k) { try { var v = +sw(k); return isFinite(v) && v > 0 ? v : 1; } catch (e) { return 1; } }
   function levelFor(r, rung, kind, pass, mode) {
     var a = P.LADDER[rung].db, b = P.DB[pass ? 'pass' : kind] || a, cap = P.CAP[mode === 'soft' ? 'soft' : 'full'];
     if (kind === 'jump') return Math.round(uni(r, P.DB.jump));
@@ -290,6 +287,20 @@
     var out = [];
     Object.keys(x.byVK).forEach(function (vk) { if (vk.slice(-kind.length - 1) === '|' + kind) x.byVK[vk].forEach(function (id) { out.push(id); }); });
     return (x[key] = out);
+  }
+  /* A crowd burst's voices (audio12, requests 2026-12-10 23:21 UTC): the renderer builds a cheer or laugh from p.clips,
+     else from the trial's babble-like beds (babble, rev, mod with clips), never from its parts (a masker's words are
+     Crowd's foils). Without such a bed: 4–6 babble-pack sentences by voices not in the trial (pack 'babble', loaded
+     with any set that can hold events: packs.js); null when the bed serves or the pack is not in. */
+  function burstClips(r, spec) {
+    var beds = (spec.audio && spec.audio.beds) || [];
+    if (beds.some(function (b) { return b && (b.kind === 'babble' || b.kind === 'rev' || b.kind === 'mod') && b.clips && b.clips.length; })) return null;
+    var x = X().idx(), ok = X().packTest(), busy = voicesIn(spec);
+    if (!ok('babble')) return null;
+    if (!x._ev_babble) x._ev_babble = Object.keys(x.man).filter(function (id) { var c = x.man[id]; return c.pack === 'babble' && c.kind === 'sentence'; }).sort();
+    var ids = x._ev_babble.filter(function (id) { return busy.indexOf(x.man[id].voice) < 0; });
+    if (ids.length < 3) return null;
+    return r.shuffle(ids).slice(0, 4 + Math.floor(r.next() * 3));
   }
   function castNames() { var V = (X().idx().vocab || {}); return (V.names || []).map(function (n) { return C().norm(n); }); }
   function voicesIn(spec) { return ((spec.meta && spec.meta.voices) || []).slice(); }
@@ -328,6 +339,8 @@
     } else if (kind === 'cheer' || kind === 'laugh') {
       p = { rise: r2(fade ? Math.min(1, fade) : uni(r, [0.3, 1])), hold: r2(uni(r, [0, 0.5])), fall: r2(uni(r, [1, 3])) };
       dur = r2(p.rise + p.hold + p.fall);
+      var bc = burstClips(r.fork('clips'), spec);
+      if (bc) p.clips = bc;
     } else if (kind === 'shout') {
       var sp = speakerFor(r, spec, 'shout', null);
       p = { voice: sp.voice, clip: sp.clip };
@@ -534,8 +547,16 @@
      response.act: 'again' | 'lean' (C1, once a set each); response.notice: true when "I heard my name" was tapped (C2);
      response.tense: 1–3 (C3). Returns what goes on the trial's result: {act, notice, tense}. */
   function after(sc, spec, res, response) {
-    if (!isEvent(spec) || !sc.learn) return null;
-    var ev = sc.set.ev, m = spec.meta.ev, lr = sc.lr, r = rec(lr, sc.ex, true), out = {};
+    if (!isEvent(spec)) return null;
+    var ev = sc.set.ev, m = spec.meta.ev, out = {};
+    var act = response && (response.act === 'again' || response.act === 'lean') ? response.act : null;
+    if (act && ev && ev.act && ev.act[act]) { ev.act[act] = false; out.act = act; }
+    if (spec.question && spec.question.notice) out.notice = m.own ? (response && response.notice ? 1 : 0) : (response && response.notice ? -1 : null);
+    if (response && num(response.tense) && response.tense >= 1 && response.tense <= 3) out.tense = Math.round(response.tense);
+    if (ev) ev.used++;
+    // a learn:false set (Wild Night) puts the taps on its result and moves nothing in the record
+    if (!sc.learn) return out;
+    var lr = sc.lr, r = rec(lr, sc.ex, true);
     var p0 = spec.meta.decision ? Math.max(0, (spec.meta.decision.p || 0) - (spec.meta.decision.sw || 0)) : null;
     if (num(p0) && !res.again && !res.aside && !res.isCatch) { r.h.push([r2(res.prop || 0), r2(p0), m.rung]); if (r.h.length > P.H) r.h.splice(0, r.h.length - P.H); if (m.rung === r.r) r.n++; }
     m.list.forEach(function (e) { r.k[e.kind] = (r.k[e.kind] || 0) + 1; });
@@ -548,11 +569,7 @@
     r.la = lr.clock();
     if (E.composure) E.composure.noteDay(lr, sc.day || dayOf(lr));
     r.last = (r.last || []).concat(m.list.map(function (e) { return e.kind; })).slice(-2);
-    var act = response && (response.act === 'again' || response.act === 'lean') ? response.act : null;
-    if (act && ev && ev.act[act]) { ev.act[act] = false; out.act = act; }
-    if (spec.question && spec.question.notice) out.notice = m.own ? (response && response.notice ? 1 : 0) : (response && response.notice ? -1 : null);
-    if (response && num(response.tense) && response.tense >= 1 && response.tense <= 3) { out.tense = Math.round(response.tense); r.tense = (r.tense || []).concat([out.tense]).slice(-P.DOWN.tenseN); }
-    if (ev) ev.used++;
+    if (out.tense) r.tense = (r.tense || []).concat([out.tense]).slice(-P.DOWN.tenseN);
     r.at = lr.clock();
     return out;
   }
@@ -560,8 +577,8 @@
       returns the value for the trial row's `tense` column (E.features.set(row, 'tense', v)). */
   function tense(sc, spec, v) {
     if (!isEvent(spec) || !num(v) || v < 1 || v > 3) return null;
-    var r = rec(sc.lr, sc.ex, true), t = Math.round(v);
-    r.tense = (r.tense || []).concat([t]).slice(-P.DOWN.tenseN); r.at = sc.lr.clock();
+    var t = Math.round(v);
+    if (sc.learn) { var r = rec(sc.lr, sc.ex, true); r.tense = (r.tense || []).concat([t]).slice(-P.DOWN.tenseN); r.at = sc.lr.clock(); }
     var res = sc.results.filter(function (x) { return x.id && x.id === spec.id; })[0];
     if (res) res.tense = t;
     return t;

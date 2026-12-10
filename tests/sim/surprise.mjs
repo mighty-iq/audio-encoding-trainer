@@ -1,0 +1,174 @@
+// Earshot 1.2 acceptance for the new trial kinds (brief docs/dev/briefs/v1.2/engine12.md; CONTRACTS-v1.2 §0: every new
+// trial kind passes the shortcut and memory responders within chance + 0.05 per bin). Simulated players
+// (tests/sim/learners.mjs) train in Edge through the real planner, flow, controller and generators on the data as built,
+// with surprises on (Full, both venue families open, rungs spread 1–5 over players) and every scene-change kind and
+// template entered from the start. Trials are tagged from the plan's times (no render). Per exercise and trial kind
+// (event rung, change kind, template) and per tag (during / after / clear), each scored slot is answered by:
+//   memory — R14's memory responder (tests/sim/memory.mjs: the item's other words, the voice, the prompt);
+//   before — knows only what was audible before the event's onset (the voice and the item's words before it) and
+//            picks the option most often right before for that cue at that place in the item;
+//   timing — keys on the event's timing alone: the option most often right before for the same exercise, slot, how the
+//            event was placed (before / over) and its onset in 0.1-s steps after the voice began;
+//   after  — Conversation only (its wrong options are words said in the exchange, R17): the option whose word is said
+//            first after the event's onset (uniform among options when none is), i.e. "the asked word comes right after
+//            the event". In Crowd, Far and Repair the target says only the answer among the options, so this would be
+//            hearing the word, not a shortcut;
+// Targets as R14 sets them (tests/sim/items.mjs): chance + 0.05 per slot, 1/4 + 0.05 at the six-option step; a row fails
+// only beyond 2.5 binomial standard errors of its chance level.
+// Also reported: planned accuracy of event trials against the 0.65 floor (with the event's cost), the share of trials
+// with events, changes and templates, and the learner record sizes (ev, scn, evb) after the run.
+// Usage: node tests/sim/surprise.mjs [--learners 12] [--days 28] [--json out.json] [--check]
+import fs from 'node:fs';
+import { loadEngine } from './load.mjs';
+import { makeLearner, respond, newDay, hear } from './learners.mjs';
+import { norm } from './solver.mjs';
+import { itemOf, spanOf, makeMemory, remember, rememberWho, answerSlot } from './memory.mjs';
+
+const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
+const N = +opt('learners', 12), DAYS = +opt('days', 28), DAY = 86400000, DAY0 = Date.UTC(2026, 0, 5, 17, 0, 0);
+const ES = loadEngine({ realData: true }), E = ES.engine;
+const SURPRISE = { mode: 'full', kinds: {}, myCall: 'juniper', unlocked: { crowd: 'Mon Jan 05 2026', far: 'Mon Jan 05 2026' }, stops: [] };
+const KINDS = ['swell', 'join', 'walk', 'retro', 'pre'];
+
+// ---- responders that need the event's times
+function onsetOf(spec) { const e = spec.audio.events && spec.audio.events[0]; return e ? e.at : null; }
+function slotWordsT(spec) { const w = E.events.targetWords(spec); return { words: w, slots: E.events.slotWords(spec, w) }; }
+/** before: cue = voice + the item's tokens before the onset, at the slot's token index. */
+function beforeAcc(B, spec, it, si) {
+  const sl = spec.question.slots[si], span = spanOf(spec, it, si, sl.answer);
+  if (!span || !Array.isArray(sl.options) || sl.options.length < 2) return null;
+  const on = onsetOf(spec), tw = slotWordsT(spec).words;
+  // tokens heard before the onset: the item's tokens whose words start before it (item order = target parts in order)
+  let cut = 0; const wordsInItemOrder = [];
+  Object.keys(it.at).map(Number).sort((a, b) => a - b).forEach((pi) => tw.filter((w) => w.part === pi && w.k >= 0).sort((a, b) => a.k - b.k).forEach((w) => wordsInItemOrder.push(w)));
+  wordsInItemOrder.forEach((w, i) => { if (w.t0 < on) cut = Math.max(cut, i + 1); });
+  if (span[0] < cut) return null;                       // the slot's word was heard before the event: not this responder's case
+  const key = spec.ex + '|' + it.voice + '|' + it.toks.slice(0, cut).join(' ') + '|' + span[0], key2 = spec.ex + '|*|' + it.toks.slice(0, cut).join(' ') + '|' + span[0];
+  const c = B.get(key) || B.get(key2) || new Map();
+  return pick(c, sl);
+}
+function rememberBefore(B, spec, it) {
+  spec.question.slots.forEach((sl, si) => {
+    const span = spanOf(spec, it, si, sl.answer); if (!span) return;
+    for (let cut = 0; cut <= span[0]; cut++) for (const v of [it.voice, '*']) {
+      const k = spec.ex + '|' + v + '|' + it.toks.slice(0, cut).join(' ') + '|' + span[0];
+      if (!B.has(k)) B.set(k, new Map());
+      const m = B.get(k), a = norm(sl.answer); m.set(a, (m.get(a) || 0) + 1);
+    }
+  });
+}
+function timingKey(spec, si) {
+  const e = spec.audio.events[0], tw = E.events.targetWords(spec), s0 = tw.length ? tw[0].t0 : 0;
+  return spec.ex + '|' + norm(spec.question.slots[si].label).replace(/what did .* say/, 'x') + '|' + e.how + '|' + Math.round((e.at - s0) * 10);
+}
+function timingAcc(T, spec, si) { const sl = spec.question.slots[si]; if (!Array.isArray(sl.options) || sl.options.length < 2) return null; return pick(T.get(timingKey(spec, si)) || new Map(), sl); }
+function rememberTiming(T, spec) { spec.question.slots.forEach((sl, si) => { const k = timingKey(spec, si); if (!T.has(k)) T.set(k, new Map()); const m = T.get(k), a = norm(sl.answer); m.set(a, (m.get(a) || 0) + 1); }); }
+/** after: the option said first after the onset (its word among the target words), uniform when none is. */
+function afterAcc(spec, si) {
+  const sl = spec.question.slots[si]; if (spec.ex !== 'conversation' || !Array.isArray(sl.options) || sl.options.length < 2 || sl.ask === 'who') return null;
+  const on = onsetOf(spec), tw = E.events.targetWords(spec).filter((w) => w.t0 >= on - 0.05), o = sl.options.map(norm);
+  for (const w of tw) { const i = o.indexOf(w.w); if (i >= 0) return o[i] === norm(sl.answer) ? 1 : 0; }
+  return 1 / o.length;
+}
+function pick(counts, sl) {
+  const o = sl.options.map(norm), a = norm(sl.answer), c = o.map((x) => counts.get(x) || 0), m = Math.max(...c);
+  if (!(m > 0)) return 1 / o.length;
+  const top = o.filter((x, i) => c[i] === m);
+  return top.includes(a) ? 1 / top.length : 0;
+}
+
+function run() {
+  const bins = {}, plannedEv = [], counts = { trials: 0, ev: 0, ch: 0, tpl: 0, retro: 0, pre: 0, lead: [] }, sizes = [];
+  const B = (k) => (bins[k] = bins[k] || { n: 0, mem: 0, ch: 0, tg: 0, bn: 0, bef: 0, bch: 0, btg: 0, tn: 0, tim: 0, tch: 0, ttg: 0, an: 0, aft: 0, ach: 0, atg: 0 });
+  const tgt = (c, six) => (six ? Math.max(c + 0.05, 0.3) : c + 0.05);
+  for (let li = 0; li < N; li++) {
+    const r = ES.core.rng('surprise:' + li), S = makeLearner(ES, li, r.fork('who'));
+    let now = DAY0;
+    const lr = E.learner.create(null, () => now); lr.state.seed = 'sur' + li;
+    lr.state.first = DAY0 - 8 * DAY;
+    // rungs spread over players; every change kind and template entered (contexts with and without headphones)
+    lr.state.ev = {}; ['crowd', 'far', 'repair', 'conversation'].forEach((ex) => { lr.state.ev[ex] = { r: 1 + (li % 5), since: DAY0, d: '', at: DAY0, n: 0, h: [], last: [], k: {} }; });
+    const M = makeMemory(), BM = new Map(), TM = new Map(), log = { sessions: [] };
+    let sid = 0;
+    for (let day = 0; day < DAYS; day++) {
+      newDay(S, 'd' + day, DAY0 + day * DAY);
+      if (r.next() > S.adherence) continue;
+      now = DAY0 + day * DAY;
+      const plan = E.planner.session({ learner: lr, log, now, mode: 'edge', rng: r.fork('plan' + day) });
+      const sess = { id: 's' + sid++, start: now, end: now, answered: 0, sets: [] };
+      for (const st of plan.sets) {
+        const ck = lr.ctxKey(st.exId, S.headphones);
+        if (E.scene.P.KINDS[st.exId] || E.scene.P.TEMPLATES[st.exId]) { const rr = E.scene.rec(lr, ck, true); KINDS.forEach((k) => { if (rr.k[k] === undefined) rr.k[k] = 'Mon Jan 05 2026'; }); }
+        const sc = E.flow.start(st.exId, { mode: 'edge', learner: lr, seed: 'sur:' + li + ':' + sid + ':' + sess.sets.length, headphones: S.headphones, kind: st.kind, hint: st.hint,
+          avoidVoices: st.avoidVoices, daysAway: st.daysAway, trials: st.trials, role: st.role, packs: plan.phase, surprise: SURPRISE });
+        let spec, n = 0;
+        while ((spec = E.flow.next(sc))) {
+          counts.trials++;
+          const ex = spec.ex, it = itemOf(ES, spec.audio, spec.meta), m = spec.meta, caught = !!m.catch;
+          const evT = !!spec.audio.events, chK = spec.audio.changes ? spec.audio.changes[0].kind : null, tpl = m.scene && m.scene.tpl ? m.scene.tpl.kind : null;
+          if (typeof spec.audio.lead === 'number') counts.lead.push(spec.audio.lead);
+          if (evT) { counts.ev++; plannedEv.push({ p: m.planned, floor: !!m.decision.floor, cost: m.decision.ev || 0, ex, d: m.decision, w: !!spec.setting.warmup, a: !!spec.setting.anchor }); }
+          if (chK) counts.ch++; if (tpl) { counts.tpl++; counts[tpl]++; }
+          if (!caught && (evT || chK || tpl)) {
+            E.events.tag(spec, null); E.scene.near(spec, null);
+            const kind = (evT ? 'ev r' + m.ev.rung : '') + (chK ? ' ' + chK : '') + (tpl ? ' ' + tpl : '');
+            spec.question.slots.forEach((sl, si) => {
+              const tag = (m.tags && m.tags[si]) || 'clear', A = B(ex + ' | ' + kind.trim() + ' | ' + tag), mm = answerSlot(M, ES, spec, it, si);
+              if (!mm || mm.typed || m.memoryPossible) return;
+              const six = sl.options.length >= 6, tg1 = tgt(mm.chance, six);
+              A.n++; A.mem += mm.acc; A.ch += mm.chance; A.tg += tg1;
+              if (evT && tag !== 'clear') {
+                const b = beforeAcc(BM, spec, it, si); if (b !== null) { A.bn++; A.bef += b; A.bch += mm.chance; A.btg += tg1; }
+                const t = timingAcc(TM, spec, si); if (t !== null) { A.tn++; A.tim += t; A.tch += mm.chance; A.ttg += tg1; }
+              }
+              if (evT) { const f = afterAcc(spec, si); if (f !== null) { A.an++; A.aft += f; A.ach += mm.chance; A.atg += tg1; } }
+            });
+          }
+          const { response } = respond(S, spec, 0);
+          now += 7000;
+          const ans = E.flow.answer(sc, spec, response);
+          if (!caught) {
+            remember(M, ex, it); rememberBefore(BM, spec, it);
+            if (evT) rememberTiming(TM, spec);
+            spec.question.slots.forEach((sl, si) => { if (Array.isArray(sl.options) && sl.kind !== 'locate' && !spanOf(spec, it, si, sl.answer)) rememberWho(M, ex, it, sl.label, sl.answer); });
+          }
+          if (ans.listen) { const blk = E.flow.listen(sc); if (blk && blk.n) { hear(S, st.exId, blk.n); E.flow.heard(sc, blk, blk.n); blk.items.forEach((x) => remember(M, st.exId, itemOf(ES, x.audio, { voices: [x.voice] }))); now += blk.n * 4500; } }
+          n++;
+        }
+        const rec = E.flow.end(sc); sess.sets.push(Object.assign({ ex: st.exId, n }, rec)); sess.answered += n;
+      }
+      log.sessions.push(sess);
+    }
+    sizes.push({ ev: JSON.stringify(lr.state.ev || {}).length, scn: JSON.stringify(lr.state.scn || {}).length, evb: JSON.stringify(lr.state.evb || {}).length, learner: JSON.stringify(lr.state).length });
+  }
+  return { bins, plannedEv, counts, sizes };
+}
+
+const t0 = Date.now(), res = run(), noise = (c, n) => 2.5 * Math.sqrt(Math.max(0, c * (1 - c)) / Math.max(1, n));
+const f3 = (x) => (x === null || !isFinite(x) ? '  —  ' : x.toFixed(3));
+let missed = 0;
+const rows = Object.entries(res.bins).sort((a, b) => (a[0] < b[0] ? -1 : 1)), out = { learners: N, days: DAYS, bins: {} };
+console.log('surprise and change trials: ' + N + ' players × ' + DAYS + ' days (' + ((Date.now() - t0) / 1000).toFixed(0) + ' s); acc vs the R14 target per bin (chance + 0.05; six options 1/4 + 0.05; * beyond noise)');
+console.log('bin'.padEnd(44) + 'slots  memory  chance   before (n)      timing (n)      after (n)');
+for (const [k, A] of rows) {
+  const c = A.n ? A.ch / A.n : null, m = A.n ? A.mem / A.n : null, bad = A.n >= 20 && m > A.tg / A.n + noise(c, A.n);
+  const bc = A.bn ? A.bch / A.bn : null, b = A.bn ? A.bef / A.bn : null, bbad = A.bn >= 20 && b > A.btg / A.bn + noise(bc, A.bn);
+  const tc = A.tn ? A.tch / A.tn : null, t = A.tn ? A.tim / A.tn : null, tbad = A.tn >= 20 && t > A.ttg / A.tn + noise(tc, A.tn);
+  const ac = A.an ? A.ach / A.an : null, a = A.an ? A.aft / A.an : null, abad = A.an >= 20 && a > A.atg / A.an + noise(ac, A.an);
+  if (bad || bbad || tbad || abad) missed++;
+  out.bins[k] = { n: A.n, memory: m, chance: c, before: b, beforeN: A.bn, timing: t, timingN: A.tn, after: a, afterN: A.an, bad: bad || bbad || tbad || abad };
+  console.log(k.padEnd(44) + String(A.n).padStart(5) + '  ' + f3(m) + (bad ? '*' : ' ') + ' ' + f3(c) + '   ' + (A.bn ? f3(b) + (bbad ? '*' : ' ') + ' (' + A.bn + ')' : '   —      ').padEnd(16) + (A.tn ? f3(t) + (tbad ? '*' : ' ') + ' (' + A.tn + ')' : '   —      ').padEnd(16) + (A.an ? f3(a) + (abad ? '*' : ' ') + ' (' + A.an + ')' : '—'));
+}
+const pe = res.plannedEv, below = pe.filter((x) => x.p < E.model.floor - 1e-9), belowNoFloor = below.filter((x) => !x.floor);
+out.planned = { eventTrials: pe.length, belowFloor: below.length, belowFloorPlannable: belowNoFloor.length, meanPlanned: pe.length ? pe.reduce((a, x) => a + x.p, 0) / pe.length : null, meanCost: pe.length ? pe.reduce((a, x) => a + x.cost, 0) / pe.length : null };
+const C = res.counts, L = C.lead;
+out.counts = { trials: C.trials, events: C.ev, changes: C.ch, templates: C.tpl, retro: C.retro, pre: C.pre, leadMean: L.length ? L.reduce((a, x) => a + x, 0) / L.length : null };
+const sz = res.sizes, mx = (k) => Math.max(...sz.map((s) => s[k]));
+out.sizes = { ev: mx('ev'), scn: mx('scn'), evb: mx('evb'), learner: mx('learner') };
+if (args.includes('--why')) belowNoFloor.slice(0, 12).forEach((x) => console.log('  below:', x.ex, 'planned', x.p, 'warm', x.w, 'anchor', x.a, JSON.stringify(x.d)));
+console.log('event trials: ' + pe.length + ', planned accuracy with the event mean ' + f3(out.planned.meanPlanned) + ' (event cost ' + f3(out.planned.meanCost) + '); below the 0.65 floor ' + below.length + ' (' + belowNoFloor.length + ' where the easiest levels would have reached it)');
+console.log('trials ' + C.trials + ': events ' + C.ev + ', changes ' + C.ch + ', templates ' + C.tpl + ' (retro ' + C.retro + ', pre ' + C.pre + '); mean lead ' + f3(out.counts.leadMean) + ' s');
+console.log('learner record after ' + DAYS + ' days (max over players, characters): ev ' + out.sizes.ev + ', scn ' + out.sizes.scn + ', evb ' + out.sizes.evb + ', whole learner ' + out.sizes.learner);
+console.log(missed ? missed + ' bin(s) above target' : 'every bin within target');
+const jf = opt('json', null); if (jf) fs.writeFileSync(jf, JSON.stringify(out, null, 1));
+if (args.includes('--check') && (missed || belowNoFloor.length)) process.exit(1);

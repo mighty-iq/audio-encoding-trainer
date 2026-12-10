@@ -79,7 +79,8 @@
     else exs.forEach(function (ex) { (TARGETS[ex] || []).forEach(function (n) { extra[n] = 1; }); });
     // 1.2: the event speech pack (callouts and shouts; stimuli12's pseudo-exercise 'events') only where a set can hold
     // events: the player opted in and the exercise's venue family is open (events.js level > 0)
-    if (P.events && E.events && exs.some(function (ex) { try { return E.events.level(opts.learner || E.learner, ex) > 0; } catch (e) { return false; } })) extra.events = 1;
+    // (and the babble pack, the voices of a crowd burst where the trial has no babble bed: events.js burstClips)
+    if (P.events && E.events && exs.some(function (ex) { try { return E.events.level(opts.learner || E.learner, ex) > 0; } catch (e) { return false; } })) { extra.events = 1; if (P.babble) extra.babble = 1; }
     return Object.keys(P).filter(function (name) {
       var p = P[name] || {}, st = p.stage || 'later', exs2 = p.exercises || [], uses = exs2.some(function (ex) { return want[ex]; });
       if (st === 'lab') return lab;
