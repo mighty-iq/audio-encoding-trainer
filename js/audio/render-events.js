@@ -1,0 +1,527 @@
+/* Earshot render: the 1.2 dynamic scene (contract docs/dev/CONTRACTS-v1.2.md §2.1-§2.2; plan docs/dev/PLAN-v1.2.md
+   A1, A2, B1-B3, B6; research docs/research/v1.2/R18-sudden-events.md §4.3, §5.1, §8.3-§8.6 and R20-variation.md
+   V1-V4). render.js calls these only when a spec sets events, changes, lead or lean, so a 1.1 spec renders as before.
+   - A1 lead: the engine places the parts (requests.md, engine12 2026-12-10 22:14); the report says what was delivered.
+   - A2 changes: join (a masker part starts at `at`), walk (a part's azimuth moves, headphones only), swell (the masker
+     bus rises), jump (the beds rise and stay).
+   - B1/B2 events: each event is its own stem, levelled after the mix is normalised (db = its loudest 0.4 s re the
+     mix's active level), peaks at most P.EVENT.peakDbfs and P.EVENT.overMix over the mix. Events, the talkers' raise and
+     the swell/jump rises form one layer added after the mix's normalisation and limiter; where the sum would pass
+     the ceiling, only the layer is lowered (D.duckGain), so the speech is never pushed down by an event and the
+     limiter never acts because of one.
+   - B6 talker reaction: while the events are more than react.pauseAbove dB over the mix, every talker pauses at its
+     next word boundary and resumes when they fall below (at most react.maxPause s); below that the talkers rise by
+     react.raise dB per dB with the Lombard tilt. A jump makes talkers louder but never pauses them (the noise stays).
+   MIT licence. */
+(function (root) {
+  'use strict';
+  var ES = root.ES = root.ES || {};
+  var A = ES.audio = ES.audio || {};
+  var D = A.dsp, P = A.prep = A.prep || {};
+
+  // B2 (contract §2.2; R18 §5.1, §8.3): peak cap, db range, the loudest window; `endDb`: an event has ended once its
+  // short-term level stays more than 20 dB under the mix (ours); `after`: words up to 2 s after the end (contract).
+  P.EVENT = { peakDbfs: -5, overMix: 15, dbMin: -10, dbMax: 15, win: 0.4, endDb: -20, cutFade: 0.1, ceilDb: -1, after: 2 };
+  // B6 (contract §2.2 defaults; R18 §4.3, §8.6). resumeLag, hyst, quiet, win and smooth are ours. tiltPerDb from R13
+  // §1.4 (Graetzer 2017: +1.75 dB of 1-4 kHz balance with about 9 dB more level). who: 'all' pauses and raises every
+  // talker (maskers too, so the scene after a pause is the scene before it); 'target' only the target and cues.
+  P.REACT = { raise: 0.35, pauseAbove: 6, maxPause: 4, who: 'all', resumeLag: 0.25, hyst: 2, quiet: 0.3, win: 0.2, hop: 0.01,
+    smooth: 0.15, tiltPerDb: 0.19, maxRaiseDb: 16 };
+  // A2 (contract §2.1; R20 V2-V4). Ramps: sudden swells <= 50 ms, raised-cosine otherwise (V2: 50-300 ms); the jump's
+  // ramp and fall are ours.
+  P.CHANGE = { swellRamp: 0.2, suddenRamp: 0.05, jumpRamp: 0.03, jumpFall: 0.3, walkMaxDegS: 30 };
+
+  function r3(x) { return x == null || !isFinite(x) ? null : Math.round(x * 1000) / 1000; }
+  function r2(x) { return x == null || !isFinite(x) ? null : Math.round(x * 100) / 100; }
+  function rc(u) { return u <= 0 ? 0 : u >= 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * u); }
+  function field(a, spec, k) { return a && a[k] != null ? a[k] : spec && spec !== a && spec[k] != null ? spec[k] : null; }
+  function copy(o) { var r = {}; for (var k in o) r[k] = o[k]; return r; }
+
+  /* What a spec asks of the dynamic scene, or null (1.1 spec). Fields are read from spec.audio first, then spec. */
+  P.dynOf = function (a, spec) {
+    var ev = field(a, spec, 'events'), ch = field(a, spec, 'changes'), lead = field(a, spec, 'lead'), react = field(a, spec, 'react'), lean = field(a, spec, 'lean');
+    ev = Array.isArray(ev) ? ev.filter(function (e) { return e && e.kind; }) : [];
+    ch = Array.isArray(ch) ? ch.filter(function (e) { return e && e.kind; }) : [];
+    lead = lead != null && isFinite(+lead) ? Math.max(0, +lead) : null;
+    if (!ev.length && !ch.length && lead == null && !lean) return null;
+    var R = null, k;
+    if (react !== false && ev.length) {
+      R = copy(P.REACT);
+      if (react && typeof react === 'object') for (k in react) if (react[k] != null) R[k] = react[k];
+    }
+    // copies: the render notes things on them, and the caller's spec must stay as it was
+    return { events: ev.map(copy), changes: ch.map(copy), lead: lead, react: R, lean: lean, shift: 0, notes: [], pauses: [] };
+  };
+  // The event's own random stream: from its seed when the engine gave one (the same event in every trial that names
+  // it), else from the trial's seed.
+  P.eventRng = function (ev, k, trialRng) {
+    return ev.seed != null ? D.rng('event|' + ev.kind + '|' + ev.seed) : D.fork(trialRng, 'event:' + ev.kind + '#' + k);
+  };
+  // Parts that a spec's joins add (objects in changes[].part): copies starting at the join's time.
+  P.joinParts = function (X) {
+    var out = [];
+    X.changes.forEach(function (ch) { if (ch.kind === 'join' && ch.part && typeof ch.part === 'object' && ch.part.clip) { var p = copy(ch.part); p.at = +ch.at || 0; p.role = p.role || 'masker'; ch._p = p; out.push(p); } });
+    return out;
+  };
+  // Clips only a render can name (a shout or callout without p.clip is looked up from its seed).
+  P.dynClips = function (a, X, seed) {
+    if (!X) return [];
+    var ids = [], rng = D.rng(seed);
+    X.events.forEach(function (ev, k) {
+      ids = ids.concat(A.events.clipsOf(ev, a));
+      if ((ev.kind === 'shout' || ev.kind === 'callout') && !(ev.p && ev.p.clip)) {
+        var id = A.events.voiceClip(ev, D.fork(P.eventRng(ev, k, rng), 'clip'));
+        if (id) { ids.push(id); ev._clip = id; }
+      }
+    });
+    return ids;
+  };
+
+  // ---- words of a part in its own samples (relative to its first sample) ----
+  function wordsIn(s, sr) {
+    return P.partWords(s.p, s.x0, sr, s.lv, s.at / sr).map(function (w) { return { w: w.w, a: Math.round((w.t0 - s.at / sr) * sr), b: Math.round((w.t1 - s.at / sr) * sr), offsetDb: w.offsetDb }; });
+  }
+
+  /* ---- A1 lead (reported), A2 join and walk, B1 event stems, B6 pauses: before the stems are built ----
+     srcs: render.js's sources ({p, role, u (at the working level), at (samples)}); a: the audio spec. Events are placed
+     in time order, each after the pauses that the ones before it caused (an `anchor` then finds its word where the
+     talker says it), and the talkers' raise is computed once all are in. */
+  P.dynPrep = function (srcs, a, clipData, c, model) {
+    var X = c.dyn, sr = c.sr;
+    srcs.forEach(function (s, i) { s.wd = wordsIn(s, sr); s.ins = []; s.label = s.label || (s.role + '#' + i); });
+    X.changes.forEach(function (ch) { // the part a join or walk names (index into the spec's parts, or a joined copy)
+      if (ch.kind !== 'join' && ch.kind !== 'walk') return;
+      ch._s = srcSpecPart(srcs, a, ch._p || ch.part);
+      if (ch._s && ch.kind === 'join') ch._s.joined = true;
+    });
+    changes(srcs, a, X, c);
+    if (X.lead != null) X.leadRep = leadReport(srcs, X, sr);
+    X.ev = []; X.jumps = []; X.spansDone = {};
+    var order = X.events.map(function (ev, k) { return k; }).sort(function (i, j) { return (+X.events[i].at || 0) - (+X.events[j].at || 0) || i - j; });
+    order.forEach(function (k) {
+      var ev = X.events[k];
+      ev.at = +ev.at || 0;
+      if (ev.anchor) anchorAt(ev, srcs, a, X, sr);
+      if (ev.kind === 'jump') { var jp = ev.p || {}; X.jumps.push({ at: ev.at, db: jp.db != null ? +jp.db : +ev.db || 0, dur: jp.dur != null ? jp.dur : null, k: k, event: true, id: ev.id }); return; }
+      var end = 0; // events are made only as far as the trial can reach (its content, a pause, a second of tail)
+      srcs.forEach(function (s) { end = Math.max(end, s.at + s.u.length); });
+      X.bound = end + Math.round(((X.react ? X.react.maxPause : 0) + 1) * sr);
+      X.e1 = Math.max(end + Math.round(((c.room ? Math.min(1, 0.5 * c.room.rt60) : 0) + 0.15) * sr), a.dur ? Math.round(a.dur * sr) : 0); // the trial's end without more pauses
+      var e = eventStem(ev, k, a, clipData, c, model);
+      if (e) { X.ev.push(e); if (X.react) pauses(srcs, a, X, c); }
+    });
+    X.changes.forEach(function (ch, k) { if (ch.kind === 'jump') X.jumps.push({ at: ch.at, db: +ch.db || 0, dur: ch.dur, k: k, event: false }); });
+    if (X.react) raise(srcs, a, X, c);
+    srcs.forEach(function (s) { s.wordsFinal = finalWords(s, sr); });
+  };
+  // The source of a spec part named by index into audio.parts (or the part object itself).
+  function srcSpecPart(srcs, a, part) {
+    var p = part && typeof part === 'object' ? part : typeof part === 'number' ? (a.parts || [])[part] : null;
+    return p ? srcs.filter(function (q) { return q.p === p; })[0] || null : null;
+  }
+  // A1 (R20 V1): the engine places the parts so the others were already talking (requests.md, engine12 2026-12-10
+  // 22:14); the renderer moves nothing and reports what it delivered: the first foreground word (every part but the
+  // maskers) after the trial start, where the beds start, and each masker's first word before it.
+  function leadReport(srcs, X, sr) {
+    var W = Infinity;
+    srcs.forEach(function (s) { if (s.role !== 'masker' && s.wd.length) W = Math.min(W, (s.at + s.wd[0].a) / sr); });
+    if (!isFinite(W)) return { asked: X.lead, first: null, maskers: [] };
+    return { asked: X.lead, first: r3(W), maskers: srcs.filter(function (s) { return s.role === 'masker'; }).map(function (s) { return s.wd.length ? r3(W - (s.at + s.wd[0].a) / sr) : null; }) };
+  }
+  // anchor {part, word, rel}: the onset at that word's start as the talker now says it, plus rel s (engine12 22:14).
+  function anchorAt(ev, srcs, a, X, sr) {
+    var an = ev.anchor, s = srcSpecPart(srcs, a, an.part), w = s && s.wd[an.word | 0];
+    if (!w) { X.notes.push('event ' + (ev.id || ev.kind) + ': anchor not found, at kept'); return; }
+    ev.at = Math.max(0, (s.at + w.a) / sr + (+an.rel || 0));
+    ev.anchored = true;
+  }
+
+  // A2: join (start time), walk (azimuth path on headphones); swell and jump act in the layer.
+  function changes(srcs, a, X, c) {
+    var sr = c.sr;
+    X.changeRep = X.changes.map(function (ch) {
+      var rep = { kind: ch.kind, at: r3(ch.at) }, s = ch._s || null;
+      if (ch.kind === 'join' || ch.kind === 'walk') {
+        if (!s) { rep.ignored = 'no such part'; return rep; }
+        rep.part = srcs.indexOf(s);
+      }
+      if (ch.kind === 'join') {
+        s.at = Math.max(0, Math.round(ch.at * sr)); s.joined = true;
+        rep.speech = s.wd.length ? r3((s.at + s.wd[0].a) / sr) : null; rep.end = r3((s.at + s.u.length) / sr);
+      } else if (ch.kind === 'walk') {
+        var from = +ch.from || 0, to = +ch.to || 0, span = Math.abs(D.wrapAz(to - from)), dur = Math.max(0.05, +ch.dur || 0);
+        if (span / dur > P.CHANGE.walkMaxDegS) { dur = span / P.CHANGE.walkMaxDegS; rep.slowed = true; } // contract: <= 30 deg/s
+        rep.from = from; rep.to = to; rep.end = r3(ch.at + dur); rep.degS = r2(span / dur);
+        if (c.spatial === 'mono') rep.ignored = 'speakers'; // contract §2.1: headphones only, else ignored and logged
+        else s.walk = { at: ch.at, dur: dur, from: from, to: to };
+      } else if (ch.kind === 'swell') {
+        var ramp = ch.ramp != null ? Math.max(0.005, +ch.ramp) : ch.sudden ? P.CHANGE.suddenRamp : P.CHANGE.swellRamp;
+        rep.db = +ch.db || 0; rep.dur = r3(+ch.dur || 0); rep.ramp = r3(ramp); rep.end = r3(ch.at + (+ch.dur || 0));
+        ch._ramp = ramp;
+      } else if (ch.kind === 'jump') {
+        rep.db = +ch.db || 0; rep.end = ch.dur ? r3(ch.at + +ch.dur) : null;
+      } else rep.ignored = 'unknown kind';
+      return rep;
+    });
+  }
+  // Stem of a walking part's direct sound (render.js calls it in place of the static placement).
+  P.walkStem = function (s, dir, len, c) {
+    var mode = c.spatial === 'hrtf' ? 'hrtf' : 'ild', tr = D.walkTrack(dir.length, c.sr, s.at / c.sr, s.walk, 64);
+    var lr = D.spatialTrack(dir, c.sr, tr, mode, c.hrir), at0 = s.at - (mode === 'hrtf' ? c.hrir.pre : 0);
+    return [D.place(len, lr[0], at0), D.place(len, lr[1], at0)];
+  };
+
+  // ---- B1/B2: one event's stem (stereo at the ears, unscaled) and its gain ----
+  function panGains(az) { var th = (D.PAN_WIDTH * Math.sin(az * Math.PI / 180) + 1) * Math.PI / 4; return [Math.cos(th), Math.sin(th)]; }
+  function eventStem(ev, k, a, clipData, c, model) {
+    var sr = c.sr, E = P.EVENT, rng = P.eventRng(ev, k, c.rng), p = ev.p || {}, az = +ev.az || 0;
+    var clip = ev.kind === 'shout' || ev.kind === 'callout' ? (p.clip || ev._clip || null) : null;
+    var key = (ev.seed != null ? 'seed:' + ev.seed : 'trial:' + c.seed + '#' + k) + '|' + ev.kind + '|' + JSON.stringify(p) + '|' + az + '|' + r3(ev.at) + '|' + clip;
+    var maxDur = Math.max(0.05, (c.dyn.bound - ev.at * sr) / sr);
+    var src = A.events.source(ev, { sr: sr, rng: rng, clipData: clipData, audio: a, warn: c.warn, clip: clip, key: key, maxDur: maxDur });
+    if (!src) return null;
+    var x = src.x, mode = c.spatial === 'hrtf' ? 'hrtf' : c.spatial === 'ild' ? 'ild' : 'pan', ch, pre = mode === 'hrtf' ? c.hrir.pre : 0;
+    if (src.track) ch = D.spatialTrack(x, sr, src.track, mode, c.hrir);
+    else if (mode === 'hrtf') ch = D.convStereo(x, c.hrir.get(az));
+    else if (mode === 'ild') ch = D.hrtfLite(x, sr, az);
+    else { var pg = panGains(az); ch = [D.scale(x, pg[0]), D.scale(x, pg[1])]; }
+    if (p.room && model) { // the event in the trial's room: its room sound at the DRR of its distance (as a part's)
+      var dist = Math.max(0.1, +p.dist || (c.room && c.room.dist) || 2), w = D.reverb(x, model);
+      var eDir = D.energy(ch), eRev = D.energy([w[0], w[1]]), gr = eRev > 0 ? Math.sqrt(eDir * Math.pow(dist / c.room.dc, 2) / eRev) : 0, m = Math.max(ch[0].length, w[0].length - pre);
+      var L = new Float32Array(m), R = new Float32Array(m);
+      D.addInto(L, ch[0], 0); D.addInto(R, ch[1], 0); D.addInto(L, w[0], pre, gr); D.addInto(R, w[1], pre, gr);
+      ch = [L, R];
+    }
+    // level: the loudest 0.4 s of what the trial plays (up to its end as it would be without a pause)
+    var S = D.powerPrefix(ch), hear = Math.max(Math.round(E.win * sr), Math.min(ch[0].length, c.dyn.e1 - (Math.round(ev.at * sr) - pre)));
+    var loud = D.loudest(ch, sr, E.win, S.subarray(0, hear + 1)), peak = Math.max(D.peak(ch[0].subarray(0, hear)), D.peak(ch[1].subarray(0, hear)));
+    var asked = +ev.db || 0, db = Math.max(E.dbMin, Math.min(E.dbMax, asked));
+    if (db !== asked) c.warn('event db ' + asked + ' outside ' + E.dbMin + '..' + E.dbMax + '; clamped');
+    if (!(loud.ms > 0)) { c.warn(ev.kind + ' event is silent; skipped'); return null; }
+    var g = D.db2g(c.outDb + db) / Math.sqrt(loud.ms), cap = Math.min(E.peakDbfs, c.outDb + E.overMix), capDb = 0;
+    if (peak * g > D.db2g(cap)) { var g2 = D.db2g(cap) / peak; capDb = 20 * Math.log10(g2 / g); g = g2; }
+    var lt = D.levelTrack(ch, sr, P.REACT.win, P.REACT.hop, S);
+    return { ev: ev, k: k, ch: ch, off: Math.round(ev.at * sr) - pre, g: g, asked: asked, capDb: capDb, lt: lt, ltOff: 20 * Math.log10(g) - c.outDb,
+      info: src.info, cap: D.db2g(cap) };
+  }
+
+  // ---- B6: the talkers' reaction ----
+  function gridOf(X, c, srcs) {
+    var sr = c.sr, H = Math.max(1, Math.round(P.REACT.hop * sr)), end = 0;
+    srcs.forEach(function (s) { end = Math.max(end, s.at + s.u.length); });
+    X.ev.forEach(function (e) { end = Math.max(end, e.off + e.ch[0].length); });
+    return { H: H, K: Math.ceil(end / H) + Math.ceil(P.REACT.maxPause * sr / H) + 2 };
+  }
+  // Each event's level re the mix (dB) on the trial grid; jumps from the planned bed levels.
+  function levelsOn(grid, X, a, c, pausing) {
+    var K = grid.K, H = grid.H, sum = new Float64Array(K), j;
+    X.ev.forEach(function (e) {
+      var lt = e.lt.db, h = e.lt.hop;
+      for (j = 0; j < K; j++) {
+        var pos = (j * H - e.off) / h, i0 = Math.floor(pos);
+        if (i0 < 0 || i0 >= lt.length) continue;
+        var v = i0 + 1 < lt.length ? lt[i0] + (pos - i0) * (lt[i0 + 1] - lt[i0]) : lt[i0];
+        if (v > -150) sum[j] += Math.pow(10, (v + e.ltOff) / 10);
+      }
+    });
+    if (!pausing && X.jumps.length) { // a jump: the beds' planned level (re the target) + the rise, re a rough mix level
+      var bedP = 0, mixP = 1;
+      (a.beds || []).forEach(function (b) { if (b) { var q = Math.pow(10, (+b.db || 0) / 10); bedP += q; mixP += q; } });
+      (a.parts || []).forEach(function (q) { if (q && q.role === 'masker') mixP += Math.pow(10, (+q.db || 0) / 10); });
+      X.jumps.forEach(function (jp) {
+        if (!jp.event || !(bedP > 0)) return;
+        var lv = Math.pow(10, (10 * Math.log10(bedP / mixP) + (+jp.db || 0)) / 10), a0 = Math.round(jp.at * c.sr / H), b0 = jp.dur ? Math.round((jp.at + +jp.dur) * c.sr / H) : K;
+        for (j = Math.max(0, a0); j < Math.min(K, b0); j++) sum[j] += lv;
+      });
+    }
+    var out = new Float32Array(K);
+    for (j = 0; j < K; j++) out[j] = sum[j] > 0 ? 10 * Math.log10(sum[j]) : -200;
+    return out;
+  }
+  // Spans (grid indices) where the level passes pauseAbove, until it stays hyst dB under it for `quiet` s.
+  function loudSpans(Lp, R, H, sr) {
+    var spans = [], on = -1, q = 0, need = Math.max(1, Math.round(R.quiet * sr / H));
+    for (var j = 0; j < Lp.length; j++) {
+      if (on < 0) { if (Lp[j] > R.pauseAbove) { on = j; q = 0; } continue; }
+      q = Lp[j] < R.pauseAbove - R.hyst ? q + 1 : 0;
+      if (q >= need) { spans.push([on, j - q + 1]); on = -1; }
+    }
+    if (on >= 0) spans.push([on, Lp.length]);
+    return spans;
+  }
+  function whoOf(R) { return R.who === 'target' ? { target: 1, cue: 1 } : { target: 1, cue: 1, masker: 1 }; }
+  /* Pauses for the loud spans that the events placed so far make and that no earlier event already paused for: each
+     talker stops at its next word boundary after the span starts and says its next word once the span has ended (plus
+     resumeLag), at most maxPause later. A talker that has not started yet waits; one that has finished, or is in its
+     last word, does not pause. */
+  function pauses(srcs, a, X, c) {
+    var R = X.react, sr = c.sr, grid = gridOf(X, c, srcs), H = grid.H, who = whoOf(R);
+    loudSpans(levelsOn(grid, X, a, c, true), R, H, sr).forEach(function (sp) {
+      if (X.spansDone[sp[0]]) return;
+      X.spansDone[sp[0]] = 1;
+      var tOn = sp[0] * H, tOff = sp[1] * H; // trial samples
+      srcs.forEach(function (s, idx) {
+        if (!who[s.role] || !s.wd.length) return;
+        var on = tOn - s.at, wd = s.wd, k = -1, i;
+        for (i = 0; i < wd.length; i++) if (wd[i].a <= on) k = i;
+        if (k === wd.length - 1 && on >= wd[k].b) return; // finished before the event
+        var next = k + 1, cut;
+        if (next >= wd.length) return; // the event starts during the last word: it finishes and nothing is left
+        if (k < 0) cut = Math.max(0, wd[0].a - Math.round(0.02 * sr)); // has not started yet: waits
+        else {
+          var gapEnd = wd[next].a - Math.round(0.01 * sr), after = wd[k].b + Math.min(Math.round(0.03 * sr), (wd[next].a - wd[k].b) >> 1);
+          cut = Math.min(gapEnd, Math.max(on, after));
+          if (cut < wd[k].b) cut = wd[k].b;
+        }
+        var P0 = Math.round(Math.min(R.maxPause * sr, Math.max(0, tOff + R.resumeLag * sr - (s.at + wd[next].a))));
+        if (P0 < 0.05 * sr) return;
+        insert(s, cut, P0, sr);
+        X.pauses.push({ part: idx, role: s.role, at: r3((s.at + cut) / sr), dur: r3(P0 / sr), word: next });
+      });
+    });
+  }
+  // The raise: react.raise dB per dB of the events' level over the mix, from 0 to pauseAbove, smoothed (one pole of
+  // `smooth` s); jumps count here (a louder room makes talkers louder) though they never pause anyone.
+  function raise(srcs, a, X, c) {
+    var R = X.react, grid = gridOf(X, c, srcs), H = grid.H, L = levelsOn(grid, X, a, c, false);
+    var K = L.length, rs = new Float32Array(K), y = 0, al = Math.exp(-P.REACT.hop / Math.max(0.01, R.smooth)), mx = 0, top = Math.min(R.maxRaiseDb, R.raise * R.pauseAbove);
+    for (var j = 0; j < K; j++) {
+      var x = L[j] > 0 ? Math.min(top, R.raise * Math.min(L[j], R.pauseAbove)) : 0;
+      y = al * y + (1 - al) * x; rs[j] = y; if (y > mx) mx = y;
+    }
+    X.raise = { db: rs, H: H, max: mx, who: whoOf(R), tiltPerDb: +R.tiltPerDb || 0 };
+  }
+  // Insert n samples of silence into a source at `cut` (samples into it), with 5-ms fades either side.
+  function insert(s, cut, n, sr) {
+    var F = Math.round(0.005 * sr);
+    function ins(u) {
+      var v = new Float32Array(u.length + n), i;
+      v.set(u.subarray(0, cut)); v.set(u.subarray(cut), cut + n);
+      for (i = 0; i < F && cut - 1 - i >= 0; i++) v[cut - 1 - i] *= rc((i + 0.5) / F);
+      for (i = 0; i < F && cut + n + i < v.length; i++) v[cut + n + i] *= rc((i + 0.5) / F);
+      return v;
+    }
+    s.u = ins(s.u);
+    if (s.uRoom) s.uRoom = ins(s.uRoom);
+    s.wd.forEach(function (w) { if (w.a >= cut) { w.a += n; w.b += n; } });
+    s.ins.push({ at: cut, n: n });
+  }
+  function finalWords(s, sr) { return s.wd.map(function (w) { return { w: w.w, t0: r3((s.at + w.a) / sr), t1: r3((s.at + w.b) / sr), offsetDb: w.offsetDb }; }); }
+
+  /* ---- the layer: after the mix is normalised and limited (render.js finish) ----
+     base [L, R] is the final mix of the stems; stems carry their calibrated gains; G and lim.gain as render.js. */
+  P.dynLayer = function (base, stems, len, c, G, lim) {
+    var X = c.dyn, sr = c.sr, n = len, E = P.EVENT, i, j;
+    var evL = new Float32Array(n), evR = new Float32Array(n), any = false;
+    X.ev.forEach(function (e) {
+      var m = e.ch[0].length, a0 = e.off, cutN = Math.round(E.cutFade * sr), over = a0 + m > n;
+      // the peak cap holds over everything the final trial plays (a pause may have let more of the event in)
+      var pk = Math.max(D.peak(e.ch[0].subarray(Math.max(0, -a0), Math.max(0, Math.min(m, n - a0)))), D.peak(e.ch[1].subarray(Math.max(0, -a0), Math.max(0, Math.min(m, n - a0)))));
+      if (pk * e.g > e.cap) e.g = e.cap / pk;
+      for (i = Math.max(0, -a0); i < m && a0 + i < n; i++) {
+        var w = over && a0 + i >= n - cutN ? rc((n - (a0 + i) - 0.5) / cutN) : 1;
+        evL[a0 + i] += e.g * w * e.ch[0][i]; evR[a0 + i] += e.g * w * e.ch[1][i];
+      }
+      e.cut = over;
+      any = true;
+    });
+    var groups = groupGains(X, n, sr);
+    var dL = null, dR = null;
+    if (groups.need) {
+      var sums = groupSums(stems, n, G, lim, groups);
+      dL = new Float32Array(n); dR = new Float32Array(n);
+      ['T', 'M', 'B'].forEach(function (k) {
+        var g = groups[k], s = sums[k];
+        if (!g || !s) return;
+        for (i = g.a; i < g.b; i++) { var f = g.v[i] - 1; if (f) { dL[i] += s[0][i] * f; dR[i] += s[1][i] * f; } }
+      });
+      if (groups.tilt && sums.T) tiltDelta(dL, dR, sums.T, groups.tilt, sums.M && groups.tiltM ? sums.M : null, sr);
+      any = true;
+      X.sums = sums; X.groups = groups;
+    }
+    if (!any) return null;
+    // guard: the layer is lowered where base + layer would pass the ceiling
+    var ceil = D.db2g(E.ceilDb), req = new Float32Array(n), bl = base[0], br = base[1];
+    for (i = 0; i < n; i++) {
+      var yl = evL[i] + (dL ? dL[i] : 0), yr = evR[i] + (dR ? dR[i] : 0), q = 1, v;
+      if (yl > 0) { v = (ceil - bl[i]) / yl; if (v < q) q = v; } else if (yl < 0) { v = (ceil + bl[i]) / -yl; if (v < q) q = v; }
+      if (yr > 0) { v = (ceil - br[i]) / yr; if (v < q) q = v; } else if (yr < 0) { v = (ceil + br[i]) / -yr; if (v < q) q = v; }
+      req[i] = q < 0 ? 0 : q;
+    }
+    var duck = D.duckGain(req, sr, { lookMs: 5, relMs: 80 }), dg = duck.gain;
+    if (dg) for (i = 0; i < n; i++) { evL[i] *= dg[i]; evR[i] *= dg[i]; if (dL) { dL[i] *= dg[i]; dR[i] *= dg[i]; } }
+    for (i = 0; i < n; i++) { bl[i] += evL[i] + (dL ? dL[i] : 0); br[i] += evR[i] + (dR ? dR[i] : 0); }
+    X.duck = duck; X.layerOut = { event: [evL, evR], delta: dL ? [dL, dR] : null };
+    // delivered level and peak of each event (after the guard)
+    X.ev.forEach(function (e) {
+      var m = e.ch[0].length, a0 = Math.max(0, e.off), b0 = Math.min(n, e.off + m), y = [new Float32Array(Math.max(1, b0 - a0)), new Float32Array(Math.max(1, b0 - a0))];
+      for (j = a0; j < b0; j++) { var f = e.g * (dg ? dg[j] : 1), w = e.cut && j >= n - Math.round(E.cutFade * sr) ? rc((n - j - 0.5) / Math.round(E.cutFade * sr)) : 1; y[0][j - a0] = e.ch[0][j - e.off] * f * w; y[1][j - a0] = e.ch[1][j - e.off] * f * w; }
+      var ld = D.loudest(y, sr, E.win);
+      e.db = ld.db - c.outDb; e.peakDb = D.peakDb(y); e.span = [a0, b0];
+      var lt = D.levelTrack(y, sr, 0.1, 0.01), last = -1;
+      for (j = 0; j < lt.db.length; j++) if (lt.db[j] - c.outDb > E.endDb) last = j;
+      e.end = Math.max(e.ev.at + 0.05, (a0 + Math.max(0, last) * lt.hop) / sr);
+    });
+    return duck;
+  };
+  // Per-sample gain curves of the three groups: T (target and cues: the raise), M (maskers: the raise when react.who
+  // is 'all', times the swells), B (beds: swells times jumps). Each {v: Float32Array, a, b (range where it is not 1)}.
+  // dB curves are evaluated on a 2-ms grid and their linear gains interpolated per sample (no pow per sample).
+  var GS_SEC = 0.002;
+  function fillDb(v, a, b, gs, dbAt) { // v[i] *= gain(i) over [a, b)
+    a = Math.max(0, a); b = Math.min(v.length, b);
+    if (b <= a) return;
+    var k = Math.floor(a / gs), g0 = D.db2g(dbAt(k * gs));
+    for (; k * gs < b; k++) {
+      var s0 = k * gs, s1 = Math.min(b, s0 + gs), g1 = D.db2g(dbAt(s0 + gs)), dg = (g1 - g0) / gs;
+      for (var i = Math.max(a, s0); i < s1; i++) v[i] *= g0 + (i - s0) * dg;
+      g0 = g1;
+    }
+  }
+  function raiseDbAt(R) { var H = R.H, K = R.db.length; return function (i) { var p = i / H, k = Math.floor(p); if (k >= K - 1) return 0; if (k < 0) return R.db[0]; return R.db[k] + (p - k) * (R.db[k + 1] - R.db[k]); }; }
+  function groupGains(X, n, sr) {
+    var out = { need: false }, R = X.raise, gsN = Math.max(1, Math.round(GS_SEC * sr)), i;
+    var swells = X.changes.filter(function (ch) { return ch.kind === 'swell' && +ch.db; }), jumps = X.jumps.filter(function (jp) { return +jp.db; });
+    function curve() { var v = new Float32Array(n); v.fill(1); return { v: v, a: n, b: 0 }; }
+    function mark(g, a, b) { g.a = Math.min(g.a, Math.max(0, a)); g.b = Math.max(g.b, Math.min(n, b)); }
+    var gr = null;
+    if (R && R.max > 0.01) {
+      var H = R.H, K = R.db.length, ra = -1, rb = -1;
+      for (var k = 0; k < K; k++) if (R.db[k] > 0.005) { if (ra < 0) ra = k; rb = k; }
+      if (ra >= 0) {
+        gr = curve();
+        fillDb(gr.v, (ra - 1) * H, (rb + 2) * H, gsN, raiseDbAt(R));
+        mark(gr, (ra - 1) * H, (rb + 2) * H);
+        out.T = gr; out.tilt = R; out.tiltM = !!R.who.masker;
+      }
+    }
+    var gs = null;
+    swells.forEach(function (ch) {
+      gs = gs || curve();
+      var a = Math.round(ch.at * sr), T = Math.round((+ch.dur || 0) * sr), rp = Math.max(1, Math.min(Math.round(ch._ramp * sr), T >> 1)), db = +ch.db;
+      fillDb(gs.v, a, a + T, Math.max(1, Math.min(gsN, rp >> 2)), function (i) { var u = i - a; return db * (u < 0 || u > T ? 0 : u < rp ? rc(u / rp) : u >= T - rp ? rc((T - u) / rp) : 1); });
+      mark(gs, a, a + T);
+    });
+    var gj = null;
+    jumps.forEach(function (jp) {
+      gj = gj || curve();
+      var a = Math.round(jp.at * sr), rp = Math.max(1, Math.round(P.CHANGE.jumpRamp * sr)), e = jp.dur ? a + Math.round(+jp.dur * sr) : Infinity, fl = Math.round(P.CHANGE.jumpFall * sr), db = +jp.db;
+      var end = isFinite(e) ? Math.min(n, e + fl) : n;
+      fillDb(gj.v, a, end, Math.max(1, Math.min(gsN, rp >> 2)), function (i) { var w = i < a ? 0 : i - a < rp ? rc((i - a) / rp) : 1; if (i >= e) w *= 1 - rc((i - e) / fl); return db * w; });
+      mark(gj, a, end);
+    });
+    if (gr && R.who.masker || gs) {
+      var gm = curve();
+      if (gr && R.who.masker) { for (i = gr.a; i < gr.b; i++) gm.v[i] = gr.v[i]; mark(gm, gr.a, gr.b); }
+      if (gs) { for (i = gs.a; i < gs.b; i++) gm.v[i] *= gs.v[i]; mark(gm, gs.a, gs.b); }
+      out.M = gm;
+    }
+    if (gs || gj) {
+      var gb = curve();
+      if (gs) { for (i = gs.a; i < gs.b; i++) gb.v[i] = gs.v[i]; mark(gb, gs.a, gs.b); }
+      if (gj) { for (i = gj.a; i < gj.b; i++) gb.v[i] *= gj.v[i]; mark(gb, gj.a, gj.b); }
+      out.B = gb;
+    }
+    out.need = !!(out.T || out.M || out.B);
+    return out;
+  }
+  // The groups' sums at the final scale (calibrated gain x output gain x the mix limiter's gain), only where needed.
+  function groupSums(stems, n, G, lim, groups) {
+    var out = {}, map = { target: 'T', cue: 'T', masker: 'M', bed: 'B' };
+    stems.forEach(function (st) {
+      var k = map[st.role] || (st.role !== 'masker' && st.role !== 'bed' ? 'T' : null);
+      if (!k || !st.g || !groups[k]) return;
+      var o = out[k] || (out[k] = [new Float32Array(n), new Float32Array(n)]);
+      D.addInto(o[0], st.ch[0], 0, st.g * G); D.addInto(o[1], st.ch[1], 0, st.g * G);
+    });
+    if (lim && lim.gain) Object.keys(out).forEach(function (k) { D.applyGain(out[k], lim.gain); });
+    return out;
+  }
+  // The Lombard tilt during the raise (R13 §1.4): more 1-4 kHz, tiltPerDb dB per dB of raise, on the raised talkers:
+  // delta += band(x) x g(raise) x (g(tiltPerDb x raise) - 1), the factor on the 2-ms grid.
+  function tiltDelta(dL, dR, T, R, M, sr) {
+    var H = R.H, K = R.db.length, a = -1, b = -1, k, i;
+    for (k = 0; k < K; k++) if (R.db[k] > 0.01) { if (a < 0) a = k; b = k; }
+    if (a < 0) return;
+    var i0 = Math.max(0, a * H - Math.round(0.02 * sr)), i1 = Math.min(dL.length, (b + 1) * H + Math.round(0.02 * sr)), cs = D.bandCoefs(sr, 1000, 4000, 2);
+    if (i1 <= i0 || !R.tiltPerDb) return;
+    var f = new Float32Array(i1 - i0), at = raiseDbAt(R), gsN = Math.max(1, Math.round(GS_SEC * sr));
+    for (var s0 = i0; s0 < i1; s0 += gsN) { // the factor itself, interpolated between grid points
+      var d0 = at(s0), d1 = at(s0 + gsN), f0 = D.db2g(d0) * (D.db2g(R.tiltPerDb * d0) - 1), f1 = D.db2g(d1) * (D.db2g(R.tiltPerDb * d1) - 1), s1 = Math.min(i1, s0 + gsN);
+      for (i = s0; i < s1; i++) f[i - i0] = f0 + (i - s0) * (f1 - f0) / gsN;
+    }
+    var x = new Float32Array(i1 - i0);
+    for (var c = 0; c < 2; c++) {
+      var d = c ? dR : dL, t = T[c], m = M ? M[c] : null;
+      for (i = i0; i < i1; i++) x[i - i0] = t[i] + (m ? m[i] : 0);
+      D.filterInPlace(x, cs);
+      for (i = i0; i < i1; i++) d[i] += x[i - i0] * f[i - i0];
+    }
+  }
+
+  // ---- report fields (contract §2.1-§2.2) ----
+  P.dynReport = function (rep, srcs, len, c) {
+    var X = c.dyn, sr = c.sr, R = X.raise, E = P.EVENT;
+    function raiseOver(t0, t1) {
+      if (!R) return 0;
+      var a = Math.max(0, Math.floor(t0 * sr / R.H)), b = Math.min(R.db.length, Math.ceil(t1 * sr / R.H)), s = 0, m = 0;
+      for (var j = a; j < b; j++) { s += R.db[j]; m++; }
+      return m ? r2(s / m) : 0;
+    }
+    var words = [];
+    srcs.forEach(function (s, pi) {
+      if (s.role !== 'target') return;
+      (s.wordsFinal || []).forEach(function (w, k) { words.push({ w: w.w, t0: w.t0, t1: w.t1, part: pi, k: k, raise: raiseOver(w.t0, w.t1) }); });
+    });
+    words.sort(function (x, y) { return x.t0 - y.t0 || x.part - y.part || x.k - y.k; });
+    rep.words = words;
+    function hit(at, end) {
+      var out = [];
+      words.forEach(function (w, i) { if ((w.t1 > at && w.t0 < end) || (w.t0 >= end && w.t0 <= end + E.after)) out.push(i); });
+      return out;
+    }
+    var evs = X.ev.map(function (e) {
+      var o = { id: e.ev.id != null ? e.ev.id : null, kind: e.ev.kind, type: e.info.type || null, at: r3(e.ev.at), end: r3(Math.min(e.end, len / sr)), db: r2(e.db), asked: e.asked,
+        peakDb: r2(e.peakDb), capDb: r2(Math.min(0, e.db - e.asked)), az: e.ev.az != null ? +e.ev.az : null, words: hit(e.ev.at, e.end), k: e.k };
+      if (e.cut) o.cut = true;
+      if (e.ev.anchored) o.anchored = true;
+      if (e.info) o.info = e.info;
+      return o;
+    });
+    X.jumps.forEach(function (jp) {
+      if (!jp.event) return;
+      var end = jp.dur ? jp.at + +jp.dur : len / sr;
+      evs.push({ id: jp.id != null ? jp.id : null, kind: 'jump', type: null, at: r3(jp.at), end: r3(end), db: r2(+jp.db || 0), asked: +jp.db || 0, rise: riseOf(X, 'B', jp.at + 0.1, end, sr), words: hit(jp.at, end), k: jp.k });
+    });
+    evs.sort(function (x, y) { return x.k - y.k; });
+    evs.forEach(function (o) { delete o.k; });
+    if (X.events.length) rep.events = evs;
+    if (X.changes.length) rep.changes = X.changeRep.map(function (o, k) {
+      var ch = X.changes[k];
+      if (ch.kind === 'swell' && !o.ignored) o.rise = riseOf(X, 'MB', ch.at + o.ramp, ch.at + (+ch.dur || 0) - o.ramp, sr);
+      if (ch.kind === 'jump') o.rise = riseOf(X, 'B', ch.at + 0.1, ch.dur ? ch.at + +ch.dur : len / sr, sr);
+      return o;
+    });
+    if (X.lead != null) rep.lead = X.leadRep;
+    if (X.react) rep.react = { raise: X.react.raise, pauseAbove: X.react.pauseAbove, maxPause: X.react.maxPause, who: X.react.who, maxRaiseDb: R ? r2(R.max) : 0 };
+    if (X.pauses.length || X.react) rep.pauses = X.pauses;
+    rep.layer = { duckDb: X.duck ? r2(X.duck.reductionDb) : 0 };
+    if (X.notes.length) rep.notes = X.notes;
+  };
+  // Delivered rise (dB) of a group over [t0, t1] s: (group + its delta) against the group alone. 'MB' = maskers + beds.
+  // The group is delivered as S + S (g - 1) x the guard's gain.
+  function riseOf(X, which, t0, t1, sr) {
+    var S = X.sums, Gs = X.groups, dg = X.duck && X.duck.gain;
+    if (!S || !Gs || !(t1 > t0)) return null;
+    var a = Math.max(0, Math.round(t0 * sr)), b = Math.round(t1 * sr), keys = which === 'MB' ? ['M', 'B'] : [which], e0 = 0, e1 = 0;
+    keys.forEach(function (k) {
+      if (!S[k]) return;
+      var gv = Gs[k] ? Gs[k].v : null;
+      for (var c = 0; c < 2; c++) {
+        var x = S[k][c];
+        for (var i = a; i < Math.min(b, x.length); i++) { var f = gv ? 1 + (gv[i] - 1) * (dg ? dg[i] : 1) : 1, v = x[i] * f; e0 += x[i] * x[i]; e1 += v * v; }
+      }
+    });
+    return e0 > 0 ? r2(10 * Math.log10(e1 / e0)) : null;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

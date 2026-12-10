@@ -32,6 +32,10 @@
     (a.parts || []).forEach(function (p) { if (p && p.clip) ids.push(p.clip); });
     (a.beds || []).forEach(function (b) { if (b) ids = ids.concat(P.bedClips(b)); });
     if (a.room && a.room.ir) ids = ids.concat(a.room.ir);
+    // 1.2 (A2, B1): joining parts, the events' clips
+    var ch = a.changes || (spec && spec.changes), ev = a.events || (spec && spec.events);
+    (Array.isArray(ch) ? ch : []).forEach(function (c) { if (c && c.kind === 'join' && c.part && c.part.clip) ids.push(c.part.clip); });
+    (Array.isArray(ev) ? ev : []).forEach(function (e) { if (e && A.events) ids = ids.concat(A.events.clipsOf(e, a)); });
     return uniq(ids);
   };
 
@@ -42,19 +46,24 @@
     if (spatial === 'hrtf' && !N.supported()) { spatial = 'ild'; warn('no OfflineAudioContext: ild used'); }
     var outDb = a.out && a.out.db != null ? +a.out.db : A.ctx.outDb, room = P.roomInfo(a.room);
     var parts = (a.parts || []).filter(function (p) { return p && p.clip; }), beds = (a.beds || []).filter(Boolean);
+    // 1.2: events, changes, lead (render-events.js); null for a 1.1 spec, which then takes none of the new paths
+    var dyn = P.dynOf ? P.dynOf(a, spec) : null, more = [];
+    if (dyn) { parts = parts.concat(P.joinParts(dyn)); more = P.dynClips(a, dyn, seed); }
     var partIds = parts.map(function (p) { return p.clip; });
     // HRTF: the browser's panner captured once as an HRIR table (render-native.js); without it, the ILD head model
     var hrir = spatial === 'hrtf' ? Promise.race([
       N.hrirTable(sr).then(null, function (e) { warn('HRTF unavailable (' + (e && e.message || e) + '); ITD/ILD head model used'); return null; }),
       new Promise(function (r) { setTimeout(function () { r('late'); }, A.render.hrirWaitMs); })
     ]).then(function (t) { if (t === 'late') { warn('HRTF not ready yet (call ES.audio.warm() at start-up); ITD/ILD head model used'); return null; } return t; }) : null;
-    return Promise.all(A.render.clips(a).map(function (id) {
+    var ids = A.render.clips(dyn ? spec : a);
+    if (dyn) ids = uniq(ids.concat(partIds, more));
+    return Promise.all(ids.map(function (id) {
       return P.loadClip(id).then(null, function (e) { if (partIds.indexOf(id) >= 0) throw e; warn(String(e && e.message || e)); return null; });
     }).concat(hrir ? [hrir] : [])).then(function (list) {
       var clipData = {}, table = hrir ? list.pop() : null;
       list.forEach(function (d) { if (d) clipData[d.id] = d; });
       if (spatial === 'hrtf' && !table) spatial = 'ild';
-      var c = { seed: seed, rng: rng, sr: sr, spatial: spatial, outDb: outDb, room: room, warn: warn, opts: opts, tm: {}, tl: t0, hrir: table };
+      var c = { seed: seed, rng: rng, sr: sr, spatial: spatial, outDb: outDb, room: room, warn: warn, opts: opts, tm: {}, tl: t0, hrir: table, dyn: dyn, spec: spec };
       mark(c, 'load');
       return mixdown(a, parts, beds, clipData, c);
     }).then(function (res) {
@@ -86,10 +95,13 @@
       }
       return s;
     });
+    // 1.2: joins and walks, event stems and the talkers' pauses (render-events.js) change the sources' times
+    if (c.dyn) { P.dynPrep(srcs, a, clipData, c, model); mark(c, 'events'); }
     var contentEnd = 0;
     srcs.forEach(function (s) { contentEnd = Math.max(contentEnd, s.at + s.u.length); });
     var tail = useRoom ? Math.round(Math.min(1.0, 0.5 * room.rt60) * sr) : 0;
     var len = a.dur ? Math.max(1, Math.round(a.dur * sr)) : Math.max(Math.round(0.5 * sr), contentEnd + tail + Math.round(0.15 * sr));
+    if (c.dyn) len = Math.max(len, contentEnd + tail + Math.round(0.15 * sr)); // a pause never cuts the speech
     // target span (for bed levels and the report)
     var tA = Infinity, tB = 0, targetDb = 0, haveTarget = false;
     srcs.forEach(function (s) { if (s.role === 'target') { if (!haveTarget) targetDb = s.db; haveTarget = true; tA = Math.min(tA, s.at); tB = Math.max(tB, s.at + s.u.length); } });
@@ -123,7 +135,8 @@
     stems.forEach(function (st) {
       if (!st.dirIn) return;
       var s = st.src, dir = st.dirIn;
-      if (c.spatial === 'hrtf') { // kernels start HRIR_PRE samples before the arrival
+      if (s.walk) st.ch = P.walkStem(s, dir, len, c); // 1.2 A2: someone walks past (headphones)
+      else if (c.spatial === 'hrtf') { // kernels start HRIR_PRE samples before the arrival
         var hk = D.convStereo(dir, c.hrir.get(+s.p.az || 0)), at0 = s.at - c.hrir.pre;
         st.ch = [D.place(len, hk[0], at0), D.place(len, hk[1], at0)];
       } else if (c.spatial === 'ild') { var lr = D.hrtfLite(dir, sr, +s.p.az || 0); st.ch = [D.place(len, lr[0], s.at), D.place(len, lr[1], s.at)]; }
@@ -227,6 +240,8 @@
       }
     }
     D.applyGain([L, R], lim.gain);
+    // 1.2 B2: events, the talkers' raise and swells/jumps as one layer on the finished mix, lowered where needed
+    if (c.dyn) { c.baseOutDb = D.activeDb([L, R], sr, TAIL); P.dynLayer([L, R], stems, len, c, G, lim); mark(c, 'layer'); }
     var ceil = D.db2g(-1);
     for (i = 0; i < len; i++) {
       if (L[i] > ceil) L[i] = ceil; else if (L[i] < -ceil) L[i] = -ceil;
@@ -242,6 +257,12 @@
       D.applyGain(ch, lim.gain);
       return { kind: st.kind, role: st.role, clip: st.src ? st.src.p.clip : st.bed.kind, ch: ch };
     });
+    var lo = c.dyn && c.dyn.layerOut; // 1.2: the layer's two parts, so that every stem list still sums to the mix
+    if (lo && c.opts.stems) {
+      res.stems.event = lo.event; if (lo.delta) res.stems.delta = lo.delta;
+      if (res.stemList) { res.stemList.push({ kind: 'event', role: 'event', clip: 'events', ch: lo.event }); if (lo.delta) res.stemList.push({ kind: 'delta', role: 'delta', clip: 'changes', ch: lo.delta }); }
+    }
+    if (c.dyn && A.coping && A.coping.keep) A.coping.keep(c, [L, R], stems, len, G, lim, res.report);
     return res;
   }
 
@@ -316,7 +337,7 @@
       snrDb: tLev != null && bedDb != null ? r2(tLev - bedDb) : null,       // target active level vs beds' RMS
       tmrDb: tLev != null && mMax != null ? r2(tLev - mMax) : null,        // vs the loudest masker
       tmrAllDb: tLev != null && mk.length ? r2(tLev - D.p2db(mSum)) : null, // vs all maskers together
-      outDb: r2(D.activeDb(mix, sr, TAIL)), peakDb: r2(D.peakDb(mix)), limitDb: r2(lim.reductionDb), bedCrestDb: r2(crestDb),
+      outDb: r2(c.baseOutDb != null ? c.baseOutDb : D.activeDb(mix, sr, TAIL)), peakDb: r2(D.peakDb(mix)), limitDb: r2(lim.reductionDb), bedCrestDb: r2(crestDb),
       targetDb: r2(tLev), bedDb: r2(bedDb), // dBFS at the output
       drrDb: t0 ? r2(20 * Math.log10(room.dc / t0.dist)) : null, dc: room ? r2(room.dc) : null,
       rt60: room ? r2(room.rt60) : null, levels: room ? room.levels : null,
@@ -326,7 +347,7 @@
       parts: parts.map(function (p, k) {
         var s = srcs[k];
         return { role: p.role, clip: p.clip, db: p.db, dist: p.dist, drrDb: p.drrDb, airDb: p.airDb, at: r2(s.at / sr), dur: r2(s.u.length / sr),
-          words: P.partWords(s.p, s.x0, sr, s.lv, s.at / sr), live: s.lv ? s.lv.info : undefined };
+          words: s.wordsFinal || P.partWords(s.p, s.x0, sr, s.lv, s.at / sr), live: s.lv ? s.lv.info : undefined };
       }),
       beds: stems.filter(function (st) { return st.kind === 'bed'; }).map(function (st) {
         var ms = st.g ? D.meanSquareGained(st.ch, lim.gain, tA, tB) * st.g * st.g * G * G : 0, o = { kind: st.bed.kind || 'ssn', id: null, offset: null, tilt: 0 };
@@ -339,6 +360,10 @@
     // drr (dB at dist, the distance it was measured at, m; null if unknown), c50, size, name}; drrDb above is the
     // delivered DRR of the target at its distance
     if (room && room.measured) rep.ir = JSON.parse(JSON.stringify(room.measured));
+    if (c.dyn) { // 1.2 (contract §2.1-§2.2): words, events, changes, lead, pauses, the layer; outDb is the mix without it
+      P.dynReport(rep, srcs, len, c);
+      rep.outAllDb = r2(D.activeDb(mix, sr, TAIL));
+    }
     return rep;
   }
 

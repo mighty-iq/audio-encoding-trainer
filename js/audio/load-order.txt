@@ -1,6 +1,7 @@
 # Load order of js/audio (read by tools/build-index.mjs; one path per line, relative to js/audio; '*' entries take
 # every remaining file of that folder in alphabetical order). render-live.js extends ES.audio.prep after
-# render-prep.js; dsp/vary.js and dsp/psola.js come in through dsp/*.
+# render-prep.js; dsp/vary.js and dsp/psola.js come in through dsp/*. 1.2: dsp/synth.js and dsp/motion.js come in
+# through dsp/*; events.js (the event library) and render-events.js (the dynamic scene) extend ES.audio before render.js.
 ctx.js
 dsp/core.js
 dsp/fft.js
@@ -15,6 +16,8 @@ dsp/*
 assets.js
 render-prep.js
 render-live.js
+events.js
+render-events.js
 render-native.js
 render.js
 live.js
