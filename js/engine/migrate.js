@@ -21,6 +21,12 @@
   // foils picked, the typed scorer's kind per slot
   var ROW_V2 = ROW_V1.concat(['cond', 'stage', 'planned', 'clip', 'voice', 'maskers', 'maskerWords', 'masker', 'bed', 'bedOffset', 'levelRank', 'f0gap',
     'mode', 'arm', 'sw', 'review', 'answered', 'options', 'catch', 'aside', 'rt', 'src', 'kinds', 'rt60', 'drr']);
+  /* 1.2 (store v3; CONTRACTS-v1.2 §2.4): lead = the masker lead (s, A1); ch = the scene changes ("swell@1.2+6/0.8 join@0.9
+     walk@1.1"; A2, scene.js chText); ev = the events ("r3 c0.11 horn@1.23+4", events.js evText: rung, planned cost,
+     kind@onset±dB, "!" on a notice trial's own call sign); tags = per scored slot "c1 a0@0.42 d1@0.1" (tag, right,
+     lag s; events.js tagText / parseTags); act = 'again' | 'lean' (C1); notice = 1 heard, 0 missed (own call sign), −1
+     a false "I heard my name" (C2); tense = 1–3 (C3). Rows without them are 1.1 rows: a missing column reads as null. */
+  var ROW_V3 = ROW_V2.concat(['lead', 'ch', 'ev', 'tags', 'act', 'notice', 'tense']);
 
   function copy(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
   function obj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
@@ -102,8 +108,26 @@
       s.cond ? s.cond.id : str(m.cond), s.stage || null, round(typeof m.planned === 'number' ? m.planned : dec.p, 3), target ? target.clip : null,
       m.voices && m.voices[0] ? m.voices[0] : null, maskers.map(function (p) { return p.clip; }).join(' ') || null, mw, mk,
       bed ? str(bed.id) : null, bed ? round(bed.offset, 2) : null, typeof m.levelRank === 'number' ? m.levelRank : null, round(m.f0gap, 2),
-      (spec.question && spec.question.mode) || 'tap', a, round(dec.sw, 3), s.review ? 1 : 0].concat(m4cols(spec, result), roomCols(m));
+      (spec.question && spec.question.mode) || 'tap', a, round(dec.sw, 3), s.review ? 1 : 0].concat(m4cols(spec, result), roomCols(m), v3cols(spec, result));
   }
+  // 1.2 columns (ROW_V3)
+  function v3cols(spec, result) {
+    var a = spec.audio || {}, m = spec.meta || {}, EV = E.events, SN = E.scene;
+    var lead = typeof a.lead === 'number' ? a.lead : typeof m.lead === 'number' ? m.lead : null;
+    return [round(lead, 2), SN && SN.chText ? SN.chText(spec) : null, EV ? EV.evText(spec) : null, EV ? EV.tagText(spec, result) : null,
+      result.act === 'again' || result.act === 'lean' ? result.act : null, result.notice === 1 || result.notice === 0 || result.notice === -1 ? result.notice : null,
+      typeof result.tense === 'number' ? result.tense : null];
+  }
+  /** Set a named column of a row (e.g. a tension tap given after the row was stored); the row is padded with nulls. */
+  function setCol(row, name, value) {
+    var i = ROW_V3.indexOf(name);
+    if (!Array.isArray(row) || i < 0) return row;
+    while (row.length <= i) row.push(null);
+    row[i] = value === undefined ? null : value;
+    return row;
+  }
+  /** A named column of a row (null when the row is older than the column). */
+  function col(row, name) { var i = ROW_V3.indexOf(name); return Array.isArray(row) && i >= 0 && i < row.length ? row[i] : null; }
   /* The masker column (RV11-code M1): a noise mix (A1: items/data.js noiseMix info) as its kinds and shares, then its
      tilt and synthetic noise, e.g. "babble:0.39 rev:0.41 ambience:0.2 tilt:1 synth:rev" (the recording and its
      offset have their own columns); 1.1-dev rows held the mix's whole JSON (about 400 characters). */
@@ -146,6 +170,25 @@
       /[a-z]/.test(src) ? src : null, /[a-z]/.test(kinds) ? kinds : null];
   }
 
-  E.migrate = { learner: learner, log: logV2, trials: trials, row: row, daysFromLog: daysFromLog, VERSION: 2 };
-  E.features = { row: makeRow, slim: slim, maskerText: maskerText, ROW_V1: ROW_V1, ROW_V2: ROW_V2, SLIM: SLIM };
+  /* ---- store v3 (Earshot 1.2; js/core/store-merge.js calls these for records at v2): nothing is dropped. The learner
+     gains its 1.2 maps (ev: events ladder, scn: scene changes, evb: surprise dose blocks), empty; the log and the trial
+     rows only change version (a 1.1 row lacks the 1.2 columns, which read as null; a set without `ev` had no events). */
+  function learnerV3(rec) {
+    if (!obj(rec)) return rec;
+    var r = copy(rec);
+    if (typeof r.v === 'number' && r.v >= 3) return r;
+    r.v = 3;
+    ['ev', 'scn', 'evb'].forEach(function (k) { if (!obj(r[k])) r[k] = {}; });
+    return r;
+  }
+  function bump(rec) {
+    if (!obj(rec)) return rec;
+    var r = copy(rec);
+    if (!(typeof r.v === 'number' && r.v >= 3)) r.v = 3;
+    return r;
+  }
+
+  E.migrate = { learner: learner, log: logV2, trials: trials, row: row, daysFromLog: daysFromLog, VERSION: 3,
+    v3: { learner: learnerV3, log: bump, trials: bump } };
+  E.features = { row: makeRow, slim: slim, maskerText: maskerText, set: setCol, col: col, ROW_V1: ROW_V1, ROW_V2: ROW_V2, ROW_V3: ROW_V3, SLIM: SLIM };
 })(typeof window !== 'undefined' ? window : globalThis);

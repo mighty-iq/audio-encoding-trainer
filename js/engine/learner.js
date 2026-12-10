@@ -152,11 +152,23 @@
       var S = E.items && E.items.seek && E.items.seek.trace;
       if (S && typeof S.clean === 'function') return S.clean(r);
       return r && typeof r === 'object' && r.v === 1 ? JSON.parse(JSON.stringify(r)) : null;
-    }
+    },
+    // 1.2 (store v3; merge: the newer `at` per key): the events ladder per exercise (events.js), scene changes and
+    // switches per exercise context (scene.js), surprise dose blocks (composure.js); each cleaned by its owner module
+    // when loaded, else kept when it is a plain object with a numeric `at` (a record read before the module loads)
+    ev: function (r) { return cleanBy('events', r); },
+    scn: function (r) { return cleanBy('scene', r); },
+    evb: function (r) { return cleanBy('composure', r); }
   };
+  function cleanBy(mod, r) {
+    var M = E[mod];
+    if (M && typeof M.clean === 'function') return M.clean(r);
+    return r && typeof r === 'object' && !Array.isArray(r) && num(r.at) ? JSON.parse(JSON.stringify(r)) : null;
+  }
   function str(x) { return typeof x === 'string' ? x : ''; }
   function nn(x) { return num(x) && x >= 0 ? x : 0; }
-  var VERSION = 2;
+  // 3 (Earshot 1.2, store v3): the ev, scn and evb maps; a v2 record loads as it is (they start empty)
+  var VERSION = 3;
   function create(initial, clock) {
     var self = {};
     self.clock = clock || function () { return Date.now(); };
@@ -165,7 +177,7 @@
 
     function fresh() { return { v: VERSION, n: 0, dials: {}, breadth: {}, recent: {}, edge: {}, cond: {}, path: {}, best: {}, plat: {}, cast: {},
       days: {}, stage: {}, sched: {}, lvl: {}, live: {}, mast: {}, cseen: {}, tvoice: {}, bday: {}, unlock: {}, v1days: {}, bedx: {},
-      fmt: {}, rt: {}, fa: {}, ep: {}, conf: {}, trace: {}, items: {} }; }
+      fmt: {}, rt: {}, fa: {}, ep: {}, conf: {}, trace: {}, items: {}, ev: {}, scn: {}, evb: {} }; }
     // A 1.0 (v1) record loads without loss: every v1 field is kept as it was, v2 maps start empty (the store's
     // migration, E.migrate.learner, adds the 1.0 training days from the log); fields a v2 record carries are kept.
     function load(obj) {
@@ -398,11 +410,14 @@
       if (trial && trial.meta && trial.meta.catch) return { updated: [], warmup: false, skipped: 'catch' };
       // R14 c: a trial this player may answer from memory (meta.memoryPossible, set by the generators) trains and is
       // logged, but moves no threshold and no accuracy record; only its exposure counts (the condition and voice heard)
-      if (trial && trial.meta && trial.meta.memoryPossible === true) {
+      // 1.2 B10 (events.js): an event trial trains and is logged; it moves no threshold, no accuracy record and never the
+      // level (its words feed the recovery model instead); only its exposure counts, as for a memory-possible trial
+      if (trial && trial.meta && (trial.meta.memoryPossible === true || (trial.meta.ev && trial.meta.ev.list && trial.meta.ev.list.length))) {
+        var why = trial.meta.memoryPossible === true ? 'memory' : 'event';
         var st0 = self.state, cid0 = trial.ex + ':' + (trial.meta.cond || 'base'), c0 = st0.cond[cid0] = st0.cond[cid0] || { n: 0, acc: 0.7, at: 0 };
         st0.n++; c0.n++; c0.at = self.clock();
         if (trial.ex === 'voices' && trial.meta.voices && trial.meta.voices[0]) st0.cast[trial.meta.voices[0]] = (st0.cast[trial.meta.voices[0]] || 0) + 1;
-        return { updated: [], warmup: false, skipped: 'memory' };
+        return { updated: [], warmup: false, skipped: why };
       }
       var st = self.state, ex = trial.ex, set = trial.setting || {}, md = M();
       var ck = (trial.meta && trial.meta.ctxKey) || ctxKey(ex, false);

@@ -243,7 +243,7 @@ export const tests = [
     assert.equal(Object.keys(lr.state.cond).filter((k) => k.indexOf('conversation:') === 0).reduce((a, k) => a + lr.state.cond[k].n, 0), 12);
     assert.ok(rec.dose && rec.dose.scored === 24, 'counted toward today: two items a trial (dose.UNIT)');
     const row = E.features.row(t || E.items.conversation.make(ES.core.rng('row'), { dials: {} }, {}), { correct: true, prop: 1, slots: [] }, T0);
-    assert.equal(row.length, E.features.ROW_V2.length);
+    assert.equal(row.length, E.features.ROW_V3.length, 'a 1.2 row (ROW_V3: ROW_V2 then the 1.2 columns)');
   } },
   { name: 'typed top step: two gist questions, scored per question (one line each, or one line for both)', fn(ES, assert) {
     const E = ES.engine, G = E.items.conversation;

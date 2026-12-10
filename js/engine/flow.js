@@ -57,6 +57,8 @@
     if (E.stage && E.SCHEDULE !== '1.0') {
       if (E.dose && sc.learn) { sc.assign = E.dose.assign(lr); if (opts.role === 'edge') E.dose.role(lr, ex, 'edge', sc.day); }
       E.stage.begin(sc);
+      // 1.2 B5: the set's surprise plan (events.js: which trials carry an event, the rung, the rate; null when off)
+      if (E.events) E.events.begin(sc, opts);
       if (E.dose && sc.learn && opts.listen !== false && sc.mode !== 'free') sc.listenPlan = E.dose.listenPlan(ex, lr);
       if (sc.listenPlan) { sc.blocks = []; sc.listened = 0; sc.heardN = 0; }
     }
@@ -194,12 +196,16 @@
     if (dec.run) spec.meta.decision.run = dec.run;
     if (dec.primary) spec.meta.decision.primary = dec.primary;   // the dial that carried the staircase inside a held step
     if (dec.capped) spec.meta.decision.capped = true;
+    if (dec.ev) spec.meta.decision.ev = dec.ev;           // 1.2 B5: planned easier by the event's cost (events.js)
     // The generator reports what it delivered (relaxations; Crowd never below 0 dB with one other voice: 1.0.1,
     // plan A1 interim). When that differs from the plan, the planned accuracy is the model's p for what was played.
     var pd = deliveredP(lr, ex, dec, spec);
     if (pd !== null) { spec.meta.decision.planned = spec.meta.decision.p; spec.meta.decision.p = Math.round(pd * 1000) / 1000; }
-    // B6: the accuracy the plan expects for this trial (switch cost included)
-    spec.meta.planned = Math.round(Math.max(0, spec.meta.decision.p - (dec.sw || 0)) * 1000) / 1000;
+    // 1.2 B3–B5: the trial's sudden events (events.js; never on a "not there" trial); a trial planned for an event that
+    // could not be placed plays without one and loses its planned cost
+    if (E.events && E.events.planned(sc.set, sc.i) && !E.events.plan(sc, spec)) delete spec.meta.decision.ev;
+    // B6: the accuracy the plan expects for this trial (switch cost and event cost included)
+    spec.meta.planned = Math.round(Math.max(0, spec.meta.decision.p - (dec.sw || 0) - (spec.meta.decision.ev || 0)) * 1000) / 1000;
     sc.pending = spec;
     return spec;
   }
@@ -270,13 +276,15 @@
     // R14 c: a trial this player may answer from memory trains and is logged, but is no evidence (no threshold, format
     // offset, response-time or Path update; plateau windows leave it out)
     var memo = !!(spec.meta && spec.meta.memoryPossible === true);
+    // 1.2 B10: an event trial trains and is logged, but is no evidence either (events.js; learner.update skips it)
+    var evT = !!(E.events && E.events.isEvent(spec)), noEv = memo || evT;
     if (sc.learn && E.dose && sc.day && E.dose.sit) E.dose.sit(lr, sc.day);
     // A3: the item was heard (a "not there" trial left its sentence out)
     if (sc.learn && !isCatch && E.items.common && E.items.common.noteItem) E.items.common.noteItem(lr, ex, E.items.common.itemKeyOf(spec));
     // A7: a tap faster than this player's own guessing threshold is set aside (not scored; the set goes on)
     if (A && sc.learn && res.mode === 'tap' && !res.again && !res.notThere && !isCatch) {
       var rt = A.rtOf(response), thr = rt === null ? null : A.threshold(lr, ex);
-      if (rt !== null && res.correct && !memo) A.noteRT(lr, ex, rt);
+      if (rt !== null && res.correct && !noEv) A.noteRT(lr, ex, rt);
       if (rt !== null && rt < thr) {
         sc.aside = (sc.aside || 0) + 1; res.aside = true;
         var say = !sc.fastSaid; sc.fastSaid = true;
@@ -290,13 +298,17 @@
     if (A && sc.learn) {
       if (isCatch) { A.noteCatch(lr, ex, !res.correct && !res.again); extra.catch = { correct: res.correct }; }
       else {
-        A.noteErrors(lr, ex, spec, res);
+        if (!evT) A.noteErrors(lr, ex, spec, res);
         // the format's offset learns from trials answered in it (typed, or six options tapped)
         var a = spec.setting.answer, fm = res.again ? null : res.mode === 'type' && a && a.mode === 'type' ? 'type' : res.mode === 'tap' && a && a.n === 6 ? 'six' : null;
-        if (fm && !spec.setting.warmup && !memo) A.learnFmt(lr, spec.meta.ctxKey || lr.ctxKey(ex, sc.headphones), fm, spec.meta.decision.p, res.prop);
+        if (fm && !spec.setting.warmup && !noEv) A.learnFmt(lr, spec.meta.ctxKey || lr.ctxKey(ex, sc.headphones), fm, spec.meta.decision.p, res.prop);
       }
     }
-    if (sc.mode === 'path' && sc.learn && !isCatch && !memo && (!E.path.has || E.path.has(ex))) pr = E.path.record(ex, spec, res, lr);
+    if (sc.mode === 'path' && sc.learn && !isCatch && !noEv && (!E.path.has || E.path.has(ex))) pr = E.path.record(ex, spec, res, lr);
+    // 1.2: the event trial's tags (during / after / clear, right/total), coping action, notice and tension (events.js)
+    var evx = evT ? E.events.after(sc, spec, res, response) : null;
+    if (!evT && E.events && sc.set.ev) E.events.note0(sc, spec, res);
+    if (evT) { res.tags = E.events.counts(spec, res); if (evx) ['act', 'notice', 'tense'].forEach(function (k) { if (evx[k] !== undefined && evx[k] !== null) res[k] = evx[k]; }); }
     var st = spec.setting, plat = lr.state.plat[ex];
     if (sc.learn && plat && plat.forceN > 0) plat.forceN--;
     if (sc.learn && plat && plat.anchorBoost > 0) plat.anchorBoost--;
@@ -305,7 +317,7 @@
     else if (!st.warmup) set.sinceAnchor++;
     set.misses = res.prop < 0.5 ? set.misses + 1 : 0;
     // the held run's last outcomes (controller: a blocked set steps its held condition down after 4 misses in 6)
-    if (set.run && !st.anchor && !st.warmup && !isCatch && !memo) { var rr = set.run.res = set.run.res || []; rr.push(res.prop < 0.5 ? 0 : 1); if (rr.length > 6) rr.shift(); }
+    if (set.run && !st.anchor && !st.warmup && !isCatch && !noEv) { var rr = set.run.res = set.run.res || []; rr.push(res.prop < 0.5 ? 0 : 1); if (rr.length > 6) rr.shift(); }
     if (spec.meta.family) set.lastFamily = spec.meta.family;
     var tv = spec.meta.voices && spec.meta.voices[0];
     if (tv) { sc.recentVoices.unshift(tv); if (sc.recentVoices.length > 3) sc.recentVoices.pop(); }
@@ -321,6 +333,7 @@
     sc.results.push({ prop: res.prop, correct: res.correct, anchor: !!st.anchor, warmup: !!st.warmup, focus: st.focus, p: spec.meta.decision.p,
       intrusions: res.intrusions, overnight: spec.meta.decision.overnight, dials: st.dials, cond: st.cond ? st.cond.id : null,
       catch: isCatch || undefined, again: res.again || undefined, memory: memo || undefined, mode: res.mode, foils: (res.slots || []).map(function (x) { return x.correct ? null : x.foil; }) });
+    if (evT) { var last = sc.results[sc.results.length - 1]; last.ev = true; last.id = spec.id; last.tags = res.tags; ['act', 'notice', 'tense'].forEach(function (k) { if (res[k] !== undefined) last[k] = res[k]; }); }
     sc.pending = null;
     // 1.1: the day's amount (B1), the stage machine's counts and switch costs (B2), levels passed (B3)
     if (sc.learn && E.dose && E.SCHEDULE !== '1.0' && !sc.check) E.dose.note(lr, ex, 's', 1, sc.day);
@@ -412,7 +425,7 @@
     });
     // set-aside fast answers and "not there" trials are not scored (M4): out of accuracy and the focus counts
     var scored = R.filter(function (r) { return !r.aside && !r.catch; });
-    scored.forEach(function (r) { if (r.correct) nOk++; sum += r.prop; if (r.anchor) anchors++; if (r.warmup) warm++; if (!r.anchor && !r.warmup && !r.memory) focus[r.focus] = (focus[r.focus] || 0) + 1; });
+    scored.forEach(function (r) { if (r.correct) nOk++; sum += r.prop; if (r.anchor) anchors++; if (r.warmup) warm++; if (!r.anchor && !r.warmup && !r.memory && !r.ev) focus[r.focus] = (focus[r.focus] || 0) + 1; });
     var mainFocus = Object.keys(focus).sort(function (a, b) { return focus[b] - focus[a]; })[0] || null;
     var idx = index(lr, ex, ck);
     // personal bests per dial, in real units: a focus-trained dial beyond its best by ≥ 0.1 logit
@@ -439,6 +452,7 @@
     if (!sc.learn) out.learn = false;
     end11(sc, out, R, idx, ck, partial);
     endM4(sc, out, R, scored);
+    if (E.events) E.events.end(sc, out, partial);     // 1.2: the set's surprise summary (out.ev)
     return out;
   }
   // M4 record fields: the set's answer format, fast answers set aside, "not there" trials, typed answers, one tip

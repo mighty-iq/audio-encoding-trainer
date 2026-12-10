@@ -241,7 +241,8 @@ tests.push(
     sp.question.mode = 'type';
     const res = E.score(sp, { typed: sp.question.slots.map((s) => s.answer).join(' '), mode: 'type' }); res.rt = 2400;
     const row = F.row(sp, res, T0), at = (k) => row[F.ROW_V2.indexOf(k)];
-    assert.equal(row.length, F.ROW_V2.length);
+    assert.equal(row.length, F.ROW_V3.length, 'a 1.2 row: ROW_V2 then the 1.2 columns');
+    assert.deepEqual(F.ROW_V3.slice(0, F.ROW_V2.length), F.ROW_V2, 'the 1.1 columns keep their places');
     assert.deepEqual([at('answered'), at('catch'), at('aside'), at('rt')], ['type', 0, 0, 2400]);
     assert.ok(/exact/.test(at('kinds')), at('kinds'));
     const tap = E.score(sp, { picks: sp.question.slots.map((s) => s.options.find((o) => o !== s.answer)) });

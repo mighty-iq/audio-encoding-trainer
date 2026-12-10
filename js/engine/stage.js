@@ -279,7 +279,9 @@
       var prev = set.prevCond, judged = rec.s !== 'blocked' && !(rec.s === 'runs' && rec.since === today);
       var dp = spec.meta && spec.meta.decision ? spec.meta.decision.p : null;
       // a trial its player may answer from memory is no evidence for the switch cost (R14 c)
-      if (cd && prev && !s.warmup && judged && typeof dp === 'number' && !(spec.meta && spec.meta.memoryPossible === true)) {
+      // nor is an event trial (1.2 B10: its residual holds the event's cost)
+      var evT = !!(spec.meta && spec.meta.ev && spec.meta.ev.list && spec.meta.ev.list.length);
+      if (cd && prev && !s.warmup && judged && typeof dp === 'number' && !(spec.meta && spec.meta.memoryPossible === true) && !evT) {
         var r0 = (res.prop || 0) - dp, w = rec.sw;
         if (cd.id !== prev.id && (cd.kind === 'confusable' || prev.kind === 'confusable')) { w.sn++; w.ss += r0; }
         else if (cd.id === prev.id) { w.rn++; w.rs += r0; }
@@ -292,7 +294,7 @@
       cs[cd.id] = (cs[cd.id] || 0) + 1;
     }
     set.prevCond = cd || null;
-    if (sched && !s.warmup && !s.anchor && !s.review && s.focus && holdsLevel(ex, s.focus, s.dials && s.dials[s.focus])) passLevel(lr, ex, sched.ck, s, today);
+    if (sched && !s.warmup && !s.anchor && !s.review && !(spec.meta && spec.meta.ev) && s.focus && holdsLevel(ex, s.focus, s.dials && s.dials[s.focus])) passLevel(lr, ex, sched.ck, s, today);
   }
 
   // ---- B3: levels left behind, mastered across days, then reviewed

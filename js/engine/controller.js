@@ -396,13 +396,16 @@
     var run = set.run, cands = free.length ? free : act;
     if (out.warmup) {
       // warm-ups ease every free dial, as in 1.0 (getting into the task); the run starts with the first trial after them
-      var wd = free.length ? equalShare(lr, ex, ck, free, md.warm, zs, pins, pinnedF(lr, ex, ck, act, pins, zs)) : {};
+      var evw = E.events ? E.events.cost(set, lr, ex) : 0;
+      if (evw > 0) out.ev = evw;
+      var wd = free.length ? equalShare(lr, ex, ck, free, Math.min(EV_TOP, md.warm + evw), zs, pins, pinnedF(lr, ex, ck, act, pins, zs)) : {};
       Object.keys(pins).forEach(function (id) { wd[id] = pins[id]; });
       out.focus = run && run.left > 0 && wd[run.dial] !== undefined ? run.dial : set.focus && wd[set.focus] !== undefined ? set.focus : (free[0] || act[0]).id;
       if (family) out.focus = act.filter(function (x) { return x.family; })[0].id;
       out.dials = wd; out.target = md.warm; out.p = pAt(lr, ex, ck, act, wd, zs);
-      if (out.p < md.floor && Object.keys(pins).length) easePins(lr, ex, ck, act, wd, pins, md, zs, out);
-      if (out.p < md.floor) out.floor = true;
+      var mdw = evw ? Object.assign({}, md, { floor: Math.min(md.anchor, md.floor + evw) }) : md;
+      if (out.p < mdw.floor && Object.keys(pins).length) easePins(lr, ex, ck, act, wd, pins, mdw, zs, out);
+      if (out.p < mdw.floor) out.floor = true;
       return out;
     }
     var alive = run && run.left > 0 && (!family || run.family === family) && cands.some(function (d) { return d.id === run.dial; });
@@ -418,9 +421,13 @@
     out.focus = run.dial; out.run = { n: run.n, len: Math.min(run.len, 99), review: !!run.review };
     var d = E.dialDef(ex, run.dial), cnd = S.condOf(ex, run.dial, run.level !== null ? run.level : comfort[run.dial], family);
     var prev = set.prevCond, stg = S.stageFor(set, cnd), swc = prev && prev.id !== cnd.id && stg !== 'blocked' && cnd.kind === 'confusable' ? swCost(lr, ex, ck, cnd) : 0;
+    // 1.2 B5 (events.js): a trial planned with a sudden event is planned easier by the event's expected cost, so that
+    // the accuracy expected with the event stays at the target and above the floor (a surprise set is never a wall)
+    var evc = E.events ? E.events.cost(set, lr, ex) : 0;
+    if (evc > 0) out.ev = evc;
     if (out.anchor || run.review) {
       // an easy trial inside the condition: hold the run's step and the other dials' confusable steps, ease the rest
-      var hold = {}, tp = md.anchor;
+      var hold = {}, tp = Math.min(EV_TOP, md.anchor + evc);
       Object.keys(pins).forEach(function (k) { hold[k] = pins[k]; });
       if (run.level !== null) hold[run.dial] = run.level;
       act.forEach(function (x) { if (hold[x.id] === undefined && x.id !== run.dial && S.holdsLevel(ex, x.id, comfort[x.id]) && S.kindOfDial(ex, x.id, comfort[x.id]) === 'confusable') hold[x.id] = comfort[x.id]; });
@@ -429,9 +436,10 @@
       Object.keys(hold).forEach(function (k) { dials[k] = hold[k]; });
       out.dials = dials; out.target = tp; out.p = pAt(lr, ex, ck, act, dials, zs);
       var heldPins = {}; Object.keys(hold).forEach(function (k) { if (pins[k] === undefined) heldPins[k] = hold[k]; });
-      if (out.p < md.floor && Object.keys(heldPins).length) easePins(lr, ex, ck, act, dials, heldPins, md, zs, out);
-      if (out.p < md.floor && Object.keys(pins).length) easePins(lr, ex, ck, act, dials, pins, md, zs, out);
-      if (out.p < md.floor) out.floor = true;
+      var mda = evc ? Object.assign({}, md, { floor: Math.min(md.anchor, md.floor + evc) }) : md;
+      if (out.p < mda.floor && Object.keys(heldPins).length) easePins(lr, ex, ck, act, dials, heldPins, mda, zs, out);
+      if (out.p < mda.floor && Object.keys(pins).length) easePins(lr, ex, ck, act, dials, pins, mda, zs, out);
+      if (out.p < mda.floor) out.floor = true;
       if (run.review) out.review = true;
       if (run.level !== null && dials[run.dial] !== run.level) run.level = dials[run.dial];
       return out;
@@ -439,7 +447,7 @@
     dials = JSON.parse(JSON.stringify(comfort));
     // the floor holds for the accuracy the plan expects, the switch cost included (fix round 4: RV11b-science H2 found
     // trials planned at or above 0.65 whose switch cost took them below it)
-    var target = Math.min(md.anchor, md.target + swc), fl = Math.min(md.anchor, md.floor + swc), mf = { floor: fl };
+    var target = Math.min(md.anchor, md.target + swc + evc), fl = Math.min(md.anchor, md.floor + swc + evc), mf = { floor: fl };
     if (run.level !== null) {
       dials[run.dial] = run.level;
       out.p = pAt(lr, ex, ck, act, dials, zs);
@@ -502,6 +510,8 @@
   }
   // RV11-play P1: a blocked set steps its held condition one step easier after 4 misses in its last 6 trials
   var STEP_DOWN = { misses: 4, of: 6 };
+  // 1.2: the highest accuracy an anchor or warm-up with an event is planned at (its event cost added to 0.9 or 0.85)
+  var EV_TOP = 0.95;
   // A new run: a short review of a mastered level (B3), the kind that just entered (D9), else the 1.0 choice.
   function newRun(ex, ctx, lr, rng, md, set, mode, ck, zs, family, act, cands, comfort) {
     var S = E.stage, sched = set.sched, run = { family: family, n: 0, review: false, level: null };

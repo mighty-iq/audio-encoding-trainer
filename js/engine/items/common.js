@@ -408,7 +408,11 @@
     var rb = (report.beds || []).filter(function (b) { return b && b.kind === 'ambience' && b.id; })[0];
     if (rb) m.bed = { id: rb.id, offset: typeof rb.offset === 'number' ? rb.offset : null };
     if (m.live && m.live.parts) m.live.parts.forEach(function (lp) { var p = rp[lp.i]; if (p && p.live) lp.drawn = p.live; });
-    return { levelRank: m.levelRank === undefined ? null : m.levelRank, offsets: m.offsets, live: (spec.setting && spec.setting.live) || null };
+    // 1.2 (CONTRACTS-v1.2 §2.2, events.js): each scored slot tagged during / after / clear from the delivered events and
+    // scene changes (meta.tags, meta.lags); the delivered lead and changes (scene.js)
+    var tg = ES.engine.events ? ES.engine.events.tag(spec, report) : null;
+    if (ES.engine.scene && ES.engine.scene.annotate) ES.engine.scene.annotate(spec, report);
+    return { levelRank: m.levelRank === undefined ? null : m.levelRank, offsets: m.offsets, live: (spec.setting && spec.setting.live) || null, tags: tg ? tg.tags : null };
   }
 
   /* ---- A3 fresh items (PLAN-v1.1 A3; fix-2, the lead's list (A)) ----

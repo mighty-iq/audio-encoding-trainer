@@ -123,7 +123,7 @@ export const tests = [
       assert.ok(s.setting.cond && s.setting.stage && s.setting.assign && s.setting.dose && s.setting.live && s.setting.live.floor);
       assert.ok(typeof s.meta.planned === 'number' && s.meta.planned <= s.meta.decision.p + 1e-9);
       const row = E.features.row(s, E.score(s, { picks: s.question.slots.map((x) => x.answer) }), T0);
-      assert.equal(row.length, E.features.ROW_V2.length);
+      assert.equal(row.length, E.features.ROW_V3.length);
       assert.equal(row[E.features.ROW_V2.indexOf('cond')], s.setting.cond.id);
     });
     const arms = {};
