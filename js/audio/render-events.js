@@ -36,6 +36,17 @@
   function rc(u) { return u <= 0 ? 0 : u >= 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * u); }
   function field(a, spec, k) { return a && a[k] != null ? a[k] : spec && spec !== a && spec[k] != null ? spec[k] : null; }
   function copy(o) { var r = {}; for (var k in o) r[k] = o[k]; return r; }
+  /* Scratch buffers for the layer's working arrays: they live only inside one synchronous call (render.js finish), so
+     each render reuses them instead of allocating ten arrays of the trial's length (which, with large typed arrays,
+     costs garbage collection: plan 1.2 task 7, render budget). Returned to the caller only when it asked for stems. */
+  var pool = {};
+  function scratch(name, n, fill) {
+    var a = pool[name];
+    if (!a || a.length < n) a = pool[name] = new Float32Array(Math.ceil(n * 1.25));
+    var v = a.subarray(0, n);
+    v.fill(fill || 0);
+    return v;
+  }
 
   /* What a spec asks of the dynamic scene, or null (1.1 spec). Fields are read from spec.audio first, then spec. */
   P.dynOf = function (a, spec) {
@@ -351,7 +362,8 @@
   P.dynLayer = function (base, stems, len, c, G, lim) {
     var X = c.dyn, sr = c.sr, n = len, E = P.EVENT, i, j, lo = n, hi = 0;
     function span(a, b) { a = Math.max(0, a); b = Math.min(n, b); if (b > a) { if (a < lo) lo = a; if (b > hi) hi = b; } }
-    var evL = new Float32Array(n), evR = new Float32Array(n), cutN = Math.round(E.cutFade * sr);
+    var keep = !!c.opts.stems, buf = function (name, m, fill) { return keep ? (fill ? new Float32Array(m).fill(fill) : new Float32Array(m)) : scratch(name, m, fill); };
+    var evL = buf('evL', n), evR = buf('evR', n), cutN = Math.round(E.cutFade * sr);
     X.ev.forEach(function (e) {
       var m = e.ch[0].length, a0 = e.off, i0 = Math.max(0, -a0), i1 = Math.max(i0, Math.min(m, n - a0)), over = a0 + m > n;
       // the peak cap holds over everything the final trial plays (a pause may have let more of the event in)
@@ -366,13 +378,13 @@
       e.cut = over;
       span(a0 + i0, a0 + i1);
     });
-    var groups = groupGains(X, n, sr), dL = null, dR = null;
+    var groups = groupGains(X, n, sr, buf), dL = null, dR = null;
     ['T', 'M', 'B'].forEach(function (k) { if (groups[k]) span(groups[k].a, groups[k].b); });
     stems.forEach(function (st) { if (st.src && st.src.lean && st.g) span(st.src.lean.at, n); });
     if (hi <= lo) return null;
     if (groups.need) {
-      var sums = groupSums(stems, n, G, lim, groups);
-      dL = new Float32Array(n); dR = new Float32Array(n);
+      var sums = groupSums(stems, n, G, lim, groups, buf);
+      dL = buf('dL', n); dR = buf('dR', n);
       ['T', 'M', 'B'].forEach(function (k) {
         var g = groups[k], s = sums[k];
         if (!g || !s) return;
@@ -385,7 +397,7 @@
     stems.forEach(function (st) { // C1: a leaning part's direct and room sound, times the raise it already has
       var s = st.src, ln = s && s.lean;
       if (!ln || !st.g || !st.ch) return;
-      if (!dL) { dL = new Float32Array(n); dR = new Float32Array(n); }
+      if (!dL) { dL = buf('dL', n); dR = buf('dR', n); }
       var k = st.g * G, gl = lim && lim.gain, gr = groups.T && (st.role === 'target' || st.role === 'cue') ? groups.T.v : groups.M && st.role === 'masker' ? groups.M.v : null;
       for (i = ln.at; i < n; i++) {
         var u = i - ln.at, f = (u < ln.n ? 1 + (ln.g - 1) * rc((u + 0.5) / ln.n) : ln.g) - 1, m = k * f * (gl ? gl[i] : 1) * (gr ? gr[i] : 1);
@@ -393,7 +405,7 @@
       }
     });
     // guard: the layer is lowered where base + layer would pass the ceiling (only over the layer's span)
-    var ceil = D.db2g(E.ceilDb), req = new Float32Array(hi - lo), bl = base[0], br = base[1];
+    var ceil = D.db2g(E.ceilDb), req = scratch('req', hi - lo), bl = base[0], br = base[1];
     for (i = lo; i < hi; i++) {
       var yl = evL[i] + (dL ? dL[i] : 0), yr = evR[i] + (dR ? dR[i] : 0), q = 1, v;
       if (yl > 0) { v = (ceil - bl[i]) / yl; if (v < q) q = v; } else if (yl < 0) { v = (ceil + bl[i]) / -yl; if (v < q) q = v; }
@@ -403,7 +415,7 @@
     // report.outDb: the level the mix (without the layer) was set to; measured again only when the mix limiter moved it
     c.baseOutDb = lim && lim.reductionDb < -0.3 ? D.activeDb(base, sr, { tail: D.SOURCE_TAIL }) : c.outDb;
     var duck = D.duckGain(req, sr, { lookMs: 5, relMs: 80 }), dgs = duck.gain, dg = null;
-    if (dgs) { dg = new Float32Array(n); dg.fill(1); dg.set(dgs, lo); }
+    if (dgs) { dg = scratch('dg', n, 1); dg.set(dgs, lo); }
     for (i = lo; i < hi; i++) {
       var gg = dg ? dg[i] : 1;
       if (dg) { evL[i] *= gg; evR[i] *= gg; if (dL) { dL[i] *= gg; dR[i] *= gg; } }
@@ -442,10 +454,10 @@
     }
   }
   function raiseDbAt(R) { var H = R.H, K = R.db.length; return function (i) { var p = i / H, k = Math.floor(p); if (k >= K - 1) return 0; if (k < 0) return R.db[0]; return R.db[k] + (p - k) * (R.db[k + 1] - R.db[k]); }; }
-  function groupGains(X, n, sr) {
-    var out = { need: false }, R = X.raise, gsN = Math.max(1, Math.round(GS_SEC * sr)), i;
+  function groupGains(X, n, sr, buf) {
+    var out = { need: false }, R = X.raise, gsN = Math.max(1, Math.round(GS_SEC * sr)), i, nc = 0;
     var swells = X.changes.filter(function (ch) { return ch.kind === 'swell' && +ch.db; }), jumps = X.jumps.filter(function (jp) { return +jp.db; });
-    function curve() { var v = new Float32Array(n); v.fill(1); return { v: v, a: n, b: 0 }; }
+    function curve() { return { v: buf('curve' + (nc++), n, 1), a: n, b: 0 }; }
     function mark(g, a, b) { g.a = Math.min(g.a, Math.max(0, a)); g.b = Math.max(g.b, Math.min(n, b)); }
     var gr = null;
     if (R && R.max > 0.01) {
@@ -489,12 +501,12 @@
     return out;
   }
   // The groups' sums at the final scale (calibrated gain x output gain x the mix limiter's gain), only where needed.
-  function groupSums(stems, n, G, lim, groups) {
+  function groupSums(stems, n, G, lim, groups, buf) {
     var out = {}, map = { target: 'T', cue: 'T', masker: 'M', bed: 'B' }, wide = { T: groups.T, M: groups.M || (groups.tiltM ? groups.T : null), B: groups.B };
     stems.forEach(function (st) {
       var k = map[st.role] || (st.role !== 'masker' && st.role !== 'bed' ? 'T' : null), w = k && wide[k];
       if (!w || !st.g) return;
-      var o = out[k] || (out[k] = [new Float32Array(n), new Float32Array(n)]), a = w.a, b = Math.max(a, w.b);
+      var o = out[k] || (out[k] = [buf('sum' + k + '0', n), buf('sum' + k + '1', n)]), a = w.a, b = Math.max(a, w.b);
       D.addInto(o[0], st.ch[0].subarray(a, b), a, st.g * G); D.addInto(o[1], st.ch[1].subarray(a, b), a, st.g * G);
     });
     if (lim && lim.gain) Object.keys(out).forEach(function (k) {
@@ -511,7 +523,7 @@
     if (a < 0) return;
     var i0 = Math.max(0, a * H - Math.round(0.02 * sr)), i1 = Math.min(dL.length, (b + 1) * H + Math.round(0.02 * sr)), cs = D.bandCoefs(sr, 1000, 4000, 2);
     if (i1 <= i0 || !R.tiltPerDb) return;
-    var at = raiseDbAt(R), B = Math.max(1, Math.round(4 * GS_SEC * sr)), x = new Float32Array(i1 - i0); // the factor per 8-ms block
+    var at = raiseDbAt(R), B = Math.max(1, Math.round(4 * GS_SEC * sr)), x = scratch('tilt', i1 - i0); // the factor per 8-ms block
     for (var c = 0; c < 2; c++) {
       var d = c ? dR : dL, t = T[c], m = M ? M[c] : null;
       if (m) for (i = i0; i < i1; i++) x[i - i0] = t[i] + m[i]; else for (i = i0; i < i1; i++) x[i - i0] = t[i];

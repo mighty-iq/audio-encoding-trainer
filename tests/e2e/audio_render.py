@@ -7,8 +7,9 @@ identical output for the same seed; every fx type; assets cache; file:// and a s
 render time <= 250 ms for a 3 s trial (room + 3 parts + bed) under 4x CPU throttling. 1.1 (M2): live voices (pace,
 swell, floor) keep every level and log word offsets within 0.5 dB of NumPy measurements; new beds (mod, rev, tilt,
 jitter) at their levels; lazy packs; live stage <= 30 ms per 3-s trial under 4x CPU throttling. 1.1 (m23): the
-checks of audio_packs.py on the real packs (measured room responses, room.ir, 60-s beds, the cache's budget). Exit
-code 1 on any failure. MIT licence."""
+checks of audio_packs.py on the real packs (measured room responses, room.ir, 60-s beds, the cache's budget). 1.2:
+events on the HRTF path (own stem after the normalisation, levels and peaks by NumPy, a passing siren crosses, talkers
+pause, changes) and the event and coping render times under 4x CPU throttling. Exit code 1 on any failure. MIT licence."""
 import json
 import pathlib
 import statistics
@@ -253,6 +254,127 @@ def run_live_voices(pg):
     check('live far: ambience offset and jitter reported', b0['offset'] == 2.5 and abs(b0['jitter']) <= 3 and abs(b0['db'] - (-4 + b0['jitter'])) <= TOL, json.dumps(b0))
 
 
+EV_SCENE = {'spatial': 'hrtf', 'parts': [part('fx.a.phrase.one', 0.5, 0, 'target', 0), part('fx.b.phrase.one', 0.55, -3, 'masker', 60),
+                                        part('fx.d.phrase.one', 0.6, -5, 'masker', -45)],
+            'beds': [{'kind': 'babble', 'db': -6, 'clips': BAB[:4]}]}
+
+
+def ev_scene(events=None, react=None, **kw):
+    a = json.loads(json.dumps(EV_SCENE))
+    a.update(kw)
+    if events is not None:
+        a['events'] = events
+    if react is not None:
+        a['react'] = react
+    return a
+
+
+def run_events(pg):
+    """1.2 B1, B2, B6, A2 in Chromium on the HRTF path (the browser's HRIR table): events are their own stem after the
+    normalisation (NumPy: base stems equal the no-event render, stems sum to the mix, the event's loudest 0.4 s re the
+    mix is the reported db, peaks <= -5 dBFS, output <= -1 dBFS), a passing siren moves, a loud event pauses the
+    talkers and the words after it move by the pause, changes render, same seed same sound."""
+    pg.evaluate('wt => { for (const id in wt) { const c = ES.data.manifest.clips[id]; c.wt = wt[id]; c.words = wt[id].map((_, k) => "w" + k); } }', WT)
+    plain = pg.evaluate('a => T.run({audio: a}, {seed: 41, stems: "all"})', ev_scene())
+    sr = plain['sr']
+    base = stems_of(plain)
+    cases = [('siren wail +3', {'kind': 'siren', 'at': 0.9, 'db': 3, 'az': 120, 'seed': 1, 'p': {'type': 'wail', 'dur': 2.5}}),
+             ('siren pass-by +3', {'kind': 'siren', 'at': 0.6, 'db': 3, 'az': 180, 'seed': 2, 'p': {'type': 'yelp', 'v': 20, 'd0': 12, 'tc': 1.4, 'dur': 3, 'dir': 1}}),
+             ('horn 0', {'kind': 'horn', 'at': 1.0, 'db': 0, 'az': 150, 'seed': 3}),
+             ('dishes -4', {'kind': 'impact', 'at': 1.1, 'db': -4, 'az': -120, 'seed': 4, 'p': {'type': 'dishes'}}),
+             ('cheer 0', {'kind': 'cheer', 'at': 0.9, 'db': 0, 'az': 90, 'seed': 5, 'p': {'clips': BAB[2:6], 'fall': 1}})]
+    for name, ev in cases:
+        out = pg.evaluate('a => T.run({audio: a}, {seed: 41, stems: "all"})', ev_scene([ev], False))
+        rep, st = out['report'], stems_of(out)
+        mix = np.vstack([M.f32(c) for c in out['mix']])
+        same = max(float(np.max(np.abs(st[k] - base[k]))) for k in ('target', 'masker', 'bed'))
+        total = sum(st[k] for k in ('target', 'masker', 'bed', 'event'))
+        e, evs = rep['events'][0], st['event']
+        w = int(round(0.4 * sr))
+        pw = np.convolve(np.mean(evs ** 2, axis=0), np.ones(w), 'valid') / w
+        loud = 10 * np.log10(np.max(pw)) - M.active_db(mix - evs, sr)
+        pk = 20 * np.log10(np.max(np.abs(evs)))
+        check('event %s (hrtf): speech, maskers and beds are the no-event mix; stems sum to the mix' % name, same == 0 and np.max(np.abs(total - mix)) < 2e-5,
+              'base diff %.2e, sum diff %.2e' % (same, np.max(np.abs(total - mix))))
+        check('event %s (hrtf): loudest 0.4 s re the mix = reported db; peak <= -5 dBFS; output <= -1 dBFS; spatial hrtf' % name,
+              abs(loud - e['db']) <= TOL and pk <= -5 + 1e-3 and np.max(np.abs(mix)) <= CEIL + 1e-6 and rep['spatial'] == 'hrtf' and not rep['warnings'],
+              'loudest %.2f vs %.2f (asked %s), peak %.2f dBFS, warnings %s' % (loud, e['db'], e['asked'], pk, rep['warnings']))
+    # the passing siren moves: its interaural level difference above 1.5 kHz changes sides
+    out = pg.evaluate('a => T.run({audio: a}, {seed: 41, stems: "all"})', ev_scene([cases[1][1]], False))
+    evs = stems_of(out)['event']
+
+    def hi_energy(x, a, b):
+        return float(np.sum(np.abs(np.fft.rfft(x[a:b]))[int((b - a) * 1500 / sr):] ** 2))
+
+    def ild(a, b):
+        return 10 * np.log10(hi_energy(evs[1], a, b) / hi_energy(evs[0], a, b))
+    early, late = ild(int(0.7 * sr), int(1.2 * sr)), ild(int(1.7 * sr), int(2.2 * sr))
+    check('event pass-by (hrtf): the siren crosses from one side to the other', abs(early - late) > 6 and early * late < 0,
+          'ILD above 1.5 kHz %.1f -> %.1f dB' % (early, late))
+    # a loud event pauses the talkers; the words after it move by the pause
+    loud = pg.evaluate('a => T.run({audio: a}, {seed: 41})', ev_scene([{'kind': 'alarm', 'at': 0.75, 'db': 10, 'az': 120, 'seed': 6, 'p': {'type': 'alt', 'dur': 1.2}}]))
+    rep = loud['report']
+    tp = [p for p in rep['pauses'] if p['part'] == 0]
+    w0 = plain['report']['parts'][0]['words']
+    w1 = rep['parts'][0]['words']
+    ok = bool(tp) and all(abs((w1[k]['t0'] - w0[k]['t0']) - (tp[0]['dur'] if k >= tp[0]['word'] else 0)) <= 0.0011 for k in range(len(w0)))
+    check('event +10 dB (hrtf): the talkers pause at a word boundary; later words move by the pause', ok and len(rep['pauses']) >= 2,
+          'pauses %s; words %s -> %s' % (json.dumps(rep['pauses']), [w['t0'] for w in w0], [w['t0'] for w in w1]))
+    h1 = pg.evaluate('a => T.hash({audio: a}, {seed: 41})', ev_scene([cases[0][1], cases[3][1]]))['hash']
+    h2 = pg.evaluate('a => T.hash({audio: a}, {seed: 41})', ev_scene([cases[0][1], cases[3][1]]))['hash']
+    check('events: same seed, same sound (two events, reaction on)', h1 == h2, h1)
+    ch = pg.evaluate('a => T.run({audio: a}, {seed: 41})', ev_scene(None, None, changes=[{'kind': 'swell', 'at': 1.0, 'dur': 0.8, 'db': 6, 'ramp': 0.2},
+                                                                                     {'kind': 'walk', 'part': 1, 'at': 0.6, 'dur': 1.5, 'from': 60, 'to': 15},
+                                                                                     {'kind': 'jump', 'at': 1.8, 'db': 8}]))
+    cr = ch['report']
+    peak = float(np.max(np.abs(np.vstack([M.f32(c) for c in ch['mix']]))))
+    check('changes (hrtf): swell, walk and jump render and are reported', [c['kind'] for c in cr['changes']] == ['swell', 'walk', 'jump']
+          and not cr['changes'][1].get('ignored') and 3 <= cr['changes'][0]['rise'] <= 6.2 and abs(cr['changes'][2]['rise'] - 8) <= 1 and not cr['warnings'] and peak <= CEIL + 1e-6,
+          json.dumps(cr['changes']) + ' guard %s dB' % cr['layer']['duckDb'])
+
+
+EV_TIME_JS = '''async ([a, ev, n]) => {
+  const best = {w: 1e9, o: 1e9, lean: 1e9, again: 1e9};
+  for (let i = 0; i < n + 2; i++) {
+    const e = Object.assign({}, ev, {seed: 't' + i + ':' + Math.random()}), w = JSON.parse(JSON.stringify(a)); w.events = [e]; w.react = {raise: 0.35, pauseAbove: 6, maxPause: 4};
+    let t0 = performance.now(); await ES.audio.render({audio: w}, {seed: 7 + i}); const tw = performance.now() - t0;
+    t0 = performance.now(); await ES.audio.render({audio: a}, {seed: 7 + i}); const to = performance.now() - t0;
+    const l = JSON.parse(JSON.stringify(w)); l.parts[0].lean = {from: 1, db: 3};
+    t0 = performance.now(); await ES.audio.render({audio: l}, {seed: 7 + i}); const tl = performance.now() - t0;
+    const g = JSON.parse(JSON.stringify(a)); g.parts.forEach((p) => { if (p.role !== 'target') p.db -= 3; }); g.beds.forEach((b) => { b.db -= 3; });
+    t0 = performance.now(); await ES.audio.render({audio: g}, {seed: 7 + i}); const tg = performance.now() - t0;
+    if (i >= 2) { best.w = Math.min(best.w, tw); best.o = Math.min(best.o, to); best.lean = Math.min(best.lean, tl); best.again = Math.min(best.again, tg); }
+  }
+  return best; }'''
+
+
+def run_events_timing(pw, quick):
+    """1.2 budget under 4x CPU throttling (a mid-range phone): the time an event adds to a 3-s trial (<= 40 ms) and the
+    coping renders after it (<= 150 ms), fastest of n, with and without the event interleaved."""
+    import os
+    b, pg, _ = launch_ready(pw)
+    pg.evaluate('wt => { for (const id in wt) { const c = ES.data.manifest.clips[id]; c.wt = wt[id]; c.words = wt[id].map((_, k) => "w" + k); } }', WT)
+    cdp = pg.context.new_cdp_session(pg)
+    cdp.send('Emulation.setCPUThrottlingRate', {'rate': 4})
+    n = 5 if quick else 10
+    for spatial in ('hrtf', 'ild'):
+        a = ev_scene(spatial=spatial, dur=3.0)
+        for name, ev in (('siren wail', {'kind': 'siren', 'at': 0.9, 'db': 3, 'az': 120, 'p': {'type': 'wail', 'dur': 2.5}}),
+                         ('horn', {'kind': 'horn', 'at': 1.0, 'db': 3, 'az': 150})):
+            pg.evaluate(EV_TIME_JS, [a, ev, 1])  # warm-up
+            r = pg.evaluate(EV_TIME_JS, [a, ev, n])
+            if max(0, r['w'] - r['o']) > 40 or r['lean'] > 150 or r['again'] > 150:  # a busy machine: look again, longer
+                r2 = pg.evaluate(EV_TIME_JS, [a, ev, 2 * n])
+                r = {k: min(r[k], r2[k]) for k in r}
+            added = max(0, r['w'] - r['o'])
+            check('timing 4x CPU, %s, 3-s trial + %s at +3 dB: adds <= 40 ms; Lean in and Say that again <= 150 ms' % (spatial, name),
+                  added <= 40 and r['lean'] <= 150 and r['again'] <= 150,
+                  'trial %.0f -> %.0f ms (+%.0f), lean %.0f ms, again %.0f ms (fastest of %d); load average %.1f'
+                  % (r['o'], r['w'], added, r['lean'], r['again'], n, os.getloadavg()[0]))
+    cdp.send('Emulation.setCPUThrottlingRate', {'rate': 1})
+    b.close()
+
+
 def run_lazy_packs(pg):
     """1.1 D1: a clip whose pack is not loaded waits for ES.core.loader.pack(name); without a loader it is missing."""
     r = pg.evaluate('''async () => {
@@ -425,6 +547,7 @@ def main():
         run_determinism(pg)
         run_fx(pg)
         run_live_voices(pg)
+        run_events(pg)
         run_lazy_packs(pg)
         run_assets(pg)
         run_hrir(pg)
@@ -433,6 +556,7 @@ def main():
         run_srcdoc(pw)
         run_live(pw)
         run_timing(pw, quick)
+        run_events_timing(pw, quick)
         # 1.1 (m23): the real packs: WAV room responses in two Chromium builds, measured rooms, 60-s beds and the cache
         import audio_packs
         audio_packs.run(pw, quick)

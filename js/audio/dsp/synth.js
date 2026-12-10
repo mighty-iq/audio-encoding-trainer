@@ -28,8 +28,10 @@
     var t = tables[kind][H];
     if (t) return t;
     t = new Float32Array(TN + 1);
-    var step = kind === 'odd' ? 2 : 1;
-    for (var h = 1; h <= H; h += step) {
+    var step = kind === 'odd' ? 2 : 1, h0 = 1, below = H - step;
+    while (below >= 1 && !tables[kind][below]) below -= step;
+    if (below >= 1) { t.set(tables[kind][below]); h0 = below + step; } // build on the largest table made so far
+    for (var h = h0; h <= H; h += step) {
       var w = 2 * Math.PI * h / TN, a = 1 / h;
       for (var i = 0; i < TN; i++) t[i] += a * Math.sin(w * i);
     }

@@ -6,6 +6,9 @@
    direct + room sound arrives at its db and the room only sets DRR = 20 log10(dc / dist) (6 dB less per doubling)
    and the colour; with levels 'source' a part's db holds at 1 m and its direct sound falls 6 dB per doubling while
    the room sound stays constant. The mix is set to out.db (active level) and limited to peaks <= -1 dBFS.
+   1.2 (CONTRACTS-v1.2 §2.1-§2.2; render-events.js): spec.audio.events, changes, lead, react and part.lean take the
+   dynamic path: sudden events as their own stem, the talkers' pauses and raise, swells, joins, walks and jumps, added
+   as one layer after the normalisation and the limiter; without those fields nothing changes (1.1 bit for bit).
    MIT licence. */
 (function (root) {
   'use strict';
@@ -241,7 +244,7 @@
     }
     D.applyGain([L, R], lim.gain);
     // 1.2 B2: events, the talkers' raise and swells/jumps as one layer on the finished mix, lowered where needed
-    if (c.dyn) { c.baseOutDb = D.activeDb([L, R], sr, TAIL); P.dynLayer([L, R], stems, len, c, G, lim); mark(c, 'layer'); }
+    if (c.dyn) { P.dynLayer([L, R], stems, len, c, G, lim); mark(c, 'layer'); }
     var ceil = D.db2g(-1);
     for (i = 0; i < len; i++) {
       if (L[i] > ceil) L[i] = ceil; else if (L[i] < -ceil) L[i] = -ceil;
@@ -360,10 +363,7 @@
     // drr (dB at dist, the distance it was measured at, m; null if unknown), c50, size, name}; drrDb above is the
     // delivered DRR of the target at its distance
     if (room && room.measured) rep.ir = JSON.parse(JSON.stringify(room.measured));
-    if (c.dyn) { // 1.2 (contract §2.1-§2.2): words, events, changes, lead, pauses, the layer; outDb is the mix without it
-      P.dynReport(rep, srcs, len, c);
-      rep.outAllDb = r2(D.activeDb(mix, sr, TAIL));
-    }
+    if (c.dyn) P.dynReport(rep, srcs, len, c); // 1.2 (contract §2.1-§2.2): words, events, changes, lead, pauses, layer
     return rep;
   }
 

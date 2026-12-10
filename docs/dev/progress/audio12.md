@@ -84,3 +84,21 @@
   frame's four endings in that voice.
 - Tests: tests/unit/audio-span.test.mjs 2/2 (gap = span less the ramps, later words moved to 1 ms, two words of
   0.38 and 0.18 s give the same 0.5-s gap, noise fill level, live pace).
+
+## 2026-12-10 23:19 UTC — browser checks and the listening-check renders
+- tests/e2e/audio_page.html loads the new scripts (the audio suite's own page; only audio_*.py use it).
+- tests/e2e/audio_render.py: run_events (Chromium, HRTF path with the browser's HRIR table: five kinds with the base
+  stems equal to the no-event render to the bit, stems summing to the mix, the loudest 0.4 s re the mix = reported db
+  by NumPy, peaks <= -5 dBFS, output <= -1 dBFS; a passing siren crosses sides; a +10 dB event pauses target and
+  masker and later words move by the pause; same seed same sound; swell, walk and jump) and run_events_timing (4x CPU
+  throttling: added time of a 3-s event trial <= 40 ms, Lean in and Say that again <= 150 ms; looks again on a busy
+  machine). `tools/with-browser.sh python3 tests/e2e/run_all.py --only=audio`: 105/113; the 8 failures are all timing
+  checks (the four 1.1 ones too: a 3-s room trial took 319-614 ms against 250) under a load average of 7.4-9.6 on 2
+  CPUs from other builders' renders and sims; every level, peak, pause and determinism check passed.
+- tests/e2e/audio_events_render.py OUT [--spatial hrtf|ild|mono]: 24 WAV files (16-bit stereo 16 kHz) and index.json
+  on the real packs (cast, babble, beds-a, starter; 'events' when published): plain, 16 event kinds (three sirens
+  switched on, a passing siren at +9 dB that pauses the talker for 4 s, horn, alarm, dishes, door, cheer, laugh,
+  shout, callout, jump, and the held-out bark, bell, chirp), 5 changes (swell, sudden swell, join, walk, jump) and
+  the two coping renders. Rendered on 2026-12-10 to /tmp/a12/listen (6.3 MB; not in the repository).
+- Also: the layer's working arrays come from reusable scratch buffers when no stems are asked for (same sound: unit
+  test), and band-limited wavetables are built on the largest one made so far.

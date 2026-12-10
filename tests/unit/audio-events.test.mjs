@@ -80,6 +80,10 @@ export const tests = [
     assert.equal(maxDiff(ch2(a.buffer), ch2(b.buffer)), 0, 'same seeds, same output');
     assert.equal(maxDiff(a.stems.event, c.stems.event), 0, 'another trial seed, the same event');
     assert.ok(maxDiff(a.stems.event, d.stems.event) > 1e-3, 'another event seed, another event');
+    // the layer's working arrays are reused between renders when no stems are asked for: the same sound either way
+    const busy = scene({ events: [ev(5), { kind: 'siren', at: 1.4, db: 9, az: -90, seed: 2, p: { type: 'wail', dur: 2 } }], changes: [{ kind: 'swell', at: 1, dur: 1, db: 6 }] });
+    const s1 = await A.render(busy, { seed: 8, stems: true }), s2 = await A.render(busy, { seed: 8 }), s3 = await A.render(busy, { seed: 8 });
+    assert.ok(maxDiff(ch2(s1.buffer), ch2(s2.buffer)) === 0 && maxDiff(ch2(s2.buffer), ch2(s3.buffer)) === 0, 'reused buffers: same sound');
     const noSeed = (s) => A.render(scene({ events: [{ kind: 'horn', at: 1, db: 0, az: 90 }] }), { seed: s, stems: true });
     const e1 = await noSeed(3), e2 = await noSeed(3), e3 = await noSeed(4);
     assert.ok(maxDiff(e1.stems.event, e2.stems.event) === 0 && maxDiff(e1.stems.event, e3.stems.event) > 1e-3, 'without an event seed: from the trial seed');
