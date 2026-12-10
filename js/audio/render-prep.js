@@ -50,10 +50,14 @@
         case 'band': y = D.band(y, sr, f.lo || 0, f.hi || sr / 2, f.order); break;
         case 'tilt': y = D.tilt(y, sr, f.db != null ? f.db : f.dbPerOct || 0, f.pivot); break;
         case 'gate': y = D.gate(y, sr, f, r); break;
-        case 'mask': // one lost stretch [t0, t1] s: noise at db re the part's active level, or silence; 10 ms ramps
-          y = D.gate(y, sr, { gaps: [[+f.t0 || 0, +f.t1 || 0]], fill: f.fill === 'silence' ? 'silence' : 'noise',
+        case 'mask': { // one lost stretch [t0, t1] s: noise at db re the part's active level, or silence; 10 ms ramps
+          // 1.2 B-03: with `span` (s) the stretch lasts exactly that long (time inserted or removed: D.spanCut)
+          var mt0 = +f.t0 || 0, mt1 = +f.t1 || 0;
+          if (f.span != null && isFinite(+f.span)) { var cut = D.spanCut(y, sr, mt0, mt1, +f.span, f.rampMs); y = cut.y; mt1 += cut.shift; }
+          y = D.gate(y, sr, { gaps: [[mt0, mt1]], fill: f.fill === 'silence' ? 'silence' : 'noise',
             fillDb: f.db == null ? 0 : +f.db, rampMs: f.rampMs == null ? 10 : f.rampMs }, r);
           break;
+        }
         case 'lowpass': y = D.lowpass(y, sr, f.f || f.hz || 4000, f.order); break;
         case 'highpass': y = D.highpass(y, sr, f.f || f.hz || 100, f.order); break;
         default: warn('unknown fx type ' + f.type + ' (ignored)');

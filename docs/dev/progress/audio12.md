@@ -75,3 +75,12 @@
   them to 60 per 3 s and reports them. Coping: Lean in 22 ms (x4 89 ms) and Say that again 14 ms (x4 58 ms) after
   the trial was rendered (event source cached): under the 150 ms.
 - Tests: audio-coping 2/2, audio-budget12 3/3; `node tests/unit/run.mjs audio` 87/87.
+
+## 2026-12-10 23:06 UTC — task 6: B-03 (Repair's gap independent of the ending's length)
+- A mask fx may carry `span` (s): D.spanCut makes the stretch [t0, t1] exactly span long (time inserted or removed,
+  keeping the samples D.gate's ramps reach into), then D.gate masks [t0, t0 + span] as before; P.fxTimeMap moves the
+  later words (and maps the lost word onto the gap) for the report, live pace included. span = t1 - t0 renders
+  bit-identically to the 1.1 mask. Item side asked of engine12 (requests.md 23:06): span = the longest gap among the
+  frame's four endings in that voice.
+- Tests: tests/unit/audio-span.test.mjs 2/2 (gap = span less the ramps, later words moved to 1 ms, two words of
+  0.38 and 0.18 s give the same 0.5-s gap, noise fill level, live pace).

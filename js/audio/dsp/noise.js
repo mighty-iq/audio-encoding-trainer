@@ -155,6 +155,19 @@
     }
     return g;
   };
+  /* B-03 (plan 1.2 G; Repair's gap no longer tells the ending's length): x with its stretch [t0, t1] s made exactly
+     `span` s long (time inserted or removed), so that D.gate's gap [t0, t0 + span] then masks it. The samples within
+     half a ramp of each edge are kept (D.gate's raised-cosine ramps reach into them); with span = t1 - t0 the result is
+     x itself. Returns {y, shift (s added after t1)}. */
+  D.spanCut = function (x, sr, t0, t1, span, rampMs) {
+    var n = x.length, a = Math.max(0, Math.min(n, Math.round(t0 * sr))), b = Math.max(a, Math.min(n, Math.round(t1 * sr)));
+    var hR = Math.ceil(Math.max(1, (rampMs == null ? 10 : rampMs) * sr / 1000) / 2), S = Math.max(2 * hR, Math.round(span * sr)), d = S - (b - a);
+    if (!d) return { y: x, shift: 0 };
+    var y = new Float32Array(n + d), headEnd = Math.min(n, a + hR), tailStart = Math.max(0, b - hR), i;
+    for (i = 0; i < headEnd; i++) y[i] = x[i];
+    for (i = tailStart; i < n; i++) y[i + d] += x[i];
+    return { y: y, shift: d / sr };
+  };
   D.gate = function (x, sr, o, rng) {
     o = o || {};
     rng = rng || D.rng('gate');

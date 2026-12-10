@@ -118,11 +118,34 @@
     });
     return k;
   };
+  /* Time map of an fx chain when it holds a span mask (1.2 B-03), stage by stage: wsola and resample scale the time;
+     a mask with `span` moves what follows its stretch by span - (t1 - t0) and maps the stretch onto [t0, t0 + span]. */
+  P.fxTimeMap = function (fx, live) {
+    var st = [];
+    (fx || []).forEach(function (f) {
+      if (!f) return;
+      if (f.type === 'wsola' || f.type === 'resample') st.push({ k: P.fxTimeScale([f]) });
+      else if (f.type === 'mask' && f.span != null && isFinite(+f.span)) {
+        var m = live && live.map ? P.remapFx([f], live.map, live.sr)[0] : f, a = +m.t0 || 0, b = Math.max(a, +m.t1 || 0);
+        st.push({ a: a, b: b, s: Math.max(0, +f.span) });
+      }
+    });
+    if (!st.some(function (q) { return q.s != null; })) return null;
+    return function (t) {
+      st.forEach(function (q) {
+        if (q.k != null) t *= q.k;
+        else if (t >= q.b) t += q.s - (q.b - q.a);
+        else if (t > q.a) t = q.a + (t - q.a) * (q.b > q.a ? q.s / (q.b - q.a) : 0);
+      });
+      return t;
+    };
+  };
   /* Words of a part for the report: [{w, t0, t1 (s, trial time), offsetDb}]. lv = P.live's result or null (then the
      manifest's words, unmoved: offsets 0). */
   P.partWords = function (p, x, sr, lv, at) {
-    var k = P.fxTimeScale(p.fx), base = (+at || 0);
+    var k = P.fxTimeScale(p.fx), base = (+at || 0), map = P.fxTimeMap(p.fx, lv ? { map: lv.map, sr: sr } : null);
     var ws = lv ? lv.words : P.wordsOf(p.clip, x, sr).map(function (w) { return { w: w.w, t0: w.a / sr, t1: w.b / sr, offsetDb: 0 }; });
+    if (map) return ws.map(function (w) { return { w: w.w, t0: r3(base + map(w.t0)), t1: r3(base + map(w.t1)), offsetDb: w.offsetDb }; });
     return ws.map(function (w) { return { w: w.w, t0: r3(base + k * w.t0), t1: r3(base + k * w.t1), offsetDb: w.offsetDb }; });
   };
 })(typeof window !== 'undefined' ? window : globalThis);
