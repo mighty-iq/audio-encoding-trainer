@@ -22,8 +22,8 @@
   var ROW_V2 = ROW_V1.concat(['cond', 'stage', 'planned', 'clip', 'voice', 'maskers', 'maskerWords', 'masker', 'bed', 'bedOffset', 'levelRank', 'f0gap',
     'mode', 'arm', 'sw', 'review', 'answered', 'options', 'catch', 'aside', 'rt', 'src', 'kinds', 'rt60', 'drr']);
   /* 1.2 (store v3; CONTRACTS-v1.2 §2.4): lead = the masker lead (s, A1); ch = the scene changes ("swell@1.2+6/0.8 join@0.9
-     walk@1.1"; A2, scene.js chText); ev = the events ("r3 c0.11 horn@1.23+4", events.js evText: rung, planned cost,
-     kind@onset±dB, "!" on a notice trial's own call sign); tags = per scored slot "c1 a0@0.42 d1@0.1" (tag, right,
+     walk@1.1"; A2, scene.js chText); ev = the events ("r3 c0.11 horn@1.23+4", events.js evText: rung ("r3f" on the first
+     event of a sitting), planned cost, kind@onset±dB, "!" on a notice trial's own call sign); tags = per scored slot "c1 a0@0.42 d1@0.1" (tag, right,
      lag s; events.js tagText / parseTags); act = 'again' | 'lean' (C1); notice = 1 heard, 0 missed (own call sign), −1
      a false "I heard my name" (C2); tense = 1–3 (C3). Rows without them are 1.1 rows: a missing column reads as null. */
   var ROW_V3 = ROW_V2.concat(['lead', 'ch', 'ev', 'tags', 'act', 'notice', 'tense']);

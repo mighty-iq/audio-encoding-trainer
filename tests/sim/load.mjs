@@ -17,7 +17,7 @@ export const ENGINE_FILES = [
   // 1.1 core files (build-index appends them after flow.js; nothing in the files above uses them at load time)
   'js/engine/dose.js', 'js/engine/stage.js', 'js/engine/migrate.js', 'js/engine/packs.js', 'js/engine/typed.js', 'js/engine/answers.js',
   // 1.2 files (build-index appends them in name order after flow.js; used only at run time)
-  'js/engine/events.js', 'js/engine/scene.js'
+  'js/engine/composure.js', 'js/engine/events.js', 'js/engine/scene.js'
 ];
 
 function exists(rel) { return fs.existsSync(path.join(ROOT, rel)); }

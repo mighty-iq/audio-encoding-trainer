@@ -53,14 +53,16 @@
     SWITCH: { laugh: 'cheer' },
     // B5 (R18 §8.5): rates per set and the share of sets without events
     RATES: [0.25, 0.4, 0.6], NONE: 0.2, FIRST: 2,
-    SOFT_MAX: 2,
+    // Soft: rungs 1–2 (contract §2.3) and events at most +3 dB re speech (R18 §5.1 (2)); Full: event RMS at most +10 dB
+    // re speech (R18 §5.1 (1)); the renderer's peak cap (−5 dBFS, +15 over the mix) holds besides
+    SOFT_MAX: 2, CAP: { soft: 3, full: 10 },
     LADDER: [
       { name: 'none', kinds: [] },
       { name: 'distant', kinds: ['siren', 'cheer', 'laugh'], db: [-6, 0], fade: [1, 5], over: 0, az: [45, 135], two: 0 },
       { name: 'sudden', kinds: ['siren', 'cheer', 'laugh', 'horn', 'impact'], db: [0, 6], fade: [0, 0], over: 0, az: [45, 135], two: 0 },
       { name: 'overlap', kinds: ['siren', 'cheer', 'laugh', 'horn', 'impact', 'jump'], db: [0, 6], fade: [0, 0], over: 1 / 3, az: [45, 135], two: 0 },
       { name: 'mixed', kinds: ['siren', 'cheer', 'laugh', 'horn', 'impact', 'jump', 'alarm', 'shout', 'callout'], db: [3, 10], fade: [0, 3], fadeP: 0.4, over: 1 / 3, az: [45, 180], two: 0 },
-      { name: 'rush', kinds: ['siren', 'cheer', 'laugh', 'horn', 'impact', 'jump', 'alarm', 'shout', 'callout'], db: [4, 12], fade: [0, 3], fadeP: 0.4, over: 1 / 3, az: [45, 180], two: 1 / 3, pass: true }
+      { name: 'rush', kinds: ['siren', 'cheer', 'laugh', 'horn', 'impact', 'jump', 'alarm', 'shout', 'callout'], db: [4, 10], fade: [0, 3], fadeP: 0.4, over: 1 / 3, az: [45, 180], two: 1 / 3, pass: true }
     ],
     // R18 §8.2: each kind's own level range (dB of its loudest 0.4 s re the mix's active level; impacts: RMS ≤ +3 with
     // peaks up to +15, which the renderer caps) and duration range (s); a scene jump's db is the bed's rise (6–12)
@@ -172,12 +174,16 @@
     var rung = S.mode === 'soft' ? Math.min(r.r, P.SOFT_MAX) : r.r, rng = ES.core.rng(String(sc.seed) + ':events');
     var kinds = P.LADDER[rung].kinds.filter(function (k) { return S.kinds[k] !== false && P.HELD.indexOf(k) < 0; });
     var rate = rng.next() < P.NONE || !kinds.length ? 0 : P.RATES[Math.floor(rng.next() * P.RATES.length)];
+    // C5 pressure run (composure.js): every trial after the first two carries an event, never a set without
+    var pres = opts && opts.pressure && typeof opts.pressure === 'object' ? opts.pressure : null;
+    if (pres && kinds.length) rate = 1;
     // which trials: round(rate × eligible) of the trials after the set's first two, placed at random
     var elig = []; for (var i = P.FIRST; i < sc.n; i++) elig.push(i);
     var k = Math.round(rate * elig.length), at = {};
     rng.shuffle(elig).slice(0, k).forEach(function (j) { at[j] = 1; });
     set.ev = { rung: rung, name: P.LADDER[rung].name, rate: rate, at: at, n: k, mode: S.mode, kinds: kinds, myCall: S.myCall,
       act: { again: true, lean: true }, tense: 0, notice: 0, moved: moved, used: 0 };
+    if (pres) set.ev.pressure = { target: pres.target, counted: pres.counted !== false };
     return set.ev;
   }
   /** Is trial i of this set planned with an event? */
@@ -253,11 +259,11 @@
     for (var i = 0; i < pool.length; i++) { u -= ws[i]; if (u <= 0) return pool[i]; }
     return pool[pool.length - 1];
   }
-  function levelFor(r, rung, kind, pass) {
-    var a = P.LADDER[rung].db, b = P.DB[pass ? 'pass' : kind] || a;
+  function levelFor(r, rung, kind, pass, mode) {
+    var a = P.LADDER[rung].db, b = P.DB[pass ? 'pass' : kind] || a, cap = P.CAP[mode === 'soft' ? 'soft' : 'full'];
     if (kind === 'jump') return Math.round(uni(r, P.DB.jump));
-    var lo = Math.max(a[0], b[0]), hi = Math.min(a[1], b[1]);
-    if (lo > hi) { var v = a[1] < b[0] ? b[0] : b[1]; lo = hi = v; }
+    var lo = Math.max(a[0], b[0]), hi = Math.min(a[1], b[1], cap);
+    if (lo > hi) { var v = a[1] < b[0] ? b[0] : b[1]; lo = hi = Math.min(v, cap); }
     return Math.round(uni(r, [lo, hi]) * 2) / 2;
   }
   function azFor(r, rung, tAz) {
@@ -373,7 +379,7 @@
       var end = (spec.audio.dur || 0) + P.T.tail, dur = r2(Math.max(0.1, Math.min(pr.dur, Math.max(0.3, end - on.at))));
       if (pr.p.dur !== undefined && pr.p.dur > dur) pr.p.dur = dur;      // the renderer reads p.dur for sirens, alarms, jumps
       if ((kind === 'cheer' || kind === 'laugh') && pr.dur > dur) pr.p.fall = r2(Math.max(0.3, dur - pr.p.rise - pr.p.hold));
-      var e = { id: 'e' + j, kind: kind, at: on.at, dur: dur, db: levelFor(er, rung, kind, kind === 'siren' && pr.p.v > 0), az: azFor(er, rung, tAz), p: pr.p,
+      var e = { id: 'e' + j, kind: kind, at: on.at, dur: dur, db: levelFor(er, rung, kind, kind === 'siren' && pr.p.v > 0, ev.mode), az: azFor(er, rung, tAz), p: pr.p,
         seed: String(spec.seed || spec.id) + ':e' + j, anchor: on.anchor, how: on.how };
       if (on.short) e.short = true;
       out.push(e);
@@ -388,6 +394,9 @@
     var dc = spec.meta.decision, cst = dc && num(dc.ev) ? dc.ev : cost(set, lr, sc.ex);
     spec.meta.ev = { rung: rung, name: L.name, cost: cst, list: out.map(function (e) { return { id: e.id, kind: e.kind, at: e.at, end: r3(e.at + e.dur), db: e.db, how: e.how }; }) };
     if (own) spec.meta.ev.own = true;
+    // R19 §8.2 / C6: the first event of a sitting (no event trial in the last 45 minutes) is logged apart
+    var gap = E.dose && E.dose.SIT_GAP ? E.dose.SIT_GAP : 2700000;
+    if (!num(r.la) || lr.clock() - r.la > gap) spec.meta.ev.first = true;
     // C1: one "Say that again" and one "Lean in" a set, offered after the sound of an event trial while unused
     q.actions = { again: !!ev.act.again, lean: !!ev.act.lean };
     var cp = coping(spec);
@@ -469,7 +478,14 @@
     });
     spec.meta.tags = tags; spec.meta.lags = lags;
     if (spec.meta.ev && report && Array.isArray(report.events)) {
-      spec.meta.ev.list.forEach(function (e) { var d = report.events.filter(function (x) { return x && x.id === e.id; })[0] || null; if (d && num(d.at)) { e.at = r3(d.at); if (num(d.end)) e.end = r3(d.end); if (num(d.peakDb)) e.peakDb = r2(d.peakDb); } });
+      // the delivered onset, end and level (the renderer's peak cap may lower an event: audio12, requests 22:44)
+      spec.meta.ev.list.forEach(function (e) {
+        var d = report.events.filter(function (x) { return x && x.id === e.id; })[0] || null;
+        if (!d || !num(d.at)) return;
+        e.at = r3(d.at); if (num(d.end)) e.end = r3(d.end); if (num(d.peakDb)) e.peakDb = r2(d.peakDb);
+        if (num(d.db) && Math.abs(d.db - e.db) > 1e-9) { e.asked = e.db; e.db = r2(d.db); }
+        if (d.cut) e.cut = true;
+      });
     }
     return { tags: tags, lags: lags };
   }
@@ -497,7 +513,7 @@
   function evText(spec) {
     var m = spec && spec.meta && spec.meta.ev;
     if (!m) return null;
-    return ['r' + m.rung, 'c' + r2(m.cost || 0)].concat(m.list.map(function (e) {
+    return ['r' + m.rung + (m.first ? 'f' : ''), 'c' + r2(m.cost || 0)].concat(m.list.map(function (e) {
       return e.kind + (e.kind === 'callout' && m.own && e.id === 'e0' ? '!' : '') + '@' + r2(e.at) + (e.db >= 0 ? '+' : '') + e.db;
     })).join(' ');
   }
@@ -512,6 +528,14 @@
     var p0 = spec.meta.decision ? Math.max(0, (spec.meta.decision.p || 0) - (spec.meta.decision.sw || 0)) : null;
     if (num(p0) && !res.again && !res.aside && !res.isCatch) { r.h.push([r2(res.prop || 0), r2(p0), m.rung]); if (r.h.length > P.H) r.h.splice(0, r.h.length - P.H); if (m.rung === r.r) r.n++; }
     m.list.forEach(function (e) { r.k[e.kind] = (r.k[e.kind] || 0) + 1; });
+    // words caught during and after events (decayed tallies: the player's share for composure marks and pressure targets)
+    if (!res.again && !res.aside && Array.isArray(spec.meta.tags) && Array.isArray(res.slots)) {
+      var tg = r.tg || [0, 0];
+      spec.meta.tags.forEach(function (t, i) { if ((t === 'during' || t === 'after') && res.slots[i]) { tg = [tg[0] * 0.99 + (res.slots[i].correct ? 1 : 0), tg[1] * 0.99 + 1]; } });
+      r.tg = [r3(tg[0]), r3(tg[1])];
+    }
+    r.la = lr.clock();
+    if (E.composure) E.composure.noteDay(lr, sc.day || dayOf(lr));
     r.last = (r.last || []).concat(m.list.map(function (e) { return e.kind; })).slice(-2);
     var act = response && (response.act === 'again' || response.act === 'lean') ? response.act : null;
     if (act && ev && ev.act[act]) { ev.act[act] = false; out.act = act; }
@@ -543,12 +567,53 @@
       if (x.tense) taps.push(x.tense);
     });
     out.ev = { rung: ev.rung, name: ev.name, rate: ev.rate, n: R.length, tags: tg, act: { again: !ev.act.again, lean: !ev.act.lean } };
+    if (ev.stopped) out.ev.stopped = true;
+    if (ev.pressure) { out.ev.pressure = ev.pressure; if (E.composure) out.ev.pressure = Object.assign({}, ev.pressure, E.composure.result(out, ev.pressure.target) || { got: 0, n: 0, share: null, hit: null }); }
     if (nt.own || nt.fa) out.ev.notice = nt;
     if (taps.length) out.ev.tense = taps;
     if (ev.moved) out.ev.moved = ev.moved;
     if (partial && R.length && sc.learn) { var r = rec(sc.lr, sc.ex, true); r.left = (r.left || 0) + 1; r.at = sc.lr.clock(); }
   }
 
+  /** The stop control between trials (B7; R19 §6.4): no more events in this set (its trials not yet made), the set
+      record says so (ev.stopped), and the stop time the shell appends to settings.surprise.stops steps the rung down at
+      the next set (move). Returns the number of planned events dropped. */
+  function stop(sc) {
+    var ev = sc && sc.set && sc.set.ev;
+    if (!ev) return 0;
+    var from = sc.pending ? sc.i + 1 : sc.i, n = 0;
+    Object.keys(ev.at).forEach(function (k) { if (+k >= from) { delete ev.at[k]; n++; } });
+    ev.stopped = true;
+    if (sc.learn) { var r = rec(sc.lr, sc.ex, true); r.left = (r.left || 0) + 1; r.at = sc.lr.clock(); }
+    return n;
+  }
+  /* The sample the opt-in plays (B7; R18 §5.1 (3): the player meets the loudest sound of the mode before training):
+     one voice saying a sentence over a light bed (speech-shaped noise 15 dB down) and one event of `kind` (default: the
+     loudest kind switched on) at the mode's cap, onset 1.2 s into the sentence, the talker reacting as in training.
+     opts {mode 'soft' | 'full', kind, seed, kinds (the switches)}. Returns {audio, seed, kind, db} or null (no voice). */
+  var LOUD = ['horn', 'siren', 'alarm', 'jump', 'impact', 'cheer', 'shout', 'callout', 'laugh'];
+  function sample(opts) {
+    opts = opts || {};
+    var mode = opts.mode === 'soft' ? 'soft' : 'full', seed = String(opts.seed || 'sample'), r = ES.core.rng(seed + ':sample'), kinds = opts.kinds || {};
+    var kind = opts.kind && P.KINDS.indexOf(opts.kind) >= 0 ? opts.kind : LOUD.filter(function (k) { return kinds[P.SWITCH[k] || k] !== false; })[0];
+    if (!kind) return null;
+    var okP = X().packTest(), cast = I().voices && I().voices.cast ? I().voices.cast() : X().idx().voices, clip = null;
+    for (var i = 0; i < cast.length && !clip; i++) {
+      var ids = X().drawableOf(cast[(i + Math.floor(r.next() * cast.length)) % cast.length], 'sentence', okP).filter(function (id) { var c = X().clip(id); return c && c.dur >= 2 && c.dur <= 4 && c.wt; });
+      if (ids.length) clip = ids[Math.floor(r.next() * ids.length)];
+    }
+    if (!clip) return null;
+    var c = X().clip(clip), at0 = 0.6, onset = at0 + 1.2, w = (c.wt || []).filter(function (x) { return at0 + x[0] >= onset; })[0];
+    var db = kind === 'jump' ? 12 : Math.min(P.CAP[mode], (P.DB[kind === 'siren' && mode === 'full' ? 'pass' : kind] || [0, 10])[1]);
+    var pr = params(r.fork('p'), 'crowd', mode === 'soft' ? P.SOFT_MAX : P.LADDER.length - 2, kind, { meta: { voices: [c.voice] }, audio: {} }, false, '', onset);
+    var dur = r2(Math.max(0.2, Math.min(pr.dur || 1, 3)));
+    if (pr.p.dur !== undefined) pr.p.dur = dur;
+    var e = { id: 'e0', kind: kind, at: r3(onset), dur: dur, db: db, az: 90, p: pr.p, seed: seed + ':e0' };
+    if (w) e.anchor = { part: 0, word: c.wt.indexOf(w), rel: r3(onset - at0 - w[0]) };
+    var audio = { out: { db: -20 }, dur: r2(Math.max(at0 + c.dur, onset + dur) + 0.5), spatial: 'mono', parts: [{ clip: clip, at: at0, db: 0, role: 'target' }],
+      beds: [{ kind: 'ssn', db: -15 }], events: [e], react: { raise: P.REACT.raise, pauseAbove: P.REACT.pauseAbove, maxPause: P.REACT.maxPause } };
+    return { audio: audio, seed: seed, kind: kind, db: db, mode: mode };
+  }
   /** A stored ladder record of one exercise, cleaned (learner.js CLEAN.ev); null when it is not one. */
   function clean(x) {
     if (!x || typeof x !== 'object' || !num(x.r) || !num(x.at)) return null;
@@ -560,6 +625,8 @@
     if (Array.isArray(x.tense)) o.tense = x.tense.filter(function (t) { return num(t) && t >= 1 && t <= 3; }).slice(-P.DOWN.tenseN);
     if (num(x.left) && x.left > 0) o.left = Math.floor(x.left);
     if (Array.isArray(x.z) && num(x.z[0]) && num(x.z[1]) && x.z[1] >= 0) o.z = [x.z[0], x.z[1]];
+    if (Array.isArray(x.tg) && num(x.tg[0]) && num(x.tg[1]) && x.tg[1] >= 0) o.tg = [Math.max(0, x.tg[0]), x.tg[1]];
+    if (num(x.la) && x.la > 0) o.la = x.la;
     return o;
   }
   /** Is this trial evidence for thresholds, format offsets, response times and the level? Not a "not there" trial, not
@@ -567,7 +634,7 @@
   function evidence(spec) { var m = (spec && spec.meta) || {}; return !m.catch && m.memoryPossible !== true && !isEvent(spec); }
   E.evidence = evidence;
 
-  E.events = { P: P, clean: clean, evidence: evidence, settings: settings, familyOf: familyOf, ready: ready, open: open, level: level, rec: rec, begin: begin, planned: planned, cost: cost,
+  E.events = { P: P, clean: clean, evidence: evidence, stop: stop, sample: sample, settings: settings, familyOf: familyOf, ready: ready, open: open, level: level, rec: rec, begin: begin, planned: planned, cost: cost,
     costAt: costAt, note0: note0, plan: plan, coping: coping, tag: tag, counts: counts, tagText: tagText, parseTags: parseTags, evText: evText, isEvent: isEvent, after: after, tense: tense,
     end: end, targetWords: targetWords, slotWords: slotWords, anchorWords: anchorWords, onset: onset, move: move };
 })(typeof window !== 'undefined' ? window : globalThis);

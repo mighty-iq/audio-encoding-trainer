@@ -85,14 +85,19 @@ export const tests = [
     const r1 = await ES.audio.render(sp.audio, { seed: String(sp.seed) }), r2 = await ES.audio.render(JSON.parse(JSON.stringify(sp.audio)), { seed: String(sp.seed) });
     assert.equal(hashBuf(r1.buffer), hashBuf(r2.buffer), 'renders identically from its seed');
     const rep = r1.report, delivered = Array.isArray(rep.events) && rep.events.length > 0;
+    // once js/audio renders events (audio12: js/audio/events.js, render-events.js), the report must carry them
+    if (ES.audio.events && typeof ES.audio.events.source === 'function') assert.ok(delivered, 'the renderer reports the event: ' + JSON.stringify(rep.warnings));
     if (delivered) {
       const re = rep.events.find((x) => x.id === ev.id) || rep.events[0];
       assert.equal(re.kind, ev.kind);
       assert.ok(Math.abs(re.at - ev.at) < 0.35, 'the delivered onset near the planned one: ' + re.at + ' vs ' + ev.at);
       assert.ok(re.end > re.at, 'a delivered end');
+      assert.ok(typeof re.db === 'number' && re.db <= 15 + 1e-6, 'delivered level within the cap: ' + re.db);
+      if (re.anchored) assert.ok(Math.abs(re.at - (rep.parts[ev.anchor.part].words[ev.anchor.word].t0 + ev.anchor.rel)) < 0.02, 'anchored on the final word time');
     }
     E.items.annotate(sp, rep);
     assert.equal(sp.meta.tags.length, sp.question.slots.length, 'one tag per scored slot');
+    if (delivered) { const re0 = rep.events.find((x) => x.id === 'e0'); assert.ok(Math.abs(sp.meta.ev.list[0].db - re0.db) < 0.006, 'the delivered level is the one logged: ' + sp.meta.ev.list[0].db + ' vs ' + re0.db); assert.equal(sp.meta.ev.list[0].end, Math.round(re0.end * 1000) / 1000); }
     sp.meta.tags.forEach((tg) => assert.ok(['during', 'after', 'clear'].includes(tg), tg));
     // by hand from the delivered (or planned) times: the number (the word after the onset) is during or after
     const evs = delivered ? rep.events : sp.audio.events.map((e) => ({ at: e.at, end: e.at + e.dur }));
@@ -114,7 +119,7 @@ export const tests = [
     assert.equal(E.evidence(sp), false, 'an event trial is no evidence');
     const row = E.features.row(sp, out.result, T0), col = (k) => E.features.col(row, k);
     assert.equal(row.length, E.features.ROW_V3.length);
-    assert.ok(/^r1 c[0-9.]+ [a-z]+!?@[0-9.]+[+-][0-9.]+$/.test(col('ev')), col('ev'));
+    assert.ok(/^r1f? c[0-9.]+ [a-z]+!?@[0-9.]+[+-][0-9.]+$/.test(col('ev')), col('ev'));
     assert.equal(col('tags').split(' ').length, 2); assert.equal(E.events.parseTags(col('tags')).clear[1] + E.events.parseTags(col('tags')).during[1] + E.events.parseTags(col('tags')).after[1], 2);
     assert.equal(col('act'), 'lean'); assert.equal(col('tense'), 2);
     assert.ok(a.lr.state.ev.crowd.h.length === 1 && a.lr.state.ev.crowd.k[ev.kind] === 1, 'the ladder remembers the trial and the kind met');
@@ -185,6 +190,33 @@ export const tests = [
     r = ok(); r.r = 3; r.tense = [3, 2, 3]; assert.equal(mv(r, { mode: 'full' }, 'D1').why, 'tense');
     r = ok(); r.r = 3; r.h = Array.from({ length: 8 }, () => [0.25, 0.8, 3]); assert.equal(mv(r, { mode: 'full' }, 'D1').why, 'misses');
     r = ok(); r.r = 1; r.tense = [3, 3, 3]; assert.equal(mv(r, { mode: 'full' }, 'D1'), null, 'never below rung 1 (off is the player\'s switch)');
+  } },
+  { name: 'C5 pressure run and C6 dose blocks: targets around the player\'s own share, every trial an event, a verdict; 6–8 surprise sitting days make a Lab check due', fn(ES, assert) {
+    const E = ES.engine, K = E.composure; let t = T0;
+    const lr = E.learner.create(null, () => t);
+    lr.state.seed = 'pr1';
+    const tg0 = K.targets(lr, 'crowd');
+    assert.equal(tg0.base, null); assert.equal(tg0.list.length, 3); assert.ok(tg0.list.some((x) => x.def && Math.abs(x.target - 0.6) < 1e-9), JSON.stringify(tg0));
+    const o = K.options(lr, 'crowd', 0.65);
+    const sc = E.flow.start('crowd', Object.assign({ learner: lr, seed: 'press', surprise: FULL }, o));
+    assert.equal(sc.n, 12); assert.equal(sc.set.ev.rate, 1);
+    let spec, evN = 0;
+    while ((spec = E.flow.next(sc))) { if (spec.audio.events) evN++; E.flow.answer(sc, spec, { picks: spec.question.slots.map((sl) => sl.answer) }); t += 7000; }
+    const rec = E.flow.end(sc);
+    assert.ok(evN >= 8, 'events on the trials after the first two: ' + evN);
+    assert.ok(rec.ev.pressure && rec.ev.pressure.target === 0.65 && rec.ev.pressure.hit === true && rec.ev.pressure.n > 0, JSON.stringify(rec.ev.pressure));
+    assert.equal(K.open(lr, { runs: [{ day: E.dose.dayOf(lr), counted: true }] }), false, 'one counted attempt a day');
+    assert.equal(K.open(lr, { runs: [{ day: 'Mon Jan 05 2026', counted: true }] }), true);
+    // C6: a block of 6–8 sitting days with event trials
+    const b0 = K.block(lr);
+    assert.ok(b0.need >= 6 && b0.need <= 8 && b0.n === 1, JSON.stringify(b0));
+    for (let d = 1; d < 10 && !K.block(lr).due; d++) { t += 86400000; const s2 = E.flow.start('crowd', Object.assign({ learner: lr, seed: 'press' + d, surprise: FULL }, o)); let sp; while ((sp = E.flow.next(s2))) { E.flow.answer(s2, sp, { picks: sp.question.slots.map((sl) => sl.answer) }); t += 7000; } E.flow.end(s2); }
+    const b1 = K.block(lr);
+    assert.ok(b1.due && b1.n === b1.need, 'a held-out check is due: ' + JSON.stringify(b1));
+    const b2 = K.checked(lr);
+    assert.ok(b2.k === 1 && b2.n === 0 && !b2.due);
+    // the first event of a sitting is marked, later ones are not
+    assert.ok(K.share(lr, 'crowd') > 0.5, 'share of words caught through surprises: ' + K.share(lr, 'crowd'));
   } },
   { name: 'C2 notice and C3 tension: own call sign about 1 in 12 event trials at Full, never the trial\'s own; tension on ≤ 3 a set', fn(ES, assert) {
     const E = ES.engine; let own = 0, n = 0, maxTense = 0;

@@ -317,6 +317,8 @@
     }
     if (sc.mode === 'path' && sc.learn && !isCatch && !noEv && (!E.path.has || E.path.has(ex))) pr = E.path.record(ex, spec, res, lr);
     // 1.2: the event trial's tags (during / after / clear, right/total), coping action, notice and tension (events.js)
+    // (tags from the plan's times when the trial was never annotated from a render report: sims, a failed render)
+    if (evT && !Array.isArray(spec.meta.tags)) E.events.tag(spec, null);
     var evx = evT ? E.events.after(sc, spec, res, response) : null;
     if (!evT && E.events && sc.set.ev) E.events.note0(sc, spec, res);
     if (E.scene) E.scene.after(sc, spec, res);          // 1.2: the lead's gain, the retro offset, change and switch costs
