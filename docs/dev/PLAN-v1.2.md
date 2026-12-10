@@ -1,4 +1,5 @@
-# PLAN v1.2 — "Hold the thread" (draft for the owner's go; lead, 2026-12-10)
+# PLAN v1.2 — "Hold the thread" (approved: the owner's go 2026-12-10 21:59 UTC, no board answers, so every
+# recommendation stands; lead, 2026-12-10)
 
 Research: docs/research/v1.2/R18-sudden-events.md, R19-calm-under-stress.md, R20-variation.md; the 1.1 backlog in
 docs/dev/PLAN-v1.2-backlog.md. Section references (R18 §8.4 …) point into those notes.
