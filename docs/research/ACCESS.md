@@ -77,3 +77,31 @@ Being read (R12): Wright et al. 2010 and 2015 (the daily amount and the listen-o
 them); Hickson et al. 2007 open copy; Oberfeld & Klöckner-Nowotny 2016; Reynard et al. 2022.
 Not attempted: Frémaux, Sprekeler & Gerstner 2010; Green et al. 2019; Long & Aleven 2017; Galak, Redden & Kruger 2009;
 Koivisto & Hamari 2019.
+
+## Added for 1.2 (2026-12-10 UTC; from docs/research/v1.2/R18, R19, R20, ranked by how much the 1.2 plan leans on them)
+Each has a working assumption in its note; none blocks the plan.
+- Rogers & Bregman 1998, Perception & Psychophysics (stream build-up reset by changes in location and loudness): size
+  and time course of the reset for abrupt against gradual rises (R18 §2.1, §8.2 "scene jump"; R20 V2).
+- Ben-David, Tse & Schneider 2012, Hearing Research 290:55–63, doi:10.1016/j.heares.2012.04.022: thresholds per masker
+  lead time (R20 V1).
+- Rajasingam, Summers & Roberts 2021, JASA 149:3769–3784, doi:10.1121/10.0005049: the size of sudden change that resets
+  segregation (R20 V2 swell sizes).
+- Liang, Brown, Noyce & Shinn-Cunningham 2025, JASA 158(5):4048–4058, doi:10.1121/10.0039946, supplementary material:
+  raw percent correct per position (R18 §8.7 ladder calibration).
+- Levy et al. 2025, eLife, doi:10.7554/eLife.103235 (open access; fetch not approved in time, PubMed Central copy rate
+  limited): event kinds, levels, rates, habituation of orienting (R18 §8.5).
+- Kattner & Ellermeier 2020, JEP: Human Perception and Performance (training auditory selective attention against
+  irrelevant speech): dose, effect sizes, generalisation (R18 §3.2).
+- Driskell, Johnston & Salas 2001, Human Factors 43(1):99–110, doi:10.1518/001872001775992471: stress training carried
+  to new stressors and tasks, effect sizes (R19 §3.3).
+- Mattys, Seymour, Attwood & Munafò 2013, Psychological Science 24(8):1606–1608, doi:10.1177/0956797612474323: anxiety
+  and lexical reliance (R19 §1.3, §8.6).
+- Ezzatian et al. 2012, Language and Cognitive Processes 27:1056–1088, doi:10.1080/01690965.2011.591934: time to
+  segregate speech from speech against noise (R20 V1).
+- Lower: Friedland & Keinan 1992 (stress-training order; full reference not seen); Kircanski, Lieberman & Craske 2012,
+  doi:10.1177/0956797612443830; Bridgland, Jones & Bellet 2024, doi:10.1177/21677026231186625; Vytal et al. 2012;
+  Kerr et al. 2012; Oudejans & Pijpers 2009; Nieuwenhuys & Oudejans 2011; Picou & Ricketts 2014; Fincham et al. 2023;
+  Allen, Carlile & Alais 2008 (JASA, moving maskers); Mepham et al. 2025 (JSLHR; repository copy a .docx); the ARTE
+  scene database paper; Röer, Bell & Buchner 2014 (Memory & Cognition); the UCLan paper on acoustic against categorical
+  deviation (bot check); Liang et al. 2026 (Trends in Hearing); Korhonen et al. 2013 (JAAA); Pearsons & Horonjeff 1982
+  (NASA CR-3547); a primary source for European two-tone sirens; SONYC class prevalence data.
