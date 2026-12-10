@@ -106,7 +106,7 @@ export const tests = {
     const { ES } = env.spawn({ storage: st });
     await ES.core.store.init();
     const p = ES.core.store.get('profile');
-    assert.equal(p.v, 1);
+    assert.equal(p.v, ES.core.storeSchema.current('profile'));
     assert.equal(typeof p.settings, 'object');
     assert.equal(p.settings.mode, 'edge');
   }

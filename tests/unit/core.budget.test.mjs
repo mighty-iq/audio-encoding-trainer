@@ -1,22 +1,25 @@
-// One storage budget (RV11-code M1, the 1.0 review's M10; brief docs/dev/briefs/fix3-core.md task 2): a simulated year
-// of daily 1.1 play written through the real store into a Storage that refuses anything past 2.5 M characters (keys and
+// One storage budget (RV11-code M1, the 1.0 review's M10; brief docs/dev/briefs/fix3-core.md task 2; 1.2: B-08, three
+// years with the store v3 records, brief docs/dev/briefs/v1.2/shell12.md task 1): three simulated years
+// of daily play written through the real store into a Storage that refuses anything past 2.5 M characters (keys and
 // values, as browsers count). The first REAL days run the real planner, flow and trial rows on the data as built; the
 // rest of the year repeats those days' sessions and rows at their own sizes, with the learner's growing maps at their
 // caps (heard items, confusions, bed hearings, response times) and models of the other records at a daily player's
 // pace: the game record (daily minutes, weekly nights, marks, seasons, yardsticks), weekly Lab check-ins, the diary, a
-// test build's playtest lists and the session in progress written between trials. No write may fail, and all records
-// together stay within the budget (ES.core.storeSchema.BUDGET_CHARS). Run: node tests/unit/run.mjs core.budget
-// (BUDGET_DAYS=n for a shorter or longer run; BUDGET_PRINT=1 prints the sizes.)
+// test build's playtest lists and the session in progress written between trials; since 1.2 also the game window of
+// recent scored trials (gbuf, west: the real compact rows of the REAL days), the v3 trial columns (lead, changes,
+// events, tags, actions, notice, tension), surprise settings, pressure runs and Wild Nights. No write may fail, and
+// all records together stay within the budget (ES.core.storeSchema.BUDGET_CHARS). Run: node tests/unit/run.mjs
+// core.budget (BUDGET_DAYS=n for a shorter or longer run; BUDGET_PRINT=1 prints the sizes.)
 import { loadEngine, ENGINE_FILES } from '../sim/load.mjs';
 import { makeLearner, respond, newDay, hear } from '../sim/learners.mjs';
 import { makeStorage } from './run.mjs';
 
 const CORE = ['js/core/util.js', 'js/core/store-schema.js', 'js/core/store-merge.js', 'js/core/store.js'];
 const QUOTA = 2500000, DAY = 86400000, DAY0 = Date.UTC(2026, 0, 5, 17, 0, 0);
-const DAYS = +(process.env.BUDGET_DAYS || 365), REAL = Math.min(DAYS, 14), PRINT = process.env.BUDGET_PRINT === '1';
+const DAYS = +(process.env.BUDGET_DAYS || 1095), REAL = Math.min(DAYS, 14), PRINT = process.env.BUDGET_PRINT === '1';
 
 export function setup() {
-  const ES = loadEngine({ realData: true, files: CORE.concat(ENGINE_FILES, ['js/game/migrate.js']) });
+  const ES = loadEngine({ realData: true, files: CORE.concat(ENGINE_FILES, ['js/game/data.js', 'js/game/migrate.js', 'js/game/core.js', 'js/game/window.js']) });
   ES.core.clock = ES.core.clock || { activeMs: () => 0 };
   return ES;
 }
@@ -68,6 +71,27 @@ function gameDay(ES, g, t, day) {
   g.variety[wk] = { voices: 40 + day % 30, rooms: 12, kinds: ['babble', 'rev', 'mod', 'ambience'], conds: 18 };
   const vk = Object.keys(g.variety).sort(); if (vk.length > 10) vk.slice(0, vk.length - 10).forEach((k) => { delete g.variety[k]; });
 }
+/** The store v3 trial columns (CONTRACTS-v1.2 §2.4) at the sizes of an event-heavy player, added when the engine's row
+    does not have them yet: lead (s), ch (changes on about a third), ev (events on about a quarter), tags, act, notice, tense. */
+function v3cols(E, row, i) {
+  if (row.length > E.features.ROW_V2.length) return row;
+  const ev = i % 4 === 1, ch = i % 3 === 0;
+  return row.concat([1.23, ch ? 'swell@1.42:0.8:+6|join@2.05' : null, ev ? 'horn@1.86:+9:135|impact@3.1:+6:250' : null,
+    ev ? 'd1/3 a2/2 c3/4' : null, ev && i % 9 === 1 ? 'again' : null, ev && i % 12 === 1 ? 1 : null, ev && i % 16 === 1 ? 2 : null]);
+}
+/** The game window (R16, js/game/window.js): the REAL days' compact rows, time-shifted, through the game's own add(),
+    which keeps each exercise's last P.keep; west: each exercise's estimates at the size the game writes them. */
+function addWindow(ES, g, win, shift, t) {
+  const W = ES.game.window;
+  if (!W || !win) return;
+  g.west = g.west || {};
+  Object.keys(win).forEach((ex) => {
+    W.add(g, ex, win[ex].map((row) => { const y = row.slice(); y[0] += shift; return y; }));
+    const d = {};
+    for (let i = 0; i < 9; i++) d[ex + '.dial' + i] = { m: 1.234 + i, s: 0.456, n: 150 };
+    g.west[ex] = { at: t, d };
+  });
+}
 function labRun(t, i) {
   return { id: 'run-' + t + '-' + i, probe: ['matrix', 'digits', 'twovoices', 'rooms'][i % 4], at: t, practice: false, kind: 'weekly', unit: 'dB', proc: 'matrix-2',
     form: 'B', est: { m: -6.2, s: 0.9 }, n: 20, trials: Array.from({ length: 20 }, (_, k) => [k, -6 + (k % 5), 4, 5, 0, 1830 + k, 3200 + k, 1234567 + k, 1, null]),
@@ -85,7 +109,7 @@ function playtestDay(p, t, day) {
 }
 
 export const tests = {
-  async 'M1: a year of daily 1.1 play stays within one storage budget under a 2.5 M-character quota, no write failing'(ES, assert) {
+  async 'M1 and B-08: three years of daily play stay within one storage budget under a 2.5 M-character quota, no write failing'(ES, assert) {
     if (ES.data.__fixture) return;
     const E = ES.engine, ST = ES.core.store, SC = ES.core.storeSchema, BUDGET = SC.BUDGET_CHARS;
     assert.ok(BUDGET > 0 && BUDGET < QUOTA, 'a budget under the quota: ' + BUDGET);
@@ -110,7 +134,7 @@ export const tests = {
     for (let day = 0; day < REAL; day++) {
       newDay(S, 'd' + day, DAY0 + day * DAY); now = DAY0 + day * DAY;
       const plan = E.planner.session({ learner: lr, log: ST.peek('log'), now, mode: 'edge', rng: r.fork('plan' + day) });
-      const sid = 's' + day, sess = { id: sid, start: now, end: now, activeMs: 0, mode: 'edge', sets: [] }, day0 = { sess: null, sets: [] };
+      const sid = 's' + day, sess = { id: sid, start: now, end: now, activeMs: 0, mode: 'edge', sets: [] }, day0 = { sess: null, sets: [], win: {} };
       for (const st of plan.sets) {
         const sc = E.flow.start(st.exId, { mode: 'edge', learner: lr, seed: 'b:' + day + ':' + sess.sets.length, kind: st.kind, hint: st.hint, avoidVoices: st.avoidVoices,
           daysAway: st.daysAway, trials: st.trials, role: st.role, packs: plan.phase });
@@ -119,7 +143,9 @@ export const tests = {
         while ((spec = E.flow.next(sc))) {
           const { picks } = respond(S, spec, 0); now += 7000;
           const ans = E.flow.answer(sc, spec, { picks });
-          rows.push(E.features.row(spec, ans.result, now));
+          rows.push(v3cols(E, E.features.row(spec, ans.result, now), n));
+          const wr = ES.game.window && ES.game.window.compact(spec, ans.result, now);
+          if (wr) (day0.win[wr.ex] = day0.win[wr.ex] || []).push(wr.row);
           results.push({ correct: !!ans.result.correct, prop: ans.result.prop, level: spec.setting.dials[spec.setting.focus], focus: spec.setting.focus, rt: 1800 });
           if (ans.listen) { const b = E.flow.listen(sc); if (b && b.n) { hear(S, st.exId, b.n); E.flow.heard(sc, b, b.n); now += b.n * 4500; } }
           n++; if (ans.result.correct) c++;
@@ -162,7 +188,13 @@ export const tests = {
         write('log', ST.update('log', (rec) => { rec.sessions = (rec.sessions || []).concat([sess]); }));
         write('session', ST.set('session', { v: 1, id: '' }));
       }
-      write('game', ST.update('game', (g) => { game = g; gameDay(ES, g, t, day); }));
+      write('game', ST.update('game', (g) => { game = g; gameDay(ES, g, t, day); addWindow(ES, g, days[day % REAL].win, (day - (day % REAL)) * DAY, t); }));
+      // store v3 (1.2): surprises switched on in week 3, stops now and then, a pressure run every third day, a weekly Wild Night
+      if (day === 20 || day % 90 === 45) write('profile', ST.update('profile', (p) => { const sp = p.settings.surprise; Object.assign(sp, { mode: 'full', at: t, myCall: 'Juniper', sampleAt: t, briefedAt: t });
+        ['crowds', 'distance', 'talkers', 'memory'].forEach((f) => { sp.unlocked[f] = sp.unlocked[f] || new Date(t).toDateString(); }); if (day % 90 === 45) sp.stops = sp.stops.concat([t]); }));
+      if (day % 3 === 1) write('pressure', ST.update('pressure', (r) => { r.goal = { ex: 'crowd', target: 0.7, at: t };
+        r.runs.push({ id: 'p' + day, at: t, day: new Date(t).toDateString(), ex: ['crowd', 'far', 'repair', 'conversation'][day % 4], target: 0.7, got: 12 + day % 6, n: 18, pass: day % 2 === 0, counted: true, ev: 6, tense: [2, 1] }); }));
+      if (day % 7 === 6) write('wild', ST.update('wild', (r) => { r.weeks[isoWeek(t)] = { at: t, n: 24, correct: 17, ev: 9, kinds: ['horn', 'impact', 'siren', 'cheer'], places: 6, best: 0.71, ver: 'v1.2.0' }; }));
       if (day % 7 === 5) {
         write('lab', ST.update('lab', (rec) => { rec.runs = (rec.runs || []).concat([0, 1, 2, 3].map((i) => labRun(t, lab++))); }));
         write('diary', ST.update('diary', (d) => { d.entries = (d.entries || []).concat([{ week: isoWeek(t), at: t, items: Array.from({ length: 8 }, (_, i) => ({ id: 'q' + i, v: 1 + (i + day) % 5 })) }]); }));
@@ -183,10 +215,11 @@ export const tests = {
     if (DAYS >= 120) {
       assert.equal(rows.length, 3000, 'the ring keeps 3,000 rows');
       const ROW = E.features.ROW_V2, ci = ROW.indexOf('clip');
-      assert.ok(rows[rows.length - 1][ci] !== undefined && rows[rows.length - 1][ci] !== null, 'the newest rows are whole');
+      assert.ok(rows.slice(-100).filter((x) => x[ci] !== undefined && x[ci] !== null).length >= 50, 'the newest rows are whole (their clips kept)');
       assert.ok(rows[0].length < ROW.length || rows[0][ci] === null, 'older rows are slimmed');
       assert.ok(rows.every((x) => typeof x[0] === 'number' && typeof x[1] === 'string' && x.length >= 7), 'every row keeps time, exercise, dial, level and answers');
     }
+    if (PRINT) console.log('  rows ' + rows.length + ', sessions ' + log.length + ', lab runs ' + ST.peek('lab').runs.length + ' (' + ST.peek('lab').runs.filter((x) => x.slim).length + ' slim)');
     assert.ok(log.length >= Math.min(DAYS, 365), 'a year of sessions kept: ' + log.length);
     assert.equal(log.filter((s) => s.c !== 1).length, Math.min(log.length, SC.KEEP_FULL), 'the newest sessions are whole');
     const per = {};

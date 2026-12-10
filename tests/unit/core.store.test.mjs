@@ -10,7 +10,7 @@ export const tests = {
     assert.deepEqual(r, { mode: 'persistent', reason: 'ok' });
     assert.equal(ES.core.store.update('profile', (p) => { p.settings.theme = 'dark'; }), true);
     const raw = JSON.parse(st.getItem(P + 'profile'));
-    assert.ok(raw.rev >= 1 && raw.at > 0 && raw.by && raw.rec.v === 1);
+    assert.ok(raw.rev >= 1 && raw.at > 0 && raw.by && raw.rec.v === ES.core.storeSchema.current('profile'));
     assert.equal(raw.rec.settings.theme, 'dark');
     const copy = ES.core.store.get('profile');
     copy.settings.theme = 'light';

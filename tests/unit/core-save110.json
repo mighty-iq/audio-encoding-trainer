@@ -1,0 +1,1303 @@
+{
+ "about": "A 1.1.0 save: the records Earshot 1.1.0 (single file of the release commit 94a6df8) wrote for a simulated player after one short session (Crowd 5, Far 4, Repair 4 trials), and the backup it exported. Made by tests/e2e/make_save110.py.",
+ "version": "1.1.0",
+ "storage": {
+  "earshot.v1.profile": "{\"rev\":4,\"at\":1796941039984,\"by\":\"tab_mxi4aczd11n8zq8\",\"rec\":{\"createdAt\":1796500000000,\"nickname\":\"sim-player-110\",\"settings\":{\"theme\":\"dark\",\"mode\":\"edge\",\"sessionMin\":15,\"headphones\":false,\"hpCheck\":null,\"volumeSet\":0,\"playtest\":false,\"captions\":false,\"free\":null,\"answerTap\":true},\"welcomeSeen\":1,\"tutorials\":{\"crowd\":true,\"far\":true,\"strange\":true,\"repair\":true,\"echo\":true,\"voices\":true,\"seek\":true,\"conversation\":true,\"missions\":true,\"demo\":true},\"cards\":{\"x-again\":1796941025591,\"cue-new\":1796941039984},\"v\":1}}",
+  "earshot.v1.learner": "{\"rev\":16,\"at\":1796941088565,\"by\":\"tab_mxi4aczd11n8zq8\",\"rec\":{\"dials\":{\"crowd.tmr\":{\"m\":0.565,\"s\":5.198,\"n\":1,\"at\":1796941045127,\"h\":[],\"f\":0,\"u\":1},\"crowd.talkers\":{\"m\":1.866,\"s\":1.005,\"n\":0,\"at\":1796941045127,\"h\":[],\"f\":1,\"lf\":5,\"u\":1}},\"breadth\":{},\"recent\":{\"crowd\":[1,0,1,1,0],\"far\":[1,1,0,1],\"repair\":[1,0,1,1]},\"edge\":{\"crowd\":[0]},\"cond\":{\"crowd:base\":{\"n\":5,\"acc\":0.6795803125,\"at\":1796941045127},\"far:room:small\":{\"n\":4,\"acc\":0.78038125,\"at\":1796941072363},\"repair:base\":{\"n\":4,\"acc\":0.79950625,\"at\":1796941088209}},\"path\":{},\"best\":{\"crowd.talkers\":1.3062},\"plat\":{},\"cast\":{},\"n\":13,\"seed\":\"p2753378430\",\"days\":{\"crowd\":[[\"Fri Dec 11 2026\",5,0,\"other\"]],\"far\":[[\"Fri Dec 11 2026\",4,0,\"other\"]],\"repair\":[[\"Fri Dec 11 2026\",4,0,\"other\"]]},\"stage\":{\"crowd|focus\":{\"s\":\"runs\",\"since\":\"Fri Dec 11 2026\",\"d\":\"Fri Dec 11 2026\",\"dn\":5,\"days\":0,\"n\":5,\"back\":0,\"sw\":{\"sn\":0,\"ss\":0,\"rn\":0,\"rs\":0},\"at\":1796941021492},\"far|focus\":{\"s\":\"runs\",\"since\":\"Fri Dec 11 2026\",\"d\":\"Fri Dec 11 2026\",\"dn\":4,\"days\":0,\"n\":4,\"back\":0,\"sw\":{\"sn\":0,\"ss\":0,\"rn\":0,\"rs\":0},\"at\":1796941045555},\"repair|focus\":{\"s\":\"runs\",\"since\":\"Fri Dec 11 2026\",\"d\":\"Fri Dec 11 2026\",\"dn\":4,\"days\":0,\"n\":4,\"back\":0,\"sw\":{\"sn\":0,\"ss\":0,\"rn\":0,\"rs\":0},\"at\":1796941072766}},\"sched\":{\"crowd\":{\"push\":\"difficulty\",\"d\":\"Fri Dec 11 2026\",\"at\":1796941021492},\"far\":{\"push\":\"difficulty\",\"d\":\"Fri Dec 11 2026\",\"at\":1796941045555},\"repair\":{\"push\":\"difficulty\",\"d\":\"Fri Dec 11 2026\",\"at\":1796941072766}},\"lvl\":{\"crowd\":[[\"Fri Dec 11 2026\",-0.54]],\"far\":[[\"Fri Dec 11 2026\",0]],\"repair\":[[\"Fri Dec 11 2026\",0]]},\"live\":{\"crowd\":{},\"far\":{},\"repair\":{}},\"mast\":{\"crowd|talkers:0\":{\"days\":[\"Fri Dec 11 2026\"],\"done\":\"\",\"left\":0,\"ld\":\"\"},\"crowd|talkers:1\":{\"days\":[\"Fri Dec 11 2026\"],\"done\":\"\",\"left\":0,\"ld\":\"\"}},\"cseen\":{\"crowd:tmr\":4,\"crowd:talkers:2\":1,\"far:dist\":4,\"repair:gap\":4},\"tvoice\":{},\"bday\":{},\"unlock\":{},\"v1days\":{},\"bedx\":{\"ms-snsd.demand.bed.living-1\":{\"w\":2971,\"c\":[\"000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000111111111100000000000\",\"000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\"],\"at\":1796941072363}},\"d0\":\"Fri Dec 11 2026\",\"fmt\":{\"crowd\":{\"s\":0,\"d\":\"\",\"k\":0,\"z6\":0.15,\"n6\":0,\"zt\":0.5,\"nt\":0,\"at\":0},\"far\":{\"s\":0,\"d\":\"\",\"k\":0,\"z6\":0.15,\"n6\":0,\"zt\":0.5,\"nt\":0,\"at\":0},\"repair\":{\"s\":0,\"d\":\"\",\"k\":0,\"z6\":0.15,\"n6\":0,\"zt\":0.5,\"nt\":0,\"at\":0}},\"rt\":{\"crowd\":[620,720,770],\"far\":[860,930,640],\"repair\":[670,780,840]},\"fa\":{},\"ep\":{\"crowd\":{\"n\":4.803,\"at\":1796941045128,\"soundalike\":0.941,\"voice\":2.941},\"far\":{\"n\":3.881,\"at\":1796941072363,\"soundalike\":1.96},\"repair\":{\"n\":3.881,\"at\":1796941088209,\"soundalike\":0.96}},\"conf\":{\"pan\":[\"can\"],\"seven\":[\"two\"],\"can\":[\"fan\"],\"three\":[\"eight\"],\"dog\":[\"frog\"],\"sled\":[\"bread\"],\"fan\":[\"pan\"]},\"trace\":{},\"items\":{\"crowd\":{\"n\":5,\"k\":{\"f0jrp4\":1,\"1egw74v\":2,\"18tpe9f\":3,\"1xscdau\":4,\"1afyin5\":5},\"at\":1796941045127},\"far\":{\"n\":4,\"k\":{\"12mwjxn\":1,\"19u4889\":2,\"kts5ml\":3,\"vvnfsg\":4},\"at\":1796941072363},\"repair\":{\"n\":4,\"k\":{\"1afyin5\":1,\"18qnzj7\":2,\"16ziuzk\":3,\"t8z07g\":4},\"at\":1796941088209}},\"v\":2,\"assign\":{\"schedule\":\"serial-first\",\"amount\":80,\"at\":1796941021490},\"sit\":{\"d\":\"Fri Dec 11 2026\",\"at\":1796941088209},\"first\":1796941026271,\"taught\":{\"d\":\"Fri Dec 11 2026\",\"ex\":\"repair\"}}}",
+  "earshot.v1.log": "{\"rev\":4,\"at\":1796941088616,\"by\":\"tab_mxi4aczd11n8zq8\",\"rec\":{\"sessions\":[{\"id\":\"s_mxi4adyq21yp03w\",\"start\":1796941021490,\"end\":1796941088616,\"activeMs\":67126,\"mode\":\"edge\",\"sets\":[{\"ex\":\"crowd\",\"n\":5,\"correct\":3,\"acc\":0.6,\"focus\":\"talkers\",\"foci\":{\"talkers\":1},\"end\":{\"tmr\":0.56,\"talkers\":1.87},\"avg\":{\"tmr\":0.56,\"talkers\":1.87},\"sd\":{\"tmr\":5.2,\"talkers\":1.01},\"pb\":false,\"pbs\":[],\"idx\":-0.54,\"startIdx\":0,\"mode\":\"edge\",\"ctxKey\":\"crowd\",\"anchors\":0,\"warmups\":4,\"breadth\":0.2,\"voices\":[\"kokoro.af_bella\",\"kokoro.bm_george\",\"kokoro.af_sarah\",\"kokoro.bm_fable\",\"kokoro.bf_emma\",\"kokoro.am_michael\"],\"heard\":0,\"cond\":\"crowd:tmr\",\"conds\":2,\"stage\":\"runs\",\"push\":\"difficulty\",\"assign\":{\"schedule\":\"serial-first\",\"amount\":80},\"dose\":{\"scored\":5,\"heard\":0,\"amount\":{\"scored\":80,\"total\":80},\"reached\":false},\"day\":\"Fri Dec 11 2026\",\"answer\":{\"mode\":\"tap\",\"n\":null,\"step\":\"tap\",\"why\":null},\"activeMs\":23973},{\"ex\":\"far\",\"n\":4,\"correct\":3,\"acc\":0.75,\"focus\":null,\"foci\":{},\"end\":{},\"avg\":{},\"sd\":{},\"pb\":false,\"pbs\":[],\"idx\":0,\"startIdx\":0,\"mode\":\"edge\",\"ctxKey\":\"far\",\"anchors\":0,\"warmups\":4,\"breadth\":0.2,\"voices\":[\"piper-libritts.p6509\",\"piper-libritts.p2577\",\"piper-libritts.p708\",\"piper-libritts.p8824\"],\"heard\":0,\"cond\":\"far:dist\",\"conds\":1,\"stage\":\"runs\",\"push\":\"difficulty\",\"assign\":{\"schedule\":\"serial-first\",\"amount\":80},\"dose\":{\"scored\":4,\"heard\":0,\"amount\":{\"scored\":80,\"total\":80},\"reached\":false},\"day\":\"Fri Dec 11 2026\",\"answer\":{\"mode\":\"tap\",\"n\":null,\"step\":\"tap\",\"why\":null},\"activeMs\":27160},{\"ex\":\"repair\",\"n\":4,\"correct\":3,\"acc\":0.75,\"focus\":null,\"foci\":{},\"end\":{},\"avg\":{},\"sd\":{},\"pb\":false,\"pbs\":[],\"idx\":0,\"startIdx\":0,\"mode\":\"edge\",\"ctxKey\":\"repair\",\"anchors\":0,\"warmups\":4,\"breadth\":0.2,\"voices\":[\"kokoro.bf_emma\",\"kokoro.bm_george\",\"kokoro.af_sarah\",\"kokoro.af_bella\"],\"heard\":0,\"cond\":\"repair:gap\",\"conds\":1,\"stage\":\"runs\",\"push\":\"difficulty\",\"assign\":{\"schedule\":\"serial-first\",\"amount\":80},\"dose\":{\"scored\":4,\"heard\":0,\"amount\":{\"scored\":80,\"total\":80},\"reached\":false},\"day\":\"Fri Dec 11 2026\",\"answer\":{\"mode\":\"tap\",\"n\":null,\"step\":\"tap\",\"why\":null},\"activeMs\":15803}],\"answered\":13}],\"v\":2}}",
+  "earshot.v1.trials": "{\"rev\":3,\"at\":1796941088572,\"by\":\"tab_mxi4aczd11n8zq8\",\"rec\":{\"rows\":[[1796941026271,\"crowd\",\"tmr\",8,1,1,0,\"crowd:tmr\",\"runs\",0.853,\"kokoro.af_bella.phrase.r14-kevin-fan-three\",\"kokoro.af_bella\",\"kokoro.bm_george.phrase.r14-daisy-van-seven\",\"daisy van seven\",null,null,null,2,-4.56,\"tap\",\"s80\",null,0,\"tap\",4,0,0,621,null,null,null,null],[1796941030735,\"crowd\",\"tmr\",8,0,0,1,\"crowd:tmr\",\"runs\",0.853,\"kokoro.bm_george.phrase.r14-daisy-pan-seven\",\"kokoro.bm_george\",\"kokoro.af_sarah.phrase.r14-victor-van-two\",\"victor van two\",null,null,null,1,3.58,\"tap\",\"s80\",null,0,\"tap\",4,0,0,661,\"cue|masker\",null,null,null],[1796941035151,\"crowd\",\"tmr\",8,1,1,0,\"crowd:tmr\",\"runs\",0.853,\"kokoro.bm_fable.phrase.r14-ruby-can-three\",\"kokoro.bm_fable\",\"kokoro.af_sarah.phrase.r14-victor-pan-two\",\"victor pan two\",null,null,null,2,2.75,\"tap\",\"s80\",null,0,\"tap\",4,0,0,715,null,null,null,null],[1796941039576,\"crowd\",\"tmr\",8,1,1,0,\"crowd:tmr\",\"runs\",0.853,\"kokoro.af_sarah.phrase.r14-victor-van-seven\",\"kokoro.af_sarah\",\"kokoro.bm_george.phrase.r14-daisy-pan-two\",\"daisy pan two\",null,null,null,1,-3.58,\"tap\",\"s80\",null,0,\"tap\",4,0,0,771,null,null,null,null],[1796941045128,\"crowd\",\"talkers\",2,0,0,2,\"crowd:talkers:2\",\"runs\",0.72,\"kokoro.bf_emma.phrase.r14-jasper-can-three-c2\",\"kokoro.bf_emma\",\"kokoro.am_michael.phrase.r14-felix-pan-two kokoro.bm_george.phrase.r14-daisy-fan-eight kokoro.bm_fable.phrase.r14-ruby-van-seven\",\"felix pan two | daisy fan eight | ruby van seven\",null,null,null,1,-1.58,\"tap\",\"s80\",null,0,\"tap\",4,0,0,815,\"masker|masker\",null,null,null],[1796941052329,\"far\",\"dist\",0,1,1,0,\"far:dist\",\"runs\",0.827,\"piper-libritts.p6509.sentence.r14far-p6509-cab-fruit-n4\",\"piper-libritts.p6509\",null,\"\",\"babble:0.55 ssn:0.45 tilt:-1.7 synth:ssn\",null,null,null,null,\"tap\",\"s80\",null,0,\"tap\",4,0,0,862,null,null,0.3,0.68],[1796941059297,\"far\",\"dist\",0,1,1,0,\"far:dist\",\"runs\",0.827,\"piper-libritts.p2577.sentence.r14far-p2577-tape-bug-s9\",\"piper-libritts.p2577\",null,\"\",\"babble:0.43 rev:0.57 tilt:2.9 synth:rev\",null,null,null,null,\"tap\",\"s80\",null,0,\"tap\",4,0,0,928,null,null,0.3,0.68],[1796941066432,\"far\",\"dist\",0,0,0,0,\"far:dist\",\"runs\",0.827,\"piper-libritts.p708.sentence.r14far-p708-dog-sled\",\"piper-libritts.p708\",null,\"\",\"babble:0.61 ssn:0.39 tilt:0.2 synth:ssn\",null,null,null,null,\"tap\",\"s80\",null,0,\"tap\",4,0,0,584,\"cue|cue\",null,0.3,0.68],[1796941072363,\"far\",\"dist\",0,1,1,0,\"far:dist\",\"runs\",0.827,\"piper-libritts.p8824.sentence.r14far-p8824-jar-ship\",\"piper-libritts.p8824\",null,\"\",\"babble:0.49 ssn:0.36 ambience:0.15 tilt:-1 synth:ssn\",\"ms-snsd.demand.bed.living-1\",49.59,null,null,\"tap\",\"s80\",null,0,\"tap\",4,0,0,637,null,null,0.3,0.68],[1796941077183,\"repair\",\"gap\",0,1,1,0,\"repair:gap\",\"runs\",0.727,\"kokoro.bf_emma.phrase.r14-jasper-can-three-c2\",\"kokoro.bf_emma\",null,\"\",null,null,null,null,null,\"tap\",\"s80\",null,0,\"tap\",4,0,0,673,null,null,null,null],[1796941081114,\"repair\",\"gap\",0,0,0,0,\"repair:gap\",\"runs\",0.727,\"kokoro.bm_george.phrase.r14-daisy-fan-two\",\"kokoro.bm_george\",null,\"\",null,null,null,null,null,\"tap\",\"s80\",null,0,\"tap\",4,0,0,725,\"cue\",null,null,null],[1796941084445,\"repair\",\"gap\",0,1,1,0,\"repair:gap\",\"runs\",0.727,\"kokoro.af_sarah.phrase.r14-victor-van-three\",\"kokoro.af_sarah\",null,\"\",null,null,null,null,null,\"tap\",\"s80\",null,0,\"tap\",4,0,0,775,null,null,null,null],[1796941088209,\"repair\",\"gap\",0,1,1,0,\"repair:gap\",\"runs\",0.727,\"kokoro.af_bella.phrase.r14-kevin-van-seven\",\"kokoro.af_bella\",null,\"\",null,null,null,null,null,\"tap\",\"s80\",null,0,\"tap\",4,0,0,840,null,null,null,null]],\"v\":2}}",
+  "earshot.v1.game": "{\"rev\":3,\"at\":1796941088571,\"by\":\"tab_mxi4aczd11n8zq8\",\"rec\":{\"venues\":{\"cafe\":{\"open\":1796941045466},\"restaurant\":{},\"bar\":{},\"party\":{},\"club\":{},\"concert\":{},\"lecture\":{\"open\":1796941045466},\"phone\":{\"open\":1796941045466},\"park\":{},\"station\":{},\"stadium\":{},\"cathedral\":{}},\"cast\":{\"kokoro.af_bella\":{\"met\":1796941026279,\"n\":2,\"id\":0,\"at\":1796941088215},\"kokoro.bm_george\":{\"met\":1796941030738,\"n\":2,\"id\":0,\"at\":1796941081115},\"kokoro.bm_fable\":{\"met\":1796941035156,\"n\":1,\"id\":0,\"at\":1796941035156},\"kokoro.af_sarah\":{\"met\":1796941039584,\"n\":2,\"id\":0,\"at\":1796941084448},\"kokoro.bf_emma\":{\"met\":1796941045130,\"n\":2,\"id\":0,\"at\":1796941077185},\"piper-libritts.p6509\":{\"met\":1796941052334,\"n\":1,\"id\":0,\"at\":1796941052334},\"piper-libritts.p2577\":{\"met\":1796941059300,\"n\":1,\"id\":0,\"at\":1796941059300},\"piper-libritts.p708\":{\"met\":1796941066433,\"n\":1,\"id\":0,\"at\":1796941066433},\"piper-libritts.p8824\":{\"met\":1796941072367,\"n\":1,\"id\":0,\"at\":1796941072367}},\"badges\":{},\"pbs\":{},\"weekly\":{},\"start\":{\"crowd\":{\"at\":1796941045466,\"day\":\"2026-12-11\",\"last\":1796941045466},\"far\":{\"at\":1796941072716,\"day\":\"2026-12-11\",\"last\":1796941072716},\"repair\":{\"at\":1796941088566,\"day\":\"2026-12-11\",\"last\":1796941088566}},\"base\":{},\"marks\":{},\"yard\":{},\"season\":{\"i\":1,\"start\":1796941045466,\"at\":1796941045466,\"goal\":null,\"opts\":[{\"id\":\"days\",\"kind\":\"days\",\"n\":12,\"text\":\"Train on 12 different days this season\"},{\"id\":\"exercises\",\"kind\":\"exercises\",\"n\":4,\"text\":\"Train 4 different exercises this season\"},{\"id\":\"firsts\",\"kind\":\"firsts\",\"n\":3,\"text\":\"Find 3 firsts this season: right answers harder than any before\"}],\"level0\":0},\"seasons\":{},\"plan\":null,\"gift\":null,\"daily\":{},\"crew\":null,\"sure\":[],\"firsts\":{\"crowd.tmr\":-8,\"far.dist\":0,\"repair.gap\":0},\"variety\":{\"2026-W50\":{\"v\":[\"kokoro.af_bella\",\"kokoro.bm_george\",\"kokoro.af_sarah\",\"kokoro.bm_fable\",\"kokoro.bf_emma\",\"kokoro.am_michael\",\"piper-libritts.p6509\",\"piper-libritts.p2577\",\"piper-libritts.p708\",\"piper-libritts.p8824\"],\"r\":[\"room:small:0.3\"],\"n\":[\"babble\",\"ssn\",\"rev\",\"rec:ms-snsd.demand.bed.living-1\"],\"c\":[\"Level difference\",\"Three other voices\",\"Distance\",\"Lost part of the word\"],\"t\":13}},\"keep\":null,\"last\":{\"crowd\":{\"tmr\":{\"m\":0.565,\"s\":5.198,\"n\":1},\"talkers\":{\"m\":1.866,\"s\":1.005,\"n\":0.3}},\"far\":{},\"repair\":{}},\"gifts\":{},\"mbest\":{},\"gbuf\":{\"crowd\":[[1796941045131,\"crowd\",{\"tmr\":12,\"talkers\":2,\"similar\":0},\"talkers\",[],{\"levelRank\":1,\"offsets\":[0.435]},0.25,0,2]]},\"west\":{\"crowd\":{\"at\":1796941045466,\"d\":{}},\"far\":{\"at\":1796941072716,\"d\":{}},\"repair\":{\"at\":1796941088566,\"d\":{}}},\"tb\":[],\"tbn\":0,\"flog\":[],\"v\":5}}"
+ },
+ "backup": {
+  "format": "earshot-backup",
+  "fv": 1,
+  "app": "Earshot",
+  "appVersion": "1.1.0",
+  "exportedAt": "2026-12-10T22:18:09.159Z",
+  "records": {
+   "profile": {
+    "createdAt": 1796500000000,
+    "nickname": "sim-player-110",
+    "settings": {
+     "theme": "dark",
+     "mode": "edge",
+     "sessionMin": 15,
+     "headphones": false,
+     "hpCheck": null,
+     "volumeSet": 0,
+     "playtest": false,
+     "captions": false,
+     "free": null,
+     "answerTap": true
+    },
+    "welcomeSeen": 1,
+    "tutorials": {
+     "crowd": true,
+     "far": true,
+     "strange": true,
+     "repair": true,
+     "echo": true,
+     "voices": true,
+     "seek": true,
+     "conversation": true,
+     "missions": true,
+     "demo": true
+    },
+    "cards": {
+     "x-again": 1796941025591,
+     "cue-new": 1796941039984
+    },
+    "v": 1
+   },
+   "learner": {
+    "dials": {
+     "crowd.tmr": {
+      "m": 0.565,
+      "s": 5.198,
+      "n": 1,
+      "at": 1796941045127,
+      "h": [],
+      "f": 0,
+      "u": 1
+     },
+     "crowd.talkers": {
+      "m": 1.866,
+      "s": 1.005,
+      "n": 0,
+      "at": 1796941045127,
+      "h": [],
+      "f": 1,
+      "lf": 5,
+      "u": 1
+     }
+    },
+    "breadth": {},
+    "recent": {
+     "crowd": [
+      1,
+      0,
+      1,
+      1,
+      0
+     ],
+     "far": [
+      1,
+      1,
+      0,
+      1
+     ],
+     "repair": [
+      1,
+      0,
+      1,
+      1
+     ]
+    },
+    "edge": {
+     "crowd": [
+      0
+     ]
+    },
+    "cond": {
+     "crowd:base": {
+      "n": 5,
+      "acc": 0.6795803125,
+      "at": 1796941045127
+     },
+     "far:room:small": {
+      "n": 4,
+      "acc": 0.78038125,
+      "at": 1796941072363
+     },
+     "repair:base": {
+      "n": 4,
+      "acc": 0.79950625,
+      "at": 1796941088209
+     }
+    },
+    "path": {},
+    "best": {
+     "crowd.talkers": 1.3062
+    },
+    "plat": {},
+    "cast": {},
+    "n": 13,
+    "seed": "p2753378430",
+    "days": {
+     "crowd": [
+      [
+       "Fri Dec 11 2026",
+       5,
+       0,
+       "other"
+      ]
+     ],
+     "far": [
+      [
+       "Fri Dec 11 2026",
+       4,
+       0,
+       "other"
+      ]
+     ],
+     "repair": [
+      [
+       "Fri Dec 11 2026",
+       4,
+       0,
+       "other"
+      ]
+     ]
+    },
+    "stage": {
+     "crowd|focus": {
+      "s": "runs",
+      "since": "Fri Dec 11 2026",
+      "d": "Fri Dec 11 2026",
+      "dn": 5,
+      "days": 0,
+      "n": 5,
+      "back": 0,
+      "sw": {
+       "sn": 0,
+       "ss": 0,
+       "rn": 0,
+       "rs": 0
+      },
+      "at": 1796941021492
+     },
+     "far|focus": {
+      "s": "runs",
+      "since": "Fri Dec 11 2026",
+      "d": "Fri Dec 11 2026",
+      "dn": 4,
+      "days": 0,
+      "n": 4,
+      "back": 0,
+      "sw": {
+       "sn": 0,
+       "ss": 0,
+       "rn": 0,
+       "rs": 0
+      },
+      "at": 1796941045555
+     },
+     "repair|focus": {
+      "s": "runs",
+      "since": "Fri Dec 11 2026",
+      "d": "Fri Dec 11 2026",
+      "dn": 4,
+      "days": 0,
+      "n": 4,
+      "back": 0,
+      "sw": {
+       "sn": 0,
+       "ss": 0,
+       "rn": 0,
+       "rs": 0
+      },
+      "at": 1796941072766
+     }
+    },
+    "sched": {
+     "crowd": {
+      "push": "difficulty",
+      "d": "Fri Dec 11 2026",
+      "at": 1796941021492
+     },
+     "far": {
+      "push": "difficulty",
+      "d": "Fri Dec 11 2026",
+      "at": 1796941045555
+     },
+     "repair": {
+      "push": "difficulty",
+      "d": "Fri Dec 11 2026",
+      "at": 1796941072766
+     }
+    },
+    "lvl": {
+     "crowd": [
+      [
+       "Fri Dec 11 2026",
+       -0.54
+      ]
+     ],
+     "far": [
+      [
+       "Fri Dec 11 2026",
+       0
+      ]
+     ],
+     "repair": [
+      [
+       "Fri Dec 11 2026",
+       0
+      ]
+     ]
+    },
+    "live": {
+     "crowd": {},
+     "far": {},
+     "repair": {}
+    },
+    "mast": {
+     "crowd|talkers:0": {
+      "days": [
+       "Fri Dec 11 2026"
+      ],
+      "done": "",
+      "left": 0,
+      "ld": ""
+     },
+     "crowd|talkers:1": {
+      "days": [
+       "Fri Dec 11 2026"
+      ],
+      "done": "",
+      "left": 0,
+      "ld": ""
+     }
+    },
+    "cseen": {
+     "crowd:tmr": 4,
+     "crowd:talkers:2": 1,
+     "far:dist": 4,
+     "repair:gap": 4
+    },
+    "tvoice": {},
+    "bday": {},
+    "unlock": {},
+    "v1days": {},
+    "bedx": {
+     "ms-snsd.demand.bed.living-1": {
+      "w": 2971,
+      "c": [
+       "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000111111111100000000000",
+       "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+       "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "at": 1796941072363
+     }
+    },
+    "d0": "Fri Dec 11 2026",
+    "fmt": {
+     "crowd": {
+      "s": 0,
+      "d": "",
+      "k": 0,
+      "z6": 0.15,
+      "n6": 0,
+      "zt": 0.5,
+      "nt": 0,
+      "at": 0
+     },
+     "far": {
+      "s": 0,
+      "d": "",
+      "k": 0,
+      "z6": 0.15,
+      "n6": 0,
+      "zt": 0.5,
+      "nt": 0,
+      "at": 0
+     },
+     "repair": {
+      "s": 0,
+      "d": "",
+      "k": 0,
+      "z6": 0.15,
+      "n6": 0,
+      "zt": 0.5,
+      "nt": 0,
+      "at": 0
+     }
+    },
+    "rt": {
+     "crowd": [
+      620,
+      720,
+      770
+     ],
+     "far": [
+      860,
+      930,
+      640
+     ],
+     "repair": [
+      670,
+      780,
+      840
+     ]
+    },
+    "fa": {},
+    "ep": {
+     "crowd": {
+      "n": 4.803,
+      "at": 1796941045128,
+      "soundalike": 0.941,
+      "voice": 2.941
+     },
+     "far": {
+      "n": 3.881,
+      "at": 1796941072363,
+      "soundalike": 1.96
+     },
+     "repair": {
+      "n": 3.881,
+      "at": 1796941088209,
+      "soundalike": 0.96
+     }
+    },
+    "conf": {
+     "pan": [
+      "can"
+     ],
+     "seven": [
+      "two"
+     ],
+     "can": [
+      "fan"
+     ],
+     "three": [
+      "eight"
+     ],
+     "dog": [
+      "frog"
+     ],
+     "sled": [
+      "bread"
+     ],
+     "fan": [
+      "pan"
+     ]
+    },
+    "trace": {},
+    "items": {
+     "crowd": {
+      "n": 5,
+      "k": {
+       "f0jrp4": 1,
+       "1egw74v": 2,
+       "18tpe9f": 3,
+       "1xscdau": 4,
+       "1afyin5": 5
+      },
+      "at": 1796941045127
+     },
+     "far": {
+      "n": 4,
+      "k": {
+       "12mwjxn": 1,
+       "19u4889": 2,
+       "kts5ml": 3,
+       "vvnfsg": 4
+      },
+      "at": 1796941072363
+     },
+     "repair": {
+      "n": 4,
+      "k": {
+       "1afyin5": 1,
+       "18qnzj7": 2,
+       "16ziuzk": 3,
+       "t8z07g": 4
+      },
+      "at": 1796941088209
+     }
+    },
+    "v": 2,
+    "assign": {
+     "schedule": "serial-first",
+     "amount": 80,
+     "at": 1796941021490
+    },
+    "sit": {
+     "d": "Fri Dec 11 2026",
+     "at": 1796941088209
+    },
+    "first": 1796941026271,
+    "taught": {
+     "d": "Fri Dec 11 2026",
+     "ex": "repair"
+    }
+   },
+   "log": {
+    "sessions": [
+     {
+      "id": "s_mxi4adyq21yp03w",
+      "start": 1796941021490,
+      "end": 1796941088616,
+      "activeMs": 67126,
+      "mode": "edge",
+      "sets": [
+       {
+        "ex": "crowd",
+        "n": 5,
+        "correct": 3,
+        "acc": 0.6,
+        "focus": "talkers",
+        "foci": {
+         "talkers": 1
+        },
+        "end": {
+         "tmr": 0.56,
+         "talkers": 1.87
+        },
+        "avg": {
+         "tmr": 0.56,
+         "talkers": 1.87
+        },
+        "sd": {
+         "tmr": 5.2,
+         "talkers": 1.01
+        },
+        "pb": false,
+        "pbs": [],
+        "idx": -0.54,
+        "startIdx": 0,
+        "mode": "edge",
+        "ctxKey": "crowd",
+        "anchors": 0,
+        "warmups": 4,
+        "breadth": 0.2,
+        "voices": [
+         "kokoro.af_bella",
+         "kokoro.bm_george",
+         "kokoro.af_sarah",
+         "kokoro.bm_fable",
+         "kokoro.bf_emma",
+         "kokoro.am_michael"
+        ],
+        "heard": 0,
+        "cond": "crowd:tmr",
+        "conds": 2,
+        "stage": "runs",
+        "push": "difficulty",
+        "assign": {
+         "schedule": "serial-first",
+         "amount": 80
+        },
+        "dose": {
+         "scored": 5,
+         "heard": 0,
+         "amount": {
+          "scored": 80,
+          "total": 80
+         },
+         "reached": false
+        },
+        "day": "Fri Dec 11 2026",
+        "answer": {
+         "mode": "tap",
+         "n": null,
+         "step": "tap",
+         "why": null
+        },
+        "activeMs": 23973
+       },
+       {
+        "ex": "far",
+        "n": 4,
+        "correct": 3,
+        "acc": 0.75,
+        "focus": null,
+        "foci": {},
+        "end": {},
+        "avg": {},
+        "sd": {},
+        "pb": false,
+        "pbs": [],
+        "idx": 0,
+        "startIdx": 0,
+        "mode": "edge",
+        "ctxKey": "far",
+        "anchors": 0,
+        "warmups": 4,
+        "breadth": 0.2,
+        "voices": [
+         "piper-libritts.p6509",
+         "piper-libritts.p2577",
+         "piper-libritts.p708",
+         "piper-libritts.p8824"
+        ],
+        "heard": 0,
+        "cond": "far:dist",
+        "conds": 1,
+        "stage": "runs",
+        "push": "difficulty",
+        "assign": {
+         "schedule": "serial-first",
+         "amount": 80
+        },
+        "dose": {
+         "scored": 4,
+         "heard": 0,
+         "amount": {
+          "scored": 80,
+          "total": 80
+         },
+         "reached": false
+        },
+        "day": "Fri Dec 11 2026",
+        "answer": {
+         "mode": "tap",
+         "n": null,
+         "step": "tap",
+         "why": null
+        },
+        "activeMs": 27160
+       },
+       {
+        "ex": "repair",
+        "n": 4,
+        "correct": 3,
+        "acc": 0.75,
+        "focus": null,
+        "foci": {},
+        "end": {},
+        "avg": {},
+        "sd": {},
+        "pb": false,
+        "pbs": [],
+        "idx": 0,
+        "startIdx": 0,
+        "mode": "edge",
+        "ctxKey": "repair",
+        "anchors": 0,
+        "warmups": 4,
+        "breadth": 0.2,
+        "voices": [
+         "kokoro.bf_emma",
+         "kokoro.bm_george",
+         "kokoro.af_sarah",
+         "kokoro.af_bella"
+        ],
+        "heard": 0,
+        "cond": "repair:gap",
+        "conds": 1,
+        "stage": "runs",
+        "push": "difficulty",
+        "assign": {
+         "schedule": "serial-first",
+         "amount": 80
+        },
+        "dose": {
+         "scored": 4,
+         "heard": 0,
+         "amount": {
+          "scored": 80,
+          "total": 80
+         },
+         "reached": false
+        },
+        "day": "Fri Dec 11 2026",
+        "answer": {
+         "mode": "tap",
+         "n": null,
+         "step": "tap",
+         "why": null
+        },
+        "activeMs": 15803
+       }
+      ],
+      "answered": 13
+     }
+    ],
+    "v": 2
+   },
+   "trials": {
+    "rows": [
+     [
+      1796941026271,
+      "crowd",
+      "tmr",
+      8,
+      1,
+      1,
+      0,
+      "crowd:tmr",
+      "runs",
+      0.853,
+      "kokoro.af_bella.phrase.r14-kevin-fan-three",
+      "kokoro.af_bella",
+      "kokoro.bm_george.phrase.r14-daisy-van-seven",
+      "daisy van seven",
+      null,
+      null,
+      null,
+      2,
+      -4.56,
+      "tap",
+      "s80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      621,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1796941030735,
+      "crowd",
+      "tmr",
+      8,
+      0,
+      0,
+      1,
+      "crowd:tmr",
+      "runs",
+      0.853,
+      "kokoro.bm_george.phrase.r14-daisy-pan-seven",
+      "kokoro.bm_george",
+      "kokoro.af_sarah.phrase.r14-victor-van-two",
+      "victor van two",
+      null,
+      null,
+      null,
+      1,
+      3.58,
+      "tap",
+      "s80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      661,
+      "cue|masker",
+      null,
+      null,
+      null
+     ],
+     [
+      1796941035151,
+      "crowd",
+      "tmr",
+      8,
+      1,
+      1,
+      0,
+      "crowd:tmr",
+      "runs",
+      0.853,
+      "kokoro.bm_fable.phrase.r14-ruby-can-three",
+      "kokoro.bm_fable",
+      "kokoro.af_sarah.phrase.r14-victor-pan-two",
+      "victor pan two",
+      null,
+      null,
+      null,
+      2,
+      2.75,
+      "tap",
+      "s80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      715,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1796941039576,
+      "crowd",
+      "tmr",
+      8,
+      1,
+      1,
+      0,
+      "crowd:tmr",
+      "runs",
+      0.853,
+      "kokoro.af_sarah.phrase.r14-victor-van-seven",
+      "kokoro.af_sarah",
+      "kokoro.bm_george.phrase.r14-daisy-pan-two",
+      "daisy pan two",
+      null,
+      null,
+      null,
+      1,
+      -3.58,
+      "tap",
+      "s80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      771,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1796941045128,
+      "crowd",
+      "talkers",
+      2,
+      0,
+      0,
+      2,
+      "crowd:talkers:2",
+      "runs",
+      0.72,
+      "kokoro.bf_emma.phrase.r14-jasper-can-three-c2",
+      "kokoro.bf_emma",
+      "kokoro.am_michael.phrase.r14-felix-pan-two kokoro.bm_george.phrase.r14-daisy-fan-eight kokoro.bm_fable.phrase.r14-ruby-van-seven",
+      "felix pan two | daisy fan eight | ruby van seven",
+      null,
+      null,
+      null,
+      1,
+      -1.58,
+      "tap",
+      "s80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      815,
+      "masker|masker",
+      null,
+      null,
+      null
+     ],
+     [
+      1796941052329,
+      "far",
+      "dist",
+      0,
+      1,
+      1,
+      0,
+      "far:dist",
+      "runs",
+      0.827,
+      "piper-libritts.p6509.sentence.r14far-p6509-cab-fruit-n4",
+      "piper-libritts.p6509",
+      null,
+      "",
+      "babble:0.55 ssn:0.45 tilt:-1.7 synth:ssn",
+      null,
+      null,
+      null,
+      null,
+      "tap",
+      "s80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      862,
+      null,
+      null,
+      0.3,
+      0.68
+     ],
+     [
+      1796941059297,
+      "far",
+      "dist",
+      0,
+      1,
+      1,
+      0,
+      "far:dist",
+      "runs",
+      0.827,
+      "piper-libritts.p2577.sentence.r14far-p2577-tape-bug-s9",
+      "piper-libritts.p2577",
+      null,
+      "",
+      "babble:0.43 rev:0.57 tilt:2.9 synth:rev",
+      null,
+      null,
+      null,
+      null,
+      "tap",
+      "s80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      928,
+      null,
+      null,
+      0.3,
+      0.68
+     ],
+     [
+      1796941066432,
+      "far",
+      "dist",
+      0,
+      0,
+      0,
+      0,
+      "far:dist",
+      "runs",
+      0.827,
+      "piper-libritts.p708.sentence.r14far-p708-dog-sled",
+      "piper-libritts.p708",
+      null,
+      "",
+      "babble:0.61 ssn:0.39 tilt:0.2 synth:ssn",
+      null,
+      null,
+      null,
+      null,
+      "tap",
+      "s80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      584,
+      "cue|cue",
+      null,
+      0.3,
+      0.68
+     ],
+     [
+      1796941072363,
+      "far",
+      "dist",
+      0,
+      1,
+      1,
+      0,
+      "far:dist",
+      "runs",
+      0.827,
+      "piper-libritts.p8824.sentence.r14far-p8824-jar-ship",
+      "piper-libritts.p8824",
+      null,
+      "",
+      "babble:0.49 ssn:0.36 ambience:0.15 tilt:-1 synth:ssn",
+      "ms-snsd.demand.bed.living-1",
+      49.59,
+      null,
+      null,
+      "tap",
+      "s80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      637,
+      null,
+      null,
+      0.3,
+      0.68
+     ],
+     [
+      1796941077183,
+      "repair",
+      "gap",
+      0,
+      1,
+      1,
+      0,
+      "repair:gap",
+      "runs",
+      0.727,
+      "kokoro.bf_emma.phrase.r14-jasper-can-three-c2",
+      "kokoro.bf_emma",
+      null,
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      "tap",
+      "s80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      673,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1796941081114,
+      "repair",
+      "gap",
+      0,
+      0,
+      0,
+      0,
+      "repair:gap",
+      "runs",
+      0.727,
+      "kokoro.bm_george.phrase.r14-daisy-fan-two",
+      "kokoro.bm_george",
+      null,
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      "tap",
+      "s80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      725,
+      "cue",
+      null,
+      null,
+      null
+     ],
+     [
+      1796941084445,
+      "repair",
+      "gap",
+      0,
+      1,
+      1,
+      0,
+      "repair:gap",
+      "runs",
+      0.727,
+      "kokoro.af_sarah.phrase.r14-victor-van-three",
+      "kokoro.af_sarah",
+      null,
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      "tap",
+      "s80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      775,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1796941088209,
+      "repair",
+      "gap",
+      0,
+      1,
+      1,
+      0,
+      "repair:gap",
+      "runs",
+      0.727,
+      "kokoro.af_bella.phrase.r14-kevin-van-seven",
+      "kokoro.af_bella",
+      null,
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      "tap",
+      "s80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      840,
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    "v": 2
+   },
+   "lab": {
+    "runs": [],
+    "v": 1
+   },
+   "game": {
+    "venues": {
+     "cafe": {
+      "open": 1796941045466
+     },
+     "restaurant": {},
+     "bar": {},
+     "party": {},
+     "club": {},
+     "concert": {},
+     "lecture": {
+      "open": 1796941045466
+     },
+     "phone": {
+      "open": 1796941045466
+     },
+     "park": {},
+     "station": {},
+     "stadium": {},
+     "cathedral": {}
+    },
+    "cast": {
+     "kokoro.af_bella": {
+      "met": 1796941026279,
+      "n": 2,
+      "id": 0,
+      "at": 1796941088215
+     },
+     "kokoro.bm_george": {
+      "met": 1796941030738,
+      "n": 2,
+      "id": 0,
+      "at": 1796941081115
+     },
+     "kokoro.bm_fable": {
+      "met": 1796941035156,
+      "n": 1,
+      "id": 0,
+      "at": 1796941035156
+     },
+     "kokoro.af_sarah": {
+      "met": 1796941039584,
+      "n": 2,
+      "id": 0,
+      "at": 1796941084448
+     },
+     "kokoro.bf_emma": {
+      "met": 1796941045130,
+      "n": 2,
+      "id": 0,
+      "at": 1796941077185
+     },
+     "piper-libritts.p6509": {
+      "met": 1796941052334,
+      "n": 1,
+      "id": 0,
+      "at": 1796941052334
+     },
+     "piper-libritts.p2577": {
+      "met": 1796941059300,
+      "n": 1,
+      "id": 0,
+      "at": 1796941059300
+     },
+     "piper-libritts.p708": {
+      "met": 1796941066433,
+      "n": 1,
+      "id": 0,
+      "at": 1796941066433
+     },
+     "piper-libritts.p8824": {
+      "met": 1796941072367,
+      "n": 1,
+      "id": 0,
+      "at": 1796941072367
+     }
+    },
+    "badges": {},
+    "pbs": {},
+    "weekly": {},
+    "start": {
+     "crowd": {
+      "at": 1796941045466,
+      "day": "2026-12-11",
+      "last": 1796941045466
+     },
+     "far": {
+      "at": 1796941072716,
+      "day": "2026-12-11",
+      "last": 1796941072716
+     },
+     "repair": {
+      "at": 1796941088566,
+      "day": "2026-12-11",
+      "last": 1796941088566
+     }
+    },
+    "base": {},
+    "marks": {},
+    "yard": {},
+    "season": {
+     "i": 1,
+     "start": 1796941045466,
+     "at": 1796941045466,
+     "goal": null,
+     "opts": [
+      {
+       "id": "days",
+       "kind": "days",
+       "n": 12,
+       "text": "Train on 12 different days this season"
+      },
+      {
+       "id": "exercises",
+       "kind": "exercises",
+       "n": 4,
+       "text": "Train 4 different exercises this season"
+      },
+      {
+       "id": "firsts",
+       "kind": "firsts",
+       "n": 3,
+       "text": "Find 3 firsts this season: right answers harder than any before"
+      }
+     ],
+     "level0": 0
+    },
+    "seasons": {},
+    "plan": null,
+    "gift": null,
+    "daily": {},
+    "crew": null,
+    "sure": [],
+    "firsts": {
+     "crowd.tmr": -8,
+     "far.dist": 0,
+     "repair.gap": 0
+    },
+    "variety": {
+     "2026-W50": {
+      "v": [
+       "kokoro.af_bella",
+       "kokoro.bm_george",
+       "kokoro.af_sarah",
+       "kokoro.bm_fable",
+       "kokoro.bf_emma",
+       "kokoro.am_michael",
+       "piper-libritts.p6509",
+       "piper-libritts.p2577",
+       "piper-libritts.p708",
+       "piper-libritts.p8824"
+      ],
+      "r": [
+       "room:small:0.3"
+      ],
+      "n": [
+       "babble",
+       "ssn",
+       "rev",
+       "rec:ms-snsd.demand.bed.living-1"
+      ],
+      "c": [
+       "Level difference",
+       "Three other voices",
+       "Distance",
+       "Lost part of the word"
+      ],
+      "t": 13
+     }
+    },
+    "keep": null,
+    "last": {
+     "crowd": {
+      "tmr": {
+       "m": 0.565,
+       "s": 5.198,
+       "n": 1
+      },
+      "talkers": {
+       "m": 1.866,
+       "s": 1.005,
+       "n": 0.3
+      }
+     },
+     "far": {},
+     "repair": {}
+    },
+    "gifts": {},
+    "mbest": {},
+    "gbuf": {
+     "crowd": [
+      [
+       1796941045131,
+       "crowd",
+       {
+        "tmr": 12,
+        "talkers": 2,
+        "similar": 0
+       },
+       "talkers",
+       [],
+       {
+        "levelRank": 1,
+        "offsets": [
+         0.435
+        ]
+       },
+       0.25,
+       0,
+       2
+      ]
+     ]
+    },
+    "west": {
+     "crowd": {
+      "at": 1796941045466,
+      "d": {}
+     },
+     "far": {
+      "at": 1796941072716,
+      "d": {}
+     },
+     "repair": {
+      "at": 1796941088566,
+      "d": {}
+     }
+    },
+    "tb": [],
+    "tbn": 0,
+    "flog": [],
+    "v": 5
+   },
+   "diary": {
+    "entries": [],
+    "events": [],
+    "v": 1
+   },
+   "missions": {
+    "weeks": {},
+    "v": 1
+   }
+  }
+ }
+}

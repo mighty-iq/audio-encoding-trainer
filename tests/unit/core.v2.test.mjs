@@ -8,6 +8,14 @@ export const scripts = ['js/core/ns.js', 'js/core/util.js', 'js/core/rng.js', 'j
 const SAVES = { '1.0.0': SAVE_100, 'engine 1.0.0': SAVE_ENGINE10, '1.0.1': SAVE_101 };
 const V1_LEARNER = ['dials', 'breadth', 'recent', 'edge', 'cond', 'path', 'best', 'plat', 'cast', 'n', 'seed'];
 const V2_MAPS = ['days', 'stage', 'sched', 'lvl', 'live', 'mast', 'cseen', 'tvoice', 'bday', 'unlock', 'v1days'];
+// store v3 (1.2) raised the versions again; these tests check that 1.0 saves still load, at whatever is current
+const SC3 = (k) => ({ learner: 3, log: 3, trials: 3, profile: 2 })[k] || 1;
+/** A record as an earlier release stored it: the current one without what store v3 added (the profile's 1.2 settings). */
+function asStored(ES, key) {
+  const r = ES.core.store.get(key);
+  if (key === 'profile') { r.v = 1; delete r.settings.surprise; delete r.settings.changes; }
+  return r;
+}
 const recOf = (save, k) => save['earshot.v1.' + k] ? JSON.parse(save['earshot.v1.' + k]).rec : null;
 function load(env, save) {
   const st = env.makeStorage();
@@ -25,11 +33,12 @@ function daysOf(log) {
 }
 
 export const tests = {
-  'schema versions: learner, log and trials are v2; the other records stay v1'(ES, assert) {
+  'schema versions (store v3, 1.2): learner, log and trials 3, profile 2; the other core records stay 1'(ES, assert) {
     const SC = ES.core.storeSchema;
-    for (const k of ['learner', 'log', 'trials']) assert.equal(SC.current(k), 2, k);
-    for (const k of ['profile', 'lab', 'game', 'diary', 'missions', 'session', 'playtest']) assert.equal(SC.current(k), 1, k);
-    assert.equal(SC.migrate('learner', { v: 3 }).newer, true, 'a record from a newer schema is flagged');
+    for (const k of ['learner', 'log', 'trials']) assert.equal(SC.current(k), 3, k);
+    assert.equal(SC.current('profile'), 2, 'profile');
+    for (const k of ['lab', 'diary', 'missions', 'session', 'playtest', 'pressure', 'wild']) assert.equal(SC.current(k), 1, k);
+    assert.equal(SC.migrate('learner', { v: 4 }).newer, true, 'a record from a newer schema is flagged');
   },
   async 'each earlier save loads without loss: v1 fields as written, v2 additions on top, storage not rewritten'(ES0, assert, env) {
     assert.ok(SAVE_101, 'the 1.0.1 fixture exists (tests/e2e/make_save101.py)');
@@ -39,14 +48,14 @@ export const tests = {
       const s = ES.core.store.status();
       assert.ok(s.saved && !s.readOnly && !s.newerVersion, name + ': saved, writable');
       const lr = ES.core.store.get('learner'), lr1 = recOf(save, 'learner');
-      assert.equal(lr.v, 2, name + ': learner v2');
+      assert.equal(lr.v, SC3('learner'), name + ': learner at the current version');
       for (const f of V1_LEARNER) if (lr1[f] !== undefined) assert.deepEqual(lr[f], lr1[f], name + ': learner.' + f + ' kept');
       for (const f of V2_MAPS) assert.ok(lr[f] && typeof lr[f] === 'object' && !Array.isArray(lr[f]), name + ': learner.' + f + ' is a map');
       const log1 = recOf(save, 'log'), want = daysOf(log1);
       assert.deepEqual(lr.v1days, want, name + ': 1.0 training days per exercise, from the log');
       for (const ex of Object.keys(want)) assert.equal(lr.days[ex].length, Math.min(40, want[ex]), name + ': ' + ex + ' days');
       const log = ES.core.store.get('log');
-      assert.equal(log.v, 2, name + ': log v2');
+      assert.equal(log.v, SC3('log'), name + ': log at the current version');
       assert.deepEqual(log.sessions.map((x) => x.id), log1.sessions.map((x) => x.id), name + ': every session kept');
       log.sessions.forEach((x, i) => x.sets.forEach((t, j) => {
         const t1 = log1.sessions[i].sets[j];
@@ -54,24 +63,25 @@ export const tests = {
         assert.equal(t.heard, 0, name + ': sets gain heard: 0');
       }));
       const tr = ES.core.store.get('trials'), tr1 = recOf(save, 'trials'), W = ES.engine.features.ROW_V2.length;
-      assert.equal(tr.v, 2, name + ': trials v2');
+      assert.equal(tr.v, SC3('trials'), name + ': trials at the current version');
       if (tr1) {
         assert.equal(tr.rows.length, tr1.rows.length, name + ': every row kept');
         tr.rows.forEach((r, i) => { assert.equal(r.length, W, name + ': v2 row width'); assert.deepEqual(r.slice(0, 7), tr1.rows[i], name + ': the 7 v1 columns'); });
       }
       for (const k of Object.keys(save)) {
         const key = k.replace('earshot.v1.', '');
+        if (key === 'profile') { assert.deepEqual(asStored(ES, 'profile'), recOf(save, key), name + ': profile unchanged apart from the 1.2 settings'); continue; }
         if (!['learner', 'log', 'trials'].includes(key)) assert.deepEqual(ES.core.store.get(key), recOf(save, key), name + ': ' + key + ' unchanged');
       }
       for (const [k, v] of Object.entries(save)) assert.equal(st.getItem(k), v, name + ': ' + k + ' is not rewritten on load');
     }
   },
-  async 'the first write stores v2; other records stay as they were'(ES0, assert, env) {
+  async 'the first write stores the current version; other records stay as they were'(ES0, assert, env) {
     const { st, ES } = load(env, SAVE_101);
     await ES.core.store.init();
     assert.equal(ES.core.store.update('learner', (r) => { r.n += 1; }), true);
     const env2 = JSON.parse(st.getItem('earshot.v1.learner'));
-    assert.equal(env2.rec.v, 2);
+    assert.equal(env2.rec.v, SC3('learner'));
     assert.ok(env2.rec.days && env2.rec.v1days, 'the v2 maps are saved');
     for (const k of ['log', 'trials', 'game']) if (SAVE_101['earshot.v1.' + k]) assert.equal(st.getItem('earshot.v1.' + k), SAVE_101['earshot.v1.' + k], k + ' untouched');
   },
@@ -81,7 +91,7 @@ export const tests = {
     ES.core.store.set('log', { v: 1, sessions: [{ id: 'a', start: 1796000000000, end: 1796000060000, sets: [{ ex: 'crowd', n: 3, correct: 2 }] }] });
     ES.core.store.set('learner', { v: 1, n: 3, dials: { 'crowd.tmr': { m: 2, s: 3, n: 3, at: 1796000060000 } } });
     const lr = ES.core.store.get('learner');
-    assert.equal(lr.v, 2);
+    assert.equal(lr.v, SC3('learner'));
     assert.deepEqual(lr.v1days, { crowd: 1 });
     assert.equal(ES.core.store.get('log').sessions[0].sets[0].heard, 0);
   },
@@ -94,7 +104,7 @@ export const tests = {
       assert.equal(res.ok, true, name + ': ' + JSON.stringify(res));
       for (const k of Object.keys(b.records)) assert.ok(res.imported.includes(k), name + ': ' + k + ' imported');
       const lr = ES.core.store.get('learner');
-      assert.equal(lr.v, 2, name);
+      assert.equal(lr.v, SC3('learner'), name);
       assert.deepEqual(lr.v1days, daysOf(b.records.log), name + ': days from the backup log, not the device log');
       assert.deepEqual(lr.dials, b.records.learner.dials, name + ': dials kept');
       assert.ok(ES.core.store.get('log').sessions.some((x) => x.id === 'other'), name + ': nothing on the device is deleted');
@@ -224,7 +234,7 @@ export const tests = {
     assert.equal(lr.v, 1, 'kept at its old version (never stamped v2)');
     for (const f of V1_LEARNER) if (lr1[f] !== undefined) assert.deepEqual(lr[f], lr1[f], 'learner.' + f + ' kept');
     for (const f of V2_MAPS) assert.ok(lr[f] && typeof lr[f] === 'object', 'learner.' + f + ' present for the app (in memory)');
-    assert.equal(ES.core.store.get('log').v, 2, 'the other records migrate as usual');
+    assert.equal(ES.core.store.get('log').v, SC3('log'), 'the other records migrate as usual');
     const raw = st.getItem('earshot.v1.learner');
     assert.equal(ES.core.store.set('learner', Object.assign(lr, { n: lr.n + 5 })), false, 'a write of it is refused');
     assert.equal(st.getItem('earshot.v1.learner'), raw, 'the stored original stays as it was');
@@ -242,7 +252,7 @@ export const tests = {
     // a version whose step works: the untouched original migrates
     const later = env.spawn({ storage: st });
     await later.ES.core.store.init();
-    assert.equal(later.ES.core.store.get('learner').v, 2);
+    assert.equal(later.ES.core.store.get('learner').v, SC3('learner'));
     assert.deepEqual(later.ES.core.store.get('learner').v1days, daysOf(recOf(SAVE_100, 'log')));
     assert.ok(later.ES.core.store.status().saved);
   }

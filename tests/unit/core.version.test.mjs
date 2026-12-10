@@ -5,6 +5,13 @@ import { SAVE_100, BACKUP_100 } from './core-saves.mjs';
 export const scripts = ['js/core/ns.js', 'js/core/util.js', 'js/core/rng.js', 'js/core/store-schema.js', 'js/core/store-merge.js', 'js/core/store.js', 'js/engine/migrate.js'];
 const V2 = ['learner', 'log', 'trials'];
 
+/** A 1.0 profile as store v3 reads it: version 2 and the 1.2 surprise and scene-change settings at their defaults. */
+function plus12(ES, p) {
+  const SC = ES.core.storeSchema, F = SC.descOf('profile').fields.settings.fields, o = JSON.parse(JSON.stringify(p));
+  o.v = SC.current('profile');
+  o.settings.surprise = SC.defaults(F.surprise); o.settings.changes = SC.defaults(F.changes);
+  return o;
+}
 const KEYS = Object.keys(SAVE_100).map((k) => k.replace('earshot.v1.', ''));
 const recOf = (k) => JSON.parse(SAVE_100['earshot.v1.' + k]).rec;
 function load(env) {
@@ -16,14 +23,14 @@ function load(env) {
 export const tests = {
   // 1.1 test builds say '1.1.0-dev' (lead, 2026-12-03), so their playtest reports are told apart from 1.0.1; the
   // release sets 1.1.0. Saves written by 1.0.0 and 1.0.1 still load (below and core.v2.test.mjs).
-  'the app version is 1.1.0'(ES, assert) {
-    assert.equal(ES.VERSION, '1.1.0');
+  'the app version is 1.2.0 (test builds: 1.2.0-dev)'(ES, assert) {
+    assert.match(ES.VERSION, /^1\.2\.0(-dev)?$/);
   },
-  'the 1.0.0 fixture: profile and game are current; learner, log and trials step up to store v2'(ES, assert) {
+  'the 1.0.0 fixture: profile and game need no step; learner, log and trials step up to the current store'(ES, assert) {
     for (const k of KEYS) {
       const m = ES.core.storeSchema.migrate(k, recOf(k));
       assert.equal(m.newer, false, k + ' is not from a newer version');
-      if (V2.includes(k)) assert.equal(m.rec.v, 2, k + ' migrates to v2');
+      if (V2.includes(k)) assert.equal(m.rec.v, ES.core.storeSchema.current(k), k + ' migrates to the current version (store v3 since 1.2)');
       else assert.deepEqual(m.rec, recOf(k), k + ' needs no migration');
     }
   },
@@ -36,6 +43,7 @@ export const tests = {
     assert.ok(!s.readOnly && !s.newerVersion, 'not read-only, not newer');
     for (const k of KEYS) {
       const got = ES.core.store.get(k), want = recOf(k);
+      if (k === 'profile') { assert.deepEqual(plus12(ES, want), got, 'profile reads back as 1.0.0 wrote it, plus the 1.2 settings at their defaults'); continue; }
       if (!V2.includes(k)) { assert.deepEqual(got, want, k + ' reads back as 1.0.0 wrote it'); continue; }
       for (const f of Object.keys(want).filter((f) => f !== 'v' && f !== 'sessions')) assert.deepEqual(got[f], want[f], k + '.' + f + ' kept');
     }
@@ -45,12 +53,12 @@ export const tests = {
     const { st, ES } = load(env);
     await ES.core.store.init();
     assert.equal(ES.core.store.update('profile', (p) => { p.settings.theme = 'light'; }), true);
-    const want = recOf('profile');
+    const want = plus12(ES, recOf('profile'));
     want.settings.theme = 'light';
     assert.deepEqual(JSON.parse(st.getItem('earshot.v1.profile')).rec, want);
     for (const k of KEYS.filter((x) => x !== 'profile')) assert.equal(st.getItem('earshot.v1.' + k), SAVE_100['earshot.v1.' + k], k + ' untouched');
   },
-  async 'a 1.0.0 backup imports whole; an export from this build says 1.1.0'(ES0, assert, env) {
+  async 'a 1.0.0 backup imports whole; an export from this build says its version'(ES0, assert, env) {
     const { ES } = env.spawn({ storage: env.makeStorage() });
     await ES.core.store.init();
     const res = ES.core.store.importAll(JSON.stringify(BACKUP_100));
@@ -62,6 +70,6 @@ export const tests = {
     const out = ES.core.store.exportAll();
     assert.equal(out.format, 'earshot-backup');
     assert.equal(out.fv, 1);
-    assert.equal(out.appVersion, '1.1.0');
+    assert.equal(out.appVersion, ES.VERSION);
   }
 };

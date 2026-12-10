@@ -1,5 +1,6 @@
 /* ES.core.storeSchema.mergeLearner / compactLog — store hooks for two records (RV M1, M10), used by the learner and
-   log schemas in store-schema.js — and the store's v2 (Earshot 1.1, CONTRACTS-v1.1 §0 and §3). Pure.
+   log schemas in store-schema.js — the store's v2 (Earshot 1.1, CONTRACTS-v1.1 §0 and §3) and its v3 (Earshot 1.2,
+   CONTRACTS-v1.2 §2.4: surprise and scene-change settings, pressure runs, Wild Night, three-year caps; at the end). Pure.
    Store v2: learner, log and trials move to schema 2. The steps from v1 are the engine's (js/engine/migrate.js:
    ES.engine.migrate.learner(rec, log), .log(rec), .trials(rec)), looked up when a record is read, because the engine
    loads after the core; without the engine a record keeps its fields and only its version changes. A 1.0 or 1.0.1
@@ -75,10 +76,11 @@
   SC.MIGRATIONS.log = { 1: function (rec) { var M = engineMigrate(); return M ? M.log(rec) : rec; } };
   SC.MIGRATIONS.trials = { 1: function (rec) { var M = engineMigrate(); return M ? M.trials(rec) : rec; } };
   /* One storage budget for every record together (RV11-code M1): BUDGET_CHARS characters of JSON, under the 2.5 M a
-     browser may allow per site. Shares (largest first): the log 700 K, trial rows 600 K, the Lab's runs, the game record
-     and the learner (their own caps keep each near 150–250 K after a year of daily play), the session in progress, a
-     test build's playtest lists (150 K: store-schema.js) and the small records. tests/unit/core.budget.test.mjs plays a
-     simulated year of daily 1.1 sessions against a 2.5 M-character quota. */
+     browser may allow per site. Shares (largest first; store v3, B-08, for three years of daily play): trial rows
+     600 K, the log 580 K, the Lab's runs 300 K, the game record (its window of recent trials included) and the learner
+     (their own caps keep each near 150–250 K), a test build's playtest lists (150 K: store-schema.js), pressure runs
+     30 K, Wild Nights about 22 K, the session in progress and the small records. tests/unit/core.budget.test.mjs plays
+     three simulated years of daily sessions against a 2.5 M-character quota. */
   var BUDGET_CHARS = 2200000;
   // v2 trial rows are wider (B6: condition, clips, maskers' words, the noise mix…). The ring keeps its 3,000 rows in
   // TRIALS_MAX_CHARS: the newest TRIALS_FULL_CHARS of them whole, older ones slimmed by the engine (its row format:
@@ -144,6 +146,11 @@
   LF.trace = T.map(T.obj({}, { merge: 'newest', by: 'at' }));
   // A3 (fix-2): heard items per exercise; counts and hearings by the larger value
   LF.items = T.map(T.any({}, { merge: 'fn', fn: mergeItems }));
+  // store v3 (engine12, requests 2026-12-10 22:32 UTC): the events ladder per exercise (ev), scene changes and switches per
+  // context (scn), surprise dose blocks (evb, one key 'b'); each by the newer `at` per key
+  LF.ev = T.map(T.obj({}, { merge: 'newest', by: 'at' }));
+  LF.scn = T.map(T.obj({}, { merge: 'newest', by: 'at' }));
+  LF.evb = T.map(T.obj({}, { merge: 'newest', by: 'at' }));
 
   // The learner is saved from the engine's in-memory state, which may predate records another tab wrote; saving
   // merges per record instead of replacing the whole object (RV M1): newer `at` per dial and condition, more
@@ -178,7 +185,7 @@
     if (!inc.seed && cur.seed) out.seed = cur.seed;
     // 1.1 maps (only where either side has them, so a v1 record stays as it was)
     var V2 = { days: mergeDays, stage: mergeStage, sched: byAt, lvl: mergeLvl, mast: mergeMast, cseen: max, v1days: max, tvoice: theirs, bday: theirs, unlock: theirs,
-      bedx: byAt, fmt: byAt, fa: byAt, ep: byAt, rt: longer, conf: theirs, trace: byAt, items: mergeItems,
+      bedx: byAt, fmt: byAt, fa: byAt, ep: byAt, rt: longer, conf: theirs, trace: byAt, items: mergeItems, ev: byAt, scn: byAt, evb: byAt,
       live: function (a, b) { var o = U.isObj(a) ? U.copy(a) : {}; if (U.isObj(b)) Object.keys(b).forEach(function (k) { if (!U.badKey(k) && !has(o, k)) o[k] = b[k]; }); return o; } };
     Object.keys(V2).forEach(function (f) { if (U.isObj(cur[f]) || U.isObj(inc[f])) per(f, V2[f]); });
     // confusions in the saving side's order (its most recent last; CONF_KEEP keeps the end), the other side's own first
@@ -199,7 +206,7 @@
      summary per set, except each exercise's newest KEEP_SETS sets, which stay whole wherever they are (the plateau check
      reads its window's averages, foci and warm-ups; a rarely played exercise's window reaches far back). The log is
      capped by size too (LOG_MAX_CHARS, the oldest summaries going first), so a year of daily sessions fits its share. */
-  var KEEP_FULL = 100, KEEP_SETS = 16, LOG_MAX_CHARS = 700000;
+  var KEEP_FULL = 60, KEEP_SETS = 16, LOG_MAX_CHARS = 580000;
   function compactSet(t) {
     var e = { ex: t.ex, n: t.n, correct: t.correct };
     if (t.focus) e.focus = t.focus;
@@ -211,9 +218,15 @@
     if (typeof t.answered === 'number') e.answered = t.answered;                // set-aside trials (L5: n counts the scored)
     if (num(t.heard) > 0) e.heard = t.heard;                                     // listen-only items (1.1, B1)
     if (U.isObj(t.trace) && num(t.trace.b) > 0) e.trace = { b: t.trace.b };     // Seek Trace boards: not Search trials (D8)
+    V3_SET.forEach(function (k) { if (t[k] !== undefined && t[k] !== null && t[k] !== false) e[k] = t[k]; });   // store v3 (1.2)
     return e;
   }
+  /* 1.2 set fields kept in a compacted set (store v3): ev (event tallies of a surprise set: B10, C4), tags (words right
+     and scored during / after / clear of events and changes), act (coping actions used, C1), notice (C2), tense (C3 taps),
+     stopped (the stop control ended the set's surprises), storm (E2) and surprise (the set's surprise mode). */
+  var V3_SET = ['ev', 'tags', 'act', 'notice', 'tense', 'stopped', 'storm', 'surprise'];
   var COMPACT = { ex: 1, n: 1, correct: 1, focus: 1, idx: 1, fv: 1, partial: 1, kind: 1, venue: 1, week: 1, pb: 1, learn: 1, answered: 1, heard: 1, trace: 1 };
+  V3_SET.forEach(function (k) { COMPACT[k] = 1; });
   function isCompact(t) { for (var k in t) if (Object.prototype.hasOwnProperty.call(t, k) && !COMPACT[k]) return false; return true; }
   /** An older session as its summary; `keep(set)` names the sets that stay whole. Idempotent. */
   function compactSession(x, keep) {
@@ -253,8 +266,144 @@
     return arr;
   }
 
+  /* ---- store v3 (Earshot 1.2; CONTRACTS-v1.2 §2.4; plan B7, C1–C5, E1 and G B-08). Versions: profile 2, learner 3,
+     log 3, trials 3; new records `pressure` (C5 pressure runs) and `wild` (E1 Wild Night results), 1 each; lab, game,
+     diary, missions, session and playtest keep theirs. A 1.1 save loads without loss: every field stays as it was, the
+     profile gains the surprise and scene-change settings at their defaults (surprises off for everyone, every kind on),
+     the learner, log and trial rows take the engine's v2 → v3 steps when it has them (ES.engine.migrate.v3: learner,
+     log, trials), else only their version changes (a row column a 1.1 row lacks reads as null). The bumps keep a 1.1 tab
+     (an old cached page) from writing over 1.2 fields: it meets a newer schema and goes read-only. */
+  var SURPRISE_KINDS = ['siren', 'horn', 'alarm', 'impact', 'cheer', 'shout', 'callout', 'jump'];
+  var CHANGE_KINDS = ['swell', 'join', 'walk'];
+  var MODES = ['off', 'soft', 'full'];
+  // Two sides that both changed the mode or the call sign (two tabs, or a backup imported over this device's choice):
+  // the side the player changed last (`at`, stamped on every settings change) wins; on a tie the milder mode, so a
+  // conflict never turns surprises on or up by itself (CONTRACTS-v1.2 §0). A kind or scene change switched off on
+  // either side of a merge without a common base stays off (opt-outs stick).
+  function milder(a, b) { var ia = MODES.indexOf(a), ib = MODES.indexOf(b); return ia < 0 ? b : ib < 0 ? a : ia <= ib ? a : b; }
+  function stamped(tie) {
+    return function (a, b, ctx) {
+      var u = ctx && ctx.up, ta = u && U.isObj(u.ours) ? num(u.ours.at) : 0, tb = u && U.isObj(u.theirs) ? num(u.theirs.at) : 0;
+      return ta !== tb ? (ta > tb ? a : b) : tie(a, b);
+    };
+  }
+  function bothOn(a, b) { return a !== false && b !== false; }
+  function switches(keys) { var f = {}; keys.forEach(function (k) { f[k] = T.bool(true, { merge: 'fn', fn: bothOn }); }); return T.obj(f); }
+  /** Times (ms) from two tabs: the union, oldest first, the last `cap`. */
+  function unionTimes(cap) {
+    return function (a, b) {
+      var s = {};
+      [a, b].forEach(function (x) { (Array.isArray(x) ? x : []).forEach(function (t) { if (typeof t === 'number' && isFinite(t)) s[t] = 1; }); });
+      var out = Object.keys(s).map(Number).sort(function (x, y) { return x - y; });
+      return out.length > cap ? out.slice(out.length - cap) : out;
+    };
+  }
+  /** A map finish that keeps the `cap` entries with the newest `at` (ties: the larger key). */
+  function newestEntries(cap) {
+    return function (m) {
+      var ks = Object.keys(m);
+      if (ks.length <= cap) return m;
+      var keep = ks.map(function (k) { return [k, U.isObj(m[k]) ? num(m[k].at) : 0]; })
+        .sort(function (x, y) { return y[1] - x[1] || (x[0] < y[0] ? 1 : x[0] > y[0] ? -1 : 0); }).slice(0, cap);
+      var o = {};
+      keep.forEach(function (p) { o[p[0]] = m[p[0]]; });
+      return o;
+    };
+  }
+  /** Wild Night results of one week from two tabs: the fuller run (more trials answered), then the newer. */
+  function fuller(a, b) {
+    if (!U.isObj(a)) return b; if (!U.isObj(b)) return a;
+    if (num(a.n) !== num(b.n)) return num(a.n) > num(b.n) ? a : b;
+    return num(b.at) >= num(a.at) ? b : a;
+  }
+
+  var PS = SC.SCHEMAS.profile.desc.fields.settings.fields;
+  // B7: the surprise layer, off until the player opts in. kinds: a switch per event kind; myCall: "your call sign" for
+  // notice-then-return (C2); sampleAt / briefedAt: when the sample event was heard and the briefing read; unlocked: the
+  // day each venue family opened for surprises (the engine says which are open; the shell records the first day and
+  // shows its Home card once); stops: the last times the stop control was used (a safety signal, R19 §5.4 and §8.2).
+  PS.surprise = T.obj({
+    mode: T.en(MODES, 'off', { merge: 'fn', fn: stamped(milder) }),
+    at: T.num(0, { min: 0, merge: 'max' }),
+    kinds: switches(SURPRISE_KINDS),
+    myCall: T.str('', { max: 40, merge: 'fn', fn: stamped(function (a, b) { return a || b; }) }),
+    sampleAt: T.num(0, { min: 0, merge: 'max' }),
+    briefedAt: T.num(0, { min: 0, merge: 'max' }),
+    unlocked: T.map(T.str('', { max: 40, merge: 'fn', fn: earlierDay })),
+    stops: T.nums({ min: 0, cap: 20, merge: 'fn', fn: unionTimes(20) })
+  });
+  PS.changes = switches(CHANGE_KINDS);                     // A2: per-kind opt-outs for the scene changes (on by default)
+  SC.SCHEMAS.profile.v = 2;
+  SC.SCHEMAS.learner.v = 3; SC.SCHEMAS.log.v = 3; SC.SCHEMAS.trials.v = 3;
+  function engineV3(key) { var M = ES.engine && ES.engine.migrate && ES.engine.migrate.v3; return M && typeof M[key] === 'function' ? M[key] : null; }
+  ['learner', 'log', 'trials'].forEach(function (key) {
+    SC.MIGRATIONS[key][2] = function (rec) { var fn = engineV3(key); return fn ? fn(rec) : rec; };
+  });
+  // C5: pressure runs (one counted attempt a day at a target the player picked; a miss loses nothing). goal: the
+  // target picked ({ex, target, at}); runs: {id, at, day, ex, …} as the game writes them, joined by id between tabs.
+  var PRESSURE_CAP = 200, PRESSURE_CHARS = 30000, WILD_WEEKS = 160;
+  SC.SCHEMAS.pressure = { v: 1, desc: T.obj({
+    goal: T.any(null, { merge: 'newest', by: 'at' }),
+    runs: T.list(T.obj({ id: T.str(''), at: T.num(0, { min: 0 }), day: T.str(''), ex: T.str('') }, { merge: 'newest', by: 'at' }),
+      { id: 'id', sort: 'at', cap: PRESSURE_CAP, finish: SC.capChars(PRESSURE_CHARS) })
+  }) };
+  // E1: Wild Night, one entry per week key ({at, n, …} as the game writes it), the newest WILD_WEEKS weeks.
+  SC.SCHEMAS.wild = { v: 1, desc: T.obj({
+    weeks: T.map(T.obj({ at: T.num(0, { min: 0 }) }, { merge: 'fn', fn: fuller }), { finish: newestEntries(WILD_WEEKS) })
+  }) };
+
+  /* B-08 (one budget over three years): the Lab keeps its newest runs whole (LAB_FULL_CHARS); older runs are kept
+     slimmed: every field but the per-trial rows, which shrink to the item codes the Lab must not repeat (`codes`, from
+     the ledger's CODE column). ES.lab.records.slim(run), when the Lab has it, does the slimming instead. Baselines stay
+     whole. Past LAB_MAX_CHARS the oldest slimmed runs that are not baselines go. The game's weekly entries keep the
+     newest WEEKLY_KEEP weeks. */
+  var LAB_FULL_CHARS = 100000, LAB_MAX_CHARS = 300000, WEEKLY_KEEP = 104;
+  function codeCol() { var G = ES.lab && ES.lab.ledger; return G && G.COL && typeof G.COL.CODE === 'number' ? G.COL.CODE : 7; }
+  function slimRun(r) {
+    var R = ES.lab && ES.lab.records;
+    if (R && typeof R.slim === 'function') { try { return R.slim(r) || r; } catch (e) { return r; } }
+    if (!U.isObj(r) || !Array.isArray(r.trials) || !r.trials.length) return r;
+    var c = codeCol(), codes = [];
+    r.trials.forEach(function (t) { var x = Array.isArray(t) ? t[c] : null; if (typeof x === 'number' && isFinite(x) && codes.indexOf(x) < 0) codes.push(x); });
+    var o = {};
+    Object.keys(r).forEach(function (k) { if (k !== 'trials') o[k] = r[k]; });
+    o.trials = [];
+    if (codes.length) o.codes = codes;
+    o.slim = 1;
+    return o;
+  }
+  function isBaseline(r) { return U.isObj(r) && r.kind === 'baseline'; }
+  function compactLab(arr) {
+    var total = 0, out = arr, size = function (x) { return JSON.stringify(x).length + 1; };
+    for (var i = arr.length - 1; i >= 0; i--) {
+      var r = arr[i], len = size(r);
+      if (total + len > LAB_FULL_CHARS && !isBaseline(r)) {
+        var r2 = slimRun(r);
+        if (r2 !== r) { if (out === arr) out = arr.slice(); out[i] = r2; len = size(r2); }
+      }
+      total += len;
+    }
+    if (total <= LAB_MAX_CHARS) return out;
+    var drop = {};
+    for (var j = 0; j < out.length && total > LAB_MAX_CHARS; j++) {
+      if (isBaseline(out[j]) || !(out[j] && out[j].slim)) continue;
+      drop[j] = 1; total -= size(out[j]);
+    }
+    return out.filter(function (x, k) { return !drop[k]; });
+  }
+  SC.SCHEMAS.lab.desc.fields.runs.finish = compactLab;
+  SC.SCHEMAS.game.desc.fields.weekly.finish = function (m) {
+    var ks = Object.keys(m).sort();
+    if (ks.length <= WEEKLY_KEEP) return m;
+    var o = {};
+    ks.slice(ks.length - WEEKLY_KEEP).forEach(function (k) { o[k] = m[k]; });
+    return o;
+  };
+
   SC.mergeLearner = mergeLearner;
   SC.compactLog = compactLog;
+  SC.V3 = { SURPRISE_KINDS: SURPRISE_KINDS, CHANGE_KINDS: CHANGE_KINDS, MODES: MODES, LAB_FULL_CHARS: LAB_FULL_CHARS, LAB_MAX_CHARS: LAB_MAX_CHARS,
+    WEEKLY_KEEP: WEEKLY_KEEP, PRESSURE_CAP: PRESSURE_CAP, WILD_WEEKS: WILD_WEEKS, slimRun: slimRun, compactLab: compactLab, milder: milder };
   SC.mergeDays = mergeDays;
   SC.KEEP_FULL = KEEP_FULL;
   SC.KEEP_SETS = KEEP_SETS;

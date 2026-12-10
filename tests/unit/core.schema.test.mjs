@@ -5,7 +5,7 @@ export const tests = {
   'defaults for every key carry v and the documented fields'(ES, assert) {
     const SC = ES.core.storeSchema;
     const p = SC.defaultRecord('profile');
-    assert.equal(p.v, 1);
+    assert.equal(p.v, SC.current('profile'));
     assert.equal(p.settings.mode, 'edge');
     assert.equal(p.settings.sessionMin, 15);
     assert.equal(p.settings.theme, 'system');
@@ -100,8 +100,9 @@ export const tests = {
   },
   'migrate flags newer records and leaves current ones alone'(ES, assert) {
     const SC = ES.core.storeSchema;
-    assert.equal(SC.migrate('profile', { v: 2 }).newer, true);
+    assert.equal(SC.migrate('profile', { v: SC.current('profile') + 1 }).newer, true);
     assert.equal(SC.migrate('profile', { v: 1, a: 1 }).newer, false);
+    assert.equal(SC.migrate('profile', { v: SC.current('profile'), a: 1 }).newer, false);
     assert.equal(SC.migrate('profile', { a: 1 }).rec.a, 1);
   }
 };

@@ -227,10 +227,13 @@
   function mergeKeys(descOf, base, ours, theirs, ctx) {
     var out = {}, b = U.isObj(base) ? base : {};
     var keys = Object.keys(ours).concat(Object.keys(theirs).filter(function (k) { return !has(ours, k); }));
+    // a field's own rule may read its siblings (store v3: the surprise mode follows the side changed last, `at`)
+    var cctx = Object.create(ctx || null);
+    cctx.up = { base: base, ours: ours, theirs: theirs };
     keys.forEach(function (k) {
       if (U.badKey(k)) return;
       var v = merge3(descOf(k), has(b, k) ? b[k] : undefined, has(ours, k) ? ours[k] : undefined,
-        has(theirs, k) ? theirs[k] : undefined, ctx);
+        has(theirs, k) ? theirs[k] : undefined, cctx);
       if (v !== undefined) out[k] = v;
     });
     return out;
@@ -401,9 +404,11 @@
     return out;
   }
   function defaultRecord(key) { var r = defaults(descOf(key)); r.v = current(key); return r; }
+  /** Three-way merge of a record; the result is repaired to the schema again, so caps and finishes that a merge of two
+      maps does not apply (map finishes, B-08) hold after it. */
   function mergeRecord(key, base, ours, theirs, ctx) {
     var out = merge3(descOf(key), base, ours, theirs, ctx);
-    if (U.isObj(out)) out.v = current(key);
+    if (U.isObj(out)) { out = sanitize(descOf(key), out); out.v = current(key); }
     return out;
   }
 
