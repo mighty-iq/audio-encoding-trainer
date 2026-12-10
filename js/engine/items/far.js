@@ -50,9 +50,10 @@
     return out;
   }
   function rtLevel(rt) { var d = E.dialDef('far', 'rt60'), bi = 0; d.values.forEach(function (v, i) { if (Math.abs(v - rt) < Math.abs(d.values[bi] - rt)) bi = i; }); return bi; }
-  function measuredRoom(rng, lvl, distM) {
+  function measuredRoom(rng, lvl, distM, ps) {
     var out = [];
     X.drawable(X.idx().rirs || []).forEach(function (id) {
+      if (ps && E.heldout && E.heldout.has(ps, id)) return;     // 1.2 D3: a room this player's seed holds out
       var c = X.clip(id), rm = c && c.room;
       if (!rm || !X.ROOM_LEN[rm.size] || !(+c.rt60 > 0) || distM > 0.8 * X.ROOM_LEN[rm.size]) return;
       var L = rtLevel(+c.rt60);
@@ -111,7 +112,7 @@
       if (last.ir && distM <= 0.8 * X.ROOM_LEN[last.size] && rtLevel(last.rt60) === Math.round(dials.rt60)) { room.ir = last.ir; room.rt60 = last.rt60; if (last.name) room.name = last.name; measured = { id: last.ir }; }
     } else {
       // D3: a new room is a measured one on MEASURED.p + variety × MEASURED.k of the draws, when one fits
-      var mr = rng.fork('measured').next() < MEASURED.p + MEASURED.k * breadth ? measuredRoom(rng.fork('measured-pick'), Math.round(dials.rt60), distM) : null;
+      var mr = rng.fork('measured').next() < MEASURED.p + MEASURED.k * breadth ? measuredRoom(rng.fork('measured-pick'), Math.round(dials.rt60), distM, E.heldout ? E.heldout.seedOf(ctx) : null) : null;
       if (mr) {
         measured = mr; dials.rt60 = mr.L; rt = Math.round(mr.c.rt60 * 100) / 100;
         room = { rt60: mr.c.rt60, dist: distM, size: mr.c.room.size, seed: 1 + C.ri(rng.fork('measured-seed'), 9999), ir: mr.id, name: mr.c.room.name };

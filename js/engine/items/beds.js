@@ -77,6 +77,10 @@
     // only recordings whose pack is in now (or in a fromPacks scope): a set never waits for a pack (items/data.js)
     var okP = X().packTest ? X().packTest() : null;
     var cand = candidates(o.kinds).filter(function (c) { var cl = X().clip(c.id); return !okP || !cl || okP(cl.pack || ''); });
+    // 1.2 D3 (heldout.js): never a recording this player's seed holds out of training (the generation's own context when
+    // the caller passed none)
+    var cur = I.common && I.common.current ? I.common.current() : null, ps = E.heldout ? E.heldout.seedOf(o.ctx || (cur && cur.ctx)) : null;
+    if (ps) cand = cand.filter(function (c) { return !E.heldout.has(ps, c.id); });
     var lr = lrOf(o.ctx), t = clock(lr), secs = Math.max(P.STEP, +o.secs || 3), best = null, ties = 0, room = P.LIMIT - hearings(o);
     if (!cand.length) return null;
     var pref = {}; (o.prefer || []).forEach(function (k) { pref[k] = 1; });

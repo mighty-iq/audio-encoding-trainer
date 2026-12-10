@@ -172,7 +172,8 @@
     if (S.mode === 'off' || !S.unlocked[fam]) return null;
     var lr = sc.lr, r = rec(lr, sc.ex, true), today = sc.day || dayOf(lr), moved = move(lr, sc.ex, r, S, today);
     var rung = S.mode === 'soft' ? Math.min(r.r, P.SOFT_MAX) : r.r, rng = ES.core.rng(String(sc.seed) + ':events');
-    var kinds = P.LADDER[rung].kinds.filter(function (k) { return S.kinds[k] !== false && P.HELD.indexOf(k) < 0; });
+    // never a Lab-only kind, nor the trainable kind this player's seed holds out (heldout.js, D3)
+    var kinds = P.LADDER[rung].kinds.filter(function (k) { return S.kinds[k] !== false && P.HELD.indexOf(k) < 0 && !(E.heldout && E.heldout.kindHeld(sc.playerSeed, k)); });
     var rate = rng.next() < P.NONE || !kinds.length ? 0 : P.RATES[Math.floor(rng.next() * P.RATES.length)];
     // C5 pressure run (composure.js): every trial after the first two carries an event, never a set without
     var pres = opts && opts.pressure && typeof opts.pressure === 'object' ? opts.pressure : null;
