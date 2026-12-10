@@ -32,6 +32,7 @@
         'How loud: you choose Soft or Full in a moment, after hearing the loudest one. They start gentle and grow as you hold the voice through them, and step back down when you stop them or find them hard.',
         'Where: ' + SU().FAMILIES.crowd + ' once Crowd is ready, Far once Far is ready. Never in tutorials, the Lab’s check-ins or the daily minute.'
       ]),
+      SU().testOpen() ? U.el('p', { class: 'hint', 'data-test-open': '' }, SU().TEST_LINE) : null,
       U.el('p', { class: 'hint surprise-who', 'data-surprise-who': '' }, SU().WHO),
       nav(next('Hear the loudest one'), leave())
     ]);
@@ -172,6 +173,7 @@
           ES.ui.toast(v === 'off' ? 'Surprises off' : 'Surprises: ' + (v === 'soft' ? 'Soft' : 'Full'));
         }),
         modeHint, where,
+        SU().testOpen() ? U.el('p', { class: 'hint', 'data-test-open': '' }, SU().TEST_LINE) : null,
         U.el('div', { class: 'row-buttons' }, [
           ES.ui.button('Hear the loudest one', { small: true, attrs: { 'data-sample-play': '' }, onClick: function () {
             var mm = SU().mode() === 'soft' ? 'soft' : 'full';

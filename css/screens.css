@@ -375,3 +375,13 @@
 .answer-cope { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .key-notice[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .trial-body[data-state="feedback"] .answer-cope { display: none; }
+/* breathing reset (js/ui/breathe.js; C3): between sets only; still for reduced motion */
+.breathe-stage { display: grid; justify-items: center; gap: 6px; margin: 10px 0 4px; }
+.breathe-ring { width: 72px; height: 72px; border-radius: 50%; border: 2px solid var(--blue); transform: scale(0.7); transition: transform 4s ease-in-out; }
+.breathe-ring.is-in { transform: scale(1.15); }
+.breathe-ring:not(.is-in) { transition-duration: 6s; }
+.breathe-ring.is-still, .breathe-ring.is-still.is-in { transform: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .breathe-ring, .breathe-ring.is-in { transform: none; transition: none; } }
+.breathe-word { margin: 0; font-size: var(--fs-3); font-weight: 600; }
+.surprise-res .row-buttons { align-items: center; }
+.surprise-res .surprise-stop-row { margin: 0; }

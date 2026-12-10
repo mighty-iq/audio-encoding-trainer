@@ -272,8 +272,68 @@ def event_trials(h, c, size):
     pg.context.close()
 
 
+def test_build(h, c):
+    """A test build (lead, 2026-12-10): every family open from the first launch: the Home card at once, the line on the
+    flow, and after opting in the first Crowd set plans surprises; a release build of the same fresh player does not."""
+    for tb in (True, False):
+        tag = 'test build' if tb else 'release build'
+        tab = new_tab(h.browser, viewport=(390, 844), real=True, touch=True, config={'testBuild': True} if tb else None,
+                      init=preset({'profile': {'v': 2, 'welcomeSeen': 1, 'tutorials': TUTORIALS, 'settings': {'volumeSet': 1}}}))
+        pg = tab.page
+        pg.goto(file_url())
+        wait_ready(pg, 30000)
+        close_sheets(pg)
+        c.eq(pg.evaluate('ES.TEST_BUILD'), tb, f'{tag}: the build flag')
+        c.eq(pg.locator('[data-surprise-card]').count(), 1 if tb else 0, f'{tag}: the Home card ' + ('at once' if tb else 'waits for a family'))
+        pg.evaluate("ES.core.router.go('surprises')")
+        pg.wait_for_selector('[data-surprise-screen="what"]', timeout=5000)
+        c.eq(pg.locator('[data-test-open]').count(), 1 if tb else 0, f'{tag}: the test-build line')
+        pg.click('[data-surprise-next]')
+        pg.click('[data-surprise-next]')
+        pg.click('[data-brief-ok]')
+        pg.click('[data-surprise-next]')
+        pg.click('[data-surprise-next]')
+        pg.click('[data-surprise-finish]')
+        pg.wait_for_selector('[data-surprise-screen="done"]', timeout=5000)
+        c.eq(sorted(pg.evaluate("Object.keys(ES.ui.surprise.get().unlocked)")), ['crowd', 'far'] if tb else [], f'{tag}: families recorded open')
+        pg.evaluate("() => { ES.engine.planner.session = function () { return { sets: [{ exId: 'crowd', trials: 3 }, { exId: 'crowd', trials: 3 }] }; }; ES.ui.session.start(); }")
+        pg.wait_for_function("() => ES.core.router.current().name === 'play'", timeout=15000)
+        wait_state(pg, 'answer', 60000)
+        plan = pg.evaluate("() => { const s = ES.ui.session.currentSet(); return s.sc && s.sc.set.ev ? { rung: s.sc.set.ev.rung, mode: s.sc.set.ev.mode } : null; }")
+        c.ok((plan is not None and plan['mode'] == 'soft') if tb else plan is None, f'{tag}: the first Crowd set ' + ('plans surprises' if tb else 'plans none'), plan)
+        if tb:
+            pg.evaluate("() => { const s = ES.ui.session.currentSet(); s.sc.set.ev.at[2] = 1; }")    # the set's third trial carries one
+            for i in range(3):
+                if i:
+                    wait_state(pg, 'answer', 60000)
+                answer_current(pg, True)
+                wait_state(pg, 'feedback', 10000)
+                pg.wait_for_function("() => !document.querySelector('.trial-body').hasAttribute('data-playing')", timeout=30000)
+                if pg.evaluate("ES.core.router.current().name") == 'play' and pg.locator('[data-next]').count():
+                    pg.click('[data-next]')
+            pg.wait_for_function("() => ES.core.router.current().name === 'results'", timeout=30000)
+            close_sheets(pg)
+            c.ok(pg.locator('.results h1').count() == 1, f'{tag}: Results opens after a surprise set')
+            c.ok(pg.locator('[data-surprise-res]').count() == 1, f'{tag}: the surprise card between sets')
+            c.ok('Surprises in this set' in pg.inner_text('[data-surprise-res]'), f'{tag}: what the surprises did', pg.inner_text('[data-surprise-res]')[:200])
+            c.ok(pg.locator('[data-surprise-res] [data-surprise-stop]').count() == 1, f'{tag}: the stop control before the next set')
+            shot(pg, 'surprise-results-390x844')
+            pg.click('[data-breathe]')
+            pg.click('[data-breathe-min="1"]')
+            pg.wait_for_timeout(300)
+            c.ok('Breathe in' in pg.inner_text('[data-breathe-word]'), f'{tag}: the breathing reset runs', pg.inner_text('[data-breathe-word]'))
+            c.eq(pg.inner_text('[data-breathe-count]'), 'Breath 1 of 6', f'{tag}: six breaths a minute')
+            shot(pg, 'surprise-breathe-390x844')
+            pg.click('[data-breathe-stop]')
+            c.eq(pg.locator('.sheet-breathe').count(), 0, f'{tag}: Stop closes it')
+        mine, other = tab.split()
+        c.ok(not mine, f'{tag}: no page errors from shell files', mine[:3])
+        pg.context.close()
+
+
 def run(h):
     c = Checks('surprise')
+    test_build(h, c)
     for size in ((390, 844), (640, 360)):
         event_trials(h, c, size)
     for size in ((390, 844), (640, 360)):

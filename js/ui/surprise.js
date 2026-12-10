@@ -9,6 +9,8 @@
      stops them for the rest of the session (ES.ui.session.pauseEvents), logs the time in settings.surprise.stops (a
      safety signal the engine's ladder steps down on) and offers Settings for more.
    - The sample (B7; R18 §5.1 (3)): one event at a mode's cap, rendered from the engine's sample spec.
+   - Test builds (ES.TEST_BUILD; lead, 2026-12-10): every family counts as open from the first launch, so the owner can
+     switch surprises on and hear them in Crowd within minutes; release builds keep the engine's rule.
    Texts: confident and accurate, no treatment claims (R19 §6.5); numbers come from the engine's own table
    (ES.engine.events.P), so every number on screen matches the code. No health questions; nothing is stored about why
    a player leaves surprises off. MIT licence. */
@@ -101,9 +103,12 @@
   function learner() { return E().learner || null; }
   function today() { return new Date().toDateString(); }
   /** Families open now (the engine's word), recording the day each first opened. → [{id, name, day}] */
+  function testOpen() { return !!ES.TEST_BUILD; }
+  var TEST_LINE = 'Test build: surprises are open from the start in every family. A release build opens each family after a few days of training there.';
   function families() {
     var V = EV(), lr = learner(), ids = [];
-    if (V && typeof V.open === 'function' && lr) { try { ids = V.open(lr) || []; } catch (e) { ids = []; } }
+    if (testOpen()) ids = Object.keys(FAMILIES);
+    else if (V && typeof V.open === 'function' && lr) { try { ids = V.open(lr) || []; } catch (e) { ids = []; } }
     var s = get(), un = s.unlocked || {}, fresh = ids.filter(function (f) { return !un[f]; });
     if (fresh.length) {
       var d = today();
@@ -114,6 +119,7 @@
   }
   /** What a family still needs before surprises come there (the engine's ready()). */
   function pending() {
+    if (testOpen()) { families(); return []; }
     var V = EV(), lr = learner(), open = {};
     families().forEach(function (f) { open[f.id] = 1; });
     return Object.keys(FAMILIES).filter(function (f) { return !open[f]; }).map(function (f) {
@@ -209,5 +215,5 @@
   ES.ui.surprise = { KINDS: KINDS, CHANGES: CHANGES, FAMILIES: FAMILIES, BRIEFING: BRIEFING, WHO: WHO, BET: BET, get: get, changes: changes, mode: mode, on: on,
     save: save, saveChange: saveChange, nums: nums, modeText: modeText, howOften: howOften, families: families, pending: pending, familyOf: familyOf,
     active: active, homeCard: homeCard, forFlow: forFlow, stopNow: stopNow, stopControl: stopControl, sample: sample, stopSample: stopSample,
-    callSigns: callSigns, cap: cap };
+    callSigns: callSigns, cap: cap, testOpen: testOpen, TEST_LINE: TEST_LINE };
 })(window.ES, window);

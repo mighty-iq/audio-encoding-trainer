@@ -64,6 +64,34 @@
     error: 'The set ended here because Earshot could not make its next trials (an error in the app, not your connection or device).',
     material: 'The set ended here because this version of Earshot has no sounds for its next trials (not your connection or device).'
   };
+  /** 1.2 (B7, B9, C3; between sets only): after a set with surprises, what they did to the words (the set record's ev:
+      words during them, in the seconds after, away from them, scored apart), why the surprises moved a step at this
+      set's start, the optional breathing reset, and the stop control while surprises can come in the next set. */
+  var WHY = { stop: 'you used Stop', tense: 'your last taps said very tense', misses: 'they were costing many words', left: 'a surprise set was left early' };
+  function frac(p) { return Array.isArray(p) && p[1] ? p[0] + ' of ' + p[1] : null; }
+  function surpriseCard(S, set, entry) {
+    var SU = ES.ui.surprise;
+    if (!SU || set.demo || S.demo) return null;
+    var ev = entry && entry.ev && typeof entry.ev === 'object' ? entry.ev : null, nx = S.sets[set.index + 1] || null;
+    var stop = nx ? SU.stopControl(nx.exId) : null, had = !!(ev && ev.n > 0);
+    if (!had && !stop) return null;
+    var lines = [];
+    if (had) {
+      var t = ev.tags || {}, parts = [];
+      if (frac(t.during)) parts.push('during them ' + frac(t.during));
+      if (frac(t.after)) parts.push('just after ' + frac(t.after));
+      if (frac(t.clear)) parts.push('away from them ' + frac(t.clear));
+      lines.push(U.el('p', { 'data-surprise-sum': '' }, 'Surprises in this set: ' + ev.n + '.' + (parts.length ? ' Words right: ' + parts.join(' · ') + '.' : '')));
+      if (ev.moved && ev.moved.dir) lines.push(U.el('p', { class: 'hint', 'data-surprise-moved': '' }, ev.moved.dir > 0 ? 'They were a step stronger this set: you held the voice through the last ones.'
+        : 'They were a step gentler this set: ' + (WHY[ev.moved.why] || 'the last ones were hard') + '.'));
+    }
+    if (set.evStopped) lines.push(U.el('p', { class: 'hint' }, 'You stopped the surprises: the rest of this session has none.'));
+    return U.el('section', { class: 'card surprise-res', 'data-surprise-res': '', 'aria-label': 'Surprises' }, lines.concat([
+      U.el('div', { class: 'row-buttons' }, [
+        ES.ui.breathe ? ES.ui.button('Breathing reset', { small: true, attrs: { 'data-breathe': '' }, onClick: function () { ES.ui.breathe.open(); } }) : null,
+        stop
+      ])]));
+  }
   function actionsFor(S, set) {
     var last = set.index + 1 >= S.sets.length;
     return U.el('div', { class: 'actions' }, [
@@ -137,6 +165,7 @@
       interlude,
       set.plateau ? plateauCard(set) : null,
       tipCard(set),
+      surpriseCard(S, set, entry),
       news,
       invites
     ]);
