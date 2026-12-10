@@ -56,16 +56,25 @@
   }
 
   /** Sample requestAnimationFrame intervals for ms (outside stimuli only). → Promise<stats|null> */
+  var GAP_MS = 1000;
   function sampleFrames(where, ms) {
     ms = ms || 1500;
     return new Promise(function (resolve) {
       if (!win.requestAnimationFrame || (win.document && win.document.hidden)) { resolve(null); return; }
-      var d = [], last = 0, t0 = 0;
+      var d = [], last = 0, t0 = 0, done = false, doc = win.document;
+      // 1.2 B-18 (DECISIONS 2026-12-08 09:51: a 10.75 s gap in the owner's report): a sample ends where the page was
+      // hidden or the frames stopped for longer than GAP_MS (a suspended tab, not a frame time), keeping the frames before
+      function finish(v) { if (done) return; done = true; if (doc && doc.removeEventListener) doc.removeEventListener('visibilitychange', onVis); resolve(v); }
+      function onVis() { if (doc.hidden) finish(summarise(where, d)); }
+      if (doc && doc.addEventListener) doc.addEventListener('visibilitychange', onVis);
       function step(t) {
-        if (ES.ui.isQuiet && ES.ui.isQuiet()) { resolve(null); return; }  // a stimulus started: stop at once
+        if (done) return;
+        if (ES.ui.isQuiet && ES.ui.isQuiet()) { finish(null); return; }  // a stimulus started: stop at once
+        if (doc && doc.hidden) { finish(summarise(where, d)); return; }
+        if (t0 && t - last > GAP_MS) { finish(summarise(where, d)); return; }
         if (!t0) t0 = t; else d.push(t - last);
         last = t;
-        if (t - t0 < ms) win.requestAnimationFrame(step); else resolve(summarise(where, d));
+        if (t - t0 < ms) win.requestAnimationFrame(step); else finish(summarise(where, d));
       }
       win.requestAnimationFrame(step);
     }).then(function (st) { if (st) frames(st); return st; });

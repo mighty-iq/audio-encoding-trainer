@@ -30,7 +30,10 @@
     list.forEach(function (w) {
       if (!w) return;
       if (typeof w === 'string') { ex.push(w); return; }
-      if (w.exId) ex.push(w.exId);
+      // 1.2 B-14 (RV11b-code L3b): a fixed-item set (the Daily minute, weekly stops, yardsticks, Wild Night stops with
+      // clipPacks or make) needs exactly its own trials' packs, not its exercise's whole list (first-day beds for nothing)
+      var own = w.plan && (Array.isArray(w.plan.clipPacks) || typeof w.plan.make === 'function');
+      if (w.exId && !own) ex.push(w.exId);
       var p = w.plan && w.plan.packs;
       if (p === 'first') phase = 'first'; else if (p === 'all' && phase !== 'first') phase = null;
       fixedPacks(w).forEach(function (n) { if (clip.indexOf(n) < 0) clip.push(n); });

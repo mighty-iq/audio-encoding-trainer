@@ -28,21 +28,23 @@ export const tests = {
     assert.deepEqual(G.needed('repair'), E.packsNeeded(['repair'], { phase: 'first' }));
     assert.ok(!G.needed('repair').includes('repair'), "a first-day Repair plays the 'first' material");
   },
-  'needed: a fixed set adds its clipPacks (known names only); missing leaves out what is in': (ES, assert) => {
+  // 1.2 B-14: a fixed set needs exactly its own packs, never its exercise's whole list
+  'needed: a fixed set reads only its clipPacks (known names only); missing leaves out what is in': (ES, assert) => {
     if (ES.data.__fixture) return;
     const G = ES.ui.packGate, E = ES.engine;
     const set = { exId: 'crowd', n: 7, plan: { packs: 'all', clipPacks: ['cast', 'echo', 'no-such-pack', 'cast'] } };
-    const got = G.needed(set), want = Array.from(new Set(E.packsNeeded(['crowd'], { phase: null }).concat(['cast', 'echo']))).sort();
+    const got = G.needed(set), want = ['cast', 'echo'];
     assert.deepEqual(got, want);
+    assert.ok(!got.includes('beds') && E.packsNeeded(['crowd'], { phase: null }).some((n) => !got.includes(n)), 'none of Crowd’s other packs');
     assert.deepEqual(got.slice().sort(), got, 'sorted');
     const miss = G.missing(set);
     miss.forEach((n) => assert.ok(!ES.core.loader.present(n), n + ' is not in yet'));
-    assert.ok(miss.includes('cast') && !miss.includes('babble'), 'cast to load, babble (first) already in: ' + miss);
+    assert.ok(miss.includes('cast'), 'cast to load: ' + miss);
     ES.packs.cast = {};
     assert.ok(!G.missing(set).includes('cast'), 'a pack that arrived is not missing');
     delete ES.packs.cast;
   },
-  'needed: a fixed set without clipPacks gets the packs its trials play, made once': (ES, assert) => {
+  'needed: a fixed set without clipPacks gets exactly the packs its trials play, made once': (ES, assert) => {
     if (ES.data.__fixture) return;
     const G = ES.ui.packGate, E = ES.engine;
     let calls = 0;
@@ -53,7 +55,7 @@ export const tests = {
     }
     const plan = { packs: 'all', trials: 6, make(i) { calls++; return JSON.parse(JSON.stringify(trials[i])); } };
     const set = { exId: 'far', n: 6, plan };
-    const want = Array.from(new Set(E.packsNeeded(['far'], { phase: null }).concat(E.packs.packsOf(trials)))).sort();
+    const want = Array.from(new Set(E.packs.packsOf(trials))).sort();
     assert.deepEqual(G.needed(set), want);
     assert.equal(calls, 6, 'every trial made once');
     G.needed(set); G.missing(set);

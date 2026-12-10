@@ -17,9 +17,10 @@
 
   // The accent family is voices from speech models built for other languages reading English phonemes, ordered by how
   // hard a speech recogniser found them (docs/dev/reviews/RV-stimuli.md ST-08): never "a French speaker" or "strong accent".
-  var FAM = { accent: 'Other-language model', fast: 'Fast talker', whisper: 'Whisper', phone: 'Phone line', muffled: 'Through a wall', vocoded: 'Robot voice',
+  // 1.2 B-13 (RV11-a11y L8, RV11-play P12): the condition reads "Accented voice", plain words like the bar beside it.
+  var FAM = { accent: 'Accented voice', fast: 'Fast talker', whisper: 'Whisper', phone: 'Phone line', muffled: 'Through a wall', vocoded: 'Robot voice',
     uneven: 'Uneven talker' };
-  var KIND = { accent: 'a voice from another-language model reading English', fast: 'a fast talker', whisper: 'a whisper',
+  var KIND = { accent: 'an accented voice (a speech model made for another language, reading English)', fast: 'a fast talker', whisper: 'a whisper',
     phone: 'a bad phone line', muffled: 'a voice through a wall', vocoded: 'a robot voice', uneven: 'an uneven talker' };
   // Families that join later (D9: the stage machine lets the uneven talker in as a live kind, never in the first week):
   // they have a Help row of their own but are not listed among the kinds every player meets from the start.
@@ -107,7 +108,7 @@
   }
   // Home and map copy name only the kinds of voice this build can play (no other-language voices without them).
   Object.defineProperty(M, 'short', { enumerable: true, get: function () {
-    return hasAccents() ? 'Other-language model voices, fast, whispered, phone and robot-like speech.' : 'Fast, whispered, phone, muffled and robot-like speech.';
+    return hasAccents() ? 'Accented voices, fast, whispered, phone and robot-like speech.' : 'Fast, whispered, phone, muffled and robot-like speech.';
   } });
   Object.defineProperty(M.card, 'trains', { enumerable: true, get: function () {
     return (hasAccents() ? 'Voices from other-language models reading English, fast, whispered, phone-quality and robot-like speech.'
