@@ -1,6 +1,6 @@
 # Progress — audio12 (Earshot 1.2, M2 audio; brief docs/dev/briefs/v1.2/audio12.md)
 
-## 2026-12-10 22:46 UTC — tasks 1–2: event stem (B2) and event library (B1)
+## 2026-12-10 22:44 UTC — tasks 1–2: event stem (B2) and event library (B1)
 - New: js/audio/dsp/synth.js (band-limited wavetable tones, two-pole modes, noise bursts, loudest window, level
   track, centroid, the layer guard D.duckGain), js/audio/dsp/motion.js (pass-by path: Doppler from the travel delay,
   1/r with a street floor, azimuth; D.spatialTrack: HRIR or head model per 5-degree segment with crossfades, or
@@ -44,3 +44,15 @@
   measured), SNR/TMR kept, raise 1.05 +- 0.15 dB at +3 dB with the tilt, maxPause cap, last word, who, react false,
   event word indices, anchors after a pause, jump). engine12's end-to-end test (engine-events) passes on this
   renderer. `node tests/unit/run.mjs audio` 77/77.
+
+## 2026-12-10 22:51 UTC — task 4: scene changes (A1–A2)
+- A1: the engine places the lead in the spec (requests.md 22:14); the renderer moves nothing. report.lead (s, a number,
+  as engine12's annotate reads it) = the first foreground word after the scene's start (the trial start with a bed,
+  else the first masker word); report.leadInfo = {asked, first, maskers}. A lead-only spec sounds exactly as without.
+- A2: swell (the maskers' and beds' delta in the layer, raised-cosine ramps of change.ramp, 'sudden' 50 ms; delivered
+  rise reported), join (a part of the spec stays where the engine put it,  = its first word; a part given whole is
+  placed so its first word starts at ), walk (headphones: the part's direct sound along its azimuth path, HRIR or
+  head model per 5-degree segment with 12-ms crossfades; faster than 30 deg/s is slowed and flagged; on speakers
+  ignored, logged as ignored: 'speakers'), jump (beds rise and stay). report.changes as rendered.
+- Tests: tests/unit/audio-changes.test.mjs 5/5 (lead, swell level and 10-90 % ramp within 50 ms, stems unchanged,
+  guard and reported rise, joins, walk ILD left -> right above 1.5 kHz, speakers ignored and bit-identical, jump).

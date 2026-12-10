@@ -95,7 +95,7 @@
       if (ch._s && ch.kind === 'join') ch._s.joined = true;
     });
     changes(srcs, a, X, c);
-    if (X.lead != null) X.leadRep = leadReport(srcs, X, sr);
+    if (X.lead != null) X.leadRep = leadReport(srcs, X, a, sr);
     X.ev = []; X.jumps = []; X.spansDone = {};
     var order = X.events.map(function (ev, k) { return k; }).sort(function (i, j) { return (+X.events[i].at || 0) - (+X.events[j].at || 0) || i - j; });
     order.forEach(function (k) {
@@ -119,14 +119,21 @@
     var p = part && typeof part === 'object' ? part : typeof part === 'number' ? (a.parts || [])[part] : null;
     return p ? srcs.filter(function (q) { return q.p === p; })[0] || null : null;
   }
-  // A1 (R20 V1): the engine places the parts so the others were already talking (requests.md, engine12 2026-12-10
-  // 22:14); the renderer moves nothing and reports what it delivered: the first foreground word (every part but the
-  // maskers) after the trial start, where the beds start, and each masker's first word before it.
-  function leadReport(srcs, X, sr) {
-    var W = Infinity;
-    srcs.forEach(function (s) { if (s.role !== 'masker' && s.wd.length) W = Math.min(W, (s.at + s.wd[0].a) / sr); });
-    if (!isFinite(W)) return { asked: X.lead, first: null, maskers: [] };
-    return { asked: X.lead, first: r3(W), maskers: srcs.filter(function (s) { return s.role === 'masker'; }).map(function (s) { return s.wd.length ? r3(W - (s.at + s.wd[0].a) / sr) : null; }) };
+  /* A1 (R20 V1): the engine places the parts so the others were already talking (requests.md, engine12 2026-12-10
+     22:14); the renderer moves nothing and reports what it delivered. report.lead (s, read by the engine) = the first
+     foreground word (any part but the maskers) after the scene's start: the trial start when there is a bed (beds
+     cover the whole trial), else the first masker word; report.leadInfo = {asked, first (s), maskers: [s each
+     masker's first word comes before the first foreground word; negative = after it]}. */
+  function leadReport(srcs, X, a, sr) {
+    var W = Infinity, M = Infinity, beds = (a.beds || []).some(Boolean);
+    srcs.forEach(function (s) {
+      if (!s.wd.length) return;
+      var t = (s.at + s.wd[0].a) / sr;
+      if (s.role === 'masker') { if (!s.joined) M = Math.min(M, t); } else W = Math.min(W, t);
+    });
+    var start = beds ? 0 : M, info = { asked: X.lead, first: isFinite(W) ? r3(W) : null,
+      maskers: srcs.filter(function (s) { return s.role === 'masker'; }).map(function (s) { return isFinite(W) && s.wd.length ? r3(W - (s.at + s.wd[0].a) / sr) : null; }) };
+    return { lead: isFinite(W) && isFinite(start) ? r3(Math.max(0, W - start)) : null, info: info };
   }
   // anchor {part, word, rel}: the onset at that word's start as the talker now says it, plus rel s (engine12 22:14).
   function anchorAt(ev, srcs, a, X, sr) {
@@ -145,8 +152,10 @@
         if (!s) { rep.ignored = 'no such part'; return rep; }
         rep.part = srcs.indexOf(s);
       }
-      if (ch.kind === 'join') {
-        s.at = Math.max(0, Math.round(ch.at * sr)); s.joined = true;
+      if (ch.kind === 'join') { // at = the joining talker's first word: a part of the spec stays where the engine put
+        // it; a part given whole in the change (changes[].part = {clip, ...}) is placed so its first word starts at `at`
+        if (ch._p) s.at = Math.max(0, Math.round(ch.at * sr) - (s.wd.length ? s.wd[0].a : 0));
+        s.joined = true;
         rep.speech = s.wd.length ? r3((s.at + s.wd[0].a) / sr) : null; rep.end = r3((s.at + s.u.length) / sr);
       } else if (ch.kind === 'walk') {
         var from = +ch.from || 0, to = +ch.to || 0, span = Math.abs(D.wrapAz(to - from)), dur = Math.max(0.05, +ch.dur || 0);
@@ -513,7 +522,7 @@
       if (ch.kind === 'jump') o.rise = riseOf(X, 'B', ch.at + 0.1, ch.dur ? ch.at + +ch.dur : len / sr, sr);
       return o;
     });
-    if (X.lead != null) rep.lead = X.leadRep;
+    if (X.lead != null) { rep.lead = X.leadRep.lead; rep.leadInfo = X.leadRep.info; }
     if (X.react) rep.react = { raise: X.react.raise, pauseAbove: X.react.pauseAbove, maxPause: X.react.maxPause, who: X.react.who, maxRaiseDb: R ? r2(R.max) : 0 };
     if (X.pauses.length || X.react) rep.pauses = X.pauses;
     rep.layer = { duckDb: X.duck ? r2(X.duck.reductionDb) : 0 };
