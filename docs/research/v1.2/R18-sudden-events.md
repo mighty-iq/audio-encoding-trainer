@@ -856,3 +856,19 @@ Thieme (bot check); eLife 103235 (script check; its PDF needed an approval that 
 preprint copy rate-limited twice by the fetch service); CACM SONYC overview (client error); HELLA pages and the
 R. STAHL tone table (no tone data in the fetched text).
 
+
+## Addendum (lead, 2026-12-10 22:06 UTC): Levy et al. 2025, eLife (doi:10.7554/eLife.103235)
+Read: [full text, first 100,000 of about 238,000 characters of the article page: methods and results].
+- Design: 49 adults analysed (24 with an AD(H)D diagnosis, 25 controls), 30 short lessons in a virtual classroom, 22
+  with sound events and 8 quiet; four comprehension questions per lesson.
+- Events: 110 different 300-ms sounds of two kinds, human non-verbal (coughs, throat clearing) and artificial (phone
+  tones, synthetic "boing"); five per lesson, alternating kinds, 3–7 s apart (about 10–12 a minute), from the left or
+  right, at roughly half the teacher's level (the paper's level figure is internally inconsistent; treat it as about
+  −3 to −6 dB re speech).
+- Results: comprehension about 88 % with no group difference; skin-conductance responses peaked 2–3 s after an event
+  and were back about 1 s later; artificial sounds drew larger skin-conductance responses than human sounds; events
+  did not reliably pull gaze away from the teacher; habituation across events was not analysed.
+- For Earshot: (1) meaning-level comprehension survives brief events, so scoring stays at word level with tags
+  (§8.8); (2) arousal peaks 2–3 s after an event, so the tension tap and the "after" window should cover at least 3 s
+  from the onset; (3) artificial alert sounds (tones, alarms) arouse more than human sounds, so they belong on the
+  higher intensity and novelty rungs; (4) coughs and throat clearing stay out (common misophonia triggers, §5).

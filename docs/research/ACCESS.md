@@ -88,8 +88,6 @@ Each has a working assumption in its note; none blocks the plan.
   segregation (R20 V2 swell sizes).
 - Liang, Brown, Noyce & Shinn-Cunningham 2025, JASA 158(5):4048–4058, doi:10.1121/10.0039946, supplementary material:
   raw percent correct per position (R18 §8.7 ladder calibration).
-- Levy et al. 2025, eLife, doi:10.7554/eLife.103235 (open access; fetch not approved in time, PubMed Central copy rate
-  limited): event kinds, levels, rates, habituation of orienting (R18 §8.5).
 - Kattner & Ellermeier 2020, JEP: Human Perception and Performance (training auditory selective attention against
   irrelevant speech): dose, effect sizes, generalisation (R18 §3.2).
 - Driskell, Johnston & Salas 2001, Human Factors 43(1):99–110, doi:10.1518/001872001775992471: stress training carried
