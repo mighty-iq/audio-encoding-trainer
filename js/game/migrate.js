@@ -31,12 +31,16 @@
    confirmed rungs, masteries, encores and Trace ceilings stay confirmed and count; marks of the earlier rules (step
    and growth marks, yardsticks) stay in the record and are not counted; passes not yet confirmed are cleared, so
    every rung confirmed from now on was passed through the window; the growth starts (gstart, gseen) go. Only test
-   builds of 1.1 wrote v2–v4 records. A 1.0 record goes v1 → v2 → v3 → v4 → v5. */
+   builds of 1.1 wrote v2–v4 records. A 1.0 record goes v1 → v2 → v3 → v4 → v5 → v6.
+   v5 → v6 (Earshot 1.2): nothing changes in what was there; new fields comp (C4 composure: events weathered, words
+   through surprises, the frozen baseline and windows, composure marks; composure.js) and storm (E2: the mode Storm
+   replaced; storm.js). Two tabs: comp keeps the side with more words through surprises (then the newer), with the
+   larger count of events weathered and every confirmed mark of both sides (a mark is never lost); storm the newer. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
   ES.game = ES.game || {};
-  var V = 5;
+  var V = 6;
   var FIELDS_V1 = ['venues', 'cast', 'badges', 'pbs', 'weekly'];
   var MAPS_V2 = ['start', 'base', 'marks', 'yard', 'seasons', 'daily', 'firsts', 'variety', 'last', 'gifts', 'mbest', 'gbuf', 'west'];
   var LISTS = ['sure', 'tb', 'flog'];
@@ -121,6 +125,13 @@
       m.p = []; m.n = 0; delete m.wk; delete m.cls;
     });
     delete r.gstart; delete r.gseen;
+    r.v = V;
+    return r;
+  }
+  /** v5 → v6 (1.2): nothing to change; comp and storm are new and start empty. */
+  function fromV5(rec) {
+    var r = isObj(rec) ? copy(rec) : {};
+    ensure(r);
     r.v = V;
     return r;
   }
@@ -222,6 +233,26 @@
     out.sort(function (p, q) { return p - q; });
     return out.length > 200 ? out.slice(out.length - 200) : out;
   }
+  /** 1.2 C4: composure from two tabs (composure.js): the side with more words through surprises (then the newer) for
+      the running windows, the larger count of events weathered (and per kind), every confirmed mark of either side
+      (the earlier confirmation), the earlier time of each milestone. */
+  function mergeComp(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    var wa = Array.isArray(a.w) && num(a.w[1]) ? a.w[1] : 0, wb = Array.isArray(b.w) && num(b.w[1]) ? b.w[1] : 0;
+    var o = copy(wa !== wb ? (wa > wb ? a : b) : (num(b.at) && (!num(a.at) || b.at > a.at) ? b : a));
+    o.ev = Math.max(num(a.ev) ? a.ev : 0, num(b.ev) ? b.ev : 0);
+    o.evk = {};
+    [a.evk, b.evk].forEach(function (m) { Object.keys(isObj(m) ? m : {}).forEach(function (k) { if (!bad(k) && num(m[k])) o.evk[k] = Math.max(o.evk[k] || 0, m[k]); }); });
+    o.marks = {};
+    [a.marks, b.marks].forEach(function (m) {
+      Object.keys(isObj(m) ? m : {}).forEach(function (k) { var x = m[k]; if (bad(k) || !isObj(x) || !num(x.c)) return; if (!o.marks[k] || x.c < o.marks[k].c) o.marks[k] = copy(x); });
+    });
+    o.ms = {};
+    [a.ms, b.ms].forEach(function (m) { Object.keys(isObj(m) ? m : {}).forEach(function (k) { if (!bad(k) && num(m[k])) o.ms[k] = num(o.ms[k]) ? Math.min(o.ms[k], m[k]) : m[k]; }); });
+    var bs = Math.max(num(a.blockSaid) ? a.blockSaid : 0, num(b.blockSaid) ? b.blockSaid : 0);
+    if (bs) o.blockSaid = bs;
+    return o;
+  }
   function mergeCrew(a, b) {
     if (!isObj(a)) return b; if (!isObj(b)) return a;
     var o = copy(num(a.at) && num(b.at) && b.at > a.at ? b : a);
@@ -236,7 +267,8 @@
     var T = SC.T, F = SC.SCHEMAS.game.desc.fields;
     SC.SCHEMAS.game.v = V;
     SC.MIGRATIONS.game = { 1: function (rec, ctx) { var r = fromV1(rec, ctx && typeof ctx.log === 'function' ? ctx.log() : null); r.v = 2; return r; },
-      2: function (rec) { var r = fromV2(rec); r.v = 3; return r; }, 3: function (rec) { var r = fromV3(rec); r.v = 4; return r; }, 4: fromV4 };
+      2: function (rec) { var r = fromV2(rec); r.v = 3; return r; }, 3: function (rec) { var r = fromV3(rec); r.v = 4; return r; },
+      4: function (rec) { var r = fromV4(rec); r.v = 5; return r; }, 5: fromV5 };
     var FN = function (fn, def) { return T.any(def === undefined ? null : def, { merge: 'fn', fn: fn }); };
     F.start = T.map(FN(mergeStart));
     F.base = T.map(FN(earliest));
@@ -260,11 +292,13 @@
     F.tb = FN(mergeTb, []);
     F.tbn = T.num(0, { merge: 'max' });
     F.flog = FN(mergeTimes, []);
+    F.comp = FN(mergeComp);                                              // 1.2 C4
+    F.storm = T.any(null, { merge: 'newest', by: 'at' });                // 1.2 E2
     return true;
   }
 
-  ES.game.migrate = { V: V, blank: blank, ensure: ensure, fromV1: fromV1, fromV2: fromV2, fromV3: fromV3, fromV4: fromV4, install: install, dayKey: dayKey,
+  ES.game.migrate = { V: V, blank: blank, ensure: ensure, fromV1: fromV1, fromV2: fromV2, fromV3: fromV3, fromV4: fromV4, fromV5: fromV5, install: install, dayKey: dayKey,
     rules: { earliest: earliest, start: mergeStart, mark: mergeMark, yard: mergeYard, season: mergeSeason, daily: mergeDaily, set: mergeSet, crew: mergeCrew, rows: joinRows,
-      buf: mergeBuf, tb: mergeTb, times: mergeTimes } };
+      buf: mergeBuf, tb: mergeTb, times: mergeTimes, comp: mergeComp } };
   install();
 })(typeof window !== 'undefined' ? window : globalThis);

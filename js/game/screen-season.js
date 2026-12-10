@@ -62,6 +62,13 @@
       rc ? el('p', null, ['A Lab re-check is due now. ', el('a', { href: '#lab', class: 'g-link', 'data-go': 'lab' }, 'Open the Lab')]) : null]);
   }
 
+  /** 1.2: the season's event pool, for players with surprises on (season.js pool; R19 §8.5). */
+  function poolNote(r, now) {
+    var on = false;
+    try { on = ES.engine.events && ES.engine.events.settings().mode !== 'off'; } catch (e) { on = false; }
+    var p = on && G.season.pool ? G.season.pool(r, now) : null;
+    return p ? el('p', { class: 'g-note', 'data-season-pool': p.featured.join(' ') }, p.text + ' Each season brings a fresh mix.') : null;
+  }
   function mount(root) {
     var now = K().now(), se0 = G.season.current(K().rec(), now);
     if (se0 && se0.ended && !G.ui.sessionRunning()) K().update(function (g) { G.season.close(g, now); });
@@ -73,6 +80,7 @@
       el('h1', { class: 'h-mid' }, se ? 'Season ' + se.i : past.length ? 'Between seasons' : 'Seasons'),
       el('p', { class: 'g-sub' }, 'A season is a chapter of about six weeks with a goal you pick. Nothing resets and nothing expires.'),
       current(se, past.length),
+      poolNote(r, now),
       past.length ? keepBox(r, now) : null,
       past.length ? el('h2', { class: 'g-sec' }, 'Your season cards') : null,
       past.map(function (i) { return cardOf(r.seasons[i]); }),

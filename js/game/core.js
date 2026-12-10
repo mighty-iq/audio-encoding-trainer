@@ -204,6 +204,17 @@
   }
   function setRec(r) { memRec = r || null; }
   function now() { return Date.now(); }
+  /** 1.2 B-15: the day a mark is passed on is the sitting day, as a calendar key 'YYYY-MM-DD': the set's own training
+      day (flow.end's entry.day), else the engine's dose.dayOf (the day the sitting started: a sitting across midnight is
+      one day, a pause over 45 minutes starts a new one), else the calendar day. */
+  function sitDay(t, entry) {
+    var d = entry && typeof entry.day === 'string' && entry.day ? entry.day : null, D = E().dose, L = learner(), m0 = d ? Date.parse(d) : NaN;
+    // the set's training day stands only if it is the day of t or the day before (a sitting across midnight)
+    if (d && !(isFinite(m0) && t - m0 >= -432e5 && t - m0 < 1728e5)) d = null;
+    if (!d && D && typeof D.dayOf === 'function' && L) { try { d = D.dayOf(L, t); } catch (e) { d = null; } }
+    var ms = d ? Date.parse(d) : NaN, x = new Date(isFinite(ms) ? ms : t);
+    return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2);
+  }
 
   // ---- sound packs of a game plan (PLAN-v1.1 D1; review RV11-code H1)
   /** Names of the packs that hold the clips some trials play (their sound and the replays after them), sorted: the
@@ -260,5 +271,5 @@
   ES.game.core = { learner: learner, setLearner: setLearner, settings: settings, headphones: headphones, dialDef: dialDef,
     ctxKey: ctxKey, model: model, est: est, predict: predict, comfortLevel: comfortLevel, levelText: levelText, fmtDb: fmtDb,
     claim: claim, testedMax: testedMax, setTested: setTested, useWindow: useWindow, Z: Z, phrase: phrase, clipPacksOf: clipPacksOf, withPacks: withPacks, fixedPacks: fixedPacks, fixedScope: fixedScope,
-    fmtM: fmtM, num: num, harder: harder, ability: ability, rec: rec, update: update, setRec: setRec, now: now, MINUS: MINUS };
+    fmtM: fmtM, num: num, harder: harder, ability: ability, rec: rec, update: update, setRec: setRec, now: now, sitDay: sitDay, MINUS: MINUS };
 })(typeof window !== 'undefined' ? window : globalThis);

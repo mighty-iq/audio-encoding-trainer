@@ -137,7 +137,8 @@ export const tests = {
     const p1 = runSet(ES, 'crowd', () => true, { tag: 1, flow: TMR });
     const n1 = ES.game.record.settle(p1, { plan: {} });
     const rec = ES.core.store.get('game');
-    assert.ok(rec.last && rec.last.crowd && rec.last.crowd.tmr, 'snapshot stored');
+    // 1.2 B-19: level-up lines read careful values through the window (record.js), so no posterior snapshot is stored
+    assert.ok(!(rec.last && rec.last.crowd), 'no posterior snapshot (B-19)');
     assert.ok(!n1.lines.some((l) => /first estimate/.test(l.text)), 'no first-estimate lines: ' + JSON.stringify(n1.lines));
     assert.ok(rec.venues.cafe && rec.venues.cafe.h && rec.venues.cafe.h.length === 1, 'café earshot history');
     assert.ok(Object.keys(rec.cast).length >= 1, 'voices met');

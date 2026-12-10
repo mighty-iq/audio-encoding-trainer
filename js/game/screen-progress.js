@@ -4,7 +4,7 @@
    window.js; the first week reads "measuring", C3), yardstick results side by side at their fixed settings (C2), the
    rungs handled (what the level counts), then the levels over time in real units: one small chart per dial with data
    (the engine's estimate after each session's last set of that exercise, ±1 SD shaded; up = harder), milestones and
-   the weekly nights. Honest by design: estimates only, the axis in the dial's own units, a table view for every chart;
+   the weekly nights; 1.2: composure (C4: surprises weathered, words through surprises, composure marks). Honest by design: estimates only, the axis in the dial's own units, a table view for every chart;
    in-game levels and Lab results are never drawn on one chart, and only the Lab says whether a player improved. */
 (function (ES, win) {
   'use strict';
@@ -131,6 +131,36 @@
   }
   /** The rungs the level counts (R16, second amendment). */
   function marksBlock() { return markList(G.marks.confirmed(G.core.rec()), 'Rungs handled', 'data-marks', 'Each seen on two training days; together they make your level.'); }
+  /** 1.2 C4: composure — surprises weathered (by kind), words through surprises beside the normal, the baseline and the
+      last window against it (with its 90 % band), composure marks (windows and pressure runs passed). Totals only; it
+      never counts days in a row. Shown once surprises are on or a surprise was weathered (a Wild Night has them too). */
+  function compBlock() {
+    var CP = G.composure, PR = G.pressure;
+    if (!CP) return null;
+    var sm = CP.summary(G.core.rec(), PR ? PR.rec() : null), st = PR ? PR.status() : { on: false };
+    if (!sm.ev && !st.on) return null;
+    var P = CP.P, kids = [el('h2', { class: 'g-sec' }, 'Composure')];
+    var kinds = Object.keys(sm.evk).sort(function (a, b) { return sm.evk[b] - sm.evk[a]; }).map(function (k) { return CP.kindWords(k, sm.evk[k]); });
+    kids.push(el('p', { 'data-comp-ev': String(sm.ev) }, [el('strong', { class: 'g-mono' }, String(sm.ev)), ' ' + (sm.ev === 1 ? 'surprise' : 'surprises') + ' weathered' + (kinds.length ? ': ' + kinds.join(', ') + '.' : '.')]));
+    if (sm.through.n) kids.push(el('p', { 'data-comp-through': '' }, CP.throughText(sm.through.c, sm.through.n, sm.normal.right, sm.normal.n).replace('Through surprises you caught', 'Through surprises you have caught, in all,')));
+    var pts = function (x) { return Math.round(Math.abs(x) * 100); };
+    if (!sm.base) kids.push(el('p', { class: 'g-note', 'data-comp-base': 'pending' }, 'Your start for composure marks: the first ' + P.baseN + ' words through surprises in training' + (sm.through.n ? ' (' + sm.toBase + ' to go)' : '') +
+      '. Each word is judged against what the plan expected without the surprise, so the difficulty you play at cancels out.'));
+    else {
+      var w = sm.wins.filter(function (x) { return x && typeof x.g === 'number'; }).slice(-1)[0];
+      kids.push(el('p', { class: 'g-note', 'data-comp-base': 'set' }, (w ? 'Your last window of ' + P.winN + ' words: surprises cost you ' + pts(w.g) + ' points ' + (w.g >= 0 ? 'less' : 'more') + ' than at your start (90 % band: ± ' + pts(1.645 * w.se) + '). ' : '') +
+        'Next window in ' + sm.toWindow + ' words. A mark needs two windows, one right after the other, whose careful reading beats your start.'));
+    }
+    if (sm.marks.length) kids.push(el('ul', { class: 'g-also', 'data-comp-marks': String(sm.marks.length) }, sm.marks.slice().reverse().slice(0, 12).map(function (m) {
+      return el('li', null, [el('span', null, [el('span', { class: 'g-vname' }, m.name), el('span', { class: 'g-vdesc' }, m.text)]), el('span', { class: 'g-vval' }, G.ui.dateText(m.at))]);
+    })));
+    else kids.push(el('p', { class: 'g-note', 'data-comp-marks': '0' }, 'No composure marks yet. A counted pressure run that reaches your target is one; so are windows that beat your start.'));
+    if (st.on) kids.push(el('p', { class: 'g-note' }, ['Pressure runs: ' + st.runs + ' counted, ' + st.passes + ' passed. ', el('a', { href: '#pressure', class: 'g-link', 'data-go': 'pressure' }, 'Pressure run')]));
+    var pool = st.on && G.season.pool ? G.season.pool(G.core.rec(), G.core.now()) : null;
+    if (pool) kids.push(el('p', { class: 'g-note', 'data-comp-pool': '' }, pool.text));
+    kids.push(el('p', { class: 'g-note' }, 'Composure marks describe your training. Whether it carries over to surprises you never trained is for the Lab’s Through check to show.'));
+    return el('section', { 'data-progress-comp': '' }, kids);
+  }
   function weeklyBlock() {
     var rec = G.core.rec(), weeks = Object.keys(rec.weekly || {}).filter(G.weekly.validWeek).sort().reverse().slice(0, 8);
     if (!weeks.length) return null;
@@ -152,6 +182,7 @@
       metersBlock(now),
       yardBlock(),
       marksBlock(),
+      compBlock(),
       el('h2', { class: 'g-sec' }, 'Your levels over time'),
       el('p', { class: 'g-sub' }, 'Each level is where you get about 7 in 10 right, in its own units: decibels, metres, seconds of echo, line quality. Higher on a chart is harder.'),
       empty ? el('div', { class: 'g-empty', 'data-progress-empty': '' }, [el('p', null, 'Your levels appear here after your first two sessions with an exercise.'),

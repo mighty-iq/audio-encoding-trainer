@@ -4,7 +4,9 @@
      counts only (C5), last week's variety (C7);
    - the daily minute (C8) and, after a run, its ghost race (C6);
    - when they apply: a welcome-back gift (C5), a yardstick due (C2), a finished season with keep-it (C4, B8), a Lab
-     re-check (B8), and the 1.0 card (fresh ears or the overnight check, and the Weekly Night Out).
+     re-check (B8), and the 1.0 card (fresh ears or the overnight check, and the Weekly Night Out);
+   - 1.2: Wild Night once it is open (E1; with the way to Storm, E2), and Composure for players with surprises on or
+     surprises weathered (C4: surprises weathered, composure marks; C5: today's pressure run).
    Writes to the store only on a tap, or to close a season that has ended (never while a set runs). */
 (function (ES, win) {
   'use strict';
@@ -166,10 +168,43 @@
       link('lab', 'Open the Lab')]);
   }
 
+  /** 1.2 E1: Wild Night, once a first exercise's measuring week is over; the way to Storm (E2) when it changes anything. */
+  function wildCard(r, now) {
+    var W = G.wild;
+    if (!W || !W.open(r, now).ok) return null;
+    var wk = W.weekKey(now), res = W.result(wk), rt = W.route(wk);
+    if (!rt.ok) return null;
+    var played = res.stops.filter(function (x) { return x.marks && !x.partial; }).length;
+    var kids = [el('p', { class: 'eyebrow mono' }, 'Wild Night · ' + W.weekLabel(wk)),
+      el('p', { class: 'hint' }, res.complete ? 'Your card for this week: ' + res.right + ' of ' + res.n + ' right' + (res.events ? ', ' + G.composure.weatheredText(res.events) : '') + '.'
+        : played ? played + ' of ' + rt.stops.length + ' stops played. The rest wait for you all week.'
+        : 'Everything you have met, mixed all night: ' + rt.stops.map(function (x) { return x.label.charAt(0).toLowerCase() + x.label.slice(1); }).join(', ') + '. The same night for everyone this week.'),
+      el('div', { class: 'g-row' }, [el('a', { href: '#wild', class: 'btn btn-secondary btn-small', 'data-go': 'wild' }, res.complete ? 'Your card' : 'Tonight’s Wild Night')].concat(
+        G.storm && G.storm.ready().some(function (x) { return x.ready; }) ? [link('storm', G.storm.isOn() ? 'Storm (your mode)' : 'Storm mode')] : []))];
+    return card('data-game-wild', kids);
+  }
+  /** 1.2 C4/C5: Composure, for players with surprises on or surprises weathered: totals only, today's pressure run. */
+  function compCard(r, now) {
+    var CP = G.composure, PR = G.pressure;
+    if (!CP || !PR) return null;
+    var st = PR.status(now), sm = CP.summary(r, PR.rec());
+    if (!st.on && !sm.ev) return null;
+    var kids = [el('p', { class: 'eyebrow mono' }, 'Composure'),
+      el('p', { 'data-comp-totals': '' }, [el('span', { class: 'g-mono' }, String(sm.ev)), ' ' + (sm.ev === 1 ? 'surprise' : 'surprises') + ' weathered · ',
+        el('span', { class: 'g-mono' }, String(sm.marks.length)), ' composure mark' + (sm.marks.length === 1 ? '' : 's')])];
+    if (sm.through.n) kids.push(el('p', { class: 'hint' }, 'In all, words through surprises: ' + Math.floor(sm.through.c) + ' of ' + sm.through.n + (sm.normal.n ? ' (your normal: ' + Math.round(sm.normal.right / sm.normal.n * 100) + ' %)' : '') + '.'));
+    if (st.on && st.ready) kids.push(el('p', { class: 'hint', 'data-pressure-home': st.open ? 'open' : 'done' }, st.open ? 'Today’s pressure run is open: one counted run at a target you pick.'
+      : 'Today’s pressure run: ' + (st.today ? (st.today.hit ? 'passed' : 'missed, and nothing is lost') : 'done') + '. The next opens tomorrow.'));
+    else if (st.on) kids.push(el('p', { class: 'hint' }, 'Pressure runs open once surprises open for a kind of place.'));
+    kids.push(el('div', { class: 'g-row' }, [st.on && st.ready ? el('a', { href: '#pressure', class: 'btn btn-secondary btn-small', 'data-go': 'pressure' }, st.open ? 'Pressure run' : 'Your runs') : null,
+      link('progress', 'Composure in Progress')]));
+    return card('data-game-comp', kids);
+  }
+
   /** The game's Home cards as one element (display: contents), or null. */
   function homeCard() {
     var r = K().rec(), now = K().now(), kids = [];
-    [seasonEndCard, giftCard, recheckCard, earCard, yardCard, dailyCard].forEach(function (fn) {
+    [seasonEndCard, giftCard, recheckCard, earCard, yardCard, dailyCard, compCard, wildCard].forEach(function (fn) {
       try { var x = fn(r, now); if (x) kids.push(x); r = K().rec(); } catch (e) { if (win.console) console.error('[game home]', e); }
     });
     try { var old = G.ui.homeCard(); if (old) kids.push(old); } catch (e) { if (win.console) console.error('[game home]', e); }
@@ -184,6 +219,6 @@
     if (rc) K().update(function (g) { g.keep = g.keep || {}; g.keep.recheckDone = K().now(); });
   });
 
-  G.home = { homeCard: homeCard, earCard: earCard, dailyCard: dailyCard, giftCard: giftCard, yardCard: yardCard, planSheet: planSheet, playClip: playClip, levelText: levelText };
+  G.home = { homeCard: homeCard, earCard: earCard, dailyCard: dailyCard, giftCard: giftCard, yardCard: yardCard, wildCard: wildCard, compCard: compCard, planSheet: planSheet, playClip: playClip, levelText: levelText };
   G.homeCard = homeCard;
 })(window.ES, window);

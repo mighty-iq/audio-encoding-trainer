@@ -15,6 +15,8 @@
    - The ± band is Glicko-style: a break widens it, it never lowers the number: band = √(1 + Σ over families of (that
      family's share of the level) × (weeks since the family was last trained, beyond a grace week)), rounded, at most
      the level (R8 §2.3; Whitton 2017 saw a game's transfer gone about two months after play stopped, R10 §4).
+   - 1.2 B-15: a mark's two days are sitting days (core.sitDay: the day a sitting started; a sitting across midnight is
+     one day), not calendar days, and a later pass needs a later day (a clock set back never adds one).
    - Personal bests (C3): only on the careful value (core.claim), only after the measuring week, only for the set's main
      dial, and only when it beats the best careful value so far by P.pbDb (2 dB) or P.pbOrd (one whole level).
    Record (game v5): start[ex] = {at, day, last, done}; base['ck.dial'] = {m, s, n, at}; marks[id] = {kind, ex, dial,
@@ -149,10 +151,11 @@
     });
     return out;
   }
-  function checkRungs(r, ex, now, p, out, hold) {
+  // 1.2 B-15: `day` is the sitting day (core.sitDay: a sitting across midnight passes on one day), else the calendar day
+  function checkRungs(r, ex, now, p, out, hold, day) {
     var MS = ES.game.milestones;
     if (!MS || typeof MS.all !== 'function') return;
-    var today = dayKey(now);
+    var today = day || dayKey(now);
     MS.all().forEach(function (rg) {
       if (rg.ex !== ex) return;
       var id = 'r:' + rg.id, mk = r.marks[id], d = K().dialDef(ex, rg.dial);
@@ -189,8 +192,8 @@
   }
   /** A set's answers that may count (ruling R14 c): not set aside, not "not there", and not answerable from memory. */
   function counts(x) { return !!x && !x.aside && !x.notThere && x.memoryPossible !== true; }
-  function checkTrace(r, now, p, out, hold, results) {
-    var today = dayKey(now), boards = (results || []).filter(function (x) { return counts(x) && x.focus === 'ceil' && typeof x.level === 'number'; });
+  function checkTrace(r, now, p, out, hold, results, day) {
+    var today = day || dayKey(now), boards = (results || []).filter(function (x) { return counts(x) && x.focus === 'ceil' && typeof x.level === 'number'; });
     r.tb = (Array.isArray(r.tb) ? r.tb : []).concat(boards.map(function (x) { return [now, x.level, x.correct ? 1 : 0]; })).slice(-p.traceN);
     if (!boards.length) return;
     var n = (r.tbn || 0) + boards.length; r.tbn = n;
@@ -209,9 +212,9 @@
   function check(r, ex, ck, now, p, o) {
     p = p || P;
     r.marks = r.marks || {};
-    var out = [], hold = measuring(r, ex, now, p).on;
-    if (p.rungs !== 0) checkRungs(r, ex, now, p, out, hold);
-    if (ex === 'seek') checkTrace(r, now, p, out, hold, o && o.results);
+    var out = [], hold = measuring(r, ex, now, p).on, day = o && typeof o.day === 'string' ? o.day : null;
+    if (p.rungs !== 0) checkRungs(r, ex, now, p, out, hold, day);
+    if (ex === 'seek') checkTrace(r, now, p, out, hold, o && o.results, day);
     return out;
   }
   /** A mark in words: {id, kind, ex, name, text}. */

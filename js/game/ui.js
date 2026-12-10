@@ -153,6 +153,16 @@
         : 'Weekly Night Out, stop ' + (n.weekly.stop + 1) + ' of 4: ' + mk + (n.weekly.complete ? (live ? '. Your card is ready: it shows on the Weekly page when this session ends.' : '. Your card is ready.') : '.'),
       n.weekly.complete && !live ? { go: 'weekly', params: { week: n.weekly.week }, label: 'See your card' } : null]);
     }
+    // 1.2: surprises (C4: words through surprises, surprises weathered, composure marks, a finished block), a pressure
+    // run's verdict (C5) and a Wild Night stop (E1); links only once the session is over (FRESH-B D3)
+    if (n.comp) n.comp.lines.forEach(function (l) { items.push(['k-' + l.kind, l.text, l.go && !live ? { go: l.go, params: {}, label: 'Open the Lab' } : null]); });
+    if (n.pressure && n.pressure.text) items.push(['k-pressure', n.pressure.text, live ? null : { go: 'pressure', params: {}, label: 'Your runs' }]);
+    if (n.wild) {
+      var wm = String(n.wild.marks || '').replace(/1/g, '✓').replace(/0/g, '✕');
+      items.push(['k-wild', n.wild.practice ? 'Wild Night practice run: ' + wm + ' (your card for the week stays as it was).'
+        : 'Wild Night, stop ' + (n.wild.stop + 1) + ' of ' + (n.wild.stops || 3) + ': ' + wm + (n.wild.complete ? (live ? '. Your card is ready: it shows on the Wild Night page when this session ends.' : '. Your card is ready.') : '.'),
+      n.wild.complete && !live ? { go: 'wild', params: { week: n.wild.week }, label: 'See your card' } : null]);
+    }
     var sure = n.sure ? sureTap(n.sure) : null;
     if (!items.length && !sure) return null;
     return el('section', { class: 'card g-news', 'data-game-news': '' }, [el('h2', null, 'After this set'),

@@ -25,7 +25,7 @@ export const tests = {
     storage.setItem('earshot.v1.log', JSON.stringify({ rev: 1, at: t0, by: 't', rec: log }));
     const ES = await spawnGame(env, { storage });
     const g = ES.core.store.get('game');
-    assert.equal(g.v, 5);
+    assert.equal(g.v, ES.game.migrate.V);   // 1.2: v6 (comp, storm), every earlier field kept
     ['venues', 'cast', 'badges', 'weekly', 'last'].forEach((k) => assert.deepEqual(g[k], v1[k], k + ' kept'));
     assert.deepEqual(Object.keys(g.start).sort(), ['crowd', 'far'], 'a fixed-item set and an empty set start nothing');
     assert.equal(g.start.crowd.at, t0); assert.equal(g.start.far.at, t0 + DAY); assert.equal(g.start.crowd.v1, true);
@@ -34,7 +34,7 @@ export const tests = {
     assert.equal(ES.game.marks.measuring(g, 'crowd', Date.now()).on, false, 'a 1.0 player’s measuring week is long over');
     ES.game.core.update((r) => { r.marks['r:crowd.tmr@3'] = { kind: 'rung', ex: 'crowd', dial: 'tmr', rung: 'crowd.tmr@3', p: ['2026-11-02', '2026-11-03'], n: 40, at: t0, c: t0 + 2 * DAY }; });
     const raw = JSON.parse(storage.getItem('earshot.v1.game'));
-    assert.equal(raw.rec.v, 5, 'written as v5');
+    assert.equal(raw.rec.v, ES.game.migrate.V, 'written at the current version');
     const back = ES.core.store.exportAll();
     const ES2 = await spawnGame(env);
     ES2.core.store.importAll(back);
@@ -49,7 +49,7 @@ export const tests = {
         'd:crowd.tmr#1': { kind: 'dial', ex: 'crowd', ck: 'crowd', dial: 'tmr', k: 1, p: ['2026-12-01'], n: 80, at: t0 } } };
     storage.setItem('earshot.v1.game', JSON.stringify({ rev: 1, at: t0, by: 't', rec: v2 }));
     const ES = await spawnGame(env, { storage }), g = ES.core.store.get('game');
-    assert.equal(g.v, 5);
+    assert.equal(g.v, ES.game.migrate.V);   // 1.2: v6 (comp, storm), every earlier field kept
     assert.equal(g.marks['r:crowd.tmr@6'].c, t0, 'a confirmed rung is never taken away');
     assert.ok(ES.game.marks.counted(g.marks['r:crowd.tmr@6']), 'and it still counts');
     assert.deepEqual(g.marks['r:crowd.tmr@3'].p, [], 'a pass under the old rules is dropped');
@@ -68,7 +68,7 @@ export const tests = {
         'g:crowd#1': { kind: 'grow', ex: 'crowd', k: 1, p: ['2026-11-30', '2026-12-01'], n: 80, at: t0 - 2 * DAY, c: t0 - DAY } } };
     storage.setItem('earshot.v1.game', JSON.stringify({ rev: 1, at: t0, by: 't', rec: v4 }));
     const ES = await spawnGame(env, { storage }), g = ES.core.store.get('game'), MK = ES.game.marks;
-    assert.equal(g.v, 5);
+    assert.equal(g.v, ES.game.migrate.V);   // 1.2: v6 (comp, storm), every earlier field kept
     assert.ok(g.gstart === undefined && g.gseen === undefined, 'the growth starts go');
     assert.equal(g.gbuf.crowd.length, 1, 'the window keeps its rows');
     assert.deepEqual(g.marks['r:crowd.tmr@3'].p, [], 'an open pass is cleared'); assert.ok(!g.marks['r:crowd.tmr@3'].wk);

@@ -140,7 +140,7 @@
     });
   }
   function venueMarks(r, o) {
-    var out = [], today = MK().dayKey(o.now), Vs = ES.game.venues;
+    var out = [], today = typeof o.day === 'string' && o.day ? o.day : MK().dayKey(o.now), Vs = ES.game.venues;   // 1.2 B-15: the sitting day
     r.marks = r.marks || {};
     ES.game.data.VENUES.forEach(function (v) {
       if (v.head.ex !== o.ex || !obj(obj(r.venues)[v.id]).open) return;

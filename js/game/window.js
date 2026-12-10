@@ -4,7 +4,7 @@
      level reads rungs from a window instead: the last P.n scored trials of the exercise, kept in compact form (the
      delivered setting, the engine's trial features, the guessing floor of the slots, the proportion right and the number
      of slots). Trials whose answer memory could give (R14 c), "not there" trials, set-aside answers, listen-only items,
-     warm-ups and fixed sets (learn:false) are left out.
+     warm-ups and fixed sets (learn:false) are left out, and in 1.2 event, Storm and Wild Night trials (ES.engine.evidence).
    - Per dial and context with at least P.minFocus window trials as the focus: the threshold that best explains the
      window under the engine's own psychometric (learner.predict on a learner copy with no spread or drift: guessing
      floor, lapse, item and format offsets; every other dial at the learner's estimate), each trial weighted k^0.7 for
@@ -38,6 +38,10 @@
     if (s.learn === false || m.learn === false || s.noUpdate || s.warmup || s.tutorial || m.demo || m.catch || m.memoryPossible === true) return null;
     if (result.aside || result.isCatch || result.listen || m.listen) return null;
     if (m.daily || m.weekly || m.yardstick || s.yardstick) return null;
+    // 1.2 (B10, E1, E2): event trials, Storm and Wild Night trials are no evidence for a level (ES.engine.evidence), so a
+    // surprise set never moves the Earshot level
+    if (m.wild || m.storm || (m.ev && Array.isArray(m.ev.list) && m.ev.list.length)) return null;
+    if (typeof E().evidence === 'function' && !E().evidence(trial)) return null;
     var ex = trial.ex, defs = (E().dials && E().dials[ex]) || [], dials = {}, live = [];
     defs.forEach(function (d) {
       var x = s.dials[d.id];

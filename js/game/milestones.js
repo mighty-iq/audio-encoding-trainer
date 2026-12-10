@@ -241,10 +241,26 @@
     });
     return out;
   }
-  /** Dials that moved at least one display step harder: [{dial, from, to, text}]. Same estimate as the results facts
-      (the posterior mean); a line appears only when the new level is one the player has been tested at (no claim
-      beyond what was heard), and first estimates are left to the facts line (RV-play P3, FRESH-B C3). */
-  function levelUps(ex, before, after) {
+  /** 1.2 B-19: each dial's careful value read through the R16 window (marks.careful: the window's m − zw·SD, never beyond
+      the hardest level heard), the scale the level's rungs use: {dial: {m, n}}. r = the game record (its west). */
+  function windowSnapshot(r, ex, ck) {
+    var MK = ES.game.marks, L = K().learner(), out = {};
+    if (!MK || !L || typeof L.active !== 'function') return out;
+    ck = ck || K().ctxKey(ex);
+    MK.throughWindow(r, function () {
+      L.active(ex, { ctxKey: ck, allFamilies: true }).forEach(function (d) {
+        var c = MK.careful(ex, d, ck);
+        if (c && c.n > 0) out[d.id] = { m: Math.round(c.value * 1000) / 1000, n: c.n };
+      });
+    });
+    return out;
+  }
+  /** Dials that moved at least one display step harder: [{dial, from, to, text}]. 1.2 B-19: record.js passes careful
+      values read through the R16 window (windowSnapshot), the scale the level's rungs use, and opts.careful words the
+      line as a reading of recent trials, never as growth; a line appears only when the new level is one the player has
+      been tested at (no claim beyond what was heard), and first estimates are left to the facts line (RV-play P3,
+      FRESH-B C3). */
+  function levelUps(ex, before, after, opts) {
     var out = [];
     Object.keys(after || {}).forEach(function (id) {
       var d = K().dialDef(ex, id), a = after[id], b = before && before[id];
@@ -253,7 +269,9 @@
       if (t === null || d.dir * (shown - t) > 1e-9) return;
       var moved = d.kind === 'ord' ? d.dir * (Math.floor(a.m + 1e-9) - Math.floor(b.m + 1e-9)) >= 1
         : d.dir * (Math.round(a.m * 2) / 2 - Math.round(b.m * 2) / 2) >= 1 - 1e-9;
-      if (moved) out.push({ dial: id, from: b.m, to: a.m, first: false, text: d.label + ': ' + K().levelText(ex, d, b.m) + ' → ' + K().levelText(ex, d, a.m) });
+      if (moved) out.push({ dial: id, from: b.m, to: a.m, first: false, text: opts && opts.careful
+        ? d.label + ': your recent trials now read ' + K().levelText(ex, d, a.m) + ' on the careful side (before this set: ' + K().levelText(ex, d, b.m) + ')'
+        : d.label + ': ' + K().levelText(ex, d, b.m) + ' → ' + K().levelText(ex, d, a.m) });
     });
     return out;
   }
@@ -302,5 +320,5 @@
   }
 
   ES.game.milestones = { MIN_N: MIN_N, LADDERS: LADDERS, CAST: CAST, castCounts: castCounts, all: all, reached: reached, check: check, reachedList: reachedList, nextUp: nextUp,
-    snapshot: snapshot, levelUps: levelUps, venueBetter: venueBetter, series: series, endValues: endValues, bestOf: bestOf };
+    snapshot: snapshot, windowSnapshot: windowSnapshot, levelUps: levelUps, venueBetter: venueBetter, series: series, endValues: endValues, bestOf: bestOf };
 })(typeof window !== 'undefined' ? window : globalThis);

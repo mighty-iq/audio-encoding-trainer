@@ -15,6 +15,11 @@ rhythm.js
 recap.js
 returns.js
 record.js
+# 1.2: composure (C4), pressure runs (C5), Wild Night (E1), Storm (E2)
+composure.js
+pressure.js
+wild.js
+storm.js
 # DOM: styles, shared pieces, share card, screens
 style.js
 ui.js
@@ -27,4 +32,7 @@ screen-weekly.js
 screen-progress.js
 screen-daily.js
 screen-season.js
+screen-wild.js
+screen-pressure.js
+screen-storm.js
 *

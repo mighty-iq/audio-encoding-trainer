@@ -156,6 +156,59 @@
   /** "two sittings a week", from P.keepPerWeek (every number in a text matches the code). */
   function keepWords() { var n = P.keepPerWeek; return (WORDS[n] || String(n)) + ' sitting' + (n === 1 ? '' : 's') + ' a week'; }
 
-  ES.game.season = { P: P, LINK: LINK, keepWords: keepWords, current: current, onSet: onSet, pick: pick, close: close, card: card, goalOptions: goalOptions, goalProgress: goalProgress,
-    shareText: shareText, recheck: recheck, marksSince: marksSince, practice: practice };
+  /* ---- 1.2: the season's event pool (R19 §8.5: a seasonal refresh of the event pool; novelty decays, R8 §5.1, and
+     dishabituation wears off, R19 §2.2). Each season features POOL.kinds surprise kinds and POOL.places kinds of place
+     (the categories of the recorded scenes), drawn from the player's seed and the season's number: never a Lab-only
+     kind, a kind or a scene held out for this player (D3: ES.engine.heldout), or a kind the player switched off, and as
+     far as the pool allows none featured the season before. The engine weighs a featured kind POOL.weight times
+     (events.pickKind reads weight()), so featured surprises come more often; every other kind stays possible. Places
+     are drawn too (weight('bed:<category>')), but the engine does not weigh beds by them yet, so no text names them. */
+  var POOL = { kinds: 3, places: 2, weight: 2.5, skipPlaces: { hum: 1, babble: 1 } };
+  var PLACE_NAMES = { cafe: 'cafés', station: 'stations', hall: 'halls', street: 'streets', party: 'parties', bar: 'bars', music: 'music', club: 'clubs', restaurant: 'restaurants' };
+  function E() { return ES.engine || {}; }
+  function playerSeed() { var L = K().learner(); return L && L.state && L.state.seed ? String(L.state.seed) : null; }
+  function trainKinds(seed) {
+    var V = E().events, H = E().heldout, sw = {};
+    try { sw = (V && V.settings ? V.settings().kinds : {}) || {}; } catch (e) { sw = {}; }
+    var all = V && V.P ? V.P.KINDS.filter(function (k) { return (V.P.HELD || []).indexOf(k) < 0; }) : ['siren', 'horn', 'alarm', 'impact', 'cheer', 'laugh', 'shout', 'callout', 'jump'];
+    return all.filter(function (k) { return sw[k] !== false && !(H && seed && H.kindHeld(seed, k)); });
+  }
+  function placeCats(seed) {
+    var H = E().heldout, man = ES.data && ES.data.manifest && ES.data.manifest.clips, held = {}, cats = {};
+    try { if (H && seed) H.forSeed(seed).beds.forEach(function (id) { held[id] = 1; }); } catch (e) { held = {}; }
+    Object.keys(man || {}).forEach(function (id) { var c = man[id]; if (c && c.kind === 'bed' && c.set === 'train' && c.bed && !POOL.skipPlaces[c.bed] && !held[id]) cats[c.bed] = 1; });
+    return Object.keys(cats).sort();
+  }
+  function draw(list, n, seed, i, avoid) {
+    var r = ES.core.rng(String(seed) + ':season-pool:' + i), pool = r.shuffle(list.slice()), fresh = pool.filter(function (k) { return avoid.indexOf(k) < 0; });
+    return fresh.concat(pool.filter(function (k) { return fresh.indexOf(k) < 0; })).slice(0, n);
+  }
+  /** The pool of season i (default: the current one): {i, featured: [kinds], places: [categories], text} or null. */
+  function pool(r, now, i) {
+    var s = current(r, now), seed = playerSeed();
+    i = typeof i === 'number' ? i : s && !s.ended ? s.i : null;
+    if (!i || !seed) return null;
+    var kinds = trainKinds(seed), cats = placeCats(seed), prevK = [], prevP = [];
+    if (i > 1) { var pv = pool(r, now, i - 1); if (pv) { prevK = pv.featured; prevP = pv.places; } }
+    var f = draw(kinds, POOL.kinds, seed, i, prevK), pl = draw(cats, POOL.places, seed + ':p', i, prevP);
+    var KN = ES.game.composure ? ES.game.composure.KIND_NAMES : {}, nm = function (k) { return (KN[k] || [k, k + 's'])[1]; };
+    // the text names the featured kinds only: the engine weighs kinds (events.pickKind reads weight()), not places yet
+    return { i: i, featured: f, places: pl, placeNames: pl.map(function (c) { return PLACE_NAMES[c] || c; }),
+      text: 'This season’s surprises: ' + listWords(f.map(nm)) + ' come more often than the others.' };
+  }
+  function listWords(a) { return a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+  /** The weight the engine gives a surprise kind ('siren') or a kind of place ('bed:station') this season: POOL.weight
+      when featured, else 1 (the engine reads it softly; a season not started weighs everything 1). */
+  var wCache = { key: '', p: null };
+  function weight(x) {
+    var r = K().rec(), s = r && r.season, key = (s && s.i) + ':' + playerSeed();
+    if (wCache.key !== key) { wCache.key = key; try { wCache.p = pool(r, K().now()); } catch (e) { wCache.p = null; } }
+    var p = wCache.p;
+    if (!p || typeof x !== 'string') return 1;
+    if (x.indexOf('bed:') === 0) return p.places.indexOf(x.slice(4)) >= 0 ? POOL.weight : 1;
+    return p.featured.indexOf(x) >= 0 ? POOL.weight : 1;
+  }
+
+  ES.game.season = { P: P, POOL: POOL, LINK: LINK, keepWords: keepWords, current: current, onSet: onSet, pick: pick, close: close, card: card, goalOptions: goalOptions, goalProgress: goalProgress,
+    shareText: shareText, recheck: recheck, marksSince: marksSince, practice: practice, pool: pool, weight: weight };
 })(typeof window !== 'undefined' ? window : globalThis);

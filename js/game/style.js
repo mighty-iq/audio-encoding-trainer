@@ -156,6 +156,22 @@
     '.g-home .btn-small,.g-crew .btn-small,.g-encore .btn-small,[data-keep] .btn-small,.g-plan-pick .btn,.g-race .btn-small{min-height:var(--tap)}',
     '.g-home .g-row{gap:6px 14px}', '.g-home .g-link{font-size:var(--fs-1)}',
     '@media (max-width:380px){.g-marks i{width:14px;height:15px;font-size:10px}}',
+    /* 1.2: Wild Night (E1), the pressure run (C5), Storm (E2), composure (C4) — nothing moves or flashes */
+    '.g-wild-route{grid-template-columns:minmax(0,1fr)}', '@media (min-width:560px){.g-wild-route{grid-template-columns:repeat(3,minmax(0,1fr))}}',
+    '.g-wild-route .g-stop{min-height:0}', '.g-wild-route .g-marks{display:flex;flex-wrap:wrap;gap:2px;margin-top:6px}',
+    '.g-wild-card{margin:14px 0}', '.g-wild-card .g-shareimg{border:1px solid var(--rule-2)}',
+    '.g-when{font-weight:600;color:var(--ink);margin:0 0 8px;padding-left:10px;border-left:3px solid var(--ink)}',
+    '.g-seg{gap:8px;margin:6px 0 10px}', '.g-seg .btn{min-height:var(--tap);min-width:var(--tap)}',
+    '.g-seg .btn.is-on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}',
+    '.g-pr-lab{font-weight:600;margin:14px 0 2px}', '.g-pr-open{font-weight:600;margin:14px 0 0}', '.g-pr-tot{margin:18px 0 0;color:var(--ink-2)}',
+    '.g-pr-verdict{margin:8px 0 14px;border-left:4px solid var(--ink-3)}', '.g-pr-verdict.is-pass{border-left-color:var(--ink)}',
+    '.g-pr-verdict p{margin:0 0 6px}', '.g-pr-big{font:700 var(--fs-5)/1 var(--mono);margin:4px 0 8px}',
+    '.g-pr-hist li{grid-template-columns:auto minmax(0,1fr) auto}',
+    '.g-storm-list{list-style:none;margin:0 0 8px;padding:0;border-top:1px solid var(--rule)}',
+    '.g-storm-list li{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-bottom:1px solid var(--rule)}',
+    '.g-storm-name{font-weight:600}', '.g-storm-state{color:var(--ink-3);font-size:var(--fs-1);text-align:right}', '.g-storm-list li.is-ready .g-storm-state{color:var(--ink);font-family:var(--mono)}',
+    '.g-storm-mode{margin:12px 0 0;font-weight:600}',
+    '.g-news li.k-cmark::before,.g-news li.k-block::before{border-radius:2px;transform:rotate(45deg)}',
     '@media (forced-colors:active){.gm-node.is-open .gm-dot,.gc-dot,.gm-you{fill:CanvasText}.gc-line,.gm-reach{stroke:CanvasText}}'
   ].join('\n');
   var st = doc.createElement('style');

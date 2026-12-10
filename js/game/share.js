@@ -8,6 +8,10 @@
   var G = ES.game, W = 1200, H = 675;
   var C = { bg: '#FAFAF7', grid: 'rgba(21,23,27,0.055)', ink: '#15171B', ink2: '#474C54', ink3: '#686E77', rule: '#DCDDD7', red: '#C8372B',
     ok: '#18744D', okWash: '#E2F2EA', no: '#F1F1EC' };
+  // 1.2 E1: the Wild Night card's night palette (PLAN-v1.2 §5): the same layout on a dark ground, sodium-lamp amber for
+  // the accent; contrast of every text colour on the ground ≥ 4.5 : 1
+  var NIGHT = { bg: '#0F1420', grid: 'rgba(236,239,245,0.05)', ink: '#EDEFF5', ink2: '#C4C9D4', ink3: '#9BA2B0', rule: '#3A4254', red: '#F2B544',
+    ok: '#6FD3A0', okWash: '#173326', no: '#1B2131' };
   var SANS = '"Archivo", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif', MONO = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
 
   function fontsReady() {
@@ -21,11 +25,12 @@
     ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r);
     ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
   }
-  function mark(ctx, x, y, s) {             // the Earshot mark: rings around "you" and the voice you follow
-    ctx.strokeStyle = C.ink3; ctx.lineWidth = s * 0.06;
+  function mark(ctx, x, y, s, pal) {        // the Earshot mark: rings around "you" and the voice you follow
+    pal = pal || C;
+    ctx.strokeStyle = pal.ink3; ctx.lineWidth = s * 0.06;
     [0.46, 0.27].forEach(function (k) { ctx.beginPath(); ctx.arc(x, y, s * k, 0, Math.PI * 2); ctx.stroke(); });
-    ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(x, y, s * 0.1, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = C.red; ctx.beginPath(); ctx.arc(x + s * 0.19, y - s * 0.19, s * 0.11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = pal.ink; ctx.beginPath(); ctx.arc(x, y, s * 0.1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = pal.red; ctx.beginPath(); ctx.arc(x + s * 0.19, y - s * 0.19, s * 0.11, 0, Math.PI * 2); ctx.fill();
   }
   function fit(ctx, text, max) { var t = String(text); while (t.length > 3 && ctx.measureText(t).width > max) t = t.slice(0, -2) + '…'; return t; }
 
@@ -80,51 +85,55 @@
     });
   }
   /** 1.1: a card of the same look for the daily minute (C8), a season (C4) and a crew (C6). o = {kicker, title, rows:
-      [{name, sub, marks?, value?}], big, bigSub, ident}. Spoiler-free, no name but the nickname, discord.gg/chmr. */
+      [{name, sub, marks?, value?}], big, bigSub, ident}. Spoiler-free, no name but the nickname, discord.gg/chmr.
+      1.2 E1: o.night draws it in the night palette (the Wild Night card); a row's marks shrink to fit up to 12. */
   function drawCard(o) {
     return fontsReady().then(function () {
-      var cv = win.document.createElement('canvas');
+      var cv = win.document.createElement('canvas'), P = o.night ? NIGHT : C;
       cv.width = W; cv.height = H;
       var ctx = cv.getContext('2d');
-      ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = C.grid; ctx.lineWidth = 1;
+      ctx.fillStyle = P.bg; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = P.grid; ctx.lineWidth = 1;
       for (var gx = 0.5; gx < W; gx += 30) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
       for (var gy = 0.5; gy < H; gy += 30) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
-      mark(ctx, 84, 84, 60);
-      ctx.fillStyle = C.ink; ctx.font = '700 34px ' + SANS; ctx.textBaseline = 'alphabetic';
+      mark(ctx, 84, 84, 60, P);
+      ctx.fillStyle = P.ink; ctx.font = '700 34px ' + SANS; ctx.textBaseline = 'alphabetic';
       ctx.fillText('Earshot', 128, 80);
-      ctx.fillStyle = C.ink3; ctx.font = '600 18px ' + MONO;
+      ctx.fillStyle = o.night ? P.red : P.ink3; ctx.font = '600 18px ' + MONO;
       ctx.fillText(String(o.kicker || '').toUpperCase(), 129, 106);
-      ctx.fillStyle = C.ink; ctx.font = '700 46px ' + SANS;
+      ctx.fillStyle = P.ink; ctx.font = '700 46px ' + SANS;
       ctx.fillText(fit(ctx, o.title || '', 700), 60, 178);
-      var rows = (o.rows || []).slice(0, 5), y0 = 230, rowH = rows.length > 4 ? 72 : 88, sq = 42, gap = 7, xs = 60, xm = 360;
+      var rows = (o.rows || []).slice(0, 5), y0 = 230, rowH = rows.length > 4 ? 72 : 88, xs = 60, xm = 360;
+      var most = rows.reduce(function (a, rw) { return Math.max(a, rw.marks ? String(rw.marks).length : 0); }, 0), many = most > 8;
+      var sq = many ? 30 : 42, gap = many ? 6 : 7, cap = many ? 12 : 8, cxs = many ? 0.72 : 1;
       rows.forEach(function (rw, i) {
         var y = y0 + i * rowH;
-        ctx.fillStyle = C.ink; ctx.font = '600 26px ' + SANS; ctx.fillText(fit(ctx, rw.name || '', 280), xs, y + 30);
-        if (rw.sub) { ctx.fillStyle = C.ink3; ctx.font = '400 18px ' + MONO; ctx.fillText(fit(ctx, rw.sub, 280), xs, y + 56); }
+        ctx.fillStyle = P.ink; ctx.font = '600 26px ' + SANS; ctx.fillText(fit(ctx, rw.name || '', 280), xs, y + 30);
+        if (rw.sub) { ctx.fillStyle = P.ink3; ctx.font = '400 18px ' + MONO; ctx.fillText(fit(ctx, rw.sub, 280), xs, y + 56); }
         if (rw.marks) {
           var m = String(rw.marks);
-          for (var k = 0; k < Math.min(8, m.length); k++) {
-            var x = xm + k * (sq + gap), c = m[k];
-            rr(ctx, x, y + 6, sq, sq, 8);
-            ctx.fillStyle = c === '1' ? C.okWash : C.no; ctx.fill();
-            if (c !== '1' && c !== '0') { ctx.strokeStyle = C.rule; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]); continue; }
-            ctx.strokeStyle = c === '1' ? C.ok : C.ink3; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath();
-            var cx = x + sq / 2, cy = y + 6 + sq / 2;
-            if (c === '1') { ctx.moveTo(cx - 10, cy + 1); ctx.lineTo(cx - 3, cy + 8); ctx.lineTo(cx + 11, cy - 8); }
-            else { ctx.moveTo(cx - 7, cy - 7); ctx.lineTo(cx + 7, cy + 7); ctx.moveTo(cx + 7, cy - 7); ctx.lineTo(cx - 7, cy + 7); }
+          for (var k = 0; k < Math.min(cap, m.length); k++) {
+            var x = xm + k * (sq + gap), c = m[k], yy = y + 6 + (many ? 6 : 0);
+            rr(ctx, x, yy, sq, sq, many ? 6 : 8);
+            ctx.fillStyle = c === '1' ? P.okWash : P.no; ctx.fill();
+            if (c !== '1' && c !== '0') { ctx.strokeStyle = P.rule; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]); continue; }
+            ctx.strokeStyle = c === '1' ? P.ok : P.ink3; ctx.lineWidth = many ? 3 : 4; ctx.lineCap = 'round'; ctx.beginPath();
+            var cx = x + sq / 2, cy = yy + sq / 2;
+            if (c === '1') { ctx.moveTo(cx - 10 * cxs, cy + 1 * cxs); ctx.lineTo(cx - 3 * cxs, cy + 8 * cxs); ctx.lineTo(cx + 11 * cxs, cy - 8 * cxs); }
+            else { ctx.moveTo(cx - 7 * cxs, cy - 7 * cxs); ctx.lineTo(cx + 7 * cxs, cy + 7 * cxs); ctx.moveTo(cx + 7 * cxs, cy - 7 * cxs); ctx.lineTo(cx - 7 * cxs, cy + 7 * cxs); }
             ctx.stroke();
           }
-        } else if (rw.value !== undefined) { ctx.fillStyle = C.ink2; ctx.font = '600 30px ' + MONO; ctx.fillText(fit(ctx, String(rw.value), 360), xm, y + 36); }
+        } else if (rw.value !== undefined) { ctx.fillStyle = P.ink2; ctx.font = '600 30px ' + MONO; ctx.fillText(fit(ctx, String(rw.value), 360), xm, y + 36); }
       });
       ctx.textAlign = 'right';
-      ctx.fillStyle = C.ink; ctx.font = '600 ' + (String(o.big || '').length > 6 ? 84 : 112) + 'px ' + MONO;
+      ctx.fillStyle = P.ink; ctx.font = '600 ' + (String(o.big || '').length > 6 || many ? 84 : 112) + 'px ' + MONO;
       ctx.fillText(String(o.big || ''), W - 60, 380);
-      ctx.fillStyle = C.ink3; ctx.font = '400 22px ' + MONO;
+      ctx.fillStyle = P.ink3; ctx.font = '400 22px ' + MONO;
       ctx.fillText(String(o.bigSub || ''), W - 60, 420);
+      if (o.bigSub2) ctx.fillText(String(o.bigSub2), W - 60, 452);
       ctx.fillText(String(o.ident || ''), W - 60, 600);
       ctx.textAlign = 'left';
-      ctx.fillStyle = C.ink2; ctx.font = '600 22px ' + SANS;
+      ctx.fillStyle = P.ink2; ctx.font = '600 22px ' + SANS;
       ctx.fillText('Built by the Chimera community · discord.gg/chmr', 60, 630);
       return cv;
     });

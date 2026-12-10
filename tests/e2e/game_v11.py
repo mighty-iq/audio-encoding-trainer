@@ -116,7 +116,7 @@ def longterm(c, browser, base):
         p = tab.page
         boot(p, base)
         g = p.evaluate("() => ES.core.store.get('game')")
-        c.eq(g.get('v'), 5, 'long-term %s: the 1.0 game record loads as v5' % tag)
+        c.eq(g.get('v'), p.evaluate("() => ES.game.migrate.V"), 'long-term %s: the 1.0 game record loads at the current version (1.2: v6)' % tag)
         c.ok(g.get('start') and len(g['start']) >= 4, 'long-term %s: starts from the 1.0 log' % tag, list((g.get('start') or {}).keys()))
         p.evaluate(FEED, int(time.time() * 1000) - 600000)
         p.evaluate(SETTLE)
