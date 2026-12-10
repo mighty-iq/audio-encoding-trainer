@@ -312,7 +312,8 @@
     persist();
     if (ES.core.playtest.enabled()) {
       var lr = set.results[set.results.length - 1];
-      ES.core.playtest.setDone({ ex: set.exId, n: entry.n, correct: entry.correct, activeMs: set.activeMs, level: lr ? lr.level : null, demo: !!set.demo, partial: partial });
+      ES.core.playtest.setDone({ ex: set.exId, n: entry.n, correct: entry.correct, activeMs: set.activeMs, level: lr ? lr.level : null, demo: !!set.demo, partial: partial,
+        ev: entry.ev && typeof entry.ev === 'object' ? { n: entry.ev.n, rung: entry.ev.rung, name: entry.ev.name, rate: entry.ev.rate, tags: entry.ev.tags } : undefined, stopped: entry.stopped || undefined });
     }
     if (entry.pb && !partial) ES.hooks.emit('pb', { exId: set.exId, pbs: entry.pbs || [], title: 'New personal best', text: pbText(set.exId, entry.pbs) });
     // plan B4: at most one plateau card a session (the engine's check says so too; the session never asks again)

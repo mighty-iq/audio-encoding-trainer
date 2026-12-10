@@ -48,6 +48,44 @@
   }
   function frames(stats) { if (stats && enabled()) add('frames', stats, 80); }
   function setDone(sum) { if (sum && enabled()) add('sets', sum, 400); }
+  // 1.2 (brief shell12 task 6): what the surprise layer did, for the report: event trials (their kinds, the coping action,
+  // the notice), tension taps, stops and breathing resets (hooks from js/ui/session.js, surprise.js, breathe.js)
+  function sx(item) { if (enabled()) add('sx', item, 400); }
+  ES.hooks.on('trial:done', function (e) {
+    var tr = e && e.trial, ev = tr && tr.meta && tr.meta.ev, r = (e && e.result) || {};
+    if (!ev || !Array.isArray(ev.list) || !ev.list.length || e.demo) return;
+    sx({ kind: 'event', ex: tr.ex, kinds: ev.list.map(function (x) { return x.kind; }).join('+'), rung: ev.rung, right: r.correct ? 1 : 0,
+      act: r.act || null, notice: r.notice === 1 || r.notice === 0 || r.notice === -1 ? r.notice : null, own: !!ev.own });
+  });
+  ES.hooks.on('surprise:tense', function (e) { sx({ kind: 'tense', ex: e && e.ex, v: e && e.v }); });
+  ES.hooks.on('surprise:stop', function () { sx({ kind: 'stop' }); });
+  ES.hooks.on('surprise:breathe', function (e) { sx({ kind: 'breathe', min: e && e.min }); });
+  /** The report's surprise lines: the settings, then what happened (counts over the record). */
+  function surpriseLines() {
+    var s = store(), p = s ? s.peek('profile') : null, sp = p && p.settings && p.settings.surprise, ch = p && p.settings && p.settings.changes;
+    if (!sp) return [];
+    var off = Object.keys(sp.kinds || {}).filter(function (k) { return sp.kinds[k] === false; });
+    var coff = Object.keys(ch || {}).filter(function (k) { return ch[k] === false; });
+    var L = ['Surprises: ' + (sp.mode || 'off') + (sp.at ? ' (set ' + t(sp.at) + ')' : '') + ' · kinds off: ' + (off.join(', ') || 'none') +
+      ' · call sign ' + (sp.myCall ? 'set' : 'none') + ' · sample ' + (sp.sampleAt ? t(sp.sampleAt) : 'not heard') + ' · briefing ' + (sp.briefedAt ? t(sp.briefedAt) : 'not read') +
+      ' · open: ' + (Object.keys(sp.unlocked || {}).map(function (f) { return f + ' ' + sp.unlocked[f]; }).join(', ') || 'none') +
+      ' · stops ' + ((sp.stops || []).length) + ' · scene changes off: ' + (coff.join(', ') || 'none') + (ES.TEST_BUILD ? ' · test build: families open from the start' : '')];
+    var xs = (s ? s.peek('playtest').sx : null) || [], evs = xs.filter(function (x) { return x.kind === 'event'; });
+    if (!xs.length) return L;
+    var kinds = {}, act = { again: 0, lean: 0 }, nt = { heard: 0, missed: 0, falseTap: 0 }, right = 0;
+    evs.forEach(function (x) {
+      String(x.kinds || '').split('+').filter(Boolean).forEach(function (k) { kinds[k] = (kinds[k] || 0) + 1; });
+      if (x.act && act[x.act] !== undefined) act[x.act]++;
+      if (x.notice === 1) nt.heard++; else if (x.notice === 0) nt.missed++; else if (x.notice === -1) nt.falseTap++;
+      right += x.right ? 1 : 0;
+    });
+    var taps = xs.filter(function (x) { return x.kind === 'tense'; }).map(function (x) { return x.v; });
+    L.push('Surprise trials ' + evs.length + ' (' + right + ' fully right) · kinds: ' + (Object.keys(kinds).map(function (k) { return k + ' ' + kinds[k]; }).join(', ') || '–') +
+      ' · coping: again ' + act.again + ', lean ' + act.lean + ' · name: heard ' + nt.heard + ', missed ' + nt.missed + ', false taps ' + nt.falseTap +
+      ' · tension taps: ' + (taps.slice(-20).join(',') || 'none') + ' · stops ' + xs.filter(function (x) { return x.kind === 'stop'; }).length +
+      ' · breathing resets ' + xs.filter(function (x) { return x.kind === 'breathe'; }).length);
+    return L;
+  }
   function screen(name) {
     if (!enabled() || !name) return;
     var s = store(), last = s ? (s.peek('playtest').screens || []).slice(-1)[0] : null;
@@ -153,8 +191,11 @@
     (rec.ratings || []).slice(-12).forEach(function (r) {
       L.push('Rating ' + t(r.at) + ' ' + r.ex + (r.set != null ? ' set ' + r.set : '') + ': fun ' + r.fun + ' · clarity ' + r.clarity + ' · difficulty ' + r.difficulty);
     });
+    surpriseLines().forEach(function (x) { L.push(x); });
     (rec.sets || []).slice(-12).forEach(function (x) {
-      L.push('Set ' + t(x.at) + ' ' + x.ex + ': ' + x.correct + '/' + x.n + ' correct · ' + U.fmtClock(x.activeMs || 0) + (x.level != null ? ' · end level ' + x.level : '') + (x.demo ? ' · demo' : ''));
+      var ev = x.ev, tg = ev && ev.tags, fr = function (a) { return Array.isArray(a) && a[1] ? a[0] + '/' + a[1] : '–'; };
+      L.push('Set ' + t(x.at) + ' ' + x.ex + ': ' + x.correct + '/' + x.n + ' correct · ' + U.fmtClock(x.activeMs || 0) + (x.level != null ? ' · end level ' + x.level : '') + (x.demo ? ' · demo' : '') +
+        (ev ? ' · surprises ' + (ev.n || 0) + ' (rung ' + ev.rung + ' ' + (ev.name || '') + ', rate ' + ev.rate + ')' + (tg ? ', words during ' + fr(tg.during) + ' after ' + fr(tg.after) + ' clear ' + fr(tg.clear) : '') : '') + (x.stopped ? ' · stopped' : ''));
     });
     (rec.notes || []).slice(-20).forEach(function (x) { L.push('Note ' + t(x.at) + ' [' + x.screen + '] ' + x.text.replace(/\s+/g, ' ')); });
     var errs = (rec.errors || []).concat(mem.errors.map(function (e) { return { at: e.at, msg: e.msg, src: e.src, line: e.line }; })).slice(-15);
@@ -254,7 +295,7 @@
       device: device(), audio: ES.ui.sound && ES.ui.sound.info ? ES.ui.sound.info() : null, storage: s ? s.status() : null,
       time: { activeMs: U.sum(sessions.map(function (x) { return x.activeMs || 0; })), sessions: sessions.length, firstAt: rec.firstAt || 0 },
       ratings: (rec.ratings || []).slice(-80), notes: (rec.notes || []).slice(-100), errors: (rec.errors || []).slice(-40).concat(mem.errors.slice(-10)),
-      frames: (rec.frames || []).slice(-20), sets: (rec.sets || []).slice(-80), screens: (rec.screens || []).slice(-60),
+      frames: (rec.frames || []).slice(-20), sets: (rec.sets || []).slice(-80), screens: (rec.screens || []).slice(-60), sx: (rec.sx || []).slice(-200),
       lastScreen: cur ? cur.name : '', text: reportText() };
   }
   function canWrite() {

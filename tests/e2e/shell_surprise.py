@@ -208,6 +208,7 @@ def event_trials(h, c, size):
     pg.goto(file_url())
     wait_ready(pg, 30000)
     close_sheets(pg)
+    pg.evaluate("() => ES.core.store.update('profile', (r) => { r.settings.playtest = true; })")   # task 6: the report's surprise lines
     pg.evaluate(EVENT_SETUP)
     pg.wait_for_function("() => ES.core.router.current().name === 'play'", timeout=15000)
     wait_state(pg, 'answer', 60000)
@@ -265,6 +266,10 @@ def event_trials(h, c, size):
                 c.eq(col, 2, f'{tag}: the tension tap reaches the trial row')
         pg.click('[data-next]')
     c.ok(seen >= 2, f'{tag}: event trials were played', seen)
+    rep = pg.evaluate('ES.core.playtest.reportText()')
+    c.ok('Surprises: full' in rep and 'kinds off: none' in rep, f'{tag}: the report gives the surprise settings', rep[-900:])
+    c.ok('Surprise trials ' in rep and 'coping: again 1' in rep, f'{tag}: the report counts surprise trials and coping actions')
+    c.ok('tension taps: 2' in rep and 'name: heard' in rep, f'{tag}: the report has tension taps and notices')
     mine, other = tab.split()
     c.ok(not mine, f'{tag} events: no page errors from shell files', mine[:3])
     for who, text in other:

@@ -369,6 +369,7 @@
       frames: T.list(T.any(null), { id: 'id', sort: 'at', cap: 80, finish: capChars(12000) }),
       sets: T.list(T.any(null), { id: 'id', sort: 'at', cap: 400, finish: capChars(20000) }),
       screens: T.list(T.any(null), { id: 'id', sort: 'at', cap: 300, finish: capChars(13000) }),
+      sx: T.list(T.any(null), { id: 'id', sort: 'at', cap: 400, finish: capChars(15000) }),   // 1.2: surprise activity (playtest.js)
       firstAt: T.num(0, { min: 0, merge: 'min' })
     }) }
   };
