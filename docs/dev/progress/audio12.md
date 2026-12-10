@@ -102,3 +102,14 @@
   the two coping renders. Rendered on 2026-12-10 to /tmp/a12/listen (6.3 MB; not in the repository).
 - Also: the layer's working arrays come from reusable scratch buffers when no stems are asked for (same sound: unit
   test), and band-limited wavetables are built on the largest one made so far.
+
+## 2026-12-10 23:26 UTC — state at hand-off
+- All seven brief tasks are in (commits 0012819 ... d4a7bdc). Unit: `node tests/unit/run.mjs audio` 89/89 (1.1 compat
+  hashes unchanged); engine12's renderer-backed tests engine-events and engine-items-render 8/8.
+- Browser: every correctness check of `tools/with-browser.sh python3 tests/e2e/run_all.py --only=audio` passes; the
+  timing checks (1.1's four and the two new 1.2 ones per spatial mode) fail while the machine runs at a load average
+  of 7-9 on 2 CPUs (1.1's 3-s room trial took 290-614 ms against its 250). They need a re-run on a quiet machine.
+- Open: (1) loud pass-bys that pause the talkers cost about 50 ms per 3 s x 4 (made for as long as a pause can last);
+  (2) the item side of B-03 (span) and cheer/laugh p.clips where no babble bed exists are engine12's (requests.md);
+  (3) delivered levels sit under the asked db where the peak cap binds (impacts, speech-like kinds); the engine uses
+  the delivered db; (4) index.html is stale for lab12's and game12's new scripts (not audio's).
