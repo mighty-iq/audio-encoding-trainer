@@ -1,14 +1,13 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-10 16:51 UTC
+Updated: 2026-12-10 17:32 UTC
 
 ## Phase
-1.2, phase 1 (research and plan). The owner asked on 2026-12-10 for the next version: more variation and/or a mode
-with extreme variation (a sudden ambulance as the example) to train staying calm and keeping on hearing, plus
-whatever else the tool needs, and offered to fetch papers. Plan: three research notes (R18 sudden events, R19 calm
-under stress, R20 variation and gaps) → papers-needed list to the owner at once → PLAN-v1.2.md, decision board 1.2
-(with a playable siren sketch and the device probe) → plan message → stop for the owner's go.
-1.1.0 is live on Pages (main = 94a6df8).
+1.2, phase 1 done: plan gate. docs/dev/PLAN-v1.2.md (draft) and decision board 1.2 (private page; answers in its db
+doc answers/owner) wait for the owner's go. Research: docs/research/v1.2/R18, R19, R20; backlog
+docs/dev/PLAN-v1.2-backlog.md. The papers-needed list went to the owner (docs/research/ACCESS.md, 1.2 section).
+Board sources and sketches (synthesized sirens, horn, dish crash; events outside the scene normalisation) live in the
+container's check-in folder, not in the repository. 1.1.0 is live on Pages (main = 94a6df8).
 
 ## Release done (2026-12-08)
 1. `git push origin build:main` (fast-forward c5fbb63..94a6df8; privacy check clean on 288 commits; sw.js current).
@@ -16,10 +15,7 @@ under stress, R20 variation and gaps) → papers-needed list to the owner at onc
 3. Announcement (docs/dev/announcement.md, 1,787 characters) and guide PDF sent to the owner on 2026-12-04.
 
 ## Running subagents
-- R18 sudden events → docs/research/v1.2/R18-sudden-events.md (brief docs/dev/briefs/v1.2/R18-sudden-events.md)
-- R19 calm under stress → docs/research/v1.2/R19-calm-under-stress.md (brief …/R19-calm-under-stress.md)
-- R20 variation and gaps → docs/research/v1.2/R20-variation.md (brief …/R20-variation.md)
-  (shared rules: docs/dev/briefs/v1.2/research-common.md; agents write only their note and never commit)
+- None.
 
 ## Checks that passed on the release candidate (details in docs/dev/VERIFY.md and DECISIONS)
 - Unit 517/517 on 88ca2ff, in the build checkout and in a fresh worktree of the commit.
@@ -41,10 +37,9 @@ under stress, R20 variation and gaps) → papers-needed list to the owner at onc
   clone failed one test that the build checkout passed. Release files (29eb396, b48929d).
 
 ## Next three steps
-1. While research runs: collect the 1.1 backlog into docs/dev/PLAN-v1.2.md; prototype a synthesized siren and the
-   board's playable sketch; prepare the device probe (reuse the 1.1 board's).
-2. As notes land: send the owner the papers-needed list at once; merge unopened sources into docs/research/ACCESS.md.
-3. Write PLAN-v1.2.md, publish decision board 1.2, send the plan message, stop for the go.
+1. Wait for the owner's go; save the board answers word for word to BRIEF.md; settle PLAN-v1.2 from them.
+2. On go: contracts for 1.2 (event stem, `events` dial, change kinds, Lab probes), then M0 fixes and M1/M2 builders.
+3. Read the papers the owner sends; correct the parameters named in each note's "Papers needed".
 
 ## Open questions
 - D9 melody (lilt) stays behind its gate unless the owner's blind check passes (R11).
