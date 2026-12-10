@@ -1,13 +1,12 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-10 17:32 UTC
+Updated: 2026-12-10 22:04 UTC
 
 ## Phase
-1.2, phase 1 done: plan gate. docs/dev/PLAN-v1.2.md (draft) and decision board 1.2 (private page; answers in its db
-doc answers/owner) wait for the owner's go. Research: docs/research/v1.2/R18, R19, R20; backlog
-docs/dev/PLAN-v1.2-backlog.md. The papers-needed list went to the owner (docs/research/ACCESS.md, 1.2 section).
-Board sources and sketches (synthesized sirens, horn, dish crash; events outside the scene normalisation) live in the
-container's check-in folder, not in the repository. 1.1.0 is live on Pages (main = 94a6df8).
+1.2, phase 2 (build). The owner's go came 2026-12-10 21:59 UTC with no board answers: every recommendation stands
+(PLAN-v1.2 approved; contracts docs/dev/CONTRACTS-v1.2.md). M1 engine, M2 audio, M3 content run in parallel; M4 screens
+(shell12) start when an event trial renders and scores end to end; the first playable test build follows at once.
+1.1.0 is live on Pages (main = 94a6df8).
 
 ## Release done (2026-12-08)
 1. `git push origin build:main` (fast-forward c5fbb63..94a6df8; privacy check clean on 288 commits; sw.js current).
@@ -15,7 +14,11 @@ container's check-in folder, not in the repository. 1.1.0 is live on Pages (main
 3. Announcement (docs/dev/announcement.md, 1,787 characters) and guide PDF sent to the owner on 2026-12-04.
 
 ## Running subagents
-- None.
+- engine12 (brief docs/dev/briefs/v1.2/engine12.md) → js/engine/**, tests/unit/engine*, tests/sim/**; progress
+  docs/dev/progress/engine12.md
+- audio12 (brief …/audio12.md) → js/audio/**, tests/unit/audio*, tests/e2e/audio_*.py; progress …/audio12.md
+- stimuli12 (brief …/stimuli12.md) → tools/audio/**, data/**, audio/**, STIMULI.md, LICENSES-ASSETS.md; progress
+  …/stimuli12.md. Channel between builders: docs/dev/requests.md (append-only).
 
 ## Checks that passed on the release candidate (details in docs/dev/VERIFY.md and DECISIONS)
 - Unit 517/517 on 88ca2ff, in the build checkout and in a fresh worktree of the commit.
@@ -37,9 +40,12 @@ container's check-in folder, not in the repository. 1.1.0 is live on Pages (main
   clone failed one test that the build checkout passed. Release files (29eb396, b48929d).
 
 ## Next three steps
-1. Wait for the owner's go; save the board answers word for word to BRIEF.md; settle PLAN-v1.2 from them.
-2. On go: contracts for 1.2 (event stem, `events` dial, change kinds, Lab probes), then M0 fixes and M1/M2 builders.
-3. Read the papers the owner sends; correct the parameters named in each note's "Papers needed".
+1. Poll docs/dev/requests.md and the progress notes; answer requests; write the shell12 brief (M4: opt-in flow,
+   briefing, settings, event timeline, coping and notice buttons, tension tap, breathing reset; B-01 UI, B-08,
+   B-13 label, B-14, B-16, B-18).
+2. When engine12 reports the end-to-end event trial: start shell12; build the first playable test build (new private
+   page) with playtest on; send it to the owner with one line on what to try.
+3. Build the owner's listening-check page from audio12's example renders.
 
 ## Open questions
 - D9 melody (lilt) stays behind its gate unless the owner's blind check passes (R11).
