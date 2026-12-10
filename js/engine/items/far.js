@@ -104,7 +104,8 @@
     if (breadth >= 0.5 && C.chance(rng, 0.4)) size = SIZES[Math.min(3, Math.max(0, sizeIdx + (C.chance(rng, 0.5) ? 1 : -1)))];
     size = X.fitSize(size, distM);
     var last = ctx.lastRoom || C.memo(ctx).lastRoom, room, measured = null;
-    if (last && last.size === size && !C.chance(rng, 0.8 * breadth)) {
+    // 1.2 A3 (scene.js): in a set with the switches dial, the room holds or changes with the place (ctx.place.sw)
+    if (last && last.size === size && !(ctx.place ? ctx.place.sw : C.chance(rng, 0.8 * breadth))) {
       room = { rt60: rt, dist: distM, size: size, seed: last.seed };
       // the same measured room again while it holds the distance and its reverberation is the dial's step
       if (last.ir && distM <= 0.8 * X.ROOM_LEN[last.size] && rtLevel(last.rt60) === Math.round(dials.rt60)) { room.ir = last.ir; room.rt60 = last.rt60; if (last.name) room.name = last.name; measured = { id: last.ir }; }

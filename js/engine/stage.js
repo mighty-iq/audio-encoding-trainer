@@ -248,6 +248,13 @@
     return kindFamily(ex, k) ? FAMILY[kindFamily(ex, k)] : LIVE[k];
   }
   function liveOn(lr, ck, id) { return !!(((lr.state.live || {})[ck] || {})[id]); }
+  /** 1.2 (scene.js A2/A4): a scene-change or template kind's stage record ('ch:<kind>'), rolled to today and gated at the
+      first set of a training day like a live kind's (blocked → runs → random, each after two training days; back to runs
+      on a high switch cost). Returns {s, moved, rec}. */
+  function kindStage(lr, ex, ck, fam, today, mayWiden) {
+    var rec = record(lr, ex, ck, fam), first = roll(rec, today), g = first ? gate(lr, ck, rec, today, lr.clock(), mayWiden) : null;
+    return { s: rec.s, moved: g, rec: rec };
+  }
 
   // ---- per trial
   /** Run length for a new run: blocked = the rest of the set; runs = 5–8 (a distinct condition: 1); random = 1. */
@@ -323,6 +330,6 @@
   }
 
   E.stage = { STAGES: STAGES, GATE: GATE, DIALS: DIALS, FAMILY: FAMILY, LIVE: LIVE, kindOfDial: kindOfDial, condOf: condOf, holdsLevel: holdsLevel,
-    record: record, switchCost: switchCost, begin: begin, after: after, runLength: runLength, stageFor: stageFor, unlock: unlock, liveOn: liveOn,
+    record: record, switchCost: switchCost, begin: begin, after: after, runLength: runLength, stageFor: stageFor, unlock: unlock, liveOn: liveOn, kindStage: kindStage,
     isLive: isLive, liveId: liveId, liveDials: liveDials, liveKinds: liveKinds, kindFamily: kindFamily, FAMILY_KIND: FAMILY_KIND, due: due, noteLevel: noteLevel, flatOrImproving: flatOrImproving, dayKey: dayKey, recKey: recKey };
 })(typeof window !== 'undefined' ? window : globalThis);

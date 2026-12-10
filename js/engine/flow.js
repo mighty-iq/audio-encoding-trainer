@@ -59,6 +59,8 @@
       E.stage.begin(sc);
       // 1.2 B5: the set's surprise plan (events.js: which trials carry an event, the rung, the rate; null when off)
       if (E.events) E.events.begin(sc, opts);
+      // 1.2 A2–A4: the set's change kinds, templates and switches level (scene.js)
+      if (E.scene) E.scene.begin(sc, opts);
       if (E.dose && sc.learn && opts.listen !== false && sc.mode !== 'free') sc.listenPlan = E.dose.listenPlan(ex, lr);
       if (sc.listenPlan) { sc.blocks = []; sc.listened = 0; sc.heardN = 0; }
     }
@@ -159,6 +161,8 @@
     if (!dec) {
       if (plat.anchorBoost > 0) sc.set.anchorGap = Math.min(sc.set.anchorGap, 2);
       fmtGuard(sc);
+      // 1.2 A2–A4 (scene.js): the trial's change, template and place, decided before the plan (which pays for them)
+      if (E.scene) E.scene.trial(sc);
       dec = E.controller.next(ex, { mode: sc.mode, rng: sc.rng.fork('c' + sc.i), learner: lr, headphones: sc.headphones, set: sc.set,
         breadth: sc.mode === 'variety' ? 1 : undefined, lab: sc.lab, overrides: sc.overrides, lastFocus: sc.lastFocus, forceFocus: plat.forceN > 0 ? plat.forceFocus : null, fmt: fmtCtx(sc) });
       sc.dec = { i: sc.i, d: dec };
@@ -178,12 +182,17 @@
         avoidVoices: night ? sc.avoidVoices : null,
         playerSeed: sc.playerSeed, lastRoom: sc.lastRoom, learner: lr, met: sc.met, family: dec.family, packs: sc.packs || 'all' };
       talkerBlock(sc, dec, ctx);
-      spec = sc.synth ? sc.synth(ex, setting, ctx, sc) : E.items[ex].make(sc.rng.fork('m' + tag), setting, ctx);
+      var sx = E.scene ? E.scene.trial(sc) : null, mk = function () { return sc.synth ? sc.synth(ex, setting, ctx, sc) : E.items[ex].make(sc.rng.fork('m' + tag), setting, ctx); };
+      if (sx) E.scene.ctxFor(sx, ctx);
+      // A3: a place that holds keeps the last trial's background (items/data.js keepPlace)
+      spec = sx && sx.keep && !sc.synth ? E.items.data.keepPlace(sx.keep, mk) : mk();
       // after a failed trial, its clips stay out of the set's later draws (when the build allows)
       if (!Object.keys(sc.bad).length || !clipsOf(spec).some(function (c) { return sc.bad[c]; })) break;
       sc.k++;
     }
     if (!sc.learn) spec.setting.learn = false;
+    // 1.2 A1–A5 (scene.js): the masker lead, the template's line, the trial's change, the place it played
+    var scx = E.scene && !sc.synth ? E.items.data.using(sc.packs === 'first' ? 'first' : null, function () { return E.scene.apply(sc, spec, E.scene.trial(sc)); }) : null;
     copy11(spec.setting, setting);
     answer11(sc, dec, spec);
     if (sc.set.talker && dec.family !== undefined) { var tk = dec.family || '_'; if (!sc.set.talker[tk] && spec.meta.voices && spec.meta.voices[0]) sc.set.talker[tk] = spec.meta.voices[0]; }
@@ -197,6 +206,8 @@
     if (dec.primary) spec.meta.decision.primary = dec.primary;   // the dial that carried the staircase inside a held step
     if (dec.capped) spec.meta.decision.capped = true;
     if (dec.ev) spec.meta.decision.ev = dec.ev;           // 1.2 B5: planned easier by the event's cost (events.js)
+    // 1.2 A2–A4: planned easier by the scene's cost (a change, a retro-cue, a fresh place), kept only when it played
+    if (dec.scn && scx && (scx.ch || (spec.question && spec.question.retro) || (scx.place && scx.place.sw))) spec.meta.decision.scn = dec.scn;
     // The generator reports what it delivered (relaxations; Crowd never below 0 dB with one other voice: 1.0.1,
     // plan A1 interim). When that differs from the plan, the planned accuracy is the model's p for what was played.
     var pd = deliveredP(lr, ex, dec, spec);
@@ -205,7 +216,7 @@
     // could not be placed plays without one and loses its planned cost
     if (E.events && E.events.planned(sc.set, sc.i) && !E.events.plan(sc, spec)) delete spec.meta.decision.ev;
     // B6: the accuracy the plan expects for this trial (switch cost and event cost included)
-    spec.meta.planned = Math.round(Math.max(0, spec.meta.decision.p - (dec.sw || 0) - (spec.meta.decision.ev || 0)) * 1000) / 1000;
+    spec.meta.planned = Math.round(Math.max(0, spec.meta.decision.p - (dec.sw || 0) - (spec.meta.decision.ev || 0) - (spec.meta.decision.scn || 0)) * 1000) / 1000;
     sc.pending = spec;
     return spec;
   }
@@ -308,6 +319,7 @@
     // 1.2: the event trial's tags (during / after / clear, right/total), coping action, notice and tension (events.js)
     var evx = evT ? E.events.after(sc, spec, res, response) : null;
     if (!evT && E.events && sc.set.ev) E.events.note0(sc, spec, res);
+    if (E.scene) E.scene.after(sc, spec, res);          // 1.2: the lead's gain, the retro offset, change and switch costs
     if (evT) { res.tags = E.events.counts(spec, res); if (evx) ['act', 'notice', 'tense'].forEach(function (k) { if (evx[k] !== undefined && evx[k] !== null) res[k] = evx[k]; }); }
     var st = spec.setting, plat = lr.state.plat[ex];
     if (sc.learn && plat && plat.forceN > 0) plat.forceN--;
@@ -498,7 +510,7 @@
   // kept: after a reload a new trial is drawn at the same level, not charged against the replacement cap.
   var KEEP = ['ex', 'pin', 'focusDial', 'mode', 'seed', 'i', 'n', 'headphones', 'lab', 'overrides', 'playerSeed', 'met', 'avoidVoices', 'breadth', 'kind',
     'set', 'avgS', 'avgN', 'recentVoices', 'lastRoom', 'lastFocus', 'results', 'voices', 'startIdx', 'fresh', 'learn', 'k', 'replaced', 'bad', 'voided',
-    'dec', 'partial', 'ended', 'assign', 'listenPlan', 'blocks', 'heardN', 'check', 'packs', 'answer', 'catchN', 'aside', 'fastSaid', 'day'];
+    'dec', 'partial', 'ended', 'assign', 'listenPlan', 'blocks', 'heardN', 'check', 'packs', 'answer', 'catchN', 'aside', 'fastSaid', 'day', 'place', 'placeRun'];
   function snapshot(sc) {
     var o = { v: 1, pendingId: sc.pending ? sc.pending.id || null : null };
     KEEP.forEach(function (k) { if (sc[k] !== undefined) o[k] = sc[k]; });

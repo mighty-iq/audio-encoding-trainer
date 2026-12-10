@@ -28,3 +28,30 @@ ES.audio.render in Node, is tagged, answered, scored with tags, moves no thresho
 in four exercises; ladder moves; notice and tension sampling). Quick sim (300 seeds, 12 learners × 14 days, edge):
 identical to the baseline with surprises off (as they are by default).
 Open: the renderer does not report events yet (audio12 in progress); the test checks report.events when it appears.
+
+## 2026-12-10 22:53 UTC — task 3: scene changes (A1–A5)
+What: js/engine/scene.js (new). A1: a masker lead drawn per trial from {0.3, 0.6, 1, 2, 3} s (weights 0.3/0.3/0.2/0.1/0.1,
+mean 0.97 s), realised in the spec for Crowd, Conversation, Echo, Far, Strange and Repair (all parts move so the first word
+of the voice to follow starts at the lead; Crowd's other talkers get lead-in lines of their own voices without any word
+the trial asks about, when one fits), logged in audio.lead / meta.lead; the learner takes it as an item feature
+(−g·(h(L) − h(0.6)) dB, g learned per context from a 1.5 dB prior with a strong prior weight: one player's trials are too
+noisy to move it fast). A2: swell (4–10 dB, 0.5–2 s, sudden or ramped), join (Crowd: a new talker 0.5–1.5 s into the
+target's speech saying a line of its own), walk (Crowd with headphones, 15–30°/s) enter like live kinds (stage.js
+kindStage: once the level held two training days after the first week, one kind a training day, blocked → runs →
+random), opt-outs from settings.changes, named on screen in blocked and runs stages (setting.change). A3: the switches
+dial (p 0, 1/8, 1/4, 1/2, 1; starts at 1/8; moves at the first set of a day on the measured switch cost) for sets of ≥ 20
+trials; a held place keeps its background (items/data.js keepPlace: same recording continuing, same babble, noise kind
+and tilt) and Far's room; Crowd plays at most two other voices while 0 < p < 1 outside venue sets (see the request to
+the lead). A4: Crowd's retro-cue (question.retro, with a learned offset like an answer format's) and "talks first"
+(the voice to follow says a line before its call sign). A5: scored words starting < 1 s after a change (or under a
+swell) are left out of threshold updates until 30 of them estimate the change cost (against the same player's other
+words), then counted with it. The controller plans change, retro and fresh-place trials easier by their cost.
+Files: js/engine/scene.js; flow.js (begin, trial, keepPlace, apply in the pack phase, after; snapshot keeps the place),
+controller.js (scene cost; Crowd talker cap via dials.js LIMITS 'crowd.talkers' and E.limits.cap), learner.js (lead
+feature, retro offset, near-change slots), stage.js (kindStage), items/data.js (keepPlace), items/crowd.js (retro),
+items/far.js (room with the place), dials.js; tests/unit/engine-scene.test.mjs (new); engine-follow's B2 test runs
+without the scene plan (scene: false) because the talker cap changes its scenario.
+Tests: engine unit 170/170. Quick sim (300 seeds, 12 × 14 days, edge) runs clean; shortcut flags as in the baseline
+(Crowd 2, Strange 1 at 300 seeds). Controller timing in sims is noisy now (machine load 6 on 2 cores from other
+builders' renders): the median call is unchanged (0.03 ms).
+Open: the 3-talker cap reading (asked the lead); Conversation's join and walk wait for masker parts there.

@@ -299,6 +299,8 @@
       }
       // scored words quieter than the planned level (live voices, the always-on floor) are harder
       if (Array.isArray(f.offsets) && f.offsets.length) db -= f.offsets.reduce(function (a, x) { return a + (num(x) ? x : 0); }, 0) / f.offsets.length;
+      // 1.2 A1 (scene.js): the masker lead's learned offset (a short lead is harder, a long one easier)
+      if (num(f.leadDb)) db += f.leadDb;
       return db;
     }
     function featuresOf(trial) {
@@ -307,9 +309,14 @@
       if (num(m.tmrDb)) f.tmrDb = m.tmrDb;
       if (Array.isArray(m.offsets)) f.offsets = m.offsets.filter(num);
       if (m.decision && num(m.decision.sw)) f.sw = m.decision.sw;
+      // 1.2 A1: the trial's masker lead as an item feature (scene.js learns its gain per context)
+      var ck0 = m.ctxKey || ctxKey(trial.ex, false);
+      if (num(m.lead) && E.scene) { f.lead = m.lead; f.leadDb = E.scene.leadDb(self, ck0, m.lead); }
       // M4: how the trial was answered (typed, or six options) and that format's learned offset (answers.js)
       var fm = fmtOf(trial);
       if (fm) { f.fmt = fm; f.fmtZ = E.answers ? E.answers.fmtZ(self, m.ctxKey || ctxKey(trial.ex, false), fm) : 0; }
+      // 1.2 A4: a retro-cue trial carries its learned offset on the hearing term, as a format does
+      if (trial.question && trial.question.retro && E.scene) f.fmtZ = (f.fmtZ || 0) + E.scene.retroZ(self, ck0);
       // typed slots: their floors (B9 where the tapped step has it; RV11-science M4)
       if (fm === 'type' && trial.question && Array.isArray(trial.question.slots) && trial.question.slots.length) {
         f.typedG = trial.question.slots.reduce(function (a, sl) { return a + typedFloor(trial.ex, sl); }, 0) / trial.question.slots.length;
@@ -450,7 +457,8 @@
       var dials = set.dials || {}, fam = familyOf(ex, dials);
       var act = active(ex, withLive(ex, { ctxKey: ck, family: fam })).filter(function (d) { return dials[d.id] !== undefined && dials[d.id] !== null; });
       if (!act.length) return out;
-      var zs = zStar(ex, ck), feat = featuresOf(trial), offDb = featDb(ex, dials, { offsetDb: feat.offsetDb, levelRank: feat.levelRank, tmrDb: feat.tmrDb }), zf = feat.fmtZ || 0;
+      var zs = zStar(ex, ck), feat = featuresOf(trial), offDb = featDb(ex, dials, { offsetDb: feat.offsetDb, levelRank: feat.levelRank, tmrDb: feat.tmrDb, leadDb: feat.leadDb }), zf = feat.fmtZ || 0;
+
       var posts = act.map(function (d) { return post(ex, d, ck); });
       // the other dials' components at their estimates (plug-in, fix3-game's R16 drift 2026-12-04): their predictive
       // E[F] with a wide posterior understates how easy their comfort levels are for this player, and the dial that
@@ -460,6 +468,10 @@
       // per-slot offsets (the render report's local level of each scored word, A1/D9) and outcomes, when known
       var rs = result && Array.isArray(result.slots) && result.slots.length === slots.length ? result.slots : null;
       var wo = feat.offsets && feat.offsets.length === slots.length ? feat.offsets : null, sw = feat.sw || 0;
+      // 1.2 A5 (scene.js): scored words just after a scene change are left out until the change cost is estimated, then
+      // carry it (accuracy units, like the switch cost); without per-slot results the trial counts as before
+      var nm = E.scene && rs ? E.scene.nearMask(self, trial) : null;
+      if (nm && nm.skip.every(Boolean)) return out;
       // Only the focus dial learns from a trial: its threshold is defined with the others at comfort, and dials held
       // at one level carry no information that could separate their thresholds from the focus dial's (updating them
       // too lets confounded posteriors wander off). Every dial is the focus often enough (bandit + staleness).
@@ -486,16 +498,19 @@
         var dr = d.drift * (M().driftScale || 1);
         pr = { m: pr.m, s: Math.sqrt(pr.s * pr.s + dr * dr), n: pr.n };
         var x = dials[d.id], off = offsetFor(ex, d, dials, offDb, set.focus);
-        var nu = gridUpdate(d, pr, rs && (wo || gs.some(function (v) { return Math.abs(v - g) > 1e-9; })) ? function (th) {
+        var nUsed = nm ? nm.skip.filter(function (b) { return !b; }).length : rs ? rs.length : 0;
+        var nu = gridUpdate(d, pr, rs && (wo || nm || gs.some(function (v) { return Math.abs(v - g) > 1e-9; })) ? function (th) {
           // B9 floors and word offsets per slot: the slots' log-likelihoods, discounted for correlation as below
           var ll = 0;
           for (var si = 0; si < rs.length; si++) {
+            if (nm && nm.skip[si]) continue;
             var o2 = wo ? offsetFor(ex, d, dials, offDb - wo[si], set.focus) : off, F2 = L(zs - d.slope * d.dir * (x - th) - o2) * others;
             if (zf) F2 = L(logit(F2) - zf);
-            var p2 = Math.min(1 - 1e-6, Math.max(gs[si] + 1e-6, gs[si] + (1 - gs[si] - md.lapse) * F2 - sw));
+            var c2 = nm && nm.near && nm.near[si] ? nm.cost : 0;
+            var p2 = Math.min(1 - 1e-6, Math.max(gs[si] + 1e-6, gs[si] + (1 - gs[si] - md.lapse) * F2 - sw - c2));
             ll += rs[si].correct ? Math.log(p2) : Math.log(1 - p2);
           }
-          return keff / rs.length * ll;
+          return keff * (nUsed / rs.length) / Math.max(1, nUsed) * ll;
         } : function (th) {
           var F = L(zs - d.slope * d.dir * (x - th) - off) * others;
           if (zf) F = L(logit(F) - zf);

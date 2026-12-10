@@ -232,6 +232,10 @@
     var lead = C.leadIn(audio, rng, ctx);
     var side = tAz < -10 ? 'on your left' : tAz > 10 ? 'on your right' : 'in front of you', CS = cap(T.name);
     var prompt = cue === 'preview' ? 'What did the voice you heard first say next?' : cue === 'location' ? 'What did the voice ' + side + ' say?' : 'What did ' + CS + ' say?';
+    // 1.2 A4 retro-cue (scene.js; R20 V7): the call sign to report is shown only after the sound, so every voice must be
+    // followed; question.retro holds the real question for the screen to show then
+    var retro = !!(ctx.template && ctx.template.retro) && cue === 'callsign' && !ctx.tutorial ? { prompt: prompt, callSign: CS } : null;
+    if (retro) prompt = 'Follow every voice: who to report comes after the sound.';
     // foils uniform over the reachable words and numbers, as the answer word is (no frequency weighting)
     var uni = function (S) { return function (r) { return S[C.ri(r, S.length)]; }; };
     // R14 (a): the answers the call sign has had with the rest of this phrase (same voice, name and other slot)
@@ -266,7 +270,7 @@
       id: 'crowd-' + C.seedOf(rng).toString(36), ex: 'crowd', seed: setting.seed || null,
       setting: { dials: dials, focus: setting.focus, anchor: !!setting.anchor, warmup: !!setting.warmup, noUpdate: !tal.length || undefined, live: C.liveSetting(L) },
       audio: audio,
-      question: { prompt: prompt, slots: askNum ? [s1, s2] : [s1] },
+      question: retro ? { prompt: prompt, slots: askNum ? [s1, s2] : [s1], retro: retro } : { prompt: prompt, slots: askNum ? [s1, s2] : [s1] },
       // after a miss the shell replays the same mix with these words on screen (1.0.1, plan A5); 1.0's "The mix
       // again" was that same sound, so the with-words replay takes its place
       feedback: { text: (cue === 'callsign' ? CS : 'The voice you followed') + ' said “' + T.word + ', ' + T.num + '”. ' + (others ? 'The others said ' + others + '.' : ''),

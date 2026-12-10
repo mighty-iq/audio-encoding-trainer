@@ -177,7 +177,8 @@ tests.push(
     const E = ES.engine;
     let now = T0;
     const lr = E.learner.create(null, () => now);
-    const sc = E.flow.start('crowd', { learner: lr, mode: 'edge', seed: 'test:crowd:1', trials: 24 });
+    // (scene: false — 1.2's switches dial caps Crowd's talkers while the place sometimes holds: scene.js talkerCap)
+    const sc = E.flow.start('crowd', { learner: lr, mode: 'edge', seed: 'test:crowd:1', trials: 24, scene: false });
     let spec, held = 0;
     while ((spec = E.flow.next(sc))) {
       const pr = spec.meta.decision.primary;

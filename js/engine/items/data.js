@@ -296,8 +296,40 @@
     var got = I.beds.pick(rng, { ctx: o.ctx, kinds: kinds, prefer: o.prefer, secs: o.secs });
     return got ? ambienceSpec(rng, got.id, o.db || 0, got.offset) : null;
   }
+  /* 1.2 A3 (scene.js): while keepPlace(place, fn) runs, bedSpec and noiseMix give the place's background again — the
+     same recording continuing where the last trial left it, the same babble talkers, synthetic noise and tilt, at this
+     trial's level — unless one of its talkers is a voice this trial must keep out (then a new place is drawn). */
+  var PLACE = null;
+  function keepPlace(place, fn) { var prev = PLACE; PLACE = place || null; try { return fn(); } finally { PLACE = prev; } }
+  function placeOk(beds, avoid) {
+    var X = idx(), bad = {};
+    (avoid || []).forEach(function (v) { bad[v] = 1; });
+    return beds.every(function (b) { return !(b.clips || []).some(function (id) { var c = X.man[id]; return !c || bad[c.voice] || !packOk(c.pack || ''); }) && (!b.bed || (X.man[b.bed] && packOk(X.man[b.bed].pack || ''))); });
+  }
+  function onward(b, secs) {
+    if (b.kind !== 'ambience' || !b.bed || typeof b.offset !== 'number') return;
+    var c = idx().man[b.bed], len = c && c.dur ? c.dur : 60, next = b.offset + (PLACE.dur || 0);
+    b.offset = Math.round((next + (secs || 0) <= len ? next : 0) * 1000) / 1000;
+  }
+  function keptBed(o) {
+    if (!PLACE || !PLACE.beds || PLACE.beds.length !== 1 || PLACE.mix) return null;
+    var b = JSON.parse(JSON.stringify(PLACE.beds[0]));
+    if (!placeOk([b], o.avoid)) return null;
+    b.db = o.db || 0; onward(b, o.secs);
+    return b;
+  }
+  function keptMix(o) {
+    if (!PLACE || !PLACE.mix || !PLACE.beds || !PLACE.beds.length || !Array.isArray(PLACE.mix.mix) || PLACE.mix.mix.length !== PLACE.beds.length) return null;
+    var beds = JSON.parse(JSON.stringify(PLACE.beds)), db = o.db || 0;
+    if (!placeOk(beds, o.avoid)) return null;
+    beds.forEach(function (b, i) { b.db = Math.round((db + 10 * Math.log10(Math.max(1e-6, PLACE.mix.mix[i].share || 1))) * 100) / 100; onward(b, o.secs); if (o.room && b.kind !== 'ambience') b.room = true; else delete b.room; });
+    var mix = beds.map(function (b, i) { var e = { kind: b.kind, share: PLACE.mix.mix[i].share, db: b.db }; if (b.bed) { e.id = b.bed; e.offset = b.offset; } if (b.env) e.env = b.env; return e; });
+    return { beds: beds, info: { mix: mix, tilt: PLACE.mix.tilt, synth: PLACE.mix.synth, bed: bedLog(beds), kept: true } };
+  }
   function bedSpec(rng, kinds, o) {
     o = o || {};
+    var kb = keptBed(o);
+    if (kb) return kb;
     var X = idx(), db = o.db || 0, rec = X.beds.babble || [];
     var have = (kinds || []).filter(function (k) { return k === 'babble' ? sentenceVoices(o.avoid).length >= 3 || rec.length > 0 : X.beds[k] && X.beds[k].length; });
     var k = C.pick(rng, have);
@@ -330,6 +362,8 @@
      Returns { beds, info: { mix: [{kind, share, db, id?, offset?, env?}], tilt, synth, bed: {id, offset} | null } }. */
   function noiseMix(rng, o) {
     o = o || {};
+    var km = keptMix(o);
+    if (km) return km;
     var r = rng.fork('noise-mix'), X = idx(), db = o.db || 0, avoid = (o.avoid || []).slice();
     var tilt = Math.round((r.next() * 6 - 3) * 10) / 10, comps = [];
     var bab = babbleClips(r, avoid, o.talkers || 6);
@@ -461,7 +495,7 @@
     return out;
   }
 
-  I.data = { itemVoice: itemVoice, keyPool: keyPool, idx: idx, clip: clip, textOf: textOf, voice: voice, has: has, clipFor: clipFor, kindsOf: kindsOf, pool: pool,
+  I.data = { keepPlace: keepPlace, itemVoice: itemVoice, keyPool: keyPool, idx: idx, clip: clip, textOf: textOf, voice: voice, has: has, clipFor: clipFor, kindsOf: kindsOf, pool: pool,
     fromPacks: fromPacks, packOk: packOk, packTest: packTest, drawable: drawable, drawableOf: drawableOf, cueAnswers: cueAnswers,
     isProbeWord: isProbeWord, neighbours: neighbours, neighboursAll: neighboursAll, semis: semis, voicePool: voicePool, maskers: maskers, twinRatio: twinRatio, f0Of: f0Of, bed: bed,
     babbleClips: babbleClips, bedSpec: bedSpec, bedTalkers: bedTalkers, hasBeds: hasBeds, poolGrows: poolGrows, reach: reach, distOf: distOf, slotDist: slotDist, room: room, fitSize: fitSize, ROOM_LEN: LEN,

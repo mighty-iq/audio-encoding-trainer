@@ -275,7 +275,10 @@
     'crowd.tmr': { at: function () { return 0; }, any: function () { return 0; } },
     'voices.length': { at: lengthTop, any: lengthTop },
     'echo.swell': { at: function (dl) { return fastEcho(dl) ? 2 : null; }, any: function () { return null; } },
-    'echo.pace': { at: function (dl) { return fastEcho(dl) ? 1 : null; }, any: function () { return null; } }
+    'echo.pace': { at: function (dl) { return fastEcho(dl) ? 1 : null; }, any: function () { return null; } },
+    // 1.2 A3 (scene.js): while a set's switches dial is above 0, at most three talkers (two other voices: Brungart &
+    // Simpson 2007, no adaptation with four); the controller sets ES.engine.limits.cap for the decision it makes
+    'crowd.talkers': { at: function () { var c = ES.engine.limits && ES.engine.limits.cap; return c && typeof c.talkers === 'number' ? c.talkers : null; }, any: function () { return null; } }
   };
   function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
   function hardAt(ex, id, dials) { var L = LIMITS[ex + '.' + id]; return L ? num(L.at(dials || {})) : null; }
@@ -292,7 +295,7 @@
     });
     return out;
   }
-  ES.engine.limits = { hardAt: hardAt, hardAny: hardAny, deliver: deliver, LIMITS: LIMITS };
+  ES.engine.limits = { hardAt: hardAt, hardAny: hardAny, deliver: deliver, LIMITS: LIMITS, cap: null };
   ES.engine.deliver = deliver;
   ES.engine.dialPhrase = phrase;
   ES.engine.dialPhraseAny = phraseAny;

@@ -188,10 +188,13 @@
 
   function next(ex, ctx) {
     ctx = ctx || {};
-    var lr0 = lrOf(ctx), prev = PC, prevF = FMT;
+    var lr0 = lrOf(ctx), prev = PC, prevF = FMT, Lm = E.limits, prevCap = Lm ? Lm.cap : null;
     PC = cached(lr0, ex, lr0.ctxKey(ex, !!ctx.headphones));
     FMT = ctx.fmt && (ctx.fmt.z || typeof ctx.fmt.g === 'number' || typeof ctx.fmt.g === 'function') ? ctx.fmt : null;
-    try { return nextRaw(ex, ctx); } finally { PC = prev; FMT = prevF; }
+    // 1.2 A3: a set whose switches dial is on plays at most three talkers in Crowd (scene.js talkerCap; dials.js LIMITS)
+    var tc = E.scene && ctx.set ? E.scene.talkerCap(ctx.set, ex) : null;
+    if (Lm) Lm.cap = tc !== null ? { talkers: tc } : null;
+    try { return nextRaw(ex, ctx); } finally { PC = prev; FMT = prevF; if (Lm) Lm.cap = prevCap; }
   }
   // Set counters: the flow runner keeps them itself (ctx.set.__flow); other callers pass the planner's set plus
   // ctx.index and ctx.prev (last results), and the counters live in a hidden memo on that set object.
@@ -396,8 +399,9 @@
     var run = set.run, cands = free.length ? free : act;
     if (out.warmup) {
       // warm-ups ease every free dial, as in 1.0 (getting into the task); the run starts with the first trial after them
-      var evw = E.events ? E.events.cost(set, lr, ex) : 0;
+      var evw = E.events ? E.events.cost(set, lr, ex) : 0, scw = E.scene ? E.scene.cost(set, lr, ex) : 0;
       if (evw > 0) out.ev = evw;
+      if (scw > 0) { out.scn = scw; evw += scw; }
       var wd = free.length ? equalShare(lr, ex, ck, free, Math.min(EV_TOP, md.warm + evw), zs, pins, pinnedF(lr, ex, ck, act, pins, zs)) : {};
       Object.keys(pins).forEach(function (id) { wd[id] = pins[id]; });
       out.focus = run && run.left > 0 && wd[run.dial] !== undefined ? run.dial : set.focus && wd[set.focus] !== undefined ? set.focus : (free[0] || act[0]).id;
@@ -423,8 +427,10 @@
     var prev = set.prevCond, stg = S.stageFor(set, cnd), swc = prev && prev.id !== cnd.id && stg !== 'blocked' && cnd.kind === 'confusable' ? swCost(lr, ex, ck, cnd) : 0;
     // 1.2 B5 (events.js): a trial planned with a sudden event is planned easier by the event's expected cost, so that
     // the accuracy expected with the event stays at the target and above the floor (a surprise set is never a wall)
-    var evc = E.events ? E.events.cost(set, lr, ex) : 0;
+    var evc = E.events ? E.events.cost(set, lr, ex) : 0, scc = E.scene ? E.scene.cost(set, lr, ex) : 0;
     if (evc > 0) out.ev = evc;
+    // 1.2 A2–A5 (scene.js): a change, a retro-cue or a fresh place in a held scene is planned easier by its cost too
+    if (scc > 0) { out.scn = scc; evc += scc; }
     if (out.anchor || run.review) {
       // an easy trial inside the condition: hold the run's step and the other dials' confusable steps, ease the rest
       var hold = {}, tp = Math.min(EV_TOP, md.anchor + evc);
