@@ -62,8 +62,40 @@
      a segment is shorter), applied to the input, so the filters change smoothly. One segment = the static result. */
   D.TRACK_STEP_DEG = 5;
   var XF_MS = 12;
+  /* headTrack(x, sr, track) -> [L, R]: the ITD/ILD head model of dsp/room.js (D.hrtfLite: Woodworth ITD, Brown & Duda
+     head shadow, a high cut behind) for a source that moves: the shadow filters' coefficients and the back shelf are
+     set per 32-sample block from the interpolated azimuth with their states kept, and each ear reads the source
+     through a fractional delay (4-point cubic interpolation) that follows the ITD. One pass, no segments. */
+  var HC = 343, HA = 0.0875;
+  D.headTrack = function (x, sr, track) {
+    var n = x.length, L = new Float32Array(n), R = new Float32Array(n), B = 32, w0 = HC / HA, K2 = 2 * sr, q = K2 / (2 * w0), a1 = (1 - q) / (1 + q);
+    var zl = 0, zr = 0, s = [{ z1: 0, z2: 0 }, { z1: 0, z2: 0 }], maxD = Math.ceil(0.0008 * sr) + 3, i, c;
+    function bd(thetaDeg) { var al = 1.05 + 0.95 * Math.cos(thetaDeg / 150 * Math.PI); return [(1 + al * q) / (1 + q), (1 - al * q) / (1 + q)]; }
+    function at(k) { return k >= 0 && k < n ? x[k] : 0; }
+    function tap(pos) { // x at a fractional position (cubic Hermite), 0 outside
+      var k = Math.floor(pos), f = pos - k, xm, x0, x1, x2;
+      if (k >= 1 && k + 2 < n) { xm = x[k - 1]; x0 = x[k]; x1 = x[k + 1]; x2 = x[k + 2]; } else { xm = at(k - 1); x0 = at(k); x1 = at(k + 1); x2 = at(k + 2); }
+      return x0 + 0.5 * f * (x1 - xm + f * (2 * xm - 5 * x0 + 4 * x1 - x2 + f * (3 * (x0 - x1) + x2 - xm)));
+    }
+    for (var a = 0; a < n; a += B) {
+      var az = wrap(D.trackAt(track.az, track.step, a + B / 2)), rad = az * Math.PI / 180, thR = Math.acos(D.clamp(Math.sin(rad), -1, 1)) * 180 / Math.PI;
+      var cl = bd(180 - thR), cr = bd(thR), back = Math.cos(rad) < 0 ? -Math.cos(rad) : 0, hs = back > 0.05 ? D.biquad('highshelf', 2500, 0.7071, sr, -4 * back) : null;
+      var it0 = D.itd(D.trackAt(track.az, track.step, a)) * sr, it1 = D.itd(D.trackAt(track.az, track.step, a + B)) * sr, b = Math.min(n, a + B);
+      for (i = a; i < b; i++) {
+        var itd = it0 + (it1 - it0) * (i - a) / B, dl = itd > 0 ? Math.min(itd, maxD) : 0, dr = itd < 0 ? Math.min(-itd, maxD) : 0;
+        var xl = dl ? tap(i - dl) : x[i], xr = dr ? tap(i - dr) : x[i];
+        var yl = cl[0] * xl + zl; zl = cl[1] * xl - a1 * yl; // one pole, one zero (transposed direct form)
+        var yr = cr[0] * xr + zr; zr = cr[1] * xr - a1 * yr;
+        if (hs) for (c = 0; c < 2; c++) { var st = s[c], v = c ? yr : yl, y = hs.b0 * v + st.z1; st.z1 = hs.b1 * v - hs.a1 * y + st.z2; st.z2 = hs.b2 * v - hs.a2 * y; if (c) yr = y; else yl = y; }
+        else for (c = 0; c < 2; c++) { s[c].z1 = 0; s[c].z2 = 0; }
+        L[i] = yl; R[i] = yr;
+      }
+    }
+    return [L, R];
+  };
   D.spatialTrack = function (x, sr, track, mode, hrir) {
     var n = x.length, step = track.step, azs = track.az, K = azs.length, i, k;
+    if (mode === 'ild') return D.headTrack(x, sr, track); // one pass with moving filters (cheaper than segments)
     if (mode === 'pan') {
       var PL = new Float32Array(n), PR = new Float32Array(n);
       for (k = 0; k * step < n; k++) {

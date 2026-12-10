@@ -81,14 +81,14 @@
     return out;
   };
 
-  /* noiseBurst(out, at, sr, rng, o): adds o.a x band-limited noise (o.lo-o.hi Hz, Butterworth order 2 each side)
+  /* noiseBurst(out, at, sr, rng, o): adds o.a x band-limited noise (o.lo-o.hi Hz, Butterworth order 2 each side, or o.cs)
      with a raised-cosine attack o.attack (s) and an exponential decay o.tau (s), o.dur (s) long at most. */
   D.noiseBurst = function (out, at, sr, rng, o) {
     var tau = Math.max(0.0005, +o.tau || 0.01), dur = o.dur || tau * 7, n = Math.max(1, Math.min(out.length - at, Math.round(dur * sr)));
     if (n <= 0 || at >= out.length) return out;
     var x = D.fastUniform(rng)(new Float32Array(n), 1), att = Math.max(1, Math.round((o.attack || 0.0005) * sr)), k = Math.exp(-1 / (tau * sr)), e = 1, i;
     for (i = 0; i < n; i++) { x[i] *= e * (i < att ? 0.5 - 0.5 * Math.cos(Math.PI * (i + 0.5) / att) : 1); e *= k; }
-    var cs = D.bandCoefs(sr, o.lo || 0, Math.min(o.hi || D.synthMax(sr), D.synthMax(sr)), 2);
+    var cs = o.cs || D.bandCoefs(sr, o.lo || 0, Math.min(o.hi || D.synthMax(sr), D.synthMax(sr)), 2); // o.cs: coefficients made once
     if (sr > 16800) cs = cs.concat(D.butter('lowpass', D.SYNTH_FMAX, 8, sr)); // white noise: a steep edge under 8 kHz
     if (cs.length) D.filterInPlace(x, cs);
     D.addInto(out, x, at, o.a == null ? 1 : +o.a);

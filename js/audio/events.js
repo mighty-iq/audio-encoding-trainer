@@ -63,10 +63,10 @@
      compressed anyway (ours). Impacts keep their crest: their level is the peak (R18 §8.2: peak +10 to +15 dB). */
   EV.CREST_DB = { horn: 8, shout: 12, callout: 12, cheer: 12, laugh: 12 };
   function crestCap(x, sr, db) {
-    for (var pass = 0; pass < 6; pass++) { // cutting peaks lowers the loudest window too: aim a little under, repeat
+    for (var pass = 0; pass < 3; pass++) { // cutting peaks lowers the loudest window too: aim under, repeat if needed
       var ld = D.loudest([x], sr, 0.4), top = ld.db + db;
-      if (D.peakDb(x) <= top + 0.3) break;
-      var lim = D.limiterGain([x], sr, { ceilDb: top - 0.5, lookMs: 3, relMs: 40 });
+      if (D.peakDb(x) <= top + 0.5) break;
+      var lim = D.limiterGain([x], sr, { ceilDb: top - 1, lookMs: 3, relMs: 40 });
       if (!lim.gain) break;
       D.applyGain([x], lim.gain);
     }
@@ -265,7 +265,8 @@
       }
       if (p.claps !== false) {
         var rate = num(p.clapRate, r, C.clapRate), cl = new Float32Array(n), cr = D.fork(r, 'claps'), t = 0;
-        while ((t += -Math.log(1 - 0.999 * cr.next()) / rate) < dur) D.noiseBurst(cl, Math.round(t * sr), sr, cr, { tau: U(cr, 0.003, 0.006), lo: U(cr, 700, 1400), hi: U(cr, 2500, 4500), a: U(cr, 0.4, 1) });
+        var bands = [[800, 2600], [1000, 3500], [1300, 4400]].map(function (bd) { return D.bandCoefs(sr, bd[0], bd[1], 2); }); // three hand sizes
+        while ((t += -Math.log(1 - 0.999 * cr.next()) / rate) < dur) D.noiseBurst(cl, Math.round(t * sr), sr, cr, { tau: U(cr, 0.003, 0.006), cs: bands[Math.floor(cr.next() * 3)], a: U(cr, 0.4, 1) });
         var gc = nv ? D.db2g(C.clapDb) * Math.sqrt(D.meanSquare(x) / (D.meanSquare(cl) || 1e-12)) : 1;
         D.addInto(x, cl, 0, gc);
         info.claps = r3(rate);

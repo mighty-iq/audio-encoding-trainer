@@ -43,6 +43,7 @@
     ev = Array.isArray(ev) ? ev.filter(function (e) { return e && e.kind; }) : [];
     ch = Array.isArray(ch) ? ch.filter(function (e) { return e && e.kind; }) : [];
     lead = lead != null && isFinite(+lead) ? Math.max(0, +lead) : null;
+    if (!lean) lean = ((a && a.parts) || []).some(function (p) { return p && p.lean; }); // C1 "Lean in" (part.lean)
     if (!ev.length && !ch.length && lead == null && !lean) return null;
     var R = null, k;
     if (react !== false && ev.length) {
@@ -103,17 +104,34 @@
       ev.at = +ev.at || 0;
       if (ev.anchor) anchorAt(ev, srcs, a, X, sr);
       if (ev.kind === 'jump') { var jp = ev.p || {}; X.jumps.push({ at: ev.at, db: jp.db != null ? +jp.db : +ev.db || 0, dur: jp.dur != null ? jp.dur : null, k: k, event: true, id: ev.id }); return; }
-      var end = 0; // events are made only as far as the trial can reach (its content, a pause, a second of tail)
+      var end = 0; // events are made only as far as the trial can reach: its end without more pauses (e1), and for an
+      // event loud enough to pause the talkers, a pause and half a second more
       srcs.forEach(function (s) { end = Math.max(end, s.at + s.u.length); });
-      X.bound = end + Math.round(((X.react ? X.react.maxPause : 0) + 1) * sr);
-      X.e1 = Math.max(end + Math.round(((c.room ? Math.min(1, 0.5 * c.room.rt60) : 0) + 0.15) * sr), a.dur ? Math.round(a.dur * sr) : 0); // the trial's end without more pauses
+      X.e1 = Math.max(end + Math.round(((c.room ? Math.min(1, 0.5 * c.room.rt60) : 0) + 0.15) * sr), a.dur ? Math.round(a.dur * sr) : 0);
+      var canPause = X.react && (+ev.db || 0) > X.react.pauseAbove - 1;
+      X.bound = X.e1 + Math.round((canPause ? X.react.maxPause + 0.5 : 0.25) * sr);
       var e = eventStem(ev, k, a, clipData, c, model);
       if (e) { X.ev.push(e); if (X.react) pauses(srcs, a, X, c); }
     });
     X.changes.forEach(function (ch, k) { if (ch.kind === 'jump') X.jumps.push({ at: ch.at, db: +ch.db || 0, dur: ch.dur, k: k, event: false }); });
     if (X.react) raise(srcs, a, X, c);
     srcs.forEach(function (s) { s.wordsFinal = finalWords(s, sr); });
+    if (X.lean) leanPlan(srcs, X, sr);
   };
+  /* C1 "Lean in" (contract §2.4; the engine's coping.lean spec, js/engine/events.js): part.lean = {from (word index),
+     db} raises that part by db from the start of word `from` as finally said (after pauses) to its end, a
+     raised-cosine ramp of COPING.leanRamp s ending at the word's start; in the layer, outside the normalisation. */
+  P.COPING = { leanRamp: 0.05 };
+  function leanPlan(srcs, X, sr) {
+    X.leanRep = [];
+    srcs.forEach(function (s, i) {
+      var L = s.p.lean;
+      if (!L || !(+L.db)) return;
+      var k = Math.max(0, Math.min(s.wd.length - 1, L.from | 0)), w = s.wd[k], t = w ? s.at + w.a : s.at;
+      s.lean = { at: Math.max(0, t - Math.round(P.COPING.leanRamp * sr)), n: Math.max(1, Math.round(P.COPING.leanRamp * sr)), g: D.db2g(+L.db) };
+      X.leanRep.push({ part: i, from: k, at: r3(t / sr), db: +L.db });
+    });
+  }
   // The source of a spec part named by index into audio.parts (or the part object itself).
   function srcSpecPart(srcs, a, part) {
     var p = part && typeof part === 'object' ? part : typeof part === 'number' ? (a.parts || [])[part] : null;
@@ -211,7 +229,7 @@
     if (peak * g > D.db2g(cap)) { var g2 = D.db2g(cap) / peak; capDb = 20 * Math.log10(g2 / g); g = g2; }
     var lt = D.levelTrack(ch, sr, P.REACT.win, P.REACT.hop, S);
     return { ev: ev, k: k, ch: ch, off: Math.round(ev.at * sr) - pre, g: g, asked: asked, capDb: capDb, lt: lt, ltOff: 20 * Math.log10(g) - c.outDb,
-      info: src.info, cap: D.db2g(cap) };
+      info: src.info, cap: D.db2g(cap), db0: 10 * Math.log10(loud.ms * g * g) - c.outDb };
   }
 
   // ---- B6: the talkers' reaction ----
@@ -331,58 +349,83 @@
   /* ---- the layer: after the mix is normalised and limited (render.js finish) ----
      base [L, R] is the final mix of the stems; stems carry their calibrated gains; G and lim.gain as render.js. */
   P.dynLayer = function (base, stems, len, c, G, lim) {
-    var X = c.dyn, sr = c.sr, n = len, E = P.EVENT, i, j;
-    var evL = new Float32Array(n), evR = new Float32Array(n), any = false;
+    var X = c.dyn, sr = c.sr, n = len, E = P.EVENT, i, j, lo = n, hi = 0;
+    function span(a, b) { a = Math.max(0, a); b = Math.min(n, b); if (b > a) { if (a < lo) lo = a; if (b > hi) hi = b; } }
+    var evL = new Float32Array(n), evR = new Float32Array(n), cutN = Math.round(E.cutFade * sr);
     X.ev.forEach(function (e) {
-      var m = e.ch[0].length, a0 = e.off, cutN = Math.round(E.cutFade * sr), over = a0 + m > n;
+      var m = e.ch[0].length, a0 = e.off, i0 = Math.max(0, -a0), i1 = Math.max(i0, Math.min(m, n - a0)), over = a0 + m > n;
       // the peak cap holds over everything the final trial plays (a pause may have let more of the event in)
-      var pk = Math.max(D.peak(e.ch[0].subarray(Math.max(0, -a0), Math.max(0, Math.min(m, n - a0)))), D.peak(e.ch[1].subarray(Math.max(0, -a0), Math.max(0, Math.min(m, n - a0)))));
-      if (pk * e.g > e.cap) e.g = e.cap / pk;
-      for (i = Math.max(0, -a0); i < m && a0 + i < n; i++) {
-        var w = over && a0 + i >= n - cutN ? rc((n - (a0 + i) - 0.5) / cutN) : 1;
-        evL[a0 + i] += e.g * w * e.ch[0][i]; evR[a0 + i] += e.g * w * e.ch[1][i];
+      var pk = Math.max(D.peak(e.ch[0].subarray(i0, i1)), D.peak(e.ch[1].subarray(i0, i1)));
+      if (pk * e.g > e.cap) { e.dbFix = 20 * Math.log10(e.cap / pk / e.g); e.g = e.cap / pk; }
+      e.pk = pk;
+      var g = e.g, cl = e.ch[0], cr = e.ch[1];
+      for (i = i0; i < i1; i++) {
+        var w = over && a0 + i >= n - cutN ? g * rc((n - (a0 + i) - 0.5) / cutN) : g;
+        evL[a0 + i] += w * cl[i]; evR[a0 + i] += w * cr[i];
       }
       e.cut = over;
-      any = true;
+      span(a0 + i0, a0 + i1);
     });
-    var groups = groupGains(X, n, sr);
-    var dL = null, dR = null;
+    var groups = groupGains(X, n, sr), dL = null, dR = null;
+    ['T', 'M', 'B'].forEach(function (k) { if (groups[k]) span(groups[k].a, groups[k].b); });
+    stems.forEach(function (st) { if (st.src && st.src.lean && st.g) span(st.src.lean.at, n); });
+    if (hi <= lo) return null;
     if (groups.need) {
       var sums = groupSums(stems, n, G, lim, groups);
       dL = new Float32Array(n); dR = new Float32Array(n);
       ['T', 'M', 'B'].forEach(function (k) {
         var g = groups[k], s = sums[k];
         if (!g || !s) return;
-        for (i = g.a; i < g.b; i++) { var f = g.v[i] - 1; if (f) { dL[i] += s[0][i] * f; dR[i] += s[1][i] * f; } }
+        var v = g.v, s0 = s[0], s1 = s[1];
+        for (i = g.a; i < g.b; i++) { var f = v[i] - 1; if (f) { dL[i] += s0[i] * f; dR[i] += s1[i] * f; } }
       });
       if (groups.tilt && sums.T) tiltDelta(dL, dR, sums.T, groups.tilt, sums.M && groups.tiltM ? sums.M : null, sr);
-      any = true;
       X.sums = sums; X.groups = groups;
     }
-    if (!any) return null;
-    // guard: the layer is lowered where base + layer would pass the ceiling
-    var ceil = D.db2g(E.ceilDb), req = new Float32Array(n), bl = base[0], br = base[1];
-    for (i = 0; i < n; i++) {
+    stems.forEach(function (st) { // C1: a leaning part's direct and room sound, times the raise it already has
+      var s = st.src, ln = s && s.lean;
+      if (!ln || !st.g || !st.ch) return;
+      if (!dL) { dL = new Float32Array(n); dR = new Float32Array(n); }
+      var k = st.g * G, gl = lim && lim.gain, gr = groups.T && (st.role === 'target' || st.role === 'cue') ? groups.T.v : groups.M && st.role === 'masker' ? groups.M.v : null;
+      for (i = ln.at; i < n; i++) {
+        var u = i - ln.at, f = (u < ln.n ? 1 + (ln.g - 1) * rc((u + 0.5) / ln.n) : ln.g) - 1, m = k * f * (gl ? gl[i] : 1) * (gr ? gr[i] : 1);
+        dL[i] += st.ch[0][i] * m; dR[i] += st.ch[1][i] * m;
+      }
+    });
+    // guard: the layer is lowered where base + layer would pass the ceiling (only over the layer's span)
+    var ceil = D.db2g(E.ceilDb), req = new Float32Array(hi - lo), bl = base[0], br = base[1];
+    for (i = lo; i < hi; i++) {
       var yl = evL[i] + (dL ? dL[i] : 0), yr = evR[i] + (dR ? dR[i] : 0), q = 1, v;
       if (yl > 0) { v = (ceil - bl[i]) / yl; if (v < q) q = v; } else if (yl < 0) { v = (ceil + bl[i]) / -yl; if (v < q) q = v; }
       if (yr > 0) { v = (ceil - br[i]) / yr; if (v < q) q = v; } else if (yr < 0) { v = (ceil + br[i]) / -yr; if (v < q) q = v; }
-      req[i] = q < 0 ? 0 : q;
+      req[i - lo] = q < 0 ? 0 : q;
     }
-    var duck = D.duckGain(req, sr, { lookMs: 5, relMs: 80 }), dg = duck.gain;
-    if (dg) for (i = 0; i < n; i++) { evL[i] *= dg[i]; evR[i] *= dg[i]; if (dL) { dL[i] *= dg[i]; dR[i] *= dg[i]; } }
-    for (i = 0; i < n; i++) { bl[i] += evL[i] + (dL ? dL[i] : 0); br[i] += evR[i] + (dR ? dR[i] : 0); }
-    X.duck = duck; X.layerOut = { event: [evL, evR], delta: dL ? [dL, dR] : null };
-    // delivered level and peak of each event (after the guard)
+    // report.outDb: the level the mix (without the layer) was set to; measured again only when the mix limiter moved it
+    c.baseOutDb = lim && lim.reductionDb < -0.3 ? D.activeDb(base, sr, { tail: D.SOURCE_TAIL }) : c.outDb;
+    var duck = D.duckGain(req, sr, { lookMs: 5, relMs: 80 }), dgs = duck.gain, dg = null;
+    if (dgs) { dg = new Float32Array(n); dg.fill(1); dg.set(dgs, lo); }
+    for (i = lo; i < hi; i++) {
+      var gg = dg ? dg[i] : 1;
+      if (dg) { evL[i] *= gg; evR[i] *= gg; if (dL) { dL[i] *= gg; dR[i] *= gg; } }
+      bl[i] += evL[i] + (dL ? dL[i] : 0); br[i] += evR[i] + (dR ? dR[i] : 0);
+    }
+    X.duck = { gain: dg, reductionDb: duck.reductionDb }; X.layerOut = { event: [evL, evR], delta: dL ? [dL, dR] : null };
+    // delivered level, peak and end of each event: from its calibration unless the guard or the trial's end touched it
     X.ev.forEach(function (e) {
-      var m = e.ch[0].length, a0 = Math.max(0, e.off), b0 = Math.min(n, e.off + m), y = [new Float32Array(Math.max(1, b0 - a0)), new Float32Array(Math.max(1, b0 - a0))];
-      for (j = a0; j < b0; j++) { var f = e.g * (dg ? dg[j] : 1), w = e.cut && j >= n - Math.round(E.cutFade * sr) ? rc((n - j - 0.5) / Math.round(E.cutFade * sr)) : 1; y[0][j - a0] = e.ch[0][j - e.off] * f * w; y[1][j - a0] = e.ch[1][j - e.off] * f * w; }
-      var ld = D.loudest(y, sr, E.win);
-      e.db = ld.db - c.outDb; e.peakDb = D.peakDb(y); e.span = [a0, b0];
-      var lt = D.levelTrack(y, sr, 0.1, 0.01), last = -1;
-      for (j = 0; j < lt.db.length; j++) if (lt.db[j] - c.outDb > E.endDb) last = j;
-      e.end = Math.max(e.ev.at + 0.05, (a0 + Math.max(0, last) * lt.hop) / sr);
+      var m = e.ch[0].length, a0 = Math.max(0, e.off), b0 = Math.min(n, e.off + m), touched = e.cut, k;
+      if (dg && !touched) for (j = a0; j < b0; j++) if (dg[j] < 1) { touched = true; break; }
+      e.span = [a0, b0];
+      if (!touched) { e.db = e.db0 + (e.dbFix || 0); e.peakDb = D.g2db(e.pk * e.g); }
+      else {
+        var y = [new Float32Array(Math.max(1, b0 - a0)), new Float32Array(Math.max(1, b0 - a0))];
+        for (j = a0; j < b0; j++) { var f = e.g * (dg ? dg[j] : 1) * (e.cut && j >= n - cutN ? rc((n - j - 0.5) / cutN) : 1); y[0][j - a0] = e.ch[0][j - e.off] * f; y[1][j - a0] = e.ch[1][j - e.off] * f; }
+        e.db = D.loudest(y, sr, E.win).db - c.outDb; e.peakDb = D.peakDb(y);
+      }
+      var lt = e.lt.db, off = 20 * Math.log10(e.g) - c.outDb, last = -1; // its end: the short-term level over the mix
+      for (k = 0; k < lt.length; k++) if (lt[k] + off > E.endDb) last = k;
+      e.end = Math.min(n / sr, Math.max(e.ev.at + 0.05, (e.off + Math.max(0, last) * e.lt.hop) / sr));
     });
-    return duck;
+    return X.duck;
   };
   // Per-sample gain curves of the three groups: T (target and cues: the raise), M (maskers: the raise when react.who
   // is 'all', times the swells), B (beds: swells times jumps). Each {v: Float32Array, a, b (range where it is not 1)}.
@@ -447,14 +490,17 @@
   }
   // The groups' sums at the final scale (calibrated gain x output gain x the mix limiter's gain), only where needed.
   function groupSums(stems, n, G, lim, groups) {
-    var out = {}, map = { target: 'T', cue: 'T', masker: 'M', bed: 'B' };
+    var out = {}, map = { target: 'T', cue: 'T', masker: 'M', bed: 'B' }, wide = { T: groups.T, M: groups.M || (groups.tiltM ? groups.T : null), B: groups.B };
     stems.forEach(function (st) {
-      var k = map[st.role] || (st.role !== 'masker' && st.role !== 'bed' ? 'T' : null);
-      if (!k || !st.g || !groups[k]) return;
-      var o = out[k] || (out[k] = [new Float32Array(n), new Float32Array(n)]);
-      D.addInto(o[0], st.ch[0], 0, st.g * G); D.addInto(o[1], st.ch[1], 0, st.g * G);
+      var k = map[st.role] || (st.role !== 'masker' && st.role !== 'bed' ? 'T' : null), w = k && wide[k];
+      if (!w || !st.g) return;
+      var o = out[k] || (out[k] = [new Float32Array(n), new Float32Array(n)]), a = w.a, b = Math.max(a, w.b);
+      D.addInto(o[0], st.ch[0].subarray(a, b), a, st.g * G); D.addInto(o[1], st.ch[1].subarray(a, b), a, st.g * G);
     });
-    if (lim && lim.gain) Object.keys(out).forEach(function (k) { D.applyGain(out[k], lim.gain); });
+    if (lim && lim.gain) Object.keys(out).forEach(function (k) {
+      var w = wide[k], g = lim.gain;
+      for (var c = 0; c < 2; c++) { var x = out[k][c]; for (var i = w.a; i < w.b; i++) x[i] *= g[i]; }
+    });
     return out;
   }
   // The Lombard tilt during the raise (R13 §1.4): more 1-4 kHz, tiltPerDb dB per dB of raise, on the raised talkers:
@@ -465,17 +511,15 @@
     if (a < 0) return;
     var i0 = Math.max(0, a * H - Math.round(0.02 * sr)), i1 = Math.min(dL.length, (b + 1) * H + Math.round(0.02 * sr)), cs = D.bandCoefs(sr, 1000, 4000, 2);
     if (i1 <= i0 || !R.tiltPerDb) return;
-    var f = new Float32Array(i1 - i0), at = raiseDbAt(R), gsN = Math.max(1, Math.round(GS_SEC * sr));
-    for (var s0 = i0; s0 < i1; s0 += gsN) { // the factor itself, interpolated between grid points
-      var d0 = at(s0), d1 = at(s0 + gsN), f0 = D.db2g(d0) * (D.db2g(R.tiltPerDb * d0) - 1), f1 = D.db2g(d1) * (D.db2g(R.tiltPerDb * d1) - 1), s1 = Math.min(i1, s0 + gsN);
-      for (i = s0; i < s1; i++) f[i - i0] = f0 + (i - s0) * (f1 - f0) / gsN;
-    }
-    var x = new Float32Array(i1 - i0);
+    var at = raiseDbAt(R), B = Math.max(1, Math.round(4 * GS_SEC * sr)), x = new Float32Array(i1 - i0); // the factor per 8-ms block
     for (var c = 0; c < 2; c++) {
       var d = c ? dR : dL, t = T[c], m = M ? M[c] : null;
-      for (i = i0; i < i1; i++) x[i - i0] = t[i] + (m ? m[i] : 0);
+      if (m) for (i = i0; i < i1; i++) x[i - i0] = t[i] + m[i]; else for (i = i0; i < i1; i++) x[i - i0] = t[i];
       D.filterInPlace(x, cs);
-      for (i = i0; i < i1; i++) d[i] += x[i - i0] * f[i - i0];
+      for (var s0 = i0; s0 < i1; s0 += B) {
+        var db = at(s0 + (B >> 1)), f = D.db2g(db) * (D.db2g(R.tiltPerDb * db) - 1), s1 = Math.min(i1, s0 + B);
+        if (db > 0.005) for (i = s0; i < s1; i++) d[i] += x[i - i0] * f;
+      }
     }
   }
 
@@ -526,6 +570,7 @@
     if (X.react) rep.react = { raise: X.react.raise, pauseAbove: X.react.pauseAbove, maxPause: X.react.maxPause, who: X.react.who, maxRaiseDb: R ? r2(R.max) : 0 };
     if (X.pauses.length || X.react) rep.pauses = X.pauses;
     rep.layer = { duckDb: X.duck ? r2(X.duck.reductionDb) : 0 };
+    if (X.leanRep) rep.lean = X.leanRep;
     if (X.notes.length) rep.notes = X.notes;
   };
   // Delivered rise (dB) of a group over [t0, t1] s: (group + its delta) against the group alone. 'MB' = maskers + beds.

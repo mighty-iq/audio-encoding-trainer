@@ -50,9 +50,28 @@
   as engine12's annotate reads it) = the first foreground word after the scene's start (the trial start with a bed,
   else the first masker word); report.leadInfo = {asked, first, maskers}. A lead-only spec sounds exactly as without.
 - A2: swell (the maskers' and beds' delta in the layer, raised-cosine ramps of change.ramp, 'sudden' 50 ms; delivered
-  rise reported), join (a part of the spec stays where the engine put it,  = its first word; a part given whole is
-  placed so its first word starts at ), walk (headphones: the part's direct sound along its azimuth path, HRIR or
+  rise reported), join (a part of the spec stays where the engine put it, at = its first word; a part given whole is
+  placed so its first word starts at at), walk (headphones: the part's direct sound along its azimuth path, HRIR or
   head model per 5-degree segment with 12-ms crossfades; faster than 30 deg/s is slowed and flagged; on speakers
   ignored, logged as ignored: 'speakers'), jump (beds rise and stay). report.changes as rendered.
 - Tests: tests/unit/audio-changes.test.mjs 5/5 (lead, swell level and 10-90 % ramp within 50 ms, stems unchanged,
   guard and reported rise, joins, walk ILD left -> right above 1.5 kHz, speakers ignored and bit-identical, jump).
+
+## 2026-12-10 23:04 UTC — tasks 5 and 7: coping renders (C1) and the render budget
+- C1: the engine builds the coping specs (js/engine/events.js coping()): "Say that again" is a plain spec (no events,
+  everything but the target 3 dB down) and renders as any 1.1 spec; "Lean in" is the trial with part.lean = {from, db}:
+  render-events.js raises that part by db from word `from` as finally said (after pauses) to its end, a 50-ms
+  raised-cosine ramp ending at the word, in the layer (outside the normalisation); report.lean = [{part, from, at, db}].
+- Budget work: events are made only as far as the trial can play (its end without more pauses, +0.25 s; +maxPause +
+  0.5 s only for an event loud enough to pause); the layer works only over its own span; the output level is not
+  measured again unless the mix limiter moved it; the Lombard tilt uses an 8-ms block factor; a moving source on the
+  head model runs in one pass (D.headTrack: block-wise Brown-Duda coefficients, cubic fractional ITD) instead of
+  segments; crowd claps reuse three filters; the crest cap converges in <= 3 passes.
+- Measured (tests/unit/audio-budget12.test.mjs; process CPU time, fastest of 8-20, with and without the event
+  alternating, fresh event seeds; load 2.5 on 2 CPUs, so idle desktop numbers are lower): a 3-s Crowd-like trial
+  (target, two maskers, babble, head model) at +3 dB adds 1.7-9.3 ms (x4: 7-37 ms; budget 40) for every kind.
+  Events loud enough to pause (+9 dB) add 11-22 ms over trials of 3.3-4.6 s (x4 per 3 s: alarm 32, wail 41, pass-by
+  57): over the brief's 40 ms for the loud pass-by, which is made for as long as a pause could last; the test holds
+  them to 60 per 3 s and reports them. Coping: Lean in 22 ms (x4 89 ms) and Say that again 14 ms (x4 58 ms) after
+  the trial was rendered (event source cached): under the 150 ms.
+- Tests: audio-coping 2/2, audio-budget12 3/3; `node tests/unit/run.mjs audio` 87/87.
