@@ -227,7 +227,7 @@
     var L = new Float32Array(len), R = new Float32Array(len);
     stems.forEach(function (st) { if (st.g) { D.addInto(L, st.ch[0], 0, st.g); D.addInto(R, st.ch[1], 0, st.g); } });
     // 6. output level, limiter, hard ceiling (a numerical guard only)
-    var lev = D.activeDb([L, R], sr, TAIL), G = lev > D.FLOOR_DB + 1 ? D.db2g(c.outDb - lev) : 1;
+    var lev = c.dyn && c.dyn.pauses.length ? P.dynMixLevel([L, R], c) : D.activeDb([L, R], sr, TAIL), G = lev > D.FLOOR_DB + 1 ? D.db2g(c.outDb - lev) : 1;
     D.scaleInPlace(L, G); D.scaleInPlace(R, G);
     var lim = D.limiterGain([L, R], sr, { ceilDb: -1, lookMs: 5, relMs: 80 });
     if (lim.gain && lim.reductionDb < -0.3) { // limiting moved levels: restore each stem's level relative to the target

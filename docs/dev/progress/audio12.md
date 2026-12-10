@@ -28,3 +28,19 @@
   average of 3-4 on 2 CPUs (live stage 8.7 ms vs 4-5 ms when idle; code unchanged): re-run before the final report.
 - Open: delivered levels of speech-like kinds and impacts sit below the R18 table's upper values (peak cap); the
   engine is told to use the delivered db.
+
+## 2026-12-10 22:48 UTC — task 3: talker reaction (B6)
+- render-events.js: events are placed in time order; after each, the loud spans it makes (level re the mix in 0.2-s
+  windows over pauseAbove; ends once 2 dB under it for 0.3 s) pause every talker at its next word boundary (cut in
+  the gap after the word in progress, 5-ms fades); the next word comes once the span has ended + 0.25 s, at most
+  maxPause later; a talker not yet started waits, one in its last word does not pause. react.who 'all' (default:
+  maskers pause and rise too, so the scene after a pause is the scene before it) or 'target'. The raise: 0.35 dB per
+  dB of event level over the mix (0..pauseAbove), smoothed 150 ms, with the Lombard tilt (+0.19 dB per dB in 1-4 kHz)
+  on the raised talkers, in the layer (outside the normalisation). Jumps raise, never pause. The output gain is set on
+  the mix without the pause stretches, so the speech keeps the level it has without the event (was +0.9 dB off).
+- Report: parts[i].words final; words [{w, t0, t1, part, k, raise}]; events[i].words (overlap or start <= 2 s after
+  the end); pauses [{part, role, at, dur, word}]; react; anchors resolved after earlier pauses.
+- Tests: tests/unit/audio-react.test.mjs 6/6 (word times move by the pause to 1 ms, speech level within 0.5 dB (0.15
+  measured), SNR/TMR kept, raise 1.05 +- 0.15 dB at +3 dB with the tilt, maxPause cap, last word, who, react false,
+  event word indices, anchors after a pause, jump). engine12's end-to-end test (engine-events) passes on this
+  renderer. `node tests/unit/run.mjs audio` 77/77.

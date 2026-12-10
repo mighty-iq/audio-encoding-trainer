@@ -308,6 +308,17 @@
   }
   function finalWords(s, sr) { return s.wd.map(function (w) { return { w: w.w, t0: r3((s.at + w.a) / sr), t1: r3((s.at + w.b) / sr), offsetDb: w.offsetDb }; }); }
 
+  /* B6: the mix's active level without the stretches where a talker pauses, so that the output gain (and with it the
+     speech's level) is the one the trial would have without the event: a pause adds bed-only time, which alone would
+     raise the gain by up to about 1 dB. */
+  P.dynMixLevel = function (chs, c) {
+    var X = c.dyn, sr = c.sr, n = chs[0].length, cut = new Uint8Array(n), m = 0, i;
+    X.pauses.forEach(function (p) { var a = Math.max(0, Math.round(p.at * sr)), b = Math.min(n, Math.round((p.at + p.dur) * sr)); for (i = a; i < b; i++) cut[i] = 1; });
+    var L = new Float32Array(n), R = new Float32Array(n), l = chs[0], r = chs[1];
+    for (i = 0; i < n; i++) if (!cut[i]) { L[m] = l[i]; R[m] = r[i]; m++; }
+    return D.activeDb([L.subarray(0, m), R.subarray(0, m)], sr, { tail: D.SOURCE_TAIL });
+  };
+
   /* ---- the layer: after the mix is normalised and limited (render.js finish) ----
      base [L, R] is the final mix of the stems; stems carry their calibrated gains; G and lim.gain as render.js. */
   P.dynLayer = function (base, stems, len, c, G, lim) {
