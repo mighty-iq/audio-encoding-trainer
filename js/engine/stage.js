@@ -189,7 +189,8 @@
     var lr = sc.lr, ex = sc.ex, ck = lr.ctxKey(ex, sc.headphones), t = lr.clock(), today = sc.day || dayOf(lr, t), st = lr.state, set = sc.set;
     var rec = record(lr, ex, ck, 'focus'), first = roll(rec, today);
     var prev = (st.sched = st.sched || {})[ck] || {}, mayWiden = prev.push !== 'variety' || prev.d !== today, rises = [], notes = [];
-    var variety = sc.mode === 'variety';
+    // 1.2 E2: a Storm set mixes what is there and never moves the default record's gates, as Variety does
+    var variety = sc.mode === 'variety' || sc.mode === 'storm';
     if (first && !variety) { var g = gate(lr, ck, rec, today, t, mayWiden); if (g === 'back') notes.push('back'); else if (g) rises.push('stage:' + g); }
     var kinds = {};
     liveKinds(ex).forEach(function (id) {
@@ -287,7 +288,7 @@
       var dp = spec.meta && spec.meta.decision ? spec.meta.decision.p : null;
       // a trial its player may answer from memory is no evidence for the switch cost (R14 c)
       // nor is an event trial (1.2 B10: its residual holds the event's cost)
-      var evT = !!(spec.meta && spec.meta.ev && spec.meta.ev.list && spec.meta.ev.list.length);
+      var evT = !!(spec.meta && ((spec.meta.ev && spec.meta.ev.list && spec.meta.ev.list.length) || spec.meta.storm === true));
       if (cd && prev && !s.warmup && judged && typeof dp === 'number' && !(spec.meta && spec.meta.memoryPossible === true) && !evT) {
         var r0 = (res.prop || 0) - dp, w = rec.sw;
         if (cd.id !== prev.id && (cd.kind === 'confusable' || prev.kind === 'confusable')) { w.sn++; w.ss += r0; }
@@ -301,7 +302,7 @@
       cs[cd.id] = (cs[cd.id] || 0) + 1;
     }
     set.prevCond = cd || null;
-    if (sched && !s.warmup && !s.anchor && !s.review && !(spec.meta && spec.meta.ev) && s.focus && holdsLevel(ex, s.focus, s.dials && s.dials[s.focus])) passLevel(lr, ex, sched.ck, s, today);
+    if (sched && !s.warmup && !s.anchor && !s.review && !(spec.meta && (spec.meta.ev || spec.meta.storm)) && s.focus && holdsLevel(ex, s.focus, s.dials && s.dials[s.focus])) passLevel(lr, ex, sched.ck, s, today);
   }
 
   // ---- B3: levels left behind, mastered across days, then reviewed

@@ -101,6 +101,49 @@ export const tests = [
     assert.ok(v.specs.some((s) => s.setting.dials.talkers === 2), 'a venue set keeps its condition');
     assert.ok(cont >= 0);
   } },
+  { name: 'E1 Wild Night: the same scenario for everyone on a week, each player\'s own kinds and difficulty (about 80 %), nothing recorded', fn(ES, assert) {
+    const E = ES.engine, clock = { t: T0 };
+    const mk = (seed, kinds, evk) => {
+      const lr = E.learner.create(null, () => clock.t); lr.state.seed = seed;
+      lr.state.scn = { crowd: { at: 1, k: kinds, d: '', sw: { l: 1, d: '', kn: 0, ks: 0, wn: 0, ws: 0 }, lg: { g: 1.5, sxx: 0, sxy: 0 }, cc: { s: 0, n: 0, b: 0, m: 0 }, rz: { z: 0.4, n: 0 } } };
+      lr.state.ev = { crowd: { r: 3, since: 0, d: '', at: 1, n: 0, h: [], last: [], k: evk } };
+      ['crowd', 'far', 'conversation', 'echo'].forEach((ex) => { lr.state.cond[ex + ':base'] = { n: 60, acc: 0.75, at: 1 }; });   // a player with history: warm-ups only open a set
+      return lr;
+    };
+    const sur = { mode: 'full', unlocked: { crowd: 'x', far: 'x' } };
+    let week = null;
+    for (let w = 40; w < 60 && !week; w++) { const p = E.wild.plan('2026-W' + w, mk('a', {}, {}), { surprise: sur }); if (p.sets.some((s) => s.exId === 'crowd')) week = '2026-W' + w; }
+    assert.ok(week, 'a week with a Crowd stop');
+    const A = mk('pa', { swell: 'x', retro: 'x' }, { horn: 2, siren: 1 }), B = mk('pb', {}, {});
+    const pa = E.wild.plan(week, A, { surprise: sur }), pb = E.wild.plan(week, B, { surprise: Object.assign({}, sur, { mode: 'off' }) });
+    assert.deepEqual(pa.sets.map((s) => [s.exId, s.n, s.flow.seed, Object.keys(s.flow.wild.slots)]), pb.sets.map((s) => [s.exId, s.n, s.flow.seed, Object.keys(s.flow.wild.slots)]), 'the same stops, seeds and slots');
+    const ca = pa.sets.find((s) => s.exId === 'crowd'), cb = pb.sets.find((s) => s.exId === 'crowd');
+    assert.ok(ca.flow.wild.kinds.includes('swell') && cb.flow.wild.kinds.length === 0, 'only the kinds a player has met');
+    assert.ok(cb.flow.wild.events === null, 'no surprises without opting in');
+    assert.ok(!ca.flow.wild.events || ca.flow.wild.events.kinds.every((k) => ['horn', 'siren'].includes(k) && !E.heldout.kindHeld('pa', k)), 'surprise kinds met, never held out');
+    const before = JSON.stringify(A.state), pl = [];
+    for (const st of pa.sets) {
+      const sc = E.flow.start(st.exId, Object.assign({ learner: A, surprise: sur }, st.flow));
+      let spec; while ((spec = E.flow.next(sc))) { pl.push(spec.meta.decision); assert.equal(spec.meta.wild, true); E.flow.answer(sc, spec, right(spec)); clock.t += 7000; }
+      assert.equal(E.flow.end(sc).learn, false);
+    }
+    assert.equal(JSON.stringify(A.state), before, 'the night moves nothing in the record');
+    // edge trials at the eased target (warm-ups and anchors keep theirs: 0.85, 0.9)
+    const edge = pl.filter((d) => d.target !== 0.85 && d.target !== 0.9);
+    assert.ok(edge.length > 0 && edge.every((d) => d.target === 0.8), 'planned at the eased target: ' + JSON.stringify(pl.map((d) => d.target)));
+  } },
+  { name: 'E2 Storm: only past an exercise\'s first variety stage; every kind mixed, places switching at 1/2 or 1; the default record never moves', fn(ES, assert) {
+    const E = ES.engine, clock = { t: T0 }, lr = E.learner.create(null, () => clock.t);
+    const s0 = E.flow.start('crowd', { learner: lr, seed: 'storm0', mode: 'storm' });
+    assert.ok(!s0.set.scn.storm, 'a new exercise plays Storm as Edge');
+    lr.state.stage = { 'crowd|focus': { s: 'runs', since: '', d: '', dn: 0, days: 0, n: 0, back: 0, sw: { sn: 0, ss: 0, rn: 0, rs: 0 }, at: 1 } };
+    const dials = JSON.stringify(lr.state.dials), r = playSet(E, lr, 'crowd', 'storm1', { mode: 'storm' }, clock);
+    assert.ok(r.sc.set.scn.storm && r.sc.set.scn.sw.p >= 0.5, JSON.stringify(r.sc.set.scn.sw));
+    assert.ok(Object.values(r.sc.set.scn.kinds).every((s) => s === 'random') && Object.keys(r.sc.set.scn.kinds).length >= 3);
+    assert.ok(r.specs.every((s) => s.meta.storm === true && !E.evidence(s)));
+    assert.equal(JSON.stringify(lr.state.dials), dials, 'no threshold moved');
+    assert.equal(E.planner.session({ learner: lr, mode: 'storm', log: { sessions: [] }, now: clock.t, rng: ES.core.rng('p') }).mode, 'storm');
+  } },
   { name: 'A5: words just after a change are left out of threshold updates until the cost is known, then counted with it', fn(ES, assert) {
     const E = ES.engine, clock = { t: T0 }, lr = E.learner.create(null, () => clock.t);
     const tr = { ex: 'crowd', meta: { ctxKey: 'crowd', near: [false, true] }, question: { slots: [{}, {}] } };

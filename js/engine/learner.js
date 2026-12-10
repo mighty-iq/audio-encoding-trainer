@@ -419,8 +419,8 @@
       // logged, but moves no threshold and no accuracy record; only its exposure counts (the condition and voice heard)
       // 1.2 B10 (events.js): an event trial trains and is logged; it moves no threshold, no accuracy record and never the
       // level (its words feed the recovery model instead); only its exposure counts, as for a memory-possible trial
-      if (trial && trial.meta && (trial.meta.memoryPossible === true || (trial.meta.ev && trial.meta.ev.list && trial.meta.ev.list.length))) {
-        var why = trial.meta.memoryPossible === true ? 'memory' : 'event';
+      if (trial && trial.meta && (trial.meta.memoryPossible === true || trial.meta.storm === true || (trial.meta.ev && trial.meta.ev.list && trial.meta.ev.list.length))) {
+        var why = trial.meta.memoryPossible === true ? 'memory' : trial.meta.storm === true ? 'storm' : 'event';
         var st0 = self.state, cid0 = trial.ex + ':' + (trial.meta.cond || 'base'), c0 = st0.cond[cid0] = st0.cond[cid0] || { n: 0, acc: 0.7, at: 0 };
         st0.n++; c0.n++; c0.at = self.clock();
         if (trial.ex === 'voices' && trial.meta.voices && trial.meta.voices[0]) st0.cast[trial.meta.voices[0]] = (st0.cast[trial.meta.voices[0]] || 0) + 1;

@@ -167,6 +167,16 @@
   function begin(sc, opts) {
     var set = sc.set;
     set.ev = null;
+    // E1 Wild Night (wild.js): the night's own slots and kinds (only for a player who opted in; at most their rung); a
+    // learn:false set moves no rung
+    if (opts && opts.wild && opts.wild.events && P.EX[sc.ex]) {
+      var we = opts.wild.events;
+      set.ev = { rung: Math.max(1, Math.min(5, we.rung || 1)), name: P.LADDER[Math.max(1, Math.min(5, we.rung || 1))].name, rate: null, at: JSON.parse(JSON.stringify(we.at || {})),
+        n: Object.keys(we.at || {}).length, mode: we.mode === 'soft' ? 'soft' : 'full', kinds: (we.kinds || []).filter(function (k) { return P.KINDS.indexOf(k) >= 0 && P.HELD.indexOf(k) < 0; }),
+        myCall: we.myCall || '', act: { again: true, lean: true }, tense: P.TENSE_MAX, notice: 0, moved: null, used: 0, wild: true };
+      if (!set.ev.kinds.length) set.ev = null;
+      return set.ev;
+    }
     if (!sc.learn || !set.sched || !P.EX[sc.ex] || sc.kind === 'overnight' || sc.check || (opts && opts.events === false)) return null;
     var S = settings(opts), fam = familyOf(sc.ex);
     if (S.mode === 'off' || !S.unlocked[fam]) return null;
@@ -362,7 +372,7 @@
     if (!ev || !ev.at[sc.i] || !spec || !spec.audio || (spec.meta && spec.meta.catch) || spec.ex !== sc.ex) return null;
     var rng = ES.core.rng(String(spec.seed || spec.id) + ':events'), rung = ev.rung, L = P.LADDER[rung];
     var words = targetWords(spec), slots = slotWords(spec, words), anchors = anchorWords(spec, words, slots);
-    var lr = sc.lr, r = rec(lr, sc.ex, true), last = (r.last || []).slice(-2);
+    var lr = sc.lr, r = rec(lr, sc.ex, !!sc.learn) || { last: [], k: {} }, last = (r.last || []).slice(-2);
     // C2: on about 1 in 12 event trials at Full, the player's own call sign called from elsewhere (never the trial's own
     // call sign; callouts switched off: no notice trials)
     var tn = spec.meta && spec.meta.callSign ? C().norm(spec.meta.callSign) : '';
@@ -632,7 +642,7 @@
   }
   /** Is this trial evidence for thresholds, format offsets, response times and the level? Not a "not there" trial, not
       one memory could answer (R14 c), not an event trial (B10). */
-  function evidence(spec) { var m = (spec && spec.meta) || {}; return !m.catch && m.memoryPossible !== true && !isEvent(spec); }
+  function evidence(spec) { var m = (spec && spec.meta) || {}; return !m.catch && m.memoryPossible !== true && m.storm !== true && m.wild !== true && !isEvent(spec); }
   E.evidence = evidence;
 
   E.events = { P: P, clean: clean, evidence: evidence, stop: stop, sample: sample, settings: settings, familyOf: familyOf, ready: ready, open: open, level: level, rec: rec, begin: begin, planned: planned, cost: cost,

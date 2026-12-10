@@ -138,8 +138,17 @@
   function begin(sc, opts) {
     var set = sc.set;
     set.scn = null;
+    // E1 Wild Night (wild.js): the night's own plan, the same slots for everyone, the kinds this player has met, places
+    // switching at 1/2; a learn:false set, so nothing here is recorded
+    if (opts && opts.wild && E.wild && P.LEAD.ex[sc.ex]) {
+      var wk = {}; (opts.wild.kinds || []).forEach(function (k) { wk[k] = 'random'; });
+      set.scn = { ck: sc.lr.ctxKey(sc.ex, sc.headphones), plan: E.wild.changePlan(opts.wild), kinds: wk, sw: { l: 3, p: opts.wild.switchP || 0.5 }, entered: null, wild: true };
+      return set.scn;
+    }
     if (!sc.learn || !set.sched || !E.stage || !E.stage.kindStage || (opts && opts.scene === false)) return null;
-    var lr = sc.lr, ex = sc.ex, ck = set.sched.ck, r = rec(lr, ck, true), today = sc.day || dayOf(lr), t = lr.clock(), storm = sc.mode === 'storm';
+    var lr = sc.lr, ex = sc.ex, ck = set.sched.ck, r = rec(lr, ck, true), today = sc.day || dayOf(lr), t = lr.clock();
+    // E2 Storm (wild.js): only for an exercise past its first variety stage; elsewhere the set plays as Edge
+    var storm = sc.mode === 'storm' && !!E.wild && E.wild.stormy(lr, ex, ck);
     var out = { ck: ck, plan: {}, kinds: {}, sw: null, entered: null, storm: storm || undefined };
     // A3: the switches level (sets of ≥ 20 trials), moved at the first set of a training day by the measured cost
     if (P.SWX[ex] && sc.n >= P.SW_SET) {
@@ -149,7 +158,8 @@
         else if (cost !== null && cost <= P.SW_UP && r.sw.l < P.SW.length - 1 && !set.sched.rises.length) { r.sw.l++; r.sw.kn = r.sw.ks = r.sw.wn = r.sw.ws = 0; out.swUp = true; }
         r.sw.d = today;
       }
-      var lvl = storm ? Math.max(3, r.sw.l) : r.sw.l;
+      // Storm: one switch rate per set, 1/2 or 1 (drawn from the set's seed)
+      var lvl = storm ? (ES.core.rng(String(sc.seed) + ':storm').next() < 0.5 ? 3 : 4) : r.sw.l;
       out.sw = { l: lvl, p: P.SW[lvl] };
     }
     // A2/A4: kinds entering (never with a live kind's entry or a stage move in this set; one a day) and their stages

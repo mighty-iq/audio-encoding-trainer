@@ -57,6 +57,8 @@
     if (E.stage && E.SCHEDULE !== '1.0') {
       if (E.dose && sc.learn) { sc.assign = E.dose.assign(lr); if (opts.role === 'edge') E.dose.role(lr, ex, 'edge', sc.day); }
       E.stage.begin(sc);
+      // 1.2 E1: a Wild Night set (learn:false) has the night's own changes and surprises (wild.js)
+      if (opts.wild && !sc.learn) { if (E.events) E.events.begin(sc, opts); if (E.scene) E.scene.begin(sc, opts); }
       // 1.2 B5: the set's surprise plan (events.js: which trials carry an event, the rung, the rate; null when off)
       if (E.events) E.events.begin(sc, opts);
       // 1.2 A2–A4: the set's change kinds, templates and switches level (scene.js)
@@ -193,6 +195,9 @@
     if (!sc.learn) spec.setting.learn = false;
     // 1.2 A1–A5 (scene.js): the masker lead, the template's line, the trial's change, the place it played
     var scx = E.scene && !sc.synth ? E.items.data.using(sc.packs === 'first' ? 'first' : null, function () { return E.scene.apply(sc, spec, E.scene.trial(sc)); }) : null;
+    // 1.2 E2: a Storm trial trains but never moves the default record (learner.update counts its exposure only)
+    if (sc.set.scn && sc.set.scn.storm) spec.meta.storm = true;
+    if (sc.set.scn && sc.set.scn.wild) spec.meta.wild = true;
     copy11(spec.setting, setting);
     answer11(sc, dec, spec);
     if (sc.set.talker && dec.family !== undefined) { var tk = dec.family || '_'; if (!sc.set.talker[tk] && spec.meta.voices && spec.meta.voices[0]) sc.set.talker[tk] = spec.meta.voices[0]; }
@@ -288,7 +293,7 @@
     // offset, response-time or Path update; plateau windows leave it out)
     var memo = !!(spec.meta && spec.meta.memoryPossible === true);
     // 1.2 B10: an event trial trains and is logged, but is no evidence either (events.js; learner.update skips it)
-    var evT = !!(E.events && E.events.isEvent(spec)), noEv = memo || evT;
+    var evT = !!(E.events && E.events.isEvent(spec)), noEv = memo || evT || !!(spec.meta && spec.meta.storm === true);
     if (sc.learn && E.dose && sc.day && E.dose.sit) E.dose.sit(lr, sc.day);
     // A3: the item was heard (a "not there" trial left its sentence out)
     if (sc.learn && !isCatch && E.items.common && E.items.common.noteItem) E.items.common.noteItem(lr, ex, E.items.common.itemKeyOf(spec));

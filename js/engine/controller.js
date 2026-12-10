@@ -225,6 +225,10 @@
   function hasTarget(lab, hp) { return !!targetOf(lab, hp); }
   function nextRaw(ex, ctx) {
     var lr = lrOf(ctx), rng = rnd(ctx), md = M(), mode = ctx.mode || 'edge';
+    // 1.2 E1 Wild Night (wild.js): planned at the night's eased target (about 80 % predicted correct), as Edge otherwise;
+    // E2 Storm plans as Edge (its scene costs make it easier where it changes more)
+    if (mode === 'wild') md = Object.assign({}, md, { target: E.wild ? E.wild.P.TARGET : 0.8 });
+    if (mode === 'storm' || mode === 'wild') mode = 'edge';
     if (mode === 'focus' && !hasTarget(ctx.lab, !!ctx.headphones)) mode = 'edge';
     var set = setView(ctx, lr, ex), meta = E.dialMeta[ex] || {};
     // Path's staged steps run normal sets; a venue set (pins, focus dial or family) keeps its condition at the edge, and

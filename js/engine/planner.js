@@ -106,6 +106,8 @@
     // Focus without a Lab target plans exactly like Edge (FINAL-CHECK FC-02); the plan still reports the chosen mode
     var chosen = mode;
     if (mode === 'focus' && !E.controller.hasTarget(opts.lab, opts.headphones === undefined ? undefined : !!opts.headphones)) mode = 'edge';
+    // 1.2 E2: Storm sessions are planned as Edge's (each set then plays Storm where its exercise is ready: wild.js)
+    if (mode === 'storm') mode = 'edge';
     // only exercises with material in this build (items[ex].ready), among those the caller can run
     var minutes = opts.minutes || opts.sessionMin || 15, nSets = Math.max(1, Math.round(minutes / 3)), avail = (opts.available || E.exercises).filter(function (ex) {
       var g = E.items[ex]; if (!g) return false; try { return !g.ready || g.ready(); } catch (e) { return false; } });
