@@ -123,6 +123,17 @@
     return line;
   }
   /** "Voices from your life" (exB): recordings of people you know, on this device only. */
+  /** 1.2 B7: Settings › Surprises (the opt-in and its settings, and the scene-change opt-outs) in one row. */
+  function surpriseRow() {
+    var SU = ES.ui.surprise;
+    if (!SU || !ES.core.router.has('surprises')) return null;
+    var s = SU.get(), m = SU.mode(), k = SU.KINDS.filter(function (x) { return !(s.kinds && s.kinds[x[0]] === false); }).length;
+    var ch = SU.CHANGES.filter(function (x) { return SU.changes()[x[0]] !== false; }).length;
+    var text = (m === 'off' ? 'Off · a listening game with surprises, opt-in.' : (m === 'soft' ? 'Soft' : 'Full') + ' · ' + k + ' of ' + SU.KINDS.length + ' kinds' + (s.myCall ? ' · call sign ' + SU.cap(s.myCall) : '') + '.') +
+      ' Scene changes: ' + (ch === SU.CHANGES.length ? 'all on.' : ch + ' of ' + SU.CHANGES.length + ' on.');
+    return section('Surprises', [U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Surprises and scene changes'),
+      U.el('span', { class: 'hint', 'data-surprise-summary': '' }, text)]), ES.ui.button('Open', { small: true, go: 'surprises', attrs: { 'data-open-surprises': '' } })])], 'surprises');
+  }
   function ownVoices() {
     if (!ES.core.router.has('voices-own')) return [];
     return [U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Voices from your life'),
@@ -148,6 +159,7 @@
         toggle('Wait for me after each answer', 'After a right answer the next trial starts only when you tap Next. Handy with a screen reader, or to read the feedback at your pace.',
           !!s.waitNext, function (on) { setSetting('waitNext', on); }, { key: 'waitNext' })
       ]), 'training'),
+      surpriseRow(),
       section('Sound', [
         U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Comfortable level'),
           U.el('span', { class: 'hint' }, s.volumeSet ? 'Set on ' + U.dayKey(s.volumeSet) + '. Every trial except Seek’s live search plays at this level.' : 'Not set yet. Takes 20 seconds.')]),

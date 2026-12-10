@@ -34,11 +34,16 @@
     var root = U.el('div', { class: 'answer-box', 'data-mode': typing ? 'type' : 'tap' });
     var enabled = false, locked = false, enabledAt = 0, firstAt = 0, switched = false, panel = null, panelAt = 0;
     var form = null, inputs = [], doneBtn = null, typedOut = null, extras = null, ntKey = null, agKey = null, answeredBy = null, extrasTip = null, tipIds = [];
+    // 1.2 C1/C2 (CONTRACTS-v1.2 §2.4; engine fields: question.actions, trial.coping, question.notice)
+    var copeRow = null, copeKeys = [], noKey = null, act = null, busy = false, noticed = false;
+    function copeKinds() { var a = q.actions || {}, c = trial.coping || {}; return plain ? [] : ['again', 'lean'].filter(function (k) { return a[k] === true && c[k] && c[k].audio; }); }
 
     function first() { if (enabled && !locked && !firstAt) firstAt = Date.now(); }
     function finish(resp) {
       if (locked) return;
       locked = true;
+      if (act) resp.act = act;                                   // C1: the coping action used on this trial
+      if (noKey) resp.notice = noticed;                          // C2: "I heard my name" tapped (or not)
       if (resp.rt === undefined) resp.rt = firstAt ? firstAt - enabledAt : null;
       paint();
       if (typeof onDone === 'function') onDone(resp);
@@ -121,8 +126,16 @@
     }
     // ---- "Not there" and "I didn't catch it" ----
     function buildExtras() {
-      if (plain || (!q.notThere && !q.again)) return null;
+      if (plain || (!q.notThere && !q.again && !q.notice)) return null;
       extras = U.el('div', { class: 'answer-extras', 'data-extras': '' });
+      // C2: offered on every event trial of a Full set, so it never tells which trial has the player's call sign
+      if (q.notice) {
+        noKey = U.el('button', { type: 'button', class: 'key key-extra key-notice', 'aria-pressed': 'false', 'data-notice': '', on: { click: function () {
+          if (!enabled || locked) return;
+          noticed = !noticed; noKey.setAttribute('aria-pressed', String(noticed));
+        } } }, U.el('span', { class: 'key-t' }, q.notice.label || 'I heard my name'));
+        extras.appendChild(noKey);
+      }
       if (q.notThere) {
         ntKey = U.el('button', { type: 'button', class: 'key key-extra key-notthere', 'data-not-there': '', on: { click: function () {
           if (!enabled || locked) return;
@@ -137,6 +150,8 @@
           first(); answeredBy = 'again';
           var resp = { again: true, picks: [], idx: [], rts: [firstAt - enabledAt], mode: typing ? 'type' : 'tap' };
           resp.rt = firstAt - enabledAt;
+          if (act) resp.act = act;
+          if (noKey) resp.notice = noticed;
           locked = true; paint();
           if (typeof opts.onAgain === 'function') opts.onAgain(resp); else if (typeof onDone === 'function') onDone(resp);
         } } }, U.el('span', { class: 'key-t' }, q.again.label || 'I didn’t catch it'));
@@ -152,14 +167,37 @@
     root.appendChild(typing ? buildForm() : buildPanel());
     var ex = buildExtras();
     if (ex) root.appendChild(ex);
+    // C1: "Say that again" and "Lean in" once a set each (question.actions); one per trial; the trial view plays
+    // trial.coping[kind].audio while the keys wait, then the answer goes on (a repaired answer counts for half: engine)
+    if (copeKinds().length) {
+      copeRow = U.el('div', { class: 'answer-cope', role: 'group', 'aria-label': 'Ask for it again, once a set each', 'data-cope-row': '' });
+      copeKinds().forEach(function (k) {
+        var c = trial.coping[k], b = U.el('button', { type: 'button', class: 'btn btn-secondary btn-small key-cope', 'data-cope': k, on: { click: function () {
+          if (!enabled || locked || busy || act) return;
+          // not an answer: the response time still runs from when the answers opened, so an answer after the repair is
+          // never "too fast" (A7); the keys wait while it plays
+          act = k; busy = true;
+          if (panel) panel.disable();
+          paint();
+          var done = function () {
+            busy = false; if (copeRow) copeRow.hidden = true; firstAt = 0;
+            if (panel && enabled && !locked) { panel.enable(); panelAt = Date.now(); }
+            paint(); handle.focusFirst();
+          };
+          if (typeof opts.onCope === 'function') opts.onCope(k, done); else done();
+        } } }, c.label || (k === 'again' ? 'Say that again' : 'Lean in'));
+        copeKeys.push(b); copeRow.appendChild(b);
+      });
+      root.appendChild(copeRow);
+    }
     if (extrasTip) root.appendChild(extrasTip);
 
     function paint() {
-      var live = enabled && !locked;
+      var live = enabled && !locked && !busy;
       inputs.forEach(function (x) { x.disabled = !live; });
       if (doneBtn) doneBtn.disabled = !live;
       // aria-disabled only (as the option keys): a pressed key keeps the focus through the replay (RV11-a11y L2)
-      [ntKey, agKey].forEach(function (k) { if (k) k.setAttribute('aria-disabled', live ? 'false' : 'true'); });
+      [ntKey, agKey, noKey].concat(copeKeys).forEach(function (k) { if (k) k.setAttribute('aria-disabled', live ? 'false' : 'true'); });
       if (locked) typingLayout(false);
       root.classList.toggle('is-enabled', live);
       root.classList.toggle('is-locked', locked);

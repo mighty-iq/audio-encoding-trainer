@@ -11,7 +11,9 @@
    1.1, plan B2: cfg.cue (ES.ui.trialCue.of) names the trial's condition above the prompt, static while the sound
    plays; a new condition is on screen for LEAD_MS before the sound starts (state 'cue').
    cfg = { trial, mode:'set'|'practice'|'demo', score(trial, resp)→result, onResult?(result, resp), autoNext,
-           autoMs, nextLabel, nextLabelFor?(result), answerNote, foilWords?, autoReplays?(result)→[idx], cue? }
+           autoMs, nextLabel, nextLabelFor?(result), answerNote, foilWords?, autoReplays?(result)→[idx], cue?,
+           between?(result, trial)→element|null (1.2: shown at the end of the feedback, between trials),
+           onTense?(value 1–3, trial) (1.2 C3: the one-tap tension label after an event trial) }
    → { done: Promise<{result, response, trial}|{skipped}|{aborted}>, pause(), resume(), abort(), state() }
    Optional exercise hooks (requests from exA; all guarded): ES.ex[id].prepare(trial) → trial at the start;
    trial.prime = {text, ms} shows the words for ≥ 1 s before playback (static during it); ES.ex[id].review(trial,
@@ -61,12 +63,14 @@
     var fb = U.el('div', { class: 'trial-feedback' });
     var answerBox = U.el('div', { class: 'trial-answer' });
     var actions = U.el('div', { class: 'trial-actions' });
+    // 1.2: between the keys and Next, after the answer only: the tension tap (C3) and the stop control (B7)
+    var afterEl = U.el('div', { class: 'trial-after', 'data-trial-after': '' });
     var body = U.el('div', { class: 'trial-body', 'data-state': 'loading', 'data-mode': mode }, [
       U.el('div', { class: 'trial-field' }, svg), U.el('div', { class: 'trial-text' }, [cue && ES.ui.trialCue ? ES.ui.trialCue.el(cue) : null, primeEl, prompt, status, fb, live]),
-      answerBox, actions]);
+      answerBox, afterEl, actions]);
     host.appendChild(body);
     watchTiny(body.firstChild);
-    panel = ES.ui.answerBox ? ES.ui.answerBox(trial, onAnswer, { plain: mode !== 'set', onAgain: onAgain, onPick: onPick }) : ES.ui.answerPanel(q.slots, onAnswer, { enabled: false, onPick: onPick });
+    panel = ES.ui.answerBox ? ES.ui.answerBox(trial, onAnswer, { plain: mode !== 'set', onAgain: onAgain, onPick: onPick, onCope: onCope }) : ES.ui.answerPanel(q.slots, onAnswer, { enabled: false, onPick: onPick });
     answerBox.appendChild(panel.el);
     // Hear first, then choose (M0.4): hidden (visibility), not removed, so nothing moves when the options appear.
     answerBox.classList.add('is-held');
@@ -198,6 +202,18 @@
         playBuf(buf, function (r) { if (!aborted && state === 'again' && !(r && r.stopped)) reveal(); });
       }, function (e) { report(e); if (!aborted && state === 'again') reveal(); });
     }
+    /** 1.2 C1: "Say that again" / "Lean in" (trial.coping[kind].audio, the trial's own seed): played once while the keys
+        wait (state 'cope'; nothing else moves), then the answer goes on. */
+    function onCope(kind, done) {
+      var c = trial.coping && trial.coping[kind];
+      if (!c || !c.audio || state !== 'answer') { done(); return; }
+      var tok = ++loadTok, back = function () { if (!aborted && state === 'cope') setState('answer', answerLine(null)); done(); };
+      setState('cope', kind === 'again' ? 'Again: the words after the surprise…' : 'Leaning in…');
+      TA.withTimeout(TA.renderSpec(trial, c.audio), TA.renderMs()).then(function (buf) {
+        if (aborted || tok !== loadTok || state !== 'cope') { done(); return; }
+        playBuf(buf, back);
+      }, function (e) { report(e); back(); });
+    }
     function slotLine(s, r) {
       if (r.correct) return null;
       var picked = r.picked == null ? 'nothing' : '“' + r.picked + '”';
@@ -223,6 +239,7 @@
     function showFeedback() {
       setState('feedback', '');
       U.clear(fb);
+      U.clear(afterEl);
       wordsEl = null;
       var ok = !!result.correct, partly = !ok && result.prop > 0;
       var m4 = ES.ui.answerBox && ES.ui.answerBox.feedback ? ES.ui.answerBox.feedback(trial, result) : null;   // M4 answers
@@ -240,10 +257,27 @@
       if (rv && rv.words) { wordsEl = fb.appendChild(U.el('p', { class: 'fb-words' }, String(rv.words))); wordsEl.setAttribute('data-words', ''); }
       if (result.aside && result.aside.say) fb.appendChild(U.el('p', { class: 'fb-aside', 'data-aside': '' }, 'That was fast — did you hear it? This one is set aside, not scored.'));
       if (ww >= 0) showWords();
+      // 1.2 B9, C2, C3 (js/ui/eventview.js): the event timeline with words during and after scored apart, one tip that
+      // names the cue, the notice line, the optional tension tap; all after the sound
+      var EVV = ES.ui.eventView, nl = '';
+      if (EVV && mode === 'set') {
+        try {
+          var sx = EVV.strip(trial, result), tp = sx ? EVV.tip(trial) : '';
+          if (sx) fb.appendChild(sx);
+          if (tp) fb.appendChild(U.el('p', { class: 'hint ev-tip', 'data-ev-tip': '' }, tp));
+          nl = EVV.noticeLine(trial, resp);
+          if (nl) fb.appendChild(U.el('p', { class: 'ev-notice', 'data-ev-notice': '' }, nl));
+          var te = EVV.tense(trial, function (v) { if (typeof cfg.onTense === 'function') cfg.onTense(v, trial); });
+          if (te) afterEl.appendChild(te);
+        } catch (e) { report(e); }
+      }
+      // 1.2 B7: what the session shows between trials (the stop control while surprises can come); static, and hidden
+      // (its space kept) while a replay plays: css .trial-body[data-playing] .surprise-stop-row
+      if (typeof cfg.between === 'function') { try { var bx = cfg.between(result, trial); if (bx) afterEl.appendChild(bx); } catch (e) { report(e); } }
       // RV A2, RV11-a11y M5/L1/L4: a short verdict is read out (and a typed answer's counts); the details stay on screen
       // to read on demand, so speech never runs into the with-words replay
       var head = m4 && m4.head ? m4.head : ok ? 'Right' : partly ? 'Partly right' : 'Not quite', sum = panel.summary ? panel.summary(result) : '';
-      live.textContent = head + '.' + (sum ? ' ' + sum : '') + (!ok && wordsEl ? ' The words are on screen.' : '');
+      live.textContent = head + '.' + (sum ? ' ' + sum : '') + (nl ? ' ' + nl : '') + (!ok && wordsEl ? ' The words are on screen.' : '');
       buildActions(result);
       bindKeys();
       var auto = [].concat(rv && rv.auto || [], typeof cfg.autoReplays === 'function' ? cfg.autoReplays(result) || [] : [])

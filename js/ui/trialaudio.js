@@ -17,13 +17,19 @@
     // The trial's own seed for every replay: "again" is the identical sound, and "target alone" processes the
     // target exactly as in the mix (the renderer keys its random streams by role and clip).
     return Promise.resolve(ES.audio.render(spec, { seed: String(trial.seed) }))
-      .then(function (r) { if (which == null) annotate(trial, r && r.report); return r && r.buffer ? r.buffer : r; });
+      .then(function (r) { if (which == null) { keep(trial, r && r.report); annotate(trial, r && r.report); } return r && r.buffer ? r.buffer : r; });
   }
   /** Any other sound of the trial (M4: "I didn't catch it" plays question.again.audio): the trial's own seed, so its
       random streams are the stimulus's (the same mix, here with the voice louder). */
   function renderSpec(trial, spec) {
     if (!spec) return Promise.reject(new Error('no sound to play'));
     return Promise.resolve(ES.audio.render(spec, { seed: String(trial.seed) })).then(function (r) { return r && r.buffer ? r.buffer : r; });
+  }
+  /** 1.2 B9: the stimulus's render report stays on the trial (not enumerable: never stored or copied) for the event
+      timeline after the answer (js/ui/eventview.js: delivered word times, events, changes). */
+  function keep(trial, report) {
+    if (!trial || !report) return;
+    try { Object.defineProperty(trial, '_report', { value: report, configurable: true, writable: true, enumerable: false }); } catch (e) { /* frozen */ }
   }
   function annotate(trial, report) {
     var I = ES.engine && ES.engine.items;

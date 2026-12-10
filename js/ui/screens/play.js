@@ -143,7 +143,10 @@
       set.lastCond = cue ? cue.label : null;
       cur.cue = cue; paintDots(dots, set);
       var view = ES.ui.trialView.run(host, { trial: trial, mode: 'set', score: sess.scorer(trial), cue: cue,
-        onResult: function (result, resp, prepared) { sess.record(prepared || trial, result, resp); } });
+        onResult: function (result, resp, prepared) { sess.record(prepared || trial, result, resp); },
+        // 1.2 B7: the stop control between trials whenever surprises can come in this set (never during a sound)
+        between: function () { return !set.demo && ES.ui.surprise ? ES.ui.surprise.stopControl(set.exId) : null; },
+        onTense: function (v, t) { sess.tense(t, v); } });
       cur.view = view;
       view.done.then(function (out) {
         if (!cur || cur.aborted || (out && out.aborted)) return;

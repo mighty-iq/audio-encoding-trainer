@@ -149,14 +149,14 @@ def real(h, c):
     shot(pg, 'm12_real_crowd_answer_360x640')
     answer_current(pg, False)
     wait_state(pg, 'feedback', 10000)
-    W = pg.evaluate('ES.engine.features.ROW_V2.length')
+    W = pg.evaluate('(ES.engine.features.ROW_V3 || ES.engine.features.ROW_V2).length')   # store v3 (1.2): the v3 row
     row = pg.evaluate('() => ES.ui.session.state().rows.slice(-1)[0]')
-    c.ok(len(row) == W and row[1] == 'crowd', 'rows: the trial is stored as a v2 row (ES.engine.features.row)', row)
+    c.ok(len(row) == W and row[1] == 'crowd', 'rows: the trial is stored as a row of the current width (ES.engine.features.row)', row)
     next_trial(pg)
     play_trials(pg, 1)
     pg.wait_for_function("() => ES.core.router.current().name === 'results'", timeout=30000)
     lr = pg.evaluate("() => { const r = ES.core.store.get('learner'), t = ES.core.store.get('trials'); return { v: r.v, days: r.days && r.days.crowd, tv: t.v, w: t.rows.length ? t.rows[t.rows.length - 1].length : 0 }; }")
-    c.ok(lr['v'] == 2 and lr['days'] and lr['tv'] == 2 and lr['w'] == W, 'store v2: the learner (with its day tally) and the trial rows are saved as v2', lr)
+    c.ok(lr['v'] == 3 and lr['days'] and lr['tv'] == 3 and lr['w'] == W, 'store v3 (1.2): the learner (with its day tally) and the trial rows are saved at the current version', lr)
     # --- Strange: a listen-only block after the set's trials
     pg.evaluate(start, [{'exId': 'strange', 'trials': 3}])
     play_trials(pg, 3)
@@ -251,7 +251,7 @@ def save101(h, c):
     wait_ready(pg, 30000)
     close_sheets(pg)
     st = pg.evaluate("() => { const s = ES.core.store.status(), l = ES.core.store.get('learner'); return { saved: s.saved, ro: s.readOnly, newer: s.newerVersion, v: l.v, days: Object.keys(l.days || {}), engine: ES.engine.learner.state.v }; }")
-    c.ok(st['saved'] and not st['ro'] and not st['newer'] and st['v'] == 2 and st['days'] and st['engine'] == 2, '1.0.1 save: opens writable, the learner migrated to v2 with its days', st)
+    c.ok(st['saved'] and not st['ro'] and not st['newer'] and st['v'] == 3 and st['days'] and st['engine'] == 3, '1.0.1 save: opens writable, the learner migrated to the current version (store v3) with its days', st)
     keys = [k for k in storage if k.split('.')[-1] in ('learner', 'log', 'trials', 'game')]
     raw = pg.evaluate('(keys) => keys.map(k => localStorage.getItem(k))', keys)
     c.ok(raw == [storage[k] for k in keys], '1.0.1 save: the learner, log, trials and game records are not rewritten on load')

@@ -1,6 +1,6 @@
 # Progress — shell12 (Earshot 1.2, M4 screens; brief docs/dev/briefs/v1.2/shell12.md)
 
-## 2026-12-10 22:41 UTC — task 1: store v3 and B-08 (6732bd7)
+## 2026-12-10 22:40 UTC — task 1: store v3 and B-08 (6732bd7)
 - js/core/store-merge.js (end of file): profile 2 with settings.surprise {mode off by default, at, kinds ×8 on, myCall,
   sampleAt, briefedAt, unlocked, stops} and settings.changes {swell, join, walk on}; learner/log/trials 3 through the
   engine's ES.engine.migrate.v3 steps (version only without them); new records `pressure` and `wild`; learner maps

@@ -42,7 +42,7 @@
           replacements: x.replacements || 0, salt: x.salt || 0, introShown: !!x.introShown, demo: !!x.demo, snap: snapOf(x),
           skipped: x.skipped || undefined, endReason: x.endReason || undefined, pathAt: x.pathAt || undefined, pathMoves: x.pathMoves || undefined,
           doseBefore: typeof x.doseBefore === 'boolean' ? x.doseBefore : undefined, reached: x.reached || undefined };
-      }), plateauShown: S.plateauShown || undefined };
+      }), plateauShown: S.plateauShown || undefined, evOff: S.evOff || undefined };   // evOff: surprises stopped this session (1.2 B7)
     store().set('session', rec);
     tabMark(rec);
   }
@@ -51,7 +51,7 @@
     var S = { id: r.id, start: r.start, mode: r.mode || 'edge', demo: !!r.demo, setIndex: Math.min(r.setIndex | 0, r.sets.length - 1), done: false,
       demoTmr: typeof r.demoTmr === 'number' ? r.demoTmr : 6, rows: Array.isArray(r.rows) ? r.rows : [], notes: Array.isArray(r.notes) ? r.notes : [],
       kind: r.kind || null, title: r.title || null, doneRoute: r.done || null, learn: r.learn === false ? false : undefined, restored: true,
-      plateauShown: !!r.plateauShown,
+      plateauShown: !!r.plateauShown, evOff: !!r.evOff,
       sets: r.sets.map(function (x, i) {
         return { index: i, exId: x.exId, n: x.n || 1, planned: x.planned, plan: x.plan || { exId: x.exId }, results: Array.isArray(x.results) ? x.results : [],
           pb: false, activeStart: 0, activeSoFar: x.activeMs || 0, plateau: null, demo: !!x.demo, sc: null, finished: !!x.finished,

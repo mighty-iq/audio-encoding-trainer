@@ -1,0 +1,283 @@
+"""1.2 surprises, the shell's screens (PLAN-v1.2 B7; CONTRACTS-v1.2 §2.4; brief docs/dev/briefs/v1.2/shell12.md task 2).
+On a phone (390×844) and a small landscape screen (640×360): the one-time Home card once a family is unlocked, the
+opt-in end to end (what it is with the plain who-should-leave-it-off line, the sample with Turn it down and Stop, the
+briefing, Off / Soft / Full with Soft suggested, a switch per kind, your call sign, the summary), what it stores, the
+Settings row, the settings view; then a real Crowd set: the stop control between trials (never while a sound plays)
+ends surprises for the rest of the session and is logged as a safety signal. Accessibility on every new screen: focus
+on the step's heading, roles and names, no horizontal overflow, no animation. Needs data/ and audio/ (real trials)."""
+from harness import Checks, new_tab, file_url, wait_ready, close_sheets, wait_state, answer_current, shot, preset
+
+DAY = 'Thu Dec 10 2026'
+TUTORIALS = {k: True for k in ['crowd', 'far', 'strange', 'repair', 'echo', 'voices', 'seek', 'conversation', 'missions', 'demo']}
+
+
+def profile(extra=None):
+    p = {'v': 2, 'welcomeSeen': 1, 'tutorials': TUTORIALS, 'settings': {'volumeSet': 1, 'surprise': {'mode': 'off', 'unlocked': {'crowd': DAY}}}}
+    if extra:
+        p['settings']['surprise'].update(extra)
+    return p
+
+
+A11Y = """() => {
+  const root = document.querySelector('[data-surprise-screen]') || document;
+  const bad = [];
+  root.querySelectorAll('button, [role=radio], input, select, a').forEach((el) => {
+    const name = (el.getAttribute('aria-label') || el.textContent || '').trim() || (el.closest('label') ? el.closest('label').textContent.trim() : '');
+    if (!name && el.tagName !== 'SELECT') bad.push(el.outerHTML.slice(0, 80));
+    if (el.tagName === 'SELECT' && !el.getAttribute('aria-label')) bad.push('select without a label');
+  });
+  const anim = Array.from(root.querySelectorAll('*')).filter((el) => { const s = getComputedStyle(el); return s.animationName !== 'none' && s.animationDuration !== '0s'; }).length;
+  const se = document.scrollingElement;
+  return { bad, anim, over: se.scrollWidth - innerWidth, focus: document.activeElement ? document.activeElement.tagName : null,
+    step: (document.querySelector('[data-surprise-screen]') || {}).dataset ? document.querySelector('[data-surprise-screen]').dataset.surpriseScreen : null };
+}"""
+
+
+def check_step(pg, c, label, step):
+    pg.wait_for_function("(s) => { const r = document.querySelector('[data-surprise-screen]'); return r && r.dataset.surpriseScreen === s; }", arg=step, timeout=5000)
+    a = pg.evaluate(A11Y)
+    c.eq(a['step'], step, f'{label}: step {step} on screen')
+    c.ok(not a['bad'], f'{label} {step}: every control has a name', a['bad'][:3])
+    c.ok(a['over'] <= 1, f'{label} {step}: no horizontal overflow', a['over'])
+    c.eq(a['anim'], 0, f'{label} {step}: nothing animates')
+    if step != 'settings':
+        c.eq(a['focus'], 'H1', f'{label} {step}: focus on the step heading')
+    shot(pg, f'surprise-{step}-{label}')
+
+
+def optin(h, c, size):
+    label = f'{size[0]}x{size[1]}'
+    tab = new_tab(h.browser, viewport=size, real=True, touch=True, init=preset({'profile': profile()}))
+    pg = tab.page
+    pg.goto(file_url())
+    wait_ready(pg, 30000)
+    close_sheets(pg)
+    card = pg.locator('[data-surprise-card="crowd"]')
+    c.ok(card.count() == 1, f'{label}: Home shows the one-time card once Crowd is unlocked')
+    if card.count():
+        c.ok('Off until you choose' in card.inner_text(), f'{label}: the card says surprises stay off until chosen')
+        shot(pg, f'surprise-home-card-{label}')
+        pg.click('[data-surprise-open]')
+    else:
+        pg.evaluate("ES.core.router.go('surprises')")
+    check_step(pg, c, label, 'what')
+    txt = pg.inner_text('[data-surprise-screen]')
+    c.ok('air-raid' in txt and 'scream' in txt, f'{label}: says what is never played', txt[:120])
+    c.ok(pg.locator('[data-surprise-who]').is_visible() and 'hyperacusis' in pg.inner_text('[data-surprise-who]'), f'{label}: the plain who-should-leave-it-off line')
+    c.eq(pg.locator('[data-surprise-screen] input[type=text], [data-surprise-screen] textarea').count(), 0, f'{label}: no health questions (no text fields)')
+    c.eq(pg.evaluate("ES.ui.surprise.mode()"), 'off', f'{label}: nothing changes before the mode step')
+    pg.click('[data-surprise-next]')
+    check_step(pg, c, label, 'sample')
+    for sel in ('[data-sample-play]', '[data-sample-soft]', '[data-sample-stop]'):
+        c.ok(pg.locator(sel).is_visible(), f'{label}: {sel} right there on the sample step')
+    pg.click('[data-sample-play]')
+    pg.wait_for_function("() => !/Set your volume/.test(document.querySelector('[data-sample-status]').textContent)", timeout=5000)
+    pg.click('[data-sample-stop]')
+    pg.wait_for_timeout(200)
+    st = pg.inner_text('[data-sample-status]')
+    c.ok(st.startswith('Stopped') or 'training sounds' in st or 'loudest' in st, f'{label}: Stop ends the sample', st)
+    pg.click('[data-sample-soft]')
+    pg.wait_for_function("() => /Soft|training sounds|could not|No sound/.test(document.querySelector('[data-sample-status]').textContent)", timeout=20000)
+    pg.wait_for_timeout(300)
+    pg.click('[data-surprise-next]')
+    check_step(pg, c, label, 'brief')
+    c.eq(pg.locator('.surprise-brief dt').count(), 5, f'{label}: the briefing has its five lines')
+    bt = pg.inner_text('.surprise-brief')
+    c.ok('jolt' in bt and 'pitch' in bt and 'Stop surprises' in bt, f'{label}: jolt, the cue (pitch and timbre) and how to stop', bt[:100])
+    pg.click('[data-brief-ok]')
+    check_step(pg, c, label, 'mode')
+    c.eq(pg.get_attribute('[data-mode="soft"]', 'aria-checked'), 'true', f'{label}: Soft suggested first')
+    c.eq(pg.locator('[role=radiogroup] [role=radio]').count(), 3, f'{label}: Off, Soft, Full as a radio group')
+    pg.click('[data-mode="full"]')
+    c.eq(pg.get_attribute('[data-mode="full"]', 'aria-checked'), 'true', f'{label}: Full can be picked')
+    pg.focus('[data-mode="full"]')
+    pg.keyboard.press('ArrowDown')
+    c.eq(pg.get_attribute('[data-mode="off"]', 'aria-checked'), 'true', f'{label}: arrows move the choice')
+    pg.click('[data-mode="soft"]')
+    pg.click('[data-surprise-next]')
+    check_step(pg, c, label, 'kinds')
+    c.eq(pg.locator('[data-surprise-screen] input[role=switch]:checked').count(), 8, f'{label}: a switch per kind, all on')
+    pg.click('label:has([data-setting="kind-impact"])')
+    pg.click('[data-surprise-next]')
+    check_step(pg, c, label, 'call')
+    c.ok(pg.locator('[data-call]').count() >= 8, f'{label}: call signs to pick from', pg.locator('[data-call]').count())
+    pg.click('[data-call="daisy"]')
+    c.ok('Daisy' in pg.inner_text('[data-call-note]'), f'{label}: the pick is confirmed in words')
+    pg.click('[data-surprise-finish]')
+    check_step(pg, c, label, 'done')
+    c.ok('Surprises: Soft' in pg.inner_text('h1'), f'{label}: the summary names the mode')
+    c.ok('Crowd' in pg.inner_text('[data-where]'), f'{label}: where they start', pg.inner_text('[data-where]'))
+    s = pg.evaluate("ES.core.store.get('profile').settings.surprise")
+    c.eq((s['mode'], s['kinds']['impact'], s['kinds']['horn'], s['myCall']), ('soft', False, True, 'daisy'), f'{label}: stored as chosen')
+    c.ok(s['at'] > 0 and s['briefedAt'] > 0, f'{label}: the change and the briefing are stamped')
+    c.ok(pg.evaluate("!!ES.core.store.get('profile').cards['surprise:crowd']"), f'{label}: the Home card is marked seen')
+    pg.click('[data-surprise-done]')
+    pg.wait_for_function("() => ES.core.router.current().name === 'home'", timeout=5000)
+    c.eq(pg.locator('[data-surprise-card]').count(), 0, f'{label}: the card does not come back')
+    pg.evaluate("ES.core.router.go('settings')")
+    pg.wait_for_timeout(200)
+    summ = pg.inner_text('[data-surprise-summary]')
+    c.ok('Soft · 7 of 8 kinds · call sign Daisy' in summ, f'{label}: Settings sums it up', summ)
+    shot(pg, f'surprise-settings-row-{label}')
+    pg.click('[data-open-surprises]')
+    check_step(pg, c, label, 'settings')
+    c.eq(pg.locator('[data-surprise-screen] input[role=switch]').count(), 11, f'{label}: 8 kind switches and 3 scene-change switches')
+    pg.click('.seg-btn[data-value="off"]')
+    pg.wait_for_timeout(150)
+    s2 = pg.evaluate("ES.core.store.get('profile').settings.surprise")
+    c.ok(s2['mode'] == 'off' and s2['at'] >= s['at'], f'{label}: Off in the settings turns them off, stamped', s2['mode'])
+    pg.click('label:has([data-setting="change-walk"])')
+    c.eq(pg.evaluate("ES.core.store.get('profile').settings.changes.walk"), False, f'{label}: a scene change can be opted out of')
+    mine, other = tab.split()
+    c.ok(not mine, f'{label}: no page errors from shell files', mine[:3])
+    for who, text in other:
+        c.warn(f'{label}: error from {who}: {text}')
+    pg.context.close()
+
+
+INVIEW = """(sel) => Array.from(document.querySelectorAll(sel)).every((el) => { const r = el.getBoundingClientRect();
+  return r.width > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; })"""
+
+
+def stop_control(h, c, size=(390, 844)):
+    """A real Crowd set with surprises on: the stop control shows between trials only, ends them for the session."""
+    tag = f'{size[0]}x{size[1]}'
+    tab = new_tab(h.browser, viewport=size, real=True, touch=True,
+                  init=preset({'profile': profile({'mode': 'full', 'at': 1, 'briefedAt': 1, 'sampleAt': 1, 'myCall': 'daisy'})}))
+    pg = tab.page
+    pg.goto(file_url())
+    wait_ready(pg, 30000)
+    close_sheets(pg)
+    pg.evaluate("() => { ES.engine.planner.session = function () { return { sets: [{ exId: 'crowd', trials: 6 }, { exId: 'crowd', trials: 4 }] }; }; ES.ui.session.start(); }")
+    pg.wait_for_function("() => ES.core.router.current().name === 'play'", timeout=15000)
+    wait_state(pg, 'listen', 60000)
+    c.eq(pg.locator('[data-surprise-stop]').count(), 0, f'{tag}: no stop control while the sound plays')
+    wait_state(pg, 'answer', 60000)
+    answer_current(pg, True)
+    wait_state(pg, 'feedback', 10000)
+    pg.wait_for_function("() => !document.querySelector('.trial-body').hasAttribute('data-playing')", timeout=20000)
+    btn = pg.locator('[data-surprise-stop]')
+    c.ok(btn.count() == 1 and btn.is_visible(), f'{tag}: the stop control is visible between trials')
+    c.ok(pg.evaluate(INVIEW, '[data-surprise-stop], [data-next], .trial-actions .btn'), f'{tag}: stop, replays and Next on screen without scrolling')
+    shot(pg, f'surprise-stop-{tag}')
+    if btn.count():
+        btn.click()
+        pg.wait_for_timeout(200)
+        c.ok(pg.locator('[data-surprise-stopped]').count() == 1, f'{tag}: it says surprises are off for the rest of the session')
+        info = pg.evaluate("""() => { const s = ES.ui.session.currentSet(); const sp = ES.core.store.get('profile').settings.surprise;
+          return { off: ES.ui.session.eventsOff(), stops: sp.stops.length, mode: sp.mode, left: s.sc && s.sc.set.ev ? Object.keys(s.sc.set.ev.at || {}).filter(k => +k > s.results.length).length : 0 }; }""")
+        c.ok((info['off'], info['stops'], info['mode']) == (True, 1, 'full'), 'paused for the session, logged as a stop, the setting kept', info)
+        c.eq(info['left'], 0, 'no event left in the rest of the set')
+    ok = True
+    try:
+        pg.click('[data-next]', timeout=3000)
+    except Exception:
+        ok = False
+    if ok:
+        wait_state(pg, 'answer', 60000)
+        evs = pg.evaluate("() => ((ES.ui.trialView.current.trial.audio || {}).events || []).length")
+        c.eq(evs, 0, 'the next trial has no event')
+        c.eq(pg.locator('[data-surprise-stop]').count(), 0, 'no stop control during the answer')
+    mine, other = tab.split()
+    c.ok(not mine, 'set: no page errors from shell files', mine[:3])
+    for who, text in other:
+        c.warn(f'set: error from {who}: {text}')
+    pg.context.close()
+
+
+EVENT_SETUP = """() => {
+  const P = ES.engine.events.P; P.TENSE = 1; P.NOTICE = 1;            // every event trial asks the tension tap and calls the player's name
+  const r4 = { r: 4, since: Date.now(), d: '', at: Date.now(), n: 0, h: [], last: [], k: {} };          // rung 4: names called come in
+  ES.core.store.update('learner', (r) => { r.ev = Object.assign({}, r.ev, { crowd: r4 }); });
+  const lr = ES.engine.learner; if (lr && lr.state) { lr.state.ev = Object.assign({}, lr.state.ev, { crowd: JSON.parse(JSON.stringify(r4)) }); }
+  ES.engine.planner.session = function () { return { sets: [{ exId: 'crowd', trials: 6 }] }; };
+  ES.ui.session.start();
+}"""
+FORCE = """() => { const s = ES.ui.session.currentSet(); if (!s || !s.sc || !s.sc.set.ev) return false;
+  for (let i = s.results.length + 1; i < s.n; i++) s.sc.set.ev.at[i] = 1; return true; }"""
+EV_NOW = "() => { const t = ES.ui.trialView.current && ES.ui.trialView.current.trial; return !!(t && t.meta && t.meta.ev && t.meta.ev.list && t.meta.ev.list.length); }"
+
+
+def event_trials(h, c, size):
+    """Event trials (B9, C1–C3): coping keys and "I heard my name" after the sound, the timeline, tip, notice line and
+    tension tap after the answer; every control on screen without scrolling."""
+    tag = f'{size[0]}x{size[1]}'
+    tab = new_tab(h.browser, viewport=size, real=True, touch=True,
+                  init=preset({'profile': profile({'mode': 'full', 'at': 1, 'briefedAt': 1, 'sampleAt': 1, 'myCall': 'daisy'})}))
+    pg = tab.page
+    pg.goto(file_url())
+    wait_ready(pg, 30000)
+    close_sheets(pg)
+    pg.evaluate(EVENT_SETUP)
+    pg.wait_for_function("() => ES.core.router.current().name === 'play'", timeout=15000)
+    wait_state(pg, 'answer', 60000)
+    c.ok(pg.evaluate(FORCE), f'{tag}: the set has a surprise plan (surprises on, Crowd unlocked)')
+    answer_current(pg, True)
+    wait_state(pg, 'feedback', 10000)
+    pg.wait_for_function("() => !document.querySelector('.trial-body').hasAttribute('data-playing')", timeout=20000)
+    pg.click('[data-next]')
+    seen = 0
+    for k in range(3):
+        wait_state(pg, ['answer', 'error'], 90000)
+        if pg.evaluate("() => document.querySelector('.trial-body').dataset.state") == 'error':
+            c.ok(False, f'{tag}: event trial {k + 1} renders', pg.inner_text('.trial-status'))
+            break
+        if not pg.evaluate(EV_NOW):
+            c.warn(f'{tag}: trial {k + 2} carries no event')
+        else:
+            seen += 1
+            q = pg.evaluate("() => { const t = ES.ui.trialView.current.trial; return { actions: t.question.actions, notice: !!t.question.notice, tense: !!t.question.tense, coping: Object.keys(t.coping || {}) }; }")
+            cope = pg.locator('[data-cope]')
+            if k == 0:
+                c.ok(cope.count() == 2 and pg.locator('[data-notice]').count() == 1, f'{tag}: Say that again, Lean in and I heard my name after the sound', q)
+                c.ok(pg.evaluate(INVIEW, '.answer-box .key, [data-cope], [data-notice]'), f'{tag}: every answer control on screen without scrolling')
+                shot(pg, f'surprise-event-answer-{tag}')
+                pg.click('[data-cope="again"]')
+                wait_state(pg, 'cope', 10000)
+                c.eq(pg.locator('[data-surprise-stop]').count(), 0, f'{tag}: no stop control while the repair plays')
+                wait_state(pg, 'answer', 30000)
+                c.ok(pg.locator('[data-cope-row]').is_hidden(), f'{tag}: one coping action a trial')
+            else:
+                c.ok(pg.locator('[data-cope="again"]').count() == 0 and pg.locator('[data-cope="lean"]').count() == 1, f'{tag}: Say that again was used this set; Lean in stays', q)
+            pg.click('[data-notice]')
+            c.eq(pg.get_attribute('[data-notice]', 'aria-pressed'), 'true', f'{tag}: I heard my name is a toggle')
+        answer_current(pg, True)
+        wait_state(pg, 'feedback', 10000)
+        pg.wait_for_function("() => !document.querySelector('.trial-body').hasAttribute('data-playing')", timeout=30000)
+        if pg.evaluate(EV_NOW):
+            res = pg.evaluate("() => { const r = ES.ui.session.currentSet().results; return r[r.length - 1]; }")
+            c.ok(pg.locator('[data-ev-strip]').count() == 1, f'{tag}: the event timeline after the answer')
+            cap = pg.inner_text('[data-ev-cap]') if pg.locator('[data-ev-cap]').count() else ''
+            c.ok(any(w in cap for w in ('During', 'After', 'Clear')), f'{tag}: words during and after scored apart', cap)
+            tip = pg.inner_text('[data-ev-tip]') if pg.locator('[data-ev-tip]').count() else ''
+            c.ok('pitch' in tip and 'timbre' in tip, f'{tag}: the tip names the cue (pitch and timbre first)', tip)
+            nl = pg.inner_text('[data-ev-notice]') if pg.locator('[data-ev-notice]').count() else ''
+            c.ok('heard your name' in nl or 'not called' in nl, f'{tag}: the notice line', nl)
+            if k == 0:
+                c.eq(res.get('act'), 'again', f'{tag}: the coping action is logged with the trial')
+            if pg.locator('[data-ev-tense]').count():
+                c.ok(pg.evaluate(INVIEW, '[data-tense], [data-next], [data-surprise-stop]'), f'{tag}: tension tap, stop and Next on screen without scrolling')
+                shot(pg, f'surprise-event-feedback-{tag}')
+                pg.click('[data-tense="2"]')
+                pg.wait_for_timeout(150)
+                c.ok(pg.locator('[data-tense-done]').count() == 1, f'{tag}: the tap is acknowledged')
+                col = pg.evaluate("() => ES.engine.features.col(ES.ui.trialView.current.trial._row, 'tense')")
+                c.eq(col, 2, f'{tag}: the tension tap reaches the trial row')
+        pg.click('[data-next]')
+    c.ok(seen >= 2, f'{tag}: event trials were played', seen)
+    mine, other = tab.split()
+    c.ok(not mine, f'{tag} events: no page errors from shell files', mine[:3])
+    for who, text in other:
+        c.warn(f'{tag} events: error from {who}: {text}')
+    pg.context.close()
+
+
+def run(h):
+    c = Checks('surprise')
+    for size in ((390, 844), (640, 360)):
+        event_trials(h, c, size)
+    for size in ((390, 844), (640, 360)):
+        optin(h, c, size)
+    stop_control(h, c, (390, 844))
+    stop_control(h, c, (640, 360))
+    return c

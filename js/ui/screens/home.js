@@ -71,7 +71,8 @@
     var out = [], G = ES.game;
     // the game may offer several cards as an array (homeCards); else one element, which may be a group of cards
     var game = G && typeof G.homeCards === 'function' ? G.homeCards : G && G.homeCard;
-    [ES.lab && ES.lab.homeCard, game, ES.ex.missions && ES.ex.missions.homeCard, ES.ex.seek && ES.ex.seek.homeCard].forEach(function (fn) {
+    // 1.2 B7: the one-time card when a surprise family opens (js/ui/surprise.js)
+    [ES.lab && ES.lab.homeCard, game, ES.ex.missions && ES.ex.missions.homeCard, ES.ex.seek && ES.ex.seek.homeCard, ES.ui.surprise && ES.ui.surprise.homeCard].forEach(function (fn) {
       if (typeof fn !== 'function') return;
       try {
         var el = fn();

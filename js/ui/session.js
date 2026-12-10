@@ -98,7 +98,8 @@
         pin: p.pin, focus: typeof p.focus === 'string' ? p.focus : undefined, family: typeof p.family === 'string' ? p.family : undefined,
         overrides: free && Object.keys(free).length ? free : null, role: p.role, check: p.check === true ? true : undefined,
         listen: p.listen === false ? false : undefined, learn: noLearn(set) ? false : undefined, packs: p.packs === 'first' || p.packs === 'all' ? p.packs : undefined,
-        answer: p.answer && p.answer.force ? p.answer : undefined });
+        answer: p.answer && p.answer.force ? p.answer : undefined,
+        surprise: S.evOff ? { mode: 'off' } : undefined });          // 1.2 B7: surprises stopped for the rest of the session
     } catch (e) { report('flow.start', e); set.sc = null; }
   }
   function beginSet(i) {
@@ -192,7 +193,9 @@
     if (!set) return;
     var rec = I.recOf(trial, result, focusLevel);
     set.results.push(rec);
-    S.rows.push(I.rowOf(trial, set.exId, rec, result));
+    var row = I.rowOf(trial, set.exId, rec, result);
+    S.rows.push(row);
+    try { Object.defineProperty(trial, '_row', { value: row, configurable: true, writable: true, enumerable: false }); } catch (e) { /* frozen */ }
     if (trial.meta && trial.meta.demo) S.demoTmr = ES.ui.demo.nextTmr(S.demoTmr, rec.correct);
     else if (!noLearn(set, trial)) {
       var L = E().learner;
@@ -279,6 +282,7 @@
     if (set.results.length) { entry.n = scoredR.length; entry.correct = scoredR.filter(function (r) { return r.correct; }).length; }
     if (scoredR.length !== set.results.length) entry.answered = set.results.length; else delete entry.answered;
     entry.activeMs = set.activeMs;
+    if (set.evStopped) entry.stopped = true;                      // 1.2 B7: the stop control ended this set's surprises
     if (partial) { entry.partial = true; entry.planned = set.planned || set.n; entry.pb = false; entry.pbs = []; }
     if (set.plan.kind && set.plan.kind !== 'normal') entry.kind = set.plan.kind;
     ['venue', 'week', 'stop'].forEach(function (k) { if (set.plan[k] != null) entry[k] = set.plan[k]; });
@@ -368,6 +372,33 @@
   // ---- the session survives a reload (RV M11): its plan and the player's place are stored between trials
   // (js/ui/session-store.js keeps the shared record and this tab's own copy).
   function persist() { if (S && !S.done) SS.save(S); }
+  /** 1.2 B7 (R19 §6.4 rule 3): the stop control between trials ends surprises for the rest of the session (kept across a
+      reload in the session record); later sets start their flow with surprises off. */
+  function pauseEvents() {
+    if (!S) return;
+    var set = currentSet(), sc = set && set.sc, V = E().events;
+    if (sc && sc.set && sc.set.ev) {                 // the rest of this set: no more events (the engine's stop(sc) when it has one)
+      if (V && typeof V.stop === 'function') { try { V.stop(sc); } catch (e) { report('events.stop', e); } }
+      else { sc.set.ev.at = {}; sc.set.ev.stopped = true; }
+    }
+    if (set) set.evStopped = true;
+    if (!S.evOff) { S.evOff = true; persist(); }
+  }
+  function eventsOff() { return !!(S && S.evOff); }
+  /** 1.2 C3: a tension tap after an event trial (1–3): the engine records it for its ladder (events.tense) and the
+      value goes into that trial's stored row (features.set, column 'tense') and its result. → the value or null. */
+  function tense(trial, v) {
+    var set = currentSet(), V = E().events, F = E().features, out = null;
+    if (!set || !trial) return null;
+    if (V && typeof V.tense === 'function' && set.sc) { try { out = V.tense(set.sc, trial, v); } catch (e) { report('events.tense', e); } }
+    if (out == null) return null;
+    if (trial._row && F && typeof F.set === 'function') { try { F.set(trial._row, 'tense', out); } catch (e) { report('features.set', e); } }
+    var rec = set.results[set.results.length - 1];
+    if (rec) rec.tense = out;
+    persist();
+    ES.hooks.emit('surprise:tense', { ex: set.exId, v: out });
+    return out;
+  }
   function clearStored(id) { SS.clear(id); }
   /** Rebuild a stored session after a reload (offered as "Resume session" on Home). */
   function restore() {
@@ -407,7 +438,7 @@
   });
   ES.hooks.on('app:ready', function () { syncLearner(); restore(); });
 
-  ES.ui.session = { supports: { plan: true, make: true, pin: true, learn: true, resume: true }, active: active, state: state, start: start,
+  ES.ui.session = { supports: { plan: true, make: true, pin: true, learn: true, resume: true }, active: active, state: state, start: start, pauseEvents: pauseEvents, eventsOff: eventsOff, tense: tense,
     beginSet: beginSet, afterTutorial: afterTutorial, currentSet: currentSet, exInfo: exInfo, makeTrial: makeTrial, scorer: scorer,
     plainScorer: plainScorer, record: record, skip: skip, replaceTrial: replaceTrial, levelText: levelText, finishSet: finishSet,
     endSetEarly: endSetEarly, next: next, finish: finish, failKind: failKind, abandon: abandon, resume: resume, restore: restore, persist: persist,
