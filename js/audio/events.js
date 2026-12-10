@@ -240,13 +240,13 @@
   }
 
   // ---- crowd bursts from speech clips ----
-  // Clips for a crowd burst: p.clips, else the trial's babble-like beds, else its masker parts (never the target).
+  /* Clips for a crowd burst: p.clips, else the trial's babble-like beds' clips. Never the trial's own parts: a masker's
+     words are a Crowd trial's foils, and hearing them again in a cheer would add exposures the player can use (R14). */
   EV.crowdClips = function (ev, audio) {
     var p = ev.p || {};
     if (p.clips && p.clips.length) return p.clips.slice();
     var ids = [];
     ((audio && audio.beds) || []).forEach(function (b) { if (b && (b.kind === 'babble' || b.kind === 'rev' || b.kind === 'mod')) ids = ids.concat(b.clips || []); });
-    if (!ids.length) ((audio && audio.parts) || []).forEach(function (q) { if (q && q.clip && q.role === 'masker') ids.push(q.clip); });
     return ids.filter(function (id, i) { return ids.indexOf(id) === i; });
   };
   function clipX(c, id) { var d = c.clipData[id]; return d ? d.x : null; }
@@ -254,10 +254,14 @@
     var p = ev.p || {}, C = EV.CROWD, ids = EV.crowdClips(ev, c.audio).filter(function (id) { return clipX(c, id); }), i, v;
     var rise = num(p.rise, r, laugh ? [0.1, 0.25] : C.rise), hold = num(p.hold, r, C.hold), fall = num(p.fall, r, laugh ? [0.5, 1.2] : C.fall);
     var dur = rise + hold + fall, n = Math.round(dur * sr), x = new Float32Array(n), info = { type: laugh ? 'laugh' : 'cheer', dur: r3(dur), clips: ids.length };
-    if (!ids.length) c.warn((laugh ? 'laugh' : 'cheer') + ' event without speech clips: ' + (laugh ? 'synthetic voices used' : 'applause only'));
+    if (!ids.length) c.warn((laugh ? 'laugh' : 'cheer') + ' event without babble clips (p.clips or a babble bed): synthetic voices used');
     if (!laugh) {
-      var nv = ids.length ? (p.voices != null ? +p.voices : I(r, C.voices[0], C.voices[1])) : 0;
-      for (v = 0; v < nv; v++) {
+      var nv = p.voices != null ? +p.voices : I(r, C.voices[0], C.voices[1]);
+      for (v = 0; v < nv && !ids.length; v++) { // without clips: sustained raised vowels (a buzz through two formants, ours)
+        var sv = D.fork(r, 'voice' + v), sl = U(sv, 0.4, Math.max(0.5, dur - 0.2)), sy = synthHa(sr, sl, sv), so = Math.round(U(sv, 0, Math.max(0.01, dur - sl)) * sr);
+        D.addInto(x, sy, so, U(sv, 0.5, 1));
+      }
+      for (v = 0; v < nv && ids.length; v++) {
         var xs = clipX(c, ids[v % ids.length]), st = U(r, C.st[0], C.st[1]), ratio = Math.pow(2, -st / 12);
         var ex = D.loopTo(xs, Math.ceil(n / ratio) + 2, Math.floor(r.next() * xs.length), Math.round(0.02 * sr));
         var y = lerpResample(ex, ratio), g = D.db2g(U(r, -4, 0)) / Math.sqrt(D.meanSquare(xs) || 1e-12), off = Math.round(U(r, 0, 0.25) * sr);
