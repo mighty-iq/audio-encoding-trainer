@@ -34,11 +34,36 @@
     return r;
   };
   R.RV = RV;
+  /** 1.2 (store v3, B-08; js/core/store-merge.js calls this for older runs past the store's budget): every field but
+      the per-trial rows, which shrink to what the Lab still reads: the item codes a new run must not repeat (`codes`,
+      ledger.avoid) and [level, first-input time] of the fully right answers (`rtk`, ledger.rtOf: the E3 trend). The
+      estimate, extras, items heard and device code stay. Idempotent; a run without rows is returned as it is. */
+  R.slim = function (run) {
+    if (!run || typeof run !== 'object' || !Array.isArray(run.trials) || !run.trials.length) return run;
+    var G = L.ledger, C = G ? G.COL : { LEVEL: 1, K: 2, N: 3, RT1: 5, CODE: 7 }, codes = [], rtk = [];
+    var lo = G ? G.RT_MIN : 150, hi = G ? G.RT_MAX : 30000;
+    run.trials.forEach(function (t) {
+      if (!Array.isArray(t)) return;
+      var c = t[C.CODE], rt = t[C.RT1], k = t[C.K], n = t[C.N], x = t[C.LEVEL];
+      if (typeof c === 'number' && isFinite(c) && codes.indexOf(c) < 0) codes.push(c);
+      if (typeof rt === 'number' && rt >= lo && rt <= hi && n > 0 && k === n && typeof x === 'number' && isFinite(x)) rtk.push([Math.round(x * 100) / 100, Math.round(rt)]);
+    });
+    var o = {};
+    Object.keys(run).forEach(function (k) { if (k !== 'trials') o[k] = run[k]; });
+    o.trials = [];
+    if (codes.length) o.codes = codes;
+    if (rtk.length) o.rtk = rtk;
+    o.slim = 1;
+    return o;
+  };
 
   /** Diary weeks as runs (the Diary has no practice run: it is a self-report, not a test). */
   R.diaryRuns = function (diary) {
+    var D = L.probes && L.probes.diary, extra = {};
+    ((D && D.items) || []).forEach(function (it) { if (it.extra) extra[it.id] = 1; });   // 1.2 F4: 'sudden' stays out of the average
     return ((diary && diary.entries) || []).filter(function (e) { return e && e.at && Array.isArray(e.items); }).map(function (e) {
-      var vals = e.items.map(function (it) { return it && typeof it === 'object' ? it.v : it; }).filter(function (v) { return v >= 1 && v <= 5; });
+      var vals = e.items.filter(function (it) { return !(it && typeof it === 'object' && extra[it.id]); })
+        .map(function (it) { return it && typeof it === 'object' ? it.v : it; }).filter(function (v) { return v >= 1 && v <= 5; });
       var m = vals.length ? S.mean(vals) : null, s = vals.length > 1 ? Math.max(0.3, S.sd(vals) / Math.sqrt(vals.length)) : 0.6;
       return { id: 'diary-' + e.week, probe: 'diary', at: e.at, practice: false, kind: 'weekly', est: { m: m, s: s }, n: vals.length, unit: 'pts', aborted: vals.length < 3 };
     });
@@ -68,7 +93,7 @@
   };
   R.trendOf = function (list, id) {
     var p = L.probes[id];
-    return S.trend(R.points(list), { better: p.better, sigmaX: p.sigmaX, practice: p.practice, baselineN: p.core ? 2 : 1, drift: p.drift || 0 });
+    return S.trend(R.points(list), { better: p.better, sigmaX: p.sigmaX, practice: p.practice, baselineN: p.baselineN || (p.core ? 2 : 1), drift: p.drift || 0 });
   };
   /** E3: the response-time trend of one probe on the device of its latest run (null when the probe has no RT). */
   R.rtTrendOf = function (list, id) {
@@ -136,7 +161,7 @@
   R.state = function (now) {
     var s = store(), U = ES.core.util || {};
     return { runs: R.all(), diary: diaryRec(), sessions: s ? (s.peek('log').sessions || []) : [], now: now || Date.now(),
-      dayKey: U.dayKey, weekKey: U.weekKey, trend: R.trend };
+      dayKey: U.dayKey, weekKey: U.weekKey, trend: R.trend, block: L.block ? L.block() : null };
   };
   /** Counts and the next form index per probe (form = how many runs of it exist). */
   R.nextForm = function (id) { return R.all().filter(function (r) { return r.probe === id; }).length; };

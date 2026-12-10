@@ -2,7 +2,7 @@
    deliver(file) → Promise: saves through ES.core.download, then opens a sheet with the file's name and size, what
    happened, and a "Copy the text" button (clipboard → execCommand → a copy box), because sandboxed previews refuse
    downloads silently; the sheet carries the Chimera invitation after an export (none after a declined save). open(): the export choices (backup, CSV,
-   community pool with its two switches). importSheet(): a file or pasted text, reported in plain words.
+   community pool with its switches: nickname, device details and, 1.2, tension taps). importSheet(): a file or pasted text, reported in plain words.
    MIT licence. */
 (function (root) {
   'use strict';
@@ -23,7 +23,7 @@
         b.setAttribute('data-lab-export-done', file.kind);
         b.appendChild(u.el('p', null, [u.el('span', { class: 'mono' }, file.name), ' · ' + kb + ' KB']));
         b.appendChild(u.el('p', { class: 'hint', 'data-save-result': res.how }, res.message));
-        if (file.kind === 'pooled') b.appendChild(u.el('p', { class: 'hint' }, 'This file holds a random code, your check-in results and your training time per week: no name' +
+        if (file.kind === 'pooled') b.appendChild(u.el('p', { class: 'hint' }, 'This file holds a random code, your check-in results, your training trials and your training time per week: no name' +
           (file.obj && file.obj.nickname ? ' except your nickname' : '') + (file.obj && file.obj.device ? ', plus the device details you switched on.' : ', no device details.')));
         ES.core.chimera.invite('export', { el: b });
       }, actions: [{ label: 'Copy the text', attrs: { 'data-lab-copy': '' }, onClick: function () { ES.ui.copyText(file.text, { title: file.name, toast: 'Copied' }); return false; } },
@@ -35,6 +35,8 @@
   E.open = function () {
     var u = U(), X = L.exporter, prof = ES.core.store.peek('profile'), nick = (prof.nickname || '').trim();
     var nickBox = u.el('input', { type: 'checkbox', 'data-lab-pool-nick': '' }), devBox = u.el('input', { type: 'checkbox', 'data-lab-pool-device': '' });
+    // 1.2 (F5): the tension taps after surprises (C3) leave the device only when ticked
+    var tenseBox = u.el('input', { type: 'checkbox', 'data-lab-pool-tension': '' });
     var h;
     function row(title, hint, label, attr, make) {
       return u.el('li', null, [u.el('span', { class: 'row-text' }, [u.el('strong', null, title), u.el('span', { class: 'hint' }, hint)]),
@@ -46,11 +48,12 @@
         row('Check-in runs (CSV)', 'One row per run, for a spreadsheet.', 'Export CSV', { 'data-lab-export': 'csv-runs' }, function () { return X.csv('runs'); }),
         row('Training sessions (CSV)', 'One row per session, for a spreadsheet.', 'Export CSV', { 'data-lab-export': 'csv-sessions' }, function () { return X.csv('sessions'); }),
         u.el('li', null, [u.el('span', { class: 'row-text' }, [u.el('strong', null, 'Community pool (JSON)'),
-          u.el('span', { class: 'hint' }, 'To pool results and test the bets together: a random code, your check-ins and training time, days counted from your own start. No name, no device details unless you tick them.'),
+          u.el('span', { class: 'hint' }, 'To pool results and test the bets together: a random code, your check-ins, your training trials and time, how surprises went, days counted from your own start. No name, no device details and no tension taps unless you tick them.'),
           nick ? u.el('label', { class: 'lab-check' }, [nickBox, 'Include my nickname “' + nick + '”']) : null,
-          u.el('label', { class: 'lab-check' }, [devBox, 'Include device details (browser, language, time zone, screen)'])]),
+          u.el('label', { class: 'lab-check' }, [devBox, 'Include device details (browser, language, time zone, screen)']),
+          u.el('label', { class: 'lab-check' }, [tenseBox, 'Include my tension taps after surprises (how tense each felt)'])]),
           ES.ui.button('Export pool file', { small: true, attrs: { 'data-lab-export': 'pooled' }, onClick: function () {
-            var f; try { f = X.pooled({ nickname: !!(nick && nickBox.checked), device: !!devBox.checked }); } catch (e) { ES.ui.toast('That export failed.'); return; }
+            var f; try { f = X.pooled({ nickname: !!(nick && nickBox.checked), device: !!devBox.checked, tension: !!tenseBox.checked }); } catch (e) { ES.ui.toast('That export failed.'); return; }
             h.close('go'); E.deliver(f);
           } })])
       ]));

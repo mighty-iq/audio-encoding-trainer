@@ -6,9 +6,11 @@ typed.js
 probes.js
 probes-more.js
 probes-11.js
+probes-12.js
 ledger.js
 schedule.js
 records.js
+recovery.js
 export.js
 hpcheck.js
 style.js
@@ -20,4 +22,5 @@ export-ui.js
 screen-lab.js
 screen-report.js
 screen-diary.js
+screen-12.js
 *

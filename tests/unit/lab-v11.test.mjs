@@ -245,14 +245,16 @@ export const tests = {
         v2(T0 + 9000e3, 'far', 'own.secret.1', 'own_secret'), [T0 + 1e4, 'echo', 'snr', 2, 1, 1, 0]]; });
       s.update('learner', (l) => { l.assign = { schedule: 'serial-first', amount: 80, at: T0 }; });
       const o = X.pooled({}).obj, text = JSON.stringify(o);
-      assert.deepEqual(o.trainingCols, ['day'].concat(F.ROW_V2.slice(1)));
+      // 1.2 (F5): the engine's ROW_V3 names (ROW_V2 plus lead, ch, ev, tags, act, notice, tense)
+      const ROW = F.ROW_V3 || F.ROW_V2;
+      assert.deepEqual(o.trainingCols, ['day'].concat(ROW.slice(1)));
       assert.equal(o.trainingTrials.length, 3, 'own-voice rows left out (by exercise and by clip)');
       const ci = o.trainingCols.indexOf('clip'), vi = o.trainingCols.indexOf('voice'), by = (ex) => o.trainingTrials.find((r) => r[1] === ex);
       assert.equal(by('crowd')[ci], clip); assert.equal(by('crowd')[vi], voice); assert.equal(by('crowd')[o.trainingCols.indexOf('levelRank')], 2);
       assert.ok(o.trainingTrials.every((r) => r[0] < 1 && r[0] >= 0), 'days from the start, not times');
       assert.equal(by('far')[vi], null, 'an id the app does not ship never leaves the device');
       assert.equal(by('far')[ci], null);
-      assert.equal(by('echo').length, F.ROW_V2.length, '1.0 rows padded');
+      assert.equal(by('echo').length, ROW.length, '1.0 rows padded');
       assert.ok(!/Mum|own_x|secret/.test(text));
       assert.deepEqual(o.assign, { schedule: 'serial-first', amount: 80 });
       assert.deepEqual(o.probes.map((p) => p.dev), ['d1', 'd2']);

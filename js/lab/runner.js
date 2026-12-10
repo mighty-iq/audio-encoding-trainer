@@ -18,7 +18,7 @@
   var cur = null;
   function U() { return ES.core.util; }
   function R() { return L.records; }
-  var KIND = { baseline: 'baseline', weekly: 'weekly check-in', retention: 'retention check', extra: 'extra run' };
+  var KIND = { baseline: 'baseline', weekly: 'weekly check-in', retention: 'retention check', extra: 'extra run', through: 'check-in' };
 
   RN.start = function (items, kind) {
     var list = (items || []).filter(function (it) { return it && L.probes[it.probe]; }).map(function (it) { return { probe: it.probe, second: !!it.second }; });
@@ -47,14 +47,18 @@
     var title = u.el('span', { class: 'tb-title' }, def ? def.name : 'Check-in');
     var level = u.el('span', { class: 'tb-level mono' }, items.length > 1 ? 'Part ' + (i + 1) + ' of ' + items.length : '');   // FRESH-B L10
     var dots = u.el('ol', { class: 'dots', 'aria-label': 'Progress' });
+    // 1.2 (contract §0): a probe with sudden sounds keeps a stop control in view between trials, never during a sound
+    var stopBtn = def && def.events ? ES.ui.button('Stop', { small: true, cls: 'lab-stop', attrs: { 'data-lab-stop': '', 'aria-label': 'Stop this check-in and its sudden sounds' }, onClick: function () { stopEvents(); } }) : null;
+    if (stopBtn) stopBtn.style.visibility = 'hidden';
     var bar = u.el('header', { class: 'trial-bar' }, [
       u.el('button', { type: 'button', class: 'tb-btn', 'aria-label': 'Pause', 'data-lab-pause': '', on: { click: function () { openPause(); } } }, pauseIcon()),
       u.el('div', { class: 'tb-mid' }, [u.el('div', { class: 'tb-line' }, [title, level]), dots]),
+      stopBtn,
       ES.core.playtest && ES.core.playtest.enabled() ? ES.core.playtest.noteButton(function () { return 'probe:' + (def ? def.id : '') + ':' + (cur && cur.run ? cur.run.i : 0); }, { cls: 'tb-note' }) : null
     ]);
     var host = u.el('div', { class: 'trial-host' });
     rootEl.appendChild(u.el('div', { class: 'trial lab-run', 'data-lab-run': def ? def.id : '' }, [bar, host]));
-    cur = { host: host, dots: dots, def: def, items: items, i: i, kind: kind, done: done, run: null, player: null, widget: null, tok: 0, state: 'intro', trial: null, prevInSet: !!ES.ui.inSet };
+    cur = { host: host, dots: dots, def: def, items: items, i: i, kind: kind, done: done, run: null, player: null, widget: null, tok: 0, state: 'intro', trial: null, prevInSet: !!ES.ui.inSet, stopBtn: stopBtn };
     cur.onVis = function () { if (root.document.hidden && cur && (cur.state === 'listen' || cur.state === 'loading' || cur.state === 'cue' || cur.state === 'answer')) openPause(); };
     root.document.addEventListener('visibilitychange', cur.onVis);
     ['pointerdown', 'keydown', 'input'].forEach(function (ev) { root.document.addEventListener(ev, onInput, true); });
@@ -97,9 +101,14 @@
         ' Check-ins, practice included, give no right-or-wrong feedback: just your best answer each time.' : 'No right-or-wrong feedback during check-ins: just your best answer each time.'),
       def.id === 'open' ? u.el('p', { class: 'hint', 'data-lab-left': '' }, openLeft()) : null,
       def.id === 'diary' ? null : u.el('p', { class: 'hint' }, 'Sound: ' + (hp ? 'headphones' : 'speaker') + '. Use the same setup each time; a quiet spot helps.'),
+      def.events ? u.el('p', { class: 'hint', 'data-lab-events-note': '' }, 'Sudden sounds come in some trials, never announced. The Stop button above ends the check-in between trials; nothing is saved then.') : null,
       ES.ui.button(def.id === 'diary' ? 'Start the diary' : 'Start', { kind: 'primary', wide: true, attrs: { 'data-lab-start': '' }, onClick: begin })
     ]);
-    if (RN.parts && RN.parts.prefetch) RN.parts.prefetch(def);   // 1.1 D1: the Lab's sounds load while the intro is read
+    // 1.2: what the probe reads from the record (held-out kinds and places, the dose block, surprise settings)
+    cur.ctx = {};
+    if (typeof def.context === 'function') { try { cur.ctx = def.context() || {}; } catch (e) { report(e); cur.ctx = {}; } }
+    cur.packs = typeof def.packs === 'function' ? def.packs(cur.ctx) : [];
+    if (RN.parts && RN.parts.prefetch) RN.parts.prefetch(def, cur.packs);   // 1.1 D1: the Lab's sounds load while the intro is read
   }
   function begin() {
     var def = cur.def, A = ES.audio, me = cur, btn = cur.host.querySelector('[data-lab-start]');
@@ -108,13 +117,14 @@
     if (btn) btn.disabled = true;
     cur.state = 'packs';                                          // 1.1 D1: the first sound waits for the Lab's packs
     var go = function () { if (cur === me && cur.state === 'packs') start(); };
-    if (RN.parts && RN.parts.sounds) cur.gate = RN.parts.sounds(def, cur.host, go, abort); else go();
+    if (RN.parts && RN.parts.sounds) cur.gate = RN.parts.sounds(def, cur.host, go, abort, cur.packs); else go();
   }
   function start() {
     var def = cur.def;
     var form = R().nextForm(def.id), pid = R().pid(), seed = 'lab:' + pid + ':' + def.id + ':' + form + ':' + Date.now().toString(36), hist = {};
     try { hist = R().history(def.id); } catch (e) { report(e); }
-    try { cur.run = def.make(form, ES.core.rng(seed), { prevEst: R().prevEst(def.id), playerSeed: pid, seen: hist.seen, lastHeard: hist.lastHeard, avoid: hist.avoid }); }
+    var opts = Object.assign({ prevEst: R().prevEst(def.id), playerSeed: pid, seen: hist.seen, lastHeard: hist.lastHeard, avoid: hist.avoid }, cur.ctx || {});
+    try { cur.run = def.make(form, ES.core.rng(seed), opts); }
     catch (e) { report(e); cur.state = 'done'; notAvailable('This check-in could not start: ' + (e && e.message || e)); return; }
     cur.form = form; cur.seed = seed; cur.t0 = Date.now(); cur.hp = !!settings().headphones;
     try { cur.dev = L.ledger.device(); } catch (e) { cur.dev = null; }
@@ -135,8 +145,16 @@
   function render(spec, seed) {
     return Promise.resolve(ES.audio.render(spec, { seed: seed })).then(function (r) {
       if (cur && r && r.report && r.report.spatial && spec.spatial && spec.spatial !== 'mono') cur.spatial = r.report.spatial;   // Space: 'hrtf' or the 'ild' head model
+      if (cur) cur.report = r && r.report ? r.report : null;   // 1.2: word and event times as delivered (Through scores by them)
       return r && r.buffer ? r.buffer : r;
     });
+  }
+  function stopVis(on) { if (cur && cur.stopBtn) cur.stopBtn.style.visibility = on ? 'visible' : 'hidden'; }
+  /** 1.2: the stop control of a probe with sudden sounds: the sound stops and the run ends unsaved. */
+  function stopEvents() {
+    if (!cur || cur.state === 'done' || cur.state === 'intro') return;
+    stopVis(false);
+    endUnsaved('You stopped the check-in, so nothing was saved. Sudden sounds in training are unchanged: Settings › Surprises turns them down or off.');
   }
   /** Resolves true when the audio context runs (tries to resume a suspended one first). */
   function running() {
@@ -166,23 +184,25 @@
     clearRetry(statusEl);
     statusEl.textContent = 'Getting the sound ready…';
     cur.state = 'loading';
+    stopVis(false);
     var tok = cur.tok;
     withTimeout(render(spec, seed), RN.renderTimeoutMs).then(function (buf) {
-      return running().then(function (ok) { return { buf: buf, ok: ok }; });
+      return running().then(function (ok) { return { buf: buf, ok: ok, report: cur ? cur.report : null }; });
     }).then(function (x) {
       if (!cur || tok !== cur.tok || cur.state !== 'loading') return;
-      if (!x.ok) { noSound(statusEl, 'suspended'); return; }
+      if (!x.ok) { noSound(statusEl, 'suspended'); stopVis(true); return; }
       statusEl.textContent = text;
       cur.state = 'listen';
       play(x.buf, function (r) {
         if (!cur || cur.state !== 'listen') return;
-        if (r.ok === false) { noSound(statusEl, r.reason || 'failed'); return; }   // never heard: never answered (H2)
-        then({});
+        if (r.ok === false) { noSound(statusEl, r.reason || 'failed'); stopVis(true); return; }   // never heard: never answered (H2)
+        then({ report: x.report });
       });
     }, function (e) {
       report(e, true);
       if (!cur || tok !== cur.tok || cur.state !== 'loading') return;
       cur.state = 'error';
+      stopVis(true);
       statusEl.textContent = 'This sound could not be prepared.';
       retryRow(statusEl, 'Try again');
     });
@@ -262,9 +282,11 @@
     var prompt = k === 'matrix' ? null : u.el('p', { class: 'lab-prompt' }, t.ui.prompt);
     cur.host.appendChild(u.el('div', { class: 'lab-stage', 'data-lab-trial': String(t.i), 'data-lab-kind': k }, [cue ? null : status, cue, prompt, w.el]));
     cur.replay = function () { sound(t.audio, t.seed, status, 'Listen…', ready); };
-    function ready() {
+    function ready(x) {
       if (!cur) return;
+      if (x && x.report) t.report = x.report;   // 1.2: delivered word and event times for the probe's scoring
       cur.state = 'answer'; cur.openAt = Date.now(); cur.firstAt = 0; cur.rtVoid = false;
+      stopVis(true);
       status.textContent = k === 'matrix' ? (t.ui.cue ? '· four words, then Done' : 'One word per column, then Done.') : k === 'typed' ? 'Type it, then Done.' : '';
       if (RN.parts) RN.parts.caption(status, t);
       w.enable();
@@ -297,7 +319,13 @@
       if (cur.spatial) rec.spatial = cur.spatial;
       saved = R().add(rec);
       ES.hooks.emit('lab:run', { probe: def.id, est: fin.est, practice: !!cur.practice, kind: cur.kind });
+      // 1.2 C6 (engine composure.js): a measured Through run after a full block of surprise sessions is the block's
+      // held-out check; the next block starts
+      if (def.id === 'through' && saved && !cur.practice && cur.ctx && cur.ctx.block && cur.ctx.block.due) {
+        try { var C = ES.engine && ES.engine.composure, lr = L.learner && L.learner(); if (C && lr) { C.checked(lr); if (lr.save) lr.save(); } } catch (e) { report(e); }
+      }
     }
+    stopVis(false);
     ES.ui.inSet = cur.prevInSet;
     root.document.documentElement.classList.remove('in-trial');
     cur.state = 'done';
@@ -307,7 +335,7 @@
     var edgeWord = fin.est.m == null || def.id === 'diary' ? '' : fin.edge === 'bottom' ? ' or worse' : fin.edge === 'top' ? ' or better' : '';
     var margin = fin.est.s && def.id !== 'diary' && !fin.edge ? ' give or take ' + (def.unit === 'dB' ? U().round(fin.est.s, 1) + '\u00a0dB' : def.id === 'rooms' ? '×' + U().round(Math.pow(2, fin.est.s / 6.02), 1) + ' in distance' : Math.round(fin.est.s) + ' points') : '';
     var line = def.id === 'diary' ? (fin.extra.answered + ' of ' + def.items.length + ' answered; saved for this week.') : cur.practice ? 'Practice run: it got you used to the task and does not count toward your trend.'
-      : tr.ok ? 'Trend: ' + (L.stats.VERDICT_TEXT[tr.verdict] || tr.verdict) + '.' : (L.stats.VERDICT_TEXT[tr.verdict] || 'Saved') + '.';
+      : tr.ok ? 'Trend: ' + (L.stats.VERDICT_TEXT[tr.verdict] || tr.verdict) + '.' : cap(L.stats.VERDICT_TEXT[tr.verdict] || 'Saved') + '.';
     panel([
       u.el('p', { class: 'eyebrow mono' }, def.name + ' · ' + (cur.practice ? 'practice run' : KIND[cur.kind] || 'run') + (saved ? ' · saved' : ' · not saved on this device')),
       u.el('h1', { 'data-autofocus': '' }, [u.el('span', { class: 'mono' }, (edgeWord ? 'about ' : '') + value + edgeWord), margin ? u.el('span', { class: 'hint' }, margin) : null]),
@@ -321,6 +349,7 @@
     if (!before && after) ES.core.chimera.invite('milestone', { el: invites, title: 'Baseline complete', detail: 'Your weekly check-ins start in about a week. Compare notes with other listeners.' });
     else if (tr.verdict === 'clear' && (!oldTrend || oldTrend.verdict !== 'clear')) ES.core.chimera.invite('milestone', { el: invites, title: 'A clear gain', detail: def.name + ': ' + L.exporter.showGain(def.id, tr.gain) + ' better than your baseline.' });
   }
+  function cap(t) { return String(t).charAt(0).toUpperCase() + String(t).slice(1); }
   /** FRESH-B M4: which way is better, in words, with what this result means where the probe says it plainly. */
   function betterLine(def, m) {
     var r = def.reads, v = Math.round(Math.abs(m) * 10) / 10, dir = def.better === -1 ? 'Lower is better' : 'Higher is better';
@@ -368,6 +397,7 @@
   function endUnsaved(text) {
     var u = U();
     stopSound();
+    stopVis(false);
     cur.state = 'done';
     ES.ui.inSet = cur.prevInSet;
     root.document.documentElement.classList.remove('in-trial');
@@ -392,7 +422,7 @@
   }
   /** Shared with js/lab/runner-parts.js (the story, question and diary stages). */
   RN._ = { cur: function () { return cur; }, U: U, panel: function (c) { return panel(c); }, paintDots: function (n, k) { paintDots(n, k); }, later: later,
-    sound: function (spec, seed, st, text, then) { sound(spec, seed, st, text, then); }, loop: function () { loop(); }, report: report };
+    sound: function (spec, seed, st, text, then) { sound(spec, seed, st, text, then); }, loop: function () { loop(); }, report: report, stopVis: stopVis };
   RN.state = function () { return cur ? { state: cur.state, probe: cur.def && cur.def.id, trial: cur.trial, voids: cur.voids || 0, noSound: cur.noSound || 0,
     heardPauses: cur.heardPauses || 0, answered: cur.run ? cur.run.i : 0 } : null; };
   ES.ui.screens.probe = { mount: mount, unmount: unmount, deepLink: false };

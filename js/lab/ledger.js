@@ -21,7 +21,7 @@
   G.COL = { I: 0, LEVEL: 1, K: 2, N: 3, X: 4, RT1: 5, RT_DONE: 6, CODE: 7, RANK: 8 };
   G.RT_MIN = 150; G.RT_MAX = 30000;   // ms: faster cannot follow the sound; slower is a pause, not effort
   G.MS_PER_DB = 50;                    // ms of RT per dB of SNR (R4 §4c: ≈ 150 ms per 3 dB step)
-  var FAMILY = { matrix: 'matrix', rooms: 'matrix', newvoice: 'matrix', space: 'matrix', digits: 'digits' };
+  var FAMILY = { matrix: 'matrix', rooms: 'matrix', newvoice: 'matrix', space: 'matrix', through: 'matrix', newplace: 'matrix', digits: 'digits' };
 
   function ok(r) { return r && !r.aborted && r.probe; }
   /** Ids of every sentence a player heard as a target in any run (E5). */
@@ -36,13 +36,16 @@
     (runs || []).forEach(function (r) { if (ok(r) && Array.isArray(r.items)) r.items.forEach(function (id) { if (!(s[id] >= r.at)) s[id] = r.at; }); });
     return s;
   };
-  /** Codes of generated items (matrix sentences, digit triplets) heard in runs of the same family as `probe`. */
+  /** Codes of generated items (matrix sentences, digit triplets) heard in runs of the same family as `probe`. 1.2
+      (store v3, B-08): an older run slimmed by the store keeps its codes in run.codes instead of its trial rows. */
   G.avoid = function (runs, probe) {
     var fam = FAMILY[probe], s = {};
     if (!fam) return s;
     (runs || []).forEach(function (r) {
-      if (!ok(r) || FAMILY[r.probe] !== fam || !Array.isArray(r.trials)) return;
-      r.trials.forEach(function (t) { var c = Array.isArray(t) ? t[G.COL.CODE] : null; if (typeof c === 'number' && isFinite(c)) s[c] = 1; });
+      if (!ok(r) || FAMILY[r.probe] !== fam) return;
+      var rows = Array.isArray(r.trials) ? r.trials : [];
+      rows.forEach(function (t) { var c = Array.isArray(t) ? t[G.COL.CODE] : null; if (typeof c === 'number' && isFinite(c)) s[c] = 1; });
+      if (!rows.length && Array.isArray(r.codes)) r.codes.forEach(function (c) { if (typeof c === 'number' && isFinite(c)) s[c] = 1; });
     });
     return s;
   };
@@ -68,6 +71,8 @@
   G.rtOf = function (run, def, ref) {
     var rows = (run && run.trials) || [], C = G.COL, per = def && def.rtPerUnit, raw = [], adj = [];
     if (!per && per !== 0) return null;
+    // 1.2: a slimmed run (records.slim) keeps [level, RT1] of its fully right answers in run.rtk
+    if (!rows.length && run && Array.isArray(run.rtk)) rows = run.rtk.map(function (p) { var t = []; t[C.LEVEL] = p[0]; t[C.RT1] = p[1]; t[C.K] = 1; t[C.N] = 1; return t; });
     rows.forEach(function (t) {
       if (!Array.isArray(t)) return;
       var rt = t[C.RT1], k = t[C.K], n = t[C.N], x = t[C.LEVEL];

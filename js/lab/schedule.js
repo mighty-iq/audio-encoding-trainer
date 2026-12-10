@@ -29,7 +29,9 @@
   ];
   // the 1.0 baseline: a player who finished it (or reached a weekly check-in) meets the 1.1 probes in the rotation
   var BLOCKS_10 = [['matrix', 3], ['digits', 3], ['twovoices', 3], ['rooms', 2], ['newvoice', 2], ['story', 2], ['diary', 1]];
-  var ROTATION = ['digits', 'rooms', 'newvoice', 'story', 'open', 'space'];
+  // 1.2: New places (F3; while held-out places are left) and Story through surprises (F4; with Surprises on) join the
+  // rotation; Through (F1) has a plan of its own (schedule.through), paced by the surprise dose blocks
+  var ROTATION = ['digits', 'rooms', 'newvoice', 'story', 'open', 'space', 'newplace', 'storyev'];
   var EVERY_WEEK = ['matrix', 'twovoices'];
   var DOUBLE_WEEKS = 8;   // the second Matrix run is part of the first 8 check-ins while its verdict is not clear
 
@@ -164,7 +166,43 @@
     return out;
   }
 
+  /* 1.2 F1: the Through check's own plan (CONTRACTS-v1.2 §2.6; PLAN-v1.2 C6; R18 §6.4). Once Surprises are on: a
+     practice run and a first measured run (best before the first surprise sessions, so the baseline shows where the
+     player starts; a run made later records how many surprise sessions came first), a second baseline run on another
+     day, then one run after each block of 6–8 surprise sessions (engine composure.block: due), which starts the next
+     block. Never required, never blocking training. state as for schedule(), plus block ({k, n, need, due}).
+     → {due, next, runs, measured, block} or null while the check is not open (Surprises off, no materials). */
+  function through(state) {
+    var st = state || {}, now = st.now || Date.now(), dayKey = st.dayKey || utcDay;
+    var avail = st.available || function (id) { var p = L.probes && L.probes[id]; return !!(p && p.available().ok); };
+    var procOf = L.procOf || function (id) { var p = L.probes && L.probes[id]; return p ? p.proc : null; };
+    if (!(L.probes && L.probes.through) || !avail('through')) return null;
+    var runs = (st.runs || []).filter(function (r) { return r && !r.aborted && r.probe === 'through' && (!r.proc || r.proc === procOf('through')); });
+    var pr = practiceRuns('through'), measured = Math.max(0, runs.length - pr), today = dayKey(now), b = st.block || null;
+    var ranToday = runs.some(function (r) { return dayKey(r.at) === today; }), min = minutes('through');
+    var item = function (role) { return { probe: 'through', role: role, minutes: min }; };
+    var out = { due: null, next: null, runs: runs.length, measured: measured, block: b };
+    var due = function (title, items, note) { out.due = { kind: 'through', title: title, items: items, minutes: items.length * min, note: note }; };
+    if (runs.length < pr) {
+      due('Through: your baseline', [item('practice'), item('measured')], 'A practice run, then your first measured run' +
+        (b && (b.n || b.k) ? '.' : ', best before your first sessions with surprises, so the baseline shows where you start.') + ' A second baseline run follows on another day.');
+    } else if (measured < 1) {
+      due('Through: baseline run', [item('measured')], 'Your first measured Through run. A second baseline run follows on another day.');
+    } else if (measured < 2) {
+      if (ranToday) out.next = { kind: 'through', inDays: 1, text: 'The second Through baseline run opens tomorrow (any later day works too).' };
+      else due('Through: second baseline run', [item('measured')], 'Two baseline runs make the starting point steadier.');
+    } else if (b && b.due) {
+      due('Through: after your block', [item('measured')], 'You finished a block of ' + (b.need || b.n) + ' sessions with surprises. This check uses sudden sounds you never train with, so it shows whether finding the voice again carries over.');
+    } else {
+      var left = b && b.need ? Math.max(1, b.need - (b.n || 0)) : null;
+      out.next = { kind: 'through', text: left ? 'Next Through check after ' + left + ' more ' + (left === 1 ? 'session' : 'sessions') + ' with surprises (' + (b.n || 0) + ' of ' + b.need + ' in this block).'
+        : 'Next Through check after your next block of sessions with surprises.' };
+    }
+    return out;
+  }
+
   L.schedule = schedule;
+  L.schedule.through = through;
   L.schedule.BLOCKS = BLOCKS;
   L.schedule.ROTATION = ROTATION;
   L.schedule.EVERY_WEEK = EVERY_WEEK;

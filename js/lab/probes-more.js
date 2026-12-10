@@ -177,7 +177,8 @@
       run.next = function () { return run.i ? null : trial; };
       run.record = function (t, resp) {
         var r = (resp && resp.ratings) || {}, vals = [];
-        DIARY_ITEMS.forEach(function (it) { var v = r[it.id]; if (v != null && v >= 1 && v <= 5) vals.push(+v); });
+        // 1.2 (F4): items marked extra (the 'sudden' item, js/lab/probes-12.js) are saved but stay out of the average
+        DIARY_ITEMS.forEach(function (it) { var v = r[it.id]; if (!it.extra && v != null && v >= 1 && v <= 5) vals.push(+v); });
         out = { ratings: r, vals: vals };
         run.log.push(DIARY_ITEMS.map(function (it) { var v = r[it.id]; return v >= 1 && v <= 5 ? +v : null; }));
         run.i++;

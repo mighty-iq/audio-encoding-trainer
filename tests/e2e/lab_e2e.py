@@ -51,7 +51,7 @@ def t_overview(browser, base, rel):
             p.wait_for_selector('[data-lab-screen=overview]')
             n = p.locator('[data-lab-card]').count()
             checks.eq(n, p.evaluate('() => ES.lab.probeOrder.length'), 'overview shows a card per probe (%s %s)' % (size, scheme))
-            checks.eq(n, 9, '1.1: nine check-ins (Open sentences and Space added)')
+            checks.eq(n, 12, '1.2: twelve check-ins (1.1 added Open sentences and Space; 1.2 Through, New places, Story through surprises)')
             due = p.get_attribute('[data-lab-due]', 'data-lab-due')
             checks.eq(due, 'baseline', 'a baseline block is due after the first session (%s %s)' % (size, scheme))
             wide = p.evaluate('() => document.scrollingElement.scrollWidth <= innerWidth + 1')
@@ -488,6 +488,9 @@ SUITES = [('overview', t_overview), ('weekly', t_weekly), ('fixround', t_fixroun
 # 1.1 (E1–E5): tests/e2e/lab_v11.py
 import lab_v11  # noqa: E402
 SUITES += [(name, (lambda f: lambda b, u, r: f(b, u, r, {'checks': checks, 'tab': tab, 'shot': shot}))(fn)) for name, fn in lab_v11.SUITES]
+# 1.2 (F1–F5): tests/e2e/lab_v12.py
+import lab_v12  # noqa: E402
+SUITES += [(name, (lambda f: lambda b, u, r: f(b, u, r, {'checks': checks, 'tab': tab, 'shot': shot}))(fn)) for name, fn in lab_v12.SUITES]
 
 
 def main():

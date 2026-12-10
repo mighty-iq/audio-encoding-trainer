@@ -11,8 +11,14 @@ function respond(t, n, good = true) {
   if (t.ui.kind === 'typed') return { text: good && n % 3 ? t.meta.text : t.answer.slice(0, 1).join(' ') };
   return {};
 }
+// 1.2: New places needs a held-out place (from the engine's table in the app); here a probe-set bed stands in
+function opts12(ES, id) {
+  if (id !== 'newplace') return {};
+  const cafe = ES.lab.materials.idx().cafe;
+  return { place: { id: 'scene:fixture', kind: 'scene', label: 'a café', beds: [cafe], room: null, groups: ['scene:fixture'] } };
+}
 function runAll(ES, id, form, seed, good) {
-  const run = ES.lab.probes[id].make(form, ES.core.rng(seed), { playerSeed: 'p1' });
+  const run = ES.lab.probes[id].make(form, ES.core.rng(seed), Object.assign({ playerSeed: 'p1' }, opts12(ES, id)));
   const trials = [];
   let t, n = 0;
   while ((t = run.next())) { trials.push(t); run.record(t, respond(t, n++, good)); if (n > 100) throw new Error('runaway ' + id); }
@@ -78,7 +84,10 @@ export const tests = {
   'every probe runs end to end on fixture materials and gives an estimate'(ES, assert) {
     for (const id of ES.lab.probeOrder) {
       const av = ES.lab.probes[id].available();
-      assert.ok(av.ok || (id === 'space' && av.needs === 'headphones'), id + ' available on fixtures (Space: after the headphone check)');
+      // Space waits for the headphone check; 1.2: Through and Story through surprises for Surprises on, New places for
+      // a player's first training session (its held-out places)
+      const waits = { space: 'headphones', through: 'surprises', storyev: 'surprises', newplace: 'training' };
+      assert.ok(av.ok || av.needs === waits[id], id + ' available on fixtures (or waits for ' + waits[id] + ')');
       const { fin, trials } = runAll(ES, id, 1, 'e2e:' + id, true);
       assert.ok(trials.length === ES.lab.probes[id].n, id + ': ' + trials.length + ' trials');
       assert.ok(fin.est && typeof fin.est.m === 'number' && isFinite(fin.est.m), id + ' estimate ' + JSON.stringify(fin.est));
@@ -95,7 +104,9 @@ export const tests = {
         const specs = trials.map((t) => t.audio).concat(run.preview ? [run.preview.audio] : []).filter(Boolean);
         specs.forEach((a) => {
           (a.parts || []).forEach((p) => { clips++; assert.ok(M.isProbeClip(p.clip), id + ' uses ' + p.clip); });
-          (a.beds || []).forEach((b) => { if (b.bed) assert.ok(M.isProbeClip(b.bed), id + ' bed ' + b.bed); });
+          // 1.2: New places plays a recording this player's training holds out (a training clip by design; its own test
+          // in lab-v12-engine checks that it is one of the player's held-out items)
+          (a.beds || []).forEach((b) => { if (b.bed && id !== 'newplace') assert.ok(M.isProbeClip(b.bed), id + ' bed ' + b.bed); });
           if (a.room) assert.ok(a.room.seed >= 10000, 'held-out room seed ' + a.room.seed);
         });
       }

@@ -55,6 +55,9 @@
       u.el('p', { class: 'hint' }, 'Shown side by side and never added together: in one study, how people rated their own everyday hearing did not follow their score on a lab test with several talkers (Oberfeld & Klöckner-Nowotny 2016). Each tells you something the other cannot.')]);
   };
 
+  // what a check-in waits for, in a word (1.1 headphones; 1.2 Surprises on, a first training session, places left)
+  var NEEDS_SHORT = { headphones: 'headphones', surprises: 'surprises', training: 'after training', places: 'all met' };
+  var NEEDS_CHIP = { headphones: 'headphones', surprises: 'surprises off', training: 'after training', places: 'all places met' };
   function card(sum, id) {
     var u = U(), p = L.probes[id], s = sum[id], av = p.available(), meas = s.runs.filter(function (r) { return !r.practice; });
     var last = meas[meas.length - 1] || null;
@@ -62,10 +65,10 @@
     var a = u.el('a', { href: '#report', class: 'lab-card', 'data-go': 'report', 'data-params': JSON.stringify({ probe: id }), 'data-lab-card': id,
       'aria-disabled': av.ok ? null : 'true' }, [
       u.el('span', { class: 'lab-card-head' }, [u.el('span', { class: 'lab-card-name' }, p.name), u.el('span', { class: 'lab-dist' }, p.reach || p.distance)]),
-      u.el('span', { class: 'lab-card-val' }, [val, u.el('small', null, last ? (s.trend.ok ? 'latest' : 'latest run') : av.ok ? p.minutes + ' min' : av.needs === 'headphones' ? 'headphones' : 'later')]),
+      u.el('span', { class: 'lab-card-val' }, [val, u.el('small', null, last ? (s.trend.ok ? 'latest' : 'latest run') : av.ok ? p.minutes + ' min' : NEEDS_SHORT[av.needs] || 'later')]),
       s.runs.length ? L.charts.trend({ id: id, runs: s.runs, trend: s.trend }, { compact: true }).el : null,
       u.el('span', { class: 'lab-card-foot' }, av.ok ? [W.verdictChip(s.trend), u.el('span', null, s.trend.ok ? W.gainLine(id, s.trend) : baselineText(sum, id))]
-        : [u.el('span', { class: 'chip', 'data-lab-needs': av.needs || 'later' }, av.needs === 'headphones' ? 'headphones' : 'later build'), u.el('span', null, av.why)])
+        : [u.el('span', { class: 'chip', 'data-lab-needs': av.needs || 'later' }, NEEDS_CHIP[av.needs] || 'later build'), u.el('span', null, av.why)])
     ]);
     return a;
   }
@@ -119,7 +122,7 @@
 
   function mount(rootEl) {
     L.ui.css();
-    var u = U(), sum = R().summary(), sch = L.schedule(R().state());
+    var u = U(), sum = R().summary(), st = R().state(), sch = L.schedule(st);
     var hpLine = u.el('span', { class: 'hint', 'data-lab-hp': '' }, L.hpcheck.status());
     rootEl.appendChild(u.el('div', { class: 'wrap lab', 'data-lab-screen': 'overview' }, [
       ES.ui.w.header({ back: true, title: 'Lab' }),
@@ -130,6 +133,8 @@
       ]),
       dueCard(sch),
       sch.baseline && sch.baseline.total && (sch.phase === 'baseline' || sch.phase === 'start') ? u.el('p', { class: 'facts mono' }, 'Baseline ' + sch.baseline.done + ' of ' + sch.baseline.total + ' runs') : null,
+      // 1.2 (F1, F2; js/lab/screen-12.js): the Through plan and the recovery meter
+      W.recoverySection ? safe(function () { return W.recoverySection(st); }) : null,
       u.el('div', { class: 'lab-row' }, [u.el('span', { class: 'row-text' }, [u.el('strong', null, 'Headphone check'), hpLine]),
         ES.ui.button('Check', { small: true, attrs: { 'data-lab-hpcheck': '' }, onClick: function () { L.hpcheck.open({ onClose: function () { hpLine.textContent = L.hpcheck.status(); } }); } })]),
       focusRow(),
@@ -145,12 +150,14 @@
       ES.ui.w.footer()
     ]));
   }
+  function safe(fn) { try { return fn(); } catch (e) { if (root.console) console.error('[lab]', e); return null; } }
   ES.ui.screens.lab = { mount: mount, unmount: function () {} };
 
   /** For the shell's Home (request): a card when a check-in is due, else null. Never blocks Start. */
   L.homeCard = function () {
     try {
-      var sch = L.schedule(R().state()), d = sch.due, u = U();
+      var st = R().state(), sch = L.schedule(st), d = sch.due, u = U();
+      if (!d) { var th = L.schedule.through ? L.schedule.through(st) : null; d = th && th.due; }   // 1.2: the Through check when nothing else is due
       if (!d) return null;
       return u.el('section', { class: 'card', 'data-lab-home': d.kind }, [u.el('p', { class: 'eyebrow mono' }, 'Lab'),
         u.el('h2', { class: 'h-small' }, d.title), u.el('p', { class: 'hint' }, 'About ' + u.plural(Math.max(1, Math.round(d.minutes)), 'minute') + ', any time after training. Nothing is lost by waiting.'),

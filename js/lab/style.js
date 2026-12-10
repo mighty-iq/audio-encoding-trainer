@@ -128,7 +128,32 @@
     '.lab-half .eyebrow{margin:0}',
     '.lab-half-name{font-weight:700}',
     '.lab-half .lab-card-val{text-align:left}',
-    '.lab-half .lab-verdict{align-self:flex-start}'
+    '.lab-half .lab-verdict{align-self:flex-start}',
+    // 1.2: the stop control of probes with sudden sounds (in the bar, between trials only), the recovery meter and its
+    // curve (static bars: drawn once, nothing moves), the matrix in short landscape windows (two keys a row)
+    '.lab-run .lab-stop{flex:0 0 auto;min-height:44px;margin-left:4px}',
+    '.lab-meter{display:grid;gap:8px;margin:10px 0}',
+    '.lab-meter .eyebrow{margin:0}',
+    '.lab-meter p{margin:0}',
+    '.lab-meter-val{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}',
+    '.lab-meter .lab-big{font-size:32px;font-weight:700;letter-spacing:-.02em}',
+    '.lab-curve{display:grid;gap:4px;margin:8px 0;font-size:var(--fs-1)}',
+    '.lab-curve-row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.5em;gap:8px;align-items:center}',
+    '.lab-curve-head{font:600 11px/1.2 var(--mono);color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em}',
+    '.lab-curve-row .num{text-align:right}',
+    '.lab-curve-bar{position:relative;display:block;min-height:22px;border:1px solid var(--rule);border-radius:var(--r-1);background:var(--surface);overflow:hidden}',
+    '.lab-curve-fill{position:absolute;left:0;top:0;bottom:0;background:var(--lab-band);border-right:2px solid var(--lab-series)}',
+    // the expectation: two ticks at the bar's edges, so the value text between them stays readable
+    '.lab-curve-exp{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:linear-gradient(var(--ink-2) 0 6px,transparent 6px calc(100% - 6px),var(--ink-2) calc(100% - 6px))}',
+    '.lab-curve-val{position:relative;display:block;padding:2px 6px;font-size:11px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '@media (max-height:480px) and (min-aspect-ratio:4/3){',
+    '.lab-run .lab-mcol{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:3px}',
+    '.lab-run .lab-mhead{grid-column:1/-1}',
+    '.lab-run .lab-matrix{column-gap:10px}',
+    '.lab-run .lab-matrix .lab-key{min-height:36px}',
+    '.lab-run .lab-done{min-height:40px}',
+    '.lab-run .lab-stage{gap:4px;padding-bottom:4px}',
+    '}'
   ].join('\n');
   L.ui.css = function () {
     var d = root.document;

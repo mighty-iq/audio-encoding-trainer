@@ -22,10 +22,10 @@
     if (id === 'rooms') { var m = L.probes.rooms.metres(v); return (m < 10 ? r1(m) : Math.round(m)) + '\u00a0m'; }
     var p = L.probes[id];
     if (p.unit === 'dB') return U().fmtNum(r1(v), 1);
-    if (p.unit === '%') return Math.round(v) + '';
+    if (p.unit === '%' || p.unit === 'points') return Math.round(v) + '';
     return r1(v) + '';
   }
-  function kindText(r) { return r.practice ? 'practice run' : r.kind === 'extra' ? 'extra run' : r.kind === 'retention' ? 'retention check' : r.kind === 'weekly' ? 'weekly check-in' : 'baseline run'; }
+  function kindText(r) { return r.practice ? 'practice run' : r.kind === 'extra' ? 'extra run' : r.kind === 'retention' ? 'retention check' : r.kind === 'weekly' ? 'weekly check-in' : r.kind === 'through' ? 'Through check' : 'baseline run'; }
 
   /** info: {id, runs (normalised, oldest first), trend}; opts: {compact} */
   C.trend = function (info, opts) {
@@ -47,7 +47,7 @@
       var a = tr.tRef, b = tr.tLast;
       for (var k = 0; k <= 16; k++) { var t = a + (b - a) * k / 16, q = tr.band(t); band.push({ t: t, m: q.m, lo: q.lo, hi: q.hi }); vals.push(q.lo, q.hi); }
     }
-    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), span = Math.max(hi - lo, P.unit === '%' ? 10 : 1);
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), span = Math.max(hi - lo, P.unit === '%' || P.unit === 'points' ? 10 : 1);
     lo -= span * 0.12; hi += span * 0.12;
     var up = P.better === -1;   // lower numbers are better: draw them higher
     var X = function (d) { return pad.l + (W - pad.l - pad.r) * d / xMax; };
@@ -107,7 +107,7 @@
   function axisDelta(id, r) {
     if (id === 'rooms') return '×' + r1(Math.pow(2, r.est.s / 6.02)) + ' in distance';
     var p = L.probes[id];
-    return p.unit === 'dB' ? r1(r.est.s) + '\u00a0dB' : p.unit === '%' ? Math.round(r.est.s) + ' points' : r1(r.est.s);
+    return p.unit === 'dB' ? r1(r.est.s) + '\u00a0dB' : p.unit === '%' || p.unit === 'points' ? Math.round(r.est.s) + ' points' : r1(r.est.s);
   }
 
   /** The table view of a probe's runs (every value the chart shows). */

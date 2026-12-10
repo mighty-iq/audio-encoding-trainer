@@ -37,7 +37,7 @@
     u.clear(cur.host);
     cur.host.appendChild(u.el('div', { class: 'lab-stage', 'data-lab-kind': 'story' }, [u.el('p', { class: 'lab-prompt' }, t.meta.title ? '“' + t.meta.title + '”' : 'A short story'), status]));
     var secs = Math.max(10, Math.round(((t.audio && t.audio.dur || 42) - 2) / 5) * 5);   // the passage itself (≈ 35–40 s)
-    cur.replay = function () { I().sound(t.audio, t.seed, status, 'Listen to the whole story (about ' + secs + ' seconds)…', function () { cur.state = 'answer'; question(); }); };
+    cur.replay = function () { I().sound(t.audio, t.seed, status, 'Listen to the whole story (about ' + secs + ' seconds)…', function () { cur.state = 'answer'; if (I().stopVis) I().stopVis(true); question(); }); };
     function question() {
       if (qi >= t.ui.questions.length) { effort(); return; }
       var q = t.ui.questions[qi], w = L.ui.choice(q.options, function (r) { answers[qi] = r.pick; qi++; I().later(question, 250); }, { list: true, label: q.q });
@@ -66,30 +66,33 @@
      card in the run's own host (ES.ui.packGate.run: the size and a bar; after a failure Try again, or Back to the
      Lab) before the first sound. Nothing shows when every pack is in (the single offline file, a later check-in, or
      within 250 ms). The diary plays no sound. ---- */
-  function missingPacks() {
+  /* 1.2 (F3): a probe may need training packs too (New places: the recordings and the room held out for this player);
+     `extra` names them, and the gate waits for them with the Lab's own (as a fixed set's clipPacks). */
+  function what(extra) { return extra && extra.length ? ['lab', { plan: { clipPacks: extra.slice() } }] : 'lab'; }
+  function missingPacks(extra) {
     var E = ES.engine, Ld = ES.core && ES.core.loader;
     if (!Ld || !E || typeof E.packsNeeded !== 'function') return [];
-    try { return Ld.missing(E.packsNeeded(['lab'])); } catch (e) { I().report(e); return []; }
+    try { var names = E.packsNeeded(['lab']).concat((extra || []).filter(function (n) { return ES.data && ES.data.packs && ES.data.packs[n]; })); return Ld.missing(names); } catch (e) { I().report(e); return []; }
   }
-  P.prefetch = function (def) {
+  P.prefetch = function (def, extra) {
     if (!def || def.id === 'diary') return;
     var G = ES.ui && ES.ui.packGate;
     try {
-      if (G && typeof G.prefetch === 'function') G.prefetch('lab');
-      else if (missingPacks().length) ES.core.loader.ensure(missingPacks());
+      if (G && typeof G.prefetch === 'function') G.prefetch(what(extra));
+      else if (missingPacks(extra).length) ES.core.loader.ensure(missingPacks(extra));
     } catch (e) { I().report(e); }
   };
   /** then() once the Lab's packs are in (soon after a tick when nothing is missing); back() after "Back to the Lab".
       Returns {abort()} or null. */
-  P.sounds = function (def, host, then, back) {
+  P.sounds = function (def, host, then, back, extra) {
     if (!def || def.id === 'diary') { then(); return null; }
     var G = ES.ui && ES.ui.packGate, live = true;
     if (G && typeof G.run === 'function') {
-      var g = G.run(host, 'lab', { name: 'the Lab', skipLabel: 'Back to the Lab', onSkip: back });
+      var g = G.run(host, what(extra), { name: 'the Lab', skipLabel: 'Back to the Lab', onSkip: back });
       g.done.then(function (r) { if (live && r && !r.aborted && !r.skipped) then(); });
       return { abort: function () { live = false; g.abort(); } };
     }
-    var names = missingPacks();
+    var names = missingPacks(extra);
     if (!names.length) { then(); return null; }
     U().clear(host);
     host.appendChild(U().el('section', { class: 'card lab-panel', 'data-pack-gate': 'loading' }, U().el('p', { role: 'status' }, 'Loading sounds…')));

@@ -24,7 +24,7 @@
       return lead + u.round(p.sigmaW, 1) + '\u00a0dB of direct sound, roughly a ' + f(p.sigmaW) + ' change in distance, from run to run, so two single runs must differ by about a ' +
         f(one) + ' change in distance before the difference stands out; averaging two runs on each side brings that to about ' + f(two) + '.' + tail;
     }
-    var unit = p.unit === 'dB' ? '\u00a0dB' : p.unit === '%' ? ' points' : ' points on the 1–5 scale';
+    var unit = p.unit === 'dB' ? '\u00a0dB' : p.unit === '%' || p.unit === 'points' ? ' points' : ' points on the 1–5 scale';
     return lead + u.round(p.sigmaW, 1) + unit + ' from run to run, so two single runs must differ by about ' + u.round(one, 1) + unit + ' (2.77 × ' + u.round(p.sigmaW, 1) +
       ') before the difference stands out; averaging two runs on each side brings that to ' + u.round(two, 1) + unit + '.' + tail;
   }
@@ -59,8 +59,9 @@
 
   /** E5: practice runs first (sentence probes two, the others one), then measured runs (core probes two). */
   function baseText(p) {
-    var pr = typeof p.practiceRuns === 'number' ? p.practiceRuns : 1, words = ['no', 'one', 'two', 'three'];
-    return (pr === 1 ? 'a practice run' : words[pr] + ' practice runs') + ' and ' + (p.core ? 'two measured runs.' : 'one measured run.');
+    var pr = typeof p.practiceRuns === 'number' ? p.practiceRuns : 1, words = ['no', 'one', 'two', 'three'], meas = p.baselineN || (p.core ? 2 : 1);
+    var m = meas === 2 ? 'two measured runs.' : 'one measured run.';
+    return pr === 0 ? m.charAt(0).toUpperCase() + m.slice(1) : (pr === 1 ? 'a practice run' : words[pr] + ' practice runs') + ' and ' + m;
   }
   function one(rootEl, id) {
     var u = U(), p = L.probes[id], sum = R().summary(), s = sum[id], tr = s.trend, av = p.available();
@@ -81,7 +82,8 @@
       u.el('h1', { class: 'h-mid', 'data-lab-verdict-head': tr.verdict }, HEAD[tr.verdict] || HEAD.none),
       tr.ok ? u.el('div', { class: 'lab-figure' }, [u.el('span', { class: 'lab-big' }, (tr.gain >= 0 ? '+' : '−') + L.exporter.showGain(id, tr.gain)),
         L.ui.verdictChip(tr), u.el('span', { class: 'hint' }, 'vs your baseline · likely range ' + L.ui.gainLine(id, tr).split('likely range ')[1])]) : null,
-      tr.ok ? u.el('p', null, verdictText(id, tr)) : u.el('p', null, s.n ? 'Runs so far: ' + s.n + '. The baseline is ' + baseText(p) + ' The trend and its verdict start with the first weekly check-in.'
+      tr.ok ? u.el('p', null, verdictText(id, tr)) : u.el('p', null, s.n ? 'Runs so far: ' + s.n + '. ' + (p.practiceRuns === 0 ? 'Its first run sets your starting point.' : 'The baseline is ' + baseText(p)) +
+        (id === 'through' ? ' The trend and its verdict start with your first check after a block of sessions with surprises.' : ' The trend and its verdict start with the first weekly check-in.')
         : av.ok ? 'This check-in has not been run yet.' : av.why),
       s.runs.length ? L.charts.trend(info, { width: Math.min(640, (rootEl.clientWidth || root.innerWidth || 640) - 32) }).el : null,
       s.runs.length ? u.el('details', { class: 'lab-details' }, [u.el('summary', null, 'Show the numbers'), L.charts.table(info)]) : null,
@@ -91,11 +93,14 @@
         id === 'matrix' ? u.el('p', { class: 'hint', 'data-lab-twice': '' }, 'Until this trend reads clear, each weekly check-in runs the Matrix twice, for at most your first ' + L.schedule.DOUBLE_WEEKS +
           ' check-ins (about 3 extra minutes): two runs make each check-in steadier, so a real gain reads clear sooner (in our simulations about 7 in 10 times by the fourth check-in, against 5 in 10 with one run). After that the second run is optional.') : null]),
       speedSection(id),
+      L.ui.report12 ? L.ui.report12(id, s) : null,   // 1.2: Through, New places, Story through surprises
       notes.length ? u.el('section', { class: 'lab-sec' }, [u.el('h2', { class: 'h-small' }, 'Notes'), u.el('ul', { class: 'plain' }, notes.map(function (n) { return u.el('li', null, n); }))]) : null,
       u.el('p', { class: 'hint' }, 'Earshot’s numbers compare you with your own baseline. They are not clinical measures and are not normed; if everyday hearing worries you, an audiologist can test it properly.'),
       u.el('div', { class: 'actions' }, [
         av.ok ? ES.ui.button('Run this check-in now · ' + p.minutes + ' min', { kind: 'primary', attrs: { 'data-lab-run-now': id }, onClick: function () { L.runner.start([{ probe: id }], 'extra'); } }) : null,
         !av.ok && av.needs === 'headphones' ? ES.ui.button('Headphone check', { kind: 'primary', attrs: { 'data-lab-hpcheck': '' }, onClick: function () { L.hpcheck.open({ onClose: function () { ES.core.router.refresh(); } }); } }) : null,
+        // 1.2: a check-in with sudden sounds waits for Surprises on (the shell's settings screen, when this build has it)
+        !av.ok && av.needs === 'surprises' && ES.ui.screens && ES.ui.screens.surprises ? ES.ui.button('Surprise settings', { kind: 'primary', attrs: { 'data-lab-surprises': '' }, go: 'surprises' }) : null,
         ES.ui.button('Export…', { attrs: { 'data-lab-export-open': '' }, onClick: function () { L.exportUi.open(); } })]),
       invites,
       ES.ui.w.footer()

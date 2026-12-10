@@ -34,6 +34,7 @@
     if (id === 'rooms') { var mt = p.metres(m); return (mt < 10 ? Math.round(mt * 10) / 10 : Math.round(mt)) + '\u00a0m'; }
     if (p.unit === 'dB') return U().fmtDb(m);
     if (p.unit === '%') return Math.round(m) + '\u00a0%';
+    if (p.unit === 'points') return (m >= 0 ? '+' : '−') + Math.abs(Math.round(m)) + '\u00a0pts';   // 1.2 New places: a gain in points
     return (Math.round(m * 10) / 10) + ' of 5';
   };
 
@@ -44,7 +45,7 @@
     var a = Math.abs(g);
     if (id === 'rooms') { var f = Math.pow(2, a / 6.02); return '×' + (Math.round(f * 100) / 100) + ' the distance'; }
     if (p.unit === 'dB') return (Math.round(a * 10) / 10) + '\u00a0dB';
-    if (p.unit === '%') return Math.round(a) + ' points';
+    if (p.unit === '%' || p.unit === 'points') return Math.round(a) + ' points';
     return (Math.round(a * 10) / 10) + ' points';
   };
 
@@ -110,9 +111,20 @@
         n: r.n || 0, unit: r.unit, hp: r.hp == null ? null : !!r.hp, edge: r.edge || null };
       if (r.extra && typeof r.extra === 'object') {
         var keep = {};
-        ['slope', 'lapse', 'pc', 'fit', 'metres', 'slope10', 'first', 'last', 'bands', 'effort', 'snr', 'intrusions', 'wrong', 'co', 'sep', 'coS', 'sepS', 'reused', 'left', 'engineScorer']
+        ['slope', 'lapse', 'pc', 'fit', 'metres', 'slope10', 'first', 'last', 'bands', 'effort', 'snr', 'intrusions', 'wrong', 'co', 'sep', 'coS', 'sepS', 'reused', 'left', 'engineScorer',
+          // 1.2 (F5): Through (both tracks, words before the sound, masked words, how long sounds outlasted the anchored
+          // word's start, delivered renders, level, rate), New places (accuracy, logistic slope and its SE), Story
+          // through surprises (number of events)
+          'ev', 'none', 'evS', 'noneS', 'beforeEv', 'beforeNone', 'masked', 'lagMed', 'delivered', 'db', 'rate', 'acc', 'slopeSe', 'events']
           .forEach(function (k) { if (typeof r.extra[k] === 'number') keep[k] = r2(r.extra[k]); });
         row.extra = keep;
+        // 1.2 (F5): words, not numbers: the event kinds a run played, the held-out place a New places run used (group
+        // ids of the shipped data, never anything about the player), the surprise mode and the dose block at the time
+        if (Array.isArray(r.extra.kinds)) row.kinds = r.extra.kinds.filter(function (k) { return typeof k === 'string' && /^[a-z]{2,12}$/.test(k); }).slice(0, 12);
+        if (typeof r.extra.place === 'string') row.place = { id: idText(r.extra.place), kind: idText(r.extra.kind), groups: (r.extra.groups || []).map(idText).filter(Boolean).slice(0, 6) };
+        if (r.extra.mode === 'soft' || r.extra.mode === 'full') row.mode = r.extra.mode;
+        var bk = r.extra.block;
+        if (bk && typeof bk === 'object') row.block = { k: num(bk.k) ? bk.k : null, n: num(bk.n) ? bk.n : null, need: num(bk.need) ? bk.need : null, due: !!bk.due };
       }
       var rt = L.ledger ? L.ledger.rtOf(r, Object.assign({}, L.probes[r.probe] || {}, { rtPerUnit: 0 }), null) : null;
       if (rt) row.rt = { med: rt.med, n: rt.n };
@@ -123,14 +135,31 @@
       obj.probes.push(row);
     });
     if (L.ledger) obj.trialCols = ['i', 'level', 'k', 'n', 'x', 'rt1_ms', 'rt_done_ms', 'code', 'level_rank', 'more'];
-    // B6/B7: every training trial row by the engine's column names (ES.engine.features.ROW_V2), with days instead of
-    // times; rows of voices from the player's own recordings, and any clip or voice id the app does not ship, stay out
+    // 1.2 (F5): the trial rows of the 1.2 probes have columns of their own
+    obj.trialColsOf = X.TRIAL_COLS_12;
+    // B6/B7: every training trial row by the engine's column names (ES.engine.features.ROW_V3 in 1.2), with days instead
+    // of times; rows of voices from the player's own recordings, and any clip or voice id the app does not ship, stay
+    // out. 1.2: the tension taps (column `tense`, C3) only when the player ticked them in.
     if (opts.training !== false) {
-      var tr = X.trainingRows(src.trials, t0);
+      var tr = X.trainingRows(src.trials, t0, { tension: !!opts.tension });
       if (tr) { obj.trainingCols = tr.cols; obj.trainingTrials = tr.rows; }
     }
     var a = src.assign;
     if (a && (a.schedule === 'blocked-first' || a.schedule === 'serial-first') && (a.amount === 40 || a.amount === 80)) obj.assign = { schedule: a.schedule, amount: a.amount };
+    // 1.2 (F5): the recovery estimates (events and scene changes) from the player's own training rows, the groups this
+    // player's seed holds out (so pooled files can tell "hard" from "never trained"), and the surprise arm
+    if (opts.training !== false && L.recovery) {
+      var rows = Array.isArray(src.trials) ? src.trials : [];
+      obj.recovery = { events: X.meterOut(L.recovery.meter(rows, { source: 'events' })), changes: X.meterOut(L.recovery.meter(rows, { source: 'changes' })) };
+    }
+    if (src.held && src.held.groups) {
+      var g = src.held.groups;
+      obj.heldout = { beds: (g.beds || []).map(idText).filter(Boolean), rooms: (g.rooms || []).map(idText).filter(Boolean), maskerKinds: (g.maskerKinds || []).map(idText).filter(Boolean),
+        eventKinds: (src.held.eventKinds || []).filter(function (k) { return typeof k === 'string' && /^[a-z]{2,12}$/.test(k); }) };
+    }
+    if (src.surprise && (src.surprise.mode === 'off' || src.surprise.mode === 'soft' || src.surprise.mode === 'full')) {
+      obj.surprise = { mode: src.surprise.mode, off: Object.keys(src.surprise.kinds || {}).filter(function (k) { return src.surprise.kinds[k] === false && /^[a-z]{2,12}$/.test(k); }).sort() };
+    }
     var byWeek = {};
     sessions.forEach(function (s) {
       var w = week(s.start), b = byWeek[w] = byWeek[w] || { week: w, sessions: 0, activeMin: 0, byEx: {} };
@@ -152,10 +181,30 @@
   };
   function knownClip(id) { var m = ES.data && ES.data.manifest && ES.data.manifest.clips; return !!(m && m[id]); }
   function knownVoice(id) { var v = ES.data && ES.data.voices; return !!(v && v[id]); }
-  /** Training trial rows for the pool (B6): column names from ES.engine.features.ROW_V2 (1.0 rows padded), the time
-      column as days from the player's start, ids only when the app ships them, free text capped. */
-  X.trainingRows = function (rows, t0) {
-    var F = ES.engine && ES.engine.features, cols = F && Array.isArray(F.ROW_V2) ? F.ROW_V2.slice() : ['t', 'ex', 'focus', 'level', 'correct', 'prop', 'intrusions'];
+  function num(x) { return typeof x === 'number' && isFinite(x); }
+  /** A group or place id of the shipped data ("scene:PSTATION", "room:air:lecture room"); anything else is dropped. */
+  function idText(s) { return typeof s === 'string' && /^[A-Za-z0-9 _.:+'(),-]{1,80}$/.test(s) ? s : null; }
+  /** 1.2 (F5): column names of the 1.2 probes' trial rows (js/lab/probes-12.js). */
+  X.TRIAL_COLS_12 = {
+    through: ['i', 'level', 'k', 'n', 'event', 'rt1_ms', 'rt_done_ms', 'code', 'anchor_word', 'kind', 'lag_ms', 'masked', 'before_k', 'before_n', 'intrusions'],
+    newplace: ['i', 'level', 'k', 'n', 'voice', 'rt1_ms', 'rt_done_ms', 'code'],
+    storyev: ['i', 'level', 'k', 'n', 'effort']
+  };
+  X.KINDS_12 = L.KINDS12 || null;
+  /** The recovery meter as exported: numbers only. */
+  X.meterOut = function (m) {
+    if (!m) return null;
+    var e = function (x) { return x ? { costDb: x.costDb, lo: x.lo, hi: x.hi, n: x.n } : null; };
+    return { events: m.events, words: m.words, now: e(m.now), firstEvent: e(m.firstEvent), first: e(m.first), latest: e(m.latest),
+      change: m.change ? { d: m.change.d, se: m.change.se, lo: m.change.lo, hi: m.change.hi, n1: m.change.n1 || null, n2: m.change.n2 || null, verdict: m.change.verdict } : null,
+      curve: (m.curve || []).map(function (c) { return { bin: String(c.bin), n: c.n, acc: c.acc, exp: c.exp }; }) };
+  };
+  /** Training trial rows for the pool (B6): column names from ES.engine.features.ROW_V3 (older rows padded), the time
+      column as days from the player's start, ids only when the app ships them, free text capped. 1.2 (F5): the
+      tension taps (`tense`) stay null unless opts.tension (the player's tick in the export sheet). */
+  X.trainingRows = function (rows, t0, opts) {
+    opts = opts || {};
+    var F = ES.engine && ES.engine.features, cols = F && Array.isArray(F.ROW_V3) ? F.ROW_V3.slice() : F && Array.isArray(F.ROW_V2) ? F.ROW_V2.slice() : ['t', 'ex', 'focus', 'level', 'correct', 'prop', 'intrusions'];
     if (!Array.isArray(rows) || !rows.length) return null;
     var ix = {}; cols.forEach(function (c, i) { ix[c] = i; });
     var out = [];
@@ -166,6 +215,7 @@
       var row = cols.map(function (c, i) {
         var v = r[i] === undefined ? null : r[i];
         if (c === 't') return r2((v - t0) / DAY);
+        if (c === 'tense') return opts.tension && num(v) && v >= 1 && v <= 3 ? Math.round(v) : null;
         if (c === 'clip') return typeof v === 'string' && knownClip(v) ? v : null;
         if (c === 'voice') return typeof v === 'string' && knownVoice(v) ? v : null;
         if (c === 'maskers') return typeof v === 'string' ? v.split(' ').filter(knownClip).join(' ') || null : null;
@@ -189,8 +239,11 @@
     opts = opts || {};
     var s = st(), prof = s.peek('profile');
     var lr = s.peek('learner') || {}, trials = s.peek('trials') || {};
+    var held = null, seed = L.heldSeed ? L.heldSeed() : null;
+    try { held = seed && ES.engine && ES.engine.heldout ? ES.engine.heldout.forSeed(seed) : null; } catch (e) { held = null; }
     var obj = X.pooledObject({ runs: s.peek('lab').runs || [], sessions: s.peek('log').sessions || [], diary: s.peek('diary'), trials: trials.rows || [],
-      assign: lr.assign || null, pid: L.records.pid(), nickname: prof.nickname, device: opts.device ? X.deviceFacts() : null }, opts);
+      assign: lr.assign || null, pid: L.records.pid(), nickname: prof.nickname, device: opts.device ? X.deviceFacts() : null,
+      held: held, surprise: L.surprise ? L.surprise() : null }, opts);
     return { kind: 'pooled', name: 'earshot-pool-' + utcDate() + '.json', text: JSON.stringify(obj, null, 1), mime: 'application/json', obj: obj };
   };
 
