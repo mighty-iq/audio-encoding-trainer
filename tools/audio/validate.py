@@ -228,8 +228,13 @@ def heldout_checks(root, clips, errs):
                     errs.append(f'heldout: {cid} in {seen[cid]} and {g["id"]}')
                 seen[cid] = g['id']
     import heldout
-    _, herrs = heldout.build(clips, {k for k, v in js_obj(root / 'data' / 'packs.js').items() if v.get('stage') == 'first'})
+    reg = js_obj(root / 'data' / 'packs.js')
+    web = {k for k, v in reg.items() if v.get('single') is False}
+    _, herrs = heldout.build(clips, {k for k, v in reg.items() if v.get('stage') == 'first'}, web)
     errs.extend(herrs)
+    for cid, gid in seen.items():          # parity rule: held-out items come from packs every build carries
+        if clips.get(cid, {}).get('pack') in web:
+            errs.append(f'heldout {gid}: {cid} is in a pack the single offline file leaves out')
     ev = H.get('eventKinds', {})
     if sorted(ev.get('labOnly', [])) != ['bark', 'bell', 'chirp']:
         errs.append('heldout: Lab-only event kinds must be bark, bell and chirp (CONTRACTS-v1.2 §2.2)')

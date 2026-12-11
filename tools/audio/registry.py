@@ -405,13 +405,14 @@ def main():
     import shutil
     key = hashlib.sha1(json.dumps([voc, sorted(v['cast']['name'] for v in voices.values() if v.get('cast'))],
                                   sort_keys=True).encode()).hexdigest()
-    mark = WORK / 'phon-src.json'
+    mark, last = WORK / 'phon-src.json', WORK / 'phon-last.js'      # the inputs' key and the file built from them
     prev = json.load(open(mark)) if mark.exists() else {}
-    if prev.get('key') == key and (REPO / 'data' / 'phon.js').exists():
-        shutil.copyfile(REPO / 'data' / 'phon.js', STAGE / 'data' / 'phon.js')
-        log('phon: vocab and cast unchanged since the last build, the published data/phon.js is kept')
+    if prev.get('key') == key and last.exists():
+        shutil.copyfile(last, STAGE / 'data' / 'phon.js')
+        log('phon: vocab and cast unchanged since the last build, that build\'s data/phon.js is kept')
     else:
         phon.run(voc, voices, log)
+        shutil.copyfile(STAGE / 'data' / 'phon.js', last)
         json.dump({'key': key, 'built': utc_now()}, open(mark, 'w'))
     build_ltas(man, log)
     build_credits(man, log)

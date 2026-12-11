@@ -45,9 +45,10 @@ TIER1 = _tier1()
 # 1.2 (B-04, B-06): the Conversation exchanges written for 1.2 (conv-070 on) ship in their own pack, so the single
 # offline file and the Pages build can be told apart by pack (docs/dev/STIMULI.md, 1.2 budget)
 CONV2_FROM = 70
-# 1.2 B-06 proposal (the lead decides; data/packs.js `single: false`): packs only the Pages build loads, lazily; the
-# single offline file keeps every other pack (tools/build-single.mjs has to honour the flag)
-SINGLE_OUT = {'conversation2', 'crowds', 'music', 'scenes', 'rooms2'}
+# 1.2 B-06 (the lead's decision of 2026-12-11 01:06 UTC; data/packs.js `single: false`): packs only the Pages build
+# loads, lazily; the single offline file keeps every other pack (tools/audio/single_subset.mjs cuts its data to match).
+# 'crowds' stays in both builds: the other-language crowds are the held-out masker dimension the Lab tests.
+SINGLE_OUT = {'conversation2', 'music', 'scenes', 'rooms2'}
 
 
 def pack_of(r):

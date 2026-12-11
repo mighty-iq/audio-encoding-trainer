@@ -6,8 +6,8 @@
 //   - data/manifest.js: the clips of left-out packs are removed;
 //   - data/vocab.js: Conversation exchanges with a turn in a left-out pack are removed (no other vocab list names clips
 //     of a pack that can be left out);
-//   - data/heldout.js: items of left-out packs are removed, and a group left empty with them (masker kinds: pick 0
-//     when no group is left);
+//   - data/heldout.js is never cut: its groups come only from packs every build carries (tools/audio/heldout.py; the
+//     lead's parity rule), so held-out picks and Lab forms are the same in both builds; the check fails otherwise;
 //   - data/packs.js: the left-out packs are removed, and ES.data.singleLeftOut = {packs, what, bytes, mb, text} is
 //     added: what the file leaves out, in plain words, for the app to say so (the shell shows `text`).
 // The engine then plays the offline file exactly as a build without that material (no code path asks for it), and the
@@ -70,16 +70,6 @@ export function singleCut(root) {
       }
       return writeData(d);
     }
-    if (d.key === 'heldout') {
-      for (const dim of ['beds', 'rooms', 'maskerKinds']) {
-        const g = d.obj[dim];
-        if (!g || !Array.isArray(g.groups)) continue;
-        g.groups = g.groups.map((x) => Object.assign({}, x, { items: (x.items || []).filter((id) => !dropped.has(id)) }))
-          .filter((x) => x.items.length);
-        if (!g.groups.length) g.pick = 0;
-      }
-      return writeData(d);
-    }
     if (d.key === 'packs') {
       for (const n of leftOut) delete d.obj[n];
       return writeData(d, 'ES.data.singleLeftOut = ' + JSON.stringify(info) + ';');
@@ -99,8 +89,10 @@ export function checkCut(root, cut) {
   const voc = parseData(cut.transform('data/vocab.js', read('data/vocab.js'))).obj;
   for (const c of voc.conversations || []) for (const t of c.turns || []) if (!man[t.clip]) errs.push(c.id + ': turn clip ' + t.clip + ' not kept');
   if (fs.existsSync(path.join(root, 'data/heldout.js'))) {
-    const h = parseData(cut.transform('data/heldout.js', read('data/heldout.js'))).obj;
-    for (const dim of ['beds', 'rooms', 'maskerKinds']) for (const g of (h[dim] && h[dim].groups) || []) for (const id of g.items) if (!man[id]) errs.push('heldout ' + g.id + ': ' + id + ' not kept');
+    // the lead's parity rule: held-out groups come only from packs every build carries, and the cut never touches them
+    // (heldout.forSeed picks groups by position); a held-out item in a left-out pack is an error
+    const h = parseData(read('data/heldout.js')).obj;
+    for (const dim of ['beds', 'rooms', 'maskerKinds']) for (const g of (h[dim] && h[dim].groups) || []) for (const id of g.items) if (!man[id]) errs.push('heldout ' + g.id + ': ' + id + ' is in a pack the single file leaves out');
   }
   return errs;
 }

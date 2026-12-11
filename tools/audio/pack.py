@@ -31,7 +31,8 @@ BUDGET = 19.5e6      # 1.1 M6: with the single offline file <= 28 MB (R6 / brief
 # 1.2 (B-06): the Pages build carries every pack and the single offline file a subset (layout.SINGLE_OUT, data/packs.js
 # `single`), so the budget is set on the audio the single file carries; the whole set is reported (no hard limit:
 # Pages loads later packs when a set needs them)
-BUDGET_SINGLE = 19.8e6   # about 26.4 MB of JS packs: the 31.0 MB single file with about 4.6 MB of code and data
+BUDGET_SINGLE = 20.3e6   # about 27.1 MB of JS packs: the single file's 32.0 MB warning (DECISIONS 2026-12-11) with
+                         # about 4.9 MB of code and data
 BED_KBPS = 12        # training beds, ABR (M6; was 16 kbps CBR in M3)
 BABBLE_KBPS = 16     # masker-only background talkers (M6; was 24)
 EVENT_KBPS = 16      # 1.2 event speech (kinds 'callout', 'shout'; render_events.py checks it at this rate)

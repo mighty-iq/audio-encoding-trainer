@@ -4,7 +4,9 @@ can tell "this condition is hard" from "this condition was never trained" (R20 Â
 seed may hold out; the engine draws them (ES.engine.heldout.forSeed: `pick` groups per dimension, uniformly and
 independently from the player's seed) and the Lab tests them (probe `newplace`, F3; probe `through`, F1).
 
-Rules for a group to be eligible (checked here, and again by validate.py):
+Rules for a group to be eligible (checked here, and again by validate.py). Only packs that every build carries count
+(data/packs.js `single` not false; the lead's parity rule of 2026-12-11), so a seed's picks and the Lab's forms are the
+same in the single offline file and on Pages:
 - beds: one recorded scene (every window of one recording place: tag `scene:<code>`). Never a scene whose bed
   category has no other scene (holding it out would empty the category), never a scene with a bed in a 'first'
   pack (a new player's first day draws only from those), never a probe bed. A seed takes at most one group per bed
@@ -47,14 +49,28 @@ def tag_of(e, prefix):
     return None
 
 
-def first_packs():
+def pack_table():
     line = (STAGE / 'data' / 'packs.js').read_text().split('\n', 2)[1]
-    reg = json.loads(line[line.index('= {') + 2:].rstrip().rstrip(';'))
+    return json.loads(line[line.index('= {') + 2:].rstrip().rstrip(';'))
+
+
+def first_packs(reg=None):
+    reg = pack_table() if reg is None else reg
     return {k for k, v in reg.items() if v.get('stage') == 'first'}
 
 
-def build(clips, first):
+def web_only(reg=None):
+    """Packs the single offline file leaves out (data/packs.js `single: false`; B-06)."""
+    reg = pack_table() if reg is None else reg
+    return {k for k, v in reg.items() if v.get('single') is False}
+
+
+def build(clips, first, web=frozenset()):
+    """`web`: the packs only the Pages build carries. The lead's parity rule (2026-12-11 01:06 UTC): held-out picks and
+    Lab forms are the same in both builds, so groups (and the categories and sizes they must not empty) come only from
+    packs every build carries."""
     errs = []
+    clips = {cid: e for cid, e in clips.items() if e.get('pack') not in web}
     beds = {cid: e for cid, e in clips.items() if e['kind'] == 'bed' and e['set'] == 'train'}
     # masker kinds: other-language crowds (beds tagged lang:<code>) are their own dimension, not bed scenes
     lang = {}
@@ -114,7 +130,8 @@ def build(clips, first):
 def main():
     log = Log('heldout')
     man = json.load(open(WORK / 'manifest.json'))['clips']
-    out, errs = build(man, first_packs())
+    reg = pack_table()
+    out, errs = build(man, first_packs(reg), web_only(reg))
     write_js(STAGE / 'data' / 'heldout.js', 'window.ES = window.ES || {}; ES.data = ES.data || {}; ES.data.heldout', out)
     log('heldout: ' + ', '.join(f"{k} {len(out[k]['groups'])} groups (pick {out[k]['pick']})"
                                 for k in ('beds', 'rooms', 'maskerKinds', 'eventKinds')))

@@ -1,5 +1,5 @@
 ;;; Subset of the CMU Pronouncing Dictionary (github.com/cmusphinx/cmudict): the first pronunciation of every word in
-;;; data/ that the dictionary lists (11012 words), for the shortcut responders in tests/sim/shortcuts.mjs.
+;;; data/ that the dictionary lists (11449 words), for the shortcut responders in tests/sim/shortcuts.mjs.
 ;;; Tests only: nothing in this file ships in the app. Regenerate with: node tools/make-cmudict-subset.mjs
 ;;; The dictionary's notice follows, as its licence asks.
 ;;;
@@ -56,6 +56,7 @@ abut AH0 B AH1 T
 ac EY1 S IY1
 accent AH0 K S EH1 N T
 according AH0 K AO1 R D IH0 NG
+accords AH0 K AO1 R D Z
 ace EY1 S
 ache EY1 K
 ached EY1 K T
@@ -80,6 +81,7 @@ ad AE1 D
 ada EY1 D AH0
 adam AE1 D AH0 M
 add AE1 D
+added AE1 D AH0 D
 addicted AH0 D IH1 K T IH0 D
 addictive AH0 D IH1 K T IH0 V
 adding AE1 D IH0 NG
@@ -132,6 +134,7 @@ agate AE1 G AH0 T
 agates AE1 G AH0 T S
 age EY1 JH
 ages EY1 JH AH0 Z
+agile AE1 JH AH0 L
 agnes AE1 G N IH0 S
 agreed AH0 G R IY1 D
 aground AH0 G R AW1 N D
@@ -187,6 +190,7 @@ alley AE1 L IY0
 allies AE1 L AY0 Z
 allocation AE2 L AH0 K EY1 SH AH0 N
 allot AH0 L AA1 T
+allotment AH0 L AA1 T M AH0 N T
 allow AH0 L AW1
 allowed AH0 L AW1 D
 allows AH0 L AW1 Z
@@ -195,6 +199,7 @@ ally AE1 L AY0
 alma AA1 L M AH0
 almond AA1 M AH0 N D
 almost AO1 L M OW2 S T
+aloft AH0 L AO1 F T
 alone AH0 L OW1 N
 along AH0 L AO1 NG
 alpha AE1 L F AH0
@@ -213,6 +218,7 @@ amber AE1 M B ER0
 ambiguous AE0 M B IH1 G Y UW0 AH0 S
 ambitious AE0 M B IH1 SH AH0 S
 ambler AE1 M B L ER0
+ambulance AE1 M B Y AH0 L AH0 N S
 amen EY0 M EH1 N
 amending AH0 M EH1 N D IH0 NG
 american AH0 M EH1 R AH0 K AH0 N
@@ -226,6 +232,7 @@ ample AE1 M P AH0 L
 amy EY1 M IY0
 an AE1 N
 ana AA1 N AH0
+anal EY1 N AH0 L
 anchors AE1 NG K ER0 Z
 and AH0 N D
 ane EY1 N
@@ -265,24 +272,33 @@ apache AH0 P AE1 CH IY0
 apart AH0 P AA1 R T
 ape EY1 P
 apex EY1 P EH2 K S
+aping EY1 P IH0 NG
 app AE1 P
 apparently AH0 P EH1 R AH0 N T L IY0
 apparition AE2 P ER0 IH1 SH AH0 N
 appeal AH0 P IY1 L
 appealed AH0 P IY1 L D
+appel AE1 P AH0 L
+apple AE1 P AH0 L
 apples AE1 P AH0 L Z
+applet AE1 P L AH0 T
 applied AH0 P L AY1 D
+apply AH0 P L AY1
 appointment AH0 P OY1 N T M AH0 N T
 apportion AH0 P AO1 R SH AH0 N
+april EY1 P R AH0 L
+apron EY1 P R AH0 N
 apt AE1 P T
 apter AE1 P T ER0
 ar AA1 R
 arb AA1 R B
 arbor AA1 R B ER0
 arc AA1 R K
+arch AA1 R CH
 arched AA1 R CH T
 arches AA1 R CH AH0 Z
 are AA1 R
+aren't AA1 R AH0 N T
 argued AA1 R G Y UW0 D
 arid AE1 R AH0 D
 arise ER0 AY1 Z
@@ -290,6 +306,7 @@ arising ER0 AY1 Z IH0 NG
 ark AA1 R K
 arm AA1 R M
 armies AA1 R M IY0 Z
+arming AA1 R M IH0 NG
 arms AA1 R M Z
 army AA1 R M IY0
 arose ER0 OW1 Z
@@ -301,6 +318,7 @@ arris AE1 R AH0 S
 arrive ER0 AY1 V
 arrived ER0 AY1 V D
 arrives ER0 AY1 V Z
+arriving ER0 AY1 V IH0 NG
 arrow AE1 R OW0
 art AA1 R T
 arteries AA1 R T ER0 IY0 Z
@@ -362,6 +380,9 @@ audio AA1 D IY0 OW2
 auditions AO2 D IH1 SH AH0 N Z
 aug AO1 G AH0 S T
 augment AO0 G M EH1 N T
+august AA1 G AH0 S T
+aunt AE1 N T
+aunts AE1 N T S
 aura AO1 R AH0
 auth AO1 TH
 autumn AO1 T AH0 M
@@ -406,6 +427,7 @@ back B AE1 K
 backed B AE1 K T
 backer B AE1 K ER0
 backers B AE1 K ER0 Z
+backing B AE1 K IH0 NG
 backroom B AE1 K R UW2 M
 backs B AE1 K S
 backup B AE1 K AH2 P
@@ -420,6 +442,7 @@ bag B AE1 G
 bagel B EY1 G AH0 L
 bagels B EY1 G AH0 L Z
 baggy B AE1 G IY0
+bagpipes B AE1 G P AY2 P S
 bags B AE1 G Z
 bah B AA1
 baht B AA1 T
@@ -450,6 +473,7 @@ baling B EY1 L IH0 NG
 balk B AO1 K
 balke B EY1 L K
 balked B AO1 K T
+balking B AO1 K IH0 NG
 balks B AO1 K S
 ball B AO1 L
 ballad B AE1 L AH0 D
@@ -467,6 +491,7 @@ bally B AE1 L IY0
 balm B AA1 M
 baloney B AH0 L OW1 N IY0
 ban B AE1 N
+banal B AH0 N AA1 L
 banc B AE1 NG K
 band B AE1 N D
 bandage B AE1 N D IH0 JH
@@ -487,6 +512,7 @@ banjo B AE1 N JH OW2
 bank B AE1 NG K
 banked B AE1 NG K T
 banker B AE1 NG K ER0
+banking B AE1 NG K IH0 NG
 banks B AE1 NG K S
 banned B AE1 N D
 banner B AE1 N ER0
@@ -505,7 +531,10 @@ barely B EH1 R L IY0
 barest B EH1 R AH0 S T
 barf B AA1 R F
 bargain B AA1 R G AH0 N
+barge B AA1 R JH
 barged B AA1 R JH D
+barging B AA1 R JH IH0 NG
+baring B EH1 R IH0 NG
 bark B AA1 R K
 barked B AA1 R K T
 barker B AA1 R K ER0
@@ -517,9 +546,11 @@ baron B AE1 R AH0 N
 barrage B ER0 AA1 ZH
 barre B EH1 R IY0
 barred B AA1 R D
+barrels B AE1 R AH0 L Z
 barres B AA1 R Z
 barrier B AE1 R IY0 ER0
 barriers B AE1 R IY0 ER0 Z
+barring B AA1 R IH0 NG
 barrio B AA1 R IY0 OW0
 barrios B AA0 R IY1 OW0 Z
 barroom B AA1 R R UW2 M
@@ -545,6 +576,7 @@ bask B AE1 S K
 basked B AE1 S K T
 basket B AE1 S K AH0 T
 baskets B AE1 S K AH0 T S
+basking B AE1 S K IH0 NG
 bass B AE1 S
 basset B AE1 S IH0 T
 bast B AE1 S T
@@ -597,12 +629,15 @@ beacon B IY1 K AH0 N
 bead B IY1 D
 beading B IY1 D IH0 NG
 beadle B IY1 D AH0 L
+beads B IY1 D Z
 beagle B IY1 G AH0 L
 beagles B IY1 G AH0 L Z
 beak B IY1 K
 beaker B IY1 K ER0
+beaks B IY1 K S
 beam B IY1 M
 beaming B IY1 M IH0 NG
+beams B IY1 M Z
 bean B IY1 N
 beans B IY1 N Z
 bear B EH1 R
@@ -646,6 +681,7 @@ before B IH0 F AO1 R
 beg B EH1 G
 began B IH0 G AE1 N
 begin B IH0 G IH1 N
+beginners B IH0 G IH1 N ER0 Z
 beginning B IH0 G IH1 N IH0 NG
 begs B EH1 G Z
 begun B IH0 G AH1 N
@@ -780,8 +816,10 @@ birthday B ER1 TH D EY2
 birthdays B ER1 TH D EY2 Z
 bis B IH1 S
 biscuit B IH1 S K AH0 T
+biscuits B IH1 S K AH0 T S
 bishop B IH1 SH AH0 P
 bison B AY1 S AH0 N
+bistro B IH1 S T R OW0
 bit B IH1 T
 bitch B IH1 CH
 bitches B IH1 CH IH0 Z
@@ -951,6 +989,7 @@ boobs B UW1 B Z
 boodle B UW1 D AH0 L
 booed B UW1 D
 boogie B UW1 G IY0
+booing B UW1 IH0 NG
 book B UH1 K
 booked B UH1 K T
 bookend B UH1 K EH2 N D
@@ -1009,6 +1048,7 @@ bottle B AA1 T AH0 L
 bottled B AA1 T AH0 L D
 bottler B AA1 T L ER0
 bottles B AA1 T AH0 L Z
+bottom B AA1 T AH0 M
 bough B AW1
 boughs B AW1 Z
 bought B AA1 T
@@ -1038,6 +1078,7 @@ boxed B AA1 K S T
 boxer B AA1 K S ER0
 boxers B AA1 K S ER0 Z
 boxes B AA1 K S AH0 Z
+boxing B AA1 K S IH0 NG
 boxy B AA1 K S IY0
 boy B OY1
 boyar B OW0 Y AA1 R
@@ -1115,6 +1156,7 @@ breezed B R IY1 Z D
 breezes B R IY1 Z IH0 Z
 brew B R UW1
 bribe B R AY1 B
+bribing B R AY1 B IH0 NG
 brick B R IH1 K
 bricks B R IH1 K S
 bride B R AY1 D
@@ -1200,6 +1242,7 @@ bucks B AH1 K S
 bud B AH1 D
 budding B AH1 D IH0 NG
 buddy B AH1 D IY0
+budget B AH1 JH IH0 T
 budging B AH1 JH IH0 NG
 buds B AH1 D Z
 buff B AH1 F
@@ -1218,6 +1261,7 @@ buildings B IH1 L D IH0 NG Z
 builds B IH1 L D Z
 built B IH1 L T
 builtin B IH1 L T IH2 N
+bulb B AH1 L B
 bulging B AH1 L JH IH0 NG
 bulk B AH1 L K
 bull B UH1 L
@@ -1231,6 +1275,7 @@ bum B AH1 M
 bumble B AH1 M B AH0 L
 bummer B AH1 M ER0
 bump B AH1 M P
+bumping B AH1 M P IH0 NG
 bumps B AH1 M P S
 bumpy B AH1 M P IY0
 bums B AH1 M Z
@@ -1256,6 +1301,7 @@ burley B ER1 L IY0
 burly B ER1 L IY0
 burn B ER1 N
 burned B ER1 N D
+burner B ER1 N ER0
 burning B ER1 N IH0 NG
 burp B ER1 P
 burr B ER1
@@ -1295,6 +1341,7 @@ button B AH1 T AH0 N
 buttons B AH1 T AH0 N Z
 butts B AH1 T S
 buy B AY1
+buying B AY1 IH0 NG
 buyouts B AY1 AW2 T S
 buys B AY1 Z
 buzz B AH1 Z
@@ -1308,9 +1355,13 @@ bytes B AY1 T S
 c S IY1
 ca K AH1
 cab K AE1 B
+cabal K AH0 B AA1 L
 cabbage K AE1 B AH0 JH
+cabbages K AE1 B IH0 JH IH0 Z
 cabbies K AE1 B IY0 Z
+cabin K AE1 B AH0 N
 cabinet K AE1 B AH0 N AH0 T
+cabins K AE1 B AH0 N Z
 cable K EY1 B AH0 L
 cabled K EY1 B AH0 L D
 cables K EY1 B AH0 L Z
@@ -1351,8 +1402,10 @@ calling K AO1 L IH0 NG
 calls K AO1 L Z
 calm K AA1 M
 calmed K AA1 M D
+calming K AA1 M IH0 NG
 calories K AE1 L ER0 IY0 Z
 calves K AE1 V Z
+calving K AE1 V IH0 NG
 cam K AE1 M
 came K EY1 M
 camel K AE1 M AH0 L
@@ -1361,9 +1414,11 @@ cameos K AE1 M IY0 OW2 Z
 camera K AE1 M ER0 AH0
 cameras K AE1 M ER0 AH0 Z
 camp K AE1 M P
+campaign K AE0 M P EY1 N
 campfire K AE1 M P F AY2 ER0
 camping K AE1 M P IH0 NG
 campion K AE1 M P IY0 AH0 N
+campus K AE1 M P AH0 S
 cams K AE1 M Z
 can K AE1 N
 can't K AE1 N T
@@ -1400,6 +1455,7 @@ canon K AE1 N AH0 N
 cans K AE1 N Z
 canso K AE1 N S OW0
 cant K AE1 N T
+canteen K AE0 N T IY1 N
 canter K AE1 N T ER0
 canto K AE1 N T OW0
 canton K AE1 N T AH0 N
@@ -1420,6 +1476,7 @@ captains K AE1 P T AH0 N Z
 caption K AE1 P SH AH0 N
 captions K AE1 P SH AH0 N Z
 car K AA1 R
+caramel K EH1 R AH0 M AH0 L
 carat K EH1 R AH0 T
 carbon K AA1 R B AH0 N
 carbs K AA1 R B Z
@@ -1435,13 +1492,16 @@ careers K ER0 IH1 R Z
 carer K EH1 R ER0
 cares K EH1 R Z
 caressed K ER0 EH1 S T
+caresses K ER0 EH1 S IH0 Z
 cargoes K AA1 R G OW2 Z
+caring K EH1 R IH0 NG
 carjackers K AA1 R JH AE2 K ER0 Z
 carl K AA1 R L
 carling K AA1 R L IH0 NG
 carman K AA1 R M AH0 N
 carmen K AA1 R M AH0 N
 carmine K AA1 R M AH0 N
+carnal K AA1 R N AH0 L
 carob K EH1 R AH0 B
 carol K AE1 R AH0 L
 carole K AE1 R AH0 L
@@ -1451,6 +1511,7 @@ carp K AA1 R P
 carper K AA1 R P ER0
 carpet K AA1 R P AH0 T
 carpets K AA1 R P AH0 T S
+carping K AA1 R P IH0 NG
 carr K AA1 R
 carrel K AE1 R AH0 L
 carriage K AE1 R IH0 JH
@@ -1480,12 +1541,15 @@ carvel K AA0 R V EH1 L
 carver K AA1 R V ER0
 carvers K AA1 R V ER0 Z
 carves K AA1 R V Z
+carving K AA1 R V IH0 NG
 casa K AA1 S AH0
 case K EY1 S
 cases K EY1 S AH0 Z
 casey K EY1 S IY0
 cash K AE1 SH
 cashes K AE1 SH IH0 Z
+cashing K AE1 SH IH0 NG
+casing K EY1 S IH0 NG
 cask K AE1 S K
 casket K AE1 S K AH0 T
 casks K AE1 S K S
@@ -1503,8 +1567,10 @@ catch K AE1 CH
 catcher K AE1 CH ER2
 catchers K AE1 CH ER2 Z
 catches K AE1 CH AH0 Z
+catching K AE1 CH IH0 NG
 catchy K AE1 CH IY2
 cate K EY1 T
+category K AE1 T AH0 G AO2 R IY0
 cater K EY1 T ER0
 catered K EY1 T ER0 D
 caters K EY1 T ER0 Z
@@ -1522,12 +1588,15 @@ cause K AA1 Z
 caused K AA1 Z D
 causes K AA1 Z AH0 Z
 causey K AO1 Z IY0
+causing K AA1 Z IH0 NG
 caution K AA1 SH AH0 N
 cautioned K AA1 SH AH0 N D
 cautions K AO1 SH AH0 N Z
 cautious K AO1 SH AH0 S
 cave K EY1 V
 caved K EY1 V D
+caver K EY1 V ER0
+cavers K EY1 V ER0 Z
 caves K EY1 V Z
 caving K EY1 V IH0 NG
 caw K AO1
@@ -1541,12 +1610,14 @@ cedar S IY1 D ER0
 cede S IY1 D
 ceding S IY1 D IH0 NG
 ceiling S IY1 L IH0 NG
+ceilings S IY1 L IH0 NG Z
 celebration S EH2 L AH0 B R EY1 SH AH0 N
 celesta S IH0 L EH1 S T AH0
 celestial S AH0 L EH1 S CH AH0 L
 cell S EH1 L
 cella S EH1 L AH0
 cellar S EH1 L ER0
+cellars S EH1 L ER0 Z
 celled S EH1 L D
 cello CH EH1 L OW0
 cells S EH1 L Z
@@ -1655,6 +1726,8 @@ cheerio CH IH1 R IY0 OW0
 cheers CH IH1 R Z
 cheery CH IH1 R IY0
 cheese CH IY1 Z
+cheeses CH IY1 Z IH0 Z
+cheesy CH IY1 Z IY0
 chef SH EH1 F
 chemise SH AH0 M IY1 Z
 chemist K EH1 M IH0 S T
@@ -1680,6 +1753,7 @@ chicken CH IH1 K AH0 N
 chickens CH IH1 K AH0 N Z
 chicks CH IH1 K S
 chide CH AY1 D
+chiding CH AY1 D IH0 NG
 chief CH IY1 F
 chiefs CH IY1 F S
 child CH AY1 L D
@@ -1689,6 +1763,7 @@ chili CH IH1 L IY0
 chill CH IH1 L
 chilled CH IH1 L D
 chiller CH IH1 L ER0
+chilling CH IH1 L IH0 NG
 chills CH IH1 L Z
 chilly CH IH1 L IY0
 chime CH AY1 M
@@ -1696,6 +1771,7 @@ chimed CH AY1 M D
 chimes CH AY1 M Z
 chimp CH IH1 M P
 chin CH IH1 N
+chinese CH AY0 N IY1 Z
 chink CH IH1 NG K
 chip CH IH1 P
 chipped CH IH1 P T
@@ -1735,6 +1811,7 @@ chow CH AW1
 chowder CH AW1 D ER0
 chows CH AW1 Z
 christ K R AY1 S T
+christening K R IH1 S AH0 N IH0 NG
 christian K R IH1 S CH AH0 N
 chrome K R OW1 M
 chubby CH AH1 B IY0
@@ -1746,6 +1823,7 @@ cinder S IH1 N D ER0
 cinders S IH1 N D ER0 Z
 cinema S IH1 N AH0 M AH0
 cinemas S IH1 N AH0 M AH0 Z
+cinnamon S IH1 N AH0 M AH0 N
 cinque S IH1 NG K
 cipher S AY1 F ER0
 circle S ER1 K AH0 L
@@ -1769,6 +1847,7 @@ claim K L EY1 M
 clam K L AE1 M
 clamor K L AE1 M ER0
 clamp K L AE1 M P
+clamping K L AE1 M P IH0 NG
 clamps K L AE1 M P S
 clams K L AE1 M Z
 clan K L AE1 N
@@ -1826,7 +1905,9 @@ clicks K L IH1 K S
 cliff K L IH1 F
 cliffs K L IH1 F S
 climber K L AY1 M ER0
+climbing K L AY1 M IH0 NG
 cline K L AY1 N
+cling K L IH1 NG
 clinger K L IH1 NG ER0
 clinic K L IH1 N IH0 K
 clinics K L IH1 N IH0 K S
@@ -1843,6 +1924,7 @@ clocked K L AA1 K T
 clocking K L AA1 K IH0 NG
 clocks K L AA1 K S
 clog K L AA1 G
+clogged K L AO1 G D
 clogging K L AA1 G IH0 NG
 clone K L OW1 N
 cloned K L OW1 N D
@@ -1863,8 +1945,10 @@ clotting K L AA1 T IH0 NG
 cloud K L AW1 D
 clouding K L AW1 D IH0 NG
 clouds K L AW1 D Z
+cloudy K L AW1 D IY0
 cloves K L OW1 V Z
 clowning K L AW1 N IH0 NG
+clowns K L AW1 N Z
 cloying K L OY1 IH0 NG
 club K L AH1 B
 clubhouse K L AH1 B HH AW2 S
@@ -1872,6 +1956,7 @@ clubs K L AH1 B Z
 cluck K L AH1 K
 clue K L UW1
 clump K L AH1 M P
+clumping K L AH1 M P IH0 NG
 clutch K L AH1 CH
 clutches K L AH1 CH AH0 Z
 clutching K L AH1 CH IH0 NG
@@ -1966,6 +2051,7 @@ comas K OW1 M AH0 Z
 comatose K OW1 M AH0 T OW2 S
 comb K OW1 M
 combe K OW1 M
+combing K OW1 M IH0 NG
 combs K OW1 M Z
 come K AH1 M
 comedy K AA1 M AH0 D IY0
@@ -1980,6 +2066,7 @@ comm K AA1 M
 comp K AA1 M P
 composition K AA2 M P AH0 Z IH1 SH AH0 N
 compositions K AA2 M P AH0 Z IH1 SH AH0 N Z
+computers K AH0 M P Y UW1 T ER0 Z
 con K AA1 N
 conceal K AH0 N S IY1 L
 concealed K AH0 N S IY1 L D
@@ -2033,6 +2120,7 @@ consents K AH0 N S EH1 N T S
 consists K AH0 N S IH1 S T S
 consol K AA1 N S AA0 L
 consort K AH0 N S AO1 R T
+contact K AA1 N T AE2 K T
 contacts K AA1 N T AE2 K T S
 contain K AH0 N T EY1 N
 containing K AH0 N T EY1 N IH0 NG
@@ -2080,6 +2168,7 @@ cooking K UH1 K IH0 NG
 cooks K UH1 K S
 cool K UW1 L
 cooler K UW1 L ER0
+cooling K UW1 L IH0 NG
 coolness K UW1 L N AH0 S
 cools K UW1 L Z
 coon K UW1 N
@@ -2189,6 +2278,7 @@ coward K AW1 ER0 D
 cower K AW1 ER0
 cowing K AW1 IH0 NG
 cowl K AW1 L
+cowling K AW1 L IH0 NG
 cowman K AW1 M AH0 N
 cowries K AW1 R IY0 Z
 cows K AW1 Z
@@ -2208,10 +2298,12 @@ cradling K R EY1 D AH0 L IH0 NG
 craft K R AE1 F T
 crag K R AE1 G
 cram K R AE1 M
+cramming K R AE1 M IH0 NG
 cramp K R AE1 M P
 cramping K R AE1 M P IH0 NG
 cramps K R AE1 M P S
 crams K R AE1 M Z
+cranberry K R AE1 N B EH2 R IY0
 crane K R EY1 N
 craned K R EY1 N D
 cranes K R EY1 N Z
@@ -2272,6 +2364,7 @@ cries K R AY1 Z
 crime K R AY1 M
 crimes K R AY1 M Z
 crimp K R IH1 M P
+crimping K R IH1 M P IH0 NG
 crimps K R IH1 M P S
 crimson K R IH1 M Z AH0 N
 cripple K R IH1 P AH0 L
@@ -2286,6 +2379,7 @@ critic K R IH1 T IH0 K
 critter K R IH1 T ER0
 crochet K R OW0 SH EY1
 crock K R AA1 K
+croissants K W AA2 S AA1 N T S
 crone K R OW1 N
 cronk K R AA1 NG K
 crook K R UH1 K
@@ -2302,15 +2396,18 @@ crosse K R AA1 S
 crossed K R AO1 S T
 crosser K R AO1 S ER0
 crosses K R AO1 S IH0 Z
+crossing K R AO1 S IH0 NG
 croup K R UW1 P
 crouse K R AW1 S
 crow K R OW1
 crowd K R AW1 D
 crowded K R AW1 D AH0 D
+crowds K R AW1 D Z
 crowed K R OW1 D
 crowing K R OW1 IH0 NG
 crown K R AW1 N
 crowned K R AW1 N D
+crowns K R AW1 N Z
 crows K R OW1 Z
 crucible K R UW1 S AH0 B AH0 L
 crud K R AH1 D
@@ -2366,6 +2463,7 @@ cult K AH1 L T
 cults K AH1 L T S
 cum K AH1 M
 cumber K AH1 M B ER0
+cumming K AH1 M IH0 NG
 cunning K AH1 N IH0 NG
 cunt K AH1 N T
 cup K AH1 P
@@ -2382,6 +2480,7 @@ curie K Y UH0 R IY1
 curio K Y UH1 R IY0 OW0
 curios K Y UH1 R IY0 OW0 Z
 curious K Y UH1 R IY0 AH0 S
+curling K ER1 L IH0 NG
 curly K ER1 L IY0
 curried K ER1 IY0 D
 currier K ER1 IY0 ER0
@@ -2408,6 +2507,7 @@ cutter K AH1 T ER0
 cutters K AH1 T ER0 Z
 cyan S AY0 AE1 N
 cycle S AY1 K AH0 L
+cycling S AY1 K AH0 L IH0 NG
 cyst S IH1 S T
 czar Z AA1 R
 d D IY1
@@ -2431,8 +2531,11 @@ dale D EY1 L
 dam D AE1 M
 dame D EY1 M
 dammed D AE1 M D
+damming D AE1 M IH0 NG
 damn D AE1 M
+damning D AE1 M IH0 NG
 damp D AE1 M P
+damping D AE1 M P IH0 NG
 dams D AE1 M Z
 dana D EY1 N AH0
 dance D AE1 N S
@@ -2447,6 +2550,7 @@ daniel D AE1 N Y AH0 L
 dank D AE1 NG K
 danker D AE1 NG K ER0
 dare D EH1 R
+daring D EH1 R IH0 NG
 dark D AA1 R K
 darker D AA1 R K ER0
 darling D AA1 R L IH0 NG
@@ -2465,6 +2569,7 @@ date D EY1 T
 dates D EY1 T S
 dating D EY1 T IH0 NG
 daughter D AO1 T ER0
+daunt D AO1 N T
 daunted D AO1 N T IH0 D
 daunting D AO1 N T IH0 NG
 daw D AO1
@@ -2480,6 +2585,7 @@ deal D IY1 L
 dealer D IY1 L ER0
 dealing D IY1 L IH0 NG
 dean D IY1 N
+deans D IY1 N Z
 dear D IH1 R
 dearer D IH1 R ER0
 dearest D IH1 R AH0 S T
@@ -2528,6 +2634,7 @@ delight D IH0 L AY1 T
 deliver D IH0 L IH1 V ER0
 delivered D IH0 L IH1 V ER0 D
 delivers D IH0 L IH1 V ER0 Z
+delivery D IH0 L IH1 V ER0 IY0
 dell D EH1 L
 delving D EH1 L V IH0 NG
 demand D IH0 M AE1 N D
@@ -2557,9 +2664,12 @@ deport D IH0 P AO1 R T
 deposition D EH2 P AH0 Z IH1 SH AH0 N
 depositions D EH2 P AH0 Z IH1 SH AH0 N Z
 depot D IY1 P OW0
+depriving D IH0 P R AY1 V IH0 NG
 der D ER1
 derailing D IH0 R EY1 L IH0 NG
+deriding D IH0 R AY1 D IH0 NG
 derive D ER0 AY1 V
+deriving D ER0 AY1 V IH0 NG
 derry D EH1 R IY0
 describe D IH0 S K R AY1 B
 described D IH0 S K R AY1 B D
@@ -2594,11 +2704,13 @@ devious D IY1 V IY0 AH0 S
 dey D EY1
 dhole D OW1 L
 di D IY1
+dial D AY1 AH0 L
 dialing D AY1 AH0 L IH0 NG
 diapers D AY1 AH0 P ER0 Z
 dice D AY1 S
 diced D AY1 S T
 dicey D AY1 S IY0
+dicing D AY1 S IH0 NG
 dick D IH1 K
 dickens D IH1 K AH0 N Z
 dicks D IH1 K S
@@ -2628,6 +2740,7 @@ dills D IH1 L Z
 dilutes D AY0 L UW1 T S
 dim D IH1 M
 dime D AY1 M
+dimension D IH0 M EH1 N SH AH0 N
 dimer D AY1 M ER0
 dimes D AY1 M Z
 dimming D IH1 M IH0 NG
@@ -2641,6 +2754,7 @@ dines D AY1 N Z
 ding D IH1 NG
 dinges D IH1 N JH IH0 Z
 dingo D IH1 NG G OW0
+dining D AY1 N IH0 NG
 dink D IH1 NG K
 dinner D IH1 N ER0
 dinners D IH1 N ER0 Z
@@ -2693,6 +2807,8 @@ dive D AY1 V
 dived D AY1 V D
 diver D AY1 V ER0
 divers D AY1 V ER0 Z
+divine D IH0 V AY1 N
+diving D AY1 V IH0 NG
 do D UW1
 dob D AA1 B
 doc D AA1 K
@@ -2755,6 +2871,7 @@ dorms D AO1 R M Z
 dory D AO1 R IY0
 dos D AO1 S
 dose D OW1 S
+doses D OW1 S AH0 Z
 dosh D AA1 SH
 doss D AO1 S
 dost D AA1 S T
@@ -2808,6 +2925,7 @@ draperies D R EY1 P ER0 IY0 Z
 draping D R EY1 P IH0 NG
 draw D R AO1
 drawer D R AO1 R
+drawing D R AO1 IH0 NG
 drawl D R AO1 L
 drawls D R AO1 L Z
 drawn D R AO1 N
@@ -2828,11 +2946,14 @@ drier D R AY1 ER0
 dries D R AY1 Z
 drift D R IH1 F T
 drifter D R IH1 F T ER0
+drifting D R IH1 F T IH0 NG
 drill D R IH1 L
 drilled D R IH1 L D
 driller D R IH1 L ER0
+drilling D R IH1 L IH0 NG
 drink D R IH1 NG K
 drinker D R IH1 NG K ER0
+drinking D R IH1 NG K IH0 NG
 drinks D R IH1 NG K S
 drip D R IH1 P
 dripping D R IH1 P IH0 NG
@@ -2843,6 +2964,7 @@ driven D R IH1 V AH0 N
 driver D R AY1 V ER0
 drivers D R AY1 V ER0 Z
 drives D R AY1 V Z
+driving D R AY1 V IH0 NG
 drone D R OW1 N
 droning D R OW1 N IH0 NG
 drop D R AA1 P
@@ -2861,14 +2983,17 @@ drown D R AW1 N
 drug D R AH1 G
 drugs D R AH1 G Z
 drum D R AH1 M
+drummer D R AH1 M ER0
 drums D R AH1 M Z
 drunk D R AH1 NG K
 dry D R AY1
 dryer D R AY1 ER0
+drying D R AY1 IH0 NG
 dual D UW1 AH0 L
 dub D AH1 B
 duce D UW1 S
 duck D AH1 K
+ducklings D AH1 K L IH0 NG Z
 ducks D AH1 K S
 ducky D AH1 K IY2
 duct D AH1 K T
@@ -2890,6 +3015,8 @@ dumber D AH1 M ER0
 dummies D AH1 M IY0 Z
 dummy D AH1 M IY0
 dump D AH1 M P
+dumping D AH1 M P IH0 NG
+dumpling D AH1 M P L IH0 NG
 dumplings D AH1 M P L IH0 NG Z
 dumpy D AH1 M P IY0
 dun D AH1 N
@@ -2946,6 +3073,7 @@ eave IY1 V
 eaves IY1 V Z
 echo EH1 K OW0
 ed EH1 D
+edging EH1 JH IH0 NG
 edit EH1 D AH0 T
 edith IY1 D IH0 TH
 editing EH1 D AH0 T IH0 NG
@@ -2999,6 +3127,7 @@ emit IH0 M IH1 T
 emitted IH0 M IH1 T AH0 D
 emma EH1 M AH0
 employing EH0 M P L OY1 IH0 NG
+empty EH1 M P T IY0
 en EH1 N
 encouraged EH0 N K ER1 IH0 JH D
 end EH1 N D
@@ -3017,9 +3146,11 @@ engines EH1 N JH AH0 N Z
 english IH1 NG G L IH0 SH
 enhance EH0 N HH AE1 N S
 enlist EH2 N L IH1 S T
+enormous IH0 N AO1 R M AH0 S
 enough IH0 N AH1 F
 ensemble AA0 N S AA1 M B AH0 L
 enter EH1 N T ER0
+entered EH1 N T ER0 D
 enters EH1 N T ER0 Z
 enticed IH0 N T AY1 S T
 entrance EH1 N T R AH0 N S
@@ -3046,6 +3177,7 @@ erick EH1 R IH0 K
 erik EH1 R IH0 K
 err EH1 R
 errant EH1 R AH0 N T
+es EH1 S
 escalators EH1 S K AH0 L EY2 T ER0 Z
 escape IH0 S K EY1 P
 escaped IH0 S K EY1 P T
@@ -3099,6 +3231,7 @@ excellently EH1 K S AH0 L AH0 N T L IY0
 excelling EH0 K S EH1 L IH0 NG
 exception IH0 K S EH1 P SH AH0 N
 excess EH1 K S EH2 S
+exchanges IH0 K S CH EY1 N JH AH0 Z
 excite IH0 K S AY1 T
 excluding IH0 K S K L UW1 D IH0 NG
 excuse IH0 K S K Y UW1 S
@@ -3198,6 +3331,7 @@ fallow F AE1 L OW2
 fallows F AE1 L OW2 Z
 falls F AO1 L Z
 false F AO1 L S
+falter F AO1 L T ER0
 falters F AO1 L T ER0 Z
 fame F EY1 M
 family F AE1 M AH0 L IY0
@@ -3205,6 +3339,7 @@ famine F AE1 M AH0 N
 famous F EY1 M AH0 S
 fan F AE1 N
 fancies F AE1 N S IY0 Z
+fancy F AE1 N S IY0
 fane F EY1 N
 fang F AE1 NG
 fanned F AE1 N D
@@ -3214,10 +3349,12 @@ far F AA1 R
 farce F AA1 R S
 fare F EH1 R
 farina F ER0 IY1 N AH0
+faring F EH1 R IY0 NG
 farm F AA1 R M
 farmed F AA1 R M D
 farmer F AA1 R M ER0
 farmers F AA1 R M ER0 Z
+farming F AA1 R M IH0 NG
 farms F AA1 R M Z
 faro F EH1 R OW0
 farrier F EH1 R IY0 ER0
@@ -3267,6 +3404,7 @@ feathered F EH1 DH ER0 D
 feathers F EH1 DH ER0 Z
 feathery F EH1 DH ER0 IY0
 feature F IY1 CH ER0
+february F EH1 B Y AH0 W EH2 R IY0
 feck F EH1 K
 fed F EH1 D
 federation F EH2 D ER0 EY1 SH AH0 N
@@ -3289,6 +3427,7 @@ feline F IY1 L AY2 N
 felix F IY1 L IH0 K S
 fell F EH1 L
 fella F EH1 L AH0
+fellas F EH1 L AH0 S
 felling F EH1 L IH0 NG
 fellow F EH1 L OW0
 fellows F EH1 L OW0 Z
@@ -3364,6 +3503,7 @@ filet F IH0 L EY1
 filing F AY1 L IH0 NG
 fill F IH1 L
 filled F IH1 L D
+filler F IH1 L ER0
 fillers F IH1 L ER0 Z
 fillies F IH1 L IY0 Z
 filling F IH1 L IH0 NG
@@ -3375,6 +3515,7 @@ filo F IY1 L OW0
 filter F IH1 L T ER0
 filters F IH1 L T ER0 Z
 filth F IH1 L TH
+filthy F IH1 L TH IY0
 fin F IH1 N
 finagle F IH1 N AH0 G AH0 L
 final F AY1 N AH0 L
@@ -3382,6 +3523,7 @@ finale F AH0 N AE1 L IY0
 finality F AY0 N AE1 L AH0 T IY0
 finally F AY1 N AH0 L IY0
 finals F AY1 N AH0 L Z
+finches F IH1 N CH IH0 Z
 find F AY1 N D
 finder F AY1 N D ER0
 finders F AY1 N D ER0 Z
@@ -3420,6 +3562,7 @@ fish F IH1 SH
 fisher F IH1 SH ER0
 fishers F IH1 SH ER0 Z
 fishes F IH1 SH AH0 Z
+fishing F IH1 SH IH0 NG
 fishy F IH1 SH IY0
 fissile F IH1 S AH0 L
 fission F IH1 SH AH0 N
@@ -3429,12 +3572,14 @@ fit F IH1 T
 fitch F IH1 CH
 fitness F IH1 T N AH0 S
 fitted F IH1 T AH0 D
+fitter F IH1 T ER0
 five F AY1 V
 fives F AY1 V Z
 fix F IH1 K S
 fixed F IH1 K S T
 fixer F IH1 K S ER0
 fixes F IH1 K S IH0 Z
+fixing F IH1 K S IH0 NG
 flab F L AE1 B
 flack F L AE1 K
 flag F L AE1 G
@@ -3473,6 +3618,7 @@ flats F L AE1 T S
 flatter F L AE1 T ER0
 flattery F L AE1 T ER0 IY0
 flaunted F L AO1 N T IH0 D
+flavor F L EY1 V ER0
 flaw F L AO1
 flawed F L AO1 D
 flaws F L AO1 Z
@@ -3497,6 +3643,7 @@ flew F L UW1
 flex F L EH1 K S
 flexing F L EH1 K S IH0 NG
 flick F L IH1 K
+flickers F L IH1 K ER0 Z
 fliers F L AY1 ER0 Z
 flies F L AY1 Z
 flight F L AY1 T
@@ -3538,6 +3685,7 @@ flowing F L OW1 IH0 NG
 flows F L OW1 Z
 flu F L UW1
 flue F L UW1
+fluff F L AH1 F
 fluid F L UW1 AH0 D
 fluke F L UW1 K
 flumes F L UW1 M Z
@@ -3567,6 +3715,7 @@ fold F OW1 L D
 folded F OW1 L D AH0 D
 folder F OW1 L D ER0
 folders F OW1 L D ER0 Z
+folding F OW1 L D IH0 NG
 folds F OW1 L D Z
 folio F OW1 L IY2 OW0
 folk F OW1 K
@@ -3772,6 +3921,7 @@ g JH IY1
 ga G AA1
 gab G AE1 B
 gable G EY1 B AH0 L
+gables G EY1 B AH0 L Z
 gaby G AE1 B IY0
 gad G AE1 D
 gads G AE1 D Z
@@ -3802,6 +3952,7 @@ gals G AE1 L Z
 gambler G AE1 M B L ER0
 game G EY1 M
 games G EY1 M Z
+gaming G EY1 M IH0 NG
 gamma G AE1 M AH0
 gamp G AE1 M P
 gan G AE1 N
@@ -3811,6 +3962,7 @@ gangs G AE1 NG Z
 gantry G AE1 N T R IY0
 gap G AE1 P
 gape G EY1 P
+gaping G EY1 P IH0 NG
 gaps G AE1 P S
 gar G AA1 R
 garage G ER0 AA1 ZH
@@ -3838,6 +3990,7 @@ gashes G AE1 SH AH0 Z
 gasket G AE1 S K AH0 T
 gasp G AE1 S P
 gasper G AE1 S P ER0
+gasping G AE1 S P IH0 NG
 gasps G AE1 S P S
 gassed G AE1 S T
 gat G AE1 T
@@ -3849,13 +4002,16 @@ gathers G AE1 DH ER0 Z
 gating G EY1 T IH0 NG
 gator G EY1 T ER0
 gauge G EY1 JH
+gaunt G AO1 N T
 gave G EY1 V
 gavin G AE1 V IH0 N
 gawk G AO1 K
+gawking G AO1 K IH0 NG
 gay G EY1
 gays G EY1 Z
 gaz G AA1 Z
 gaze G EY1 Z
+gazebo G AH0 Z IY1 B OW0
 gazes G EY1 Z AH0 Z
 gear G IH1 R
 gearing G IH1 R IH0 NG
@@ -3872,9 +4028,11 @@ gene JH IY1 N
 generated JH EH1 N ER0 EY2 T AH0 D
 generation JH EH2 N ER0 EY1 SH AH0 N
 generations JH EH2 N ER0 EY1 SH AH0 N Z
+genes JH IY1 N Z
 genre ZH AA1 N R AH0
 gens JH EH1 N Z
 gent JH EH1 N T
+gentle JH EH1 N T AH0 L
 george JH AO1 R JH
 german JH ER1 M AH0 N
 gest JH EH1 S T
@@ -3903,6 +4061,8 @@ gin JH IH1 N
 ginger JH IH1 N JH ER0
 gingery JH IH1 N JH ER0 IY0
 ginning JH IH1 N IH0 NG
+giraffe JH ER0 AE1 F
+giraffes JH ER0 AE1 F S
 gird G ER1 D
 girl G ER1 L
 girt G ER1 T
@@ -3912,6 +4072,7 @@ give G IH1 V
 given G IH1 V AH0 N
 giver G IH1 V ER0
 gives G IH1 V Z
+giving G IH1 V IH0 NG
 gizzard G IH1 Z ER0 D
 glace G L EY1 S
 glad G L AE1 D
@@ -4082,6 +4243,7 @@ grave G R EY1 V
 gravies G R EY1 V IY0 Z
 gravy G R EY1 V IY0
 gray G R EY1
+grayer G R EY1 ER0
 grayling G R EY1 L IH0 NG
 grays G R EY1 Z
 graze G R EY1 Z
@@ -4107,6 +4269,7 @@ gribble G R IH1 B AH0 L
 grid G R IH1 D
 grief G R IY1 F
 grieve G R IY1 V
+grieving G R IY1 V IH0 NG
 grill G R IH1 L
 grille G R IH1 L
 grilled G R IH1 L D
@@ -4118,6 +4281,7 @@ grinder G R AY1 N D ER0
 grinning G R IH1 N IH0 NG
 grip G R IH1 P
 gripe G R AY1 P
+griping G R AY1 P IH0 NG
 gripper G R IH1 P ER2
 gripping G R IH1 P IH0 NG
 grisly G R IH1 Z L IY0
@@ -4220,6 +4384,7 @@ hack HH AE1 K
 hacked HH AE1 K T
 hacker HH AE1 K ER0
 hackers HH AE1 K ER0 Z
+hacking HH AE1 K IH0 NG
 hacks HH AE1 K S
 had HH AE1 D
 haddock HH AE1 D AH0 K
@@ -4247,9 +4412,11 @@ hallways HH AO1 L W EY2 Z
 halm HH AA1 M
 halo HH EY1 L OW0
 halt HH AO1 L T
+halted HH AO1 L T AH0 D
 halter HH AO1 L T ER0
 halters HH AO1 L T ER0 Z
 halting HH AO1 L T IH0 NG
+halve HH AE1 V
 halves HH AE1 V Z
 ham HH AE1 M
 hamlets HH AE1 M L AH0 T S
@@ -4260,6 +4427,10 @@ hammocks HH AE1 M AH0 K S
 hamper HH AE1 M P ER0
 hana HH AE1 N AH0
 hand HH AE1 N D
+handbag HH AE1 N D B AE2 G
+handbags HH AE1 N D B AE2 G Z
+handball HH AE1 N D B AO2 L
+handbook HH AE1 N D B UH2 K
 handed HH AE1 N D AH0 D
 handing HH AE1 N D IH0 NG
 handle HH AE1 N D AH0 L
@@ -4269,6 +4440,7 @@ handlers HH AE1 N D L ER0 Z
 handles HH AE1 N D AH0 L Z
 handling HH AE1 N D L IH0 NG
 hands HH AE1 N D Z
+handsaw HH AE1 N D S AO2
 handstand HH AE1 N D S T AE2 N D
 handstands HH AE1 N D S T AE2 N D Z
 handy HH AE1 N D IY0
@@ -4293,6 +4465,7 @@ happiest HH AE1 P IY0 AH0 S T
 happily HH AE1 P AH0 L IY0
 happy HH AE1 P IY0
 harassers HH ER0 AE1 S ER0 Z
+harasses HH ER0 AE1 S IH0 Z
 harbor HH AA1 R B ER0
 harbors HH AA1 R B ER0 Z
 harbour HH AA1 R B ER0
@@ -4307,10 +4480,14 @@ hardwired HH AA2 R D W AY1 ER0 D
 hare HH EH1 R
 haring HH EH1 R IH0 NG
 hark HH AA1 R K
+harking HH AA1 R K IH0 NG
 harl HH AA1 R L
 harm HH AA1 R M
 harmer HH AA1 R M ER0
+harming HH AA1 R M IH0 NG
 harness HH AA1 R N AH0 S
+harnessed HH AA1 R N AH0 S T
+harnesses HH AA1 R N AH0 S AH0 Z
 harp HH AA1 R P
 harped HH AA1 R P T
 harper HH AA1 R P ER0
@@ -4325,6 +4502,8 @@ hart HH AA1 R T
 has HH AE1 Z
 hash HH AE1 SH
 hashes HH AE1 SH AH0 Z
+hasn't HH AE1 Z AH0 N T
+hassle HH AE1 S AH0 L
 hast HH AE1 S T
 hasting HH EY1 S T IH0 NG
 hat HH AE1 T
@@ -4345,15 +4524,18 @@ hats HH AE1 T S
 hatter HH AE1 T ER0
 haul HH AO1 L
 hauling HH AO1 L IH0 NG
+haunt HH AO1 N T
 haunted HH AO1 N T IH0 D
 haunting HH AO1 N T IH0 NG
 have HH AE1 V
+haves HH AE1 V Z
 having HH AE1 V IH0 NG
 havoc HH AE1 V AH0 K
 haw HH AO1
 hawing HH AO1 IH0 NG
 hawk HH AO1 K
 hawker HH AO1 K ER0
+hawking HH AO1 K IH0 NG
 hawks HH AO1 K S
 haws HH AO1 Z
 hay HH EY1
@@ -4362,6 +4544,7 @@ hays HH EY1 Z
 haze HH EY1 Z
 hazing HH EY1 Z IH0 NG
 he HH IY1
+he'll HH IY1 L
 head HH EH1 D
 headache HH EH1 D EY2 K
 headaches HH EH1 D EY2 K S
@@ -4401,6 +4584,7 @@ heather HH EH1 DH ER0
 heathers HH EH1 DH ER0 Z
 heating HH IY1 T IH0 NG
 heave HH IY1 V
+heaven HH EH1 V AH0 N
 heaves HH IY1 V Z
 heavier HH EH1 V IY0 ER0
 heaving HH IY1 V IH0 NG
@@ -4435,6 +4619,7 @@ helms HH EH1 L M Z
 helmut HH EH1 L M AH0 T
 helots HH EH1 L AH0 T S
 help HH EH1 L P
+helped HH EH1 L P T
 helper HH EH1 L P ER0
 helpers HH EH1 L P ER0 Z
 helping HH EH1 L P IH0 NG
@@ -4626,6 +4811,9 @@ hose HH OW1 Z
 hosed HH OW1 Z D
 hoses HH OW1 Z IH0 Z
 hosing HH OW1 Z IH0 NG
+hospitable HH AA1 S P IH1 T AH0 B AH0 L
+hospital HH AA1 S P IH2 T AH0 L
+hospitals HH AA1 S P IH2 T AH0 L Z
 host HH OW1 S T
 hostel HH AA1 S T AH0 L
 hosting HH OW1 S T IH0 NG
@@ -4677,6 +4865,7 @@ humbled HH AH1 M B AH0 L D
 humbler HH AH1 M B AH0 L ER0
 humbles HH AH1 M B AH0 L Z
 hummer HH AH1 M ER0
+humming HH AH1 M IH0 NG
 humored HH Y UW1 M ER0 D
 hump HH AH1 M P
 hun HH AH1 N
@@ -4689,6 +4878,7 @@ hung HH AH1 NG
 hungarian HH AH0 NG G EH1 R IY0 AH0 N
 hunkered HH AH1 NG K ER0 D
 hunky HH AH1 NG K IY0
+hunt HH AH1 N T
 hunted HH AH1 N T AH0 D
 hunter HH AH1 N T ER0
 hunting HH AH1 N T IH0 NG
@@ -4734,11 +4924,14 @@ ids AY1 D IY1 Z
 idyll AY1 D AH0 L
 if IH1 F
 igloo IH1 G L UW0
+ignore IH2 G N AO1 R
+ignored IH2 G N AO1 R D
 ilk IH1 L K
 ill IH1 L
 ills IH1 L Z
 im IH1 M
 immolated IH1 M AH0 L EY2 T AH0 D
+impact IH2 M P AE1 K T
 impairs IH2 M P EH1 R Z
 implanted IH2 M P L AE1 N T IH0 D
 implied IH2 M P L AY1 D
@@ -4749,6 +4942,8 @@ impulse IH1 M P AH0 L S
 in IH0 N
 inception IH2 N S EH1 P SH AH0 N
 independent IH2 N D IH0 P EH1 N D AH0 N T
+independently IH2 N D IH0 P EH1 N D AH0 N T L IY0
+indian IH1 N D IY0 AH0 N
 indifferent IH2 N D IH1 F R AH0 N T
 inept IH2 N EH1 P T
 inert IH2 N ER1 T
@@ -4824,6 +5019,7 @@ ions AY1 AH0 N Z
 ip AY1 P IY1
 irate AY0 R EY1 T
 ire AY1 R
+ireland AY1 ER0 L AH0 N D
 irene AY0 R IY1 N
 ironing AY1 ER0 N IH0 NG
 is IH1 Z
@@ -4842,9 +5038,12 @@ issue IH1 SH UW0
 it IH1 T
 it's IH1 T S
 italian IH2 T AE1 L Y AH0 N
+italic AY0 T AE1 L IH0 K
+italics AY0 T AE1 L IH0 K S
 itch IH1 CH
 itches IH1 CH AH0 Z
 item AY1 T AH0 M
+items AY1 T AH0 M Z
 its IH1 T S
 itself IH2 T S EH1 L F
 ivan AY1 V AH0 N
@@ -4857,6 +5056,7 @@ jack JH AE1 K
 jacked JH AE1 K T
 jacket JH AE1 K AH0 T
 jackets JH AE1 K IH0 T S
+jacking JH AE1 K IH0 NG
 jacks JH AE1 K S
 jail JH EY1 L
 jailing JH EY1 L IH0 NG
@@ -4867,18 +5067,24 @@ jami JH EY1 M IY0
 jamie JH EY1 M IY0
 jammed JH AE1 M D
 jammer JH AE1 M ER0
+jamming JH AE1 M IH0 NG
 jane JH EY1 N
+january JH AE1 N Y UW0 EH2 R IY0
 japanese JH AE2 P AH0 N IY1 Z
 jar JH AA1 R
 jargon JH AA1 R G AH0 N
+jarring JH AA1 R IH0 NG
 jars JH AA1 R Z
 jasper JH AE1 S P ER0
+jaunt JH AO1 N T
 jaw JH AO1
 jaws JH AO1 Z
 jay JH EY1
 jays JH EY1 Z
 jazz JH AE1 Z
+jealous JH EH1 L AH0 S
 jean JH IY1 N
+jeans JH IY1 N Z
 jeep JH IY1 P
 jeeps JH IY1 P S
 jeer JH IH1 R
@@ -4907,12 +5113,14 @@ jim JH IH1 M
 jitters JH IH1 T ER0 Z
 jittery JH IH1 T ER0 IY0
 jive JH AY1 V
+jiving JH AY1 V IH0 NG
 jo JH OW1
 job JH AA1 B
 jock JH AA1 K
 jockey JH AA1 K IY0
 jockeys JH AA1 K IY0 Z
 jog JH AA1 G
+join JH OY1 N
 joining JH OY1 N IH0 NG
 jointed JH OY1 N T AH0 D
 joke JH OW1 K
@@ -4934,21 +5142,25 @@ journeys JH ER1 N IY0 Z
 joy JH OY1
 jr JH UW1 N Y ER0
 judge JH AH1 JH
+judges JH AH1 JH IH0 Z
 judging JH AH1 JH IH0 NG
 judgment JH AH1 JH M AH0 N T
 judgmental JH AH0 JH M EH1 N T AH0 L
 judgments JH AH1 JH M AH0 N T S
 jug JH AH1 G
 juggles JH AH1 G AH0 L Z
+juggling JH AH1 G AH0 L IH0 NG
 jugs JH AH1 G Z
 juice JH UW1 S
 juke JH UW1 K
 julia JH UW1 L Y AH0
+july JH UW2 L AY1
 jumble JH AH1 M B AH0 L
 jumbled JH AH1 M B AH0 L D
 jump JH AH1 M P
 jumped JH AH1 M P T
 jumper JH AH1 M P ER0
+jumping JH AH1 M P IH0 NG
 jumps JH AH1 M P S
 jumpy JH AH1 M P IY0
 jun JH AH1 N
@@ -4965,6 +5177,7 @@ justice JH AH1 S T AH0 S
 justices JH AH1 S T AH0 S AH0 Z
 justify JH AH1 S T AH0 F AY2
 jut JH AH1 T
+jute JH UW1 T
 k K EY1
 ka K AA1
 kai K AY1
@@ -5027,6 +5240,7 @@ killer K IH1 L ER0
 killing K IH1 L IH0 NG
 kills K IH1 L Z
 kilt K IH1 L T
+kilter K IH1 L T ER0
 kin K IH1 N
 kind K AY1 N D
 kinda K IH1 N D AH0
@@ -5052,9 +5266,11 @@ kitchen K IH1 CH AH0 N
 kitchener K IH1 CH AH0 N ER0
 kitchens K IH1 CH AH0 N Z
 kite K AY1 T
+kites K AY1 T S
 kiting K AY1 T IH0 NG
 kits K IH1 T S
 kitten K IH1 T AH0 N
+kittens K IH1 T AH0 N Z
 kitty K IH1 T IY0
 knack N AE1 K
 knacks N AE1 K S
@@ -5095,6 +5311,7 @@ l EH1 L
 la L AA1
 lab L AE1 B
 label L EY1 B AH0 L
+labeled L EY1 B AH0 L D
 labels L EY1 B AH0 L Z
 labor L EY1 B ER0
 labs L AE1 B Z
@@ -5128,6 +5345,7 @@ lakes L EY1 K S
 lam L AE1 M
 lama L AA1 M AH0
 lamb L AE1 M
+lambing L AE1 M IH0 NG
 lambs L AE1 M Z
 lame L EY1 M
 lamp L AE1 M P
@@ -5141,6 +5359,7 @@ lander L AE1 N D ER0
 landing L AE1 N D IH0 NG
 landless L AE1 N D L AH0 S
 lands L AE1 N D Z
+landscapes L AE1 N D S K EY2 P S
 lane L EY1 N
 lanes L EY1 N Z
 lang L AE1 NG
@@ -5153,6 +5372,7 @@ lapping L AE1 P IH0 NG
 laptop L AE1 P T AA2 P
 laptops L AE1 P T AA2 P S
 lar L AA1 R
+larch L AA1 R CH
 lard L AA1 R D
 larded L AA1 R D IH0 D
 large L AA1 R JH
@@ -5290,6 +5510,7 @@ leman L IY1 M AH0 N
 lemme L EH1 M AH0
 lemming L EH1 M IH0 NG
 lemon L EH1 M AH0 N
+lemonade L EH1 M AH0 N EY1 D
 lemons L EH1 M AH0 N Z
 len L EH1 N
 lena L IY1 N AH0
@@ -5300,10 +5521,12 @@ lenders L EH1 N D ER0 Z
 lending L EH1 N D IH0 NG
 leno L EH1 N OW0
 lens L EH1 N Z
+lenses L EH1 N Z AH0 Z
 lensing L EH1 N S IH0 NG
 lent L EH1 N T
 leo L IY1 OW0
 leone L IY0 OW1 N
+leones L IY0 OW1 N Z
 lepers L EH1 P ER0 Z
 lesley L EH1 S L IY0
 leslie L EH1 S L IY0
@@ -5385,6 +5608,7 @@ lime L AY1 M
 limes L AY1 M Z
 limo L IH1 M OW0
 limp L IH1 M P
+limping L IH1 M P IH0 NG
 lin L IH1 N
 linda L IH1 N D AH0
 lindy L IH1 N D IY0
@@ -5472,6 +5696,7 @@ lodges L AA1 JH AH0 Z
 loess L OW1 AH0 S
 loft L AO1 F T
 lofts L AO1 F T S
+lofty L AO1 F T IY0
 log L AO1 G
 logan L OW1 G AH0 N
 loge L OW1 JH
@@ -5487,6 +5712,7 @@ loners L OW1 N ER0 Z
 long L AO1 NG
 longan L AA1 NG G AH0 N
 longe L AA1 N JH
+longer L AO1 NG G ER0
 longs L AO1 NG Z
 loo L UW1
 looby L UW1 B IY0
@@ -5538,6 +5764,7 @@ lotus L OW1 T AH0 S
 loud L AW1 D
 louder L AW1 D ER0
 loudest L AW1 D AH0 S T
+loudly L AW1 D L IY0
 lounge L AW1 N JH
 loup L UW1 P
 lour L AW1 R
@@ -5580,6 +5807,7 @@ lulling L AH1 L IH0 NG
 lulls L AH1 L Z
 lumber L AH1 M B ER0
 lump L AH1 M P
+lumping L AH1 M P IH0 NG
 lumps L AH1 M P S
 lumpy L AH1 M P IY0
 lunar L UW1 N ER0
@@ -5618,8 +5846,11 @@ madding M AE1 D IH0 NG
 made M EY1 D
 mae M EY1
 mag M AE1 G
+mages M EY1 JH IH0 Z
 magic M AE1 JH IH0 K
 magnet M AE1 G N AH0 T
+magpie M AE1 G P AY2
+magpies M AE1 G P AY2 Z
 maid M EY1 D
 mail M EY1 L
 mailers M EY1 L ER0 Z
@@ -5648,6 +5879,7 @@ mall M AO1 L
 mallet M AE1 L IH0 T
 mallows M AE1 L OW0 Z
 malt M AO1 L T
+malted M AO1 L T AH0 D
 malting M AO1 L T IH0 NG
 mam M AA1 M
 mammal M AE1 M AH0 L
@@ -5659,6 +5891,7 @@ mandarin M AE1 N D ER0 AH0 N
 mane M EY1 N
 manger M EY1 N JH ER0
 mangles M AE1 NG G AH0 L Z
+mango M AE1 NG G OW0
 mangy M EY1 N JH IY0
 mania M EY1 N IY0 AH0
 manic M AE1 N IH0 K
@@ -5677,6 +5910,7 @@ mantles M AE1 N T AH0 L Z
 many M EH1 N IY0
 map M AE1 P
 maple M EY1 P AH0 L
+maples M EY1 P AH0 L Z
 mapped M AE1 P T
 mapping M AE1 P IH0 NG
 maps M AE1 P S
@@ -5707,6 +5941,7 @@ markers M AA1 R K ER0 Z
 market M AA1 R K AH0 T
 markets M AA1 R K AH0 T S
 marking M AA1 R K IH0 NG
+markings M AA1 R K IH0 NG Z
 marks M AA1 R K S
 marlin M AA1 R L AH0 N
 marque M AA1 R K
@@ -5717,6 +5952,7 @@ marrow M EH1 R OW0
 marry M EH1 R IY0
 marrying M EH1 R IY0 IH0 NG
 mars M AA1 R Z
+marsh M AA1 R SH
 marshes M AA1 R SH AH0 Z
 mart M AA1 R T
 marta M AA1 R T AH0
@@ -5783,6 +6019,8 @@ mazer M EY1 Z ER0
 me M IY1
 mead M IY1 D
 meal M IY1 L
+meals M IY1 L Z
+mealy M IY1 L IY0
 mean M IY1 N
 meaner M IY1 N ER0
 meanest M IY1 N AH0 S T
@@ -5798,12 +6036,15 @@ meatless M IY1 T L AH0 S
 mech M EH1 K
 med M EH1 D
 medal M EH1 D AH0 L
+medals M EH1 D AH0 L Z
 meddle M EH1 D AH0 L
+meddling M EH1 D AH0 L IH0 NG
 medium M IY1 D IY0 AH0 M
 meek M IY1 K
 meet M IY1 T
 meeting M IY1 T IH0 NG
 meetings M IY1 T IH0 NG Z
+meets M IY1 T S
 meg M EH1 G
 mega M EH1 G AH0
 megan M EY1 G AH0 N
@@ -5817,6 +6058,7 @@ melting M EH1 L T IH0 NG
 member M EH1 M B ER0
 meme M IY1 M
 men M EH1 N
+menace M EH1 N AH0 S
 mend M EH1 N D
 mending M EH1 N D IH0 NG
 menstruation M EH2 N S T R UW0 EY1 SH AH0 N
@@ -5838,6 +6080,7 @@ messed M EH1 S T
 messing M EH1 S IH0 NG
 met M EH1 T
 metal M EH1 T AH0 L
+metals M EH1 T AH0 L Z
 meter M IY1 T ER0
 metering M IY1 T ER0 IH0 NG
 meters M IY1 T ER0 Z
@@ -5878,6 +6121,7 @@ milky M IH1 L K IY0
 mill M IH1 L
 millage M IH1 L IH0 JH
 milled M IH1 L D
+miller M IH1 L ER0
 millet M IH1 L AH0 T
 milling M IH1 L IH0 NG
 million M IH1 L Y AH0 N
@@ -5896,12 +6140,14 @@ minded M AY1 N D AH0 D
 minding M AY1 N D IH0 NG
 minds M AY1 N D Z
 mine M AY1 N
+mine's M AY1 N Z
 mined M AY1 N D
 miners M AY1 N ER0 Z
 mines M AY1 N Z
 mingles M IH1 NG G AH0 L Z
 mingling M IH1 NG G AH0 L IH0 NG
 mini M IH1 N IY0
+minimum M IH1 N AH0 M AH0 M
 mining M AY1 N IH0 NG
 mink M IH1 NG K
 minke M IH1 NG K
@@ -5954,6 +6200,7 @@ moat M OW1 T
 moats M OW1 T S
 mock M AA1 K
 mocked M AA1 K T
+mockery M AA1 K ER0 IY0
 mocking M AA1 K IH0 NG
 mode M OW1 D
 model M AA1 D AH0 L
@@ -5996,6 +6243,7 @@ monkeys M AH1 NG K IY0 Z
 mono M OW1 N OW0
 montes M AA1 N T IY0 Z
 month M AH1 N TH
+month's M AH1 N TH S
 months M AH1 N TH S
 monuments M AA1 N Y AH0 M AH0 N T S
 moo M UW1
@@ -6118,6 +6366,7 @@ mused M Y UW1 Z D
 museum M Y UW0 Z IY1 AH0 M
 museums M Y UW0 Z IY1 AH0 M Z
 mush M AH1 SH
+mushroom M AH1 SH R UW0 M
 music M Y UW1 Z IH0 K
 musical M Y UW1 Z IH0 K AH0 L
 musics M Y UW1 Z IH0 K S
@@ -6133,6 +6382,7 @@ mutters M AH1 T ER0 Z
 muzzle M AH1 Z AH0 L
 my M AY1
 myna M AY1 N AH0
+mystery M IH1 S T ER0 IY0
 n EH1 N
 naan N AA1 N
 nab N AE1 B
@@ -6146,6 +6396,7 @@ nails N EY1 L Z
 name N EY1 M
 named N EY1 M D
 names N EY1 M Z
+naming N EY1 M IH0 NG
 nannies N AE1 N IY0 Z
 nap N AE1 P
 napkin N AE1 P K IH0 N
@@ -6208,6 +6459,7 @@ nelly N EH1 L IY0
 neon N IY1 AA0 N
 nephews N EH1 F Y UW0 Z
 nerd N ER1 D
+nervous N ER1 V AH0 S
 ness N EH1 S
 nest N EH1 S T
 nesting N EH1 S T IH0 NG
@@ -6393,6 +6645,7 @@ ole OW1 L
 oleander OW1 L IY0 AE2 N D ER0
 oleo OW1 L IY0 OW2
 olive AA1 L AH0 V
+olives AA1 L IH0 V Z
 olivia OW0 L IH1 V IY0 AH0
 om AO1 M
 omar OW1 M AA0 R
@@ -6474,6 +6727,7 @@ ouch AW1 CH
 ought AO1 T
 oui W IY1
 our AW1 ER0
+ours AW1 ER0 Z
 ourself AW0 ER0 S EH1 L F
 oust AW1 S T
 ouster AW1 S T ER0
@@ -6500,6 +6754,7 @@ owing OW1 IH0 NG
 owl AW1 L
 own OW1 N
 owner OW1 N ER0
+owner's OW1 N ER0 Z
 owners OW1 N ER0 Z
 owning OW1 N IH0 NG
 owns OW1 N Z
@@ -6515,6 +6770,7 @@ pace P EY1 S
 paced P EY1 S T
 pacer P EY1 S ER0
 pacers P EY1 S ER0 Z
+pacing P EY1 S IH0 NG
 pack P AE1 K
 package P AE1 K AH0 JH
 packed P AE1 K T
@@ -6537,6 +6793,7 @@ page P EY1 JH
 paged P EY1 JH D
 pager P EY1 JH ER0
 pages P EY1 JH AH0 Z
+paging P EY1 JH IH0 NG
 pah P AE1
 paid P EY1 D
 pail P EY1 L
@@ -6608,6 +6865,7 @@ papers P EY1 P ER0 Z
 papery P EY1 P ER0 IY0
 par P AA1 R
 para P EH1 R AH0
+parading P ER0 EY1 D IH0 NG
 parcel P AA1 R S AH0 L
 parcels P AA1 R S AH0 L Z
 parched P AA1 R CH T
@@ -6615,12 +6873,15 @@ pardon P AA1 R D AH0 N
 pare P EH1 R
 pared P EH1 R D
 parenting P EH1 R AH0 N T IH0 NG
+paring P EH1 R IH0 NG
+paris P EH1 R IH0 S
 parish P AE1 R IH0 SH
 parity P EH1 R AH0 T IY0
 park P AA1 R K
 parka P AA1 R K AH0
 parked P AA1 R K T
 parker P AA1 R K ER0
+parkin P AA1 R K IH0 N
 parking P AA1 R K IH0 NG
 parks P AA1 R K S
 parley P AA1 R L IY0
@@ -6633,6 +6894,7 @@ pars P AA1 R Z
 parse P AA1 R S
 parsed P AA1 R S T
 parser P AA1 R S ER0
+parsing P AA1 R S IH0 NG
 part P AA1 R T
 parted P AA1 R T IH0 D
 parties P AA1 R T IY0 Z
@@ -6641,15 +6903,18 @@ partly P AA1 R T L IY0
 partridge P AA1 R T R AH0 JH
 parts P AA1 R T S
 party P AA1 R T IY0
+partying P AA1 R T IY0 IH0 NG
 pas P AA1 Z
 pash P AE1 SH
 pasha P AH0 SH AA1
 pass P AE1 S
+passage P AE1 S AH0 JH
 passe P AE2 S EY1
 passed P AE1 S T
 passel P AE1 S IH0 L
 passer P AE1 S ER0
 passes P AE1 S AH0 Z
+passing P AE1 S IH0 NG
 passion P AE1 SH AH0 N
 passport P AE1 S P AO2 R T
 passports P AE1 S P AO2 R T S
@@ -6687,18 +6952,22 @@ paul P AO1 L
 pauper P AO1 P ER0
 paused P AO1 Z D
 pauses P AO1 Z AH0 Z
+pausing P AO1 Z IH0 NG
 pave P EY1 V
 paved P EY1 V D
 pavement P EY1 V M AH0 N T
 pavements P EY1 V M AH0 N T S
+paves P EY1 V Z
 paving P EY1 V IH0 NG
 paw P AO1
+pawing P AO1 IH0 NG
 pawn P AO1 N
 pawned P AO1 N D
 paws P AO1 Z
 pax P AE1 K S
 pay P EY1
 payer P EY1 ER0
+paying P EY1 IH0 NG
 payment P EY1 M AH0 N T
 pays P EY1 Z
 pc P IY1 S IY1
@@ -6724,7 +6993,9 @@ peck P EH1 K
 pecking P EH1 K IH0 NG
 pedal P EH1 D AH0 L
 pedaling P EH1 D AH0 L IH0 NG
+pedals P EH1 D AH0 L Z
 peddle P EH1 D AH0 L
+peddles P EH1 D AH0 L Z
 peddling P EH1 D AH0 L IH0 NG
 pee P IY1
 peed P IY1 D
@@ -6769,10 +7040,13 @@ penny P EH1 N IY0
 pens P EH1 N Z
 pent P EH1 N T
 peon P IY1 AH0 N
+peons P IY1 AH0 N Z
 peony P IY1 AH0 N IY0
 people P IY1 P AH0 L
 pep P EH1 P
 pepper P EH1 P ER0
+peppering P EH1 P ER0 IH0 NG
+pepperoni P EH2 P ER0 OW1 N IY0
 peppers P EH1 P ER0 Z
 peppy P EH1 P IY0
 per P ER1
@@ -6805,6 +7079,7 @@ pester P EH1 S T ER0
 pesters P EH1 S T ER0 Z
 pet P EH1 T
 petal P EH1 T AH0 L
+petals P EH1 T AH0 L Z
 peter P IY1 T ER0
 petering P IY1 T ER0 IH0 NG
 peters P IY1 T ER0 Z
@@ -6898,6 +7173,7 @@ pillows P IH1 L OW0 Z
 pills P IH1 L Z
 pilot P AY1 L AH0 T
 pilots P AY1 L AH0 T S
+pimping P IH1 M P IH0 NG
 pin P IH1 N
 pincers P IH1 N S ER0 Z
 pinch P IH1 N CH
@@ -6905,12 +7181,14 @@ pinched P IH1 N CH T
 pincher P IH1 N CH ER0
 pinchers P IH1 N CH ER0 Z
 pine P AY1 N
+pineapple P AY1 N AE2 P AH0 L
 pined P AY1 N D
 pines P AY1 N Z
 ping P IH1 NG
 pinged P IH1 NG D
 pinging P IH1 NG IH0 NG
 pining P AY1 N IH0 NG
+pinion P IH1 N Y AH0 N
 pink P IH1 NG K
 pinker P IH1 NG K ER0
 pinks P IH1 NG K S
@@ -6930,6 +7208,7 @@ pirate P AY1 R AH0 T
 piss P IH1 S
 pissed P IH1 S T
 piston P IH1 S T AH0 N
+pistons P IH1 S T AH0 N Z
 pit P IH1 T
 pitch P IH1 CH
 pitched P IH1 CH T
@@ -6939,6 +7218,7 @@ pitches P IH1 CH IH0 Z
 pitching P IH1 CH IH0 NG
 pith P IH1 TH
 pitman P IH1 T M AH0 N
+pitons P IY1 T AO2 N Z
 pits P IH1 T S
 pitted P IH1 T IH0 D
 pitting P IH1 T IH0 NG
@@ -6954,6 +7234,7 @@ placer P L AE1 S ER0
 places P L EY1 S AH0 Z
 placid P L AE1 S AH0 D
 placing P L EY1 S IH0 NG
+plague P L EY1 G
 plagued P L EY1 G D
 plaguing P L EY1 G IH0 NG
 plaid P L AE1 D
@@ -6998,6 +7279,7 @@ platy P L EY1 T IY0
 play P L EY1
 playa P L AY1 AH0
 played P L EY1 D
+player P L EY1 ER0
 players P L EY1 ER0 Z
 playground P L EY1 G R AW2 N D
 playgrounds P L EY1 G R AW2 N D Z
@@ -7026,6 +7308,7 @@ plight P L AY1 T
 plodding P L AA1 D IH0 NG
 plot P L AA1 T
 plotted P L AA1 T IH0 D
+plotter P L AA1 T ER0
 plotters P L AA1 T ER0 Z
 plotting P L AA1 T IH0 NG
 plovers P L AH1 V ER0 Z
@@ -7060,10 +7343,13 @@ poaching P OW1 CH IH0 NG
 pock P AA1 K
 pocked P AA1 K T
 pocket P AA1 K AH0 T
+pocketed P AA1 K AH0 T IH0 D
 pockets P AA1 K AH0 T S
 pod P AA1 D
 podcast P AO1 D K AE2 S T
 poet P OW1 AH0 T
+poetry P OW1 AH0 T R IY0
+poets P OW1 AH0 T S
 point P OY1 N T
 pointed P OY1 N T IH0 D
 pointer P OY1 N T ER0
@@ -7076,6 +7362,7 @@ poked P OW1 K T
 poker P OW1 K ER0
 pokes P OW1 K S
 pokey P OW1 K IY0
+poking P OW1 K IH0 NG
 pol P AO1 L
 polar P OW1 L ER0
 polder P OW1 L D ER0
@@ -7138,16 +7425,23 @@ pore P AO1 R
 poring P AO1 R IH0 NG
 pork P AO1 R K
 porker P AO1 R K ER0
+porkers P AO1 R K ER0 Z
 porn P AO1 R N
 porous P AO1 R AH0 S
 porridge P AO1 R AH0 JH
 port P AO1 R T
+porter P AO1 R T ER0
+porters P AO1 R T ER0 Z
 porting P AO1 R T IH0 NG
+portrait P AO1 R T R AH0 T
+portraits P AO1 R T R AH0 T S
+portrays P AO0 R T R EY1 Z
 ports P AO1 R T S
 portuguese P AO1 R CH AH0 G IY2 Z
 pos P AA1 S
 pose P OW1 Z
 poser P OW1 Z ER0
+poses P OW1 Z AH0 Z
 posh P AA1 SH
 posit P AA1 Z AH0 T
 position P AH0 Z IH1 SH AH0 N
@@ -7162,6 +7456,7 @@ post P OW1 S T
 postal P OW1 S T AH0 L
 postcard P OW1 S T K AA2 R D
 poster P OW1 S T ER0
+posters P OW1 S T ER0 Z
 postman P OW1 S T M AH0 N
 postmark P OW1 S T M AA2 R K
 posts P OW1 S T S
@@ -7170,6 +7465,7 @@ postwar P OW1 S T W AO1 R
 pot P AA1 T
 potatoes P AH0 T EY1 T OW0 Z
 pots P AA1 T S
+potted P AA1 T IH0 D
 potter P AA1 T ER0
 potters P AA1 T ER0 Z
 pottery P AA1 T ER0 IY0
@@ -7188,6 +7484,7 @@ pours P AO1 R Z
 pout P AW1 T
 pow P AW1
 powder P AW1 D ER0
+powdery P AW1 D ER0 IY0
 power P AW1 ER0
 powered P AW1 ER0 D
 powers P AW1 ER0 Z
@@ -7203,6 +7500,7 @@ prancing P R AE1 N S IH0 NG
 prank P R AE1 NG K
 prater P R EY1 T ER0
 pray P R EY1
+praying P R EY1 IH0 NG
 prays P R EY1 Z
 preacher P R IY1 CH ER0
 preaching P R IY1 CH IH0 NG
@@ -7213,6 +7511,8 @@ predetermined P R IY2 D IY0 T ER1 M IH0 N D
 preen P R IY1 N
 preening P R IY1 N IH0 NG
 prefect P R IY1 F EH2 K T
+prefer P R AH0 F ER1
+preferred P R AH0 F ER1 D
 prelate P R EH1 L IH0 T
 prepping P R EH1 P IH0 NG
 prescient P R EH1 S IY0 AH0 N T
@@ -7233,6 +7533,7 @@ pretend P R IY0 T EH1 N D
 pretext P R IY1 T EH2 K S T
 pretties P R IH1 T IY0 Z
 pretty P R IH1 T IY0
+pretzels P R EH1 T Z AH0 L Z
 prevent P R IH0 V EH1 N T
 prevented P R IH0 V EH1 N T IH0 D
 prevents P R IH0 V EH1 N T S
@@ -7242,6 +7543,7 @@ preying P R EY1 IH0 NG
 price P R AY1 S
 pricey P R AY1 S IY0
 pricier P R AY1 S IY0 ER0
+pricing P R AY1 S IH0 NG
 prick P R IH1 K
 pricked P R IH1 K T
 pried P R AY1 D
@@ -7250,6 +7552,7 @@ prig P R IH1 G
 primate P R AY1 M EY2 T
 primates P R AY1 M EY2 T S
 primer P R AY1 M ER0
+priming P R AY1 M IH0 NG
 prince P R IH1 N S
 princes P R IH1 N S AH0 Z
 princess P R IH1 N S EH0 S
@@ -7266,6 +7569,7 @@ private P R AY1 V AH0 T
 privately P R AY1 V AH0 T L IY0
 privates P R AY1 V AH0 T S
 privatize P R IH1 V AH0 T AY2 Z
+prize P R AY1 Z
 pro P R OW1
 probably P R AA1 B AH0 B L IY2
 probate P R OW1 B EY2 T
@@ -7305,6 +7609,7 @@ protector P R AH0 T EH1 K T ER0
 protectors P R AH0 T EH1 K T ER0 Z
 proton P R OW1 T AA2 N
 prove P R UW1 V
+proving P R UW1 V IH0 NG
 prow P R AW1
 prude P R UW1 D
 prudent P R UW1 D AH0 N T
@@ -7314,6 +7619,7 @@ pruner P R UW1 N ER0
 prunes P R UW1 N Z
 pruning P R UW1 N IH0 NG
 pry P R AY1
+prying P R AY1 IH0 NG
 psalm S AA1 L M
 psi S AY1
 psych S AY1 K
@@ -7355,6 +7661,8 @@ punt P AH1 N T
 punter P AH1 N T ER0
 puny P Y UW1 N IY0
 pup P AH1 P
+puppet P AH1 P AH0 T
+puppetry P AH1 P AH0 T R IY0
 puppies P AH1 P IY0 Z
 puppy P AH1 P IY0
 pure P Y UH1 R
@@ -7450,7 +7758,10 @@ quo K W OW1
 quoin K W OY1 N
 quote K W OW1 T
 r AA1 R
+rabbi R AE1 B AY2
+rabbis R AE1 B AY2 Z
 rabbit R AE1 B AH0 T
+rabbits R AE1 B AH0 T S
 rabble R AE1 B AH0 L
 race R EY1 S
 raced R EY1 S T
@@ -7471,6 +7782,7 @@ racks R AE1 K S
 racy R EY1 S IY0
 rad R AE1 D
 radio R EY1 D IY0 OW2
+radios R EY1 D IY0 OW2 Z
 radium R EY1 D IY0 AH0 M
 rafael R AA2 F AY0 EH1 L
 raffle R AE1 F AH0 L
@@ -7503,6 +7815,7 @@ raining R EY1 N IH0 NG
 rains R EY1 N Z
 rainy R EY1 N IY0
 raise R EY1 Z
+raises R EY1 Z AH0 Z
 raisin R EY1 Z IH0 N
 raising R EY1 Z IH0 NG
 raisins R EY1 Z AH0 N Z
@@ -7579,6 +7892,7 @@ rattling R AE1 T L IH0 NG
 rave R EY1 V
 raved R EY1 V D
 raver R EY1 V ER0
+raves R EY1 V Z
 ravin R AE1 V IH0 N
 raving R EY1 V IH0 NG
 raw R AA1
@@ -7623,6 +7937,7 @@ reasons R IY1 Z AH0 N Z
 reaver R IY1 V ER0
 reaves R IY1 V Z
 rebel R EH1 B AH0 L
+rebels R EH1 B AH0 L Z
 rebuilding R IY0 B IH1 L D IH0 NG
 rec R EH1 K
 receipt R IH0 S IY1 T
@@ -7633,6 +7948,7 @@ reception R IH0 S EH1 P SH AH0 N
 receptions R IH0 S EH1 P SH AH0 N Z
 receptive R IH0 S EH1 P T IH0 V
 receptor R IY0 S EH1 P T ER0
+recess R IH0 S EH1 S
 recesses R IY1 S EH0 S AH0 Z
 recession R IH0 S EH1 SH AH0 N
 recipe R EH1 S AH0 P IY0
@@ -7640,9 +7956,13 @@ reck R EH1 K
 reckon R EH1 K AH0 N
 reclined R IH0 K L AY1 N D
 recluse R IH0 K L UW1 S
+recoils R IY0 K OY1 L Z
 recollects R EH2 K AH0 L EH1 K T S
 recondition R IY2 K AH0 N D IH1 SH AH0 N
+record R AH0 K AO1 R D
 recorded R AH0 K AO1 R D IH0 D
+recorder R IH0 K AO1 R D ER0
+recorders R IH0 K AO1 R D ER0 Z
 recording R AH0 K AO1 R D IH0 NG
 recordings R IH0 K AO1 R D IH0 NG Z
 records R AH0 K AO1 R D Z
@@ -7659,6 +7979,7 @@ redd R EH1 D
 redemption R IH0 D EH1 M P SH AH0 N
 rediscover R IY0 D IH0 S K AH1 V ER0
 redo R IY0 D UW1
+redoing R IY0 D UW1 IH0 NG
 reds R EH1 D Z
 reed R IY1 D
 reef R IY1 F
@@ -7672,13 +7993,16 @@ ref R EH1 F
 refile R IY0 F AY1 L
 refiled R IY0 F AY1 L D
 refined R AH0 F AY1 N D
+reforms R AH0 F AO1 R M Z
 refrained R IH0 F R EY1 N D
 reg R EH1 G
 regained R IY0 G EY1 N D
 regains R IY0 G EY1 N Z
 regal R IY1 G AH0 L
+regards R IH0 G AA1 R D Z
 regent R IY1 JH AH0 N T
 rehashing R IY0 HH AE1 SH IH0 NG
+rehearsal R IH0 HH ER1 S AH0 L
 rehearses R IY0 HH ER1 S IH0 Z
 rehired R IY0 HH AY1 ER0 D
 reign R EY1 N
@@ -7709,6 +8033,7 @@ reliever R IY0 L IY1 V ER0
 relieves R IY0 L IY1 V Z
 relive R IY0 L IH1 V
 relived R IY0 L IH1 V D
+reloads R IY2 L OW1 D Z
 rely R IH0 L AY1
 relying R IY0 L AY1 IH0 NG
 rem R EH1 M
@@ -7747,6 +8072,7 @@ repays R IY2 P EY1 Z
 repelled R AH0 P EH1 L D
 repent R IH0 P EH1 N T
 repented R IH0 P EH1 N T IH0 D
+replace R IY2 P L EY1 S
 replaced R IY2 P L EY1 S T
 replanted R IY0 P L AE1 N T IH0 D
 replayed R IY0 P L EY1 D
@@ -7763,6 +8089,7 @@ representing R EH2 P R IH0 Z EH1 N T IH0 NG
 represents R EH2 P R IH0 Z EH1 N T S
 repressed R IY0 P R EH1 S T
 reprinted R IY0 P R IH1 N T IH0 D
+reptile R EH1 P T AY0 L
 repulsed R IY0 P AH1 L S T
 reputed R IH0 P Y UW1 T IH0 D
 requiem R EH1 K W IY0 AH0 M
@@ -7777,9 +8104,13 @@ resend R IH0 Z EH1 N D
 resent R IH0 Z EH1 N T
 resented R IY0 Z EH1 N T IH0 D
 resents R IH0 Z EH1 N T S
+reserve R IH0 Z ER1 V
+reserved R IH0 Z ER1 V D
+reservoir R EH1 Z AH0 V W AA2 R
 reset R IY0 S EH1 T
 resin R EH1 Z AH0 N
 resort R IH0 Z AO1 R T
+resorts R IH0 Z AO1 R T S
 respite R EH1 S P IH0 T
 response R IH0 S P AA1 N S
 rest R EH1 S T
@@ -7800,11 +8131,13 @@ retaining R IH0 T EY1 N IH0 NG
 retains R IH0 T EY1 N Z
 retaking R IY0 T EY1 K IH0 NG
 retardant R IY0 T AA1 R D AH0 N T
+retards R IH0 T AA1 R D Z
 retelling R IY0 T EH1 L IH0 NG
 retention R IY0 T EH1 N SH AH0 N
 rethought R IY0 TH AO1 T
 retired R IH0 T AY1 R D
 retort R IY1 T AO2 R T
+retorts R IH0 T AO1 R T S
 retrained R IY0 T R EY1 N D
 retraining R IY0 T R EY1 N IH0 NG
 retried R IY0 T R AY1 D
@@ -7818,7 +8151,9 @@ revering R IH0 V IH1 R IH0 NG
 reverses R IH0 V ER1 S IH0 Z
 reviled R IY0 V AY1 L D
 revving R EH1 V IH0 NG
+rewards R IH0 W AO1 R D Z
 rewired R IY0 W AY1 ER0 D
+reword R IY0 W ER1 D
 rhea R IY1 AH0
 rhode R OW1 D
 rhyme R AY1 M
@@ -7877,6 +8212,7 @@ ripping R IH1 P IH0 NG
 ripple R IH1 P AH0 L
 rise R AY1 Z
 riser R AY1 Z ER0
+rises R AY1 Z AH0 Z
 rising R AY1 Z IH0 NG
 risk R IH1 S K
 risky R IH1 S K IY0
@@ -7902,6 +8238,7 @@ robbers R AA1 B ER0 Z
 robbin R AA1 B IH0 N
 robbing R AA1 B IH0 NG
 robe R OW1 B
+robes R OW1 B Z
 robin R AA1 B AH0 N
 robins R AA1 B AH0 N Z
 roble R OW1 B AH0 L
@@ -7927,6 +8264,7 @@ rogue R OW1 G
 roil R OY1 L
 roiling R OY1 L IH0 NG
 role R OW1 L
+roles R OW1 L Z
 roll R OW1 L
 rolled R OW1 L D
 roller R OW1 L ER0
@@ -7935,6 +8273,8 @@ rolls R OW1 L Z
 rom R AA1 M
 romaine R OW0 M EY1 N
 roman R OW1 M AH0 N
+romance R OW0 M AE1 N S
+rome R OW1 M
 romeo R OW1 M IY0 OW2
 romping R AA1 M P IH0 NG
 rood R UW1 D
@@ -7985,6 +8325,7 @@ router R UW1 T ER0
 rove R OW1 V
 rover R OW1 V ER0
 rovers R OW1 V ER0 Z
+roving R OW1 V IH0 NG
 row R OW1
 rowed R OW1 D
 rower R OW1 ER0
@@ -8028,6 +8369,7 @@ rum R AH1 M
 rumble R AH1 M B AH0 L
 rumbled R AH1 M B AH0 L D
 rumbles R AH1 M B AH0 L Z
+rumblings R AH1 M B AH0 L IH0 NG Z
 rummy R AH1 M IY0
 rumor R UW1 M ER0
 rump R AH1 M P
@@ -8058,12 +8400,16 @@ ruth R UW1 TH
 ruthless R UW1 TH L AH0 S
 ruts R AH1 T S
 ryan R AY1 AH0 N
+rye R AY1
 s EH1 S
 sa S AA1
+sabin S EY1 B IH0 N
 sable S EY1 B AH0 L
+sables S EY1 B AH0 L Z
 sac S AE1 K
 sack S AE1 K
 sacked S AE1 K T
+sacking S AE1 K IH0 NG
 sacks S AE1 K S
 sacred S EY1 K R AH0 D
 sad S AE1 D
@@ -8094,25 +8440,34 @@ sale S EY1 L
 sallies S AE1 L IY0 Z
 salmon S AE1 M AH0 N
 salt S AO1 L T
+salted S AO1 L T IH0 D
 salter S AO1 L T ER0
 saltier S AO1 L T IY0 ER0
 salting S AO1 L T IH0 NG
 salts S AO1 L T S
 salty S AO1 L T IY0
+saluted S AH0 L UW1 T IH0 D
 salve S AA1 V
 salves S AA1 V Z
 sam S AE1 M
 same S EY1 M
 samir S AH0 M IH1 R
 sample S AE1 M P AH0 L
+sampling S AE1 M P L IH0 NG
+samplings S AE1 M P L IH0 NG Z
 sanction S AE1 NG K SH AH0 N
 sand S AE1 N D
 sandal S AE1 N D AH0 L
 sandals S AE1 N D AH0 L Z
+sandbag S AE1 N D B AE2 G
+sandbags S AE1 N D B AE2 G Z
+sandbar S AE1 N D B AA2 R
 sanded S AE1 N D IH0 D
 sander S AE1 N D ER0
 sanding S AE1 N D IH0 NG
 sands S AE1 N D Z
+sandwich S AE1 N D W IH0 CH
+sandwiched S AE1 N D W IH2 CH T
 sandwiches S AE1 N D W IH0 CH IH0 Z
 sandy S AE1 N D IY0
 sane S EY1 N
@@ -8132,6 +8487,7 @@ sashes S AE1 SH IH0 Z
 sass S AE1 S
 sat S AE1 T
 sate S EY1 T
+sated S EY1 T IH0 D
 satellite S AE1 T AH0 L AY2 T
 satellites S AE1 T AH0 L AY2 T S
 sates S EY1 T S
@@ -8142,7 +8498,9 @@ saturdays S AE1 T ER0 D IY0 Z
 saturn S AE1 T ER0 N
 sauce S AO1 S
 saucepan S AO1 S P AE2 N
+sauna S AO1 N AH0
 saunter S AO1 N T ER0
+sausages S AO1 S IH0 JH IH0 Z
 savage S AE1 V AH0 JH
 savant S AH0 V AA1 N T
 save S EY1 V
@@ -8166,6 +8524,7 @@ scales S K EY1 L Z
 scaling S K EY1 L IH0 NG
 scalp S K AE1 L P
 scalper S K AE1 L P ER0
+scalping S K AE1 L P IH0 NG
 scam S K AE1 M
 scammed S K AE1 M D
 scammer S K AE1 M ER0
@@ -8237,6 +8596,7 @@ scorn S K AO1 R N
 scorned S K AO1 R N D
 scot S K AA1 T
 scotches S K AA1 CH IH0 Z
+scotland S K AA1 T L AH0 N D
 scour S K AW1 ER0
 scoured S K AW1 ER0 D
 scourged S K ER1 JH D
@@ -8257,6 +8617,7 @@ scrapped S K R AE1 P T
 scrapping S K R AE1 P IH0 NG
 scrappy S K R AE1 P IY0
 scraps S K R AE1 P S
+scratched S K R AE1 CH T
 scratches S K R AE1 CH AH0 Z
 scream S K R IY1 M
 screamer S K R IY1 M ER0
@@ -8318,6 +8679,7 @@ seeker S IY1 K ER0
 seeking S IY1 K IH0 NG
 seeks S IY1 K S
 seel S IY1 L
+seeling S IY1 L IH0 NG
 seem S IY1 M
 seeming S IY1 M IH0 NG
 seems S IY1 M Z
@@ -8331,6 +8693,7 @@ sees S IY1 Z
 seething S IY1 DH IH0 NG
 seine S EY1 N
 seize S IY1 Z
+seizing S IY1 Z IH0 NG
 sel S EH1 L
 self S EH1 L F
 selfies S EH1 L F IY2 Z
@@ -8342,12 +8705,14 @@ selma S EH1 L M AH0
 seltzer S EH1 L T S ER0
 semen S IY1 M AH0 N
 sen S EH1 N
+senate S EH1 N AH0 T
 send S EH1 N D
 sender S EH1 N D ER0
 sending S EH1 N D IH0 NG
 sends S EH1 N D Z
 sens S EH1 N Z
 sense S EH1 N S
+senses S EH1 N S IH0 Z
 sensing S EH1 N S IH0 NG
 sent S EH1 N T
 sentence S EH1 N T AH0 N S
@@ -8357,6 +8722,7 @@ sequined S IY1 K W AH0 N D
 sere S IH1 R
 serenity S ER0 EH1 N AH0 T IY0
 sergeant S AA1 R JH AH0 N T
+series S IH1 R IY0 Z
 serious S IH1 R IY0 AH0 S
 sermon S ER1 M AH0 N
 serpent S ER1 P AH0 N T
@@ -8372,6 +8738,7 @@ setters S EH1 T ER0 Z
 setting S EH1 T IH0 NG
 settler S EH1 T AH0 L ER0
 settlers S EH1 T L ER0 Z
+settles S EH1 T AH0 L Z
 settling S EH1 T AH0 L IH0 NG
 seven S EH1 V AH0 N
 sevens S EH1 V AH0 N Z
@@ -8459,6 +8826,7 @@ sheathe SH IY1 DH
 sheathed SH IY1 DH D
 sheathing SH IY1 DH IH0 NG
 shed SH EH1 D
+shedding SH EH1 D IH0 NG
 sheds SH EH1 D Z
 sheen SH IY1 N
 sheep SH IY1 P
@@ -8479,6 +8847,7 @@ shelters SH EH1 L T ER0 Z
 shelve SH EH1 L V
 shelved SH EH1 L V D
 shelves SH EH1 L V Z
+shepherds SH EH1 P ER0 D Z
 sher SH ER1
 sherry SH EH1 R IY0
 shew SH UW1
@@ -8530,6 +8899,7 @@ shores SH AO1 R Z
 shoring SH AO1 R IH0 NG
 short SH AO1 R T
 shortcut SH AO1 R T K AH2 T
+shorten SH AO1 R T AH0 N
 shorter SH AO1 R T ER0
 shorting SH AO1 R T IH0 NG
 shorts SH AO1 R T S
@@ -8562,6 +8932,7 @@ shun SH AH1 N
 shunning SH AH1 N IH0 NG
 shunted SH AH1 N T IH0 D
 shut SH AH1 T
+shuts SH AH1 T S
 shutter SH AH1 T ER0
 shuttered SH AH1 T ER0 D
 shutters SH AH1 T ER0 Z
@@ -8646,6 +9017,7 @@ sipping S IH1 P IH0 NG
 sips S IH1 P S
 sir S ER1
 sire S AY1 ER0
+siren S AY1 R AH0 N
 sis S IH1 S
 sister S IH1 S T ER0
 sister's S IH1 S T ER0 Z
@@ -8683,6 +9055,7 @@ ski S K IY1
 skid S K IH1 D
 skier S K AY1 R
 skies S K AY1 Z
+skiing S K IY1 IH0 NG
 skill S K IH1 L
 skilled S K IH1 L D
 skillet S K IH1 L AH0 T
@@ -8743,6 +9116,7 @@ sleeper S L IY1 P ER0
 sleepers S L IY1 P ER0 Z
 sleepily S L IY1 P AH0 L IY0
 sleeping S L IY1 P IH0 NG
+sleepover S L IY1 P OW2 V ER0
 sleeps S L IY1 P S
 sleepy S L IY1 P IY0
 sleet S L IY1 T
@@ -8936,6 +9310,7 @@ some S AH1 M
 somebody S AH1 M B AA2 D IY0
 someday S AH1 M D EY2
 someone S AH1 M W AH2 N
+someone's S AH1 M W AH2 N Z
 something S AH1 M TH IH0 NG
 somethings S AH1 M TH IH2 NG Z
 sometime S AH1 M T AY2 M
@@ -8944,6 +9319,7 @@ somewhere S AH1 M W EH2 R
 son S AH1 N
 sones S OW1 N Z
 song S AO1 NG
+songs S AO1 NG Z
 sonic S AA1 N IH0 K
 soon S UW1 N
 sooner S UW1 N ER0
@@ -8959,6 +9335,7 @@ sorrow S AA1 R OW0
 sorrows S AA1 R OW0 Z
 sorry S AA1 R IY0
 sort S AO1 R T
+sorted S AO1 R T IH0 D
 sorter S AO1 R T ER0
 sorting S AO1 R T IH0 NG
 sorts S AO1 R T S
@@ -8992,6 +9369,7 @@ spacer S P EY1 S ER0
 spacious S P EY1 SH AH0 S
 spade S P EY1 D
 spader S P EY1 D ER0
+spain S P EY1 N
 spake S P EY1 K
 spall S P AO1 L
 spam S P AE1 M
@@ -9001,6 +9379,7 @@ spandex S P AE1 N D AH0 K S
 spaniel S P AE1 N Y AH0 L
 spanish S P AE1 N IH0 SH
 spanked S P AE1 NG K T
+spanking S P AE1 NG K IH0 NG
 spanned S P AE1 N D
 spanner S P AE1 N ER0
 spanning S P AE1 N IH0 NG
@@ -9016,6 +9395,7 @@ sparking S P AA1 R K IH0 NG
 sparkling S P AA1 R K L IH0 NG
 sparling S P AA1 R L IH0 NG
 sparring S P AA1 R IH0 NG
+sparrows S P EH1 R OW0 Z
 sparse S P AA1 R S
 spat S P AE1 T
 spate S P EY1 T
@@ -9036,6 +9416,7 @@ spec S P EH1 K
 speck S P EH1 K
 specter S P EH1 K T ER0
 sped S P EH1 D
+speech S P IY1 CH
 speeder S P IY1 D ER0
 speedier S P IY1 D IY0 ER0
 speeding S P IY1 D IH0 NG
@@ -9088,6 +9469,7 @@ split S P L IH1 T
 spoil S P OY1 L
 spoiled S P OY1 L D
 spoke S P OW1 K
+sponge S P AH1 N JH
 spoof S P UW1 F
 spook S P UW1 K
 spool S P UW1 L
@@ -9104,6 +9486,7 @@ sporty S P AO1 R T IY0
 spot S P AA1 T
 spots S P AA1 T S
 spotter S P AA1 T ER0
+spotters S P AA1 T ER0 Z
 spouse S P AW1 S
 spouts S P AW1 T S
 spraining S P R EY1 N IH0 NG
@@ -9135,6 +9518,7 @@ squared S K W EH1 R D
 squares S K W EH1 R Z
 squat S K W AA1 T
 squatter S K W AA1 T ER0
+squeaking S K W IY1 K IH0 NG
 squeeze S K W IY1 Z
 squire S K W AY1 R
 squirrels S K W ER1 AH0 L Z
@@ -9146,6 +9530,7 @@ stabbing S T AE1 B IH0 NG
 stabile S T EY1 B IH0 L
 stable S T EY1 B AH0 L
 stabler S T EY1 B AH0 L ER0
+stables S T EY1 B AH0 L Z
 stack S T AE1 K
 stacked S T AE1 K T
 stacker S T AE1 K ER0
@@ -9372,6 +9757,7 @@ strangler S T R AE1 NG G L ER0
 strap S T R AE1 P
 strapping S T R AE1 P IH0 NG
 strawberries S T R AO1 B EH2 R IY0 Z
+strawberry S T R AO1 B EH2 R IY0
 stray S T R EY1
 strayed S T R EY1 D
 straying S T R EY1 IH0 NG
@@ -9393,8 +9779,10 @@ strings S T R IH1 NG Z
 stringy S T R IH1 NG IY0
 strip S T R IH1 P
 striper S T R AY1 P ER0
+stripes S T R AY1 P S
 stripper S T R IH1 P ER0
 strippers S T R IH1 P ER0 Z
+striving S T R AY1 V IH0 NG
 strode S T R OW1 D
 stroll S T R OW1 L
 strolled S T R OW1 L D
@@ -9563,6 +9951,7 @@ swiftness S W IH1 F T N AH0 S
 swig S W IH1 G
 swill S W IH1 L
 swilling S W IH1 L IH0 NG
+swim S W IH1 M
 swimmer S W IH1 M ER0
 swimming S W IH1 M IH0 NG
 swimsuit S W IH1 M S UW2 T
@@ -9607,10 +9996,12 @@ tabs T AE1 B Z
 tack T AE1 K
 tacked T AE1 K T
 tacker T AE1 K ER0
+tacking T AE1 K IH0 NG
 tackle T AE1 K AH0 L
 tacks T AE1 K S
 tacky T AE1 K IY0
 taco T AA1 K OW0
+tacos T AA1 K OW0 Z
 tact T AE1 K T
 tad T AE1 D
 tag T AE1 G
@@ -9633,6 +10024,7 @@ talc T AE1 L K
 tale T EY1 L
 tales T EY1 L Z
 talk T AO1 K
+talked T AO1 K T
 talker T AO1 K ER0
 talkers T AO1 K ER0 Z
 talking T AO1 K IH0 NG
@@ -9646,15 +10038,18 @@ tallying T AE1 L IY0 IH0 NG
 tam T AE1 M
 tame T EY1 M
 tamer T EY1 M ER0
+taming T EY1 M IH0 NG
 tammy T AE1 M IY0
 tamp T AE1 M P
 tamper T AE1 M P ER0
+tamping T AE1 M P IH0 NG
 tan T AE1 N
 tandem T AE1 N D AH0 M
 tang T AE1 NG
 tangles T AE1 NG G AH0 L Z
 tank T AE1 NG K
 tanker T AE1 NG K ER0
+tanking T AE1 NG K IH0 NG
 tanks T AE1 NG K S
 tanner T AE1 N ER0
 tanning T AE1 N IH0 NG
@@ -9664,6 +10059,7 @@ tape T EY1 P
 taped T EY1 P T
 taper T EY1 P ER0
 tapes T EY1 P S
+taping T EY1 P IH0 NG
 tapped T AE1 P T
 tapping T AE1 P IH0 NG
 taps T AE1 P S
@@ -9676,6 +10072,7 @@ tarter T AA1 R T ER0
 tarts T AA1 R T S
 task T AE1 S K
 tasked T AE1 S K T
+tasking T AE1 S K IH0 NG
 tasks T AE1 S K S
 tass T AE1 S
 taste T EY1 S T
@@ -9689,6 +10086,7 @@ tater T EY1 T ER0
 taters T EY1 T ER0 Z
 tatters T AE1 T ER0 Z
 taught T AO1 T
+taunt T AO1 N T
 taunted T AO1 N T IH0 D
 taunting T AO1 N T IH0 NG
 tavern T AE1 V ER0 N
@@ -9709,6 +10107,7 @@ teal T IY1 L
 team T IY1 M
 teaming T IY1 M IH0 NG
 teams T IY1 M Z
+teapot T IY1 P AA2 T
 tear T EH1 R
 tearing T EH1 R IH0 NG
 tears T EH1 R Z
@@ -9780,6 +10179,7 @@ text T EH1 K S T
 texting T EH1 K S T IH2 NG
 texts T EH1 K S T S
 th T IY1 EY1 CH
+thai T AY1
 than DH AE1 N
 thank TH AE1 NG K
 thanks TH AE1 NG K S
@@ -9798,6 +10198,7 @@ theme TH IY1 M
 themes TH IY1 M Z
 then DH EH1 N
 theo TH IY1 OW0
+theories TH IH1 R IY0 Z
 theory TH IH1 R IY0
 there DH EH1 R
 there's DH EH1 R Z
@@ -9810,6 +10211,7 @@ these DH IY1 Z
 thew TH UW1
 they DH EY1
 they'd DH EY1 D
+they'll DH EY1 L
 they're DH EH1 R
 thick TH IH1 K
 thickens TH IH1 K AH0 N Z
@@ -9866,6 +10268,7 @@ thrillers TH R IH1 L ER0 Z
 thrills TH R IH1 L Z
 thrips TH R IH1 P S
 thrive TH R AY1 V
+thriving TH R AY1 V IH0 NG
 throat TH R OW1 T
 throes TH R OW1 Z
 throng TH R AO1 NG
@@ -9885,6 +10288,7 @@ thunder TH AH1 N D ER0
 thundered TH AH1 N D ER0 D
 thunk TH AH1 N K
 thursday TH ER1 Z D EY2
+thursdays TH ER1 Z D EY0 Z
 thus DH AH1 S
 thy DH AY1
 ti T IY1
@@ -9972,6 +10376,7 @@ toed T OW1 D
 toes T OW1 Z
 toff T AO1 F
 toffee T AA1 F IY0
+toft T AA1 F T
 together T AH0 G EH1 DH ER0
 toggle T AA1 G AH0 L
 toggled T AA1 G AH0 L D
@@ -10048,6 +10453,7 @@ tote T OW1 T
 totes T OW1 T S
 toting T OW1 T IH0 NG
 tots T AA1 T S
+totter T AA1 T ER0
 touch T AH1 CH
 touche T UW1 SH
 touched T AH1 CH T
@@ -10081,6 +10487,7 @@ town T AW1 N
 towns T AW1 N Z
 tows T OW1 Z
 toxic T AA1 K S IH0 K
+toxin T AA1 K S AH0 N
 toy T OY1
 toys T OY1 Z
 trace T R EY1 S
@@ -10148,6 +10555,7 @@ treasure T R EH1 ZH ER0
 treat T R IY1 T
 treater T R IY1 T ER0
 treating T R IY1 T IH0 NG
+treats T R IY1 T S
 treble T R EH1 B AH0 L
 tree T R IY1
 treen T R IY1 N
@@ -10195,6 +10603,7 @@ trolley T R AA1 L IY0
 trolling T R OW1 L IH0 NG
 tron T R AA1 N
 troop T R UW1 P
+trophy T R OW1 F IY0
 trotter T R AA1 T ER0
 trotting T R AA1 T IH0 NG
 trouble T R AH1 B AH0 L
@@ -10204,6 +10613,8 @@ trough T R AO1 F
 troughs T R AO1 F S
 trounce T R AW1 N S
 troupe T R UW1 P
+trousers T R AW1 Z ER0 Z
+trout T R AW1 T
 trove T R OW1 V
 trow T R OW1
 trowel T R AW1 W EH0 L
@@ -10319,10 +10730,12 @@ undoubtedly AH0 N D AW1 T IH0 D L IY0
 unending AH0 N EH1 N D IH0 NG
 unfeeling AH0 N F IY1 L IH0 NG
 unicycle Y UW1 N AH0 S AY2 K AH0 L
+uniformly Y UW1 N AH0 F AO2 R M L IY0
 unions Y UW1 N Y AH0 N Z
 uniting Y UW0 N AY1 T IH0 NG
 units Y UW1 N AH0 T S
 unlimited AH0 N L IH1 M AH0 T IH0 D
+unlocked AH0 N L AA1 K T
 unnecessary AH0 N N EH1 S AH0 S EH2 R IY0
 unnoticed AH0 N N OW1 T IH0 S T
 unpainted AH0 N P EY1 N T IH0 D
@@ -10347,6 +10760,7 @@ used Y UW1 Z D
 useful Y UW1 S F AH0 L
 user Y UW1 Z ER0
 uses Y UW1 S AH0 Z
+usual Y UW1 ZH AH0 W AH0 L
 utter AH1 T ER0
 utters AH1 T ER0 Z
 v V IY1
@@ -10360,6 +10774,8 @@ valid V AE1 L IH0 D
 valley V AE1 L IY0
 value V AE1 L Y UW0
 values V AE1 L Y UW0 Z
+valve V AE1 L V
+valves V AE1 L V Z
 vamp V AE1 M P
 van V AE1 N
 vandal V AE1 N D AH0 L
@@ -10377,6 +10793,7 @@ varies V EH1 R IY0 Z
 various V EH1 R IY0 AH0 S
 variously V EH1 R IY0 AH0 S L IY0
 vary V EH1 R IY0
+varying V EH1 R IY0 IH0 NG
 vase V EY1 S
 vases V EY1 S AH0 Z
 vast V AE1 S T
@@ -10389,17 +10806,22 @@ veep V IY1 P
 veer V IH1 R
 veering V IH1 R IH0 NG
 vegan V EH1 G AH0 N
+vegetable V EH1 JH T AH0 B AH0 L
 vegetation V EH2 JH AH0 T EY1 SH AH0 N
 veil V EY1 L
 veiling V EY1 L IH0 NG
 vein V EY1 N
 vending V EH1 N D IH0 NG
 veneration V EH2 N ER0 EY1 SH AH0 N
+venice V EH1 N AH0 S
+venom V EH1 N AH0 M
 vent V EH1 N T
 venter V EH1 N T ER0
 venters V EH1 N T ER0 Z
 venting V EH1 N T IH0 NG
+vents V EH1 N T S
 venue V EH1 N Y UW0
+venues V EH1 N UW0 Z
 vera V EH1 R AH0
 verb V ER1 B
 verbs V ER1 B Z
@@ -10432,6 +10854,8 @@ victors V IH1 K T ER0 Z
 victory V IH1 K T ER0 IY0
 vide V AY1 D
 vie V AY1
+vienna V IY0 EH1 N AH0
+view V Y UW1
 vigil V IH1 JH AH0 L
 vile V AY1 L
 villa V IH1 L AH0
@@ -10458,6 +10882,7 @@ violist V IY2 OW1 L AH0 S T
 virulent V IH1 R AH0 L AH0 N T
 visage V IH1 Z AH0 JH
 vision V IH1 ZH AH0 N
+visions V IH1 ZH AH0 N Z
 visit V IH1 Z IH0 T
 visited V IH1 Z IH0 T IH0 D
 vitally V AY1 T AH0 L IY0
@@ -10573,6 +10998,7 @@ warp W AO1 R P
 warping W AO1 R P IH0 NG
 warplane W AO1 R P L EY2 N
 warps W AO1 R P S
+warranty W AO1 R AH0 N T IY0
 warren W AO1 R AH0 N
 warring W AO1 R IH0 NG
 wars W AO1 R Z
@@ -10627,6 +11053,7 @@ way W EY1
 ways W EY1 Z
 we W IY1
 we'll W IY1 L
+we're W IY1 R
 we've W IY1 V
 weak W IY1 K
 weaken W IY1 K AH0 N
@@ -10653,8 +11080,10 @@ weaved W IY1 V D
 weaver W IY1 V ER0
 weaves W IY1 V Z
 weaving W IY1 V IH0 NG
+webbing W EH1 B IH0 NG
 wed W EH1 D
 wedding W EH1 D IH0 NG
+weddings W EH1 D IH0 NG Z
 wedge W EH1 JH
 wednesday W EH1 N Z D IY0
 wednesdays W EH1 N Z D EY2 Z
@@ -10662,6 +11091,7 @@ wee W IY1
 weed W IY1 D
 weeded W IY1 D IH0 D
 weeding W IY1 D IH0 NG
+weeds W IY1 D Z
 weedy W IY1 D IY0
 week W IY1 K
 weekdays W IY1 K D EY2 Z
@@ -10777,6 +11207,7 @@ wide W AY1 D
 wider W AY1 D ER0
 widow W IH1 D OW0
 widows W IH1 D OW0 Z
+wielding W IY1 L D IH0 NG
 wiener W IY1 N ER0
 wieners W IY1 N ER0 Z
 wife W AY1 F
@@ -10885,6 +11316,7 @@ wont W OW1 N T
 woo W UW1
 wood W UH1 D
 wooden W UH1 D AH0 N
+wooding W UH1 D IH0 NG
 woods W UH1 D Z
 woody W UH1 D IY0
 woof W UW1 F
@@ -10903,6 +11335,7 @@ works W ER1 K S
 workshop W ER1 K SH AA2 P
 world W ER1 L D
 worm W ER1 M
+worms W ER1 M Z
 worn W AO1 R N
 worried W ER1 IY0 D
 worries W ER1 IY0 Z
@@ -10918,6 +11351,7 @@ worth W ER1 TH
 worthy W ER1 DH IY0
 would W UH1 D
 wound W AW1 N D
+wove W OW1 V
 woven W OW1 V AH0 N
 wow W AW1
 wowing W AW1 IH0 NG
@@ -10962,6 +11396,7 @@ xu Z UW1
 y W AY1
 yam Y AE1 M
 yank Y AE1 NG K
+yanking Y AE1 NG K IH0 NG
 yap Y AE1 P
 yard Y AA1 R D
 yards Y AA1 R D Z
@@ -11006,6 +11441,7 @@ you'd Y UW1 D
 you've Y UW1 V
 younger Y AH1 NG G ER0
 your Y AO1 R
+yours Y UH1 R Z
 yourself Y ER0 S EH1 L F
 youth Y UW1 TH
 youths Y UW1 DH Z
@@ -11041,6 +11477,7 @@ zipped Z IH1 P T
 zipper Z IH1 P ER0
 zippers Z IH1 P ER0 Z
 zipping Z IH1 P IH0 NG
+zips Z IH1 P S
 zither Z IH1 DH ER0
 zoe Z OW1 IY0
 zone Z OW1 N
