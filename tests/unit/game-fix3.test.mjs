@@ -39,8 +39,10 @@ export const tests = {
     let wider = 0;
     for (const plan of plans) {
       assert.equal(plan.phase, 'all', plan.kind);
-      const need = E.packsNeeded(plan, { phase: null });
+      // 1.2 parity rule: plan.packs leaves out the packs the single offline file does not carry (data/packs.js single: false)
+      const need = E.packsNeeded(plan, { phase: null }).filter((n) => G.core.everyBuild(n));
       need.forEach((n) => assert.ok(plan.packs.includes(n), plan.kind + ': plan.packs holds ' + n));
+      plan.packs.forEach((n) => assert.ok(G.core.everyBuild(n), plan.kind + ': plan.packs names ' + n + ', which the offline file leaves out'));
       for (const s of plan.sets) {
         assert.equal(s.packs, 'all', plan.kind + ' ' + s.exId + ': the set reads every pack');
         assert.ok(Array.isArray(s.clipPacks) && s.clipPacks.length > 0, plan.kind + ' ' + s.exId + ': clipPacks');

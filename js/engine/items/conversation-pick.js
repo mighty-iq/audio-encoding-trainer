@@ -49,14 +49,37 @@
   // half the time); a version needs at least MIN_TURNS turns and every talker
   var VERSIONS = [{ key: 'full', s: 0, c: 0, prior: 0.5 }, { key: 'skip', s: 1, c: 0, prior: 0.25 }, { key: 'cut', s: 0, c: 1, prior: 0.25 },
     { key: 'both', s: 1, c: 1, prior: 0.15 }];
-  var MIN_TURNS = 3, K = null;
-  function content() {
+  var MIN_TURNS = 3, K = null, KP = {};
+  /* 1.2 parity rule (DECISIONS 2026-12-11 01:06 UTC; B-06): content(ok) with a pack test (items/data.js packTest: a
+     fixed set's fromPacks scope, else the packs loaded now) holds only the exchanges none of whose turns sits in a pack
+     the test refuses, as a content of its own: its classes, its R13 solve and its pass orders are exactly those of a
+     build without those packs (the single offline file, whose vocab.js the build cuts the same way), so a fixed set
+     such as a Conversation yardstick plays the same trials in both builds. Filtering at the choice instead would keep
+     the full pool's solved versions and orders. content() without a test, and a test that refuses none of the turns'
+     packs, give the full content (normal sets on the web: the gate loads every Conversation pack before the set);
+     ready(), the shell and the tools read that. A test that would leave no exchange also gives the full content (the
+     audio engine then waits for the pack, as before). */
+  function content(ok) {
     var D = ES.data || {}, V = D.vocab || {}, man = (D.manifest && D.manifest.clips) || {}, vd = D.voices || {}, P = D.phon || null;
-    if (K && K.man === man && K.V === V && K.P === P) return K;
-    var k = { man: man, V: V, P: P, byClass: {}, list: [], byId: {}, tut: [], practice: [], practiceByClass: {}, fit: {} };
+    if (!(K && K.man === man && K.V === V && K.P === P)) { K = build(V, man, vd, P, null); KP = {}; }
+    if (typeof ok !== 'function') return K;
+    var off = K.packs.filter(function (p) { return !ok(p); });
+    if (!off.length) return K;
+    var key = off.join(',');
+    if (!KP[key]) { var f = build(V, man, vd, P, off); KP[key] = f.list.length ? f : K; }
+    return KP[key];
+  }
+  /** The content over vocab V without the exchanges that have a turn in a pack of `off` (null: every exchange); k.packs
+      lists the packs of every turn clip the vocabulary names. */
+  function build(V, man, vd, P, off) {
+    var k = { man: man, V: V, P: P, byClass: {}, list: [], byId: {}, tut: [], practice: [], practiceByClass: {}, fit: {}, packs: [], off: off ? off.slice() : null };
+    var packs = {}, refused = {};
+    (off || []).forEach(function (p) { refused[p] = 1; });
     (V.conversations || []).forEach(function (cv) {
       if (!cv || !cv.id || !Array.isArray(cv.turns) || !cv.turns.length || !Array.isArray(cv.questions)) return;
       var turns = [], ok = true, vby = {};
+      cv.turns.forEach(function (t) { var c = man[t && t.clip]; if (c && c.pack) packs[c.pack] = 1; });
+      if (off && cv.turns.some(function (t) { var c = man[t && t.clip]; return !!(c && c.pack && refused[c.pack]); })) return;
       cv.turns.forEach(function (t, i) {
         var c = man[t && t.clip], vo = c && vd[c.voice];
         if (!c || c.kind !== 'turn' || c.set !== 'train' || (c.asr && c.asr.ok === false) || !vo || vo.set !== 'train') { ok = false; return; }
@@ -103,8 +126,8 @@
       var list = k.byClass[cls];
       k.fit[cls] = solve(list, list.reduce(function (a, e) { return Math.max(a, e.talkers); }, 2));
     });
-    K = k;
-    return K;
+    k.packs = Object.keys(packs).sort();
+    return k;
   }
   /** A question's written wrong options that may be shown: never the answer, a word of the question, or a homophone or
       other form of the answer (data/phon.js and the house homophone list); duplicates once. */

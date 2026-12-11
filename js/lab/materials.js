@@ -17,17 +17,21 @@
 
   function norm(t) { return String(t == null ? '' : t).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
   function digitWord(t) { var s = norm(t); return /^[0-9]$/.test(s) ? DIGITS[+s] : s; }
+  /* 1.2 parity rule (DECISIONS 2026-12-11 01:06 UTC; B-06): the Lab's forms are the same in the single offline file and
+     on Pages, so its materials never take a clip of a pack that file leaves out (data/packs.js `single: false`): the
+     index skips them and the lookups (meta, dur, isProbeClip) do not know them, as in that file. */
+  function webOnly(c, packs) { var p = c && c.pack && packs ? packs[c.pack] : null; return !!(p && p.single === false); }
 
   function build() {
-    var D = ES.data || {}, man = (D.manifest && D.manifest.clips) || {}, voices = D.voices || {}, vocab = D.vocab || {};
+    var D = ES.data || {}, man = (D.manifest && D.manifest.clips) || {}, voices = D.voices || {}, vocab = D.vocab || {}, packs = D.packs || null;
     var ver = D.manifest && D.manifest.version, nClips = Object.keys(man).length;
-    if (cache && cache.man === man && cache.voices === voices && cache.vocab === vocab && cache.ver === ver && cache.nClips === nClips) return cache;
-    var X = { man: man, voices: voices, vocab: vocab, ver: ver, nClips: nClips, byVKT: {}, byKind: {}, beds: [], rirs: [], probeVoices: [] };
+    if (cache && cache.man === man && cache.voices === voices && cache.vocab === vocab && cache.ver === ver && cache.nClips === nClips && cache.packs === packs) return cache;
+    var X = { man: man, voices: voices, vocab: vocab, packs: packs, ver: ver, nClips: nClips, byVKT: {}, byKind: {}, beds: [], rirs: [], probeVoices: [] };
     Object.keys(voices).forEach(function (v) { if (voices[v] && voices[v].set === 'probe') X.probeVoices.push(v); });
     X.probeVoices.sort();
     Object.keys(man).forEach(function (id) {
       var c = man[id];
-      if (!c || c.set !== 'probe' || (c.asr && c.asr.ok === false)) return;
+      if (!c || c.set !== 'probe' || (c.asr && c.asr.ok === false) || webOnly(c, packs)) return;
       if (c.kind === 'bed') { X.beds.push(id); return; }
       if (c.kind === 'rir') { X.rirs.push(id); return; }
       if (!c.voice || !voices[c.voice] || voices[c.voice].set !== 'probe') return;
@@ -73,8 +77,8 @@
     X.cafe = X.beds.filter(function (id) { return (man[id].bed || '') === 'cafe'; })[0] || X.beds[0] || null;
     // 1.1 E1: open-set sentences of held-out natural readers (vocab.openProbe; pack probe-open); E2: weekly Two-voices
     // sentences (vocab.twovoicesWeekly, same shape); E1's crowd: the Two-voices talkers' clips (CREMA-D actors).
-    X.open = sentencePool(vocab.openProbe, man, voices);
-    X.weekly = sentencePool(vocab.twovoicesWeekly, man, voices);
+    X.open = sentencePool(vocab.openProbe, man, voices, packs);
+    X.weekly = sentencePool(vocab.twovoicesWeekly, man, voices, packs);
     X.crowd = { voices: X.twovoices.voices.slice(), bySex: { f: X.twovoices.bySex.f.slice(), m: X.twovoices.bySex.m.slice() }, clips: {} };
     X.twovoices.voices.forEach(function (v) {
       X.crowd.clips[v] = X.twovoices.has[v].map(function (iid) { var it = tv.filter(function (x) { return x.id === iid; })[0]; return it ? X.byVKT[v + '|sentence|' + norm(it.text)] : null; }).filter(Boolean);
@@ -83,11 +87,11 @@
     return X;
   }
   /** Sentences [{id (clip id), text, words, keys, voice}] whose clip is an ASR-checked probe clip of a probe voice. */
-  function sentencePool(list, man, voices) {
+  function sentencePool(list, man, voices, packs) {
     var P = { items: [], byVoice: {}, voices: [], bySex: { f: [], m: [] }, index: {} };
     (Array.isArray(list) ? list : []).forEach(function (s) {
       var c = s && s.id && man[s.id];
-      if (!c || c.set !== 'probe' || (c.asr && c.asr.ok === false) || !c.voice || !voices[c.voice] || voices[c.voice].set !== 'probe') return;
+      if (!c || c.set !== 'probe' || (c.asr && c.asr.ok === false) || webOnly(c, packs) || !c.voice || !voices[c.voice] || voices[c.voice].set !== 'probe') return;
       var words = Array.isArray(s.words) && s.words.length ? s.words.map(String) : norm(s.text || c.text).split(' ');
       var keys = (Array.isArray(s.keys) ? s.keys : []).filter(function (i) { return i >= 0 && i < words.length; });
       if (!keys.length || P.index[s.id] !== undefined) return;
@@ -104,13 +108,13 @@
   function idx() { return build(); }
   function clip(voice, kind, text) { var X = idx(); return X.byVKT[voice + '|' + kind + '|' + (kind === 'digit' ? digitWord(text) : norm(text))] || null; }
   function storyClip(voice, story) { var X = idx(); return X.byVKT[voice + '|story-id|' + story.id] || X.byVKT[voice + '|story|' + norm(story.text)] || null; }
-  function meta(id) { var c = idx().man[id]; return c || null; }
+  function meta(id) { var X = idx(), c = X.man[id]; return c && !webOnly(c, X.packs) ? c : null; }
   function dur(id, fallback) { var c = meta(id); return c && isFinite(c.dur) && c.dur > 0 ? +c.dur : fallback; }
   function voice(v) { return idx().voices[v] || null; }
   /** Every clip a trial uses, checked: true when all are probe-set clips of probe-set voices (or probe beds). */
   function isProbeClip(id) {
     var X = idx(), c = X.man[id];
-    if (!c || c.set !== 'probe') return false;
+    if (!c || c.set !== 'probe' || webOnly(c, X.packs)) return false;
     if (c.kind === 'bed' || c.kind === 'rir') return true;
     return !!(c.voice && X.voices[c.voice] && X.voices[c.voice].set === 'probe');
   }

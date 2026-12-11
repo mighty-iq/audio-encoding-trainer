@@ -110,7 +110,9 @@
 
   /* ---- the trial ---- */
   function makeRaw(rng, setting, ctx) {
-    var k = content();
+    // 1.2 parity rule: the exchanges whose turns are all in packs the draw may use (a fixed set's fromPacks scope, else
+    // what is loaded: items/data.js packTest); every exchange once the gate has loaded the packs (conversation-pick.js)
+    var k = P().content(typeof X().packTest === 'function' ? X().packTest() : null);
     if (!k.list.length) throw new Error('conversation: no exchanges in this build');
     var dials = JSON.parse(JSON.stringify(setting.dials || {})), relaxed = [], limited = null, breadth = C().breadthOf(setting, ctx), memo = C().memo(ctx);
     var dS = dialDef('snr'), snr = num(dials.snr) !== null ? clamp(dials.snr, dS.min, dS.max) : dS.start;

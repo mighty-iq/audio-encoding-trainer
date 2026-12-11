@@ -233,13 +233,22 @@
     (trials || []).forEach(function (t) { if (t) { walk(t.audio, 0); walk(t.feedback, 0); } });
     return Object.keys(out).sort();
   }
-  /** The packs a fixed set (the weekly, the daily minute, a yardstick) draws from, the same on every device: the packs
-      staged 'first' and the exercise's own (packsNeeded in the 'all' phase). */
+  /** 1.2 parity rule (DECISIONS 2026-12-11 01:06 UTC; B-06): is pack `name` carried by every build, i.e. not marked
+      `single: false` in data/packs.js? The single offline file leaves those packs out (tools/audio/single_subset.mjs:
+      its pack table and manifest hold no trace of them), so what must mean the same between players or builds (the
+      weekly, the daily minute, yardsticks) draws only from the others; web-only packs are training variety. */
+  function everyBuild(name) {
+    var p = ES.data && ES.data.packs && ES.data.packs[name];
+    return !(p && p.single === false);
+  }
+  /** The packs a fixed set (the weekly, the daily minute, a yardstick) draws from, the same on every device and in
+      every build: the packs staged 'first' and the exercise's own (packsNeeded in the 'all' phase), without the packs
+      the single offline file leaves out (everyBuild). */
   function fixedPacks(ex) {
     var P = (ES.data && ES.data.packs) || {}, fn = E().packsNeeded, out = {};
     Object.keys(P).forEach(function (n) { if (P[n] && P[n].stage === 'first') out[n] = 1; });
     try { (typeof fn === 'function' ? fn([ex], { phase: null }) || [] : []).forEach(function (n) { out[n] = 1; }); } catch (e) { /* no pack table */ }
-    return Object.keys(out).sort();
+    return Object.keys(out).filter(everyBuild).sort();
   }
   /** fn() with the items' incidental draws (babble, maskers, beds) limited to fixedPacks(ex) when the engine has that
       scope (ES.engine.items.data.fromPacks), so a fixed set stays identical on every device whatever it has loaded. */
@@ -251,25 +260,31 @@
       plans do (ES.engine.packsNeeded): its trials are made outside any first-day phase (the weekly and the daily minute
       are identical for everyone; a yardstick comes after the measuring week), so each set reads 'all' packs, and
       set.clipPacks names exactly the packs its fixed trials play from, for the shell's gate to load before the first
-      trial (a babble or a bed can come from another exercise's pack). Returns the plan. */
+      trial (a babble or a bed can come from another exercise's pack). plan.packs leaves out the packs the single
+      offline file does not carry (everyBuild): a fixed set never plays from them (fixedScope), so a plan names the same
+      packs in both builds. Returns the plan. */
   function withPacks(plan) {
     if (!plan || !Array.isArray(plan.sets)) return plan;
     var fn = E().packsNeeded, all = {};
     plan.phase = 'all';
     plan.sets.forEach(function (s) {
       s.packs = 'all';
+      // a set without fixed trials (Wild Night's stops: the engine makes them per player as the set runs) names no
+      // clipPacks, so the shell's gate loads its exercise's packs as for any set (js/ui/packgate.js reads a clipPacks
+      // list as "a fixed-item set: exactly these packs")
+      if (typeof s.make !== 'function') { delete s.clipPacks; return; }
       var ts = [];
-      if (typeof s.make === 'function') for (var i = 0; i < (s.trials | 0); i++) { try { ts.push(s.make(i)); } catch (e) { break; } }
+      for (var i = 0; i < (s.trials | 0); i++) { try { ts.push(s.make(i)); } catch (e) { break; } }
       s.clipPacks = clipPacksOf(ts);
       s.clipPacks.forEach(function (n) { all[n] = 1; });
     });
     try { (typeof fn === 'function' ? fn(plan, { phase: null }) || [] : []).forEach(function (n) { all[n] = 1; }); } catch (e) { /* no pack table */ }
-    plan.packs = Object.keys(all).sort();
+    plan.packs = Object.keys(all).filter(everyBuild).sort();
     return plan;
   }
 
   ES.game.core = { learner: learner, setLearner: setLearner, settings: settings, headphones: headphones, dialDef: dialDef,
     ctxKey: ctxKey, model: model, est: est, predict: predict, comfortLevel: comfortLevel, levelText: levelText, fmtDb: fmtDb,
-    claim: claim, testedMax: testedMax, setTested: setTested, useWindow: useWindow, Z: Z, phrase: phrase, clipPacksOf: clipPacksOf, withPacks: withPacks, fixedPacks: fixedPacks, fixedScope: fixedScope,
+    claim: claim, testedMax: testedMax, setTested: setTested, useWindow: useWindow, Z: Z, phrase: phrase, clipPacksOf: clipPacksOf, withPacks: withPacks, fixedPacks: fixedPacks, fixedScope: fixedScope, everyBuild: everyBuild,
     fmtM: fmtM, num: num, harder: harder, ability: ability, rec: rec, update: update, setRec: setRec, now: now, sitDay: sitDay, MINUS: MINUS };
 })(typeof window !== 'undefined' ? window : globalThis);

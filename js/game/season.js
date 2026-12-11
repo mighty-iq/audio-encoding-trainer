@@ -173,10 +173,16 @@
     var all = V && V.P ? V.P.KINDS.filter(function (k) { return (V.P.HELD || []).indexOf(k) < 0; }) : ['siren', 'horn', 'alarm', 'impact', 'cheer', 'laugh', 'shout', 'callout', 'jump'];
     return all.filter(function (k) { return sw[k] !== false && !(H && seed && H.kindHeld(seed, k)); });
   }
+  // the kinds of place: categories of the recorded training scenes, never one held out for this player, nor a recording
+  // of a pack the single offline file leaves out (1.2 parity rule, DECISIONS 2026-12-11 01:06 UTC: a season's places
+  // are the same in both builds; game core everyBuild)
   function placeCats(seed) {
-    var H = E().heldout, man = ES.data && ES.data.manifest && ES.data.manifest.clips, held = {}, cats = {};
+    var H = E().heldout, man = ES.data && ES.data.manifest && ES.data.manifest.clips, held = {}, cats = {}, every = K().everyBuild;
     try { if (H && seed) H.forSeed(seed).beds.forEach(function (id) { held[id] = 1; }); } catch (e) { held = {}; }
-    Object.keys(man || {}).forEach(function (id) { var c = man[id]; if (c && c.kind === 'bed' && c.set === 'train' && c.bed && !POOL.skipPlaces[c.bed] && !held[id]) cats[c.bed] = 1; });
+    Object.keys(man || {}).forEach(function (id) {
+      var c = man[id];
+      if (c && c.kind === 'bed' && c.set === 'train' && c.bed && !POOL.skipPlaces[c.bed] && !held[id] && (!every || every(c.pack))) cats[c.bed] = 1;
+    });
     return Object.keys(cats).sort();
   }
   function draw(list, n, seed, i, avoid) {

@@ -6,8 +6,10 @@
    {pick, maxPerCategory, groups: [{id, category, items}]}, rooms: {pick, groups: [{id, label, size, items}]},
    maskerKinds: {pick, groups: [{id, label, items}]}, eventKinds: {pick, groups: [{id, kinds}], labOnly}}); until that
    file is in the build the same rules run on the manifest here (beds: one recorded scene from a category with another
-   scene, never in a 'first' pack; rooms: a measured room whose size word has another room; event kinds: horn, alarm,
-   impact or the crowd bursts; Lab-only bark, bell and chirp for everyone).
+   scene, never in a 'first' pack, never a music bed; rooms: a measured room whose size word has another room; event
+   kinds: horn, alarm, impact or the crowd bursts; Lab-only bark, bell and chirp for everyone). As in heldout.py, only
+   clips of packs that every build carries count (data/packs.js `single` not false; the lead's parity rule of
+   2026-12-11 01:06 UTC), so a seed's picks are the same in the single offline file and on Pages.
    forSeed(playerSeed) → {beds: [clip ids], rooms: [clip ids], maskerKinds: [group ids], maskerBeds: [clip ids],
    eventKinds: [kinds], groups: {beds, rooms, maskerKinds, eventKinds: [group ids]}}: deterministic; the picks are
    uniform and independent per dimension. has(playerSeed, clipId) and kindHeld(playerSeed, kind) for the draws. */
@@ -18,20 +20,27 @@
 
   var FALLBACK_EVENTS = [{ id: 'horn', kinds: ['horn'] }, { id: 'alarm', kinds: ['alarm'] }, { id: 'impact', kinds: ['impact'] }, { id: 'crowd-burst', kinds: ['cheer', 'laugh'] }];
   var LAB_ONLY = ['bark', 'bell', 'chirp'];
+  // bed categories never held out (tools/audio/heldout.py NO_HOLD: a music bed's piece also plays inside the party and
+  // bar scenes, so a held-out music bed would still be trained)
+  var NO_HOLD = { music: 1 };
   var CACHE = {}, TABLE = null, TABLE_SIG = null;
 
   function tagOf(c, pre) { var t = (c.tags || []).filter(function (x) { return typeof x === 'string' && x.indexOf(pre) === 0; })[0]; return t ? t.slice(pre.length) : null; }
   /** The table in force: data/heldout.js, else the same rules on the manifest (memoised per manifest). */
   function table() {
-    var D = ES.data || {}, man = (D.manifest && D.manifest.clips) || {}, sig = (D.manifest && D.manifest.version) + ':' + Object.keys(man).length + ':' + !!D.heldout;
+    var D = ES.data || {}, man = (D.manifest && D.manifest.clips) || {}, P0 = D.packs || {};
+    var sig = (D.manifest && D.manifest.version) + ':' + Object.keys(man).length + ':' + !!D.heldout + ':' + Object.keys(P0).filter(function (p) { return P0[p] && P0[p].single === false; }).join(',');
     if (TABLE && TABLE_SIG === sig) return TABLE;
     TABLE_SIG = sig; CACHE = {};
     if (D.heldout && D.heldout.beds) return (TABLE = D.heldout);
     var packs = D.packs || {}, first = function (p) { return packs[p] && packs[p].stage === 'first'; };
+    // only packs every build carries (the parity rule): a web-only pack's clips neither form a group nor count toward
+    // the categories and sizes a group must leave
+    var webOnly = function (p) { return !!(packs[p] && packs[p].single === false); };
     var scenes = {}, perCat = {}, rooms = {}, perSize = {}, lang = {};
     Object.keys(man).forEach(function (id) {
       var c = man[id];
-      if (!c || c.set !== 'train') return;
+      if (!c || c.set !== 'train' || webOnly(c.pack)) return;
       if (c.kind === 'bed') {
         var lg = tagOf(c, 'lang:');
         if (lg) { (lang[lg] = lang[lg] || []).push(id); return; }
@@ -44,7 +53,7 @@
         (perSize[c.room.size] = perSize[c.room.size] || {})[key] = 1;
       }
     });
-    var bedGroups = Object.keys(scenes).sort().filter(function (sc) { return Object.keys(perCat[scenes[sc].category]).length >= 2 && !scenes[sc].first; })
+    var bedGroups = Object.keys(scenes).sort().filter(function (sc) { return Object.keys(perCat[scenes[sc].category]).length >= 2 && !scenes[sc].first && !NO_HOLD[scenes[sc].category]; })
       .map(function (sc) { return { id: 'scene:' + sc, category: scenes[sc].category, items: scenes[sc].items.sort() }; });
     var roomGroups = Object.keys(rooms).sort().filter(function (k) { return Object.keys(perSize[rooms[k].size] || {}).length >= 2; })
       .map(function (k) { return { id: 'room:' + k, label: rooms[k].label, size: rooms[k].size, items: rooms[k].items.sort() }; });
