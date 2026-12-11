@@ -30,3 +30,18 @@
   (../stimwork/s12/chain2.sh). Pack 'conversation2' (layout.CONV2_FROM) so the budget can split by pack.
 - Task 8 prepared: tools/audio/asr_recheck.py (padded second pass on every shipped training speech clip, Whisper on
   the flips, fragile = both miss, strict re-takes; render_phrases `strict`).
+
+## 2026-12-11 00:29 UTC — publish 1 committed (186aaa3)
+- Published: pack 'events' (387 clips: 313 callouts, 74 shouts; 1.092 MB of MP3), 'music' (4 beds), 'scenes'
+  (7 beds), data/heldout.js; manifest 2,840 clips; validate 0 errors (31 warnings: Repair length ratios, beds under
+  60 s); unit tests engine-packs and engine-follow pass after the new bed packs were tagged like 'beds' (crowd, echo,
+  far; Conversation reads beds through the engine's TARGETS). data/phon.js unchanged (registry keeps the published
+  file when the vocab and cast names are unchanged: the rebuild was killed twice for memory on the busy machine).
+- Conversation: 60 of 64 new exchanges voiced in pass 1; conv-073, 075, 094, 110 re-texted after recogniser misses
+  ("Thai one" heard as "Taiwan", "cola", "backup"); 18 questions re-worded where the answer was the stock answer to
+  its question alone (R17 amended: e.g. "changed the bulb", "extra cheese", "the belt snapped", "glasses for
+  reading"), their turns re-voiced in the same voices in pass 2. Every new question is PENDING (practice) until the
+  lead's isolated readers (sheets from tools/audio/conv_blind.py, ../stimwork/s12/conv-blind).
+- Running (all under the lock): crowds (5 languages), Conversation pass 2, event retry pass.
+- Rooms: the lead's rule: synthesised fallback (tools/audio/synth_rooms.py, pyroomacoustics) at 03:00 UTC if the
+  owner has not opened speech.fit.vutbr.cz; one test response checked (living room, 2.5 m: T_mid 0.41 s).

@@ -8,7 +8,8 @@ Rules for a group to be eligible (checked here, and again by validate.py):
 - beds: one recorded scene (every window of one recording place: tag `scene:<code>`). Never a scene whose bed
   category has no other scene (holding it out would empty the category), never a scene with a bed in a 'first'
   pack (a new player's first day draws only from those), never a probe bed. A seed takes at most one group per bed
-  category (`maxPerCategory`), so any `pick` groups together leave every category at least one scene.
+  category (`maxPerCategory`), so any `pick` groups together leave every category at least one scene. Music beds
+  are never held out (NO_HOLD: their pieces also play inside the party and bar scenes).
 - rooms: one measured room (all its distances). Never the only measured room of its size word (small, medium, large,
   hall), so Far keeps every size.
 - maskerKinds: other-language crowds by language (tag `lang:<code>`); any one held out leaves at least three.
@@ -27,6 +28,10 @@ sys.path.insert(0, __import__('os').path.dirname(__file__))
 from common import STAGE, WORK, Log, utc_now, write_js  # noqa: E402
 
 PICK = {'beds': 2, 'rooms': 1, 'maskerKinds': 1, 'eventKinds': 1}
+# bed categories never held out: a music bed's piece also plays inside the party and bar scenes (scenes.py), so a
+# held-out music bed would still be trained (the scenes stay eligible: their crowd recordings, clatter and room are
+# their own, and the music in them sits 3-10 dB under the crowd)
+NO_HOLD = {'music'}
 EVENT_GROUPS = [('horn', ['horn']), ('alarm', ['alarm']), ('impact', ['impact']), ('crowd-burst', ['cheer', 'laugh'])]
 LAB_ONLY = ['bark', 'bell', 'chirp']
 NEVER = {'siren': "the owner's own example (the ambulance)", 'callout': 'carries notice-then-return (C2)',
@@ -69,7 +74,8 @@ def build(clips, first):
     for sc, d in scenes.items():
         per_cat.setdefault(d['category'], set()).add(sc)
     bed_groups = [{'id': f'scene:{sc}', 'category': d['category'], 'items': sorted(d['items'])}
-                  for sc, d in sorted(scenes.items()) if len(per_cat[d['category']]) >= 2 and not d['first']]
+                  for sc, d in sorted(scenes.items())
+                  if len(per_cat[d['category']]) >= 2 and not d['first'] and d['category'] not in NO_HOLD]
     for combo in itertools.combinations(bed_groups, PICK['beds']):
         if len({g['category'] for g in combo}) < len(combo):
             continue                                     # at most one group per category (maxPerCategory)

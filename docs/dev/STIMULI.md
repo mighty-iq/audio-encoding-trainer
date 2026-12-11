@@ -408,7 +408,8 @@ Event speech (plan B1; contract §2.2 kinds `callout`, `shout`; content_events.p
   can hold events). Two takes passed at render and failed the pack's second pass (B-11's margin): dropped.
 
 Held-out tables (plan D3; heldout.py -> data/heldout.js; validate.heldout_checks): beds by recorded scene (never the
-only scene of a category, never a first-pack bed, at most one per category per seed), rooms by measured room (never
+only scene of a category, never a first-pack bed, at most one per category per seed; never a music bed, whose piece
+also plays inside the party and bar scenes), rooms by measured room (never
 the only room of a size), masker kinds = the other-language crowds by language, event kinds horn / alarm / impact /
 crowd burst (Lab only for everyone: bark, bell, chirp; never held out: siren, callout, shout, jump). `pick` groups per
 dimension (beds 2, rooms 1, masker kinds 1, event kinds 1), drawn by the engine from the player's seed.

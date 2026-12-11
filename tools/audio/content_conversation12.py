@@ -26,15 +26,15 @@ EXCHANGES12 = [
     ('conv-072', 'a lift to work', 'ABAB', [
         'My car is at the garage, can you drive me to the office?',
         'Sure, but I leave at seven, not eight.',
-        "That's fine, I start at nine today.",
+        "That's fine, I start at ten today.",
         "Then I'll pick you up outside the bakery."], [
-        ('At what time does the driver leave?', 'seven', ['eight', 'nine', 'six'], 1),
+        ('At what time does the driver leave?', 'seven', ['eight', 'ten', 'six'], 1),
         ('Where will someone be picked up?', 'bakery', ['garage', 'office', 'station'], 3),
-        ('At what time does someone start work?', 'nine', ['seven', 'eight', 'ten'], 2)]),
+        ('At what time does someone start work?', 'ten', ['seven', 'eight', 'nine'], 2)]),
     ('conv-073', 'a dinner booking', 'ABCA', [
         'I chose the Italian place for dinner tonight.',
         'I thought we said the Thai restaurant by the canal.',
-        'The Thai one is shut on Mondays, and the Indian is full.',
+        'The Thai place is shut on Mondays, and the Indian is full.',
         'Fine, after dinner we can walk to the river, not the park.'], [
         ('Which restaurant did someone choose?', 'italian', ['thai', 'indian', 'french'], 0),
         ('Which restaurant is full?', 'indian', ['italian', 'thai', 'chinese'], 2),
@@ -47,12 +47,12 @@ EXCHANGES12 = [
         ('Where is the market now?', 'park', ['square', 'church', 'harbor'], 0),
         ('Which stall is twice as big?', 'cheese', ['honey', 'bread', 'fruit'], 2)]),
     ('conv-075', 'a broken washing machine', 'ABCB', [
-        "The washing machine won't spin, the drum just sits there.",
+        "The washing machine hasn't spun since Saturday, the drum just sits there.",
         'Check the filter at the bottom, mine was full of fluff.',
-        'Or the belt has gone, ours snapped last spring.',
-        "I'll call the repair man if it's not the filter."], [
+        'It could be the belt, mine went last Friday.',
+        "I'll call the repair man on Monday if it's not the filter."], [
         ('What does someone say to check?', 'filter', ['belt', 'drum', 'hose'], 1),
-        ('What snapped last spring?', 'belt', ['filter', 'drum', 'door'], 2)]),
+        ('On which day will someone call the repair man?', 'monday', ['saturday', 'friday', 'tuesday'], 3)]),
     ('conv-076', 'driving lessons', 'ABAB', [
         'How are the driving lessons going?',
         'Parking is fine, but the hills scare me, not the traffic.',
@@ -106,17 +106,17 @@ EXCHANGES12 = [
         "This month's book club pick is a mystery set in Venice.",
         'I preferred the spy novel set in Paris that we read in autumn.',
         'The poetry one about Rome was the worst, I gave up.',
-        'We meet at the library this time, not the cafe or the pub.'], [
+        'We meet at the pub this time, not the cafe or the library.'], [
         ('Where is the mystery set?', 'venice', ['paris', 'rome', 'vienna'], 0),
         ('Which book did someone prefer?', 'spy', ['poetry', 'mystery', 'romance'], 1),
-        ('Where do they meet this time?', 'library', ['cafe', 'pub', 'school'], 3)]),
+        ('Where do they meet this time?', 'pub', ['cafe', 'library', 'school'], 3)]),
     ('conv-084', 'fixing a bike', 'ABAB', [
         'My bike chain keeps slipping when I go up hills.',
         'It might be the gears, or the cable.',
-        "The brakes are squeaking too, so I'll take it to the shop.",
+        "The pedals are squeaking too, so I'll take it to the shop.",
         'The shop by the station fixed my wheels cheaper than the one in town.'], [
-        ('What keeps slipping?', 'chain', ['gears', 'cable', 'pedals'], 0),
-        ('What is squeaking?', 'brakes', ['chain', 'gears', 'wheels'], 2)]),
+        ('What keeps slipping?', 'chain', ['gears', 'cable', 'brakes'], 0),
+        ('What is squeaking?', 'pedals', ['chain', 'gears', 'wheels'], 2)]),
     ('conv-085', 'a bad cold', 'ABCA', [
         "I've had this cold since Tuesday and I can't stop sneezing.",
         'Honey and lemon helped me more than anything from the chemist.',
@@ -152,7 +152,7 @@ EXCHANGES12 = [
         'A taxi from the bridge would be quicker than waiting in the cold.',
         "Let's share a taxi, it's cheaper than two tickets."], [
         ('Where does the night bus leave from?', 'square', ['station', 'bridge', 'market'], 1),
-        ('What has gone?', 'train', ['bus', 'taxi', 'tram'], 0)]),
+        ('Where would a taxi come from, according to one of them?', 'bridge', ['square', 'station', 'market'], 2)]),
     ('conv-090', 'people moving in', 'ABCA', [
         'A family moved into the empty house across the road on Monday.',
         'I saw a piano and a fridge going in.',
@@ -161,12 +161,12 @@ EXCHANGES12 = [
         ('What did someone see going in?', 'piano', ['fridge', 'sofa', 'bed'], 1),
         ('On which day will they take a cake?', 'saturday', ['sunday', 'monday', 'friday'], 3)]),
     ('conv-091', 'a humming fridge', 'ABAB', [
-        'The fridge has started humming loudly at night.',
+        'The freezer has started humming loudly at night.',
         'Ours did that, the fan at the back was full of dust.',
-        'I cleaned the vents, but the noise is louder than the freezer.',
+        "I cleaned the vents, but it's louder than the fridge now.",
         "Then call the shop, it's under warranty for a year."], [
         ('What was full of dust?', 'fan', ['vents', 'freezer', 'motor'], 1),
-        ('What has started humming?', 'fridge', ['freezer', 'fan', 'oven'], 0)]),
+        ('What has started humming?', 'freezer', ['fridge', 'fan', 'oven'], 0)]),
     ('conv-092', 'the choir', 'ABCA', [
         'The choir is singing at the town hall on Friday.',
         'I thought it was the church on Saturday.',
@@ -211,10 +211,10 @@ EXCHANGES12 = [
         ('Which windows will be cleaned this month?', 'front', ['back', 'side', 'top'], 3)]),
     ('conv-098', 'an eye test', 'ABCA', [
         'My eye test is on Thursday at the shop in town.',
-        'Mine said I need glasses for reading, not driving.',
+        'Mine said I need glasses for driving, not reading.',
         "I got contact lenses last year, they're easier for sport.",
         "I'd rather have frames, I'd lose anything that small."], [
-        ('What does someone need glasses for?', 'reading', ['driving', 'sport', 'computers'], 1),
+        ('What does someone need glasses for?', 'driving', ['reading', 'sport', 'computers'], 1),
         ('What did someone get last year?', 'lenses', ['glasses', 'frames', 'drops'], 2)]),
     ('conv-099', 'the tennis club', 'ABAB', [
         'The tennis club has courts free on Wednesday from five.',
@@ -252,19 +252,19 @@ EXCHANGES12 = [
         ('What is the art class doing this term?', 'portraits', ['landscapes', 'pottery', 'sculpture'], 0),
         ('What did someone like better?', 'pottery', ['painting', 'portraits', 'drawing'], 1)]),
     ('conv-104', 'a pizza order', 'ABCB', [
-        "Let's order pizza, I'll have mushroom with extra cheese.",
+        "Let's order pizza, I'll have mushroom with extra olives.",
         'Ham and pineapple for me, and garlic bread.',
         "I'll share a pepperoni with anyone who wants some.",
         'The place on the corner delivers in half an hour.'], [
         ('Which pizza will someone share?', 'pepperoni', ['mushroom', 'pineapple', 'vegetable'], 2),
-        ('What does someone want extra of on their pizza?', 'cheese', ['garlic', 'ham', 'olives'], 0)]),
+        ('What does someone want extra of on their pizza?', 'olives', ['garlic', 'ham', 'cheese'], 0)]),
     ('conv-105', 'a broken lamp', 'ABAB', [
         'The lamp in the hall flickers and then goes off.',
         'The one in the kitchen did that, it was the switch.',
-        "I changed the bulb, so it's the plug or the wire.",
+        "I replaced the plug, so it's the bulb or the wire.",
         "Don't touch it, a friend who fixes them comes on Monday."], [
         ('What was the problem with the kitchen lamp?', 'switch', ['bulb', 'plug', 'wire'], 1),
-        ('What did someone change?', 'bulb', ['switch', 'plug', 'wire'], 2)]),
+        ('What did someone replace?', 'plug', ['switch', 'bulb', 'wire'], 2)]),
     ('conv-106', 'the post office', 'ABCA', [
         'I need to post this parcel to my aunt, not my cousin.',
         'The post office in the village closes at noon on Saturdays.',
@@ -295,11 +295,11 @@ EXCHANGES12 = [
         ('On which day should the post be brought in?', 'friday', ['monday', 'wednesday', 'sunday'], 2)]),
     ('conv-110', 'the street party', 'ABCA', [
         'The street party is in June this year, not July.',
-        'Last year in May it rained, so book the church hall as a backup.',
+        'Last year in May it rained, so reserve the church hall as well.',
         'I can lend a gazebo, and the school has tables.',
         'Great, and the band from the pub has offered to play.'], [
         ('In which month is the street party?', 'june', ['july', 'may', 'august'], 0),
-        ('What can be booked as a backup?', 'hall', ['gazebo', 'school', 'pub'], 1)]),
+        ('What should be reserved as well?', 'hall', ['gazebo', 'school', 'pub'], 1)]),
     ('conv-111', 'a cooking contest', 'ABAB', [
         'I entered the cooking contest at the fair with my apple pie.',
         'Last year a lemon tart won, and a plum crumble came second.',
@@ -346,38 +346,38 @@ EXCHANGES12 = [
     ('conv-117', 'a train ticket', 'ABCA', [
         'A return ticket to the coast costs less if you book on Monday.',
         'I booked mine on Sunday and paid half again.',
-        'The rail card saves a third, I use it every Friday.',
-        "Then I'll get the rail card, the coach card only saves a quarter."], [
+        'The rail card saves a quarter, I use it every Friday.',
+        "Then I'll get the rail card, the coach card only saves a third."], [
         ('On which day is booking cheaper?', 'monday', ['sunday', 'friday', 'tuesday'], 0),
-        ('How much does the rail card save?', 'third', ['half', 'quarter', 'fifth'], 2)]),
+        ('How much does the rail card save?', 'quarter', ['half', 'third', 'fifth'], 2)]),
     ('conv-118', 'the tailor', 'ABAB', [
-        'The tailor can shorten my trousers by Thursday.',
+        'The tailor can shorten my coat by Thursday.',
         'Mine took two weeks to let out a jacket.',
-        "He also fixes zips and collars, so I'll bring my coat.",
-        'Ask him about the hem on my dress too.'], [
-        ('What can the tailor shorten by Thursday?', 'trousers', ['jacket', 'coat', 'dress'], 0),
-        ('What should the tailor be asked about on the dress?', 'hem', ['zips', 'collars', 'pockets'], 3)]),
+        "He also fixes zips and collars, so I'll bring my trousers.",
+        'Ask him about the pockets on my dress too.'], [
+        ('What can the tailor shorten by Thursday?', 'coat', ['jacket', 'trousers', 'dress'], 0),
+        ('What should the tailor be asked about on the dress?', 'pockets', ['zips', 'collars', 'hem'], 3)]),
     ('conv-119', 'the climbing wall', 'ABCA', [
         "The climbing wall opens at six, but it's busy until eight.",
         "I go on Tuesdays, the beginners' class is on Thursdays.",
-        "On Mondays it's quiet, and they rent shoes at the desk.",
+        "On Mondays it's quiet, and they rent harnesses at the desk.",
         "I'll go on a Monday then, with my own rope and chalk."], [
         ('On which days does someone go climbing?', 'tuesdays', ['thursdays', 'mondays', 'fridays'], 1),
-        ('What do they rent at the desk?', 'shoes', ['chalk', 'rope', 'helmets'], 2)]),
+        ('What do they rent at the desk?', 'harnesses', ['chalk', 'rope', 'shoes'], 2)]),
     ('conv-120', 'a rainy holiday', 'ABAB', [
         'It rained every day of our holiday in Scotland.',
-        'We had the same in Wales, so we visited castles.',
+        'We had the same in Wales, so we visited caves.',
         'We spent most days in the museums and the cinema.',
         "Next year let's try Spain, or at least the coast."], [
         ("Where was someone's rainy holiday?", 'scotland', ['wales', 'spain', 'ireland'], 0),
-        ('What did someone visit in Wales?', 'castles', ['museums', 'cinema', 'gardens'], 1)]),
+        ('What did someone visit in Wales?', 'caves', ['museums', 'cinema', 'castles'], 1)]),
     ('conv-121', 'lunch at work', 'ABCA', [
         'The canteen has soup today, but I brought a salad.',
-        "I'm getting noodles from the bar by the bank.",
+        "I'm getting noodles from the van by the bank.",
         "The sandwich shop is better, and it's closer.",
         "Bring me back a coffee, I've got a meeting soon."], [
         ('What does the canteen have today?', 'soup', ['salad', 'noodles', 'pasta'], 0),
-        ('Where is someone getting noodles from?', 'bar', ['shop', 'canteen', 'cafe'], 1)]),
+        ('Where is someone getting noodles from?', 'van', ['shop', 'canteen', 'cafe'], 1)]),
     ('conv-122', 'the vet', 'ABAB', [
         'The vet says the dog should eat less and walk more.',
         'Ours was the same, we switched from biscuits to fish.',
@@ -394,11 +394,11 @@ EXCHANGES12 = [
         ('Where are the shelves going up?', 'hall', ['kitchen', 'garage', 'bedroom'], 0)]),
     ('conv-124', 'a magic show', 'ABAB', [
         'The magic show at the theater starts at seven.',
-        'The kids are hoping for the rabbit trick, not the cards.',
-        'The doves were the best part when I went.',
+        'The kids are hoping for the dove trick, not the cards.',
+        'The rabbit was the best part when I went.',
         "We'll sit at the front, near the stage."], [
-        ('Which trick are the kids hoping for?', 'rabbit', ['cards', 'doves', 'rope'], 1),
-        ('What was the best part for someone?', 'doves', ['rabbit', 'cards', 'juggling'], 2)]),
+        ('Which trick are the kids hoping for?', 'dove', ['cards', 'rabbit', 'rope'], 1),
+        ('What was the best part for someone?', 'rabbit', ['dove', 'cards', 'juggling'], 2)]),
     ('conv-125', 'the night market', 'ABCA', [
         'The night market opens on Fridays in the old square.',
         'The dumplings are the best thing there, better than the tacos.',
@@ -428,18 +428,18 @@ EXCHANGES12 = [
         ('On which tree did someone hang a bird feeder?', 'apple', ['pear', 'plum', 'cherry'], 0),
         ('What scares off the little birds?', 'magpies', ['squirrels', 'sparrows', 'cats'], 2)]),
     ('conv-129', 'an old radio', 'ABCB', [
-        'My grandfather left me his old radio, it was in the attic.',
+        'My aunt left me her old radio, it was in the cellar.',
         'Those valve radios are worth a lot to collectors.',
         'My uncle had one, it sat in the garage for years.',
         'Take it to the fair in the church hall, my father sells there.'], [
-        ('Where was the radio?', 'attic', ['garage', 'hall', 'shed'], 0),
-        ('Who left someone the radio?', 'grandfather', ['uncle', 'father', 'grandmother'], 0)]),
+        ('Where was the radio?', 'cellar', ['garage', 'hall', 'attic'], 0),
+        ('Who left someone the radio?', 'aunt', ['uncle', 'father', 'grandmother'], 0)]),
     ('conv-130', 'a tea party', 'ABAB', [
         "For the tea party I'll bake scones and a sponge.",
         "I'll bring jam and cream, and some sandwiches.",
         'We need another teapot, ours with birds and leaves is too small.',
         'My aunt has a big one with roses on it.'], [
-        ('What will someone bake?', 'scones', ['jam', 'sandwiches', 'biscuits'], 0),
+        ('What will someone make for the tea party?', 'scones', ['jam', 'sandwiches', 'biscuits'], 0),
         ('What is on the big teapot?', 'roses', ['birds', 'leaves', 'stripes'], 3)]),
     ('conv-131', 'a busy weekend', 'ABCA', [
         'This weekend I have a wedding on Saturday and a christening on Sunday.',
