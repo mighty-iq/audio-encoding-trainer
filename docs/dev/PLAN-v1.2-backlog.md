@@ -58,3 +58,26 @@ and 4 builders but I found no line saying each was closed.
 
 The RV11b-claims Low items C11 (yardstick card wording after a tier move) was not re-found open or fixed in my
 check; treat it as unverified with the list above.
+
+## Status during the 1.2 build (lead, from builder reports; 2026-12-11 01:13 UTC; the M7 reviews verify)
+
+| Item | Status |
+|---|---|
+| B-01 | Done: engine side (engine12, 7eaa19e; Echo's typed share 0 → 14.3 % in sims), answer boxes (shell12, 67be7c9) |
+| B-02 | Closed by design (DECISIONS 2026-12-11 01:13 UTC): the level counts what a player handles now and makes no growth claim |
+| B-03 | Done: gap responder 0.40 → 0.24–0.27 (engine12, item side); renderer (audio12) |
+| B-04 | On the web: conversation2 adds 64 exchanges (stimuli12, pass 2 running); the offline file keeps the 69 (B-06) |
+| B-05 | Unchanged: lilt stays behind the owner's blind check |
+| B-06 | Decided (DECISIONS 2026-12-11 01:06 UTC); wired in 8671671 (30.96 MB); parity12 running |
+| B-07 | Open: +0.022 for stalled players, Far/Repair/Crowd +0.04 for mixed learners (engine12); for M7 |
+| B-08 | Done: store v3, three-year peak 2.02 M of 2.2 M characters (shell12, 6732bd7) |
+| B-09 | Open: crowd.tmr +1.05 / +1.25 steps for stalled players (engine12, three tries recorded); for M7 |
+| B-10 | Done (engine12): two-candidate hedging right 0 % in every exercise |
+| B-11 | Running: padded recogniser pass (stimuli12) |
+| B-12 | Documented at the six-option extras (engine12, js/engine/items/common.js) |
+| B-13, B-14, B-18 | Done (shell12, 3e68416) |
+| B-15 | Done: sitting days in stage.js, path.js, plateau.js and the 1.2 modules (engine12); marks by sitting day (game12) |
+| B-16 | Done (shell12, 836b32d) |
+| B-17 | Not reported by any builder; for the M7 claims and science reviews |
+| B-19 | Done (game12): news lines through the R16 window, no growth claims |
+| B-20 | Owner only (unchanged) |
