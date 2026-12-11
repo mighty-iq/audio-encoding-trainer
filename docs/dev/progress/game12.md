@@ -67,3 +67,12 @@ Tests: tests/unit/game-v12.test.mjs; tests/e2e/game_v12.py (Wild Night, Storm, p
   rows in the level window (gbuf, west). The weathered line keeps the set's count when a milestone is crossed.
 - Browser: `run_all.py --only=game` 435/437 before these two fixes; `game_all.py --held session v12` 245/245 after.
   Unit game-v12, growth, hooks, v11: 53/53.
+
+## 2026-12-11 00:31 UTC — done for M5 (commits c84db8d, cd8c944, b6be5cf + this note)
+- Unit: `node tests/unit/run.mjs game` 106/106 (calibration numbers unchanged from the 1.1 baseline: B-15 and B-19 do
+  not move them); core + game 247/247 earlier. Browser: `run_all.py --only=game` 437/437 (screens, weekly, session,
+  v11, v12; v12 = 224 checks with the real Wild Night stop and pressure run). `build-index.mjs --check` clean;
+  `tools/privacy_check.py` clean.
+- Storm's text names what the engine does: the place switches on half the trials or on every one, drawn per set.
+- Open for others: shell12's Home index row for 'wild' still says "changing every trial" (asked to say "mixed all
+  night"); engine12 weighs featured kinds, not places (places drawn, not named).

@@ -13,7 +13,7 @@
   ES.game = ES.game || {};
   var STORM = {
     when: 'Right when the normal sets feel settled and you want everything at once.',
-    what: 'Everything at once: places switch between trials, the crowd swells, voices join and templates change, mixed at random, in the exercises past their first stage of variety. The others play as Edge.',
+    what: 'Everything at once: the place switches between trials (on half of them, or on every one, drawn for each set), the crowd swells, voices join, and in Crowd who to report may come after the sound, all mixed at random, in the exercises past their first stage of variety. The others play as Edge.',
     keeps: 'Storm trials train your ear but never move your levels or your rungs.'
   };
   var ORDER = ['crowd', 'conversation', 'far', 'echo', 'strange', 'repair'];
