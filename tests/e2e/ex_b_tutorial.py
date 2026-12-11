@@ -50,6 +50,22 @@ def tutorial(page, ex, rep, miss=False):
                 click(page, '.tut-card [data-continue]')
                 time.sleep(0.15)
                 continue
+        elif ex == 'seek' and page.locator('.tut-show .tr-body').count() and (C.seek_peek(page) or {}).get('phase') == 'ready':
+            # 1.2 B-16: the practice board is a hands-on step of the tutorial (a straight line; a miss: Try again or Go on)
+            first = 'hands' not in shots
+            shots.add('hands')
+            pk = TRC.trace_board(page, rep, 'seek: hands-on practice board' + ('' if first else ' again'), fail=miss and first)
+            rep.check('seek: the hands-on board is the practice line', bool(pk) and pk['practice'] and pk['board']['corners'] == 0, pk and pk.get('board'))
+            if miss and first and pk:
+                rep.check('seek: an unfinished practice board offers Try again', page.locator('.tut-show [data-next]').first.inner_text().strip() == 'Try again',
+                          page.locator('.tut-show [data-next]').first.inner_text())
+            elif pk:
+                rep.check('seek: a finished practice board leads to the set', page.locator('.tut-show [data-next]').first.inner_text().strip() == 'Start the set',
+                          page.locator('.tut-show [data-next]').first.inner_text())
+                C.shot(page, 'seek-practice-feedback')
+            click(page, '.tut-show [data-next]')
+            time.sleep(0.3)
+            continue
         elif page.locator('.tut-show [data-continue]').count():
             # fix3-ui (FRESH-B H1): Seek's marked example (the voice on the path, then off it) ends with Continue
             if 'show' not in shots:
@@ -152,17 +168,11 @@ def run_one(browser, url, ex, rep, miss=False):
           if (t.ex !== 'echo' || t.route !== 'tutorial' || seen[t.id]) return false; seen[t.id] = 1; return true; }).map(function (t) { return t.text; }); }""")
         rep.check('echo: every tutorial step plays a new message', len(texts) >= 3 and len(set(texts)) == len(texts), texts)
     if ex == 'seek':
+        # 1.2 B-16: the practice was the tutorial's hands-on step; the set starts with a scored board
         page.wait_for_function("() => (ES.core.router.current() || {}).name === 'play'", timeout=10000)
-        pk = TRC.trace_board(page, rep, 'seek: practice board', fail=miss)
-        rep.check('seek: the first board is the practice line', bool(pk) and pk['practice'] and pk['board']['corners'] == 0, pk and pk.get('board'))
-        if miss and pk:
-            rep.check('seek: an unfinished practice board offers Try again', page.locator('[data-next]').first.inner_text().strip() == 'Try again')
-            click(page, '[data-next]')
-            pk = TRC.trace_board(page, rep, 'seek: practice board again')
-        rep.check('seek: the practice board is finished', page.evaluate("() => (document.querySelector('.tr-body .fb-head') || {}).getAttribute ? document.querySelector('.tr-body .fb-head').getAttribute('data-finished') : null") == '1')
-        C.shot(page, 'seek-practice-feedback')
+        pk = TRC.wait(page, lambda p: p.get('board') and p['phase'] == 'ready', 15)
+        rep.check('seek: the set starts with a scored board (no second practice)', bool(pk) and pk.get('board') and not pk['practice'], pk and pk.get('practice'))
         dt = time.time() - t0
-        click(page, '[data-next]')
     rep.check(ex + ': played correctly within %d s of simulated play' % LIMIT_S, dt is not None and dt <= LIMIT_S, '%.1f s' % (dt or -1))
     # the set
     page.wait_for_function("() => (ES.core.router.current() || {}).name === 'play'", timeout=10000)

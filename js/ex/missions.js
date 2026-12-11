@@ -43,7 +43,14 @@
       why: 'In a lab study a 30° head turn did not get in the way of lip-reading, and for cochlear-implant users turning and lip-reading together were reported to improve scores by up to 9 dB.' },
     { id: 'newvoice', title: 'Get to know a voice', sit: 'unusual', helped: null,
       what: 'Before a noisy evening, spend ten quiet minutes talking with the person you will most want to hear there.',
-      why: 'In one study a voice heard for only about ten minutes of a who-is-talking task was already easier to follow against another talker, and in another a familiar voice raised scores by about 10 points.' }
+      why: 'In one study a voice heard for only about ten minutes of a who-is-talking task was already easier to follow against another talker, and in another a familiar voice raised scores by about 10 points.' },
+    // 1.2 (PLAN-v1.2 B8, C1; engine12: Missions has no rendered trials, so its surprise part is a real-world mission):
+    // R18 §1.2 (a salient sound pulls attention off a stream for about a second), §2.2 (back within 0.6–1.3 s with a
+    // distinctive voice, 1–2.5 s on location alone), §8.8 and R19 §8.3 (bridging: ask for the lost bit). Text only: no
+    // sound plays, so it is for everyone, surprises on or off.
+    { id: 'thread', title: 'Hold the thread', sit: 'loud', helped: 'asked',
+      what: 'When something loud cuts into a conversation (a truck going by, a cheer, a dropped tray), keep your eyes on the talker and listen for their voice as the noise fades: its pitch and timbre first. Then ask only for the bit you lost.',
+      why: 'In lab studies a sudden sound pulled attention away for about a second. When the voice sounded different from the others, listeners were back on it within about a second; going only by where it was took longer. Asking for the lost piece keeps the rest of what you heard. This mission carries the surprise sets into real conversations.' }
   ];
   var HELPED = [['yes', 'It helped'], ['unsure', 'Not sure'], ['no', 'It did not']];
 

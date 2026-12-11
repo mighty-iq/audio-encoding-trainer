@@ -365,16 +365,48 @@
   M.weeks = { state: function () { return TR() ? traceState().weeks : null; }, line: function () { return TR() ? weekLine(traceState()) : ''; }, sitting: sitting };
 
   /* ---- tutorial: a caption, a marked example (fix3-ui, FRESH-B H1: the voice on the path, then off it, about 10 s), how
-     to move and how a board ends; the practice board follows in the set. Strategy cards, venues. ---- */
-  M.tutorialShow = function (step, host, cfg) { return TV() && TR() ? TV().example(host, cfg) : null; };
+     to move and how a board ends, then the practice board as a hands-on step (1.2 B-16). Strategy cards, venues. ---- */
+  M.tutorialShow = function (step, host, cfg) {
+    if (step && step.hands) return handsOn(host, cfg);
+    return TV() && TR() ? TV().example(host, cfg) : null;
+  };
+  /* 1.2 B-16 (FRESH-C-11: with a miss a new player needed 2:00–2:20 to the first scored board): the practice board is a
+     hands-on step of the tutorial itself (a straight path; nothing counts). A miss offers one more try or Go on; either
+     way it counts as the practice, so the set starts with a scored board (traceState().prac). The handle forwards
+     pause, resume and abort to the board on screen. */
+  function handsOn(host, cfg) {
+    var T = TR(), V = TV();
+    if (!T || !V) return null;
+    var res, done = new Promise(function (r) { res = r; }), cur = null, aborted = false, hp = false;
+    try { hp = !!((ES.core.store.peek('profile') || {}).settings || {}).headphones; } catch (e) { hp = false; }
+    function passed() { var st = traceState(); st.prac = Math.max(1, st.prac || 0); st.at = Date.now(); T.save(lrn(), st); saveL(); }
+    function go(attempt) {
+      var seed = 'seek-trace-practice:' + attempt, b = null;
+      try { b = T.board(ES.core.rng(seed), T.fresh(), { practice: true, seed: seed, headphones: hp, learner: lrn() }); } catch (e) { report('trace.hands', e); }
+      if (!b || !b.live) { res({}); return; }
+      cur = V.run(host, b, { practice: true, onResult: function (r) { if (r.correct || attempt >= 2) passed(); return { notes: [] }; },
+        nextLabelFor: function (r) { return !r.correct && attempt < 2 ? 'Try again' : (cfg && cfg.next) || 'Continue'; },
+        altLabelFor: function (r) { return !r.correct && attempt < 2 ? 'Go on' : null; } });
+      cur.done.then(function (o) {
+        if (aborted || !o || o.aborted) { res({ aborted: true }); return; }
+        if (o.alt) { passed(); res({}); return; }
+        if (o.result && !o.result.correct && attempt < 2) { go(attempt + 1); return; }
+        res({});
+      });
+    }
+    go(1);
+    return { done: done, pause: function () { if (cur && cur.pause) cur.pause(); }, resume: function () { if (cur && cur.resume) cur.resume(); },
+      abort: function () { aborted = true; if (cur && cur.abort) cur.abort(); res({ aborted: true }); } };
+  }
   function touchy() { try { return !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } }
   function steps() {
     var move = touchy() ? 'Put your finger on the start ring and slide.' : 'Press on the start ring and drag with the mouse, or press an arrow key: the arrow keys move you.';
     return [
       { kind: 'caption', minMs: 3000, then: 'tap', text: 'Seek has two games. The main one is Trace: a voice talks in a noisy crowd, and it sounds clearest along a hidden path.' },
       { kind: 'show', text: 'Listen: on the path the voice is clear; off the path it fades into the crowd.' },
-      { kind: 'caption', minMs: 3000, then: 'tap', text: 'On a board the path is hidden. ' + move + ' Where the voice fades, sweep a little to each side and follow it where it is clearest.' },
-      { kind: 'caption', minMs: 3000, then: 'tap', text: 'A board ends by itself at the end of the path, or when its time runs out: a thin bar shows the time left. The practice board is a straight line; later paths turn corners.' }
+      // B-16: one caption instead of two, then the practice board as a hands-on step
+      { kind: 'caption', minMs: 3000, then: 'tap', text: 'On a board the path is hidden. ' + move + ' Where the voice fades, sweep a little to each side. A board ends at the end of the path or when the thin time bar runs out.' },
+      { kind: 'show', hands: true, next: 'Start the set', text: 'Your turn: a practice board with a straight path. It does not count.' }
     ];
   }
   M.tutorial = {};
