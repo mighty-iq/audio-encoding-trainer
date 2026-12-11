@@ -224,7 +224,11 @@
       var cm = news.pressure && news.pressure.pass ? { text: news.pressure.text } : (news.comp && news.comp.marks[0]) || null;
       if (cm) ES.hooks.emit('milestone', { title: 'First composure mark', text: cm.text });
     } else if (news.comp && news.comp.block) ES.hooks.emit('milestone', { title: 'A block of surprise sessions', text: 'You finished a block of ' + news.comp.block.need + ' surprise sessions.' });
-    else if (news.milestones.length) {
+    else if (news.wild && news.wild.complete && !news.wild.practice) {
+      // 1.2 E1: the week's Wild Night card is ready (its page carries the card and the invitation too)
+      var wr = G().wild.result(news.wild.week);
+      ES.hooks.emit('milestone', { title: 'Wild Night: your card is ready', text: wr.right + ' of ' + wr.n + ' right' + (wr.events ? ', ' + G().composure.weatheredText(wr.events) : '') + '.' });
+    } else if (news.milestones.length) {
       var m = news.milestones[news.milestones.length - 1], mm = news.milestones.length - 1;
       ES.hooks.emit('milestone', { title: 'Milestone: ' + m.name, text: m.text + (mm > 0 ? ' (and ' + mm + ' more)' : '') });
     }

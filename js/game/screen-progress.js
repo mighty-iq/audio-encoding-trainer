@@ -148,7 +148,7 @@
       '. Each word is judged against what the plan expected without the surprise, so the difficulty you play at cancels out.'));
     else {
       var w = sm.wins.filter(function (x) { return x && typeof x.g === 'number'; }).slice(-1)[0];
-      kids.push(el('p', { class: 'g-note', 'data-comp-base': 'set' }, (w ? 'Your last window of ' + P.winN + ' words: surprises cost you ' + pts(w.g) + ' points ' + (w.g >= 0 ? 'less' : 'more') + ' than at your start (90 % band: ± ' + pts(1.645 * w.se) + '). ' : '') +
+      kids.push(el('p', { class: 'g-note', 'data-comp-base': 'set' }, (w ? 'Your last window of ' + P.winN + ' words: surprises cost you ' + pts(w.g) + ' points of accuracy ' + (w.g >= 0 ? 'less' : 'more') + ' than at your start (90 % band: ± ' + pts(P.z * w.se) + '). ' : '') +
         'Next window in ' + sm.toWindow + ' words. A mark needs two windows, one right after the other, whose careful reading beats your start.'));
     }
     if (sm.marks.length) kids.push(el('ul', { class: 'g-also', 'data-comp-marks': String(sm.marks.length) }, sm.marks.slice().reverse().slice(0, 12).map(function (m) {

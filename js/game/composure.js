@@ -134,8 +134,8 @@
     return out;
   }
   function markOf(k, m) {
-    var t = k === 1 ? 'Surprises cost you less than at your start' : 'Surprises cost you at least ' + Math.round((k - 1) * P.step * 100) + ' points less than at your start';
-    return { kind: 'through', k: k, at: m.c, name: 'Composure mark ' + k, text: t + ', against the plan, on two windows of ' + P.winN + ' words, one after the other (careful reading).' };
+    var t = k === 1 ? 'Surprises cost you less than at your start' : 'Surprises cost you at least ' + Math.round((k - 1) * P.step * 100) + ' points of accuracy less than at your start';
+    return { kind: 'through', k: k, at: m.c, name: 'Composure mark ' + k, text: t + ': two windows of ' + P.winN + ' words through surprises, one right after the other, read on the careful side.' };
   }
 
   // ---- in memory during a set (record.js calls noteTrial from trial:done)
