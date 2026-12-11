@@ -14,7 +14,7 @@
     ['daily', 'Daily minute', 'One minute, the same for everyone today', 'game'],
     ['season', 'Seasons', 'Six-week chapters with a goal you pick', 'game'],
     // game 1.2 (E1, C5, E2; requests 2026-12-10 23:20 UTC): shown when the game registers the screen
-    ['wild', 'Wild Night', 'Everything you have met, changing every trial; the same night for everyone this week', 'game'],
+    ['wild', 'Wild Night', 'Everything you have met, mixed all night; the same night for everyone this week', 'game'],
     ['pressure', 'Pressure run', 'One counted surprise set a day, at a target you pick', 'game'],
     ['storm', 'Storm', 'Everything at once, when you want it', 'game'],
     ['settings', 'Settings', 'Mode, session length, sound, data'],

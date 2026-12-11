@@ -1,7 +1,7 @@
 """1.1 D1 lazy packs (PLAN-v1.1 D1; brief docs/dev/briefs/m4-ui.md task 1). Checks:
   1. A new player's first session on a server that serves like GitHub Pages (gzip for text, Last-Modified and 304,
      max-age 600), with the service worker forced on: bytes on the wire from the first request until the first set's
-     third answer and the worker's install are ≤ 3.6 MB, and no pack staged 'later' or 'lab' is requested.
+     third answer and the worker's install are ≤ 3.8 MB (1.2; 3.6 MB in 1.1), and no pack staged 'later' or 'lab' is requested.
   2. A returning player's set that reads later packs: "Loading sounds…" (the server holds those packs 1.2 s) shows
      before the first trial, no trial view or sound while it shows, each pack is requested once, then the trial plays.
   3. A pack that cannot be had: the card says so with Try again and Skip this set; Skip passes the set over; a
@@ -31,7 +31,7 @@ TEXT = {'.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.we
         '.json': 'application/json', '.svg': 'image/svg+xml'}
 BIN = {'.png': 'image/png', '.woff2': 'font/woff2', '.wav': 'audio/wav', '.mp3': 'audio/mpeg'}
 TUTORIALS = {k: True for k in ('crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices', 'demo')}
-LIMIT = 3_600_000                     # first session, compressed (brief fix3-core: ≤ 3.6 MB)
+LIMIT = 3_800_000                     # first session, compressed (brief fix3-core: ≤ 3.6 MB; 1.2: 3.8 MB, lead 2026-12-11, DECISIONS)
 
 
 class Pages:
@@ -197,7 +197,7 @@ def first_session(h, c, lazy):
         wire, raw = srv.total()
         later = [p for p in srv.paths('audio/') if p in lazy.values()]
         c.ok(not later, 'first session: no later or Lab pack was requested', later)
-        c.ok(wire <= LIMIT, f'first session: {wire / 1e6:.2f} MB on the wire (≤ 3.6 MB; {raw / 1e6:.2f} MB of files before gzip)', wire)
+        c.ok(wire <= LIMIT, f'first session: {wire / 1e6:.2f} MB on the wire (≤ 3.8 MB; {raw / 1e6:.2f} MB of files before gzip)', wire)
         cached = pg.evaluate("""async () => { const out = []; for (const n of await caches.keys()) for (const r of await (await caches.open(n)).keys()) out.push(r.url); return out; }""")
         c.ok(not any(('/' + f) in u for f in lazy.values() for u in cached), 'first session: the worker cached no lazy pack yet', len(cached))
         # 5. after the session: the worker keeps every lazy pack; a later visit loads one offline

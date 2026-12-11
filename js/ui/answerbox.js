@@ -30,6 +30,10 @@
     opts = opts || {};
     var q = trial.question || { slots: [] }, slots = (q.slots || []).slice(0, 3), plain = !!opts.plain;
     var typing = !plain && q.mode === 'type' && slots.length > 0 && slots[0].kind !== 'locate';
+    // 1.2 B-01 (engine12, requests 2026-12-11 00:12): a mixed question, exactly one slot typed and the others tapped
+    var typedAt = typing && q.mixed ? slots.map(function (s) { return s && s.mode; }).indexOf('type') : -1;
+    var mixed = typedAt >= 0 && slots.filter(function (s) { return s && s.mode === 'type'; }).length === 1 && slots.every(function (s, i) { return i === typedAt || (s.options && s.options.length >= 2); });
+    var tapAt = mixed ? slots.map(function (s, i) { return i; }).filter(function (i) { return i !== typedAt; }) : [], tapResp = null;
     var layout = q.typeLayout === 'each' && slots.length > 1 ? 'each' : 'one';
     var root = U.el('div', { class: 'answer-box', 'data-mode': typing ? 'type' : 'tap' });
     var enabled = false, locked = false, enabledAt = 0, firstAt = 0, switched = false, panel = null, panelAt = 0;
@@ -99,6 +103,51 @@
       typedOut = U.el('div', { class: 'typed-result', hidden: true, 'data-typed-result': '' });
       return U.el('div', { class: 'answer-typed' }, [form, typedOut]);
     }
+    /** B-01: the typed question's own line first (a phone keyboard never covers it), then the keys of the tapped
+        questions, each with its label; Done answers {mode:'type', typed:[line per question, '' for tapped], picks:[pick
+        per tapped question, null for the typed one]}; Enter in the line answers once every tapped question has a pick. */
+    function buildMixed() {
+      form = U.el('form', { class: 'answer-type answer-mixed', 'data-layout': 'mixed', novalidate: '', autocomplete: 'off' });
+      var s = slots[typedAt], id = U.uid('typed'), label = s.label || 'Answer ' + (typedAt + 1);
+      var inp = U.el('input', { type: 'text', id: id, class: 'text-input type-input', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off',
+        spellcheck: 'false', enterkeyhint: 'done', inputmode: 'text', maxlength: '160', 'data-typed': String(typedAt), 'aria-label': label });
+      inp.disabled = true;
+      inp.addEventListener('input', first);
+      inp.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || e.isComposing) return;
+        e.preventDefault();
+        if (tapResp) submitMixed(); else if (panel) panel.focusFirst();
+      });
+      inputs.push(inp);
+      form.appendChild(U.el('div', { class: 'type-row', 'data-slot-mode': 'type' }, [U.el('label', { class: 'answer-label', for: id }, label), inp]));
+      panel = ES.ui.answerPanel(tapAt.map(function (i) { return slots[i]; }), function (r) {
+        var ok = (r.rts || []).filter(function (x) { return typeof x === 'number'; });
+        if (!firstAt && ok.length) firstAt = (panelAt || enabledAt) + Math.min.apply(null, ok);
+        tapResp = r; paint();
+        if (doneBtn && !doneBtn.disabled) U.focus(inputs[0].value.trim() ? doneBtn : inputs[0]);
+      }, { enabled: false, label: opts.label, onPick: opts.onPick });
+      form.appendChild(U.el('div', { class: 'mixed-keys', 'data-slot-mode': 'tap' }, panel.el));
+      doneBtn = ES.ui.button('Done', { kind: 'primary', cls: 'type-done', attrs: { type: 'submit', 'data-type-done': '' } });
+      doneBtn.disabled = true;
+      var row = U.el('div', { class: 'type-actions' }, [doneBtn]);
+      if (tapAllowed() && hasOptions(slots)) row.appendChild(U.el('button', { type: 'button', class: 'btn btn-ghost btn-small tap-instead', 'data-tap-instead': '', on: { click: tapInstead } }, 'Tap instead'));
+      form.appendChild(row);
+      form.addEventListener('submit', function (e) { e.preventDefault(); submitMixed(); });
+      form.addEventListener('focusin', function (e) { if (e.target === inp) typingLayout(true); });
+      root.addEventListener('focusout', function () { setTimeout(function () { if (!root.contains(win.document.activeElement)) typingLayout(false); }, 0); });
+      typedOut = U.el('div', { class: 'typed-result', hidden: true, 'data-typed-result': '' });
+      return U.el('div', { class: 'answer-typed' }, [form, typedOut]);
+    }
+    function submitMixed() {
+      if (!enabled || locked || !tapResp) return;
+      var typed = slots.map(function (s, i) { return i === typedAt ? str(inputs[0].value).replace(/\s+/g, ' ').trim() : ''; });
+      var picks = slots.map(function (s, i) { var j = tapAt.indexOf(i); return j < 0 ? null : tapResp.picks[j]; });
+      var idx = slots.map(function (s, i) { var j = tapAt.indexOf(i); return j < 0 ? null : tapResp.idx[j]; });
+      answeredBy = 'typed';
+      finish({ mode: 'type', mixed: true, typed: typed, picks: picks, idx: idx, rts: [firstAt ? firstAt - enabledAt : null] });
+      typingLayout(false);
+      if (win.document.activeElement && form.contains(win.document.activeElement)) win.document.activeElement.blur();
+    }
     function typingLayout(on) {
       var body = root.closest ? root.closest('.trial-body') : null;
       if (body) body.classList.toggle('is-typing', !!on && !locked);
@@ -116,6 +165,7 @@
       if (!enabled || locked || switched) return;
       switched = true;
       typing = false;
+      if (mixed) { mixed = false; panel = null; tapResp = null; }
       typingLayout(false);
       root.setAttribute('data-mode', 'tap');
       var holder = form.parentNode;
@@ -164,7 +214,7 @@
       return extras;
     }
 
-    root.appendChild(typing ? buildForm() : buildPanel());
+    root.appendChild(mixed ? buildMixed() : typing ? buildForm() : buildPanel());
     var ex = buildExtras();
     if (ex) root.appendChild(ex);
     // C1: "Say that again" and "Lean in" once a set each (question.actions); one per trial; the trial view plays
@@ -195,7 +245,7 @@
     function paint() {
       var live = enabled && !locked && !busy;
       inputs.forEach(function (x) { x.disabled = !live; });
-      if (doneBtn) doneBtn.disabled = !live;
+      if (doneBtn) doneBtn.disabled = !live || (mixed && !switched && !tapResp);
       // aria-disabled only (as the option keys): a pressed key keeps the focus through the replay (RV11-a11y L2)
       [ntKey, agKey, noKey].concat(copeKeys).forEach(function (k) { if (k) k.setAttribute('aria-disabled', live ? 'false' : 'true'); });
       if (locked) typingLayout(false);
@@ -223,6 +273,25 @@
       form.hidden = true;
       typedOut.hidden = false;
     }
+    /** B-01: a mixed answer marked: the typed line as typed with its keyword right or wrong (and how it counted), the
+        tapped keys with ✓/✕. */
+    function markMixed(result) {
+      var rs = (result && result.slots) || [], r = rs[typedAt] || {}, s = slots[typedAt], ok = !!r.correct;
+      var said = str(inputs[0] && inputs[0].value).trim(), note = ok && r.kind && KIND[r.kind] ? ' (“' + str(r.picked) + '”: ' + KIND[r.kind] + ')' : !ok && r.note ? ' (' + str(r.note) + ')' : '';
+      U.clear(typedOut);
+      typedOut.appendChild(U.el('p', { class: 'typed-line' }, said ? ['You typed: ', U.el('span', { class: 'typed-said' }, '“' + said + '”')] : 'You typed nothing.'));
+      if (!(result && (result.isCatch || result.notThere || result.again))) {
+        typedOut.appendChild(U.el('ul', { class: 'typed-keys', 'aria-label': 'The typed question' }, U.el('li', { class: 'typed-key ' + (ok ? 'is-right' : 'is-wrong'), 'data-kind': r.kind || '' }, [
+          ES.ui.glyph(ok ? 'right' : 'wrong'), U.el('span', null, (s.label ? s.label + ' ' : '') + str(r.answer != null ? r.answer : s.answer) + note),
+          U.el('span', { class: 'sr-only' }, ok ? ' (counted)' : ' (missed)')])));
+      }
+      var row = form.querySelector('[data-slot-mode="type"]');
+      if (row) { row.hidden = true; row.parentNode.insertBefore(typedOut, row); }
+      typedOut.hidden = false;
+      var acts = form.querySelector('.type-actions');
+      if (acts) acts.hidden = true;
+      if (panel) panel.mark({ slots: tapAt.map(function (i) { return rs[i]; }) });
+    }
     function markExtra(result) {
       if (!ntKey) return;
       var picked = answeredBy === 'notThere', isAns = !!(result && result.isCatch);
@@ -248,12 +317,13 @@
       isLocked: function () { return locked; },
       typed: function () { return typing && !switched; },
       /** Answers open: the first typed line takes the focus (a phone opens its keyboard), else the keys' group. */
-      focusFirst: function () { if (typing && inputs[0]) U.focus(inputs[0]); else if (panel) panel.focusFirst(); },
+      focusFirst: function () { if ((typing || mixed) && inputs[0] && !switched) U.focus(inputs[0]); else if (panel) panel.focusFirst(); },
       /** result.slots[i] = {picked, answer, correct, kind?}; a "not there" trial's answers are ES.engine.score.NOT_THERE. */
       mark: function (result) {
         locked = true; paint();
-        if (typing && form) markTyped(result);
-        if (panel) {
+        if (mixed && form) markMixed(result);
+        else if (typing && form) markTyped(result);
+        if (panel && !mixed) {
           var nt = notThereValue(), rs = result && result.slots ? result.slots.map(function (r) {
             // "Not there" is no key of the grid: on a "not there" trial no word is the answer; a Not-there tap picked none
             return r && (r.answer === nt || r.picked === nt) ? Object.assign({}, r, { answer: r.answer === nt ? null : r.answer, picked: r.picked === nt ? null : r.picked }) : r;
@@ -265,6 +335,7 @@
       annotate: function (notes) { if (panel) panel.annotate(notes); },
       /** A typed answer in words for the live region (RV11-a11y L4): "Counted: cup. Missed: seven." ('' otherwise). */
       summary: function (result) {
+        if (mixed && result && result.slots && !result.isCatch && !result.notThere && !result.again) { var rm = result.slots[typedAt] || {}; return 'Typed: ' + str(rm.answer != null ? rm.answer : slots[typedAt].answer) + (rm.correct ? ', counted.' : ', missed.'); }
         if (!typing || !form || !result || result.isCatch || result.notThere || result.again) return '';
         var got = [], miss = [];
         slots.forEach(function (s, i) { var r = (result.slots || [])[i] || {}, w = str(r.answer != null ? r.answer : s.answer); (r.correct ? got : miss).push(w); });
@@ -295,8 +366,13 @@
   /** What a set's answer format asks, said before its first trial (setting.answer / the planner's set.answer:
       {mode, n, step, why}): a typed round every time; six choices once per exercise (profile.cards). → {eyebrow, text,
       seen} | null; seen(): call when shown. */
-  function intro(exId, answer) {
+  function intro(exId, answer, flowAnswer) {
     if (!answer) return null;
+    // B-01: the engine made this set mixed (flow sc.answer.one): one question of each message typed, the others tapped
+    if (answer.mode === 'type' && flowAnswer && flowAnswer.one && ES.engine && ES.engine.answers && ES.engine.answers.uiMixed) {
+      return { eyebrow: answer.why === 'top' ? 'Top step: type one' : 'Type one', text: 'This set, type the answer to one question of each message and tap the others. ' +
+        'A typo still counts; a different word does not.' + (tapAllowed() ? ' Tap instead is there if typing is hard (Settings).' : ''), seen: function () {} };
+    }
     if (answer.mode === 'type') {
       // one line per question (Echo; Conversation, D7: questions about what was said, and no "Who said it?" in these sets)
       var each = exId === 'echo' || exId === 'conversation', top = answer.why === 'top';
@@ -318,4 +394,6 @@
   answerBox.feedback = feedback;
   answerBox.intro = intro;
   ES.ui.answerBox = answerBox;
+  // B-01: tell the engine the answer box can show a typed line beside tapped options (Echo's mixed typed step)
+  if (ES.engine && ES.engine.answers) ES.engine.answers.uiMixed = true;
 })(window.ES, window);

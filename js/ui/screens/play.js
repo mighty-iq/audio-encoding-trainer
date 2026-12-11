@@ -176,7 +176,7 @@
     function introOf(s) {
       var p = s.plan || {}, out = null;
       if (p.text) out = { eyebrow: p.kind === 'fresh' ? 'Fresh ears' : p.kind === 'overnight' ? 'Overnight check' : 'This set', lines: [p.text], seen: null };
-      var a = ES.ui.answerBox && ES.ui.answerBox.intro ? ES.ui.answerBox.intro(s.exId, p.answer) : null;
+      var a = ES.ui.answerBox && ES.ui.answerBox.intro ? ES.ui.answerBox.intro(s.exId, p.answer, s.sc && s.sc.answer) : null;
       if (a) { out = out || { eyebrow: a.eyebrow, lines: [], seen: null }; out.lines.push(a.text); out.seen = a.seen; out.answer = p.answer.mode === 'type' ? 'type' : 'six'; }
       return out;
     }

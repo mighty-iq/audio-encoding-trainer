@@ -385,3 +385,6 @@
 .breathe-word { margin: 0; font-size: var(--fs-3); font-weight: 600; }
 .surprise-res .row-buttons { align-items: center; }
 .surprise-res .surprise-stop-row { margin: 0; }
+/* B-01: Echo's mixed question (one typed line, the other questions on keys) */
+.answer-mixed .mixed-keys { margin: 8px 0; }
+.answer-mixed .typed-result { margin-bottom: 6px; }
