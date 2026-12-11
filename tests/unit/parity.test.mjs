@@ -68,15 +68,20 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
     packs without the mark, as code blind to `single` sees them). */
 function synthData(marked) {
   const P = parseData(read('data/packs.js')), M = parseData(read('data/manifest.js')), V = parseData(read('data/vocab.js'));
-  const clips = M.obj.clips, packs = P.obj, moved = {};
-  const move = (id, to) => { if (clips[id]) { clips[id].pack = to; moved[to] = (moved[to] || 0) + 1; } };
-  Object.keys(clips).forEach((id) => { const c = clips[id]; if (c.kind === 'bed' && c.set === 'train' && c.pack === 'beds' && (c.bed === 'station' || c.bed === 'hall')) move(id, 'beds-web'); });
-  const rooms = [...new Set(Object.values(clips).filter((c) => c.kind === 'rir' && c.set === 'train' && c.room && c.pack === 'rooms').map((c) => c.room.name))].sort();
-  Object.keys(clips).forEach((id) => { const c = clips[id]; if (c.kind === 'rir' && c.set === 'train' && c.room && c.pack === 'rooms' && rooms.indexOf(c.room.name) % 2 === 1) move(id, 'rooms-web'); });
+  const clips = M.obj.clips, packs = P.obj, moved = {}, from = {};
+  const every = (p) => !(packs[p] && packs[p].single === false), later = (p) => every(p) && !(packs[p] && packs[p].stage === 'first');
+  const move = (id, to) => { const c = clips[id]; if (!c) return; (from[to] = from[to] || {})[c.pack] = 1; c.pack = to; moved[to] = (moved[to] || 0) + 1; };
+  Object.keys(clips).forEach((id) => { const c = clips[id]; if (c.kind === 'bed' && c.set === 'train' && later(c.pack) && (c.bed === 'station' || c.bed === 'hall')) move(id, 'beds-web'); });
+  const isRoom = (c) => c.kind === 'rir' && c.set === 'train' && c.room && later(c.pack);
+  const rooms = [...new Set(Object.values(clips).filter(isRoom).map((c) => c.room.name))].sort();
+  Object.keys(clips).forEach((id) => { const c = clips[id]; if (isRoom(c) && rooms.indexOf(c.room.name) % 2 === 1) move(id, 'rooms-web'); });
   (V.obj.conversations || []).forEach((cv, i) => { if (i % 3 === 0) (cv.turns || []).forEach((t) => move(t.clip, 'conv-web')); });
   (V.obj.twovoicesWeekly || []).forEach((s, i) => { if (i % 2 === 1) move(s.id, 'probe-web'); });
-  const like = { 'beds-web': 'beds', 'rooms-web': 'rooms', 'conv-web': 'conversation', 'probe-web': 'probe-weekly' };
-  Object.keys(like).forEach((n) => { packs[n] = Object.assign({}, packs[like[n]], { file: 'audio/pack-' + n + '.js', clips: moved[n] || 0, single: !marked }); });
+  // each synthetic pack is tagged with the exercises and stage of the packs its clips came from
+  Object.keys(moved).forEach((n) => {
+    const src = Object.keys(from[n]).map((p) => packs[p] || {}), ex = [...new Set([].concat(...src.map((p) => p.exercises || [])))];
+    packs[n] = { bytes: 0, file: 'audio/pack-' + n + '.js', fileBytes: 0, clips: moved[n], exercises: ex, stage: src.every((p) => p.stage === 'lab') ? 'lab' : 'later', single: !marked };
+  });
   return { src: { 'data/packs.js': writeData(P), 'data/manifest.js': writeData(M) }, moved };
 }
 /** singleCut over synthetic data: it reads data/packs.js and data/manifest.js from a root, so they go to a temporary one. */
@@ -238,6 +243,22 @@ export const tests = {
     const labRuns = Object.values(A.lab).filter((r) => !r.error);
     assert.ok(labRuns.length >= 20 && labRuns.every((r) => r.trials.length > 0), 'Lab forms ran: ' + labRuns.length);
     assert.ok(Object.values(A.season).every((p) => p && p.featured.length && p.places.length), 'season pools drawn');
+  },
+  async 'published data: the engine\'s fallback table (data/heldout.js absent) holds the groups tools/audio/heldout.py publishes'(ES0, assert) {
+    const { web } = await published();
+    const H = web.engine.heldout, D = web.data, pub = D.heldout, man = D.manifest.clips, off = (id) => man[id] && !web.game.core.everyBuild(man[id].pack);
+    if (!pub) return;
+    const stale = ['beds', 'rooms', 'maskerKinds'].some((dim) => ((pub[dim] && pub[dim].groups) || []).some((g) => g.items.some(off)));
+    if (stale) { console.log('    note: data/heldout.js predates the parity rule (groups in web-only packs): fallback comparison skipped'); return; }
+    let fb;
+    try { delete D.heldout; fb = J(H.table()); } finally { D.heldout = pub; }
+    assert.ok(fb.fallback);
+    ['beds', 'rooms', 'maskerKinds'].forEach((dim) => {
+      const ids = (t) => ((t[dim] && t[dim].groups) || []).map((g) => g.id + ':' + g.items.join('|'));
+      assert.deepEqual(ids(fb), ids(pub), dim + ': the fallback holds the published groups');
+      assert.equal(fb[dim].pick, pub[dim].pick, dim + ': pick');
+    });
+    assert.ok(!H.table().fallback, 'data/heldout.js is in force again');
   },
   async 'synthetic web-only packs (beds, rooms, Conversation exchanges, Lab sentences; fallback held-out table): all identical'(ES0, assert) {
     const { A, B, d, web } = await synthetic();

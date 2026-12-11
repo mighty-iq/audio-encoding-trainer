@@ -16,7 +16,7 @@ Brief: docs/dev/briefs/v1.2/parity12.md. Rule: docs/dev/DECISIONS.md 2026-12-11 
   25 of 94 compared outputs differed: every weekly, daily and Crowd/Far yardstick plan named music and scenes in
   plan.packs (packsNeeded), and Echo's yardsticks drew scene recordings (their trials differ).
 
-## 2026-12-11 01:34 UTC — audit: draws that feed what must be the same in both builds
+## 2026-12-11 01:33 UTC — audit: draws that feed what must be the same in both builds
 Web-only packs in the published data: music (4 beds, category music), scenes (7 beds: 6 bar, 1 party); stimuli12's
 next publish adds conversation2 (Conversation turns) and maybe rooms2 (synthesised room responses). So web-only
 material is of three kinds: recorded beds, room responses and Conversation turns (no target words, call signs or probe
@@ -59,3 +59,21 @@ Season places (ES.game.season):
 Other: Wild Night's code (week, version, stops, trial seeds, slots) is pack-independent (compared in the test). Found
 on the way: withPacks gave Wild Night's stops (no make) clipPacks [], which the shell's gate reads as "a fixed set with
 no packs", so it loaded nothing for a stop; fixed in withPacks (a set without make names no clipPacks).
+
+## 2026-12-11 01:39 UTC — results
+- Commit 033db37: code (game core, season, Conversation pool, held-out fallback, Lab materials), the parity test, the
+  game-fix3 H1 assertion (plan.packs without web-only packs), requests.md info line.
+- tests/unit/parity.test.mjs (10 tests, about 23 s CPU): on the published data (now with conversation2, music and
+  scenes web-only; data/heldout.js rebuilt 01:35 UTC without web-only groups) weekly plans of 6 weeks, daily minutes of
+  14 days, every yardstick tier for 2 players, Wild Night codes, forSeed for 50 seeds, L.places for 50 seeds, every Lab
+  probe on 2 forms (plus a second player for the seed-dependent ones) and season places (12 seeds × 3 seasons) are
+  deep-equal in both builds; the engine's fallback table equals the published table (heldout.py and heldout.js agree:
+  9 bed scenes, 4 rooms, 5 crowds); synthetic web-only beds, rooms, exchanges and Lab sentences: all equal too.
+  Negative controls: code blind to `single` → weekly 4/4, daily 8/8, yardsticks 18/18, held-out 48/50, places 48/50,
+  Lab 2/11, season 35/36 differ; the 1.1 fixedPacks → weekly 4/4, daily 1/8, Far, Echo and Conversation yardsticks
+  differ; Conversation's pool without the pack test → its 3 yardstick tiers differ, nothing else.
+- In a clean worktree of HEAD plus my files (the committed cut, which drops emptied held-out groups, and the 00:09 UTC
+  table) the published comparison fails on held-out picks (50/50) and the fixed sets that exclude held-out beds: it
+  needs stimuli12's pending cut (data/heldout.js never cut) or the rebuilt table, both now in the working tree.
+- Slip: a `run_all.py --help` call started the browser suites outside tools/with-browser.sh at about 01:35 UTC; stopped
+  after 2 minutes (three shell suites had run, all passing; nothing written to the repository).
