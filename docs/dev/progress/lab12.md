@@ -113,3 +113,15 @@ Open (others): audio12 — honour ev.dur for bark/bell/chirp (requests 23:25; un
 the Through scoring leaves out); shell12 — index.html for probes-12.js, recovery.js, screen-12.js (requests 23:25);
 engine12 — the estimator's interval leaves out the base's uncertainty (the Lab adds it; the game's marks may want the
 same); the `trials` record keeps 3,000 rows, so after ~10 weeks the meter's "first two weeks" become the earliest kept.
+
+## 2026-12-11 00:33 UTC — verified; done for M6 (commits eb0741d, 5c95742, 2f9f32c, c553cec)
+- Unit `node tests/unit/run.mjs lab`: 77/77 (lab-v12 14, lab-v12-sim 2, lab-v12-engine 2, the 1.1 files 59).
+- Browser `tools/with-browser.sh python3 tests/e2e/run_all.py --only=lab`: lab_e2e 229 checks, 0 failed (1.1 suites,
+  v11-*, v12-*); after the last two commits v12-storyev and v12-newplace again 15/15. One 1.1 check changed on purpose:
+  a diary week now saves six items.
+- Since the 00:00 note: Through forms are held to the 1.1 tolerance in the unit test (bias −0.08 dB overall, every
+  form within 0.35 dB plus its sampling error); "No harm seen" only once Story through surprises has a trend; New places
+  leaves out a place whose pack this build cannot have (stimuli12 proposes leaving scenes, music and crowds out of the
+  single offline file: data/packs.js `single`), so such a place comes in a build that has it.
+- index.html: the working tree (shell12) lists probes-12.js, recovery.js and screen-12.js; `node tools/build-index.mjs
+  --check` is clean on the working tree; shell12 commits it.
