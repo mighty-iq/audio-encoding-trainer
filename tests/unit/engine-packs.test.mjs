@@ -61,7 +61,16 @@ export const tests = [
       T[ex].forEach((n) => { assert.ok(P[n], n + ' is a pack'); assert.ok(all.includes(n), ex + ' needs ' + n + ' from the second day'); });
       first.forEach((n) => assert.ok(P[n].stage === 'first' || (P[n].exercises || []).includes(ex), ex + ' on a first day: ' + n));
     }
-    assert.deepEqual(E.packsNeeded(['conversation'], { phase: 'first' }), ['conversation'], 'a first-day Conversation reads its own pack only');
+    // a first-day Conversation reads its own packs only (those tagged with Conversation alone): on the web the 1.1 turns
+    // and the 1.2 exchanges (conversation2, a web-only pack); in the single offline file, whose pack table leaves the
+    // web-only packs out (tools/audio/single_subset.mjs; B-06, the lead's ruling of 2026-12-11), the 1.1 turns alone
+    const own = Object.keys(P).filter((n) => (P[n].exercises || []).length && P[n].exercises.every((x) => x === 'conversation')).sort();
+    assert.ok(own.includes('conversation') && (!P.conversation2 || own.includes('conversation2')), 'own packs: ' + own.join(','));
+    assert.deepEqual(E.packsNeeded(['conversation'], { phase: 'first' }), own, 'a first-day Conversation reads its own packs only');
+    const cut = {};
+    Object.keys(P).filter((n) => P[n].single === false).forEach((n) => { cut[n] = P[n]; delete P[n]; });
+    try { assert.deepEqual(E.packsNeeded(['conversation'], { phase: 'first' }), ['conversation'], 'the offline file: the 1.1 turns alone'); }
+    finally { Object.assign(P, cut); }
     const lab = Object.keys(P).filter((n) => P[n].stage === 'lab').sort();
     assert.deepEqual(E.packsNeeded(['lab']), lab);
     assert.deepEqual(E.packsNeeded(['far', 'lab'], { phase: null }).filter((n) => P[n].stage === 'lab'), lab);

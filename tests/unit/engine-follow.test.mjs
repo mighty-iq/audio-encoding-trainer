@@ -81,15 +81,19 @@ export const tests = [
     assert.ok(plan.packs.length && plan.packs.every((p) => P[p].stage === 'first'), 'first-day packs: ' + plan.packs);
     assert.deepEqual(E.packs.runnable(E.exercises, 'first').sort(), ['crowd', 'far', 'seek', 'strange', 'voices']);
     // Conversation (D7) is never planned on a first day; opened from the Exercises list its turns come from its own
-    // (later) pack, which packsNeeded names, while its party noise stays in the first packs
-    assert.deepEqual(E.packsNeeded(['conversation'], { phase: 'first' }), ['conversation']);
+    // (later) packs, which packsNeeded names (on the web the 1.1 turns and the web-only 1.2 exchanges, conversation2;
+    // the offline file's data has 'conversation' alone: tests/unit/engine-packs), while its party noise stays in the
+    // first packs
+    const convOwn = Object.keys(P).filter((p) => (P[p].exercises || []).length && P[p].exercises.every((x) => x === 'conversation')).sort();
+    assert.ok(convOwn.includes('conversation'), 'Conversation\'s own packs: ' + convOwn.join(','));
+    assert.deepEqual(E.packsNeeded(['conversation'], { phase: 'first' }), convOwn);
     assert.deepEqual(E.packsNeeded(['far'], { phase: 'first' }).filter((p) => P[p].stage !== 'first'), [], 'Far needs no later pack on a first day');
     for (const ex of E.exercises) {
       const sc = E.flow.start(ex, { learner: lr, mode: 'edge', seed: 'd1:' + ex, trials: 12 });
       let spec;
       while ((spec = E.flow.next(sc))) {
         const turns = ex === 'conversation' ? new Set(spec.audio.parts.map((p) => p.clip)) : new Set();
-        turns.forEach((id) => assert.equal(ES.data.manifest.clips[id].pack, 'conversation', 'a turn ' + id));
+        turns.forEach((id) => assert.ok(convOwn.includes(ES.data.manifest.clips[id].pack), 'a turn ' + id + ' in ' + ES.data.manifest.clips[id].pack));
         E.flow.clipsOf(spec).forEach((id) => { if (!turns.has(id)) assert.equal(stage(ES, id), 'first', ex + ' plays ' + id + ' on the first day'); });
         E.flow.answer(sc, spec, { picks: spec.question.slots.map((s) => s.answer) });
         now += 8000;
