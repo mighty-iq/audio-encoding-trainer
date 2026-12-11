@@ -103,16 +103,18 @@ export function pTrue(S, spec, dayOffset, slotIdx) {
     F *= L(2.5 - S.A.sc * Math.exp(-nc / 200)) / L(2.5);
   }
   const slots = spec.question.slots, typed = typedSpec(spec) && !!S.A.type, A = S.ES.engine.answers;
+  // B-01: in a mixed question only the slot with mode 'type' is typed (its floor and the typing cost); the rest tapped
+  const typedSlot = (sl) => typed && !(spec.question.mixed && sl.mode === 'tap');
   const floor = (sl) => {
     if (sl.gamma !== undefined) return sl.gamma;
     const n = Math.max(1, sl.options.length), k = S.A.b9 ? Object.values(sl.foils || {}).filter((t) => t === 'masker').length : 0;
     // typed: a guess between heard voices is right 1/(1 + k) as when tapped (B9); otherwise a typed guess almost never is
-    if (typed && !k && !(A && A.P.typedTapFloor && A.P.typedTapFloor[ex])) return TYPED_G;
+    if (typedSlot(sl) && !k && !(A && A.P.typedTapFloor && A.P.typedTapFloor[ex])) return TYPED_G;
     return k ? 1 / (1 + Math.min(k, n - 1)) : 1 / n;
   };
-  if (typed) F = L(Math.log(Math.max(1e-9, F) / Math.max(1e-9, 1 - F)) - S.zType);
-  const g = slotIdx === undefined ? slots.reduce((a, sl) => a + floor(sl), 0) / slots.length : floor(slots[slotIdx]);
-  return g + (1 - g - S.lapse) * F;
+  const Ft = typed ? L(Math.log(Math.max(1e-9, F) / Math.max(1e-9, 1 - F)) - S.zType) : F;
+  const pOf = (sl) => { const g = floor(sl), Fi = typedSlot(sl) ? Ft : F; return g + (1 - g - S.lapse) * Fi; };
+  return slotIdx === undefined ? slots.reduce((a, sl) => a + pOf(sl), 0) / slots.length : pOf(slots[slotIdx]);
 }
 const TYPED_G = 0.02;
 /** Is the trial answered by typing (its set's format: question.mode 'type', not a locate slot)? */
@@ -130,7 +132,7 @@ export function respond(S, spec, dayOffset, slotOff) {
     const pi = pTrue(S, spec, dayOffset + ((slotOff && slotOff[i]) || 0), i), ok = coupled && !(slotOff && slotOff[i]) ? shared : r.next() < pi;
     if (sl.kind === 'locate') return ok ? { x: sl.answer.x, y: sl.answer.y } : { x: sl.answer.x + 0.9, y: sl.answer.y + 0.9 };
     if (ok) return sl.answer;
-    if (typed && r.next() < 0.1) return '';
+    if (typed && !(spec.question.mixed && sl.mode === 'tap') && r.next() < 0.1) return '';
     // a wrong answer is another voice's word when the slot offers some and the floor is attribution (B9)
     const wrong = sl.options.filter((o) => o !== sl.answer), mk = S.A.b9 ? wrong.filter((o) => (sl.foils || {})[o] === 'masker') : [];
     const pool = mk.length && r.next() < 0.7 ? mk : wrong;
@@ -147,8 +149,10 @@ export function respond(S, spec, dayOffset, slotOff) {
   d.n += (UNIT && UNIT[spec.ex]) || (spec.ex === 'echo' ? 2 : spec.ex === 'seek' ? 3 : 1); d.t++;  // items, as the dose counts them (dose.js UNIT)
   // without overnight consolidation (the 1.0 sim), practice takes effect at once
   if (!S.A.consol) { S.practice[spec.ex] = (S.practice[spec.ex] || 0) + 1; S.lastPractice[spec.ex] = null; }
-  const each = spec.question.typeLayout === 'each';
-  const response = typed ? { typed: each ? picks.map((x) => x || '') : picks.filter((x) => x).join(' '), mode: 'type' } : { picks };
+  const each = spec.question.typeLayout === 'each', mixed = typed && spec.question.mixed;
+  // B-01: a mixed question sends a line for its typed slot ('' for the others) and the taps of the others
+  const response = mixed ? { typed: picks.map((x, i) => (spec.question.slots[i].mode === 'tap' ? '' : x || '')), picks: picks.map((x, i) => (spec.question.slots[i].mode === 'tap' ? x : null)), mode: 'type' }
+    : typed ? { typed: each ? picks.map((x) => x || '') : picks.filter((x) => x).join(' '), mode: 'type' } : { picks };
   return { picks, p, response, typed };
 }
 // The day's practice without the consolidation rule (1.0 sim): newDay still clears the day record.

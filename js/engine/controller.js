@@ -51,11 +51,24 @@
   function pAt(lr, ex, ck, act, dials, zs) {
     var dl = dlv(ex, dials), F = 1;
     for (var i = 0; i < act.length; i++) F *= comp(lr, ex, act[i], dl[act[i].id], ck, zs);
+    if (FMT && FMT.share) return pMix(lr, ex, dl, F);
     if (FMT && FMT.z) F = E.math.L(E.math.logit(F) - FMT.z);
     var g = gOf(lr, ex, dl);
     return g + (1 - g - M().lapse) * F;
   }
+  // B-01 (answers.js typedOne): a share of the slots typed (the format's floor and offset), the rest tapped
+  function pMix(lr, ex, dl, F) {
+    var lp = M().lapse, g0 = lr.gammaOf(ex, dl), gt = gOf(lr, ex, dl), Ft = FMT.z ? E.math.L(E.math.logit(Math.max(1e-9, Math.min(1 - 1e-9, F))) - FMT.z) : F;
+    return (1 - FMT.share) * (g0 + (1 - g0 - lp) * F) + FMT.share * (gt + (1 - gt - lp) * Ft);
+  }
   function needF(lr, ex, dials, p) {
+    if (FMT && FMT.share) {                                          // pMix is increasing in F: bisection
+      var lo = 1e-6, hi = 1 - 1e-6;
+      if (pMix(lr, ex, dials, hi) <= p) return 1;
+      if (pMix(lr, ex, dials, lo) >= p) return 0;
+      for (var it = 0; it < 40; it++) { var mid = (lo + hi) / 2; if (pMix(lr, ex, dials, mid) < p) lo = mid; else hi = mid; }
+      return (lo + hi) / 2;
+    }
     var g = gOf(lr, ex, dials), f = (p - g) / (1 - g - M().lapse);
     if (FMT && FMT.z) f = E.math.L(E.math.logit(Math.max(1e-6, Math.min(1 - 1e-6, f))) + FMT.z);
     return f;
@@ -190,7 +203,7 @@
     ctx = ctx || {};
     var lr0 = lrOf(ctx), prev = PC, prevF = FMT, Lm = E.limits, prevCap = Lm ? Lm.cap : null;
     PC = cached(lr0, ex, lr0.ctxKey(ex, !!ctx.headphones));
-    FMT = ctx.fmt && (ctx.fmt.z || typeof ctx.fmt.g === 'number' || typeof ctx.fmt.g === 'function') ? ctx.fmt : null;
+    FMT = ctx.fmt && (ctx.fmt.z || ctx.fmt.share || typeof ctx.fmt.g === 'number' || typeof ctx.fmt.g === 'function') ? ctx.fmt : null;
     // 1.2 A3: a set whose switches dial is on plays at most three talkers in Crowd (scene.js talkerCap; dials.js LIMITS)
     var tc = E.scene && ctx.set ? E.scene.talkerCap(ctx.set, ex) : null;
     if (Lm) Lm.cap = tc !== null ? { talkers: tc } : null;
@@ -564,7 +577,7 @@
     var lr = E.lrOf(lr0), ck = opts.ck || lr.ctxKey(ex, !!opts.headphones), meta = E.dialMeta[ex] || {}, zs = lr.zStar(ex, ck);
     var prevPC = PC, prevF = FMT, f = opts.fmt;
     PC = cached(lr, ex, ck);
-    FMT = f && (f.z || typeof f.g === 'number' || typeof f.g === 'function') ? f : null;
+    FMT = f && (f.z || f.share || typeof f.g === 'number' || typeof f.g === 'function') ? f : null;
     try {
       var fams = [undefined];
       if (meta.families) {

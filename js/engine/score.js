@@ -71,14 +71,21 @@
     // one line per question ('each': Echo, Conversation) is read with its question; one line for the whole trial with
     // the sentence that was played (its words are harmless extras: R15)
     var each = Array.isArray(typed) || q.typeLayout === 'each', arr = each ? (Array.isArray(typed) ? typed : [typed]) : null;
-    if (!T) res = slots.map(function () { return { correct: false, matched: null, kind: 'wrong' }; });
-    else if (each) res = slots.map(function (sl, i) { return T.typed(arr[i] || '', sl, { question: sl.label }); });
+    // B-01: a mixed question (answers.typedOne) has tapped slots beside the typed one: those read response.picks
+    var mixed = !!q.mixed, picks = response && Array.isArray(response.picks) ? response.picks : [];
+    var tapOf = function (sl, i) { var pk = picks[i], ok = pk !== undefined && pk !== null && norm(pk) === norm(sl.answer); return { correct: ok, matched: pk === undefined ? null : pk, kind: ok ? 'exact' : 'wrong', tapped: true }; };
+    if (!T) res = slots.map(function (sl, i) { return mixed && sl.mode === 'tap' ? tapOf(sl, i) : { correct: false, matched: null, kind: 'wrong' }; });
+    else if (each) res = slots.map(function (sl, i) { return mixed && sl.mode === 'tap' ? tapOf(sl, i) : T.typed(arr[i] || '', sl, { question: sl.label }); });
     else res = T.scoreLine(String(typed || ''), slots, { sentence: trial.meta && trial.meta.text });
     var nOk = 0, intr = 0, line = Array.isArray(typed) ? typed.join(' ') : String(typed || ''), tok = T ? T.tokens(line) : [];
     var out = slots.map(function (sl, i) {
       var r = res[i], foil = null, own = each ? String(arr[i] || '') : line;
       if (r.correct) nOk++;
-      else {
+      else if (r.tapped) {
+        foil = r.matched === null ? 'none' : 'random';
+        if (sl.foils) Object.keys(sl.foils).forEach(function (f) { if (norm(f) === norm(r.matched)) foil = sl.foils[f]; });
+        if (foil === 'masker') intr++;
+      } else {
         foil = r.kind === 'hedge' ? 'hedge' : tok.length ? 'typed' : 'none';
         // another voice's word typed for this slot: an intrusion, as when tapped (B9; R10 §1); in a line with two
         // guesses (R15) one of them another voice's word
@@ -92,7 +99,9 @@
       if (r.kind === 'hedge') { o.note = r.note; o.hedge = r.hedge; }
       return o;
     });
-    return { slots: out, correct: slots.length > 0 && nOk === slots.length, prop: slots.length ? nOk / slots.length : 0, intrusions: intr, mode: 'type', notThere: false, isCatch: false, typed: line };
+    var o2 = { slots: out, correct: slots.length > 0 && nOk === slots.length, prop: slots.length ? nOk / slots.length : 0, intrusions: intr, mode: 'type', notThere: false, isCatch: false, typed: line };
+    if (mixed) o2.mixed = true;
+    return o2;
   }
 
   ES.engine.score = score;

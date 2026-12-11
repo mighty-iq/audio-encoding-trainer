@@ -46,6 +46,10 @@
     // (B9: Crowd; Voices, whose names and words come from the voices the player knows): typing one of the heard words
     // is right 1/(1 + k) of the time; elsewhere a typed guess is nearly never right (typedGamma)
     typedTapFloor: { crowd: 1, voices: 1 },
+    // B-01 (RV11b-science H2's other route): Echo's typed step asks ONE of a message's questions typed and the others
+    // tapped (question.mode 'mixed', slot.mode 'type' | 'tap'): its easiest plan at the prior is about 0.73 against 0.63
+    // with every question typed, so the step can stay above the floor; the typed offset learns from the typed slot only
+    typedOne: { echo: 1 },
     tipMin: 5, tipShare: 0.5, profKeep: 0.98, confKeep: 6
   };
   // the format ladder of each exercise ('tap' = the exercise's own option count)
@@ -99,7 +103,7 @@
       if ((r.k || 0) % P.typeItEvery === P.typeItEvery - 1) { out.mode = 'type'; out.why = 'type-it'; }
       r.k = (r.k || 0) + 1;
     }
-    if (out.mode === 'type') out.n = null;
+    if (out.mode === 'type') { out.n = null; if (typedOne(ex)) out.one = true; }
     // RV11b-science H2 (fix round 4): a format makes trials harder only where the dials can still bring the plan to the
     // edge: when even every dial at its easiest level is predicted below the floor + P.roomMargin with it, the set plays
     // the step below (typed → the tapped step, six options → four); after P.backAfter such sets in a row the ladder
@@ -133,9 +137,24 @@
   }
   /** A format's plan context for the controller ({z, g, fmt}: learned offset, guessing floor at the planned dials). */
   function fmtPlan(lr, ex, ck, fmt) {
+    // B-01: one typed question in k (the plan mixes the typed slot's chance with the tapped slots')
+    if (fmt === 'type' && typedOne(ex)) return { z: fmtZ(lr, ck, 'type'), g: planFloor(ex, 'type'), fmt: 'type', share: 1 / Math.max(1, (E.dialMeta && E.dialMeta[ex] && E.dialMeta[ex].slots) || 1) };
     if (fmt === 'type') return { z: fmtZ(lr, ck, 'type'), g: planFloor(ex, 'type'), fmt: 'type' };
     if (fmt === 'six') return { z: fmtZ(lr, ck, 'six'), g: planFloor(ex, 'six'), fmt: 'six' };
     return null;
+  }
+  /* B-01: the mixed format plays only where the answer box can show a typed line beside tapped options (the shell sets
+     ES.engine.answers.uiMixed = true; sims and tests set it themselves); else Echo's typed step types every question. */
+  function typedOne(ex) { return !!P.typedOne[ex] && E.answers && E.answers.uiMixed === true; }
+  /** B-01: the planned chance of the typed slot in a mixed trial planned at p (the hearing term found from p). */
+  function typedSlotP(lr, ex, ck, dials, p) {
+    var f = fmtPlan(lr, ex, ck, 'type'); if (!f || !f.share) return null;
+    var lp = E.model.lapse, g0 = lrOf(lr).gammaOf(ex, dials), gt = typeof f.g === 'number' ? f.g : g0;
+    var ft = function (F) { return f.z ? L(logit(Math.max(1e-9, Math.min(1 - 1e-9, F))) - f.z) : F; };
+    var mix = function (F) { return (1 - f.share) * (g0 + (1 - g0 - lp) * F) + f.share * (gt + (1 - gt - lp) * ft(F)); };
+    var lo = 1e-6, hi = 1 - 1e-6;
+    for (var i = 0; i < 40; i++) { var mid = (lo + hi) / 2; if (mix(mid) < p) lo = mid; else hi = mid; }
+    return gt + (1 - gt - lp) * ft((lo + hi) / 2);
   }
   /** Whether the plan can reach the floor + margin (default P.roomMargin) with a format here (controller.room). */
   function hasRoom(lr, ex, ck, fmt, margin) {
@@ -327,7 +346,7 @@
   }
 
   E.answers = { NOT_THERE: NOT_THERE, P: P, STEPS: STEPS, TYPE_IT: TYPE_IT, SIX: SIX, TIPS: TIPS, held: held, eligible: eligible, setFormat: setFormat, fmtZ: fmtZ,
-    fitOf: fitOf, planFloor: planFloor, fmtPlan: fmtPlan, hasRoom: hasRoom, fallback: fallback,
+    fitOf: fitOf, planFloor: planFloor, fmtPlan: fmtPlan, hasRoom: hasRoom, fallback: fallback, typedOne: typedOne, typedSlotP: typedSlotP, uiMixed: false,
     learnFmt: learnFmt, catchDue: catchDue, makeCatch: makeCatch, againAudio: againAudio, rtOf: rtOf, threshold: threshold, noteRT: noteRT, noteErrors: noteErrors,
     profile: profile, tipFor: tipFor, profileText: profileText, noteCatch: noteCatch, faRate: faRate, confusions: confusions, firstWeekOver: firstWeekOver };
 })(typeof window !== 'undefined' ? window : globalThis);

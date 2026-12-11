@@ -320,6 +320,13 @@
       // typed slots: their floors (B9 where the tapped step has it; RV11-science M4)
       if (fm === 'type' && trial.question && Array.isArray(trial.question.slots) && trial.question.slots.length) {
         f.typedG = trial.question.slots.reduce(function (a, sl) { return a + typedFloor(trial.ex, sl); }, 0) / trial.question.slots.length;
+        // B-01: a mixed question (one typed, the others tapped): each slot keeps its own floor and offset
+        if (trial.question.mixed) {
+          var zT = f.fmtZ || 0;
+          f.slotG = trial.question.slots.map(function (sl) { return sl.mode === 'tap' ? slotFloor(sl) : typedFloor(trial.ex, sl); });
+          f.slotZ = trial.question.slots.map(function (sl) { return sl.mode === 'tap' ? 0 : zT; });
+          f.fmtZ = 0; delete f.typedG;
+        }
       }
       return f;
     }
@@ -345,6 +352,13 @@
         F *= compE(ex, d, x, ck, zs, offsetFor(ex, d, dials, offsetDb, focus));
       }
       var zf = opts.fmtZ !== undefined ? opts.fmtZ : feat && feat.fmtZ ? feat.fmtZ : 0;
+      // B-01: a mixed question, slot by slot (its own floor and offset each)
+      if (feat && Array.isArray(feat.slotG) && feat.slotG.length && opts.gamma === undefined && opts.fmtZ === undefined) {
+        var pm = 0, F0 = F;
+        feat.slotG.forEach(function (gi, i) { var zi = feat.slotZ ? feat.slotZ[i] || 0 : 0, Fi = zi ? L(logit(F0) - zi) : F0; pm += gi + (1 - gi - md.lapse) * Fi; });
+        pm /= feat.slotG.length;
+        return feat.sw ? Math.max(Math.min.apply(null, feat.slotG), pm - feat.sw) : pm;
+      }
       if (zf) F = L(logit(F) - zf);
       var g = opts.gamma !== undefined ? opts.gamma : feat && feat.fmt === 'type' && E.answers ? (typeof feat.typedG === 'number' ? feat.typedG : typedGammaOf(ex, dials)) : gammaOf(ex, dials);
       var p = g + (1 - g - md.lapse) * F;
@@ -430,8 +444,8 @@
       var ck = (trial.meta && trial.meta.ctxKey) || ctxKey(ex, false);
       var prop = result && typeof result.prop === 'number' ? result.prop : 0;
       var slots = (trial.question && trial.question.slots) || [];
-      var typedIn = fmtOf(trial) === 'type' && E.answers;
-      var k = Math.max(1, slots.length), g = 0, gs = slots.map(function (sl) { return typedIn ? typedFloor(ex, sl) : slotFloor(sl); });
+      var typedIn = fmtOf(trial) === 'type' && E.answers, mixed = !!(typedIn && trial.question && trial.question.mixed);
+      var k = Math.max(1, slots.length), g = 0, gs = slots.map(function (sl) { return typedIn && !(mixed && sl.mode === 'tap') ? typedFloor(ex, sl) : slotFloor(sl); });
       gs.forEach(function (x) { g += x; });
       g = slots.length ? g / slots.length : gammaOf(ex, set.dials);
       st.n++;
@@ -499,13 +513,14 @@
         pr = { m: pr.m, s: Math.sqrt(pr.s * pr.s + dr * dr), n: pr.n };
         var x = dials[d.id], off = offsetFor(ex, d, dials, offDb, set.focus);
         var nUsed = nm ? nm.skip.filter(function (b) { return !b; }).length : rs ? rs.length : 0;
-        var nu = gridUpdate(d, pr, rs && (wo || nm || gs.some(function (v) { return Math.abs(v - g) > 1e-9; })) ? function (th) {
+        var nu = gridUpdate(d, pr, rs && (wo || nm || mixed || gs.some(function (v) { return Math.abs(v - g) > 1e-9; })) ? function (th) {
           // B9 floors and word offsets per slot: the slots' log-likelihoods, discounted for correlation as below
           var ll = 0;
           for (var si = 0; si < rs.length; si++) {
             if (nm && nm.skip[si]) continue;
             var o2 = wo ? offsetFor(ex, d, dials, offDb - wo[si], set.focus) : off, F2 = L(zs - d.slope * d.dir * (x - th) - o2) * others;
-            if (zf) F2 = L(logit(F2) - zf);
+            var z2 = feat.slotZ ? feat.slotZ[si] || 0 : zf;
+            if (z2) F2 = L(logit(F2) - z2);
             var c2 = nm && nm.near && nm.near[si] ? nm.cost : 0;
             var p2 = Math.min(1 - 1e-6, Math.max(gs[si] + 1e-6, gs[si] + (1 - gs[si] - md.lapse) * F2 - sw - c2));
             ll += rs[si].correct ? Math.log(p2) : Math.log(1 - p2);

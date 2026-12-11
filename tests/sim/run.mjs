@@ -4,6 +4,7 @@
 // every 25th trial, and every Voices trial, uses the real generator.
 // Usage: node tests/sim/run.mjs [--seeds 10000] [--learners 200] [--days 60] [--modes edge,path,variety,focus]
 //        [--skip-checks] [--skip-sim] [--json out.json] [--salt s] [--room margin] [--plug-in] [--calib-detail] [--schedule 1.1|1.0] [--assume T=40,rove=0.5,sc=0.25,consol=1,b9=1]
+//        [--mixed] (B-01: the answer box shows one typed question beside tapped ones, ES.engine.answers.uiMixed)
 //        [--compare] (Edge under the 1.0 and the 1.1 schedule, for several learner assumptions: time to +1 dB-eq,
 //        gain at the end, retention 30 days after the last session)
 import fs from 'node:fs';
@@ -111,6 +112,7 @@ function plugIn(E, lr, spec) {
 function simMode(mode, sopt = {}) {
   const ES = loadEngine(), E = ES.engine, schedule = sopt.schedule || SCHEDULE, assume = sopt.assume || ASSUMED, NL = sopt.learners || N;
   E.SCHEDULE = schedule;
+  if (flag('mixed') && E.answers) E.answers.uiMixed = true;        // B-01: Echo's typed step as one typed question a message
   if (sopt.b9 !== undefined) E.B9 = sopt.b9; else if (ENGINE_B9 !== undefined) E.B9 = ENGINE_B9;
   if (opt('drift', null)) E.model.driftScale = +opt('drift', 1);
   if (opt('room', null) !== null && E.answers) E.answers.P.roomMargin = +opt('room');      // answers.setFormat's margin (H2)

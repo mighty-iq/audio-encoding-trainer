@@ -70,6 +70,7 @@
     if (E.answers) {
       sc.answer = opts.answer && opts.answer.force ? { mode: opts.answer.mode === 'type' ? 'type' : 'tap', n: opts.answer.n || null, step: opts.answer.step || (opts.answer.mode === 'type' ? 'type' : 'tap'), why: opts.answer.why || 'forced' }
         : E.answers.setFormat(lr, ex, { headphones: sc.headphones, eligible: E.answers.eligible(sc) }, true);
+      if (sc.answer && sc.answer.mode === 'type' && E.answers.typedOne && E.answers.typedOne(ex) && !(opts.answer && opts.answer.one === false)) sc.answer.one = true;   // B-01
       sc.catchN = 0; sc.aside = 0; sc.fastSaid = false;
     }
     return sc;
@@ -80,7 +81,9 @@
     if (!a || !A) return null;
     // the format's offset and its guessing floor (answers.fmtPlan, planFloor: null = the exercise's own): typed B9's
     // floor where the tapped step has it (Crowd, Voices), else typedGamma; six options 1 in the options that fit (RV11b-C2)
-    return A.fmtPlan(sc.lr, sc.ex, sc.lr.ctxKey(sc.ex, sc.headphones), a.mode === 'type' ? 'type' : a.n === 6 ? 'six' : null);
+    var f = A.fmtPlan(sc.lr, sc.ex, sc.lr.ctxKey(sc.ex, sc.headphones), a.mode === 'type' ? 'type' : a.n === 6 ? 'six' : null);
+    if (f && f.share && !a.one) { f = Object.assign({}, f); delete f.share; }       // B-01: every question typed
+    return f;
   }
   /* RV11b-science H2 (fix round 4): a typed or six-option set whose easiest plan has fallen below the floor + midMargin
      since it started (the learned offset or the estimates moved) plays the step below from this trial on; the set's
@@ -90,6 +93,7 @@
     if (!A || !A.fallback || !a || a.why === 'forced' || sc.i < 1 || !(a.mode === 'type' || a.n === 6)) return;
     var b = { mode: a.mode, n: a.n, step: a.step, why: a.why };
     if (a.fell) b.fell = a.fell;
+    if (a.one) b.one = true;
     if (A.fallback(sc.lr, sc.ex, sc.lr.ctxKey(sc.ex, sc.headphones), b, A.P.midMargin)) { b.mid = sc.i; sc.answer = b; }
   }
   // The model's p for the setting the generator delivered (spec.setting.dials), or null when it is the plan's own.
@@ -257,6 +261,13 @@
     if (A.fitOf) (q.slots || []).forEach(function (sl) { var f = A.fitOf(spec, sl); if (f !== null && f < (sl.options || []).length) sl.fit = f; });
     q.mode = sc.answer && sc.answer.mode === 'type' && !locate ? 'type' : 'tap';
     if (q.mode === 'type') q.typeLayout = EACH[sc.ex] ? 'each' : 'one';
+    // B-01 (answers.typedOne): one question of the message typed, the others tapped (slot.mode); the answer box sends
+    // {mode: 'type', typed: [line per question, '' for tapped ones], picks: [option per tapped question]}
+    if (q.mode === 'type' && sc.answer.one && (q.slots || []).length > 1) {
+      var ti = Math.floor(sc.rng.fork('typed-slot' + sc.i).next() * q.slots.length);
+      q.mixed = true; q.typeLayout = 'each';
+      q.slots.forEach(function (sl, i) { sl.mode = i === ti ? 'type' : 'tap'; });
+    }
     if (A.P.catchEx[sc.ex] && A.eligible(sc) && A.firstWeekOver(sc.lr, sc.lr.clock())) q.notThere = true;
     if (A.P.catchEx[sc.ex]) q.again = { label: 'I didn’t catch it', audio: A.againAudio(spec), db: A.P.againDb };
     if (q.notThere && A.catchDue(sc, dec, sc.rng.fork('catch' + sc.i)) && A.makeCatch(spec)) sc.catchN = (sc.catchN || 0) + 1;
@@ -322,7 +333,15 @@
         if (!evT) A.noteErrors(lr, ex, spec, res);
         // the format's offset learns from trials answered in it (typed, or six options tapped)
         var a = spec.setting.answer, fm = res.again ? null : res.mode === 'type' && a && a.mode === 'type' ? 'type' : res.mode === 'tap' && a && a.n === 6 ? 'six' : null;
-        if (fm && !spec.setting.warmup && !noEv) A.learnFmt(lr, spec.meta.ctxKey || lr.ctxKey(ex, sc.headphones), fm, spec.meta.decision.p, res.prop);
+        if (fm && !spec.setting.warmup && !noEv) {
+          var fck = spec.meta.ctxKey || lr.ctxKey(ex, sc.headphones), mq = spec.question && spec.question.mixed && res.mixed;
+          // B-01: a mixed trial teaches the typed offset from its typed slot alone, against that slot's planned chance
+          if (fm === 'type' && mq) {
+            var tsi = -1; spec.question.slots.forEach(function (sl, i) { if (sl.mode === 'type') tsi = i; });
+            var pt = tsi >= 0 && A.typedSlotP ? A.typedSlotP(lr, ex, fck, spec.setting.dials, spec.meta.decision.p) : null;
+            if (pt !== null && res.slots[tsi]) A.learnFmt(lr, fck, 'type', pt, res.slots[tsi].correct ? 1 : 0);
+          } else A.learnFmt(lr, fck, fm, spec.meta.decision.p, res.prop);
+        }
       }
     }
     if (sc.mode === 'path' && sc.learn && !isCatch && !noEv && (!E.path.has || E.path.has(ex))) pr = E.path.record(ex, spec, res, lr);

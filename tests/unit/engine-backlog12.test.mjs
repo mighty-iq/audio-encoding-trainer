@@ -49,6 +49,40 @@ export const tests = [
     assert.ok(spans >= 60, 'most trials carry a span: ' + spans);
     for (const [k, L] of groups) assert.ok(Math.max(...L) - Math.min(...L) <= 0.0015, 'one stretch per frame, voice and gap: ' + k + ' ' + L.join(','));
   } },
+  { name: 'B-01: Echo\'s typed step asks one question typed and the others tapped (only where the answer box can show it)', fn(ES, assert) {
+    const E = ES.engine, A = E.answers; let now = T0;
+    const lr = E.learner.create(null, () => now), ck = lr.ctxKey('echo', false);
+    try {
+      A.uiMixed = false;
+      assert.ok(!A.fmtPlan(lr, 'echo', ck, 'type').share, 'without the answer box\'s support every question is typed');
+      A.uiMixed = true;
+      const mix = A.fmtPlan(lr, 'echo', ck, 'type'), all = Object.assign({}, mix); delete all.share;
+      assert.ok(Math.abs(mix.share - 1 / 3) < 1e-9, 'one of three questions');
+      const pMix = E.controller.room(lr, 'echo', { ck, fmt: mix }), pAll = E.controller.room(lr, 'echo', { ck, fmt: all });
+      assert.ok(pMix > pAll + 0.05, 'the easiest plan with one typed question is well above all typed: ' + pMix + ' vs ' + pAll);
+      // a forced typed set: one slot typed, the rest tapped; scoring, the learner and the typed offset per slot
+      const sc = E.flow.start('echo', { learner: lr, seed: 'b01', trials: 8, answer: { force: true, mode: 'type' } });
+      let spec, seen = 0, learned = 0;
+      while ((spec = E.flow.next(sc))) {
+        const q = spec.question;
+        assert.ok(q.mixed && q.typeLayout === 'each', 'a mixed question');
+        const ti = q.slots.findIndex((sl) => sl.mode === 'type');
+        assert.ok(ti >= 0 && q.slots.filter((sl) => sl.mode === 'type').length === 1 && q.slots.every((sl) => sl.mode === 'type' || sl.mode === 'tap'));
+        const wrongTap = q.slots.findIndex((sl, i) => i !== ti && sl.options.length > 1);
+        const typed = q.slots.map((sl, i) => (i === ti ? sl.answer : '')), picks = q.slots.map((sl, i) => (i === ti ? null : i === wrongTap ? sl.options.find((o) => o !== sl.answer) : sl.answer));
+        const nt0 = (lr.state.fmt && lr.state.fmt[ck] && lr.state.fmt[ck].nt) || 0;
+        const out = E.flow.answer(sc, spec, { mode: 'type', typed, picks });
+        const r = out.result;
+        assert.ok(r.mixed && r.slots[ti].correct, 'the typed line scores its question');
+        assert.equal(r.slots[wrongTap].correct, false, 'a wrong tap scores as a miss');
+        assert.equal(r.slots.filter((x) => x.correct).length, q.slots.length - 1);
+        const nt1 = (lr.state.fmt && lr.state.fmt[ck] && lr.state.fmt[ck].nt) || 0;
+        if (!spec.setting.warmup) { assert.equal(nt1 - nt0, 1, 'the typed offset learns once a trial, from the typed slot'); learned++; }
+        seen++;
+      }
+      assert.ok(seen >= 6 && learned >= 3, seen + ' trials, ' + learned + ' learned');
+    } finally { A.uiMixed = false; }
+  } },
   { name: 'B-13: condition names in plain words (no "Level difference")', fn(ES, assert) {
     const E = ES.engine, c = E.stage.condOf('crowd', 'tmr', 4);
     assert.equal(c.label, 'The voice you follow vs the others');
