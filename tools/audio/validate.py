@@ -17,12 +17,15 @@ import shutil  # noqa: E402
 
 from common import REPO, STAGE, WORK, Log  # noqa: E402
 
-KINDS = {'word', 'name', 'number', 'phrase', 'sentence', 'digit', 'intro', 'story', 'bed', 'rir', 'turn'}
-SRCS = {'kokoro', 'piper-libritts', 'librivox', 'audiomnist', 'cremad', 'speechocean', 'ms-snsd', 'synth', 'air'}
+KINDS = {'word', 'name', 'number', 'phrase', 'sentence', 'digit', 'intro', 'story', 'bed', 'rir', 'turn',
+         'callout', 'shout'}                               # 1.2: event speech (render_events.py)
+SRCS = {'kokoro', 'piper-libritts', 'librivox', 'audiomnist', 'cremad', 'speechocean', 'ms-snsd', 'synth', 'air',
+        'music'}                                         # 1.2: recorded music (music.py)
 ID_RE = re.compile(r'^[a-z0-9-]+\.[a-z0-9_-]+\.[a-z]+\.[a-z0-9-]+(\.[0-9]+)?$')
-from pack import BUDGET  # noqa: E402
+from pack import BUDGET_SINGLE  # noqa: E402
 FIRST_JS = 4.0e6         # plan D1: a first session loads at most this much (JS bytes)
-BEDS = {'babble', 'cafe', 'party', 'street', 'station', 'hall', 'hum'}
+BEDS = {'babble', 'cafe', 'party', 'street', 'station', 'hall', 'hum',
+        'lang', 'music', 'bar'}                          # 1.2 D1: other-language crowds, music, bar scenes
 
 
 def js_obj(path):
@@ -171,7 +174,8 @@ def minimums(clips, vocab, reg, errs, warn, voices=None):
     for c in convs:
         for i, t in enumerate(c['turns']):
             e = clips.get(t['clip'])
-            if not e or e['kind'] != 'turn' or e['set'] != 'train' or e['pack'] != 'conversation' or not e.get('wt'):
+            if not e or e['kind'] != 'turn' or e['set'] != 'train' or e['pack'] not in ('conversation', 'conversation2') \
+                    or not e.get('wt'):
                 errs.append(f"{c['id']} turn {i}: clip {t['clip']} missing, not a training turn or without word times")
             elif e['voice'] != c['voices'][t['role']] or e['words'] != t['words']:
                 errs.append(f"{c['id']} turn {i}: voice or words differ from the clip")
@@ -202,6 +206,33 @@ def minimums(clips, vocab, reg, errs, warn, voices=None):
     first = sum(p['fileBytes'] for p in reg.values() if p.get('stage') == 'first')
     if first > FIRST_JS:
         errs.append(f'first-session packs: {first / 1e6:.2f} MB of JS (plan D1: <= {FIRST_JS / 1e6:.1f} MB)')
+
+
+def heldout_checks(root, clips, errs):
+    """1.2 D3 (heldout.py): data/heldout.js exists, every listed item is a training clip of the right kind, no item
+    sits in two groups, and the eligibility rules hold on the staged manifest."""
+    p = root / 'data' / 'heldout.js'
+    if not p.exists():
+        errs.append('data/heldout.js missing (run tools/audio/heldout.py before validate)')
+        return
+    H = js_obj(p)
+    seen = {}
+    kinds = {'beds': 'bed', 'rooms': 'rir', 'maskerKinds': 'bed'}
+    for dim, kind in kinds.items():
+        for g in H.get(dim, {}).get('groups', []):
+            for cid in g.get('items', []):
+                e = clips.get(cid)
+                if not e or e['kind'] != kind or e['set'] != 'train':
+                    errs.append(f'heldout {dim} {g["id"]}: {cid} is not a training {kind}')
+                if cid in seen:
+                    errs.append(f'heldout: {cid} in {seen[cid]} and {g["id"]}')
+                seen[cid] = g['id']
+    import heldout
+    _, herrs = heldout.build(clips, {k for k, v in js_obj(root / 'data' / 'packs.js').items() if v.get('stage') == 'first'})
+    errs.extend(herrs)
+    ev = H.get('eventKinds', {})
+    if sorted(ev.get('labOnly', [])) != ['bark', 'bell', 'chirp']:
+        errs.append('heldout: Lab-only event kinds must be bark, bell and chirp (CONTRACTS-v1.2 §2.2)')
 
 
 def check_phon(root, vocab, errs, warn):
@@ -341,12 +372,14 @@ def main(argv=()):
     if rate < 0.98:
         errs.append(f'ASR pass rate {rate:.3f} < 0.98')
     minimums(clips, vocab, reg, errs, warn, voices)
+    heldout_checks(root, clips, errs)
     check_phon(root, vocab, errs, warn)
     rep4 = {}
     fix4_checks(clips, vocab, errs, warn, rep4)
     total = sum(p['bytes'] for p in reg.values())
-    if total > BUDGET:
-        errs.append(f'audio budget exceeded: {total / 1e6:.3f} MB > {BUDGET / 1e6:.1f} MB')
+    single = sum(p['bytes'] for p in reg.values() if p.get('single', True))
+    if single > BUDGET_SINGLE:
+        errs.append(f'audio budget of the single offline file exceeded: {single / 1e6:.3f} MB > {BUDGET_SINGLE / 1e6:.1f} MB')
     rep = {'clips': len(clips), 'voices': len(voices), 'asr_pass': round(rate, 4), 'mp3_bytes': total,
            'packs': {k: {'clips': v['clips'], 'bytes': v['bytes'], 'dur': v['dur']} for k, v in reg.items()},
            'errors': errs[:200], 'n_errors': len(errs), 'warnings': warn[:100], 'n_warnings': len(warn), **rep4}

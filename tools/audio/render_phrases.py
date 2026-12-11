@@ -81,18 +81,25 @@ def render_variant(it, rec, res, log):
         y, off = trim_with_offset(x)
         if it.get('tail'):
             y = tail_cut(y)
-        heard, hw = rec.run(mp3_decode(mp3_encode(code_level(y))))      # judge the audio as it will ship
+        dec = mp3_decode(mp3_encode(code_level(y)))
+        heard, hw = rec.run(dec)      # judge the audio as it will ship
         sc = asr.score(it.get('asr_text', say), heard, it.get('keywords'))
         if it.get('name'):            # intros: exact apart from the name's spelling
             ok = asr.score_named(it.get('asr_text', say), heard, it['name'])
         else:
             ok = sc['ok'] or (it.get('wer_max', 0) > 0 and sc['wer'] <= it['wer_max'] and sc['kw_ok'])
+        if ok and it.get('strict'):   # 1.2 B-11: also heard with 30 ms of silence after it (asr_recheck.py)
+            h2, _ = rec.run(np.concatenate([dec, np.zeros(int(0.03 * SR), dtype=dec.dtype)]))
+            s2 = asr.score(it.get('asr_text', say), h2, it.get('keywords'))
+            ok = s2['ok'] or (it.get('wer_max', 0) > 0 and s2['wer'] <= it['wer_max'] and s2['kw_ok'])
+            if not ok:
+                sc, heard = s2, h2 + ' (padded)'
         if not ok:
             log(it['id'], 'miss', sp, ' '.join(sc['errs']), '| heard:', heard[:120])
             continue
         save_clip(it['id'], y)
         dur = len(y) / SR
-        row = {k2: v for k2, v in it.items() if k2 not in ('tries', 'alts')}
+        row = {k2: v for k2, v in it.items() if k2 not in ('tries', 'alts', 'strict')}
         row.update({'ok': True, 'heard': heard, 'wer': sc['wer'], 'rate': sp, 'dur': round(dur, 3),
                     'adb': round(active_level_db(y), 2)})
         wt = word_times(it, spans, off, hw, dur)

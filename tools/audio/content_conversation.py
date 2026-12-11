@@ -532,6 +532,11 @@ EXCHANGES = [
         ('Which part is the problem?', 'fan', ['battery', 'screen', 'speaker'], 2),
         ('When will someone look at the laptop?', 'tonight', ['tomorrow', 'morning', 'monday'], 3)]),
 ]
+# 1.2 (backlog B-04): more exchanges, same rules (content_conversation12.py)
+if __import__('os').path.dirname(__file__) not in __import__('sys').path:
+    __import__('sys').path.insert(0, __import__('os').path.dirname(__file__))
+from content_conversation12 import EXCHANGES12, PENDING as PENDING12  # noqa: E402
+EXCHANGES = EXCHANGES + EXCHANGES12
 
 # words a conversation never uses: Lab matrix words (and their singular forms), call-sign, Echo caller and cast names
 NAMES_EXTRA = {'dad', 'mum'}       # kinship words are fine; listed so the name check does not flag them
@@ -588,7 +593,7 @@ def items():
                  'alike': [w for w in wrong if sound_alike(w, ans)], 'turn': ti, 'role': tt[ti]['role']}
             if cid in TUTORIAL:
                 e['tutorial'] = True
-            if e['id'] in PRACTICE:
+            if e['id'] in PRACTICE or e['id'] in PENDING12:      # 1.2: pending the blind readers (R17)
                 e['practice'] = True
             qq.append(e)
         out.append({'id': cid, 'topic': topic, 'talkers': len(letters), 'turns': tt, 'questions': qq})

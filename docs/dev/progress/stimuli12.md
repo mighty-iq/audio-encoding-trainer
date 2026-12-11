@@ -1,0 +1,32 @@
+# Progress — stimuli12 (Earshot 1.2, M3 content; brief docs/dev/briefs/v1.2/stimuli12.md; times UTC)
+
+## 2026-12-10 22:46 UTC — tasks 1–7 under way
+- Task 1, event speech (B1): tools/audio/content_events.py (16 call signs x 3 wordings x 8 voices = 384 callouts;
+  10 shout lines x 8 voices; check(): no word an exercise scores or offers, no alarm wording) and
+  tools/audio/render_events.py (raised effort: Kokoro x0.9, WORLD re-synthesis with F0 +3 st, movement x1.25,
+  +5 dB at 1.5-4 kHz, less aperiodicity; recogniser on the 16-kbps MP3; retry pass with the tail cut and word gaps).
+  Kinds 'callout' and 'shout', pack 'events' (exercises ['events'], stage later); ids and fields told to audio12 and
+  engine12 in requests.md (22:43). Render running under the lock (../stimwork/render.lock), then a retry pass.
+- Task 2, held-out tables (D3): tools/audio/heldout.py writes data/heldout.js from the staged manifest (beds by
+  scene, at most one per category; rooms by measured room, never the only room of a size; maskerKinds = other-language
+  crowds; eventKinds horn/alarm/impact/crowd-burst, Lab-only bark/bell/chirp, never siren/callout/shout/jump);
+  validate.py checks it; build_all step 'heldout' in the pack group.
+- Task 3, other-language crowds (D1): tools/audio/content_babble_lang.py (24 original sentences in each of Spanish,
+  French, Italian, Portuguese, Hindi; six talkers per language, three of each sex, Kokoro voices of other languages
+  only) and tools/audio/crowds.py (render to the 'langsent' db, never packed; mix six talker streams in one synthetic
+  room per language into a 60-s loop). Queued after the events (chain ../stimwork/s12/chain1.sh).
+- Task 4, music (D1): librosa/data on GitHub (raw.githubusercontent.com), licences read per file; kept Vibe Ace and the
+  Sugar Plum Fairy arrangement (Kevin MacLeod, CC BY 3.0), Brahms Hungarian Dance 5 (US Army Strings, public domain),
+  a ChoraleBricks wind chorale (CC BY 4.0), a jazz trumpet loop (CC BY 3.0); rejected four NC or contradictory ones.
+  tools/audio/music.py: 4 beds (quiet ends cut, level ridden, looped; 58.5, 60, 40.5, 30 s). No clean piece with
+  vocals was reachable: host request in requests.md (ccmixter.org).
+- Task 5, scenes (D1): tools/audio/scenes.py: 7 scenes (jazz bar, pub, wine bar, restaurant, beer hall, terrace:
+  category 'bar'; house party: 'party'), each from CC0 babble no 1.1 bed uses (every file in one scene only), music,
+  synthesised clatter and synthetic rooms; `lv` and `mix` level statistics per scene.
+- Task 6, rooms (D2): blocked on hosts (requests.md 22:18 and 22:22: speech.fit.vutbr.cz for BUT ReverbDB, CC BY
+  4.0); the synthesis fallback waits for the owner's answer, as the lead said.
+- Task 7, Conversation (B-04): 64 new exchanges conv-070 … conv-133 (content_conversation12.py; 96 questions;
+  check() clean; no near-match with a Lab probe sentence, probe_near.scan); queued after the crowds
+  (../stimwork/s12/chain2.sh). Pack 'conversation2' (layout.CONV2_FROM) so the budget can split by pack.
+- Task 8 prepared: tools/audio/asr_recheck.py (padded second pass on every shipped training speech clip, Whisper on
+  the flips, fragile = both miss, strict re-takes; render_phrases `strict`).

@@ -679,8 +679,24 @@ def write(obj, path):
     return path.stat().st_size
 
 
+def keep_stamp(obj):
+    """1.2: keep the published file's `built` stamp when nothing else changed, so a pipeline run that does not change
+    the word data leaves data/phon.js byte for byte as it was."""
+    import common as C
+    p = C.REPO / 'data' / 'phon.js'
+    if p.exists():
+        try:
+            old = js_data(p)
+        except Exception:
+            return obj
+        if {k: v for k, v in old.items() if k != 'built'} == {k: v for k, v in obj.items() if k != 'built'}:
+            obj = dict(obj, built=old.get('built', obj['built']))
+    return obj
+
+
 def run(voc, voices, log):
     obj, st = build(voc, voices, log)
+    obj = keep_stamp(obj)
     size = write(obj, STAGE / 'data' / 'phon.js')
     log(f"phon: {st['keys']} keys ({st['pron']} with a pronunciation), options for {st['nb']} of {st['closed']} "
         f"closed-set words ({st['nb_ge5']} with >= 5), {st['hom']} with homophones, {st['forms']} with forms, "

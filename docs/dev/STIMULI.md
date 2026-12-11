@@ -385,11 +385,71 @@ The independent re-check of R14 (docs/dev/reviews/RV11b-stimuli.md) left these; 
   of the Crowd view instead). S11b-05 is a report: tools/audio/asr_margin.py runs a second recogniser pass on every
   shipped R14 clip with 30 ms of silence after its decoded MP3 and lists the clips that flip (progress notes).
 
+## 1.2 (M3, stimuli12): event speech, held-out tables, other-language crowds, music, scenes, Conversation
+
+Brief docs/dev/briefs/v1.2/stimuli12.md; contract docs/dev/CONTRACTS-v1.2.md; progress docs/dev/progress/stimuli12.md.
+
+Event speech (plan B1; contract §2.2 kinds `callout`, `shout`; content_events.py, render_events.py):
+- Callouts: every call sign of vocab.names (Crowd's 16, the list a player's own call sign comes from) in three wordings
+  ("Daisy!", "Hey, Daisy!", "Daisy, over here!"; "Daisy! Over here!" where the recogniser ran "over here" into
+  "overhears") by eight cast voices, four of each sex, two per sex from each Crowd cohort (af_heart, bf_emma, af_nova,
+  af_sky; am_michael, bm_george, am_onyx, am_echo). Kept 313 of 384 on the first pass (bare 91, hey 101, over 121);
+  every call sign has 7-8 voices of both sexes (harper 7). Shouts: ten friendly lines by the same voices, 74 of 80.
+- Rules (content_events.check): no word that an exercise with events asks for or offers (answers, written and
+  sound-alike options, call signs, cast and caller names, numbers, Lab matrix words: answer_words()), no alarm or
+  distress wording, every word in CMUdict; no near-match with a Lab probe sentence (probe_near.scan).
+- Raised effort is made in signal processing (the synthesisers have no effort control): Kokoro at speed x0.9 (longer
+  vowels), then a WORLD re-synthesis (pyworld, build time) with F0 +3 st and its movement x1.25, +5 dB from 1.5 to
+  4 kHz (0 below 500 Hz, 60 % of it at 8 kHz) and voiced aperiodicity x0.7. Measured on the kept clips: F0 +3.0 st;
+  energy 1-4 kHz re 0-1 kHz +3.95 dB (2.5-4.8), as loud speech (+3.3 dB, Graetzer 2017 via R13). Level is the
+  renderer's (`db`). Timing unchanged, so the synthesiser's word times (`wt`) hold.
+- Recogniser check on the 16-kbps MP3 the clips ship as (kbps 16, like the masker-only babble talkers): 387 clips,
+  478 s, 1.092 MB of MP3 (1.472 MB of JS), pack 'events' (exercises ['events']: the gate loads it only for sets that
+  can hold events). Two takes passed at render and failed the pack's second pass (B-11's margin): dropped.
+
+Held-out tables (plan D3; heldout.py -> data/heldout.js; validate.heldout_checks): beds by recorded scene (never the
+only scene of a category, never a first-pack bed, at most one per category per seed), rooms by measured room (never
+the only room of a size), masker kinds = the other-language crowds by language, event kinds horn / alarm / impact /
+crowd burst (Lab only for everyone: bark, bell, chirp; never held out: siren, callout, shout, jump). `pick` groups per
+dimension (beds 2, rooms 1, masker kinds 1, event kinds 1), drawn by the engine from the player's seed.
+
+Other-language crowds (plan D1, R20 V6; content_babble_lang.py, crowds.py): 24 everyday sentences written for this app
+in each of Spanish, French, Italian, Brazilian Portuguese and Hindi; six talkers per language, three of each sex, the
+Kokoro voices of that language first, then Kokoro voices of other languages (never an English-model or probe voice);
+espeak-ng phonemes of the language (every phoneme in the model's vocabulary, no language switch). Each crowd: six
+talker streams (each talker's eight sentences in a seeded order, 0.3-1.0 s apart, repeated in a new order), each at
+its own distance (1-6 m: direct-to-reverberant +6 to -6 dB, level -0.5 x 20 log10(d) with +-1.5 dB spread) in one
+synthetic room per language (synth_rir: direct sound, 8 early reflections, a diffuse tail decaying with the room's
+RT60, longer below 500 Hz and shorter above 2 kHz). Measured rooms are not used for beds: a player may hold out a
+measured room (D3), and a bed recorded in it would train that room. Kokoro licence as before (Apache-2.0 weights;
+the training-data note in LICENSES-ASSETS.md applies); espeak-ng at build time only.
+
+Music (plan D1; music.py): recorded music with clean licences only, from the librosa example data on GitHub (each
+file's .txt and .toml licence notes read; files checked against librosa's SHA-256 registry; raw files in
+../corpora/librosa-music/). Kept: "Vibe Ace" and "Dance of the Sugar Plum Fairy" (Kevin MacLeod, CC BY 3.0), Brahms'
+Hungarian Dance No. 5 (US Army Strings, public domain), "Jesu geh voran" (ChoraleBricks, CC BY 4.0) and a jazz trumpet
+loop (Mihai Sorohan, CC BY 3.0, used in one scene). Rejected: "Choice", "Pistachio Ice Cream Ragtime", "Sweet Waltz"
+(CC BY-NC) and "Let's Go Fishin'" (its two notes disagree: CC BY 3.0 and CC BY-NC-SA 4.0), the only piece with vocals.
+Four beds (58.5, 60, 40.5 and 30 s): quiet head and tail cut (trim_quiet), level ridden like a venue's sound system
+(ride: 60 % of a 1-s envelope's change taken away, at most +-10 dB; the Brahms excerpt's 0.5-s levels spread 8.3 dB
+before, 2.7 dB after), looped. Category 'music', tags music:instrumental and genre:<jazz|orchestral|strings|wind>.
+No clean piece with singing was reachable: ccmixter.org requested (requests.md); procedural music with TTS vocals
+waits for the owner's answer.
+
+Party and bar scenes (plan D1; scenes.py): seven 60-s scenes (jazz bar, pub, wine bar, restaurant, beer hall, café
+terrace: category 'bar'; house party: 'party', beside the 1.1 party bed) from CC0 crowd recordings no 1.1 bed uses
+(each file or stretch in one scene only, rare full-scale spikes held 18 dB over the layer's RMS), the music beds' pieces
+through a synthetic room, synthesised clatter (glasses, cutlery, plates, cups, mugs: damped partials and a contact
+noise below 7.5 kHz, 0.5-2 events a second, +-6 dB) and synthetic rooms (RT60 0.25-1.2 s). Every new bed carries `lv`
+(L10 / L50 / L90 of 125-ms frames in dB re its RMS, the spread of 0.5-s levels, the spectral centroid) and each scene
+`mix` (each part's RMS in dB re the scene): babble -0.2 to -3.1 dB, music -3.1 to -9.9 dB, clatter -11.8 to -18.0 dB;
+L10 +2.3 to +3.4 dB, L90 -3.4 to -6.0 dB, spread 1.4-2.7 dB, peaks at most -4.6 dBFS.
+
 ## Numbers (last build)
 <!-- stats:start -->
-_Generated by tools/audio/report.py at 2026-12-04 09:27 UTC._
+_Generated by tools/audio/report.py at 2026-12-11 00:10 UTC._
 
-Total: 2442 clips, 127 voices, 18.44 MB of audio (MP3, and WAV for room responses; budget 19.5 MB); recogniser pass on the decoded MP3 of kept speech clips: 100.0%; clips sent back after MP3 coding in the last pack: 0.
+Total: 2840 clips, 131 voices, 20.46 MB of audio (MP3, and WAV for room responses; budget of the single offline file 19.8 MB); recogniser pass on the decoded MP3 of kept speech clips: 100.0%; clips sent back after MP3 coding in the last pack: 0.
 
 | Pack | Stage | Clips | Seconds | Audio MB | JS MB | Exercises |
 |---|---|---|---|---|---|---|
@@ -402,28 +462,33 @@ Total: 2442 clips, 127 voices, 18.44 MB of audio (MP3, and WAV for room response
 | cast | later | 190 | 411 | 1.318 | 1.764 | voices, game |
 | conversation | later | 277 | 635 | 2.030 | 2.717 | conversation |
 | echo | later | 355 | 475 | 1.584 | 2.136 | echo |
+| events | later | 387 | 477 | 1.092 | 1.472 | events |
 | far | later | 144 | 267 | 0.865 | 1.161 | far |
+| music | later | 4 | 189 | 0.291 | 0.388 | crowd, echo, far |
 | natural | later | 42 | 130 | 0.410 | 0.548 | strange |
 | repair | later | 320 | 567 | 1.844 | 2.485 | repair |
 | rooms | later | 20 | 21 | 0.676 | 0.902 | far |
+| scenes | later | 7 | 420 | 0.635 | 0.847 | crowd, echo, far |
 | strange | later | 144 | 223 | 0.734 | 0.988 | strange |
 | words2 | later | 99 | 160 | 0.525 | 0.705 | crowd, seek, voices |
 | probe | lab | 272 | 676 | 2.152 | 2.877 | lab |
 | probe-open | lab | 68 | 200 | 0.631 | 0.844 | lab |
 | probe-weekly | lab | 60 | 119 | 0.384 | 0.515 | lab |
 
-By stage: first 2.40 MB audio, 3.22 MB JS; later 12.88 MB audio, 17.26 MB JS; lab 3.17 MB audio, 4.24 MB JS; all packs 18.44 MB audio, 24.71 MB JS.
+By stage: first 2.40 MB audio, 3.22 MB JS; later 14.89 MB audio, 19.97 MB JS; lab 3.17 MB audio, 4.24 MB JS; all packs 20.46 MB audio, 27.42 MB JS.
 
 | Kind | Set | Clips |
 |---|---|---|
 | bed | probe | 1 |
-| bed | train | 36 |
+| bed | train | 47 |
+| callout | train | 313 |
 | digit | probe | 80 |
 | intro | train | 38 |
 | phrase | train | 546 |
 | rir | train | 20 |
 | sentence | probe | 209 |
 | sentence | train | 1125 |
+| shout | train | 74 |
 | story | probe | 10 |
 | turn | train | 277 |
 | word | probe | 100 |
@@ -434,14 +499,15 @@ By stage: first 2.40 MB audio, 3.22 MB JS; later 12.88 MB audio, 17.26 MB JS; la
 | audiomnist | probe | 8 | 80 |
 | cremad | probe | 8 | 81 |
 | kokoro | probe | 2 | 110 |
-| kokoro | train | 35 | 788 |
+| kokoro | train | 35 | 1175 |
 | librivox | probe | 8 | 68 |
 | librivox | train | 33 | 51 |
 | ms-snsd | probe | 1 | 1 |
 | ms-snsd | train | 2 | 35 |
+| music | train | 3 | 4 |
 | piper-libritts | probe | 8 | 60 |
 | piper-libritts | train | 20 | 1147 |
-| synth | train | 1 | 1 |
+| synth | train | 2 | 8 |
 
 Render jobs (render_phrases.py): items, kept, kept on the first render (main wording and voice at the base speed), kept with an alternative voice or wording, recogniser misses logged along the way.
 
@@ -472,7 +538,7 @@ natural: 437 kept of 596 rows; not kept: {'not recognised': 2, 'actor not chosen
 
 words: 201 kept of 206 rows; not kept: {'not recognised': 5}.
 
-Variants that failed and were replaced or dropped (sentences db): 1366; the logs in ../stimwork/logs list each miss with what the recogniser heard.
+Variants that failed and were replaced or dropped (sentences db): 1393; the logs in ../stimwork/logs list each miss with what the recogniser heard.
 
 ### Measured rooms (kind rir; tools/audio/rooms.py)
 
@@ -511,15 +577,15 @@ A simulated player trains every day for 14 days; the most-heard half-second of a
 | 1.1 dose (B1: 60 + 40 + 40 trials) | random | 33 | cafe | 6.2 |
 | 1.1 dose (B1: 60 + 40 + 40 trials) | least | 20 | cafe | 6.2 |
 | 1.1 dose (B1: 60 + 40 + 40 trials) | pool | 16 | cafe | 5.5 |
-| 1.1 dose, recorded bed on 45 % of Far and Echo trials, any category | random | 12 | party | 2.7 |
-| 1.1 dose, recorded bed on 45 % of Far and Echo trials, any category | least | 10 | party | 2.9 |
-| 1.1 dose, recorded bed on 45 % of Far and Echo trials, any category | pool | 3 | cafe | 1.8 |
+| 1.1 dose, recorded bed on 45 % of Far and Echo trials, any category | random | 11 | cafe | 2.2 |
+| 1.1 dose, recorded bed on 45 % of Far and Echo trials, any category | least | 5 | party | 2.3 |
+| 1.1 dose, recorded bed on 45 % of Far and Echo trials, any category | pool | 3 | cafe | 1.7 |
 
 Shared Voices lines: 4 lines; 38 of 38 cast voices say all of them; line-1: 38; line-2: 38; line-3: 38; line-4: 38.
 
 ### Conversation (plan D7; content_conversation.py, render_conversation.py)
 
-69 exchanges (29 with three talkers), 277 turns (635 s; 146 Kokoro, 131 Piper), 156 questions, 42 voices. Talker classes: mixed 14, mixed3 15, same 13, same3 14, similar 13. Every turn recognised word for word on its MP3; 245 of 277 on the first render (voice and speed as planned), the rest after a speed retry or with the role voiced again (16 clips set aside).
+69 exchanges (29 with three talkers), 277 turns (635 s; 146 Kokoro, 131 Piper), 156 questions, 42 voices. Talker classes: mixed 14, mixed3 15, same 13, same3 14, similar 13. Every turn recognised word for word on its MP3; 406 of 277 on the first render (voice and speed as planned), the rest after a speed retry or with the role voiced again (18 clips set aside).
 
 ### Weekly Two-voices sentences (Lab E2; content_twovoices.py, job twovoices)
 

@@ -25,11 +25,17 @@ import r14  # noqa: E402
 from common import (MP3_VERSION, SR, STAGE, WORK, Log, Results, active_level_db, code_level, load_audio,  # noqa: E402
                     mp3_decode, mp3_encode, norm_words, rms_db, utc_now, wav_path, write_js)
 
-DBS = ['words', 'sentences', 'natural', 'beds', 'rooms']
+DBS = ['words', 'sentences', 'natural', 'beds', 'rooms', 'events']    # 1.2: 'events' (render_events.py)
 MANIFEST_VERSION = 1
 BUDGET = 19.5e6      # 1.1 M6: with the single offline file <= 28 MB (R6 / brief m6-stimuli); 1.0 was 8.5 MB
+# 1.2 (B-06): the Pages build carries every pack and the single offline file a subset (layout.SINGLE_OUT, data/packs.js
+# `single`), so the budget is set on the audio the single file carries; the whole set is reported (no hard limit:
+# Pages loads later packs when a set needs them)
+BUDGET_SINGLE = 19.8e6   # about 26.4 MB of JS packs: the 31.0 MB single file with about 4.6 MB of code and data
 BED_KBPS = 12        # training beds, ABR (M6; was 16 kbps CBR in M3)
 BABBLE_KBPS = 16     # masker-only background talkers (M6; was 24)
+EVENT_KBPS = 16      # 1.2 event speech (kinds 'callout', 'shout'; render_events.py checks it at this rate)
+EVENT_KINDS = ('callout', 'shout')
 
 # which exercises read which pack (data/packs.js; the gate loads a set's packs from it: js/engine/packs.js). Fix round 3
 # (RV11-code H1, R14): a pack is listed for the exercises whose targets or noise draw from it; incidental draws
@@ -50,6 +56,15 @@ PACK_EXERCISES = {
     'probe': ['lab'], 'probe-open': ['lab'],
     'conversation': ['conversation'],                 # 1.1 D7
     'probe-weekly': ['lab'],                          # 1.1 E2
+    # 1.2 B1: event speech (call signs called out, shouts). Tagged with the pseudo-exercise 'events' so the gate does
+    # not load it for players who keep surprises off; the engine adds it to packsNeeded when a set can hold events
+    'events': ['events'],
+    # 1.2 D1 (R20 V6: Crowd, Far, Echo, Conversation): other-language crowds, music beds, party and bar scenes; tagged
+    # like 'beds' (Conversation reads beds through the engine's TARGETS, so its first day stays on its own pack)
+    'crowds': ['crowd', 'echo', 'far'],
+    'music': ['crowd', 'echo', 'far'],
+    'scenes': ['crowd', 'echo', 'far'],
+    'conversation2': ['conversation'],                # 1.2 B-04: the exchanges written for 1.2
 }
 
 
@@ -94,6 +109,11 @@ def rows():
             c = cv.get(r.get('item'))
             return bool(c) and 0 <= r.get('role', -1) < len(c['voices']) and c['voices'][r['role']] == f"{r['src']}.{r['voice']}"
         out = [r for r in out if r['kind'] != 'turn' or voiced(r)]
+    # 1.2: EARSHOT_HOLD=pack[,pack] keeps the named packs out of this build (renders kept), e.g. conversation2 while
+    # its exchanges are still being voiced or wait for the blind readers
+    hold = {h for h in __import__('os').environ.get('EARSHOT_HOLD', '').split(',') if h}
+    if hold:
+        out = [r for r in out if layout.pack_of(r) not in hold]
     keep, rep = r14.select([r for r in out if 'r14' in (r.get('tags') or [])])
     ids = {r['id'] for r in keep}
     out = [r for r in out if 'r14' not in (r.get('tags') or []) or r['id'] in ids]
@@ -126,6 +146,8 @@ def kbps_of(r):
         return BED_KBPS, True
     if r.get('set') == 'train' and r.get('pack') == 'babble':     # the background talkers (open-set sentences that
         return BABBLE_KBPS, False                                  # also serve as babble are targets: 24 kbps)
+    if r['kind'] in EVENT_KINDS:                                   # 1.2: event speech, never a target
+        return EVENT_KBPS, False
     return 24, False
 
 
@@ -207,7 +229,7 @@ def main(argv):
              'words': [] if kind != 'speech' else (r.get('words') or norm_words(r['text'])), 'dur': m['dur'],
              'adb': m['adb'], 'set': r.get('set', 'train'), 'asr': {'ok': bool(m.get('asr', r.get('ok')))}}
         for opt in ('item', 'wt', 'rate', 'diff', 'tags', 'bed', 'lose', 'keys', 'rt60', 'edt', 'drr', 'c50', 'room',
-                    'turn', 'role'):
+                    'turn', 'role', 'call', 'form', 'lv', 'mix'):
             if r.get(opt) is not None:
                 e[opt] = r[opt]
         lt = lilt.get(cid) if lilt else None
@@ -258,17 +280,19 @@ def main(argv):
                         f"window.ES = window.ES || {{}}; ES.packs = ES.packs || {{}}; ES.packs['{pk}']", clips)
         s = stats[pk]
         reg[pk] = {'bytes': s['bytes'], 'file': f'audio/pack-{pk}.js', 'fileBytes': size, 'clips': s['clips'],
-                   'dur': round(s['dur'], 1), 'exercises': PACK_EXERCISES.get(pk, []), 'stage': layout.stage_of(pk)}
+                   'dur': round(s['dur'], 1), 'exercises': PACK_EXERCISES.get(pk, []), 'stage': layout.stage_of(pk),
+                   'single': pk not in layout.SINGLE_OUT}
         log(f"pack {pk}: {s['clips']} clips, {s['dur']:.1f} s, {s['bytes'] / 1e6:.3f} MB mp3, {size / 1e6:.3f} MB js")
     write_js(STAGE / 'data' / 'manifest.js', 'window.ES = window.ES || {}; ES.data = ES.data || {}; ES.data.manifest',
              {'version': MANIFEST_VERSION, 'sr': SR, 'kbps': 24, 'built': utc_now(), 'clips': manifest})
     write_js(STAGE / 'data' / 'packs.js', 'window.ES = window.ES || {}; ES.data = ES.data || {}; ES.data.packs', reg)
     total = sum(s['bytes'] for s in stats.values())
-    log(f'TOTAL {len(manifest)} clips, {total / 1e6:.3f} MB mp3 (budget {BUDGET / 1e6:.1f} MB); '
-        f'{len(rejects)} rejected after MP3 coding')
+    single = sum(s['bytes'] for pk, s in stats.items() if pk not in layout.SINGLE_OUT)
+    log(f'TOTAL {len(manifest)} clips, {total / 1e6:.3f} MB mp3; in the single offline file {single / 1e6:.3f} MB '
+        f'(budget {BUDGET_SINGLE / 1e6:.1f} MB); {len(rejects)} rejected after MP3 coding')
     json.dump({'total_bytes': total, 'packs': reg}, open(WORK / 'pack-summary.json', 'w'), indent=1)
     json.dump({'version': MANIFEST_VERSION, 'clips': manifest}, open(WORK / 'manifest.json', 'w'))
-    return 0 if total <= BUDGET else 1
+    return 0 if single <= BUDGET_SINGLE else 1
 
 
 if __name__ == '__main__':

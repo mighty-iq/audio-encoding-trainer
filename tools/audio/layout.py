@@ -42,11 +42,22 @@ CAST_PIPER = _cast_piper()
 TIER1 = _tier1()
 
 
+# 1.2 (B-04, B-06): the Conversation exchanges written for 1.2 (conv-070 on) ship in their own pack, so the single
+# offline file and the Pages build can be told apart by pack (docs/dev/STIMULI.md, 1.2 budget)
+CONV2_FROM = 70
+# 1.2 B-06 proposal (the lead decides; data/packs.js `single: false`): packs only the Pages build loads, lazily; the
+# single offline file keeps every other pack (tools/build-single.mjs has to honour the flag)
+SINGLE_OUT = {'conversation2', 'crowds', 'music', 'scenes'}
+
+
 def pack_of(r):
     """Pack name for a render-database row (its own `pack` is the 1.0 grouping)."""
     pk, v = r.get('pack'), r.get('voice')
     if r.get('set') == 'probe':
         return pk if pk in LAB else 'probe'
+    if r.get('kind') == 'turn' and pk == 'conversation' and str(r.get('item', '')).startswith('conv-') and \
+            int(str(r['item'])[5:]) >= CONV2_FROM:
+        return 'conversation2'
     if 'r14' in (r.get('tags') or []):               # R14 sets (content_r14.py): first-session voices by plan
         import content_r14 as R
         if pk == 'far':

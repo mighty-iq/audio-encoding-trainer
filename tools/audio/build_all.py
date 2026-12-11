@@ -34,6 +34,7 @@ STEPS = [
     ('voiceslines', py('render_phrases.py', 'voices')),        # 1.1: shared Voices lines (plan D4)
     ('conversation', py('render_conversation.py', 'render')),  # 1.1 M6: Conversation exchanges (plan D7)
     ('twovoices', py('render_phrases.py', 'twovoices')),       # 1.1 M6: the Lab's weekly Two voices (plan E2)
+    ('events', py('render_events.py')),                        # 1.2 B1: call signs called out, shouts (raised effort)
     ('lab', py('render_phrases.py', 'matrix', 'stories')),
     ('audiomnist', py('natural.py', 'audiomnist')),
     ('cremad', py('natural.py', 'cremad')),
@@ -47,11 +48,12 @@ STEPS = [
     ('lilt', py('lilt_gate.py', 'all')),                       # 1.1 M6: D9 gate on the staged MP3s, then pack again
     ('pack2', py('pack.py', '--asr')),                         # (cached) to write the lilt flags into the manifest
     ('registry', py('registry.py')),
+    ('heldout', py('heldout.py')),                             # 1.2 D3: data/heldout.js (groups a player may hold out)
     ('validate', py('validate.py', '--publish')),
     ('exposure', py('bed_exposure.py')),                       # 1.1: M3 bed-recurrence check
     ('report', py('report.py')),
 ]
-GROUPS = {'pack': ['pack', 'lilt', 'pack2', 'registry', 'validate', 'exposure', 'report']}
+GROUPS = {'pack': ['pack', 'lilt', 'pack2', 'registry', 'heldout', 'validate', 'exposure', 'report']}
 
 
 def main(argv):
