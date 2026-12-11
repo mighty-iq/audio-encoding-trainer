@@ -47,7 +47,7 @@
     conversation: { snr: 'level', talkers: 'distinct', overlap: 'level', similar: 'confusable' }
   };
   var DISTINCT_AT = { 'crowd.similar': [0], 'voices.similar': [0], 'conversation.similar': [0] };   // other-sex / mixed voices: a distinct step
-  var NAME = { 'crowd.tmr': 'Level difference', 'far.dist': 'Distance', 'far.noise': 'Room noise', 'repair.gap': 'Lost part of the word',
+  var NAME = { 'crowd.tmr': 'The voice you follow vs the others', 'far.dist': 'Distance', 'far.noise': 'Room noise', 'repair.gap': 'Lost part of the word',
     'repair.gate': 'Broken-up sentence', 'echo.snr': 'Speech in noise', 'echo.rate': 'Speech rate', 'echo.delay': 'Wait before the questions',
     'seek.snr': 'Voice in noise', 'seek.size': 'Target size', 'seek.gap': 'Pause between calls', 'voices.snr': 'Speech in noise', 'voices.length': 'Clip length',
     'conversation.snr': 'Party noise', 'conversation.overlap': 'Turn-taking' };
@@ -74,6 +74,9 @@
   // the training day: the day the sitting started (a sitting across midnight is one day: RV11-science L8)
   function dayOf(lr, t) { return E.dose && E.dose.dayOf ? E.dose.dayOf(lr, t) : dayKey(typeof t === 'number' ? t : lr.clock()); }
   function dayMs(k) { var x = new Date(k).getTime(); return isFinite(x) ? x : 0; }
+  // B-15: "once a day" guards compare sitting days (dose.dayOf: a sitting across midnight stays on its first day) and
+  // only a later day counts as a new one (a clock set back or a time-zone change westward never makes a second day)
+  function newer(prev, today) { return !prev || dayMs(today) > dayMs(prev); }
   function dialOf(ex, id) { return E.dialDef(ex, id); }
   function liveId(d) { return d ? (typeof d.live === 'string' ? d.live : LIVE[d.id] ? d.id : null) : null; }
   function isLive(d) { return !!liveId(d); }
@@ -188,7 +191,7 @@
     if (!v11() || !sc.learn || sc.mode === 'path' || sc.mode === 'free' || !E.dose) return null;
     var lr = sc.lr, ex = sc.ex, ck = lr.ctxKey(ex, sc.headphones), t = lr.clock(), today = sc.day || dayOf(lr, t), st = lr.state, set = sc.set;
     var rec = record(lr, ex, ck, 'focus'), first = roll(rec, today);
-    var prev = (st.sched = st.sched || {})[ck] || {}, mayWiden = prev.push !== 'variety' || prev.d !== today, rises = [], notes = [];
+    var prev = (st.sched = st.sched || {})[ck] || {}, mayWiden = prev.push !== 'variety' || newer(prev.d, today), rises = [], notes = [];
     // 1.2 E2: a Storm set mixes what is there and never moves the default record's gates, as Variety does
     var variety = sc.mode === 'variety' || sc.mode === 'storm';
     if (first && !variety) { var g = gate(lr, ck, rec, today, t, mayWiden); if (g === 'back') notes.push('back'); else if (g) rises.push('stage:' + g); }
@@ -203,9 +206,9 @@
     if (!variety && sc.breadth === undefined) {
       var b = typeof st.breadth[ex] === 'number' ? st.breadth[ex] : 0.2, w = st.bday = st.bday || {}, sw = switchCost(rec);
       var er = st.edge[ex] || [], acc = er.length >= 20 ? er.slice(-20).reduce(function (a, x) { return a + x; }, 0) / 20 : null;
-      if (w[ck] !== today && b > 0 && acc !== null && (acc < 0.55 || (sw.n >= GATE.swBackN && sw.s > GATE.swBack))) {
+      if (newer(w[ck], today) && b > 0 && acc !== null && (acc < 0.55 || (sw.n >= GATE.swBackN && sw.s > GATE.swBack))) {
         st.breadth[ex] = Math.max(0, Math.round((b - GATE.breadthStep) * 100) / 100); w[ck] = today; notes.push('narrower');
-      } else if (w[ck] !== today && b < 1 && first && mayWiden && !rises.length && E.dose.trainingDays(lr, ex, 1).length >= 2 && flatOrImproving(lr, ck) && sw.s <= GATE.swMax) {
+      } else if (newer(w[ck], today) && b < 1 && first && mayWiden && !rises.length && E.dose.trainingDays(lr, ex, 1).length >= 2 && flatOrImproving(lr, ck) && sw.s <= GATE.swMax) {
         st.breadth[ex] = Math.min(1, Math.round((b + GATE.breadthStep) * 100) / 100); w[ck] = today; rises.push('breadth');
       }
     }
@@ -332,5 +335,5 @@
 
   E.stage = { STAGES: STAGES, GATE: GATE, DIALS: DIALS, FAMILY: FAMILY, LIVE: LIVE, kindOfDial: kindOfDial, condOf: condOf, holdsLevel: holdsLevel,
     record: record, switchCost: switchCost, begin: begin, after: after, runLength: runLength, stageFor: stageFor, unlock: unlock, liveOn: liveOn, kindStage: kindStage,
-    isLive: isLive, liveId: liveId, liveDials: liveDials, liveKinds: liveKinds, kindFamily: kindFamily, FAMILY_KIND: FAMILY_KIND, due: due, noteLevel: noteLevel, flatOrImproving: flatOrImproving, dayKey: dayKey, recKey: recKey };
+    isLive: isLive, liveId: liveId, liveDials: liveDials, liveKinds: liveKinds, kindFamily: kindFamily, FAMILY_KIND: FAMILY_KIND, due: due, noteLevel: noteLevel, flatOrImproving: flatOrImproving, dayKey: dayKey, dayOf: dayOf, newer: newer, recKey: recKey };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -122,10 +122,12 @@ export function typedSpec(spec) { const q = spec.question || {}; return q.mode =
 // A typed set (question.mode 'type') is answered by typing at the planned rate (RV11-science M5): the answer when
 // right, else another voice's word or another candidate, sometimes nothing; one line, or one line per question
 // ('each'). Returns {picks, p, response}: pass `response` to flow.answer (it is {picks} for a tapped trial).
-export function respond(S, spec, dayOffset) {
+// slotOff (optional): an extra offset in logits per slot (1.2 surprise sims: the words a sudden sound or a change of
+// the scene covers are harder for the simulated listener; tests/sim/surprise.mjs --paired).
+export function respond(S, spec, dayOffset, slotOff) {
   const typed = typedSpec(spec) && !!S.A.type, p = pTrue(S, spec, dayOffset), r = S.rng, coupled = r.next() < 0.25, shared = r.next() < p;
   const picks = spec.question.slots.map((sl, i) => {
-    const pi = pTrue(S, spec, dayOffset, i), ok = coupled ? shared : r.next() < pi;
+    const pi = pTrue(S, spec, dayOffset + ((slotOff && slotOff[i]) || 0), i), ok = coupled && !(slotOff && slotOff[i]) ? shared : r.next() < pi;
     if (sl.kind === 'locate') return ok ? { x: sl.answer.x, y: sl.answer.y } : { x: sl.answer.x + 0.9, y: sl.answer.y + 0.9 };
     if (ok) return sl.answer;
     if (typed && r.next() < 0.1) return '';

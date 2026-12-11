@@ -580,7 +580,10 @@
   // ---- R15: another candidate for a slot in the same line
   /** Could typed token t be a guess for this slot? 'option' | 'pool' | 'masker' | 'number' | 'soundalike' | null. */
   function candidateKind(t, info) {
-    if (!t || FUNC[t] || STOP[t]) return null;
+    if (!t) return null;
+    // B-10 (RV11b-science L1): a function word is a guess only where it is itself one of the slot's values, typed whole
+    // ("pan can": `can` is a Crowd word); otherwise it is filler
+    if (FUNC[t] || STOP[t]) return valueKind(t, info, false);
     if (info.num) return null;                                         // numbers: by value, below
     var w = info.aWords.length === 1 ? info.aWords[0] : null, best = null;
     if (w && t !== w && !/\d/.test(t) && t.length >= 2 && !sameForm(t, w) && neighbour(t, w)) best = 'soundalike';
@@ -593,6 +596,30 @@
       }
     }
     return best;
+  }
+  /** Is t exactly one of the slot's one-word values (not its answer)? 'masker' | 'option' | 'pool' | null; with
+      optOnly, the options on screen only. */
+  function valueKind(t, info, optOnly) {
+    if (info.aTok.indexOf(t) >= 0) return null;
+    var best = null;
+    for (var k = 0; k < info.others.length; k++) {
+      var v = info.others[k];
+      if (v.words.length !== 1 || v.words[0] !== t || (optOnly && !v.opt)) continue;
+      var kd = v.masker ? 'masker' : v.opt ? 'option' : 'pool';
+      if (!best || CLAIM[kd] > CLAIM[best]) best = kd;
+    }
+    return best;
+  }
+  /** B-10 (L1): a word typed beside a number slot's answer that is one of its word options ("two midnight" for two). */
+  function numOptionKind(t, info) {
+    var n = numAnswer([t]);
+    if ((n && n.v !== null) || /\d/.test(t) || (info.time && (t === 'noon' || t === 'midnight' || t === 'midday'))) return null;   // times: by value
+    for (var k = 0; k < info.others.length; k++) {
+      var v = info.others[k];
+      if (!v.opt || v.words.length !== 1 || info.aTok.indexOf(v.words[0]) >= 0) continue;
+      if (t === v.words[0] || ((!FUNC[t] && !STOP[t]) && tokenMatch(t, v.words[0], null))) return v.masker ? 'masker' : 'option';
+    }
+    return null;
   }
   // how strongly a typed word belongs to a slot: another voice's word, an option, a sound-alike, then a pool word
   var CLAIM = { masker: 4, option: 3, soundalike: 3, number: 3, pool: 1 };
@@ -652,14 +679,20 @@
     }
     var sp = spans(tok), cl = {};                                      // claims: token → [slot indices it is a candidate for]
     function claim(k, s, kind) { (cl[k] = cl[k] || []).push({ s: s, kind: kind }); }
+    var isValue = function (t) { return infos.some(function (f) { return !!valueKind(t, f, false); }); };
+    var frameWord = function (w) { return !!w && !!harm[w] && !keyW[w]; };
     tok.forEach(function (t, k) {
-      if (used[k] || FUNC[t] || STOP[t] || harm[t]) return;
+      if (used[k] || harm[t]) return;
+      // function words count only where one is itself a value of a slot (B-10, L1)
+      if ((FUNC[t] || STOP[t]) && !isValue(t)) return;
       // a repeat of a keyword (or a typo of it) is harmless
       if (infos.some(function (f) { return f.aWords.some(function (w) { return tokenMatch(t, w, null); }); })) return;
-      // the player's version of another word of the sentence ("cold" for its "old") is not a guess for a keyword
-      if (isWord(t) && versionOf(t, k)) return;
+      // the player's version of another word of the sentence ("cold" for its "old") is not a guess for a keyword; a
+      // word that is itself a value of a slot is excused so only inside the sentence's own words (typed beside one of
+      // them: "still nest to"), never alone beside a keyword ("nest vest", B-10 L1)
+      if (isWord(t) && versionOf(t, k) && (!isValue(t) || frameWord(tok[k - 1]) || frameWord(tok[k + 1]))) return;
       infos.forEach(function (f, s) {
-        if (f.num) return;
+        if (f.num) { var ko = numOptionKind(t, f); if (ko) claim(k, s, ko); return; }
         var kd = candidateKind(t, f) || namedValue(tok, k, f);
         if (kd) claim(k, s, kd);
       });

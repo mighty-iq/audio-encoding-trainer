@@ -73,6 +73,10 @@
     // the set's own extras (vocab.sixExtra: two more rhymes of the family, or a Repair frame's candidates that did not
     // ship, which fit the sentence) rather than another family's pair, so the six do not split into a group of four
     // and an odd pair. They are never answers for this cue, so the guess floor stays 1 in 4 (answers.fitOf).
+    // B-12 (RV11b-stimuli S11b-04), kept as designed: a long-term player who learns which words are ever an answer can
+    // drop the two extras and reaches 1/4 at this step, the same as R14's memory floor and inside its target (1/4 +
+    // 0.05); the rhyme-majority responder stays at 1/6. Making the extras answers elsewhere would need more rendered
+    // takes per frame; the plan's guess floor already counts the step as four (planFloor, SIX_FIT).
     var x6 = cueW.length && n > 1 + cueW.length ? sixExtraOf(T) : [], inX = {};
     x6.forEach(function (w) { inX[norm(w)] = 1; });
     // A2 (PLAN-v1.1; Clopper 2006, R11 §4): a word's sound-alike partners come from real confusions first — this

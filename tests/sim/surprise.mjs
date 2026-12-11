@@ -17,7 +17,13 @@
 // only beyond 2.5 binomial standard errors of its chance level.
 // Also reported: planned accuracy of event trials against the 0.65 floor (with the event's cost), the share of trials
 // with events, changes and templates, and the learner record sizes (ev, scn, evb) after the run.
-// Usage: node tests/sim/surprise.mjs [--learners 12] [--days 28] [--json out.json] [--check]
+// --paired: "event and change trials never lower a dial" (brief, acceptance). The same simulated players train twice,
+// with surprises and changes on and with both off; the listener finds the words a sound covers harder (−0.8 logit
+// during an event, −0.4 in the 2 s after it, −0.5 on words just after a change: the engine is told nothing of these
+// numbers). Reported: the median paired difference of each dial's end estimate (on − off, in mark steps: 1.5 dB, half a
+// level; positive = more able), and the share of dials estimated less able with surprises on. Target: the median
+// difference ≥ −0.25 step.
+// Usage: node tests/sim/surprise.mjs [--learners 12] [--days 28] [--seed surprise] [--json out.json] [--check] [--paired]
 import fs from 'node:fs';
 import { loadEngine } from './load.mjs';
 import { makeLearner, respond, newDay, hear } from './learners.mjs';
@@ -26,7 +32,7 @@ import { itemOf, spanOf, makeMemory, remember, rememberWho, answerSlot } from '.
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const N = +opt('learners', 12), DAYS = +opt('days', 28), DAY = 86400000, DAY0 = Date.UTC(2026, 0, 5, 17, 0, 0);
-const ES = loadEngine({ realData: true }), E = ES.engine;
+const ES = loadEngine({ realData: true }), E = ES.engine, SEED = opt('seed', 'surprise');
 const SURPRISE = { mode: 'full', kinds: {}, myCall: 'juniper', unlocked: { crowd: 'Mon Jan 05 2026', far: 'Mon Jan 05 2026' }, stops: [] };
 const KINDS = ['swell', 'join', 'walk', 'retro', 'pre'];
 
@@ -77,12 +83,13 @@ function pick(counts, sl) {
   return top.includes(a) ? 1 / top.length : 0;
 }
 
-function run() {
+function run(o = {}) {
+  const on = o.on !== false, SUR = on ? SURPRISE : { mode: 'off' }, ends = [];
   const bins = {}, plannedEv = [], counts = { trials: 0, ev: 0, ch: 0, tpl: 0, retro: 0, pre: 0, lead: [] }, sizes = [];
   const B = (k) => (bins[k] = bins[k] || { n: 0, mem: 0, ch: 0, tg: 0, bn: 0, bef: 0, bch: 0, btg: 0, tn: 0, tim: 0, tch: 0, ttg: 0, an: 0, aft: 0, ach: 0, atg: 0 });
   const tgt = (c, six) => (six ? Math.max(c + 0.05, 0.3) : c + 0.05);
   for (let li = 0; li < N; li++) {
-    const r = ES.core.rng('surprise:' + li), S = makeLearner(ES, li, r.fork('who'));
+    const r = ES.core.rng(SEED + ':' + li), S = makeLearner(ES, li, r.fork('who'));
     let now = DAY0;
     const lr = E.learner.create(null, () => now); lr.state.seed = 'sur' + li;
     lr.state.first = DAY0 - 8 * DAY;
@@ -98,9 +105,9 @@ function run() {
       const sess = { id: 's' + sid++, start: now, end: now, answered: 0, sets: [] };
       for (const st of plan.sets) {
         const ck = lr.ctxKey(st.exId, S.headphones);
-        if (E.scene.P.KINDS[st.exId] || E.scene.P.TEMPLATES[st.exId]) { const rr = E.scene.rec(lr, ck, true); KINDS.forEach((k) => { if (rr.k[k] === undefined) rr.k[k] = 'Mon Jan 05 2026'; }); }
+        if (on && (E.scene.P.KINDS[st.exId] || E.scene.P.TEMPLATES[st.exId])) { const rr = E.scene.rec(lr, ck, true); KINDS.forEach((k) => { if (rr.k[k] === undefined) rr.k[k] = 'Mon Jan 05 2026'; }); }
         const sc = E.flow.start(st.exId, { mode: 'edge', learner: lr, seed: 'sur:' + li + ':' + sid + ':' + sess.sets.length, headphones: S.headphones, kind: st.kind, hint: st.hint,
-          avoidVoices: st.avoidVoices, daysAway: st.daysAway, trials: st.trials, role: st.role, packs: plan.phase, surprise: SURPRISE });
+          avoidVoices: st.avoidVoices, daysAway: st.daysAway, trials: st.trials, role: st.role, packs: plan.phase, surprise: SUR, scene: on ? undefined : false });
         let spec, n = 0;
         while ((spec = E.flow.next(sc))) {
           counts.trials++;
@@ -124,7 +131,14 @@ function run() {
               if (evT) { const f = afterAcc(spec, si); if (f !== null) { A.an++; A.aft += f; A.ach += mm.chance; A.atg += tg1; } }
             });
           }
-          const { response } = respond(S, spec, 0);
+          // the listener's own cost of a sound or a change on the words it covers (paired runs; the engine is not told)
+          let off = null;
+          if (o.cost && !caught && (evT || chK)) {
+            if (evT && !m.tags) E.events.tag(spec, null);
+            if (chK && m.near === undefined) E.scene.near(spec, null);
+            off = spec.question.slots.map((sl, si) => (m.tags && m.tags[si] === 'during' ? -0.8 : m.tags && m.tags[si] === 'after' ? -0.4 : 0) + (m.near && m.near[si] ? -0.5 : 0));
+          }
+          const { response } = respond(S, spec, 0, off);
           now += 7000;
           const ans = E.flow.answer(sc, spec, response);
           if (!caught) {
@@ -140,8 +154,29 @@ function run() {
       log.sessions.push(sess);
     }
     sizes.push({ ev: JSON.stringify(lr.state.ev || {}).length, scn: JSON.stringify(lr.state.scn || {}).length, evb: JSON.stringify(lr.state.evb || {}).length, learner: JSON.stringify(lr.state).length });
+    Object.keys(lr.state.dials).forEach((k) => {
+      const i = k.lastIndexOf('.'), ck = k.slice(0, i), id = k.slice(i + 1), ex = ck.split('@')[0], d = E.dialDef(ex, id), p = lr.state.dials[k];
+      if (!d || !p || !(p.n >= 10)) return;
+      ends.push({ li, key: k, m: p.m, n: p.n, step: d.kind === 'ord' ? 0.5 : d.unit === 'dB' ? 1.5 : (d.step || 1) * 6, dir: d.dir });
+    });
   }
-  return { bins, plannedEv, counts, sizes };
+  return { bins, plannedEv, counts, sizes, ends };
+}
+
+if (args.includes('--paired')) {
+  const t1 = Date.now(), A = run({ on: true, cost: true }), B = run({ on: false, cost: true }), byKey = new Map();
+  B.ends.forEach((x) => byKey.set(x.li + '|' + x.key, x));
+  const diffs = A.ends.filter((x) => byKey.has(x.li + '|' + x.key)).map((x) => { const y = byKey.get(x.li + '|' + x.key); return { key: x.key, d: x.dir * (x.m - y.m) / x.step }; });
+  const md = (a) => { const b = a.slice().sort((p, q) => p - q); return b.length ? b[Math.floor((b.length - 1) / 2)] : null; };
+  const byEx = {}; diffs.forEach((x) => { const ex = x.key.split('@')[0].split('.')[0]; (byEx[ex] = byEx[ex] || []).push(x.d); });
+  const med = md(diffs.map((x) => x.d)), lower = diffs.filter((x) => x.d < 0).length / Math.max(1, diffs.length);
+  console.log('paired (' + N + ' players × ' + DAYS + ' days, ' + ((Date.now() - t1) / 1000).toFixed(0) + ' s): ' + diffs.length + ' dials; median (on − off) ' + (med === null ? '—' : med.toFixed(3)) + ' steps (positive = more able with surprises on); less able with them on: ' + (100 * lower).toFixed(0) + ' %');
+  Object.entries(byEx).sort().forEach(([ex, a]) => console.log('  ' + ex.padEnd(14) + String(a.length).padStart(4) + ' dials, median ' + md(a).toFixed(3)));
+  console.log('events on: ' + A.counts.ev + ' event trials, ' + A.counts.ch + ' change trials of ' + A.counts.trials);
+  const pass = med !== null && med >= -0.25;
+  console.log(pass ? 'dials not lowered by surprise and change trials (median ≥ −0.25 step)' : 'DIALS LOWERED: median below −0.25 step');
+  const jf = opt('json', null); if (jf) fs.writeFileSync(jf, JSON.stringify({ learners: N, days: DAYS, median: med, lower, byEx: Object.fromEntries(Object.entries(byEx).map(([k, a]) => [k, { n: a.length, median: md(a) }])) }, null, 1));
+  process.exit(args.includes('--check') && !pass ? 1 : 0);
 }
 
 const t0 = Date.now(), res = run(), noise = (c, n) => 2.5 * Math.sqrt(Math.max(0, c * (1 - c)) / Math.max(1, n));

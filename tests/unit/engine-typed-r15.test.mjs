@@ -206,6 +206,14 @@ export const CASES = () => {
     ['conversation', 'van', conv('van', ['man', 'fan', 'pan'], 'What comes at eight?'), {}, [true], 'committed'],
     ['conversation', 'the van comes at eight', conv('van', ['man', 'fan', 'pan'], 'What comes at eight?'), {}, [true], 'the question\'s words'],
     ['conversation', 'van or man', conv('van', ['man', 'fan', 'pan'], 'What comes at eight?'), {}, [false], 'two options'],
+    // B-10 (RV11b-science L1): a number slot's word option beside the number; a function word that is itself a value;
+    // a value one edit from a frame word typed alone beside the keyword (inside the sentence's words it stays excused)
+    ['conversation', 'two midnight', conv('two', ['midnight', 'ten', 'six'], 'When does it open?'), {}, [false], 'B-10: a word option beside a number'],
+    ['conversation', 'two', conv('two', ['midnight', 'ten', 'six'], 'When does it open?'), {}, [true], 'B-10: the number alone'],
+    ['crowd', 'pan can six', crowdSlots('pan', 'six', ['rake', 'mouse'], ['two', 'five'], { nouns: NOUNS.concat(['pan', 'can']), numbers: NUMBERS }), { sentence: 'Ruby, pan, six.' }, [false, true], 'B-10: a function word that is a Crowd word'],
+    ['crowd', 'the pan six', crowdSlots('pan', 'six', ['rake', 'mouse'], ['two', 'five'], { nouns: NOUNS.concat(['pan', 'can']), numbers: NUMBERS }), { sentence: 'Ruby, pan, six.' }, [true, true], 'B-10: a function word as filler'],
+    ['far', 'cat nest vest', [one('cat', { label: 'First word', pool: FAR_POOL.concat(['nest', 'vest']) }), one('vest', { label: 'Second word', pool: FAR_POOL.concat(['nest', 'vest']) })], { sentence: 'Is the cat still next to the vest?' }, [true, false], 'B-10: a value one edit from a frame word, alone beside the keyword'],
+    ['far', 'cat still nest to the vest', [one('cat', { label: 'First word', pool: FAR_POOL.concat(['nest', 'vest']) }), one('vest', { label: 'Second word', pool: FAR_POOL.concat(['nest', 'vest']) })], { sentence: 'Is the cat still next to the vest?' }, [true, true], 'B-10: the same typo inside the sentence\'s words'],
     ['conversation', 'oat', conv('oat', ['goat', 'coat', 'boat'], 'Which milk was asked for?'), {}, [true], 'committed'],
     ['conversation', 'oat milk', conv('oat', ['goat', 'coat', 'boat'], 'Which milk was asked for?'), {}, [true], 'the question\'s word as an extra'],
     ['conversation', 'oat or goat', conv('oat', ['goat', 'coat', 'boat'], 'Which milk was asked for?'), {}, [false], 'two options'],

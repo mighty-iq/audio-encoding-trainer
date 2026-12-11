@@ -86,7 +86,9 @@
       if (st === 'lab') return lab;
       if (extra[name]) return true;
       if (!uses) return false;
-      return ph !== 'first' || st === 'first' || exs2.some(function (ex) { return own[ex]; });
+      // on a first day an exercise without a first pack reads only packs that are its own material (every exercise a
+      // pack serves lacks a first pack), never a later pack it shares with others (1.2: the scene and music beds)
+      return ph !== 'first' || st === 'first' || (exs2.length > 0 && exs2.every(function (ex) { return own[ex]; }));
     }).sort();
   }
   /** Every clip id a spec plays (H1): its parts, the measured room, beds (bed, clips, a crowd's seats), the live scene

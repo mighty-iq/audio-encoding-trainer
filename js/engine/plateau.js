@@ -287,7 +287,7 @@
       var ck = res.ck || lr.ctxKey(ex, !!opts.headphones);       // the context the check diagnosed (headphones)
       if (b.kind === 'dose') pl.doseN = 5;
       if (b.kind === 'stage' && E.stage) {
-        var rec = E.stage.record(lr, ex, ck, 'focus'), today = E.stage.dayKey(lr.clock());
+        var rec = E.stage.record(lr, ex, ck, 'focus'), today = E.stage.dayOf(lr);
         if (rec.s === 'random') { rec.s = 'runs'; rec.back = (rec.back || 0) + 1; } else if (rec.s === 'blocked') rec.s = 'runs';
         rec.since = today; rec.days = 0; rec.sw = { sn: 0, ss: 0, rn: 0, rs: 0 }; rec.at = lr.clock();
       }

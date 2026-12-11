@@ -147,7 +147,7 @@
      the last 8 event trials below 45 % right, or a surprise set left early (r.left) — else up after 12 event trials at
      the rung with ≥ 62 % right on them (the plan eases the other dials by the event's cost, so this is "near the plan"). */
   function move(lr, ex, r, S, today) {
-    if (r.d === today) return null;
+    if (!E.stage.newer(r.d, today)) return null;                      // once a sitting day; never on a day gone back
     var h = r.h.filter(function (x) { return x[2] === r.r; }), cap = S.mode === 'soft' ? P.SOFT_MAX : P.LADDER.length - 1;
     var stop = S.stops.some(function (t) { return t > r.since; });
     var taps = (r.tense || []).slice(-P.DOWN.tenseN), tense = taps.length >= P.DOWN.tenseN && mean(taps) >= P.DOWN.tense;

@@ -1,5 +1,5 @@
 ;;; Subset of the CMU Pronouncing Dictionary (github.com/cmusphinx/cmudict): the first pronunciation of every word in
-;;; data/ that the dictionary lists (10987 words), for the shortcut responders in tests/sim/shortcuts.mjs.
+;;; data/ that the dictionary lists (11012 words), for the shortcut responders in tests/sim/shortcuts.mjs.
 ;;; Tests only: nothing in this file ships in the app. Regenerate with: node tools/make-cmudict-subset.mjs
 ;;; The dictionary's notice follows, as its licence asks.
 ;;;
@@ -296,6 +296,7 @@ arose ER0 OW1 Z
 around ER0 AW1 N D
 aroused ER0 AW1 Z D
 arrange ER0 EY1 N JH
+arranged ER0 EY1 N JH D
 arris AE1 R AH0 S
 arrive ER0 AY1 V
 arrived ER0 AY1 V D
@@ -447,6 +448,7 @@ bale B EY1 L
 baler B EY1 L ER0
 baling B EY1 L IH0 NG
 balk B AO1 K
+balke B EY1 L K
 balked B AO1 K T
 balks B AO1 K S
 ball B AO1 L
@@ -695,6 +697,7 @@ benny B EH1 N IY0
 bens B EH1 N Z
 bent B EH1 N T
 berating B IH0 R EY1 T IH0 NG
+berndt B ER1 N T
 berries B EH1 R IY0 Z
 berry B EH1 R IY0
 beset B IH0 S EH1 T
@@ -1055,6 +1058,7 @@ brad B R AE1 D
 brae B R EY1
 brag B R AE1 G
 bragging B R AE1 G IH0 NG
+brahms B R AA1 M Z
 braid B R EY1 D
 braiding B R EY1 D IH0 NG
 brain B R EY1 N
@@ -1722,6 +1726,7 @@ choppers CH AA1 P ER0 Z
 chopping CH AA1 P IH0 NG
 choppy CH AA1 P IY0
 choral K AO1 R AH0 L
+chorale K ER0 AE1 L
 chords K AO1 R D Z
 chores CH AO1 R Z
 chorus K AO1 R AH0 S
@@ -1782,6 +1787,7 @@ clashing K L AE1 SH IH0 NG
 clasp K L AE1 S P
 class K L AE1 S
 classed K L AE1 S T
+clatter K L AE1 T ER0
 clawing K L AO1 IH0 NG
 clay K L EY1
 clays K L EY1 Z
@@ -2244,6 +2250,7 @@ crease K R IY1 S
 create K R IY0 EY1 T
 creating K R IY0 EY1 T IH0 NG
 creature K R IY1 CH ER0
+credited K R EH1 D AH0 T AH0 D
 creed K R IY1 D
 creeping K R IY1 P IH0 NG
 creme K R IY1 M
@@ -2395,6 +2402,7 @@ cut K AH1 T
 cute K Y UW1 T
 cuter K Y UW1 T ER0
 cutler K AH1 T L ER0
+cutlery K AH1 T L ER0 IY0
 cuts K AH1 T S
 cutter K AH1 T ER0
 cutters K AH1 T ER0 Z
@@ -2427,6 +2435,7 @@ damn D AE1 M
 damp D AE1 M P
 dams D AE1 M Z
 dana D EY1 N AH0
+dance D AE1 N S
 danced D AE1 N S T
 dancer D AE1 N S ER0
 dang D AE1 NG
@@ -2527,6 +2536,7 @@ den D EH1 N
 denied D IH0 N AY1 D
 dennis D EH1 N IH0 S
 dens D EH1 N Z
+dense D EH1 N S
 densest D EH1 N S AH0 S T
 dent D EH1 N T
 dentin D EH1 N T AH0 N
@@ -2944,6 +2954,7 @@ ee IY1
 eel IY1 L
 eels IY1 L Z
 efferent EH1 F ER0 AH0 N T
+effort EH1 F ER0 T
 egg EH1 G
 eggs EH1 G Z
 egos IY1 G OW0 Z
@@ -3007,6 +3018,7 @@ english IH1 NG G L IH0 SH
 enhance EH0 N HH AE1 N S
 enlist EH2 N L IH1 S T
 enough IH0 N AH1 F
+ensemble AA0 N S AA1 M B AH0 L
 enter EH1 N T ER0
 enters EH1 N T ER0 Z
 enticed IH0 N T AY1 S T
@@ -3860,6 +3872,7 @@ gene JH IY1 N
 generated JH EH1 N ER0 EY2 T AH0 D
 generation JH EH2 N ER0 EY1 SH AH0 N
 generations JH EH2 N ER0 EY1 SH AH0 N Z
+genre ZH AA1 N R AH0
 gens JH EH1 N Z
 gent JH EH1 N T
 george JH AO1 R JH
@@ -4673,6 +4686,7 @@ hundred HH AH1 N D R AH0 D
 hundreds HH AH1 N D R AH0 D Z
 hundredth HH AH1 N D R AH0 D TH
 hung HH AH1 NG
+hungarian HH AH0 NG G EH1 R IY0 AH0 N
 hunkered HH AH1 NG K ER0 D
 hunky HH AH1 NG K IY0
 hunted HH AH1 N T AH0 D
@@ -4765,6 +4779,7 @@ insert IH2 N S ER1 T
 inside IH2 N S AY1 D
 instead IH2 N S T EH1 D
 instrument IH1 N S T R AH0 M AH0 N T
+instrumental IH2 N S T R AH0 M EH1 N T AH0 L
 insulated IH1 N S AH0 L EY2 T AH0 D
 insurance IH2 N SH UH1 R AH0 N S
 inter IH2 N T ER1
@@ -4862,6 +4877,7 @@ jaw JH AO1
 jaws JH AO1 Z
 jay JH EY1
 jays JH EY1 Z
+jazz JH AE1 Z
 jean JH IY1 N
 jeep JH IY1 P
 jeeps JH IY1 P S
@@ -5414,6 +5430,7 @@ litters L IH1 T ER0 Z
 little L IH1 T AH0 L
 live L AY1 V
 lived L IH1 V D
+lively L AY1 V L IY0
 liven L AY1 V AH0 N
 liver L IH1 V ER0
 lives L IH1 V Z
@@ -5593,6 +5610,7 @@ machine M AH0 SH IY1 N
 machined M AH0 SH IY1 N D
 machinery M AH0 SH IY1 N ER0 IY0
 machines M AH0 SH IY1 N Z
+macleod M AH0 K L AW1 D
 macro M AE1 K R OW0
 mad M AE1 D
 madam M AE1 D AH0 M
@@ -5844,6 +5862,7 @@ mien M IY1 N
 mig M IH1 G
 might M AY1 T
 mighty M AY1 T IY0
+mihai M IY2 HH AY1
 mike M AY1 K
 mikes M AY1 K S
 mil M IH1 L
@@ -6066,6 +6085,7 @@ muddles M AH1 D AH0 L Z
 muddling M AH1 D AH0 L IH0 NG
 muddy M AH1 D IY0
 muddying M AH1 D IY0 IH0 NG
+mueller M Y UW1 L ER0
 muffin M AH1 F AH0 N
 muffins M AH1 F AH0 N Z
 muffles M AH1 F AH0 L Z
@@ -8608,6 +8628,7 @@ singe S IH1 N JH
 singer S IH1 NG ER0
 singers S IH1 NG ER0 Z
 singing S IH1 NG IH0 NG
+single S IH1 NG G AH0 L
 singling S IH1 NG G AH0 L IH0 NG
 sings S IH1 NG Z
 sink S IH1 NG K
@@ -9007,6 +9028,7 @@ spay S P EY1
 spayed S P EY1 D
 speak S P IY1 K
 speaker S P IY1 K ER0
+speakers S P IY1 K ER0 Z
 speaking S P IY1 K IH0 NG
 speaks S P IY1 K S
 spear S P IH1 R
@@ -9674,6 +9696,7 @@ tax T AE1 K S
 taxi T AE1 K S IY0
 taylor T EY1 L ER0
 tb T IY1 B IY1
+tchaikovsky CH EY2 K AA1 V S K IY0
 tea T IY1
 teach T IY1 CH
 teacher T IY1 CH ER0
@@ -9740,6 +9763,7 @@ term T ER1 M
 terming T ER1 M IH0 NG
 terms T ER1 M Z
 tern T ER1 N Z
+terrace T EH1 R AH0 S
 terrestrial T ER0 EH1 S T R IY0 AH0 L
 territorial T EH2 R IH0 T AO1 R IY0 AH0 L
 terry T EH1 R IY0
@@ -10397,6 +10421,7 @@ vetting V EH1 T IH0 NG
 vexing V EH1 K S IH0 NG
 via V AY1 AH0
 viator V AY0 EY1 T ER0
+vibe V AY1 B
 vicar V IH1 K ER0
 vicarious V AY0 K EH1 R IY0 AH0 S
 vice V AY1 S

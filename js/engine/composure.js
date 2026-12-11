@@ -41,7 +41,7 @@
   /** An answered event trial on `day` (events.after): the day counts once in the block; due when it is full. */
   function noteDay(lr, day) {
     var b = blockRec(lr, true);
-    if (b.days.indexOf(day) >= 0) return b;
+    if (b.days.indexOf(day) >= 0 || (b.days.length && !E.stage.newer(b.days[b.days.length - 1], day))) return b;
     b.days = b.days.concat([day]).slice(-P.BLOCK[1]); b.n++; b.at = lr.clock();
     if (b.n >= b.need) b.due = true;
     return b;

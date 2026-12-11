@@ -152,7 +152,7 @@
     var out = { ck: ck, plan: {}, kinds: {}, sw: null, entered: null, storm: storm || undefined };
     // A3: the switches level (sets of ≥ 20 trials), moved at the first set of a training day by the measured cost
     if (P.SWX[ex] && sc.n >= P.SW_SET) {
-      if (r.sw.d !== today && !storm) {
+      if (E.stage.newer(r.sw.d, today) && !storm) {
         var kn = r.sw.kn, wn = r.sw.wn, cost = kn >= P.SW_N && wn >= P.SW_N ? r.sw.ks / kn - r.sw.ws / wn : null;
         if (cost !== null && cost > P.SW_DOWN && r.sw.l > 0) { r.sw.l--; r.sw.kn = r.sw.ks = r.sw.wn = r.sw.ws = 0; }
         else if (cost !== null && cost <= P.SW_UP && r.sw.l < P.SW.length - 1 && !set.sched.rises.length) { r.sw.l++; r.sw.kn = r.sw.ks = r.sw.wn = r.sw.ws = 0; out.swUp = true; }
@@ -166,7 +166,7 @@
     var off = optedOut(opts), all = (P.KINDS[ex] || []).concat(P.TEMPLATES[ex] || []).filter(function (k) { return !off[k]; });
     if (!(sc.headphones) ) all = all.filter(function (k) { return k !== 'walk'; });
     var fresh = all.filter(function (k) { return r.k[k] === undefined; });
-    if (!storm && fresh.length && !set.sched.entered && !set.sched.rises.length && r.d !== today && ready(lr, ck)) {
+    if (!storm && fresh.length && !set.sched.entered && !set.sched.rises.length && E.stage.newer(r.d, today) && ready(lr, ck)) {
       out.entered = fresh[0]; r.k[fresh[0]] = today; r.d = today; set.capLevels = true;
     }
     var on = all.filter(function (k) { return r.k[k] !== undefined; });

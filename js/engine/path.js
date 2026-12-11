@@ -93,8 +93,8 @@
     if (v11()) {
       // B3: a stage mastered across days returns on its next 4 training days; B2: conditions come in runs of 5–8 (a
       // mixed step's conditions, and a review), so a new run may be a review (about 12 % of runs)
-      var today = E.stage.dayKey(lr.clock());
-      if (ps.rv && ps.rv.ld !== today) { ps.rv.ld = today; ps.rv.left--; }
+      var today = E.stage.dayOf(lr);                                 // B-15: the sitting day, and only a later one counts
+      if (ps.rv && E.stage.newer(ps.rv.ld, today)) { ps.rv.ld = today; ps.rv.left--; }
       if (ps.rv && (ps.rv.left < 0 || !all[ps.rv.step])) delete ps.rv;
       if (!set.prun || set.prun.left <= 0 || set.prun.step !== ps.i) {
         var rv = ps.rv && rng.next() < E.stage.GATE.reviewShare;
@@ -136,9 +136,9 @@
       var cur = all[ps.i], nxt = all[ps.i + 1];
       if (v11() && nxt && nxt.stage !== cur.stage) {
         // B3: a stage is left only after its last step was passed on two different days
-        var today = E.stage.dayKey(lr.clock());
+        var today = E.stage.dayOf(lr);
         ps.pass = ps.pass || [];
-        if (ps.pass[ps.pass.length - 1] !== today) ps.pass.push(today);
+        if (E.stage.newer(ps.pass[ps.pass.length - 1], today)) ps.pass.push(today);
         if (ps.pass.length < 2) { ps.hist = []; ps.run = 0; ps.n = 0; out.held = true; return out; }
         ps.pass = [];
         var lastPlain = all.filter(function (x, j) { return j <= ps.i && x.stage === cur.stage && !x.mix; }).pop();
