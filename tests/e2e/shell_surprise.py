@@ -452,8 +452,52 @@ def two_minutes(h, c):
     pg.context.close()
 
 
+def event_quick(h, c, ex):
+    """B8: event trials in Far, Repair and Conversation (the generic trial view): the timeline after the answer, the
+    stop control between trials, no shell errors."""
+    fam = 'far' if ex == 'far' else 'crowd'
+    tab = new_tab(h.browser, viewport=(390, 844), real=True, touch=True,
+                  init=preset({'profile': profile({'mode': 'full', 'at': 1, 'briefedAt': 1, 'sampleAt': 1, 'myCall': 'daisy', 'unlocked': {'crowd': DAY, 'far': DAY}})}))
+    pg = tab.page
+    pg.goto(file_url())
+    wait_ready(pg, 30000)
+    close_sheets(pg)
+    pg.evaluate("(ex) => { ES.engine.planner.session = function () { return { sets: [{ exId: ex, trials: 4 }] }; }; ES.ui.session.start(); }", ex)
+    pg.wait_for_function("() => ES.core.router.current().name === 'play'", timeout=15000)
+    if pg.locator('[data-intro-start]').count():
+        pg.click('[data-intro-start]')
+    wait_state(pg, ['answer', 'error'], 90000)
+    ok = pg.evaluate(FORCE)
+    c.ok(ok, f'{ex}: a surprise plan ({fam} family open)')
+    answer_current(pg, True)
+    wait_state(pg, 'feedback', 10000)
+    pg.wait_for_function("() => !document.querySelector('.trial-body').hasAttribute('data-playing')", timeout=30000)
+    pg.click('[data-next]')
+    wait_state(pg, ['answer', 'error'], 120000)
+    st = pg.evaluate("() => document.querySelector('.trial-body').dataset.state")
+    c.eq(st, 'answer', f'{ex}: the event trial renders')
+    if st == 'answer':
+        evn = pg.evaluate(EV_NOW)
+        answer_current(pg, True)
+        wait_state(pg, 'feedback', 10000)
+        pg.wait_for_function("() => !document.querySelector('.trial-body').hasAttribute('data-playing')", timeout=30000)
+        if evn:
+            c.ok(pg.locator('[data-ev-strip]').count() == 1, f'{ex}: the event timeline after the answer')
+            c.ok(pg.locator('[data-surprise-stop]').count() == 1, f'{ex}: the stop control between trials')
+            shot(pg, f'surprise-{ex}-feedback-390x844')
+        else:
+            c.warn(f'{ex}: the forced trial carried no event')
+    mine, other = tab.split()
+    c.ok(not mine, f'{ex}: no page errors from shell files', mine[:3])
+    for who, text in other:
+        c.warn(f'{ex}: error from {who}: {text}')
+    pg.context.close()
+
+
 def run(h):
     c = Checks('surprise')
+    for ex in ('far', 'repair', 'conversation'):
+        event_quick(h, c, ex)
     two_minutes(h, c)
     scene_trials(h, c)
     test_build(h, c)
