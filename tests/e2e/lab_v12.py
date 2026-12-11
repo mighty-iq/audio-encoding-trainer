@@ -245,6 +245,34 @@ def t_pool12(browser, base, rel, ctx):
     p.context.close()
 
 
+def t_storyev(browser, base, rel, ctx):
+    """Story through surprises (F4) end to end: the passage renders with its events, five questions, the effort rating."""
+    checks, tab, shot = ctx['checks'], ctx['tab'], ctx['shot']
+    t = tab(browser, base, rel, viewport=(390, 844), records={'log': C.session_log(1)})
+    p = t.page
+    p.evaluate(SURPRISE_ON, 'soft')
+    # the test page gives every probe clip a short synthetic sound (lab_common.ALIAS); a story lasts 33–40 s in the real
+    # data, so its manifest length is set back to that here (the rest of the passage is the restaurant bed)
+    p.evaluate("() => { const c = ES.data.manifest.clips; Object.keys(c).forEach((id) => { if (c[id].kind === 'story') c[id].dur = 36; }); }")
+    C.go(p, 'report', {'probe': 'storyev'})
+    p.locator('[data-lab-run-now=storyev]').click()
+    p.wait_for_selector('[data-lab-start]')
+    try:
+        C.run_open_probe(p, timeout=120)
+        panel = p.inner_text('.lab-panel')
+        run = p.evaluate("() => ES.lab.records.all().find(r => r.probe === 'storyev')")
+        checks.ok(run and run['extra']['events'] >= 3 and set(run['extra']['kinds']) <= {'siren', 'horn', 'alarm', 'impact', 'jump'} and 'saved' in panel.lower(),
+                  'Story through surprises: a passage with 3–4 trained kinds of sound, five questions, saved', json.dumps(run and run['extra'])[:300])
+        C.go(p, 'report', {'probe': 'storyev'})
+        p.wait_for_selector('[data-lab-report12=storyev]')
+        txt = p.inner_text('[data-lab-report12=storyev]')
+        checks.ok('first run sets your starting point' in txt or 'No harm seen' in txt, 'its report frames it as a no-harm check', txt[:200])
+        shot(p, 'v12-storyev-report')
+    except Exception as e:  # noqa: BLE001
+        checks.ok(False, 'Story through surprises runs end to end', repr(e)[:300]); shot(p, 'fail-v12-storyev')
+    p.context.close()
+
+
 def t_desktop(browser, base, rel, ctx):
     """Desktop views of the new parts: the overview section with the meter and the Through report."""
     checks, tab, shot = ctx['checks'], ctx['tab'], ctx['shot']
@@ -265,4 +293,4 @@ def t_desktop(browser, base, rel, ctx):
         p.context.close()
 
 
-SUITES = [('v12-desktop', t_desktop), ('v12-through', t_through), ('v12-through-stop', t_through_stop), ('v12-newplace', t_newplace), ('v12-meter', t_meter), ('v12-pool', t_pool12)]
+SUITES = [('v12-desktop', t_desktop), ('v12-storyev', t_storyev), ('v12-through', t_through), ('v12-through-stop', t_through_stop), ('v12-newplace', t_newplace), ('v12-meter', t_meter), ('v12-pool', t_pool12)]
