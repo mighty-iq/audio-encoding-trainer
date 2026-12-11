@@ -4,6 +4,7 @@
   var U = ES.core.util;
 
   /** Exercises per sitting (plan B1; js/engine/dose.js DOSE.maxEx). */
+  function leftOut() { var L = ES.data && ES.data.singleLeftOut; return L && L.text ? String(L.text) : ''; }
   function maxEx() { var D = ES.engine && ES.engine.dose && ES.engine.dose.DOSE; return D && D.maxEx ? D.maxEx : 3; }
   function mount(root) {
     root.appendChild(U.el('div', { class: 'wrap narrow about' }, [
@@ -25,6 +26,9 @@
       ]),
       U.el('p', null, U.el('a', { href: '#credits', class: 'btn btn-ghost', 'data-credits-link': '' }, 'Credits and licence texts')),
       U.el('p', null, ['Built by the Chimera community on Discord. Join us: ', ES.core.chimera.linkEl('discord.gg/chmr', { where: 'about' })]),
+      // 1.2 B-06: only the offline single file carries ES.data.singleLeftOut (tools/build-single.mjs): what it leaves out
+      leftOut() ? U.el('h2', { class: 'h-small' }, 'This copy') : null,
+      leftOut() ? U.el('p', { 'data-left-out': '' }, leftOut()) : null,
       U.el('p', { class: 'hint mono' }, 'Version ' + ES.VERSION + (ES.TEST_BUILD ? ' · test build' : '')),
       ES.ui.w.footer()
     ]));

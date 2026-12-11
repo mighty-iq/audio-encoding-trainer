@@ -134,15 +134,37 @@ export const tests = {
     const missing = res.stdout.split('\n').filter((l) => / missing$/.test(l));
     assert.deepEqual(missing, []);
   },
-  async 'build-single: every pack is inline and ES_CONFIG.packsInline is set'(ES0, assert) {
+  async 'build-single: every pack but the left-out ones is inline, the data is cut to match, ES_CONFIG.packsInline is set'(ES0, assert) {
     const B = await tools('build-index.mjs');
     const S = await tools('build-single.mjs');
     const out = S.build({});
-    const names = Object.keys(B.packTable());
-    for (const n of names) assert.ok(out.html.indexOf('/* audio/pack-' + n + '.js */') >= 0, n + ' is inline');
+    const T = B.packTable(), names = Object.keys(T);
+    // 1.2 B-06: packs marked single: false stay out of the offline file (stimuli's cut), every other pack is inline
+    const out0 = names.filter((n) => T[n].single === false);
+    assert.deepEqual(out.leftOut.slice().sort(), out0.sort(), 'left out: the packs marked single: false');
+    for (const n of names) assert.equal(out.html.indexOf('/* audio/pack-' + n + '.js */') >= 0, !out0.includes(n), n + (out0.includes(n) ? ' left out' : ' is inline'));
+    if (out0.length) assert.ok(out.html.indexOf('ES.data.singleLeftOut = ') >= 0, 'the file says what it leaves out (ES.data.singleLeftOut)');
     assert.ok(out.html.indexOf('"packsInline":true') >= 0);
     const html = (await import('node:fs')).readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    assert.equal(out.lazy, B.lazyPacks().filter((p) => html.indexOf('<script src="' + p.file + '">') < 0).length, 'the packs index.html leaves out are added');
+    assert.equal(out.lazy, B.lazyPacks().filter((p) => !out0.includes(p.name) && html.indexOf('<script src="' + p.file + '">') < 0).length, 'the packs index.html leaves out are added');
     assert.ok(out.html.indexOf('<script src=') < 0, 'no script is left to fetch');
+  },
+  async 'build-single --test --external: the full data, the web-only packs loaded from beside the file'(ES0, assert) {
+    const B = await tools('build-index.mjs');
+    const S = await tools('build-single.mjs');
+    const out = S.build({ test: true, external: true });
+    const T = B.packTable(), web = Object.keys(T).filter((n) => T[n].single === false).sort();
+    assert.deepEqual(out.external.map((x) => x.name), web);
+    assert.deepEqual(out.leftOut, [], 'no cut');
+    for (const n of web) assert.ok(out.html.indexOf('/* audio/pack-' + n + '.js */') < 0, n + ' is not inline');
+    if (web.length) assert.ok(out.html.indexOf('"packsExternal":' + JSON.stringify(web)) >= 0, 'ES_CONFIG names them');
+    assert.ok(out.html.indexOf('ES.data.singleLeftOut = ') < 0, 'nothing says a sound is left out');
+    assert.ok(out.html.indexOf('"testBuild":true') >= 0);
+  },
+  async 'an external pack (ES_CONFIG.packsExternal) is injected from its path even in an inline file'(ES0, assert, env) {
+    const { ES, injected } = withDoc(env, runs, { packsInline: true, packsExternal: ['a'] });
+    const r = await ES.core.loader.pack('a');
+    assert.equal(r.name, 'a'); assert.equal(injected.length, 1); assert.equal(injected[0].src, 'audio/pack-a.js');
+    await assert.rejects(ES.core.loader.pack('b'), /not in this file/);
   }
 };

@@ -6,8 +6,15 @@
 // 1.1 (PLAN-v1.1 D1): index.html lists only the packs staged 'first'; this file also inlines every lazy pack
 // (tools/build-index.mjs lazyPacks(), right after the first ones) and sets ES_CONFIG.packsInline, so ES.core.loader
 // never injects a script here: the single file stays offline-complete.
-// Usage: node tools/build-single.mjs [--test] [--out dist/earshot.html] [--srcdoc]
+// 1.2 B-06 (stimuli12, requests 2026-12-11 00:58; lead 01:06): the offline file leaves out the packs data/packs.js marks
+// `single: false` and cuts the data scripts to match (tools/audio/single_subset.mjs, stimuli's: no code path in the file
+// asks for a left-out sound; ES.data.singleLeftOut says what is left out, and the app shows it under About and on
+// the Conversation card). Budget warning 32.0 MB (DECISIONS 2026-12-11 01:06).
+// Usage: node tools/build-single.mjs [--test [--external]] [--out dist/earshot.html] [--srcdoc]
 //   --test    playtest build (window.ES_CONFIG = { testBuild: true })
+//   --external  (with --test; lead, 2026-12-11) the full data, no cut: every pack inlined except the web-only ones
+//             (single: false), which ES.core.loader loads from their Pages paths beside the file
+//             (ES_CONFIG.packsExternal); prints those files' paths, to publish the page and them as one test page
 //   --srcdoc  also write <out>.srcdoc.html: a host page that runs the build in a sandboxed srcdoc iframe
 //             (allow-scripts only: opaque origin, storage blocked) for previews and tests
 import fs from 'node:fs';
@@ -16,10 +23,20 @@ import { fileURLToPath } from 'node:url';
 import { lazyPacks } from './build-index.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// the data side of the cut (stimuli's module); without it (an older tree) nothing is cut
+let SUB = null;
+try { if (fs.existsSync(path.join(ROOT, 'tools/audio/single_subset.mjs'))) SUB = await import('./audio/single_subset.mjs'); } catch (e) { SUB = null; }
+/** data/packs.js as an object (the generated script's JSON). */
+function packTable() {
+  const p = path.join(ROOT, 'data/packs.js');
+  if (!fs.existsSync(p)) return {};
+  const m = fs.readFileSync(p, 'utf8').match(/ES\.data\.packs = (\{[\s\S]*?\});\s*$/m);
+  try { return m ? JSON.parse(m[1]) : {}; } catch (e) { return {}; }
+}
 // Lead ruling R6 (CONTRACTS-v1.1 §7, 2026-12-03): the single offline file keeps every pack; ruling R14 (2026-12-04) set
 // its budget at 31.0 MB (a warning above it: RV11b-stimuli S11b-10); test builds are published with publish_files,
 // 32 MiB per file (an error above it).
-const LIMIT_WARN = 31.0e6, LIMIT_FAIL = 32 * 1024 * 1024;
+const LIMIT_WARN = 32.0e6, LIMIT_FAIL = 32 * 1024 * 1024;   // 1.2: 32.0 MB (lead, DECISIONS 2026-12-11 01:06)
 const MIME = { '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg' };
 
 function arg(name, dflt) {
@@ -46,8 +63,13 @@ function safeScript(code) { return code.replace(/<\/(script)/gi, '<\\/$1').repla
 export function build(opts = {}) {
   let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   let scripts = 0, bytesJs = 0, lazy = 0;
-  // every pack in the file: the lazy ones go right after the packs index.html lists (or before js/audio)
-  const tags = lazyPacks().filter((p) => html.indexOf('<script src="' + p.file + '"></script>') < 0).map((p) => '<script src="' + p.file + '"></script>');
+  // B-06: the release file is cut; a test build with external packs keeps the full data and loads the web-only packs
+  const cut = !opts.external && SUB && typeof SUB.singleCut === 'function' ? SUB.singleCut(ROOT) : null;
+  const T = packTable(), external = opts.external ? Object.keys(T).filter((n) => T[n] && T[n].single === false).sort() : [];
+  const skip = new Set((cut ? cut.leftOut : []).concat(external));
+  Object.keys(T).forEach((n) => { if (skip.has(n) && T[n].file) html = html.replace('<script src="' + T[n].file + '"></script>\n', '').replace('<script src="' + T[n].file + '"></script>', ''); });
+  // every other pack in the file: the lazy ones go right after the packs index.html lists (or before js/audio)
+  const tags = lazyPacks().filter((p) => !skip.has(p.name) && html.indexOf('<script src="' + p.file + '"></script>') < 0).map((p) => '<script src="' + p.file + '"></script>');
   if (tags.length) {
     const packTags = [...html.matchAll(/<script src="audio\/pack-[^"]+"><\/script>\n?/g)];
     const at = packTags.length ? packTags[packTags.length - 1].index + packTags[packTags.length - 1][0].length
@@ -62,14 +84,15 @@ export function build(opts = {}) {
   html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) => {
     const abs = path.join(ROOT, src);
     if (!fs.existsSync(abs)) { warnings.push('missing script ' + src); return ''; }
-    const code = fs.readFileSync(abs, 'utf8');
+    const code = cut ? cut.transform(src, fs.readFileSync(abs, 'utf8')) : fs.readFileSync(abs, 'utf8');
     scripts++; bytesJs += code.length;
     return '<script>/* ' + src + ' */\n' + safeScript(code) + '\n</script>';
   });
-  const flags = Object.assign({ packsInline: true }, opts.test ? { testBuild: true } : {});
+  const flags = Object.assign({ packsInline: true }, opts.test ? { testBuild: true } : {}, external.length ? { packsExternal: external } : {});
   html = html.replace('<!-- scripts:begin -->', '<!-- scripts:begin -->\n<script>window.ES_CONFIG = Object.assign(window.ES_CONFIG || {}, ' + JSON.stringify(flags) + ');</script>');
   html = html.replace(/<!-- scripts:(begin|end) -->\n?/g, '');
-  return { html, scripts, bytesJs, lazy };
+  return { html, scripts, bytesJs, lazy, leftOut: cut ? cut.leftOut : [], cutText: cut ? cut.info && cut.info.text || '' : '',
+    external: external.map((n) => ({ name: n, file: T[n].file, bytes: +T[n].fileBytes || 0 })) };
 }
 function srcdocHost(html) {
   const esc = html.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
@@ -80,11 +103,16 @@ function srcdocHost(html) {
 
 function main() {
   const out = path.resolve(ROOT, arg('--out', 'dist/earshot.html'));
-  const res = build({ test: has('--test') });
+  const res = build({ test: has('--test'), external: has('--test') && has('--external') });
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, res.html);
   const size = Buffer.byteLength(res.html);
-  console.log(path.relative(ROOT, out) + ': ' + (size / 1e6).toFixed(2) + ' MB, ' + res.scripts + ' scripts (' + res.lazy + ' lazy packs inlined)' + (has('--test') ? ', test build' : ''));
+  console.log(path.relative(ROOT, out) + ': ' + (size / 1e6).toFixed(2) + ' MB, ' + res.scripts + ' scripts (' + res.lazy + ' lazy packs inlined)' + (has('--test') ? ', test build' : '') +
+    (res.leftOut.length ? ', left out: ' + res.leftOut.join(', ') : ''));
+  if (res.external.length) {
+    console.log('external packs (publish them beside the page, at these paths):');
+    res.external.forEach((x) => console.log('  ' + x.file + ' (' + (x.bytes / 1e6).toFixed(2) + ' MB)'));
+  }
   if (has('--srcdoc')) {
     const host = out.replace(/\.html$/, '') + '.srcdoc.html';
     fs.writeFileSync(host, srcdocHost(res.html));
@@ -92,6 +120,6 @@ function main() {
   }
   warnings.forEach((w) => console.warn('warning: ' + w));
   if (size > LIMIT_FAIL) { console.error('error: larger than 32 MiB (the publish limit per file)'); process.exitCode = 1; }
-  else if (size > LIMIT_WARN) console.warn('warning: larger than the 31.0 MB budget (ruling R14)');
+  else if (size > LIMIT_WARN) console.warn('warning: larger than the 32.0 MB budget (DECISIONS 2026-12-11 01:06)');
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

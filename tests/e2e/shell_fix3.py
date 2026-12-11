@@ -178,7 +178,15 @@ def seek(h, c):
             pg.wait_for_function("() => { const b = document.querySelector('.tut-card [data-continue]'); return !b || !b.disabled; }", timeout=8000)
             if pg.locator('.tut-card [data-continue]').count():
                 pg.click('.tut-card [data-continue]')
-    pg.wait_for_selector('.tr-field', timeout=30000)
+    # 1.2 B-16: the tutorial's last step is the practice board itself, hands-on
+    pg.wait_for_selector('.tut-show .tr-field', timeout=30000)
+    c.ok('Your turn' in pg.inner_text('.tut-show'), 'seek: the tutorial ends with a hands-on practice board (B-16)', pg.inner_text('.tut-show')[:120])
+    errors(c, tab, 'seek tutorial')
+    pg.context.close()
+    # FRESH-B L7 on the in-set practice board, which a player who skipped the tutorial still gets
+    tab, pg = page(h, seen=ALL)
+    start(pg, 'seek', 2)
+    pg.wait_for_selector('.trial .tr-field', timeout=60000)
     pg.wait_for_timeout(300)
     bar = pg.evaluate("() => ({ dots: document.querySelectorAll('.dots li.is-now').length, h1: document.querySelector('h1.sr-only').textContent, level: document.querySelector('.tb-level').textContent })")
     c.ok(bar['dots'] == 0 and 'practice' in bar['h1'] and 'Practice' in bar['level'], 'seek: the practice board is not trial 1 in the bar or heading (FRESH-B L7)', bar)

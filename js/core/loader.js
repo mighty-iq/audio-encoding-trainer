@@ -23,6 +23,8 @@
   function table() { return (ES.data && ES.data.packs) || {}; }
   function present(name) { return !!(ES.packs && ES.packs[name] && typeof ES.packs[name] === 'object'); }
   function inline() { return !!(ES.CONFIG && ES.CONFIG.packsInline); }
+  /** 1.2 (tools/build-single.mjs --test --external): a test file's web-only packs load from their Pages paths beside it. */
+  function external(name) { var x = ES.CONFIG && ES.CONFIG.packsExternal; return Array.isArray(x) && x.indexOf(name) >= 0; }
   function fileOf(name) {
     var p = table()[name];
     return p && typeof p.file === 'string' && /^audio\/pack-[a-z0-9_-]+\.js$/i.test(p.file) ? p.file : 'audio/pack-' + name + '.js';
@@ -59,7 +61,7 @@
   function pack(name) {
     if (!valid(name)) return Promise.reject(new Error('no pack named ' + name));
     if (present(name)) return Promise.resolve({ name: name, ms: 0, bytes: 0, cached: true });
-    if (inline()) return Promise.reject(new Error('pack ' + name + ' is not in this file'));
+    if (inline() && !external(name)) return Promise.reject(new Error('pack ' + name + ' is not in this file'));
     if (!jobs[name]) {
       ES.hooks.emit('pack:start', { name: name });      // a load begins (tests count loads that start inside a set)
       jobs[name] = inject(name).then(function (r) {

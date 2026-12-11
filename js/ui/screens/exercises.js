@@ -57,7 +57,9 @@
           : ES.ui.button('Play a set', { small: true, kind: 'primary', disabled: !ok, attrs: { 'data-ex-play': exId }, onClick: function () { playSet(exId); } }),
         ES.ui.button('How it works', { small: true, kind: 'ghost', attrs: { 'data-ex-help': exId }, onClick: function () { help(exId); } })
       ]),
-      ok || mission ? null : U.el('p', { class: 'hint' }, 'Plays once the voice exercises are installed (the demo has tones only).')
+      ok || mission ? null : U.el('p', { class: 'hint' }, 'Plays once the voice exercises are installed (the demo has tones only).'),
+      // 1.2 B-06: the offline single file says what it leaves out (ES.data.singleLeftOut; the web version has it all)
+      exId === 'conversation' && ES.data && ES.data.singleLeftOut && ES.data.singleLeftOut.text ? U.el('p', { class: 'hint', 'data-left-out': '' }, String(ES.data.singleLeftOut.text)) : null
     ]);
   }
   /** fix3-ui (FRESH-A M5): every exercise one tap away from the top of the list (Conversation was the 8th card). */
