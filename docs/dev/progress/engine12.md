@@ -87,3 +87,32 @@ clustered noise. Before-the-event responder (answers from what was audible befor
 Learner maps after 28 days (max over players): ev 1,640, scn 2,186, evb 212 characters (shell12's budget: 40 K together).
 B-03 (audio12's span): Repair's lost stretch lasts the frame's longest in that voice; gap-length responder 0.40-0.42 →
 0.24-0.27 (chance 0.25); tests/sim/items.mjs (12 × 28, edge, tap): every row within target.
+
+## 2026-12-11 00:34 UTC — task 7: backlog (403dad8, 7eaa19e) and the remaining acceptance numbers
+- B-01 engine side (7eaa19e): Echo's typed step asks one question typed and the others tapped (question.mixed, slot.mode),
+  planned as a mix (controller pMix), scored per slot, learned per slot (floors and offsets), the typed offset from the
+  typed slot alone. Off until the answer box sets ES.engine.answers.uiMixed (request to shell12). tests/sim/run.mjs
+  --mixed (40 learners × 42 days, Edge): Echo typed share 0 → 14.3 %, planned 0.720 vs observed 0.719, 0.1 % below floor.
+- B-03 item side (6df5d77): see above. B-10 (L1): function words that are values, word options beside a number, values
+  one edit from a frame word alone beside a keyword are second guesses; R15 cases 317/317; two-candidate hedging now
+  right 0 % in every exercise (was up to 14 % in Voices). L2's semantic and homophone residuals not changed (several of
+  those keywords left the data with R14). B-12 documented at the six-option extras (items/common.js). B-13 done in
+  stage.js (js/ex/strange.js's "Other-language model" is not an engine file). B-15: sitting days, forward only, in
+  stage.js, path.js, plateau.js and the 1.2 modules (tests/unit/engine-backlog12.test.mjs).
+- B-09 (non-learner drift, tests/sim/drift.mjs, 24 stalled × 56 days, two new seeds): pooled signed median shift
+  +0.254 / +0.442 steps (header target ±0.5: met); crowd.tmr +1.25 / +1.05 steps (n 10 each), end error +2.4 / +1.8.
+  Crowd-only diagnostic: tmr's posterior SD stays about 3 dB after 500+ updates (random-walk widening 0.12 dB an update
+  against little information per trial), so estimates wander ±3 dB per player. Tried and dropped (no gain): no
+  widening on trials at the dial's hardest deliverable value (tmr median error 0.61 → 0.61 steps); lower tmr drift
+  0.035 (stalled 0.61 → 1.28 steps; improvers lag −1.05 steps); without held-step learning tmr learns 4× less and errs
+  more (1.31). Not fixed; next idea: a joint (two-dial) update on held-step trials, or tmr's prior/drift per context.
+- B-07: Edge planned vs observed on the same runs: +0.022 overall for stalled players (Crowd +0.028, Far +0.017, Echo
+  +0.034); 40 mixed learners × 42 days: Far +0.046, Repair +0.043, Crowd +0.038. Cause as in DECISIONS 2026-12-04 09:27;
+  no plan change shipped this round (fix round 4's two candidates traded it against B-09).
+- B-02: game-side (window.js, game12); the engine's part is B-09 above.
+- "Never lower a dial": tests/sim/surprise.mjs --paired (16 players × 28 days, the listener pays −0.8/−0.4/−0.5 logit on
+  covered words, the engine is not told): median (on − off) −0.140 and −0.128 steps on two seeds (target ≥ −0.25), 53–54 %
+  of dials lower (coin flip). Per exercise the medians are noisy (Far −1.1 / −1.4 there, while a Far-only check with 30
+  players gives events +0.01, scene changes +0.66, scene without a listener cost +0.22): no sign of lowering; scene
+  changes may lean Far's estimates slightly toward "more able" (left for the review).
+- Unit: engine 184/184 at 7eaa19e; build-index --check clean (187 scripts).
