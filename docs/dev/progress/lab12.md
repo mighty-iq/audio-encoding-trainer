@@ -114,7 +114,7 @@ the Through scoring leaves out); shell12 — index.html for probes-12.js, recove
 engine12 — the estimator's interval leaves out the base's uncertainty (the Lab adds it; the game's marks may want the
 same); the `trials` record keeps 3,000 rows, so after ~10 weeks the meter's "first two weeks" become the earliest kept.
 
-## 2026-12-11 00:33 UTC — verified; done for M6 (commits eb0741d, 5c95742, 2f9f32c, c553cec)
+## 2026-12-11 00:30 UTC — verified; done for M6 (commits eb0741d, 5c95742, 2f9f32c, c553cec)
 - Unit `node tests/unit/run.mjs lab`: 77/77 (lab-v12 14, lab-v12-sim 2, lab-v12-engine 2, the 1.1 files 59).
 - Browser `tools/with-browser.sh python3 tests/e2e/run_all.py --only=lab`: lab_e2e 229 checks, 0 failed (1.1 suites,
   v11-*, v12-*); after the last two commits v12-storyev and v12-newplace again 15/15. One 1.1 check changed on purpose:
