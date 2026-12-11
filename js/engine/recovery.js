@@ -25,7 +25,7 @@
     // Prior cost in dB on each exercise's level dial: about 4–5 dB against talkers, 1.5–2.5 dB in noise (R18 §6.3, our
     // arithmetic). PAPER: Liang, Brown, Noyce & Shinn-Cunningham 2025, JASA 158(5):4048–4058, supplementary material —
     // correct PRIOR_DB and PRIOR_SD from its absolute accuracies with and without events.
-    PRIOR_DB: { crowd: 4.5, conversation: 4.5, far: 2, repair: 2, echo: 2, strange: 2 }, PRIOR_SD_DB: 3,
+    PRIOR_DB: { crowd: 4.5, conversation: 4.5, far: 2, repair: 2, echo: 2, strange: 2 }, PRIOR_SD_DB: 3, FLAT_SD_DB: 40,
     BINS: [[0, 0.5], [0.5, 1], [1, 2], [2, Infinity]], SHRINK: 10, Z: 1.645,
     RATE: { n: 16, aSd: 2, bSd: 0.5 }
   };
@@ -96,13 +96,17 @@
     Object.keys(by).forEach(function (ex) {
       var b = by[ex];
       if (!b.after.length && !b.during.length) return;
-      var beta = slopeOf(ex), base = b.base.length ? shift(b.base, 0, 1).d : 0, pr = (P.PRIOR_DB[ex] || 2) * beta, ps = P.PRIOR_SD_DB * beta;
+      // the player's distance from the plan (base) is itself estimated: its variance joins the interval (lab12, requests
+      // 2026-12-11 00:01 UTC: with ~700 base trials it is a fifth of the after-words'); opts.prior === false fits the
+      // words alone (a flat prior), so a claim can rest on the data and not on the research prior
+      var beta = slopeOf(ex), bf = b.base.length ? shift(b.base, 0, 1) : { d: 0, se: 0 }, base = bf.d;
+      var flat = opts.prior === false, pr = flat ? 0 : (P.PRIOR_DB[ex] || 2) * beta, ps = (flat ? P.FLAT_SD_DB : P.PRIOR_SD_DB) * beta;
       var adj = function (os) { return os.map(function (o) { return { eta: o.eta - base, y: o.y }; }); };
-      var fit = shift(adj(b.after), pr, ps), dB = fit.d / beta, se = fit.se / beta;
-      out.byEx[ex] = { costDb: r2(dB), lo: r2(dB - z * se), hi: r2(dB + z * se), n: b.after.length, logit: r3(fit.d), base: r3(base), slope: beta };
+      var fit = shift(adj(b.after), pr, ps), dB = fit.d / beta, se = Math.sqrt(fit.se * fit.se + bf.se * bf.se) / beta;
+      out.byEx[ex] = { costDb: r2(dB), lo: r2(dB - z * se), hi: r2(dB + z * se), n: b.after.length, logit: r3(fit.d), base: r3(base), baseSe: r3(bf.se), slope: beta };
       if (b.after.length) { pooled.num += dB / (se * se); pooled.den += 1 / (se * se); pooled.n += b.after.length; }
       if (b.first.length) {
-        var ff = shift(adj(b.first), pr, ps), fdB = ff.d / beta, fse = ff.se / beta;
+        var ff = shift(adj(b.first), pr, ps), fdB = ff.d / beta, fse = Math.sqrt(ff.se * ff.se + bf.se * bf.se) / beta;
         pooledF.num += fdB / (fse * fse); pooledF.den += 1 / (fse * fse); pooledF.n += b.first.length;
       }
       b.after.forEach(function (o) {

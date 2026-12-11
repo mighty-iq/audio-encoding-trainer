@@ -71,6 +71,22 @@ export const tests = [
     const row = E.features.row(sp, { correct: false, prop: 0.5, slots: [{ correct: true }, { correct: false }] }, T0);
     const e2 = E.recovery.estimate([row]);
     assert.equal(e2.n, 1); assert.equal(e2.curve[1].n, 1, 'the after word sits in the 0–0.5 s bin');
+    // lab12 (requests 2026-12-11 00:01 UTC): the base's own uncertainty widens the interval, and with few words and no
+    // true cost the data-only fit (prior: false) does not claim one, whatever the research prior says
+    let hits = 0;
+    for (let k = 0; k < 20; k++) {
+      const few = [];
+      for (let i = 0; i < 400; i++) {
+        const pl = 0.65 + 0.15 * r.next(), p = L(lg(pl));
+        if (i % 20) { few.push({ ex: 'crowd', planned: pl, prop: ((r.next() < p) + (r.next() < p)) / 2 }); continue; }
+        const t1 = r.next() < L(lg(pl + 0.1)) ? 1 : 0, t2 = r.next() < L(lg(pl + 0.1)) ? 1 : 0;
+        few.push({ ex: 'crowd', planned: pl, ev: 'r2 c0.1 horn@1.2+4', tags: 'a' + t1 + '@0.3 a' + t2 + '@0.8', prop: (t1 + t2) / 2 });
+      }
+      const ePrior = E.recovery.estimate(few), eFlat = E.recovery.estimate(few, { prior: false });
+      assert.ok(ePrior.byEx.crowd.baseSe > 0, 'the base carries its own standard error');
+      if (eFlat.lo <= 0 && 0 <= eFlat.hi) hits++;
+    }
+    assert.ok(hits >= 16, 'with 40 words and no cost the data-only interval holds 0 in ' + hits + ' of 20 (90 % intervals)');
   } },
   { name: 'F3 learning speed: a rising run gives a positive slope, a flat one about none; too few trials say so', fn(ES, assert) {
     const E = ES.engine, r = ES.core.rng('rate');

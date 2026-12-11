@@ -116,3 +116,9 @@ B-03 (audio12's span): Repair's lost stretch lasts the frame's longest in that v
   players gives events +0.01, scene changes +0.66, scene without a listener cost +0.22): no sign of lowering; scene
   changes may lean Far's estimates slightly toward "more able" (left for the review).
 - Unit: engine 184/184 at 7eaa19e; build-index --check clean (187 scripts).
+
+## 2026-12-11 00:48 UTC — after the restart: requests from shell12, lab12, stimuli12
+- First surprise set of an exercise never draws the none-rate (shell12's two-minute check); recovery.estimate adds the
+  base's variance and offers a data-only fit (prior: false) (lab12); tests/sim/load.mjs loads data/heldout.js (stimuli12
+  published it; it parses as published and matches the fallback rules). Engine unit 184/184 after the restart;
+  build-index --check clean.

@@ -184,7 +184,10 @@
     var rung = S.mode === 'soft' ? Math.min(r.r, P.SOFT_MAX) : r.r, rng = ES.core.rng(String(sc.seed) + ':events');
     // never a Lab-only kind, nor the trainable kind this player's seed holds out (heldout.js, D3)
     var kinds = P.LADDER[rung].kinds.filter(function (k) { return S.kinds[k] !== false && P.HELD.indexOf(k) < 0 && !(E.heldout && E.heldout.kindHeld(sc.playerSeed, k)); });
-    var rate = rng.next() < P.NONE || !kinds.length ? 0 : P.RATES[Math.floor(rng.next() * P.RATES.length)];
+    // the first surprise set of an exercise (no event trial yet) always holds events: a player who just switched them on
+    // meets one within the set's first minutes (shell12, requests 2026-12-11 00:06 UTC); P.NONE applies from the next set
+    var firstSet = !r.n && !(r.h && r.h.length), none = rng.next() < P.NONE && !firstSet;
+    var rate = none || !kinds.length ? 0 : P.RATES[Math.floor(rng.next() * P.RATES.length)];
     // C5 pressure run (composure.js): every trial after the first two carries an event, never a set without
     var pres = opts && opts.pressure && typeof opts.pressure === 'object' ? opts.pressure : null;
     if (pres && kinds.length) rate = 1;

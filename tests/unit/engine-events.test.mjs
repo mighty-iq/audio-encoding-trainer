@@ -146,7 +146,8 @@ export const tests = [
       for (let s = 0; s < 40; s++) {
         let t = T0 + s * 86400000;
         const lr = E.learner.create(null, () => t);
-        lr.state.ev = { [ex]: { r: 1 + (s % 5), since: 0, d: '', at: 1, n: 0, h: [], last: [], k: {} } };
+        // a player who has met events before (the first surprise set of an exercise always holds some: checked below)
+        lr.state.ev = { [ex]: { r: 1 + (s % 5), since: 0, d: '', at: 1, n: 3, h: [[1, 0.7, 1 + (s % 5)]], last: [], k: {} } };
         const sc = E.flow.start(ex, { learner: lr, seed: 'rt:' + ex + s, surprise: FULL, headphones: s % 3 === 0 });
         const ev = sc.set.ev; sets++;
         if (!ev.rate) none++; else rates[ev.rate] = (rates[ev.rate] || 0) + 1;
@@ -176,6 +177,14 @@ export const tests = [
     assert.equal(bad.length, 0, bad.slice(0, 5).join('; '));
     assert.ok(n > 150, 'events placed: ' + n);
     assert.ok(none / sets > 0.08 && none / sets < 0.35, 'about one set in five without events: ' + none + '/' + sets);
+    // shell12 (requests 2026-12-11 00:06 UTC): the first surprise set of an exercise never draws the none-rate
+    let firstNone = 0;
+    for (let s = 0; s < 60; s++) {
+      const lr = E.learner.create(null, () => T0);
+      lr.state.ev = { crowd: { r: 1, since: 0, d: '', at: 1, n: 0, h: [], last: [], k: {} } };
+      if (!E.flow.start('crowd', { learner: lr, seed: 'first:' + s, surprise: FULL }).set.ev.rate) firstNone++;
+    }
+    assert.equal(firstNone, 0, 'a first surprise set always holds events');
     assert.deepEqual(Object.keys(rates).map(Number).sort(), [0.25, 0.4, 0.6]);
     assert.ok(shortN < n, 'the 1.5-s rule holds where the speech allows (short: ' + shortN + ' of ' + n + ')');
   } },
