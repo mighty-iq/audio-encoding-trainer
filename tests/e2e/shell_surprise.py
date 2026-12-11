@@ -388,8 +388,73 @@ def scene_trials(h, c):
     pg.context.close()
 
 
+PACE = {'what': 8, 'sample': 3, 'brief': 15, 'mode': 4, 'kinds': 4, 'call': 4}   # seconds a player spends per step
+
+
+def two_minutes(h, c):
+    """Brief task 6 acceptance (my own two-minute check): from the Home card, at a realistic reading pace, through the
+    opt-in, Play one exercise → Crowd, to the first surprise trial answered right: under 120 s."""
+    import time
+    tab = new_tab(h.browser, viewport=(390, 844), real=True, touch=True,
+                  init=preset({'profile': {'v': 2, 'welcomeSeen': 1, 'tutorials': TUTORIALS, 'settings': {'volumeSet': 1, 'surprise': {'unlocked': {'crowd': DAY}}}}}))
+    pg = tab.page
+    pg.goto(file_url())
+    wait_ready(pg, 30000)
+    close_sheets(pg)
+    t0 = time.time()
+    pg.click('[data-surprise-open]')
+    pg.wait_for_timeout(PACE['what'] * 1000); pg.click('[data-surprise-next]')
+    pg.click('[data-sample-play]')
+    pg.wait_for_function("() => !/Set your volume|Playing/.test(document.querySelector('[data-sample-status]').textContent)", timeout=20000)
+    pg.wait_for_timeout(PACE['sample'] * 1000); pg.click('[data-surprise-next]')
+    pg.wait_for_timeout(PACE['brief'] * 1000); pg.click('[data-brief-ok]')
+    pg.wait_for_timeout(PACE['mode'] * 1000); pg.click('[data-surprise-next]')
+    pg.wait_for_timeout(PACE['kinds'] * 1000); pg.click('[data-surprise-next]')
+    pg.click('[data-call="daisy"]'); pg.wait_for_timeout(PACE['call'] * 1000); pg.click('[data-surprise-finish]')
+    pg.click('[data-surprise-done]')
+    t_opt = time.time() - t0
+    pg.click('[data-one-exercise]')
+    pg.click('[data-ex-play="crowd"]', timeout=8000)
+    pg.wait_for_function("() => ES.core.router.current().name === 'play'", timeout=30000)
+    k, got, none = 0, None, False
+    while time.time() - t0 < 150 and got is None:
+        for _ in range(120):
+            st = pg.evaluate("() => { const b = document.querySelector('.trial-body'); return { route: ES.core.router.current().name, state: b ? b.dataset.state : null, cont: !!document.querySelector('[data-continue]:not([disabled])') }; }")
+            if st['state'] == 'answer' or st['route'] != 'play':
+                break
+            if st['cont']:
+                pg.click('[data-continue]:not([disabled])')
+            pg.wait_for_timeout(500)
+        if st['route'] != 'play' or st['state'] != 'answer':
+            break
+        if k == 0:
+            none = pg.evaluate("() => { const e = ES.ui.session.currentSet().sc.set.ev; return !!e && e.rate === 0; }")
+            if none:
+                c.warn('two minutes: the first surprise set drew no surprises (P.NONE, engine rule requested); check skipped')
+                break
+        ev = pg.evaluate("() => { const t = ES.ui.trialView.current.trial; return !!(t.meta && t.meta.ev && t.meta.ev.list && t.meta.ev.list.length); }")
+        pg.wait_for_timeout(1200)
+        answer_current(pg, True)
+        k += 1
+        wait_state(pg, 'feedback', 10000)
+        right = pg.evaluate("() => { const r = ES.ui.session.currentSet().results; return !!(r.length && r[r.length - 1].correct); }")
+        if ev and right:
+            got = time.time() - t0
+            break
+        pg.wait_for_function("() => !document.querySelector('.trial-body').hasAttribute('data-playing')", timeout=30000)
+        if pg.locator('[data-next]').count():
+            try:
+                pg.click('[data-next]', timeout=3000)
+            except Exception:
+                pass
+    if not none:
+        c.ok(got is not None and got < 120, f'two minutes: opt-in ({t_opt:.0f} s) to the first surprise trial answered right in under 120 s', f'{got} s, {k} trials')
+    pg.context.close()
+
+
 def run(h):
     c = Checks('surprise')
+    two_minutes(h, c)
     scene_trials(h, c)
     test_build(h, c)
     for size in ((390, 844), (640, 360)):

@@ -19,3 +19,28 @@
   Fixture tests/unit/core-save110.json written by the 1.1.0 single file (tests/e2e/make_save110.py, a simulated player).
 - Unit: node tests/unit/run.mjs core → 139/139. ES.VERSION '1.2.0-dev' (tests/e2e/shell_m0.py expects it).
 - Open: lab12 to read run.codes in ledger.avoid (requests 22:39); game12's window is ~100 K at three years.
+
+## 2026-12-11 00:10 UTC — tasks 2, 3, 6 and backlog B-13, B-14, B-18 (7debcad … 5ae6812)
+- Opt-in (B7): js/ui/surprise.js (settings with `at` stamps, families from ES.engine.events.open with unlocked days,
+  one-time Home card, stop control, sample via events.sample with the player's kinds, call signs; texts read their
+  numbers from ES.engine.events.P incl. CAP) and js/ui/screens/surprise.js (six steps; settings view with scene-change
+  opt-outs). Test builds open every family from the first launch (lead's request; one line says so).
+- Trial screens (B9, C1–C3): coping keys after an event trial's sound (once a set each, one a trial; the answer clock
+  keeps running so an answer after the repair is never "too fast"), "I heard my name" toggle, event timeline (words
+  during / after / clear scored apart), cue tip, notice line, one-tap tension label written into the trial row
+  (features.set); tension tap and stop control in a new .trial-after slot (landscape: the free grid cell). Retro-cue
+  (A4): Crowd keeps the neutral prompt and an unmarked picture before the sound; retro.prompt with the keys. Changes
+  (A2) named in the trial cue. Results between sets: what the surprises did, why they moved, breathing reset
+  (js/ui/breathe.js: 4 s in, 6 s out, 1–2 min, still under reduced motion), stop control.
+- game12's needs: plan-set flow options (supports.flow), one session in a mode (supports.mode), Storm in Settings and
+  the profile mode enum, Home index rows for Wild Night, Pressure run, Storm.
+- Playtest (task 6): report lines for the surprise settings and activity (event trials by kind, coping, notices,
+  tension taps, stops, breathing resets); set lines carry each set's surprises.
+- Backlog: B-13 ("Accented voice"), B-14 (fixed sets load only their own packs), B-18 (sampler drops hidden spans).
+- Tests: tests/e2e/shell_surprise.py 253/253 (opt-in at 390×844 and 640×360, stop control, event trials with every
+  control on screen without scrolling, retro, named swell, test vs release build, Results card, breathing, report,
+  two-minute check); unit core 143/143 (core.packgate, core.playtest new); shell suites --only=shell earlier 1584/1600
+  with mid-run edits (shell_m12 versions since fixed; shell_packs over its first-session limit: open).
+- Two-minute check: 3 of 4 scripted runs 61–71 s from the opt-in; the fourth drew P.NONE (engine request open).
+- Open: B-16 (Seek tutorial hands-on), B-01 UI (Echo per-question boxes), Missions' surprise text, first-session
+  size (3.68 MB vs 3.6 MB), the guide's "Other-language model" row (guide owner).
