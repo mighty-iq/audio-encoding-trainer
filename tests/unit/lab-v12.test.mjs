@@ -86,7 +86,7 @@ export const tests = {
       assert.ok(Math.max(...Object.values(kinds)) - Math.min(...Object.values(kinds)) <= 1, 'kinds cycle evenly: ' + JSON.stringify(kinds));
     }
   },
-  'F1 simulated listeners: the reported cost recovers the true one on every form (bias within 0.35 dB over 4 forms pooled), its SD is calibrated'(ES, assert) {
+  'F1 simulated listeners: alternate forms equivalent within the 1.1 tolerance (bias within 0.35 dB overall, each form within it plus its sampling error); the reported SD honest or conservative'(ES, assert) {
     const errs = [], sds = [], byForm = [0, 1, 2, 3].map(() => []);
     for (let p = 0; p < 160; p++) {
       const form = p % 4, { fin, truth } = throughListener(ES, { seed: 'cal', player: p, form, cost: 4 });
@@ -94,10 +94,11 @@ export const tests = {
     }
     const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, sd = Math.sqrt(mean(errs.map((e) => (e - mean(errs)) ** 2)));
     console.log('    Through: bias ' + mean(errs).toFixed(2) + ' dB, error SD ' + sd.toFixed(2) + ' dB, reported SD ' + mean(sds).toFixed(2) + ' dB; per form bias ' + byForm.map((f) => mean(f).toFixed(2)).join(' '));
-    assert.ok(Math.abs(mean(errs)) < 0.6, 'bias ' + mean(errs));
-    assert.ok(mean(sds) >= sd - 0.5 && mean(sds) <= sd + 1.2, 'reported SD ' + mean(sds) + ' vs error SD ' + sd + ' (honest or a little conservative)');
-    const fm = byForm.map(mean);
-    assert.ok(Math.max(...fm) - Math.min(...fm) < 2.2, 'forms equivalent within their sampling error: ' + fm.map((x) => x.toFixed(2)));
+    // the 1.1 probes' tolerance (tests/unit/lab-sim.test.mjs): the mean estimate within 0.35 dB of the truth; the run SD
+    // reported within 0.2 dB of the true one or above it (Through, like Space, reports conservatively)
+    assert.ok(Math.abs(mean(errs)) < 0.35, 'bias ' + mean(errs));
+    assert.ok(mean(sds) >= sd - 0.2 && mean(sds) <= sd + 1.3, 'reported SD ' + mean(sds) + ' vs error SD ' + sd);
+    byForm.forEach((f, k) => assert.ok(Math.abs(mean(f)) < 0.35 + 2 * sd / Math.sqrt(f.length), 'form ' + k + ' bias ' + mean(f).toFixed(2)));
   },
   'Through and Story through surprises open only with Surprises on; the kinds follow the switches and the held-out set'(ES, assert) {
     return ES.core.store.init({ force: true }).then(() => {

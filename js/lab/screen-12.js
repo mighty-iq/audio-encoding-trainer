@@ -132,7 +132,7 @@
       var v = s && s.trend ? s.trend.verdict : 'none';
       return u.el('section', { class: 'lab-sec', 'data-lab-report12': id }, [u.el('h2', { class: 'h-small' }, 'A no-harm check'),
         u.el('p', null, v === 'lower' ? 'Below your baseline: tiredness or a hard week can do this; if it repeats, Soft surprises or fewer kinds may suit you better (Settings › Surprises).'
-          : s && s.n ? 'No harm seen: taking in a passage with sudden sounds has not dropped below your start.' : 'Its first run sets your starting point.'),
+          : s && s.trend && s.trend.ok ? 'No harm seen: taking in a passage with sudden sounds has not dropped below your start.' : 'Its first run sets your starting point; the next ones show whether that holds.'),
         u.el('p', { class: 'hint' }, 'In one study, 60 adults heard a lecture with a remark cutting in about every 11 seconds and understood it as well as without (85 % against 83 % right): with a whole passage people bounce back fast. So this check is not where gains show; it checks that surprise training costs nothing here.')]);
     }
     return null;
