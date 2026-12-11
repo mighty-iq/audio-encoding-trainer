@@ -33,7 +33,7 @@ engine12 (season pool weights).
 Tests: tests/unit/game-v12.test.mjs; tests/e2e/game_v12.py (Wild Night, Storm, pressure screens at 390×844 and
 640×360).
 
-## 2026-12-10 23:55 UTC — first build (commit follows)
+## 2026-12-10 23:50 UTC — first build (commit c84db8d)
 - Built: js/game/composure.js (C4), pressure.js (C5), wild.js (E1), storm.js (E2), screen-wild.js, screen-pressure.js,
   screen-storm.js; season pool (season.js: 3 featured kinds a season from the player's seed, never held out or
   Lab-only, fresh against the season before; engine12 weighs them in events.pickKind since 6df5d77; places are drawn
@@ -55,3 +55,15 @@ Tests: tests/unit/game-v12.test.mjs; tests/e2e/game_v12.py (Wild Night, Storm, p
   exclusions, composure rows and half credit, marks against baseline, calibration, no streak mechanics, pressure
   rules, Storm switch, season pool, B-15, B-19, v6 migration and merge); core + game (no calib) 247/247; browser
   `game_all.py --held v12` 206/206 (fresh and long-term profiles at 390×844, 640×360, 1280×800; screenshots looked at).
+
+## 2026-12-11 00:13 UTC — real sessions through the shell (commit follows)
+- tests/e2e/game_v12.py plays, with real data and audio, one Wild Night stop (every trial meta.wild, nothing in the
+  learner's thresholds, stages, ladders or bests moves, the stop in the store's `wild` record, the page then offers
+  Continue) and one counted pressure run on Crowd at Soft (no surprise on the first two trials; 8–10 of the next 10
+  carry one: a trial whose timing rules cannot be met plays without, events.js plan; the verdict in the news and on the
+  page; the run in the `pressure` record; surprises weathered = the events of the answered trials, the news says the
+  same number). The first composure mark's Chimera invitation shows between sets (screenshot v12_session_pressure_results_390).
+- B-19 follow-up: tests/e2e/game_session.py checked the 1.1 posterior snapshot (game.last); it now checks the set's
+  rows in the level window (gbuf, west). The weathered line keeps the set's count when a milestone is crossed.
+- Browser: `run_all.py --only=game` 435/437 before these two fixes; `game_all.py --held session v12` 245/245 after.
+  Unit game-v12, growth, hooks, v11: 53/53.

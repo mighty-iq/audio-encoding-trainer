@@ -36,7 +36,8 @@ def run(c, browser, base, n=8):
     p.wait_for_function("() => ES.core.router.current().name === 'results'", timeout=15000)
     p.wait_for_timeout(200)
     rec = p.evaluate("() => ES.core.store.get('game')")
-    c.ok(rec.get('last') and any(k.startswith('crowd') for k in rec['last']), 'the set left a level snapshot', list((rec.get('last') or {}).keys()))
+    # 1.2 B-19: level-up lines read the R16 window (no posterior snapshot is stored); the set leaves the window's rows
+    c.ok(rec.get('gbuf') and len(rec['gbuf'].get('crowd') or []) >= 1 and rec.get('west', {}).get('crowd'), 'the set left its rows in the level window', list((rec.get('gbuf') or {}).keys()))
     news = p.locator('[data-game-news]')
     c.ok(news.count() == 1, 'the news block shows between sets')
     if news.count():

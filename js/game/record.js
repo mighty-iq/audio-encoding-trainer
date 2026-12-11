@@ -188,8 +188,7 @@
     if (st.n > 0) lines.push({ kind: 'through', text: CP.throughText(st.c, st.n, src === 'wild' ? 0 : st.rc, src === 'wild' ? 0 : st.m) });
     if (st.events > 0) {
       var w = o.weathered || { total: 0, milestone: null };
-      lines.push({ kind: 'weathered', text: w.milestone ? 'Milestone: ' + CP.weatheredText(w.milestone) + '. You kept listening through every one.'
-        : CP.weatheredText(st.events) + ' in this set; ' + w.total + ' in all.' });
+      lines.push({ kind: 'weathered', text: CP.weatheredText(st.events) + ' in this set; ' + w.total + ' in all.' + (w.milestone ? ' Milestone: ' + CP.weatheredText(w.milestone) + '.' : '') });
     }
     (o.marks || []).forEach(function (m) { lines.push({ kind: 'cmark', text: m.name + ': ' + m.text }); });
     if (o.block) lines.push({ kind: 'block', text: 'You finished a block of ' + o.block.need + ' surprise sessions. A Lab check with surprises you never trained is due: it shows whether this carries over.', go: 'lab' });
