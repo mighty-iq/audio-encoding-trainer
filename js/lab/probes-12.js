@@ -277,7 +277,19 @@
     }
     langs.forEach(function (g) { out.push({ id: g.id, kind: 'lang', label: 'a crowd speaking ' + (g.label || 'another language'), beds: g.items.slice(), room: null, groups: [g.id] }); });
     scenes.slice(rooms[0] ? 2 : 1).forEach(function (g) { out.push({ id: g.id, kind: 'scene', label: sceneLabel(g), beds: g.items.slice(), room: null, groups: [g.id] }); });
-    return out.filter(function (p) { return p.beds.length; });
+    // a place whose sounds this build cannot have (a pack the single offline file leaves out: data/packs.js `single`)
+    // waits for a build that has them; its id stays unused, so it comes later and never twice
+    return out.filter(function (p) { return p.beds.length && L.soundsHere(p.beds.concat(p.room ? [p.room.ir] : [])); });
+  };
+  /** Whether every clip's pack can be had in this build: in the single offline file only packs it inlines. */
+  L.soundsHere = function (ids) {
+    var Ld = ES.core && ES.core.loader, T = (ES.data && ES.data.packs) || {}, inl = !!(Ld && typeof Ld.inline === 'function' && Ld.inline());
+    return (ids || []).every(function (id) {
+      var c = M.meta(id), pk = c && c.pack;
+      if (!pk) return false;
+      if (inl) return !!(Ld.present && Ld.present(pk));
+      return !Object.keys(T).length || !!T[pk];
+    });
   };
   var SCENE_WORD = { station: 'a station', cafe: 'a café', hall: 'a canteen hall', hum: 'a room with machine hum', street: 'a street', babble: 'a crowd', party: 'a party', bar: 'a bar', music: 'music playing' };
   function sceneLabel(g) { return SCENE_WORD[g.category] || ('a ' + (g.category || 'new') + ' scene'); }

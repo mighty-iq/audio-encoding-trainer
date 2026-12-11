@@ -80,6 +80,14 @@ export const tests = [
       assert.deepEqual(places.filter((p) => !used[p.id]).map((p) => p.id), L.places(seed).filter((p) => !L.placesUsed([{ probe: 'newplace', extra: { place: places[0].id } }])[p.id]).map((p) => p.id));
     }
     assert.ok(checked >= 8);
+    // the single offline file: a place whose pack it does not inline is left for a build that has it
+    const seed = 'pNP1', all = L.places(seed), pk = ES.data.manifest.clips[all[0].beds[0]].pack;
+    ES.core.loader = { inline: () => true, present: (name) => name !== pk };
+    const single = L.places(seed);
+    assert.ok(!single.some((q) => q.beds.some((id) => ES.data.manifest.clips[id].pack === pk)), 'no place from pack ' + pk + ' in the single file');
+    assert.ok(single.length < all.length);
+    delete ES.core.loader;
+    assert.equal(L.places(seed).length, all.length);
     // learning over the block: a listener who settles in shows a positive fitted gain; a flat one about none
     const up = L.learningRate([0.2, 0.2, 0.4, 0.4, 0.4, 0.6, 0.4, 0.6, 0.6, 0.6, 0.8, 0.6, 0.8, 0.8, 0.8, 1].map((x) => x));
     const flat = L.learningRate([0.6, 0.4, 0.6, 0.6, 0.4, 0.6, 0.6, 0.4, 0.6, 0.6, 0.4, 0.6, 0.6, 0.4, 0.6, 0.6]);
