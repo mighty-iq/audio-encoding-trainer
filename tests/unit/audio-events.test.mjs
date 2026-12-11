@@ -140,6 +140,25 @@ export const tests = [
     near(assert, peakHz(D, still.x, 1000, 9000), 600, 0.5, 'switched on nearby: no shift');
     assert.ok(!still.track, 'switched on nearby: no track');
   } },
+  { name: 'B1: held-out kinds honour ev.dur (capped with a 25-ms fade) and p.n, p.strikes, p.notes, p.reps; report.end is the delivered end', async fn(ES, assert) {
+    const { A, D } = setup(ES), EV = A.events;
+    for (const kind of ['bark', 'bell', 'chirp']) for (const seed of [1, 2, 3]) {
+      const at = 1.2, res = await A.render(scene({ events: [{ kind, at, db: 4, az: 90, seed, dur: 0.3 }], react: false }, { spatial: 'mono' }), { seed: 6, stems: true });
+      const e = res.report.events[0], x = res.stems.event, cap = Math.round((at + 0.3) * SR);
+      let after = 0; for (let c = 0; c < 2; c++) for (let i = cap; i < x[c].length; i++) after = Math.max(after, Math.abs(x[c][i]));
+      assert.equal(after, 0, kind + ' seed ' + seed + ': nothing after the cap');
+      assert.ok(e.end <= at + 0.3 + 0.012 && e.end > at, kind + ' seed ' + seed + ': delivered end ' + e.end);
+      const tail = D.peak([x[0].subarray(cap - 8, cap), x[1].subarray(cap - 8, cap)]), body = D.peak(x);
+      assert.ok(tail < 0.1 * body, kind + ' seed ' + seed + ': faded at the cap (' + (tail / body).toFixed(3) + ')');
+    }
+    const src = (kind, p, dur) => EV.source({ kind, at: 0, az: 0, p, dur }, { sr: SR, rng: D.rng('held' + kind), clipData: {}, audio: {}, warn: () => {}, maxDur: 5 });
+    assert.equal(src('bark', { n: 2 }).info.n, 2, 'bark p.n'); assert.equal(src('bark', { n: 9 }).info.n, 3, 'bark p.n clamped to 3');
+    assert.equal(src('bell', { strikes: 1 }).info.strikes, 1, 'bell p.strikes');
+    const ch = src('chirp', { notes: 3, reps: 1 }).info; assert.ok(ch.notes === 3 && ch.reps === 1, 'chirp p.notes and p.reps: ' + JSON.stringify(ch));
+    assert.ok(src('bell', {}).x.length > 0.5 * SR && !src('bell', {}).info.capped, 'without dur: the natural ring');
+    near(assert, src('chirp', {}, 0.25).x.length / SR, 0.25, 1 / SR, 'p.dur or ev.dur sets the length');
+    near(assert, src('bell', { dur: 0.3 }).x.length / SR, 0.3, 1 / SR, 'p.dur also caps');
+  } },
   { name: 'B1: held-out kinds render; unknown kinds (scream, gunfire, explosion, air-raid) are refused with a warning', async fn(ES, assert) {
     const { A } = setup(ES);
     const r = await A.render(scene({ events: [{ kind: 'bark', at: 1, db: -3, az: 90, seed: 1 }, { kind: 'bell', at: 1.6, db: -3, az: -90, seed: 2 }, { kind: 'chirp', at: 2.2, db: -3, az: 180, seed: 3 }] }), { seed: 1 });

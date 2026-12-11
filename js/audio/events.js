@@ -346,8 +346,22 @@
   }
 
   // ---- held out for the Lab ----
+  /* The Lab plays these as short interrupters (lab12, requests.md 2026-12-10 23:25; R18 §1.1: 250-ms sounds): ev.dur
+     (or p.dur), when given, caps the sound with a HELD_FADE raised-cosine fade at that length; p.n (barks), p.strikes
+     (bell) and p.notes / p.reps (chirp) set the counts that are drawn otherwise. */
+  EV.HELD_FADE = 0.025;
+  function count(v, lo, hi, r, range) { return v != null && isFinite(+v) ? Math.max(lo, Math.min(hi, Math.round(+v))) : I(r, range[0], range[1]); }
+  function heldDur(ev) { var p = ev.p || {}, d = ev.dur != null ? +ev.dur : p.dur != null ? +p.dur : 0; return d > 0 ? d : 0; }
+  function capAt(res, sr, dur) {
+    var x = res.x, n = Math.round(dur * sr);
+    if (!(n > 0) || n >= x.length) return res;
+    var y = x.slice(0, n), f = Math.min(n, Math.max(1, Math.round(EV.HELD_FADE * sr)));
+    for (var i = 0; i < f; i++) y[n - 1 - i] *= rc((i + 0.5) / f);
+    res.x = y; res.info.capped = r3(dur);
+    return res;
+  }
   function bark(ev, r, sr) {
-    var B = EV.BARK, nb = I(r, B.n[0], B.n[1]), t = 0, spans = [];
+    var B = EV.BARK, nb = count((ev.p || {}).n, 1, 3, r, B.n), t = 0, spans = [];
     for (var k = 0; k < nb; k++) { var l = U(r, B.len[0], B.len[1]); spans.push([t, l]); t += l + U(r, B.gap[0], B.gap[1]); }
     var x = new Float32Array(Math.round((spans[nb - 1][0] + spans[nb - 1][1] + 0.05) * sr)), f0 = U(r, B.f0[0], B.f0[1]);
     var cs1 = [D.biquad('bandpass', U(r, B.f1[0], B.f1[1]), 2.5, sr)], cs2 = [D.biquad('bandpass', U(r, B.f2[0], B.f2[1]), 3, sr)];
@@ -360,24 +374,24 @@
       for (i = 0; i < m; i++) { var e = Math.min(1, i / (0.008 * sr)) * Math.exp(-i / (m / 3)); y[i] = (y[i] + 0.6 * z[i]) * e; }
       D.addInto(x, y, Math.round(s[0] * sr));
     });
-    return { x: x, info: { type: 'bark', n: nb, f0: r3(f0) } };
+    return capAt({ x: x, info: { type: 'bark', n: nb, f0: r3(f0) } }, sr, heldDur(ev));
   }
   function bell(ev, r, sr) {
-    var B = EV.BELL, ns = I(r, B.strikes[0], B.strikes[1]), f0 = U(r, B.f0[0], B.f0[1]), tau = U(r, B.tau[0], B.tau[1]), gap = U(r, B.gap[0], B.gap[1]);
+    var B = EV.BELL, ns = count((ev.p || {}).strikes, 1, 4, r, B.strikes), f0 = U(r, B.f0[0], B.f0[1]), tau = U(r, B.tau[0], B.tau[1]), gap = U(r, B.gap[0], B.gap[1]);
     var x = new Float32Array(Math.round((ns * gap + tau * 4) * sr));
     for (var k = 0; k < ns; k++) {
       var at = Math.round(k * gap * sr), list = B.ratios.map(function (q, j) { return { f: f0 * q, tau: tau / Math.sqrt(q), a: 1 / (1 + j), ph: 2 * Math.PI * r.next() }; });
       D.modes(x, at, list, sr);
       D.noiseBurst(x, at, sr, D.fork(r, 'tick' + k), { tau: 0.002, lo: 2000, hi: 7000, a: 0.3 });
     }
-    return { x: x, info: { type: 'bell', strikes: ns, f0: r3(f0) } };
+    return capAt({ x: x, info: { type: 'bell', strikes: ns, f0: r3(f0) } }, sr, heldDur(ev));
   }
   function chirp(ev, r, sr) {
-    var Ch = EV.CHIRP, nn = I(r, Ch.notes[0], Ch.notes[1]), notes = [], k;
+    var Ch = EV.CHIRP, p = ev.p || {}, nn = count(p.notes, 1, 8, r, Ch.notes), reps = p.reps != null ? Math.max(1, Math.min(3, Math.round(+p.reps) || 1)) : Ch.reps, notes = [], k;
     for (k = 0; k < nn; k++) notes.push({ f: Ch.f[0] * Math.pow(Ch.f[1] / Ch.f[0], Math.floor(r.next() * 8) / 7), len: U(r, Ch.len[0], Ch.len[1]) });
     var seq = notes.reduce(function (s, q) { return s + q.len + 0.02; }, 0), gap = U(r, Ch.gap[0], Ch.gap[1]);
-    var x = new Float32Array(Math.round((Ch.reps * (seq + gap)) * sr)), t = 0;
-    for (var rep = 0; rep < Ch.reps; rep++) {
+    var x = new Float32Array(Math.round((reps * (seq + gap)) * sr)), t = 0;
+    for (var rep = 0; rep < reps; rep++) {
       notes.forEach(function (q) {
         var m = Math.round(q.len * sr), y = D.tone(q.f, m, sr, 'sine');
         D.tone(3 * q.f, m, sr, 'sine', { out: y, gain: 0.25 });
@@ -386,7 +400,7 @@
       });
       t += gap;
     }
-    return { x: x, info: { type: 'chirp', notes: nn } };
+    return capAt({ x: x, info: { type: 'chirp', notes: nn, reps: reps } }, sr, heldDur(ev));
   }
 
   // ---- entry points ----

@@ -113,3 +113,9 @@
   (2) the item side of B-03 (span) and cheer/laugh p.clips where no babble bed exists are engine12's (requests.md);
   (3) delivered levels sit under the asked db where the peak cap binds (impacts, speech-like kinds); the engine uses
   the delivered db; (4) index.html is stale for lab12's and game12's new scripts (not audio's).
+
+## 2026-12-11 00:34 UTC — follow-up for lab12 (requests.md 23:25): held-out kinds honour ev.dur
+- bark, bell, chirp: ev.dur (or p.dur) caps the sound with a 25-ms raised-cosine fade; p.n, p.strikes, p.notes, p.reps
+  set the counts. report.events[i].end comes from 20-ms windows (the delivered end to about 10 ms) for every kind.
+- Tests: audio-events 10/10 (new: nothing after the cap, end <= onset + dur + 12 ms, fade, counts, p.dur);
+  `node tests/unit/run.mjs audio` 90/90; engine-events and engine-items-render 8/8.

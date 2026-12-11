@@ -214,7 +214,7 @@
   function eventStem(ev, k, a, clipData, c, model) {
     var sr = c.sr, E = P.EVENT, rng = P.eventRng(ev, k, c.rng), p = ev.p || {}, az = +ev.az || 0;
     var clip = ev.kind === 'shout' || ev.kind === 'callout' ? (p.clip || ev._clip || null) : null;
-    var key = (ev.seed != null ? 'seed:' + ev.seed : 'trial:' + c.seed + '#' + k) + '|' + ev.kind + '|' + JSON.stringify(p) + '|' + az + '|' + r3(ev.at) + '|' + clip;
+    var key = (ev.seed != null ? 'seed:' + ev.seed : 'trial:' + c.seed + '#' + k) + '|' + ev.kind + '|' + JSON.stringify(p) + '|' + az + '|' + r3(ev.at) + '|' + clip + '|' + (ev.dur != null ? ev.dur : '');
     var maxDur = Math.max(0.05, (c.dyn.bound - ev.at * sr) / sr);
     var src = A.events.source(ev, { sr: sr, rng: rng, clipData: clipData, audio: a, warn: c.warn, clip: clip, key: key, maxDur: maxDur });
     if (!src) return null;
@@ -238,8 +238,8 @@
     if (!(loud.ms > 0)) { c.warn(ev.kind + ' event is silent; skipped'); return null; }
     var g = D.db2g(c.outDb + db) / Math.sqrt(loud.ms), cap = Math.min(E.peakDbfs, c.outDb + E.overMix), capDb = 0;
     if (peak * g > D.db2g(cap)) { var g2 = D.db2g(cap) / peak; capDb = 20 * Math.log10(g2 / g); g = g2; }
-    var lt = D.levelTrack(ch, sr, P.REACT.win, P.REACT.hop, S);
-    return { ev: ev, k: k, ch: ch, off: Math.round(ev.at * sr) - pre, g: g, asked: asked, capDb: capDb, lt: lt, ltOff: 20 * Math.log10(g) - c.outDb,
+    var lt = D.levelTrack(ch, sr, P.REACT.win, P.REACT.hop, S), ltf = D.levelTrack(ch, sr, 0.02, 0.005, S); // ltf: the end, to 10 ms
+    return { ev: ev, k: k, ch: ch, off: Math.round(ev.at * sr) - pre, g: g, asked: asked, capDb: capDb, lt: lt, ltf: ltf, ltOff: 20 * Math.log10(g) - c.outDb,
       info: src.info, cap: D.db2g(cap), db0: 10 * Math.log10(loud.ms * g * g) - c.outDb };
   }
 
@@ -433,9 +433,10 @@
         for (j = a0; j < b0; j++) { var f = e.g * (dg ? dg[j] : 1) * (e.cut && j >= n - cutN ? rc((n - j - 0.5) / cutN) : 1); y[0][j - a0] = e.ch[0][j - e.off] * f; y[1][j - a0] = e.ch[1][j - e.off] * f; }
         e.db = D.loudest(y, sr, E.win).db - c.outDb; e.peakDb = D.peakDb(y);
       }
-      var lt = e.lt.db, off = 20 * Math.log10(e.g) - c.outDb, last = -1; // its end: the short-term level over the mix
+      // its end: the last 20-ms window whose level is within E.endDb of the mix (the delivered end, to about 10 ms)
+      var lt = e.ltf.db, off = 20 * Math.log10(e.g) - c.outDb, last = -1;
       for (k = 0; k < lt.length; k++) if (lt[k] + off > E.endDb) last = k;
-      e.end = Math.min(n / sr, Math.max(e.ev.at + 0.05, (e.off + Math.max(0, last) * e.lt.hop) / sr));
+      e.end = Math.min(n / sr, Math.max(e.ev.at + 0.02, (e.off + Math.max(0, last) * e.ltf.hop) / sr));
     });
     return X.duck;
   };
