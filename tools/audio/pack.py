@@ -68,6 +68,17 @@ PACK_EXERCISES = {
 }
 
 
+# 1.2 B-06: what a pack that the single offline file leaves out holds, in plain words (data/packs.js `what`; the app
+# shows the list in the offline file: tools/audio/single_subset.mjs)
+PACK_WHAT = {
+    'conversation2': 'the Conversation exchanges added in 1.2',
+    'crowds': 'the crowds speaking other languages',
+    'music': 'the music beds',
+    'scenes': 'the party and bar scenes',
+    'rooms2': 'the synthesised rooms added in 1.2',
+}
+
+
 def word_pack(row):
     v = row['voice']
     if v in P.PROBE_ALL:
@@ -109,6 +120,10 @@ def rows():
             c = cv.get(r.get('item'))
             return bool(c) and 0 <= r.get('role', -1) < len(c['voices']) and c['voices'][r['role']] == f"{r['src']}.{r['voice']}"
         out = [r for r in out if r['kind'] != 'turn' or voiced(r)]
+    # 1.2 B-06: event speech ships in six of its eight voices (content_events.SHIP_VOICES; renders kept)
+    import content_events
+    ship_ev = set(content_events.SHIP_VOICES)
+    out = [r for r in out if r['kind'] not in EVENT_KINDS or r['voice'] in ship_ev]
     # 1.2: EARSHOT_HOLD=pack[,pack] keeps the named packs out of this build (renders kept), e.g. conversation2 while
     # its exchanges are still being voiced or wait for the blind readers
     hold = {h for h in __import__('os').environ.get('EARSHOT_HOLD', '').split(',') if h}
@@ -282,6 +297,8 @@ def main(argv):
         reg[pk] = {'bytes': s['bytes'], 'file': f'audio/pack-{pk}.js', 'fileBytes': size, 'clips': s['clips'],
                    'dur': round(s['dur'], 1), 'exercises': PACK_EXERCISES.get(pk, []), 'stage': layout.stage_of(pk),
                    'single': pk not in layout.SINGLE_OUT}
+        if pk in layout.SINGLE_OUT:
+            reg[pk]['what'] = PACK_WHAT.get(pk, pk)
         log(f"pack {pk}: {s['clips']} clips, {s['dur']:.1f} s, {s['bytes'] / 1e6:.3f} MB mp3, {size / 1e6:.3f} MB js")
     write_js(STAGE / 'data' / 'manifest.js', 'window.ES = window.ES || {}; ES.data = ES.data || {}; ES.data.manifest',
              {'version': MANIFEST_VERSION, 'sr': SR, 'kbps': 24, 'built': utc_now(), 'clips': manifest})

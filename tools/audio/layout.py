@@ -47,7 +47,7 @@ TIER1 = _tier1()
 CONV2_FROM = 70
 # 1.2 B-06 proposal (the lead decides; data/packs.js `single: false`): packs only the Pages build loads, lazily; the
 # single offline file keeps every other pack (tools/build-single.mjs has to honour the flag)
-SINGLE_OUT = {'conversation2', 'crowds', 'music', 'scenes'}
+SINGLE_OUT = {'conversation2', 'crowds', 'music', 'scenes', 'rooms2'}
 
 
 def pack_of(r):

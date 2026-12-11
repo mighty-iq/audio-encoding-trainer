@@ -122,8 +122,10 @@ def main(argv):
     for kind in want:
         log = Log(f'events-{kind}')
         items = CE.call_items() if kind == 'callout' else CE.shout_items()
-        if retry:      # only items dropped by a first pass, and only once (a retried row carries 'retried')
-            todo = [it for it in items if res.get(it['id'], {}).get('ok') is False and not res.get(it['id'], {}).get('retried')]
+        if retry:      # only items dropped by a first pass, and only once (a retried row carries 'retried'); only the
+            # voices that ship (content_events.SHIP_VOICES, B-06)
+            todo = [it for it in items if res.get(it['id'], {}).get('ok') is False and not res.get(it['id'], {}).get('retried')
+                    and it['voice'] in CE.SHIP_VOICES]
         else:
             todo = [it for it in items if not (res.get(it['id'], {}).get('ok') is False or
                                                (res.get(it['id'], {}).get('ok') and wav_path(it['id']).exists()))]

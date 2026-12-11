@@ -28,6 +28,11 @@ CALL_ALT = {'over': '{N}! Over here!', 'hey': 'Hey! {N}!'}
 VOICES = [('af_heart', 'f', 'A'), ('bf_emma', 'f', 'A'), ('af_nova', 'f', 'B'), ('af_sky', 'f', 'B'),
           ('am_michael', 'm', 'A'), ('bm_george', 'm', 'A'), ('am_onyx', 'm', 'B'), ('am_echo', 'm', 'B')]
 
+# 1.2 B-06 (the single offline file's budget, requests.md): six of the eight voices ship, three of each sex, still
+# both Crowd cohorts per sex; with bf_emma and am_onyx out every call sign keeps six voices (three of each sex), the
+# brief's minimum, and the most takes (246 callouts, 58 shouts on the first pass); their renders stay in the work folder
+SHIP_VOICES = [v for v, _, _ in VOICES if v not in ('bf_emma', 'am_onyx')]
+
 SHOUTS = [
     ('shout-01', 'Over here!'),
     ('shout-02', 'Hey, wait for me!'),
