@@ -70,10 +70,12 @@
     var wk = params && G.wild.validWeek(params.week) ? params.week : G.wild.weekKey(), now = G.core.now(), op = G.wild.open(G.core.rec(), now);
     var rt = G.wild.route(wk), res = G.wild.result(wk), kids = [];
     kids.push(ES.ui.w.header({ back: true, title: 'Wild Night' }));
-    kids.push(el('p', { class: 'eyebrow mono' }, 'Wild Night · ' + wk));
+    kids.push(el('p', { class: 'eyebrow mono' }, 'Wild Night' + (op.test ? ' · test build: open from the start' : '')));
     kids.push(G.ui.sessionNotice('play Wild Night'));
     kids.push(el('h1', { class: 'h-mid' }, G.wild.weekLabel(wk)));
-    kids.push(el('p', { class: 'g-sub' }, 'Everything you have met, mixed all night: the place switches about every other trial, the scene changes you have met come and go, and so do the surprises you switched on. The same night for everyone this week, eased so that you get about 4 in 5 right. It never moves your levels.'));
+    // RV12-claims C12-22: the stops, trial seeds and switches are shared; the sounds are each player's own (their kinds,
+    // their level); FRESH-12 L14: a stop of an exercise not played yet starts with its short how-to
+    kids.push(el('p', { class: 'g-sub' }, 'Everything you have met, mixed all night: the place switches about every other trial, the scene changes you have met come and go, and so do the surprises you switched on. The same stops and switches for everyone this week, each at your own level, eased so that you get about 4 in 5 right; a stop you have never played starts with its short how-to. It never moves your levels.'));
     if (!op.ok) {
       kids.push(el('div', { class: 'g-empty', 'data-wild-closed': op.why || '' }, [el('p', null, op.why === 'engine' ? 'Wild Night needs the training engine of the full build.'
         : 'Wild Night opens after your first week of training: it mixes everything you have met, and a first week gives it plenty to mix.'),
@@ -83,7 +85,7 @@
     } else {
       kids.push(stopList(rt, res));
       kids.push(surpriseNote());
-      kids.push(el('p', { class: 'g-note' }, ['Everyone plays this same night until Monday. ', el('span', { class: 'g-mono g-code' }, 'Night ' + rt.code)]));
+      kids.push(el('p', { class: 'g-note' }, ['Everyone plays these stops until Monday. ', el('span', { class: 'g-mono g-code' }, 'Night code ' + rt.code)]));
       kids.push(playArea(wk, rt, res));
       if (res.played) kids.push(cardArea(res));
     }

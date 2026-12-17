@@ -8,8 +8,9 @@
 //     of a pack that can be left out);
 //   - data/heldout.js is never cut: its groups come only from packs every build carries (tools/audio/heldout.py; the
 //     lead's parity rule), so held-out picks and Lab forms are the same in both builds; the check fails otherwise;
-//   - data/packs.js: the left-out packs are removed, and ES.data.singleLeftOut = {packs, what, bytes, mb, text} is
-//     added: what the file leaves out, in plain words, for the app to say so (the shell shows `text`).
+//   - data/packs.js: the left-out packs are removed, and ES.data.singleLeftOut = {packs, what, ex, bytes, mb, text} is
+//     added: what the file leaves out, in plain words, for the app to say so (the shell shows `text` under About and,
+//     on each exercise's card, ex[exercise]: what that exercise lacks).
 // The engine then plays the offline file exactly as a build without that material (no code path asks for it), and the
 // Pages build is unchanged. Usage from tools/build-single.mjs:
 //   import { singleCut } from './audio/single_subset.mjs';
@@ -47,14 +48,19 @@ export function singleCut(root) {
   const man = parseData(read('data/manifest.js') || '');
   const clips = (man && man.obj && man.obj.clips) || {};
   const dropped = new Set(Object.keys(clips).filter((id) => leftOut.includes(clips[id].pack)));
-  const what = leftOut.map((n) => packs.obj[n].what || n);
+  // player-facing words: the data keeps its names ("synthesised" rooms), every text says "simulated" (DECISIONS
+  // 2026-12-17 18:50 UTC, RV12-claims C12-23); `ex` gives each left-out pack's exercises, so each Exercises card names
+  // only what that exercise lacks
+  const what = leftOut.map((n) => String(packs.obj[n].what || n).replace(/\bsynthesi[sz]ed\b/g, 'simulated'));
+  const ex = {};
+  leftOut.forEach((n, i) => { (packs.obj[n].exercises || []).forEach((e) => { (ex[e] = ex[e] || []).push(what[i]); }); });
   const bytes = leftOut.reduce((a, n) => a + (+packs.obj[n].bytes || 0), 0);
   const mb = Math.round(bytes / 1e5) / 10;
   const text = leftOut.length
     ? 'To fit in one file, this offline copy of Earshot leaves out ' + listing(what) + ' (' + mb + ' MB of sound). ' +
       'The web version has them; everything else is here.'
     : '';
-  const info = { packs: leftOut, what, bytes, mb, text, clips: dropped.size };
+  const info = { packs: leftOut, what, ex, bytes, mb, text, clips: dropped.size };
 
   function transform(src, code) {
     if (!leftOut.length || !/^data\//.test(src)) return code;

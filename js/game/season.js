@@ -200,7 +200,8 @@
     var KN = ES.game.composure ? ES.game.composure.KIND_NAMES : {}, nm = function (k) { return (KN[k] || [k, k + 's'])[1]; };
     // the text names the featured kinds only: the engine weighs kinds (events.pickKind reads weight()), not places yet
     return { i: i, featured: f, places: pl, placeNames: pl.map(function (c) { return PLACE_NAMES[c] || c; }),
-      text: 'This season’s surprises: ' + listWords(f.map(nm)) + ' come more often than the others.' };
+      // RV12-claims C12-21: the weight works among the kinds of the player's current step
+      text: 'This season’s surprises: ' + listWords(f.map(nm)) + ', once your surprises include them, come more often than the others.' };
   }
   function listWords(a) { return a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   /** The weight the engine gives a surprise kind ('siren') or a kind of place ('bed:station') this season: POOL.weight

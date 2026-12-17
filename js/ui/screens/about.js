@@ -4,7 +4,8 @@
   var U = ES.core.util;
 
   /** Exercises per sitting (plan B1; js/engine/dose.js DOSE.maxEx). */
-  function leftOut() { var L = ES.data && ES.data.singleLeftOut; return L && L.text ? String(L.text) : ''; }
+  // RV12-claims C12-23: player-facing words say "simulated" (the data's own names keep "synthesised")
+  function leftOut() { var L = ES.data && ES.data.singleLeftOut; return L && L.text ? String(L.text).replace(/\bsynthesi[sz]ed\b/g, 'simulated') : ''; }
   function maxEx() { var D = ES.engine && ES.engine.dose && ES.engine.dose.DOSE; return D && D.maxEx ? D.maxEx : 3; }
   function mount(root) {
     root.appendChild(U.el('div', { class: 'wrap narrow about' }, [

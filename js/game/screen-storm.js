@@ -21,11 +21,13 @@
     kids.push(el('p', { class: 'g-sub' }, S.STORM.what));
     kids.push(el('p', { class: 'g-note' }, S.STORM.keeps + ' Lab check-ins measure what carries over.'));
     kids.push(el('h2', { class: 'g-sec' }, 'Where Storm plays for you now'));
+    // FRESH-12 M9: each exercise says what it still needs (its first week of training, or its first stage of variety)
     kids.push(el('ul', { class: 'g-storm-list', 'data-storm-ready': String(n) }, list.map(function (x) {
       return el('li', { 'data-storm-ex': x.ex, class: x.ready ? 'is-ready' : '' }, [el('span', { class: 'g-storm-name' }, x.name),
-        el('span', { class: 'g-storm-state' }, x.ready ? 'Storm' : 'as Edge for now')]);
+        el('span', { class: 'g-storm-state', 'data-storm-why': x.why || '' }, x.ready ? 'Storm' : x.why === 'week' ? 'as Edge: in its first week' : 'as Edge: first stage of variety')]);
     })));
-    kids.push(el('p', { class: 'g-note' }, 'An exercise opens for Storm once it is past its first stage of variety; until then a Storm session plays it as Edge.'));
+    if (S.testOpen && S.testOpen()) kids.push(el('p', { class: 'g-note', 'data-storm-test': '' }, 'Test build: Storm is open in every exercise from the start. A release build opens each one after its first week of training, once past its first stage of variety.'));
+    else kids.push(el('p', { class: 'g-note' }, 'An exercise opens for Storm after its first week of training, once it is past its first stage of variety; until then a Storm session plays it as Edge.'));
     if (!n) kids.push(el('p', { class: 'g-note', 'data-storm-none': '' }, 'No exercise is there yet, so a Storm session would play as Edge. Keep training: each exercise opens for Storm on its own.'));
     var mode = currentMode();
     kids.push(el('p', { class: 'g-storm-mode', 'data-storm-mode': mode }, 'Your mode now: ' + modeName(mode) + (mode === 'edge' ? ' (the default)' : '') + '.'));
@@ -44,7 +46,7 @@
     } }));
     kids.push(row);
     if (G.ui.sessionRunning()) kids.push(el('p', { class: 'g-note' }, 'A session is running: the mode changes once it ends.'));
-    kids.push(el('p', { class: 'g-note' }, ['Every mode, with when each is right: ', link('settings', 'Settings'), '. Once a week everyone can also play ', link('wild', 'Wild Night'), ', the same night for all.']));
+    kids.push(el('p', { class: 'g-note' }, ['Every mode, with when each is right: ', link('settings', 'Settings'), '. After your first week there is also ', link('wild', 'Wild Night'), ', the same stops for everyone that week.']));
     kids.push(ES.ui.w.footer());
     root.appendChild(el('div', { class: 'wrap narrow g-wrap g-storm' }, kids));
   }

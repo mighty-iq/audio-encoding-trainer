@@ -30,7 +30,8 @@
   function closed(st) {
     if (!st.on) return el('div', { class: 'g-empty', 'data-pressure-closed': 'off' }, [el('p', null, 'Pressure runs use surprises, and yours are off.'),
       el('p', { class: 'g-note' }, 'Switch them on (Soft or Full) in Settings, under Surprises; the next pressure run opens here.'), link('settings', 'Open Settings')]);
-    return el('div', { class: 'g-empty', 'data-pressure-closed': 'family' }, [el('p', null, 'Surprises open for a kind of place after your first week there, once your level is confirmed.'),
+    // RV12-claims C12-06: the engine's rule (events.js ready())
+    return el('div', { class: 'g-empty', 'data-pressure-closed': 'family' }, [el('p', null, 'Surprises open in Crowd, Conversation and Repair after three training days in Crowd, and in Far after three in Far, once a week has passed since your first session.'),
       el('p', { class: 'g-note' }, 'Then pressure runs open here, in the exercises where surprises can happen.')]);
   }
   function verdict(run) {
@@ -57,7 +58,8 @@
     kids.push(el('p', { class: 'eyebrow mono' }, 'Pressure run · one counted run a day'));
     kids.push(G.ui.sessionNotice('start a pressure run'));
     kids.push(el('h1', { class: 'h-mid' }, 'Pressure run'));
-    kids.push(el('p', { class: 'g-sub' }, 'One counted surprise set a day, at a target you pick: after the first two trials every trial has a surprise. Pass it and it counts as a composure mark. Miss it and nothing is lost: try again tomorrow.'));
+    // RV12-claims C12-09, FRESH-12 L15: a trial that cannot hold one at your level goes without (the summary counts them)
+    kids.push(el('p', { class: 'g-sub' }, 'One counted surprise set a day, at a target you pick: after the first two trials nearly every trial has a surprise. Pass it and it counts as a composure mark. Miss it and nothing is lost: try again tomorrow.'));
     if (params && params.after) kids.push(verdict(st.last));
     if (!st.on || !st.ready) kids.push(closed(st));
     else {
@@ -69,8 +71,10 @@
         target = (tg.list.filter(function (x) { return x.def; })[0] || tg.list[0]).target;
         tBox.appendChild(el('p', { class: 'g-pr-lab' }, 'Your target: words caught through surprises'));
         tBox.appendChild(seg('Target', tg.list.map(function (x) { return { v: x.target, label: pct(x.target) }; }), target, 'data-pressure-target', function (v) { target = v; }));
+        // RV12-play L7: near the top of the range the targets cannot sit five points either side of the share
+        var ts = tg.list.map(function (x) { return x.target; }), mid = ts.length === 3 && ts[1] - ts[0] > 0.04 && ts[2] - ts[1] > 0.04 && Math.abs(ts[1] - tg.base) <= 0.03;
         tBox.appendChild(el('p', { class: 'g-note' }, tg.base === null ? 'Picked around a first guess: your own share shows after about 20 words through surprises.'
-          : 'Picked around your own share of words through surprises lately, ' + pct(tg.base) + ': the middle one is about that share, the others five points either side.'));
+          : 'Picked around your own share of words through surprises lately, ' + pct(tg.base) + (mid ? ': the middle one is about that share, the others five points either side.' : ': the targets sit as close to it as the range allows.')));
       }
       var aBox = el('div', { 'data-pressure-act': '' });
       if (open.length > 1) {

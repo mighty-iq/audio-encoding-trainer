@@ -114,6 +114,7 @@ html.in-trial #banners { display: none; }
 .key.answer { border-color: var(--ok); border-style: dashed; color: var(--ink); }
 .key-n { position: absolute; top: 3px; left: 6px; font: 500 10px var(--mono); color: var(--ink-3); }
 @media (hover: none), (pointer: coarse) { .key-n { display: none; } }
+.touch-used .key-n { display: none; }   /* FRESH-12 L11: a touched page shows no key numbers (js/ui/widgets.js) */
 /* The ✓/✕ sits on the key's corner as a small badge, so it never covers the end of a long label (RV A5). */
 .key-mark { position: absolute; top: -8px; right: -6px; z-index: 1; display: flex; align-items: center; justify-content: center;
   width: 22px; height: 22px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 1px var(--rule-2); line-height: 0; }

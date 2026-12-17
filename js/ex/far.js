@@ -34,9 +34,10 @@
           // fix-2 task 3: a measured room counts at the distance step it delivers (js/engine/items/far.js acoustics)
           dist: 'How far away the talker stands. Each doubling of distance makes the direct sound 6 dB weaker against the room’s echo. Some rooms are recordings of real rooms, which can be clearer (or murkier) than our simulated room of that size at the same distance: there your level counts the distance that sounds as clear in the simulated room.',
           rt60: 'How long the room rings after a sound: about 0.35 s in an office, 0.6 s in a cafeteria, 2.5 to 3 s in a very echoey hall.',
-          // 1.1 plan A1 (js/engine/items/data.js noiseMix): a fresh mix every trial
-          // C11-03: a recording joins about 45 % of trials (js/engine/items/beds.js SHARE 0.45), at 10–30 % of the mix
-          noise: 'How loud the voice is against the room’s noise, from a quiet room to noise louder than the voice. The noise is mixed fresh for every trial: a babble of other talkers, a synthetic noise (steady, rippling or speech played backwards) and, on about half the trials, a stretch of a real recording at 10 to 30 % of it, its tone tilted a little, so no background repeats exactly.',
+          // 1.2 A3 (RV12-claims C12-08): a place holds for a run of trials and then switches (scene.js: the switch chance
+          // starts at 1/8 and rises as changes stop costing words); C11-03: a recording joins about 45 % of places
+          // (js/engine/items/beds.js SHARE 0.45), at 10–30 % of the mix
+          noise: 'How loud the voice is against the room’s noise, from a quiet room to noise louder than the voice. The background is a place that holds for a run of trials and then changes, more often as changes stop costing you words: a babble of other talkers, a synthetic noise (steady, rippling or speech played backwards) and, in about half of the places, a stretch of a real recording at 10 to 30 % of it, its tone tilted a little.',
           // D9 live voices (R13): in Far only the talker's direct sound moves, as when someone turns away or steps back
           swell: 'The talker’s direct sound rises and falls while they speak, as when someone turns away or steps back, up to this many dB between the loudest and quietest moments, with the same average. Joins after your first week, once your level has held for two training days (or sooner, when a plateau calls for it).'
         },

@@ -36,10 +36,12 @@
   }
   function entry(r, wk) { var w = (r && r.weeks) || {}; return w[wk] && typeof w[wk] === 'object' ? w[wk] : null; }
 
-  /** Is the night open for this player? {ok, why} — after a first exercise's measuring week (marks.level). */
+  /** Is the night open for this player? {ok, why} — after a first exercise's measuring week (marks.level). Test builds
+      (ES.TEST_BUILD) open it from the first launch, as they open surprises, so a tester reaches it at once (FRESH-12 M9). */
   function open(r, now) {
     var MK = ES.game.marks;
     if (!E().wild || typeof E().wild.plan !== 'function') return { ok: false, why: 'engine' };
+    if (ES.TEST_BUILD) return { ok: true, test: true };
     try { var lv = MK.level(r || K().rec(), num(now) ? now : K().now()); if (lv.measuring) return { ok: false, why: 'first week', until: lv.until || null }; } catch (e) { return { ok: false, why: 'level' }; }
     return { ok: true };
   }
@@ -126,7 +128,7 @@
     var lines = ['Earshot · Wild Night · ' + res.week + (opts.nickname ? ' · ' + opts.nickname : '')];
     (res.stops || []).forEach(function (s) { lines.push(s.label + ' ' + (s.marks ? glyphs(s.marks) : '· not played')); });
     lines.push(res.right + '/' + res.n + (res.complete ? '' : ' so far') + (res.events ? ' · ' + ES.game.composure.weatheredText(res.events) : ''));
-    if (res.code) lines.push('Night ' + res.code + ' (the same night for everyone this week)');
+    if (res.code) lines.push('Night code ' + res.code + ' (the same stops and switches for everyone this week)');
     lines.push('Built by the Chimera community: ' + LINK);
     return lines.join('\n');
   }

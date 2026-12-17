@@ -178,7 +178,7 @@
     var kids = [el('p', { class: 'eyebrow mono' }, 'Wild Night · ' + W.weekLabel(wk)),
       el('p', { class: 'hint' }, res.complete ? 'Your card for this week: ' + res.right + ' of ' + res.n + ' right' + (res.events ? ', ' + G.composure.weatheredText(res.events) : '') + '.'
         : played ? played + ' of ' + rt.stops.length + ' stops played. The rest wait for you all week.'
-        : 'Everything you have met, mixed all night: ' + rt.stops.map(function (x) { return x.label.charAt(0).toLowerCase() + x.label.slice(1); }).join(', ') + '. The same night for everyone this week.'),
+        : 'Everything you have met, mixed all night: ' + rt.stops.map(function (x) { return x.label.charAt(0).toLowerCase() + x.label.slice(1); }).join(', ') + '. The same stops for everyone this week.'),
       el('div', { class: 'g-row' }, [el('a', { href: '#wild', class: 'btn btn-secondary btn-small', 'data-go': 'wild' }, res.complete ? 'Your card' : 'Tonight’s Wild Night')].concat(
         G.storm && G.storm.ready().some(function (x) { return x.ready; }) ? [link('storm', G.storm.isOn() ? 'Storm (your mode)' : 'Storm mode')] : []))];
     return card('data-game-wild', kids);
@@ -192,7 +192,8 @@
     var kids = [el('p', { class: 'eyebrow mono' }, 'Composure'),
       el('p', { 'data-comp-totals': '' }, [el('span', { class: 'g-mono' }, String(sm.ev)), ' ' + (sm.ev === 1 ? 'surprise' : 'surprises') + ' weathered · ',
         el('span', { class: 'g-mono' }, String(sm.marks.length)), ' composure mark' + (sm.marks.length === 1 ? '' : 's')])];
-    if (sm.through.n) kids.push(el('p', { class: 'hint' }, 'In all, words through surprises: ' + Math.floor(sm.through.c) + ' of ' + sm.through.n + (sm.normal.n ? ' (your normal: ' + Math.round(sm.normal.right / sm.normal.n * 100) + ' %)' : '') + '.'));
+    // FRESH-12 L17: "normal" said in words (the words without a surprise in the same sets)
+    if (sm.through.n) kids.push(el('p', { class: 'hint' }, 'In all, words through surprises: ' + Math.floor(sm.through.c) + ' of ' + sm.through.n + (sm.normal.n ? ' (without surprises: ' + Math.round(sm.normal.right / sm.normal.n * 100) + ' %)' : '') + '.'));
     if (st.on && st.ready) kids.push(el('p', { class: 'hint', 'data-pressure-home': st.open ? 'open' : 'done' }, st.open ? 'Today’s pressure run is open: one counted run at a target you pick.'
       : 'Today’s pressure run: ' + (st.today ? (st.today.hit ? 'passed' : 'missed, and nothing is lost') : 'done') + '. The next opens tomorrow.'));
     else if (st.on) kids.push(el('p', { class: 'hint' }, 'Pressure runs open once surprises open for a kind of place.'));
@@ -219,6 +220,28 @@
     if (rc) K().update(function (g) { g.keep = g.keep || {}; g.keep.recheckDone = K().now(); });
   });
 
-  G.home = { homeCard: homeCard, earCard: earCard, dailyCard: dailyCard, giftCard: giftCard, yardCard: yardCard, wildCard: wildCard, compCard: compCard, planSheet: planSheet, playClip: playClip, levelText: levelText };
+  /** FRESH-12 M9: what Home's index row says for a game page that is not open yet, and why ('' when it is open). */
+  function indexNote(id) {
+    var now = K().now();
+    try {
+      if (id === 'wild' && G.wild) {
+        var op = G.wild.open(K().rec(), now);
+        if (op.ok || op.why === 'engine') return '';
+        var days = op.until ? Math.max(1, Math.ceil((op.until - now) / 864e5)) : null;
+        return 'Opens after your first week of training' + (days ? ' (in ' + U().plural(days, 'day') + ')' : '') + ': it mixes everything you have met';
+      }
+      if (id === 'storm' && G.storm) {
+        var rd = G.storm.ready(), n = rd.filter(function (x) { return x.ready; }).length;
+        return n ? '' : 'Opens in each exercise after its first week of training and its first stage of variety; until then it plays as Edge';
+      }
+      if (id === 'pressure' && G.pressure) {
+        var st = G.pressure.status(now);
+        return !st.on ? 'Needs surprises, which are off until you choose them (Settings › Surprises)' : !st.ready ? 'Opens once surprises open for a kind of place' : '';
+      }
+    } catch (e) { return ''; }
+    return '';
+  }
+
+  G.home = { homeCard: homeCard, earCard: earCard, dailyCard: dailyCard, giftCard: giftCard, yardCard: yardCard, wildCard: wildCard, compCard: compCard, planSheet: planSheet, playClip: playClip, levelText: levelText, indexNote: indexNote };
   G.homeCard = homeCard;
 })(window.ES, window);

@@ -14,7 +14,7 @@
     ['daily', 'Daily minute', 'One minute, the same for everyone today', 'game'],
     ['season', 'Seasons', 'Six-week chapters with a goal you pick', 'game'],
     // game 1.2 (E1, C5, E2; requests 2026-12-10 23:20 UTC): shown when the game registers the screen
-    ['wild', 'Wild Night', 'Everything you have met, mixed all night; the same night for everyone this week', 'game'],
+    ['wild', 'Wild Night', 'Everything you have met, mixed all night; the same stops for everyone this week', 'game'],
     ['pressure', 'Pressure run', 'One counted surprise set a day, at a target you pick', 'game'],
     ['storm', 'Storm', 'Everything at once, when you want it', 'game'],
     ['settings', 'Settings', 'Mode, session length, sound, data'],
@@ -85,11 +85,17 @@
     });
     return out;
   }
-  // "All nine by name": the Exercises screen's own list, as this build has it
+  // "All eight by name, and Missions": the Exercises screen's own list, as this build has it (FRESH-12 L4: Missions is
+  // listed there but is not an exercise)
   var COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
   function exCount() {
-    var L = ES.ui.exercises && ES.ui.exercises.ORDER, n = L ? L.filter(function (id) { return ES.ex[id]; }).length : 0;
-    return n ? 'All ' + (COUNT[n] || String(n)) : 'Every exercise';
+    var L = ES.ui.exercises && ES.ui.exercises.ORDER, ids = L ? L.filter(function (id) { return ES.ex[id]; }) : [], n = ids.filter(function (id) { return id !== 'missions'; }).length;
+    return n ? 'All ' + (COUNT[n] || String(n)) + (ids.indexOf('missions') >= 0 ? ' and Missions' : '') : 'Every exercise';
+  }
+  /** FRESH-12 M9: a game page that is not open yet says on its row when and why (ES.game.home.indexNote). */
+  function rowDesc(it) {
+    var G = ES.game, note = it[3] === 'game' && G && G.home && typeof G.home.indexNote === 'function' ? G.home.indexNote(it[0]) : '';
+    return note || it[2].replace('{n}', exCount());
   }
   function mount(root) {
     var w = W();
@@ -115,7 +121,7 @@
       U.el('nav', { class: 'index', 'aria-label': 'Sections' }, U.el('ul', null, INDEX.filter(function (it) { return it[3] !== 'game' || !!ES.ui.screens[it[0]]; }).map(function (it) {
         var later = !ES.ui.screens[it[0]] && ES.ui.placeholders[it[0]];
         return U.el('li', null, U.el('a', { href: '#' + it[0], class: 'index-row', 'data-index-link': it[0] }, [
-          U.el('span', { class: 'index-name' }, it[1]), U.el('span', { class: 'index-desc' }, it[2].replace('{n}', exCount())),
+          U.el('span', { class: 'index-name' }, it[1]), U.el('span', { class: 'index-desc', 'data-index-desc': it[0] }, rowDesc(it)),
           later ? U.el('span', { class: 'chip' }, 'later build') : U.el('span', { class: 'index-arrow', 'aria-hidden': 'true' }, '›')]));
       }))),
       w.footer()

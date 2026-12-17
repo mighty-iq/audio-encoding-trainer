@@ -191,7 +191,8 @@
       lines.push({ kind: 'weathered', text: CP.weatheredText(st.events) + ' in this set; ' + w.total + ' in all.' + (w.milestone ? ' Milestone: ' + CP.weatheredText(w.milestone) + '.' : '') });
     }
     (o.marks || []).forEach(function (m) { lines.push({ kind: 'cmark', text: m.name + ': ' + m.text }); });
-    if (o.block) lines.push({ kind: 'block', text: 'You finished a block of ' + o.block.need + ' surprise sessions. A Lab check with surprises you never trained is due: it shows whether this carries over.', go: 'lab' });
+    // RV12-claims C12-10 (the block counts days with surprises), C12-19 (one Through run tests, the runs build the trend)
+    if (o.block) lines.push({ kind: 'block', text: 'You finished a block of ' + o.block.need + ' days with surprises. A Lab check with surprises you never trained is due: it tests whether this carries over.', go: 'lab' });
     return { lines: lines, marks: o.marks || [], block: o.block || null, set: st };
   }
   // "Rings the bells on Sundays" → "rings the bells on Sundays": the blurb keeps its own capitals (RV-play P12).
@@ -223,7 +224,7 @@
       // 1.2 (R19 §8.5): the Chimera invitation fits a first composure mark or the end of a surprise block, between sets
       var cm = news.pressure && news.pressure.pass ? { text: news.pressure.text } : (news.comp && news.comp.marks[0]) || null;
       if (cm) ES.hooks.emit('milestone', { title: 'First composure mark', text: cm.text });
-    } else if (news.comp && news.comp.block) ES.hooks.emit('milestone', { title: 'A block of surprise sessions', text: 'You finished a block of ' + news.comp.block.need + ' surprise sessions.' });
+    } else if (news.comp && news.comp.block) ES.hooks.emit('milestone', { title: 'A block of days with surprises', text: 'You finished a block of ' + news.comp.block.need + ' days with surprises.' });
     else if (news.wild && news.wild.complete && !news.wild.practice) {
       // 1.2 E1: the week's Wild Night card is ready (its page carries the card and the invitation too)
       var wr = G().wild.result(news.wild.week);

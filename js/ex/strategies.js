@@ -158,7 +158,8 @@
   function verb(trial) {
     if (trial && trial.question && trial.question.mode === 'type') return 'type';
     var fine = false;
-    try { fine = !!(root.matchMedia && root.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch (e) { fine = false; }
+    // FRESH-12 L11: the shell's word for the input really used (a touched page is a touch page), else the media query
+    try { fine = root.ES && root.ES.ui && root.ES.ui.fineInput ? root.ES.ui.fineInput() : !!(root.matchMedia && root.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch (e) { fine = false; }
     return fine ? 'pick' : 'tap';
   }
 

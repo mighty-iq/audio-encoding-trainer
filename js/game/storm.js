@@ -13,7 +13,7 @@
   ES.game = ES.game || {};
   var STORM = {
     when: 'Right when the normal sets feel settled and you want everything at once.',
-    what: 'Everything at once: the place switches between trials (on half of them, or on every one, drawn for each set), the crowd swells, voices join, and in Crowd who to report may come after the sound, all mixed at random, in the exercises past their first stage of variety. The others play as Edge.',
+    what: 'Everything at once: the crowd swells, voices join, in Crowd who to report may come after the sound, and in Crowd, Far, Strange voices and Repair the place switches between trials (on half of them, or on every one, drawn for each set), all mixed at random. Each exercise joins after its first week of training, once past its first stage of variety; until then it plays as Edge.',
     keeps: 'Storm trials train your ear but never move your levels or your rungs.'
   };
   var ORDER = ['crowd', 'conversation', 'far', 'echo', 'strange', 'repair'];
@@ -28,13 +28,26 @@
     if (S) [S.KINDS, S.TEMPLATES, S.SWX].forEach(function (m) { Object.keys(m || {}).forEach(function (ex) { has[ex] = 1; }); });
     return ORDER.filter(function (ex) { return has[ex] && E().items && E().items[ex]; });
   }
-  /** [{ex, name, ready}]: ready = past its first variety stage for this player (the engine's wild.stormy). */
+  /** Test builds (ES.TEST_BUILD) open Storm in every exercise from the first launch (FRESH-12 M9), as they open
+      surprises: the engine's check is answered here, in test builds only, so the page and the sets agree. */
+  function testOpen() { return !!ES.TEST_BUILD; }
+  if (testOpen() && E().wild && typeof E().wild.stormy === 'function' && !E().wild.stormy.testOpen) {
+    var open = function () { return true; };
+    open.testOpen = true;
+    E().wild.stormy = open;
+  }
+  /** [{ex, name, ready, why}]: ready = the engine's wild.stormy (the exercise's first week is over and it is past its
+      first variety stage); why, when not: 'week' (still in its first week of training) or 'stage' (first stage). */
   function ready() {
     var lr = K().learner(), W = E().wild, hp = K().headphones();
     return exercises().map(function (ex) {
-      var ok = false;
-      try { ok = !!(W && lr && W.stormy(E().lrOf ? E().lrOf(lr) : lr, ex, lr.ctxKey ? lr.ctxKey(ex, hp) : ex)); } catch (e) { ok = false; }
-      return { ex: ex, name: ES.game.venues ? ES.game.venues.exName(ex) : ex, ready: ok };
+      var ok = false, why = null;
+      try {
+        var L = E().lrOf ? E().lrOf(lr) : lr;
+        ok = !!(W && lr && W.stormy(L, ex, lr.ctxKey ? lr.ctxKey(ex, hp) : ex));
+        if (!ok && W && typeof W.weekOver === 'function') why = W.weekOver(L, ex) ? 'stage' : 'week';
+      } catch (e) { ok = false; }
+      return { ex: ex, name: ES.game.venues ? ES.game.venues.exName(ex) : ex, ready: ok, why: why };
     });
   }
   function isOn() { return settings().mode === 'storm'; }
@@ -50,5 +63,5 @@
   /** The mode Storm replaced (to name the way back). */
   function previous() { var p = (K().rec().storm || {}).prev; return p && p !== 'storm' ? p : 'edge'; }
 
-  ES.game.storm = { STORM: STORM, exercises: exercises, ready: ready, isOn: isOn, set: set, previous: previous };
+  ES.game.storm = { STORM: STORM, exercises: exercises, ready: ready, isOn: isOn, set: set, previous: previous, testOpen: testOpen };
 })(typeof window !== 'undefined' ? window : globalThis);

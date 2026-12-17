@@ -162,7 +162,7 @@
       if (!picks) return (many ? 'Your answers, one per row' : 'Your answer') + keys + ':';
       return (many ? 'Your answers: ' : 'Your answer: ') + picks.map(function (x) { return x == null ? '…' : x; }).join(' · ');
     }
-    function fine() { try { return !!(win.matchMedia && win.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch (e) { return false; } }
+    function fine() { if (ES.ui.fineInput) return ES.ui.fineInput(); try { return !!(win.matchMedia && win.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch (e) { return false; } }
     function maxOpts() { return Math.max.apply(null, q.slots.map(function (s) { return (s.options || []).length || 1; }).concat([1])); }
     function onPick(picks) { if (state === 'answer') status.textContent = answerLine(picks); }
     function openAnswer(r) {
@@ -230,7 +230,9 @@
       var c = trial.coping && trial.coping[kind];
       if (!c || !c.audio || state !== 'answer') { done(); return; }
       var tok = ++loadTok, back = function () { if (!aborted && state === 'cope') setState('answer', answerLine(null)); done(); };
-      setState('cope', kind === 'again' ? 'Again: the words after the surprise…' : 'Leaning in…');
+      // RV12-claims C12-16, RV12-play M5: the status says what plays (the whole trial again, without the surprise, or
+      // with the voice louder from the surprise on)
+      setState('cope', kind === 'again' ? 'Again, without the surprise…' : 'Again, the voice louder after the surprise…');
       TA.withTimeout(TA.renderSpec(trial, c.audio), TA.renderMs()).then(function (buf) {
         if (aborted || tok !== loadTok || state !== 'cope') { done(); return; }
         playBuf(buf, back);
@@ -266,7 +268,8 @@
       var ok = !!result.correct, partly = !ok && result.prop > 0;
       var m4 = ES.ui.answerBox && ES.ui.answerBox.feedback ? ES.ui.answerBox.feedback(trial, result) : null;   // M4 answers
       fb.appendChild(U.el('p', { class: 'fb-head ' + (ok ? 'is-right' : 'is-wrong') }, [
-        ES.ui.glyph(ok ? 'right' : 'wrong'), U.el('strong', null, m4 && m4.head ? m4.head : ok ? 'Right' : partly ? 'Partly right' : 'Not quite')]));
+        // FRESH-12 L5: a partly right answer gets the grey half mark of the set's row, never the ✕ of a miss
+        ES.ui.glyph(ok ? 'right' : partly && !(m4 && m4.head) ? 'partial' : 'wrong'), U.el('strong', null, m4 && m4.head ? m4.head : ok ? 'Right' : partly ? 'Partly right' : 'Not quite')]));
       var rv = null;
       if (X && typeof X.review === 'function') { try { rv = X.review(trial, result); } catch (e) { report(e); } }
       if (m4 && rv) rv = { words: result.isCatch ? null : rv.words, auto: rv.auto };   // its lines would read Not there or no guess as a pick
@@ -307,8 +310,10 @@
       var auto = [].concat(rv && rv.auto || [], typeof cfg.autoReplays === 'function' ? cfg.autoReplays(result) || [] : [])
         .filter(function (x, i, a) { return typeof x === 'number' && replaySpec(trial, x) && a.indexOf(x) === i; });
       if (ww >= 0 && auto.indexOf(ww) < 0) auto.unshift(ww);     // the exercise's own order stays when it lists it
+      // FRESH-12 L6: an event trial's timeline and tip are its lesson, so after one the set waits for Next
+      var evHold = body.classList.contains('has-ev');
       playSeq(auto, ww >= 0 ? null : rv && rv.words ? 'Again, with the words…' : 'Listen again…', function () {
-        if (ok && mode === 'set' && cfg.autoNext !== false && !waitForMe()) { autoT = setTimeout(next, cfg.autoMs || readMs()); holdOnTouch(); }
+        if (ok && mode === 'set' && cfg.autoNext !== false && !waitForMe() && !evHold) { autoT = setTimeout(next, cfg.autoMs || readMs()); holdOnTouch(); }
         else if (nextBtn) U.focus(nextBtn);
       });
     }

@@ -50,7 +50,8 @@
     // sound plays, so it is for everyone, surprises on or off.
     { id: 'thread', title: 'Hold the thread', sit: 'loud', helped: 'asked',
       what: 'When something loud cuts into a conversation (a truck going by, a cheer, a dropped tray), keep your eyes on the talker and listen for their voice as the noise fades: its pitch and timbre first. Then ask only for the bit you lost.',
-      why: 'In lab studies a sudden sound pulled attention away for about a second. When the voice sounded different from the others, listeners were back on it within about a second; going only by where it was took longer. Asking for the lost piece keeps the rest of what you heard. This mission carries the surprise sets into real conversations.' }
+      // RV12-claims C12-20: no study behind "asking keeps the rest"; it is the real-life form of Say that again
+      why: 'In lab studies a sudden sound pulled attention away for about a second. When the voice sounded different from the others, listeners were back on it within about a second; going only by where it was took longer. Asking for the lost piece is the real-life form of Say that again. This mission carries the surprise sets into real conversations.' }
   ];
   var HELPED = [['yes', 'It helped'], ['unsure', 'Not sure'], ['no', 'It did not']];
 

@@ -11,7 +11,8 @@
     ['focus', 'Focus', 'Spends 60 % of the time on your hardest situation.', 'Right when one situation bothers you most.'],
     ['free', 'Free', 'Pick one exercise and set its dials yourself; a coach line shows your current edge on each.', 'Right when you want to explore.'],
     // 1.2 E2 (game12, requests 2026-12-10 23:20 UTC): Storm, opt-in; the engine plays it only past an exercise's first variety stage
-    ['storm', 'Storm', 'Everything at once: places switch, the crowd swells, voices join, mixed at random, in exercises past their first variety stage (others play as Edge). Never moves your levels.', 'Right when the normal sets feel settled and you want everything at once.']
+    // RV12-claims C12-29 (places switch in Crowd, Far, Strange voices and Repair), RV12-play M3 (each exercise after its week)
+    ['storm', 'Storm', 'Everything at once, mixed at random: the crowd swells, voices join, and in Crowd, Far, Strange voices and Repair the place switches. Each exercise joins after its first week, once past its first stage of variety (until then it plays as Edge). Never moves your levels.', 'Right when the normal sets feel settled and you want everything at once.']
   ];
   var LENGTHS = [10, 15, 20, 30];
 

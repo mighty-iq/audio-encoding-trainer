@@ -157,6 +157,20 @@
   function placeholderCard(text) { return U.el('p', { class: 'card placeholder-note' }, text); }
 
   ES.ui.fmt = { level: fmtLevel };
+  /* FRESH-12 L11: keyboard hints ("keys 1–4", numbered keys, "pick") follow the input really used: a touch device can
+     report a fine pointer, so once a finger (or pen) has touched the page this session the hints are for touch. */
+  var touched = false;
+  try {
+    win.document.addEventListener('pointerdown', function (e) {
+      if (touched || (e.pointerType !== 'touch' && e.pointerType !== 'pen')) return;
+      touched = true; win.document.documentElement.classList.add('touch-used');
+    }, true);
+  } catch (e) { /* no document (tests) */ }
+  /** True on a mouse-and-keyboard device that has not been touched this session. */
+  ES.ui.fineInput = function () {
+    if (touched) return false;
+    try { return !!(win.matchMedia && win.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch (e) { return false; }
+  };
   ES.ui.w = { weekRing: weekRing, weekCard: weekCard, glyphRow: glyphRow, header: header, footer: footer, mark: mark, counts: counts, tally: tally, fmtLevel: fmtLevel,
     sessionsThisWeek: sessionsThisWeek, sessionsToday: sessionsToday, dialText: dialText, placeholderCard: placeholderCard,
     GOOD_RHYTHM: GOOD_RHYTHM };

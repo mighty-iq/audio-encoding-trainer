@@ -34,7 +34,8 @@
       phase(true);
     }
     var h = ES.ui.sheet({ title: 'Breathing reset', cls: 'sheet-breathe', body: function (b) {
-      b.appendChild(U.el('p', null, 'An optional minute of slow breathing before the next set: in for ' + IN_S + ' seconds, out for ' + OUT_S + '. Stop any time.'));
+      // RV12-play L9: one or two minutes, as the choice below offers
+      b.appendChild(U.el('p', null, 'An optional minute or two of slow breathing before the next set: in for ' + IN_S + ' seconds, out for ' + OUT_S + '. Stop any time.'));
       b.appendChild(pick);
       b.appendChild(U.el('div', { class: 'breathe-stage' }, [ring, word, count]));
     }, actions: [{ label: 'Stop', kind: 'secondary', attrs: { 'data-breathe-stop': '' } }], onClose: clear });

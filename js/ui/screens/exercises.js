@@ -58,9 +58,18 @@
         ES.ui.button('How it works', { small: true, kind: 'ghost', attrs: { 'data-ex-help': exId }, onClick: function () { help(exId); } })
       ]),
       ok || mission ? null : U.el('p', { class: 'hint' }, 'Plays once the voice exercises are installed (the demo has tones only).'),
-      // 1.2 B-06: the offline single file says what it leaves out (ES.data.singleLeftOut; the web version has it all)
-      exId === 'conversation' && ES.data && ES.data.singleLeftOut && ES.data.singleLeftOut.text ? U.el('p', { class: 'hint', 'data-left-out': '' }, String(ES.data.singleLeftOut.text)) : null
+      // 1.2 B-06: the offline single file says what it leaves out (ES.data.singleLeftOut; the web version has it all);
+      // RV12-claims C12-23: each card names only what its exercise lacks
+      leftOut(exId)
     ]);
+  }
+  function listing(xs) { return xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; }
+  /** What the offline file leaves out of this exercise (ES.data.singleLeftOut.ex, tools/audio/single_subset.mjs), in one
+      line, or null (the web version, or nothing left out here). */
+  function leftOut(exId) {
+    var L = ES.data && ES.data.singleLeftOut, xs = L && L.ex && Array.isArray(L.ex[exId]) ? L.ex[exId] : null;
+    if (!xs || !xs.length) return null;
+    return U.el('p', { class: 'hint', 'data-left-out': exId }, 'To fit in one file, this offline copy leaves out ' + listing(xs.map(function (w) { return String(w).replace(/\bsynthesi[sz]ed\b/g, 'simulated'); })) + ' here; the web version has them.');
   }
   /** fix3-ui (FRESH-A M5): every exercise one tap away from the top of the list (Conversation was the 8th card). */
   function jumps(ids) {

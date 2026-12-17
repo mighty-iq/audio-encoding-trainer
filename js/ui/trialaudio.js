@@ -61,10 +61,12 @@
       if (stopped) return { stopped: true };
       if (!ok) return { silent: true, reason: 'suspended' };
       inner = real ? (ES.audio.play(buf) || {}) : ES.ui.sound.play(buf);
+      // RV12-play L1: a sound stopped by its Stop key says so (the surprise sample then reads "Stopped.", not as heard)
       return Promise.resolve(inner.ended).then(function (r) {
+        if (stopped) return { stopped: true };
         if (real) return { silent: !!(r && r.ok === false), reason: r && r.reason };
         return { silent: !!(r && r.silent) };
-      }, function () { return { silent: true, reason: 'error' }; });
+      }, function () { return stopped ? { stopped: true } : { silent: true, reason: 'error' }; });
     });
     return { stop: function () { stopped = true; try { if (inner && inner.stop) inner.stop(); } catch (e) { /* ignore */ } }, ended: ended };
   }

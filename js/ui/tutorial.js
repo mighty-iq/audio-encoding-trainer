@@ -19,7 +19,7 @@
   var U = ES.core.util;
   var cur = null, LOCK_MS = 600, MAX_FAILS = 2;
   /** FRESH-A L10: "tap" on a touch screen, "click" (and "pick" for answers) with a mouse. */
-  function fine() { try { return !!(win.matchMedia && win.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch (e) { return false; } }
+  function fine() { if (ES.ui.fineInput) return ES.ui.fineInput(); try { return !!(win.matchMedia && win.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch (e) { return false; } }
   function tap() { return fine() ? 'click' : 'tap'; }
 
   function stepsOf(exId) {
