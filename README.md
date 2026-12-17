@@ -6,8 +6,35 @@ It runs in the browser, on phones and desktops, offline, and keeps all your data
 
 ## Play
 - Online: https://mighty-iq.github.io/audio-encoding-trainer/ (installs to your home screen and opens offline after the first visit).
-- Offline file: `earshot.html` (one self-contained file; open it in any modern browser, phone or desktop).
+- Offline file: `earshot.html` (one self-contained file; open it in any modern browser, phone or desktop). To fit in
+  one file it leaves out the Conversation exchanges added in 1.2, the music beds, the simulated rooms and the party
+  and bar scenes (4 MB of sound); the online version has them, and the file says so where they are missing.
 - Headphones help but are not required; only the 3D-direction levels and the Lab's Space check need them.
+
+## What's new in 1.2
+- **Surprises, opt-in**: keep hold of a voice when something loud cuts in, as an ambulance, a car horn, a tray of
+  dishes, a cheer or your own name called out does at a real party. Everyday sounds only, made by Earshot: never an
+  air-raid wail, an explosion, gunfire or a scream. **If sudden loud sounds are hard for you, after a war, an accident
+  or a loud injury, or with hyperacusis, misophonia or tinnitus, leave them off: Earshot trains everything else
+  without them.** Off until you choose; you hear the loudest one first, read a 20-second briefing, then pick Soft
+  (gentler, never over the words that count, at most 3 dB over the voice) or Full (up to 10 dB over it), with a
+  switch for each kind. They start gentle and step up as you hold the voice, and step back down when you stop them or
+  find them hard. "Stop surprises" sits between trials and in Pause. They come in training sets (Edge, Focus,
+  Variety and Storm, never Path or Free), opening in Crowd, Conversation and Repair after three training days in
+  Crowd and in Far after three in Far, once a week has passed since your first session; never in tutorials or the
+  daily minute. After a surprise a timeline scores the words during and after it apart; Say that again and Lean in
+  replay a trial once a set each, and at Full you can tap "I heard my name". Composure marks, one counted pressure
+  run a day at a target you pick, and an optional breathing reset between sets.
+- **Scenes that move**, for everyone in Edge, Focus, Variety and Storm sets: the crowd swells, someone joins in,
+  someone walks past (with headphones), and in Crowd, Far, Strange voices and Repair a place holds for a run of trials
+  before it switches.
+- **Wild Night**, once a week after your first week: the same stops and switches for everyone, each at their own
+  level, eased to about 4 in 5 right; your card to share. It never moves your levels.
+- **Storm**, a sixth mode: everything at once, in each exercise after its first week, once past its first stage of
+  variety. It never moves your levels either.
+- **The Lab**: three new check-ins: Through (find a voice again after short sounds you never train with), New places
+  (how fast a place you never trained in gets easier) and Story through surprises.
+- **More sound**: Conversation exchanges, music beds, simulated rooms, party and bar scenes, crowds.
 
 ## What's new in 1.1
 - **Conversation**, a ninth exercise: two or three people talk at a party; then say what was said and who said it.
@@ -19,8 +46,8 @@ It runs in the browser, on phones and desktops, offline, and keeps all your data
   voice says in the same sentence, so remembering earlier trials never gives the answer; typed answers at the top
   steps, one guess per answer; rare "not there" trials; reflex taps set aside; after a miss the sound plays again
   with its words.
-- **Fresh sound**: noise mixed anew for every trial, recorded cafés, streets and stations, 20 measured rooms, natural
-  voices.
+- **Fresh sound**: noise mixed anew for every trial (in 1.2 a place holds for a run of trials, then switches),
+  recorded cafés, streets and stations, 20 measured rooms, natural voices.
 - **A day's amount**: a sitting trains up to three exercises, each to a full daily amount; confusable conditions go
   from blocks to runs to a mix over days.
 - **Your Earshot level** counts the rungs you handle now, seen on two days; whether you improved is what the Lab says.
@@ -46,7 +73,7 @@ noises as you succeed. Each exercise names the carry-over bet it makes:
 | Conversation | Follow two or three people talking at a party; say what was said and who said it | Following a conversation, switching from voice to voice (new bet) |
 | Missions | One real-world listening task a week | Explicit bridging to real conversations |
 
-Home → Exercises lists all nine: play a set of one (its tutorial first) or see how it works.
+Home → Exercises lists all eight and Missions: play a set of one (its tutorial first) or see how it works.
 
 ## See what carries over
 The Lab runs short checks with voices, rooms and materials you never train on — real recorded voices included —
@@ -55,10 +82,10 @@ margin of error. These numbers are personal progress measures, not clinical or n
 an audiologist.
 
 ## Progression modes and game
-Edge (default), Path, Variety, Focus and Free modes share one learner record. An Earshot level of the rungs you
+Edge (default), Path, Variety, Focus, Free and Storm modes share one learner record. An Earshot level of the rungs you
 handle (in real units: dB and metres), seasons with practice goals, a weekly plan you set, a Night out map of venues,
-a cast of voices, and a daily minute and weekly challenge that everyone plays identically keep it fun — with no
-streaks and nothing that punishes a missed day. Whether you improved is what the Lab measures.
+a cast of voices, a daily minute and weekly challenge that everyone plays identically, and Wild Night keep it fun —
+with no streaks and nothing that punishes a missed day. Whether you improved is what the Lab measures.
 
 ## Privacy
 Everything stays in your browser. Backups and the optional community export carry no name (only a nickname if you
