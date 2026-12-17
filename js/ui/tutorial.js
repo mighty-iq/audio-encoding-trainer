@@ -193,7 +193,7 @@
       // the hint comes with the first example and the first practice trial only (the steps after work the same way)
       var firstOfKind = steps.slice(0, k).every(function (x) { return x.kind !== st.kind; }) && attempt === 1;
       var hint = !firstOfKind ? null : U.el('span', { class: 'tut-next-inline' },
-        st.kind === 'demo' ? 'Next: listen; then the answer is marked.' : 'Next: listen; when the sound ends, ' + (fine() ? 'pick' : 'tap') + ' your answer.');
+        st.kind === 'demo' ? 'Next: listen; when the sound ends, the answer is marked.' : 'Next: listen; when the sound ends, ' + (fine() ? 'pick' : 'tap') + ' your answer.');
       // a retry says it is a new one (FRESH-B L1): its words have not been on screen
       var cap = U.el('p', { class: 'tut-caption', 'data-step': st.kind }, [attempt > 1 ? 'A new one. ' : '', text || '', hint ? ' ' : '', hint]);
       var slot = U.el('div', { class: 'tut-trial' });

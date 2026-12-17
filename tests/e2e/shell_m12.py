@@ -267,9 +267,12 @@ def tutorial_hint(h, c):
     prof = {'v': 1, 'welcomeSeen': 1, 'tutorials': {k: 1 for k in EXS if k != 'crowd'}}
     tab, pg = page(h, profile=prof, real=True)
     pg.evaluate("() => { ES.ui.session.start({ sets: [{ exId: 'crowd', trials: 2 }] }); }")
-    pg.wait_for_selector('[data-continue], .tut-card .btn-primary', timeout=30000)
-    pg.locator('.tut-card .btn-primary').first.click()
-    wait_state(pg, ['listen', 'loading'], 30000)
+    # fixT12 (FRESH-12 M1): Crowd's tutorial opens on its worked example (no caption card before it); a tutorial that
+    # opens on a caption still gets its Continue
+    pg.wait_for_selector('[data-continue], .tut-card .btn-primary, .tut-caption[data-step="demo"]', timeout=30000)
+    if pg.locator('.tut-card .btn-primary').count():
+        pg.locator('.tut-card .btn-primary').first.click()
+    wait_state(pg, ['listen', 'loading', 'cue'], 30000)
     before = pg.evaluate("() => { const n = document.querySelector('.tut-next-inline'); return { vis: n ? getComputedStyle(n).display : null, field: document.querySelector('.trial-field').getBoundingClientRect().height }; }")
     wait_state(pg, 'example', 30000)
     after = pg.evaluate("() => { const n = document.querySelector('.tut-next-inline'); return { vis: n ? getComputedStyle(n).display : null, field: document.querySelector('.trial-field').getBoundingClientRect().height }; }")
