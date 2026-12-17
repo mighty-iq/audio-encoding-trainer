@@ -68,3 +68,17 @@ Soft sim, paired check.
 - Browser (worktree of build, tools/with-browser.sh): shell_surprise_m7 64/64; shell_surprise 252/253 → the last
   check's wording fixed in 12b6bbc (Results says "Trials with a surprise").
 Open: full unit suite on the final tree (running, the machine is loaded), paired check (running).
+
+## 2026-12-17 21:06 UTC — third batch (8022d5d, c3e379c)
+- C12-02 (levels), the pass-by case: a pause can let a louder part of a long event into the trial (a pass-by siren
+  asked 9 dB over the voice came out 9.54 in Chromium HRTF renders). dynLayer now takes each event's level from the
+  loudest 0.4 s of the part the final trial plays and lowers it to the asked level when it is louder (8022d5d).
+  Chromium renders (tests/e2e/audio_events_render.py on a worktree with the change): HRTF, every event at its asked
+  level (pass-by 9.00, peak −5.54 dBFS; the pause kept, trial 7.87 s) or lowered by the −5 dBFS peak ceiling
+  (impacts, bark); ILD the same (pass-by 8.97 and cheer 1.95 at the peak ceiling; alarm 2.99). Unit audio-events,
+  audio-events-m7, audio-react, audio-coping, engine-events: 36/36.
+- fixP12's 18:44 note: engine-scene "E2 Storm" gives the exercise a finished measuring week (c3e379c); 6/6.
+- Browser, clean worktree of 8022d5d: shell_surprise 253/253, shell_surprise_m7 64/64 (317/317 checks).
+- Paired check (tests/sim/surprise.mjs --paired, 16 players × 28 days, seed fxE-p1): median (on − off) −0.134
+  steps over 252 dials, gate ≥ −0.25: pass.
+- Full unit suite on a clean worktree of c3e379c: running (/tmp only; the count goes in the final report).
