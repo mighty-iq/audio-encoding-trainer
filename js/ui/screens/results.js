@@ -97,9 +97,9 @@
     if (had) {
       var t = tally(set) || ev.tags || {}, parts = [];
       if (frac(t.during)) parts.push('during them ' + frac(t.during));
-      if (frac(t.after)) parts.push('just after ' + frac(t.after));
+      if (frac(t.after)) parts.push('just after them ' + frac(t.after));
       // RV12-claims C12-24: trials, not surprises (the news line counts the surprises themselves)
-      lines.push(U.el('p', { 'data-surprise-sum': '' }, 'Trials with a surprise: ' + ev.n + '.' + (parts.length ? ' Words right ' + parts.join(' · ') + '.' : '') +
+      lines.push(U.el('p', { 'data-surprise-sum': '' }, 'Trials with a surprise: ' + ev.n + '.' + (parts.length ? ' Words right: ' + parts.join(' · ') + '.' : '') +
         (t.half ? ' A word caught after Say that again or Lean in counts half.' : '')));
       if (ev.moved && ev.moved.dir) lines.push(U.el('p', { class: 'hint', 'data-surprise-moved': '' }, ev.moved.dir > 0 ? 'They were a step stronger this set: you held the voice through the last ones.'
         : 'They were a step gentler this set: ' + (WHY[ev.moved.why] || 'the last ones were hard') + '.'));
