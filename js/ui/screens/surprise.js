@@ -168,7 +168,9 @@
     var open = SU().families(), wait = SU().pending();
     if (SU().mode() === 'off') return 'Surprises stay off. You can turn them on here any time.';
     var out = [];
-    if (open.length) out.push('They come in your next ' + open.map(function (f) { return f.name; }).join(' or ') + ' set.');
+    // FRESH-12 L7: one list of exercises ("Crowd, Conversation, Repair or Far"), not two lists joined by "or"
+    var exs = [].concat.apply([], open.map(function (f) { return f.id === 'far' ? ['Far'] : ['Crowd', 'Conversation', 'Repair']; }));
+    if (open.length) out.push('They come in your next ' + (exs.length > 1 ? exs.slice(0, -1).join(', ') + ' or ' + exs[exs.length - 1] : exs[0]) + ' set.');
     // the opt-in's last step names the families still closed only when none is open (Settings always lists them)
     if (!open.length || !flow) wait.forEach(function (f) { out.push(waitLine(f)); });
     return out.join(' ');
