@@ -1,14 +1,15 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-17 16:56 UTC
+Updated: 2026-12-17 17:49 UTC
 
 ## Phase
-1.2, phase 3 (review). Every builder is done (shell12 final 16:52 UTC: store two-tab merge 0a4d737, unit 631/631,
---only=shell 1695/1696 with the first-session check now at 3.9 MB). Review freeze F12 = 1f874b8 (worktree
-/tmp/rv12-base). M7 runs as five agents (brief's lean launch): RV12-code (with safety and parity), RV12-play (with
-a11y), RV12-claims, RV12-science (with stimuli), FRESH-12 (release and test files in /tmp/fresh12). Test build 4
-updated from 1f874b8 (multi-file: conversation2, music, rooms2, scenes beside index.html). build pushed to 1f874b8.
-Earlier in 1.2: the usage-limit pause 2026-12-11 02:15 → 2026-12-17 14:13 UTC; R17 passed for the new questions.
+1.2, phase 3 (review and fix). Reviews on F12 = 1f874b8: RV12-claims (3 high, 9 medium, 18 low; c4edf6e), RV12-code
+(2 high, 4 medium, 6 low; f062fff), RV12-science (1 high, 7 medium, 6 low; 274bc0c); RV12-play and FRESH-12 running
+(resumed after a worker restart at about 17:30 UTC). Lead rulings: DECISIONS 2026-12-17 17:37 and 17:48 UTC (levels
+against the voice; Soft and rungs 1–2 never cover scored words; stop and Off at once; surprises in Edge and Storm;
+pressure runs in every mode; recovery meter re-measured on real engine rows; B-07 corrected; B-09 to 1.3).
+Fix round running: fixE12 (surprises), fixP12 (planning), fixL12 (measurement); fixT12 (texts, README) after the
+play and fresh reports. Briefs docs/dev/briefs/v1.2/fix12-common.md, fixE12/fixP12/fixL12.md; guide12.md waits.
 
 ## B-06 (single offline file size), decided 01:06 UTC
 - The offline file leaves out web-only packs (conversation2, music, scenes, rooms2), says so in the file; keeps crowds.
