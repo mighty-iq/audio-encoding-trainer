@@ -116,7 +116,7 @@
         u.el('tbody', null, L.probeOrder.map(function (id) {
           var s = sum[id], meas = s.runs.filter(function (r) { return !r.practice; }), last = meas[meas.length - 1];
           return u.el('tr', null, [u.el('td', null, u.el('a', { href: '#report', 'data-go': 'report', 'data-params': JSON.stringify({ probe: id }) }, L.probes[id].name)),
-            u.el('td', { class: 'num' }, String(s.n)), u.el('td', { class: 'num' }, last ? L.exporter.showValue(id, last.est.m) : '–'), u.el('td', null, L.ui.verdictChip(s.trend))]);
+            u.el('td', { class: 'num' }, String(s.n)), u.el('td', { class: 'num' }, last ? L.exporter.showRun(id, last) : '–'), u.el('td', null, L.ui.verdictChip(s.trend))]);
         }))]),
       u.el('div', { class: 'actions' }, [ES.ui.button('Export…', { kind: 'primary', onClick: function () { L.exportUi.open(); } })]),
       ES.ui.w.footer()

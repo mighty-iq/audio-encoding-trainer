@@ -45,7 +45,7 @@
       return u.el('a', { href: '#report', class: 'lab-half', 'data-go': 'report', 'data-params': JSON.stringify({ probe: id }), 'data-lab-half': id }, [
         u.el('span', { class: 'eyebrow mono' }, title),
         u.el('span', { class: 'lab-half-name' }, p.name),
-        u.el('span', { class: 'lab-card-val' }, last ? L.exporter.showValue(id, last.est.m) : '–'),
+        u.el('span', { class: 'lab-card-val' }, last ? L.exporter.showRun(id, last) : '–'),
         s && s.runs.length ? L.charts.trend({ id: id, runs: s.runs, trend: s.trend }, { compact: true }).el : u.el('span', { class: 'hint' }, 'No runs yet.'),
         W.verdictChip(s ? s.trend : null)]);
     }
@@ -61,7 +61,7 @@
   function card(sum, id) {
     var u = U(), p = L.probes[id], s = sum[id], av = p.available(), meas = s.runs.filter(function (r) { return !r.practice; });
     var last = meas[meas.length - 1] || null;
-    var val = last ? L.exporter.showValue(id, last.est.m) : '–';
+    var val = last ? L.exporter.showRun(id, last) : '–';
     var a = u.el('a', { href: '#report', class: 'lab-card', 'data-go': 'report', 'data-params': JSON.stringify({ probe: id }), 'data-lab-card': id,
       'aria-disabled': av.ok ? null : 'true' }, [
       u.el('span', { class: 'lab-card-head' }, [u.el('span', { class: 'lab-card-name' }, p.name), u.el('span', { class: 'lab-dist' }, p.reach || p.distance)]),

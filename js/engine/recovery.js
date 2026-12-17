@@ -16,7 +16,8 @@
    - adapt.rate(records, condition, opts) → {slope, se, lo, hi, a, first, last, n, gain}: learning speed in a condition
      never heard (F3; Kattner 2017): a logistic in trial index over the first 16 trials of the condition (records in
      time order; condition: a function(row) → bool, or a string that the row's `cond`, `bed` or `clip` column holds),
-     each trial's own planned accuracy as the offset when known, weak priors on the intercept and the slope. */
+     each trial's own planned accuracy as the offset when known, each trial weighted by its scored words (row.w) with a
+     quasi-binomial dispersion (phi ≥ 1) when words are pooled per trial, weak priors on the intercept and the slope. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -136,25 +137,35 @@
     var n = opts.n || P.RATE.n, match = typeof condition === 'function' ? condition : function (r) {
       return ['cond', 'bed', 'clip'].some(function (k) { var v = col(r, k); return typeof v === 'string' && v.indexOf(String(condition)) >= 0; });
     };
+    // each trial's weight: its scored words (row.w or the `words` column), so a sentence of five words is not one coin
+    // flip (RV12-science M5: the fit's gain SD was about twice the real spread); 1 when unknown
     var ts = [];
     (records || []).forEach(function (r) {
       if (ts.length >= n || !r || col(r, 'catch') === 1 || col(r, 'aside') === 1 || !match(r)) return;
-      var y = col(r, 'prop'), pl = col(r, 'planned');
-      if (num(y)) ts.push({ y: y, off: num(pl) ? logit(pl) : 0 });
+      var y = col(r, 'prop'), pl = col(r, 'planned'), w = col(r, 'w');
+      if (num(y)) ts.push({ y: y, off: num(pl) ? logit(pl) : 0, w: num(w) && w > 0 ? w : 1 });
     });
     if (ts.length < 4) return { slope: null, se: null, n: ts.length };
     // MAP of (a, b) in logit p_i = off_i + a + b·(i − mid), priors N(0, aSd²), N(0, bSd²); Newton with the 2×2 Hessian
     var mid = (ts.length - 1) / 2, a = 0, b = 0, pa = 1 / (P.RATE.aSd * P.RATE.aSd), pb = 1 / (P.RATE.bSd * P.RATE.bSd), Haa, Hbb, Hab;
     for (var it = 0; it < 40; it++) {
       var ga = -a * pa, gb = -b * pb; Haa = pa; Hbb = pb; Hab = 0;
-      ts.forEach(function (t, i) { var x = i - mid, p = L(t.off + a + b * x), w = p * (1 - p); ga += t.y - p; gb += (t.y - p) * x; Haa += w; Hbb += w * x * x; Hab += w * x; });
+      ts.forEach(function (t, i) { var x = i - mid, p = L(t.off + a + b * x), w = t.w * p * (1 - p); ga += t.w * (t.y - p); gb += t.w * (t.y - p) * x; Haa += w; Hbb += w * x * x; Hab += w * x; });
       var det = Haa * Hbb - Hab * Hab, da = (Hbb * ga - Hab * gb) / det, db = (Haa * gb - Hab * ga) / det;
       a += da; b += db;
       if (Math.abs(da) + Math.abs(db) < 1e-8) break;
     }
-    var seB = Math.sqrt(Haa / (Haa * Hbb - Hab * Hab)), z = num(opts.z) ? opts.z : P.Z, off0 = ts[0].off, offN = ts[ts.length - 1].off;
+    // words of one sentence share its difficulty: with weights above 1, the Pearson dispersion (never below 1) widens
+    // the SD as a quasi-binomial fit does
+    var phi = 1;
+    if (ts.some(function (t) { return t.w > 1; }) && ts.length > 2) {
+      var X2 = 0;
+      ts.forEach(function (t, i) { var p = L(t.off + a + b * (i - mid)); X2 += t.w * (t.y - p) * (t.y - p) / Math.max(1e-6, p * (1 - p)); });
+      phi = Math.max(1, X2 / (ts.length - 2));
+    }
+    var seB = Math.sqrt(phi * Haa / (Haa * Hbb - Hab * Hab)), z = num(opts.z) ? opts.z : P.Z, off0 = ts[0].off, offN = ts[ts.length - 1].off;
     var first = L(off0 + a - b * mid), last = L(offN + a + b * mid);
-    return { slope: r3(b), se: r3(seB), lo: r3(b - z * seB), hi: r3(b + z * seB), a: r3(a), first: r3(first), last: r3(last), gain: r3(last - first), n: ts.length };
+    return { slope: r3(b), se: r3(seB), lo: r3(b - z * seB), hi: r3(b + z * seB), a: r3(a), first: r3(first), last: r3(last), gain: r3(last - first), n: ts.length, phi: r3(phi) };
   }
 
   E.recovery = { P: P, estimate: estimate, parseEv: parseEv, parseTags: parseTags, shift: shift };

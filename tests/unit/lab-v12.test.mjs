@@ -93,6 +93,13 @@ export const tests = {
     assert.deepEqual(ES.lab.storyKinds(null, {}, 'soft'), ['siren', 'horn', 'impact'], 'Story through surprises at Soft: Soft kinds only');
     assert.deepEqual(ES.lab.storyKinds(null, {}, 'full'), ['siren', 'horn', 'alarm', 'impact', 'jump']);
   },
+  'RV12-science M5 New places on screen: a verdict under the claim rule or "no change seen", always with the likely range; never a bare gain'(ES, assert) {
+    const X = ES.lab.exporter;
+    assert.equal(X.showRun('newplace', { est: { m: 12, s: 18 } }), 'no change seen');
+    assert.equal(X.rangeText('newplace', { est: { m: 12, s: 18 } }), 'likely −18 to +42\u00a0pts');
+    assert.equal(X.showRun('newplace', { est: { m: 40, s: 15 } }), '+40\u00a0pts', 'a verdict under the claim rule');
+    assert.equal(X.showRun('matrix', { est: { m: -6.2, s: 1 } }), X.showValue('matrix', -6.2), 'other check-ins unchanged');
+  },
   'F1 alternate forms: a seed repeats exactly; forms differ in words, kinds and timing; every form balances voices and anchors'(ES, assert) {
     const a = drive(ES, 'through', 3, { heldKinds: KINDS }, right, 'form-a').trials, b = drive(ES, 'through', 3, { heldKinds: KINDS }, right, 'form-a').trials;
     const c = drive(ES, 'through', 4, { heldKinds: KINDS }, right, 'form-b').trials;

@@ -38,6 +38,20 @@
     return (Math.round(m * 10) / 10) + ' of 5';
   };
 
+  /** A run's result for the screens: showValue, except New places (RV12-science M5), which gives its verdict under the
+      claim rule ('+N pts' only when the careful-side bound clears zero, else 'no change seen'; ES.lab.placeVerdict). */
+  X.showRun = function (id, run) {
+    var m = run && run.est ? run.est.m : null;
+    if (id !== 'newplace' || m == null || !isFinite(m) || typeof L.placeVerdict !== 'function') return X.showValue(id, m);
+    return L.placeVerdict(run.est).verdict === 'easier' ? X.showValue(id, m) : 'no change seen';
+  };
+  /** New places' 90 % range as text ("likely −6 to +30 pts"); '' for other check-ins. */
+  X.rangeText = function (id, run) {
+    if (id !== 'newplace' || !run || !run.est || typeof L.placeVerdict !== 'function') return '';
+    var v = L.placeVerdict(run.est), f = function (x) { return (x >= 0 ? '+' : '−') + Math.abs(Math.round(x)); };
+    return v.lo == null ? '' : 'likely ' + f(v.lo) + ' to ' + f(v.hi) + '\u00a0pts';
+  };
+
   /** A change in the probe's "better" direction, in words with units (Rooms: as a distance factor). */
   X.showGain = function (id, g) {
     var p = L.probes[id];
@@ -70,7 +84,7 @@
       var p = L.probes[r.probe] || {};
       var rt = L.ledger ? L.ledger.rtOf(r, Object.assign({}, p, { rtPerUnit: 0 }), null) : null;
       return [r.id, r.probe, p.name || r.probe, p.distance || '', r.proc || '', r.kind || '', !!r.practice, iso(r.at),
-        r.end && r.at ? r2((r.end - r.at) / 60000) : null, r2(r.est.m), r2(r.est.s), r.unit || p.unit || '', X.showValue(r.probe, r.est.m),
+        r.end && r.at ? r2((r.end - r.at) / 60000) : null, r2(r.est.m), r2(r.est.s), r.unit || p.unit || '', X.showRun(r.probe, r),
         r.n || 0, r.hp == null ? '' : !!r.hp, r.edge || '', r.form == null ? '' : r.form, !!r.aborted,
         rt ? rt.med : null, rt ? rt.n : null, r.dev || '', Array.isArray(r.items) ? r.items.length : null, r.spatial || ''];
     });

@@ -121,13 +121,14 @@
       var rows = (s && s.runs) || [];
       if (!rows.length) return null;
       return u.el('section', { class: 'lab-sec', 'data-lab-report12': id }, [u.el('h2', { class: 'h-small' }, 'Your new places'),
-        u.el('table', { class: 'lab-table' }, [u.el('thead', null, u.el('tr', null, ['Place', 'First → last', 'Gain'].map(function (h) { return u.el('th', { scope: 'col' }, h); }))),
+        u.el('table', { class: 'lab-table' }, [u.el('thead', null, u.el('tr', null, ['Place', 'First → last', 'Change (likely range)'].map(function (h) { return u.el('th', { scope: 'col' }, h); }))),
           u.el('tbody', null, rows.map(function (r) {
             var e = r.extra || {}, p = (L.places(L.heldSeed()) || []).filter(function (q) { return q.id === e.place; })[0];
             return u.el('tr', null, [u.el('td', null, p ? p.label : (e.kind || 'a place')), u.el('td', { class: 'num' }, Math.round(e.first || 0) + ' → ' + Math.round(e.last || 0) + ' %'),
-              u.el('td', { class: 'num' }, (r.est.m >= 0 ? '+' : '−') + Math.abs(Math.round(r.est.m)) + ' pts')]);
+              // RV12-science M5: a verdict under the claim rule or "no change seen", always with the likely range
+              u.el('td', { class: 'num', 'data-lab-place-verdict': L.placeVerdict ? L.placeVerdict(r.est).verdict : 'none' }, L.exporter.showRun('newplace', r) + ' (' + L.exporter.rangeText('newplace', r).replace(/^likely /, '') + ')')]);
           }))]),
-        u.el('p', { class: 'hint' }, 'Each check uses a different place your training keeps aside for it, so every place is new when you meet it. Different players keep different places aside, which lets pooled data tell a hard place from an untrained one.')]);
+        u.el('p', { class: 'hint' }, 'Each check uses a different place your training keeps aside for it, so every place is new when you meet it. A change counts once its careful side clears zero; until then the table says no change seen and gives the likely range. Different players keep different places aside, which lets pooled data tell a hard place from an untrained one.')]);
     }
     if (id === 'storyev') {
       var v = s && s.trend ? s.trend.verdict : 'none';

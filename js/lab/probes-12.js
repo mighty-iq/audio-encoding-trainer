@@ -342,7 +342,7 @@
     unit: 'points', better: 1, sigmaW: 15, sigmaSource: 'working', sigmaX: 5, practice: { c0: 0, sd: 5, q: 0.35 }, ref: null,
     practiceRuns: 0, drift: 0, rtPerUnit: null, needs: 'places',
     short: 'Sentences in a place you have never trained in, kept aside for this check. How fast it gets easier.',
-    measures: 'How many more words you catch by the last of 16 sentences than at the first, in a place new to you. Higher is better.',
+    measures: 'How many points more of the words you catch at the last of 16 sentences than at the first, in a place new to you, with its likely range. Higher is better.',
     answerHow: 'Tap one word in each column. The place is new on purpose: it often starts hard and eases as you get used to it, and how fast it eases is what this check measures. Guess when unsure.',
     available: function () {
       var a = PROBES.matrix.available();
@@ -395,23 +395,37 @@
       };
       run.progress = function () { return { i: run.i, n: def.n }; };
       run.finish = function () {
-        var props = run.log.map(function (x) { return x[3] ? x[2] / x[3] : 0; }), f = L.learningRate(props);
-        return { est: { m: r2(100 * f.gain), s: r2(100 * f.gainSd) }, n: run.i, trials: run.log, edge: null,
+        var props = run.log.map(function (x) { return x[3] ? x[2] / x[3] : 0; }), f = L.learningRate(props, run.log.map(function (x) { return x[3]; }));
+        var est = { m: r2(100 * f.gain), s: r2(100 * f.gainSd) }, v = L.placeVerdict(est);
+        return { est: est, n: run.i, trials: run.log, edge: null,
           extra: { place: place.id, kind: place.kind, groups: (place.groups || []).slice(), bed: bed, room: ir, snr: snr, acc: r2(100 * S.mean(props)),
-            first: r2(100 * f.first), last: r2(100 * f.last), slope: f.slope, slopeSe: f.se, fit: f.how } };
+            first: r2(100 * f.first), last: r2(100 * f.last), slope: f.slope, slopeSe: f.se, phi: f.phi || 1, fit: f.how, verdict: v.verdict, lo: v.lo, hi: v.hi } };
       };
       return run;
     }
   };
-  /** Learning over a block of trials (props in order): the engine's logistic in trial index when it is loaded
-      (ES.engine.adapt.rate, F3), else a straight line; gain = fitted last − first with its SD (delta method). */
-  L.learningRate = function (props) {
+  /** New places' reading of one run (RV12-science M5; DECISIONS 2026-12-17 17:48 UTC: an interval or a verdict under the
+      claim rule, never a bare gain): 'easier' when the careful-side bound (one-sided 98 %, the claim rule of the level
+      and the recovery meter) clears zero, else 'none' ("no change seen"); lo, hi: the 90 % range in points. The words
+      are weighted per sentence with the fit's dispersion, so a listener who does not adapt reads 'easier' in about
+      2–3.5 % of runs (simulated: 2,000 runs a cell, start 45–75 %, sentence SD 0.5–1 logit); one run shows a
+      20-point easing in about 1 run in 6, so the check speaks for one place, and pooled runs carry the average. */
+  L.placeVerdict = function (est) {
+    var m = est && num(est.m) ? est.m : null, s = est && num(est.s) ? est.s : null;
+    if (m === null || s === null) return { verdict: 'none', lo: null, hi: null };
+    var z = (L.recovery && L.recovery.P && L.recovery.P.CLAIM_Z) || 2.054;
+    return { verdict: m - z * s > 0 ? 'easier' : 'none', lo: r2(Math.max(-100, m - 1.645 * s)), hi: r2(Math.min(100, m + 1.645 * s)) };
+  };
+  /** Learning over a block of trials (props in order; ns: scored words per trial, so each word counts, RV12-science M5):
+      the engine's logistic in trial index when it is loaded (ES.engine.adapt.rate, F3), else a straight line; gain =
+      fitted last − first with its SD (delta method; the fit's dispersion widens it when a sentence's words co-vary). */
+  L.learningRate = function (props, ns) {
     var A = E().adapt, n = props.length;
     if (A && typeof A.rate === 'function' && n >= 4) {
-      var rows = props.map(function (p) { return { prop: p }; }), f = A.rate(rows, function () { return true; }, { n: n });
+      var rows = props.map(function (p, i) { return { prop: p, w: ns && num(ns[i]) && ns[i] > 0 ? ns[i] : 1 }; }), f = A.rate(rows, function () { return true; }, { n: n });
       if (f && num(f.slope)) {
         var mid = (n - 1) / 2, d = mid * (f.last * (1 - f.last) + f.first * (1 - f.first));
-        return { gain: f.last - f.first, gainSd: Math.abs(d) * f.se, first: f.first, last: f.last, slope: f.slope, se: f.se, how: 'logistic' };
+        return { gain: f.last - f.first, gainSd: Math.abs(d) * f.se, first: f.first, last: f.last, slope: f.slope, se: f.se, phi: f.phi, how: 'logistic' };
       }
     }
     var a = PR.adaptation(props, 5, 0.7), span = Math.max(1, n - 1) / 10;

@@ -53,7 +53,7 @@
     var X = function (d) { return pad.l + (W - pad.l - pad.r) * d / xMax; };
     var Y = function (v) { var f = (v - lo) / (hi - lo); return up ? pad.t + (H - pad.t - pad.b) * f : H - pad.b - (H - pad.t - pad.b) * f; };
     var last = runs[runs.length - 1];
-    var label = P.name + ': ' + u.plural(runs.length, 'run') + '; latest ' + L.exporter.showValue(id, last.est.m) +
+    var label = P.name + ': ' + u.plural(runs.length, 'run') + '; latest ' + L.exporter.showRun(id, last) +
       (tr.ok ? '; ' + (L.stats.VERDICT_TEXT[tr.verdict] || tr.verdict) : '');
     var g = svg('svg', { class: compact ? 'lab-spark' : 'lab-chart', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': label, preserveAspectRatio: 'xMidYMid meet' });
     if (!compact) {
@@ -84,7 +84,7 @@
       if (!compact && r.est.s) g.appendChild(svg('line', { class: 'lc-err', x1: x, x2: x, y1: Y(r.est.m - r.est.s), y2: Y(r.est.m + r.est.s) }));
       g.appendChild(svg('circle', { class: 'lc-pt' + (r.practice ? ' is-practice' : ''), cx: x, cy: y, r: compact ? 3.5 : 4.5 }));
       if (compact) return;
-      var text = L.exporter.showValue(id, r.est.m), sub = 'Run ' + (i + 1) + ' · day ' + Math.round(days[i]) + ' · ' + kindText(r);
+      var text = L.exporter.showRun(id, r), sub = 'Run ' + (i + 1) + ' · day ' + Math.round(days[i]) + ' · ' + kindText(r);
       var hit = svg('circle', { class: 'lc-hit', cx: x, cy: y, r: 12, tabindex: '0', role: 'button', 'aria-label': text + ', ' + sub, 'data-run': r.id || String(i) });
       var show = function () {
         tip.textContent = '';
@@ -99,7 +99,7 @@
       hit.addEventListener('focus', show); hit.addEventListener('blur', hide);
       g.appendChild(hit);
     });
-    if (!compact) g.appendChild(svg('text', { class: 'lc-endlabel', x: X(days[days.length - 1]) + 10, y: Y(last.est.m) + 4 }, L.exporter.showValue(id, last.est.m)));
+    if (!compact) g.appendChild(svg('text', { class: 'lc-endlabel', x: X(days[days.length - 1]) + 10, y: Y(last.est.m) + 4 }, L.exporter.showRun(id, last)));
     box.appendChild(g);
     if (tip) box.appendChild(tip);
     return { el: box, svg: g };
@@ -115,11 +115,11 @@
     var u = U(), runs = info.runs || [], t0 = runs.length ? runs[0].at : 0;
     var rows = runs.map(function (r, i) {
       return u.el('tr', null, [u.el('td', { class: 'num' }, String(i + 1)), u.el('td', { class: 'num' }, 'day ' + Math.round((r.at - t0) / DAY)),
-        u.el('td', null, kindText(r)), u.el('td', { class: 'num' }, L.exporter.showValue(info.id, r.est.m)), u.el('td', { class: 'num' }, r.est.s ? axisDelta(info.id, r) : ''),
+        u.el('td', null, kindText(r)), u.el('td', { class: 'num' }, L.exporter.showRun(info.id, r)), u.el('td', { class: 'num' }, r.est.s ? (info.id === 'newplace' ? L.exporter.rangeText(info.id, r) : axisDelta(info.id, r)) : ''),
         u.el('td', null, r.hp ? 'headphones' : 'speaker')]);
     });
     return u.el('table', { class: 'lab-table', 'data-lab-table': info.id }, [
-      u.el('thead', null, u.el('tr', null, ['Run', 'When', 'Kind', 'Result', 'Give or take', 'Sound'].map(function (h) { return u.el('th', { scope: 'col' }, h); }))),
+      u.el('thead', null, u.el('tr', null, ['Run', 'When', 'Kind', 'Result', info.id === 'newplace' ? 'Likely range' : 'Give or take', 'Sound'].map(function (h) { return u.el('th', { scope: 'col' }, h); }))),
       u.el('tbody', null, rows)]);
   };
   C.kindText = kindText;

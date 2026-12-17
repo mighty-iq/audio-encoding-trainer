@@ -331,15 +331,15 @@
     cur.state = 'done';
     var tr = def.id === 'diary' ? R().trend('diary') : R().trend(def.id), after = L.schedule(R().state(now)).baseline.complete;
     cur.done = cur.done.concat([{ probe: def.id, m: fin.est.m, s: fin.est.s, practice: !!cur.practice }]);
-    var value = fin.est.m == null ? 'No items answered' : L.exporter.showValue(def.id, fin.est.m), invites = u.el('div', { class: 'invites' });
+    var value = fin.est.m == null ? 'No items answered' : cap(L.exporter.showRun(def.id, { est: fin.est })), invites = u.el('div', { class: 'invites' });
     var edgeWord = fin.est.m == null || def.id === 'diary' ? '' : fin.edge === 'bottom' ? ' or worse' : fin.edge === 'top' ? ' or better' : '';
-    var margin = fin.est.s && def.id !== 'diary' && !fin.edge ? ' give or take ' + (def.unit === 'dB' ? U().round(fin.est.s, 1) + '\u00a0dB' : def.id === 'rooms' ? '×' + U().round(Math.pow(2, fin.est.s / 6.02), 1) + ' in distance' : Math.round(fin.est.s) + ' points') : '';
+    var margin = def.id === 'newplace' ? (fin.est.m != null ? ' ' + L.exporter.rangeText(def.id, { est: fin.est }) : '') : fin.est.s && def.id !== 'diary' && !fin.edge ? ' give or take ' + (def.unit === 'dB' ? U().round(fin.est.s, 1) + '\u00a0dB' : def.id === 'rooms' ? '×' + U().round(Math.pow(2, fin.est.s / 6.02), 1) + ' in distance' : Math.round(fin.est.s) + ' points') : '';
     var line = def.id === 'diary' ? (fin.extra.answered + ' of ' + def.items.length + ' answered; saved for this week.') : cur.practice ? 'Practice run: it got you used to the task and does not count toward your trend.'
       : tr.ok ? 'Trend: ' + (L.stats.VERDICT_TEXT[tr.verdict] || tr.verdict) + '.' : cap(L.stats.VERDICT_TEXT[tr.verdict] || 'Saved') + '.';
     panel([
       u.el('p', { class: 'eyebrow mono' }, def.name + ' · ' + (cur.practice ? 'practice run' : KIND[cur.kind] || 'run') + (saved ? ' · saved' : ' · not saved on this device')),
       u.el('h1', { 'data-autofocus': '' }, [u.el('span', { class: 'mono' }, (edgeWord ? 'about ' : '') + value + edgeWord), margin ? u.el('span', { class: 'hint' }, margin) : null]),
-      fin.est.m != null && def.id !== 'diary' ? u.el('p', { 'data-lab-better': '' }, betterLine(def, fin.est.m)) : null,
+      fin.est.m != null && def.id !== 'diary' ? u.el('p', { 'data-lab-better': '' }, def.id === 'newplace' ? placeLine(fin) : betterLine(def, fin.est.m)) : null,
       u.el('p', null, line),
       fin.edge ? u.el('p', { class: 'hint', 'data-lab-edge': fin.edge }, fin.edge === 'top' ? 'You reached the far end of this check-in’s range: your true value may be better still.'
         : 'This run reached the easiest setting this check-in has, so the result is only approximate.') : null,
@@ -351,6 +351,12 @@
   }
   function cap(t) { return String(t).charAt(0).toUpperCase() + String(t).slice(1); }
   /** FRESH-B M4: which way is better, in words, with what this result means where the probe says it plainly. */
+  /** New places (RV12-science M5): what the run's verdict means, never a bare gain. */
+  function placeLine(fin) {
+    var x = fin.extra || {}, v = L.placeVerdict ? L.placeVerdict(fin.est).verdict : 'none';
+    return v === 'easier' ? 'This place got easier as you listened: from about ' + Math.round(x.first || 0) + ' % of the words at the first sentence to about ' + Math.round(x.last || 0) + ' % at the last, a rise larger than its likely noise.'
+      : 'No change seen in this place over 16 sentences (the likely range includes no change). Your runs in other places, and pooled runs from many players, show how fast a new place eases.';
+  }
   function betterLine(def, m) {
     var r = def.reads, v = Math.round(Math.abs(m) * 10) / 10, dir = def.better === -1 ? 'Lower is better' : 'Higher is better';
     if (!r || def.unit !== 'dB') return dir + '.';

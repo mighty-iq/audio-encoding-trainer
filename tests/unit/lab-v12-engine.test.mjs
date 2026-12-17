@@ -94,5 +94,20 @@ export const tests = [
     assert.equal(up.how, 'logistic');
     assert.ok(up.gain > 0.3 && up.gain - 1.645 * up.gainSd > 0, 'settling in: ' + JSON.stringify(up));
     assert.ok(Math.abs(flat.gain) < 0.15, 'flat: ' + JSON.stringify(flat));
+  } },
+  { name: 'RV12-science M5 New places: words weighted per sentence give an honest SD; a listener who does not adapt reads "easier" in at most 5 % of runs; a verdict only under the claim rule', fn(ES, assert) {
+    const L = ES.lab, r = ES.core.rng('m5-test'), Lg = (z) => 1 / (1 + Math.exp(-z)), lg = (p) => Math.log(p / (1 - p));
+    const g = () => { let u = 0; while (u === 0) u = r.next(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r.next()); };
+    const one = (p0, pts) => { const props = [], ns = []; for (let i = 0; i < 16; i++) { const p = Lg(lg(p0) + (lg(p0 + pts / 100) - lg(p0)) * i / 15 + 0.5 * g()); let k = 0; for (let w = 0; w < 5; w++) if (r.next() < p) k++; props.push(k / 5); ns.push(5); } return L.learningRate(props, ns); };
+    const N = 400, gs = [], sds = []; let easier = 0;
+    for (let i = 0; i < N; i++) {
+      const f = one(0.6, 0), est = { m: 100 * f.gain, s: 100 * f.gainSd };
+      gs.push(est.m); sds.push(est.s); if (L.placeVerdict(est).verdict === 'easier') easier++;
+    }
+    const m = gs.reduce((a, x) => a + x, 0) / N, sd = Math.sqrt(gs.reduce((a, x) => a + (x - m) ** 2, 0) / N), rep = sds.slice().sort((a, b) => a - b)[N >> 1];
+    console.log('    New places, no adaptation: gain SD ' + sd.toFixed(1) + ' pts, reported ' + rep.toFixed(1) + ', "easier" in ' + (100 * easier / N).toFixed(1) + ' % of runs');
+    assert.ok(rep >= 0.8 * sd && rep <= 1.25 * sd, 'reported SD ' + rep.toFixed(1) + ' vs real ' + sd.toFixed(1));
+    assert.ok(easier / N <= 0.05, 'false verdicts ' + easier + '/' + N);
+    assert.equal(L.placeVerdict({ m: 12, s: 18 }).verdict, 'none'); assert.equal(L.placeVerdict({ m: 40, s: 15 }).verdict, 'easier');
   } }
 ];
