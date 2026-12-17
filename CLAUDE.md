@@ -36,7 +36,11 @@ Branches: work on `build`; `main` only by merge with the owner's yes. GitHub Pag
 - Unit `node tests/unit/run.mjs` · sim `node tests/sim/run.mjs` · e2e `tools/with-browser.sh python3 tests/e2e/run_all.py
   [filters]` (three machine-wide browser slots; one owner: `--only=shell|ex_a|ex_b|lab|game|audio`) · script block `node tools/build-index.mjs` (after adding files; `--check` in CI) · licence texts
   `node tools/build-licences.mjs` (`--check`) · all browser suites `tools/with-browser.sh python3 tests/e2e/run_all.py --all` · single file
-  `node tools/build-single.mjs` → dist/earshot.html (`--test` = playtest build)
+  `node tools/build-single.mjs` → dist/earshot.html (`--test` = playtest build). 1.2 (B-06): the offline file leaves out
+  the web-only packs (data/packs.js `single: false`; tools/audio/single_subset.mjs cuts the data and says so in the file);
+  test pages: `--test --external --out DIR/index.html`, then publish the printed audio/pack-*.js files beside it.
+  Parity rule: fixed sets, held-out picks, Lab forms and season places use only packs every build carries
+  (tests/unit/parity.test.mjs)
   · stimuli `python3 tools/audio/build_all.py` (raw corpora outside the repo) · CMUdict subset for the shortcut tests
   `node tools/make-cmudict-subset.mjs` (`--check`; after any change to data/)
   · service worker precache `node tools/build-sw.mjs --rev HEAD` (commit sw.js; required before pushing `main`)
