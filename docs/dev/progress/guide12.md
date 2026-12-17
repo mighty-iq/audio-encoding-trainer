@@ -10,7 +10,7 @@ Earlier guide notes (1.0, 1.0.1, 1.1): docs/dev/progress/guide.md.
   ends). Plan: read PLAN-v1.2, DECISIONS 1.2 lines, R18–R20, M7 reviews (guide notes), LICENSES-ASSETS; then write
   the new chapter, update chapters 2–9, re-shoot figures, rebuild FACTS against the newest `build` commit.
 
-## 2026-12-17 23:40 UTC — full text draft (status: text done; figures next)
+## 2026-12-17 23:23 UTC — full text draft (status: text done; figures next)
 - Chapter 05 "Hold the thread" (new): the first seconds after a change (Hicks & McDermott 2024, Best 2018, Brungart &
   Simpson 2007, Zhang 2021, Nagle 2025); scenes that move for everyone (lead, swell, join, walk past, templates, place
   switches, change costs); opt-in surprises (kinds, WHO line, unlock, four-step opt-in, Soft/Full, levels re the voice,
