@@ -109,13 +109,14 @@
     if (last && last.size === size && !(ctx.place ? ctx.place.sw : C.chance(rng, 0.8 * breadth))) {
       room = { rt60: rt, dist: distM, size: size, seed: last.seed };
       // the same measured room again while it holds the distance and its reverberation is the dial's step
-      if (last.ir && distM <= 0.8 * X.ROOM_LEN[last.size] && rtLevel(last.rt60) === Math.round(dials.rt60)) { room.ir = last.ir; room.rt60 = last.rt60; if (last.name) room.name = last.name; measured = { id: last.ir }; }
+      if (last.ir && distM <= 0.8 * X.ROOM_LEN[last.size] && rtLevel(last.rt60) === Math.round(dials.rt60)) { room.ir = last.ir; room.rt60 = last.rt60; if (last.name) room.name = last.name; if (last.synthetic) room.synthetic = true; measured = { id: last.ir }; }
     } else {
       // D3: a new room is a measured one on MEASURED.p + variety × MEASURED.k of the draws, when one fits
       var mr = rng.fork('measured').next() < MEASURED.p + MEASURED.k * breadth ? measuredRoom(rng.fork('measured-pick'), Math.round(dials.rt60), distM, E.heldout ? E.heldout.seedOf(ctx) : null) : null;
       if (mr) {
         measured = mr; dials.rt60 = mr.L; rt = Math.round(mr.c.rt60 * 100) / 100;
         room = { rt60: mr.c.rt60, dist: distM, size: mr.c.room.size, seed: 1 + C.ri(rng.fork('measured-seed'), 9999), ir: mr.id, name: mr.c.room.name };
+        if (mr.c.room.synthetic) room.synthetic = true;     // 1.2 D2 fallback: a simulated response (rooms2), named as such
       } else room = X.room(rng, rt, distM, size);
     }
     size = room.size;
@@ -172,7 +173,7 @@
       audio: audio,
       question: { prompt: cs ? 'What did the voice say after the first phrase?' : 'Which words did the voice say after the first sentence?', slots: slots },
       // 1.0.1 (plan A5): the with-words replay is the same sound as 1.0's "Again from N m", so it takes its place
-      feedback: { text: '“' + hit.item.text + '”, from ' + distM + ' m in ' + (room.name ? 'a ' + room.name.replace(/ \(.*\)$/, '') + ', a measured room' : 'a ' + size + ' room') + ' (' + rt + ' s echo).',
+      feedback: { text: '“' + hit.item.text + '”, from ' + distM + ' m in ' + (room.name ? 'a ' + room.name.replace(/ \(.*\)$/, '') + (room.synthetic ? ', a simulated room' : ', a measured room') : 'a ' + size + ' room') + ' (' + rt + ' s echo).',
         replays: [C.withWords(audio), { label: 'Up close', audio: near }] },
       picture: { voices: [{ id: 'v0', role: 'target', az: az, dist: distM, label: '' }], room: { size: size, rt60: rt } },
       meta: { items: slots.map(function (sl) { return sl.answer; }), voices: [hit.voice], family: null, probe: false, ctxKey: 'far', cond: 'room:' + size, relaxed: relaxed,

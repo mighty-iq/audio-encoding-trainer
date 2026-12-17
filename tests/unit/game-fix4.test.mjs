@@ -14,9 +14,9 @@ export const tests = {
     const ES = await spawnGame(env, { realData: true }), R = ES.game.rhythm, t = Date.UTC(2026, 11, 3, 18), M = ES.data.manifest.clips;
     const r = ES.game.migrate.blank();
     ES.game.cast.list().forEach((c) => { r.cast[c.id] = { met: t - 40 * DAY, n: 3 }; });
-    const rooms = new Set(Object.values(M).filter((c) => c.kind === 'rir' && c.room).map((c) => String(c.room.name).replace(/\s*\(.*\)\s*$/, '')));
+    const rooms = new Set(Object.values(M).filter((c) => c.kind === 'rir' && c.room && !c.room.synthetic).map((c) => String(c.room.name).replace(/\s*\(.*\)\s*$/, '')));
     // the player heard one measured response of the first room in Far last week (the variety record)
-    const firstId = Object.keys(M).find((id) => M[id].kind === 'rir' && M[id].room), firstName = String(M[firstId].room.name).replace(/\s*\(.*\)\s*$/, '');
+    const firstId = Object.keys(M).find((id) => M[id].kind === 'rir' && M[id].room && !M[id].room.synthetic), firstName = String(M[firstId].room.name).replace(/\s*\(.*\)\s*$/, '');
     r.variety = { [R.weekKey(t - 7 * DAY)]: { v: [], r: ['ir:' + firstId], n: [], c: [], t: 20 } };
     const names = [];
     for (let i = 0; i < 12; i++) {

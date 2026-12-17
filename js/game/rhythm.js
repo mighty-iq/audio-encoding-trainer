@@ -85,7 +85,7 @@
     var given = obj(obj(r).gifts), heard = heardIr(r), gotName = {}, heardName = {}, first = {}, order = [];
     Object.keys(M).forEach(function (id) {
       var c = M[id];
-      if (!c || c.kind !== 'rir' || !c.room) return;
+      if (!c || c.kind !== 'rir' || !c.room || c.room.synthetic) return;     // gifts are measured rooms only (1.2: rooms2 is simulated)
       var nm = roomName(c);
       if (given[id]) gotName[nm] = 1;
       if (heard[id]) heardName[nm] = 1;
