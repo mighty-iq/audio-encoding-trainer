@@ -10,8 +10,9 @@
    exercise's draw weight is a fifth for the next three planned sessions; never for the current Focus target).
    check() has no side effects; the caller applies the breaker with apply(ex, result, {learner, log}) right after
    check() returns one (the session does: review H1), else the same breaker repeats and nothing changes; at most
-   one breaker per 3 sessions. Partial and learn:false sets are left out. check() runs after the current session
-   is in the log (so "today" counts it). */
+   one breaker per 3 sessions. Partial and learn:false sets are left out, and so are (1.2) Storm sets, Wild Night sets
+   and event trials; a Storm session gets no card. check() runs after the current session is in the log (so "today"
+   counts it). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -51,10 +52,16 @@
   // are their own, js/engine/items/seek.js; the log entry carries trace.b boards): they never move the Search dials, so
   // only the Search part counts here, and a set without Search trials is left out (requests 2026-12-03 18:53 UTC).
   function dialTrials(t) { return (t.n || 0) - (t.trace && t.trace.b > 0 ? t.trace.b : 0); }
+  /* 1.2 (RV12-code M4; DECISIONS 2026-12-17 17:37 UTC): Storm sets (E2) and Wild Night sets (E1) are no evidence for a
+     plateau: a Storm set trains but never moves the default record (its index stays where it was, which reads as flat),
+     and a Wild Night set is learn:false. A set played in Storm: its record's mode, or, in a compacted session whose sets
+     lost theirs, the session's mode; the storm and wild flags count too. */
+  function storm(t, s) { return !!t && (t.storm === true || t.mode === 'storm' || (t.mode === undefined && !!s && s.mode === 'storm')); }
+  function wild(t) { return !!t && (t.wild === true || t.mode === 'wild'); }
   function sessionsWith(log, ex) {
     var out = [];
     ((log && log.sessions) || []).forEach(function (s) {
-      var sets = (s.sets || []).filter(function (t) { return t.ex === ex && typeof t.idx === 'number' && !t.partial && t.learn !== false && dialTrials(t) > 0; });
+      var sets = (s.sets || []).filter(function (t) { return t.ex === ex && typeof t.idx === 'number' && !t.partial && t.learn !== false && !storm(t, s) && !wild(t) && dialTrials(t) > 0; });
       if (!sets.length) return;
       var foci = {}, trials = 0;
       // trials memory could answer (R14 c: t.memory) and event trials (1.2 B10: t.ev.n) are no evidence: out of the
@@ -157,10 +164,20 @@
   }
 
   function lastSid(log) { var ss = (log && log.sessions) || []; return ss.length ? String(ss[ss.length - 1].id || ss[ss.length - 1].start || '') : ''; }
+  // the log's last session (the current one) is a Storm session, or played this exercise in Storm
+  function stormSession(log, ex) {
+    var ss = (log && log.sessions) || [], s = ss[ss.length - 1];
+    if (!s) return false;
+    if (s.mode === 'storm') return true;
+    return (s.sets || []).some(function (t) { return t && t.ex === ex && storm(t, s); });
+  }
   function check(ex, opts) {
     opts = opts || {};
     var lr = E.lrOf(opts.learner), log = opts.log || (ES.core && ES.core.store && ES.core.store.get && ES.core.store.get('log')) || { sessions: [] };
     var now = opts.now || lr.clock(), cfg = config(opts.cfg), win = cfg.window, band = cfg.band;
+    // RV12-code M4: a Storm session never fires a breaker (each changes the default mode's record): the card waits for a
+    // session in the player's own mode. The current session is the log's last; opts.mode 'storm' says so too.
+    if (opts.mode === 'storm' || stormSession(log, ex)) return null;
     var all = sessionsWith(log, ex);
     if (all.length < win + 1) return null;
     var pl = lr.state.plat[ex] || {};

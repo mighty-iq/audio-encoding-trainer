@@ -1,0 +1,104 @@
+// Earshot 1.2 M7 fix round, planning (fixP12; DECISIONS 2026-12-17 17:37 and 17:48 UTC): Wild Night planned with its
+// surprise and change costs and logged with them (RV12-science M4); Storm sets, Wild Night sets and event trials out of
+// the plateau windows, and no breaker from a Storm session (RV12-code M4); the plan's per-exercise calibration (B-07,
+// RV12-science M7). Run: node tests/unit/run.mjs engine-fixp12
+import { loadEngine } from '../sim/load.mjs';
+
+export function setup() { return loadEngine({ realData: true }); }
+const DAY = 86400000, T0 = Date.UTC(2026, 10, 2, 17);
+const right = (spec) => ({ picks: spec.question.slots.map((sl) => sl.answer) });
+const r3 = (x) => Math.round(x * 1000) / 1000;
+
+// A player with history in the night's exercises (more able than the priors, so plans are not at the easiest levels),
+// surprise kinds and change kinds met, surprises on (Full).
+function nightPlayer(E, clock, seed) {
+  const lr = E.learner.create(null, () => clock.t); lr.state.seed = seed;
+  const scn = () => ({ at: 1, k: { swell: 'x', retro: 'x' }, d: '', sw: { l: 1, d: '', kn: 0, ks: 0, wn: 0, ws: 0 }, lg: { g: 1.5, sxx: 0, sxy: 0 }, cc: { s: 0, n: 0, b: 0, m: 0 }, rz: { z: 0.4, n: 0 } });
+  lr.state.scn = { crowd: scn(), far: scn() };
+  lr.state.ev = {}; ['crowd', 'far'].forEach((ex) => { lr.state.ev[ex] = { r: 3, since: 0, d: '', at: 1, n: 0, h: [], last: [], k: { horn: 2, siren: 1 } }; });
+  ['crowd', 'far', 'conversation', 'echo'].forEach((ex) => {
+    lr.state.cond[ex + ':base'] = { n: 60, acc: 0.75, at: 1 };
+    E.dials[ex].forEach((d) => { if (!d.family && !d.live) lr.state.dials[ex + '.' + d.id] = { m: d.prior.m + d.dir * 1.2 * d.prior.s, s: d.prior.s * 0.5, n: 100, at: clock.t, h: [], f: 0, u: 0 }; });
+  });
+  return lr;
+}
+
+// A log of `k` sessions of one exercise whose index moves by `slope` dB-eq per session (as engine-core-plan's).
+function log(ex, k, slope, extra = {}, start = T0) {
+  const sessions = [];
+  for (let i = 0; i < k; i++) sessions.push(Object.assign({ id: 's' + i, start: start + i * DAY, end: start + i * DAY + 900000, mode: 'edge',
+    sets: [{ ex, n: 40, warmups: 2, idx: i * slope, end: { tmr: -2 - i * slope }, foci: { tmr: 36 }, pb: false, focus: 'tmr', mode: 'edge' }] }, extra));
+  return { sessions };
+}
+
+export const tests = [
+  { name: 'RV12-science M4: Wild Night plans surprise and change trials with their costs, logs them (planned = p − sw − ev − scn; ev = the event\'s cost), about 0.8 on every trial kind', fn(ES, assert) {
+    const E = ES.engine, clock = { t: T0 }, sur = { mode: 'full', unlocked: { crowd: 'x', far: 'x' } }, rows = { ev: [], scn: [], plain: [] };
+    let evTrials = 0;
+    for (let w = 40; w < 50; w++) {
+      const A = nightPlayer(E, clock, 'pa'), plan = E.wild.plan('2026-W' + w, A, { surprise: sur }), before = JSON.stringify(A.state.dials);
+      for (const st of plan.sets) {
+        const sc = E.flow.start(st.exId, Object.assign({ learner: A, surprise: sur }, st.flow));
+        let spec;
+        while ((spec = E.flow.next(sc))) {
+          const m = spec.meta, d = m.decision, s = spec.setting;
+          assert.equal(m.planned, r3(Math.max(0, d.p - (d.sw || 0) - (d.ev || 0) - (d.scn || 0))), 'planned without the costs: ' + JSON.stringify(d));
+          if (m.ev) {
+            evTrials++;
+            assert.ok(d.ev > 0, 'a surprise trial of the night is planned with its cost: ' + JSON.stringify(d));
+            assert.equal(m.ev.cost, d.ev, 'the event column carries the cost the plan paid');
+          }
+          if (!s.warmup && !s.anchor && !d.floor && !d.saturated) (m.ev ? rows.ev : d.scn ? rows.scn : rows.plain).push(m.planned);
+          E.flow.answer(sc, spec, right(spec)); clock.t += 7000;
+        }
+        assert.equal(E.flow.end(sc).learn, false);
+      }
+      assert.equal(JSON.stringify(A.state.dials), before, 'the night moves no dial');
+    }
+    const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    assert.ok(evTrials >= 10 && rows.ev.length >= 8 && rows.plain.length >= 8, 'surprise trials played: ' + evTrials);
+    const me = mean(rows.ev), mp = mean(rows.plain), ms = rows.scn.length ? mean(rows.scn) : mp;
+    assert.ok(Math.abs(me - 0.8) <= 0.04 && Math.abs(mp - 0.8) <= 0.04 && Math.abs(ms - 0.8) <= 0.04, 'planned (costs left out) surprise ' + me.toFixed(3) + ', change ' + ms.toFixed(3) + ', plain ' + mp.toFixed(3));
+  } },
+  { name: 'RV12-code M4: Storm sets and Wild Night sets are no plateau evidence (set mode, a compacted session\'s mode, flags); event trials leave the windows\' trial counts', fn(ES, assert) {
+    const E = ES.engine, P = E.plateau, need = P.config().window + P.config().persist - 1, mk = () => E.learner.create(null, () => T0);
+    assert.ok(P.check('crowd', { learner: mk(), log: log('crowd', need, 0) }), 'control: a flat Edge log gets a card');
+    const st = log('crowd', need, 0); st.sessions.forEach((s) => { s.mode = 'storm'; s.sets[0].mode = 'storm'; });
+    assert.equal(P.sessionsWith(st, 'crowd').length, 0, 'Storm sets left out');
+    assert.equal(P.check('crowd', { learner: mk(), log: st }), null, 'a flat run of Storm sessions is no plateau');
+    const cp = log('crowd', need, 0); cp.sessions.forEach((s) => { s.mode = 'storm'; delete s.sets[0].mode; s.c = 1; });
+    assert.equal(P.sessionsWith(cp, 'crowd').length, 0, 'a compacted Storm session (sets without their mode) is left out by the session\'s mode');
+    const fl = log('crowd', need, 0); fl.sessions.forEach((s) => { s.sets[0].storm = true; });
+    assert.equal(P.sessionsWith(fl, 'crowd').length, 0, 'the storm flag counts');
+    const wd = log('crowd', need, 0); wd.sessions.forEach((s) => { s.sets[0].mode = 'wild'; });
+    assert.equal(P.sessionsWith(wd, 'crowd').length, 0, 'Wild Night sets left out (even without learn:false)');
+    // a pressure run carried mode 'edge' in a Storm-mode session: its own mode wins over the session's
+    const pr = log('crowd', need, 0); pr.sessions.forEach((s) => { s.mode = 'storm'; });
+    assert.equal(P.sessionsWith(pr, 'crowd').length, need, 'a set\'s own mode wins over its session\'s');
+    // event trials (set record ev.n) are out of the trial count: a window of event trials only is too thin to judge
+    const ev = log('crowd', need, 0); ev.sessions.forEach((s) => { s.sets[0].ev = { n: 38, rung: 3 }; });
+    assert.ok(P.sessionsWith(ev, 'crowd').every((x) => x.trials === 0), 'event trials do not count');
+    assert.equal(P.check('crowd', { learner: mk(), log: ev }), null, 'no card from event trials');
+  } },
+  { name: 'RV12-code M4: a Storm session fires no breaker (the card waits for a session in the player\'s own mode); the review\'s case: Edge sessions, then Storm sessions with a frozen index', fn(ES, assert) {
+    const E = ES.engine, P = E.plateau, need = P.config().window + P.config().persist - 1;
+    // a flat Edge history, then a Storm session: no card in it; the next Edge session gets it
+    const L = mk(E), g = log('crowd', need, 0);
+    g.sessions.push({ id: 'storm', start: T0 + need * DAY, end: T0 + need * DAY + 900000, mode: 'storm', sets: [{ ex: 'crowd', n: 40, idx: 0, end: { tmr: -2 }, foci: { tmr: 36 }, focus: 'tmr', mode: 'storm' }] });
+    assert.equal(P.check('crowd', { learner: L, log: g, now: T0 + need * DAY + 900000 }), null, 'no card in a Storm session');
+    assert.equal(P.check('crowd', { learner: L, log: g, mode: 'storm' }), null);
+    g.sessions.push({ id: 'edge', start: T0 + (need + 1) * DAY, end: T0 + (need + 1) * DAY + 900000, mode: 'edge', sets: [{ ex: 'crowd', n: 40, warmups: 2, idx: 0, end: { tmr: -2 }, foci: { tmr: 36 }, focus: 'tmr', mode: 'edge' }] });
+    assert.ok(P.check('crowd', { learner: L, log: g, now: T0 + (need + 1) * DAY + 900000 }), 'the next Edge session gets the card');
+    // RV12-code M4's probe: an improving player, 10 Edge sessions of Crowd, then 12 Storm sessions whose index never moves
+    const imp = { sessions: [] }, Lr = mk(E);
+    for (let i = 0; i < 22; i++) {
+      const storm = i >= 10, idx = storm ? 5.98 : 0.6 * i;
+      imp.sessions.push({ id: 'i' + i, start: T0 + i * DAY, end: T0 + i * DAY + 900000, mode: storm ? 'storm' : 'edge',
+        sets: [{ ex: 'crowd', n: 40, warmups: 2, idx, end: { tmr: -2 - idx }, foci: { tmr: 36 }, focus: 'tmr', pb: !storm && i % 3 === 0, mode: storm ? 'storm' : 'edge' }] });
+      const r = P.check('crowd', { learner: Lr, log: { sessions: imp.sessions.slice() }, now: T0 + i * DAY + 900000 });
+      assert.equal(r, null, 'no card at session ' + (i + 1) + (r ? ': ' + r.breaker.kind : ''));
+    }
+    assert.ok(!Lr.state.plat.crowd, 'the default record is untouched');
+  } }
+];
+function mk(E) { return E.learner.create(null, () => T0); }

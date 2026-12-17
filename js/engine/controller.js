@@ -48,18 +48,26 @@
   // offset on the hearing term (z, logits), so the edge stays at the target in every format (ctx.fmt = {z, g})
   var FMT = null;
   function gOf(lr, ex, dl) { var g = FMT ? (typeof FMT.g === 'function' ? FMT.g(dl) : FMT.g) : null; return typeof g === 'number' ? g : lr.gammaOf(ex, dl); }
+  /* B-07 (M7 fix round; RV12-science M7): the plan's accuracy is calibrated per exercise, a constant offset on the
+     hearing term (logits, dialMeta[ex].cal: positive = players do better than the uncalibrated model predicts), measured
+     on simulated mixed learners in Edge (tests/sim/run.mjs --calib-why; tests/sim/calib.mjs with surprises) so that
+     observed accuracy on edge trials lands at the target; anchors, warm-ups and the floor then mean what they say too.
+     The learner's own estimates and predictions (learner.js, the game's and the Lab's) are not calibrated.
+     E.model.calib === false turns it off (experiments). */
+  function calOf(ex) { var m = E.dialMeta[ex]; return M().calib !== false && m && typeof m.cal === 'number' && isFinite(m.cal) ? m.cal : 0; }
+  function zOn(F, z) { return z ? E.math.L(E.math.logit(Math.max(1e-9, Math.min(1 - 1e-9, F))) - z) : F; }
   function pAt(lr, ex, ck, act, dials, zs) {
     var dl = dlv(ex, dials), F = 1;
     for (var i = 0; i < act.length; i++) F *= comp(lr, ex, act[i], dl[act[i].id], ck, zs);
     if (FMT && FMT.share) return pMix(lr, ex, dl, F);
-    if (FMT && FMT.z) F = E.math.L(E.math.logit(F) - FMT.z);
+    F = zOn(F, (FMT && FMT.z ? FMT.z : 0) - calOf(ex));
     var g = gOf(lr, ex, dl);
     return g + (1 - g - M().lapse) * F;
   }
   // B-01 (answers.js typedOne): a share of the slots typed (the format's floor and offset), the rest tapped
   function pMix(lr, ex, dl, F) {
-    var lp = M().lapse, g0 = lr.gammaOf(ex, dl), gt = gOf(lr, ex, dl), Ft = FMT.z ? E.math.L(E.math.logit(Math.max(1e-9, Math.min(1 - 1e-9, F))) - FMT.z) : F;
-    return (1 - FMT.share) * (g0 + (1 - g0 - lp) * F) + FMT.share * (gt + (1 - gt - lp) * Ft);
+    var lp = M().lapse, g0 = lr.gammaOf(ex, dl), gt = gOf(lr, ex, dl), cal = calOf(ex), Fc = zOn(F, -cal), Ft = zOn(F, (FMT.z || 0) - cal);
+    return (1 - FMT.share) * (g0 + (1 - g0 - lp) * Fc) + FMT.share * (gt + (1 - gt - lp) * Ft);
   }
   function needF(lr, ex, dials, p) {
     if (FMT && FMT.share) {                                          // pMix is increasing in F: bisection
@@ -69,11 +77,12 @@
       for (var it = 0; it < 40; it++) { var mid = (lo + hi) / 2; if (pMix(lr, ex, dials, mid) < p) lo = mid; else hi = mid; }
       return (lo + hi) / 2;
     }
-    var g = gOf(lr, ex, dials), f = (p - g) / (1 - g - M().lapse);
-    if (FMT && FMT.z) f = E.math.L(E.math.logit(Math.max(1e-6, Math.min(1 - 1e-6, f))) + FMT.z);
+    var g = gOf(lr, ex, dials), f = (p - g) / (1 - g - M().lapse), z = (FMT && FMT.z ? FMT.z : 0) - calOf(ex);
+    if (z) f = E.math.L(E.math.logit(Math.max(1e-6, Math.min(1 - 1e-6, f))) + z);
     return f;
   }
   function easiest(d) { return d.kind === 'ord' ? d.min : d.dir > 0 ? d.min : d.max; }
+  function easier(d, a, b) { return typeof b !== 'number' ? a : d.kind === 'ord' || d.dir > 0 ? Math.min(a, b) : Math.max(a, b); }
   function hardest(d) { return d.kind === 'ord' ? d.max : d.dir > 0 ? d.max : d.min; }
   // The hardest value of d that is delivered with the other dials in `dials` (its own end without a limit).
   function hardOf(ex, d, dials) {
@@ -238,8 +247,9 @@
   function hasTarget(lab, hp) { return !!targetOf(lab, hp); }
   function nextRaw(ex, ctx) {
     var lr = lrOf(ctx), rng = rnd(ctx), md = M(), mode = ctx.mode || 'edge';
-    // 1.2 E1 Wild Night (wild.js): planned at the night's eased target (about 80 % predicted correct), as Edge otherwise;
-    // E2 Storm plans as Edge (its scene costs make it easier where it changes more)
+    // 1.2 E1 Wild Night (wild.js): planned at the night's eased target (about 80 % predicted correct, a surprise's and a
+    // change's costs included, as in scheduled sets: decide), as Edge otherwise; E2 Storm plans as Edge (its scene costs
+    // make it easier where it changes more)
     if (mode === 'wild') md = Object.assign({}, md, { target: E.wild ? E.wild.P.TARGET : 0.8 });
     if (mode === 'storm' || mode === 'wild') mode = 'edge';
     if (mode === 'focus' && !hasTarget(ctx.lab, !!ctx.headphones)) mode = 'edge';
@@ -322,51 +332,51 @@
     var free = act.filter(function (d) { return pins[d.id] === undefined; });
     if (Object.keys(pins).length) out.pinned = pins;
     if (set.sched && E.stage) return decideRun(ex, ctx, lr, rng, md, set, mode, ck, zs, family, act, pins, free, out);
+    // 1.2 (RV12-science M4): an unscheduled set with sudden events or scene changes (Wild Night) is planned with their
+    // costs as scheduled sets are, so the accuracy expected with them stays at the target and above the floor, and
+    // flow logs the plan with them (out.ev, out.scn)
+    var xc = xcost(set, lr, ex, out), mdx = xc ? Object.assign({}, md, { floor: Math.min(md.anchor, md.floor + xc) }) : md;
     if (out.warmup || out.anchor) {
-      var tp = out.warmup ? md.warm : md.anchor;
-      dials = free.length ? equalShare(lr, ex, ck, free, tp, zs, pins, pinnedF(lr, ex, ck, act, pins, zs)) : {};
+      var tp = out.warmup ? md.warm : md.anchor, tpx = xc ? Math.min(EV_TOP, tp + xc) : tp;
+      dials = free.length ? equalShare(lr, ex, ck, free, tpx, zs, pins, pinnedF(lr, ex, ck, act, pins, zs)) : {};
       Object.keys(pins).forEach(function (id) { dials[id] = pins[id]; });
       out.focus = set.focus && dials[set.focus] !== undefined ? set.focus : (ctx.lastFocus && dials[ctx.lastFocus] !== undefined) ? ctx.lastFocus : (free[0] || act[0]).id;
       if (family) out.focus = act.filter(function (d) { return d.family; })[0].id;
       out.dials = dials; out.target = tp; out.p = pAt(lr, ex, ck, act, dials, zs);
-      if (out.p < md.floor && Object.keys(pins).length) easePins(lr, ex, ck, act, dials, pins, md, zs, out);
-      if (out.p < md.floor) out.floor = true; // even the easiest levels are predicted below the floor
+      if (out.p < mdx.floor && Object.keys(pins).length) easePins(lr, ex, ck, act, dials, pins, mdx, zs, out);
+      if (out.p < mdx.floor) out.floor = true; // even the easiest levels are predicted below the floor
       return out;
     }
+    // (the night's eased target leaves an anchor's 0.9 little room above it: up to EV_TOP, as anchors with an event)
+    if (xc) mdx.target = Math.min(EV_TOP, md.target + xc);
     // edge trial: decide the focus among dials that can still be pushed (not saturated, not floored)
     var comfort = {};
     act.forEach(function (d) { comfort[d.id] = pins[d.id] !== undefined ? pins[d.id] : comfortOf(lr, ex, ck, d, zs); });
-    var probe = [], cands = free.length ? free : act;
+    var cands = free.length ? free : act;
     if (set.focus && cands.some(function (d) { return d.id === set.focus; })) cands = cands.filter(function (d) { return d.id === set.focus; });
-    cands.forEach(function (d) {
-      var tr = JSON.parse(JSON.stringify(comfort));
-      var r = levelFor(lr, ex, ck, act, d, tr, md.target, rng, zs);
-      probe.push({ d: d, r: r, dials: tr });
-    });
-    // a dial whose estimate says even its easiest level is beyond the edge gets the focus now and then (12 %; at its
-    // easiest level, the others eased): only its own focus trials can correct that estimate
-    var floored = probe.filter(function (q) { return q.r.floor && q.r.p < md.floor && !q.d.family; });
-    var ok = probe.filter(function (q) { return !(q.r.saturated && q.r.p > md.target + 0.06) && !(q.r.floor && q.r.p < md.floor); });
-    if (floored.length && (!ok.length || rng.next() < 0.12)) ok = floored;
-    if (!ok.length) ok = probe;
-    var chosen, forced = ctx.forceFocus ? ok.filter(function (q) { return q.d.id === ctx.forceFocus; })[0] : null;
-    if (forced && rng.next() < 0.7) chosen = forced;
-    else if (family) chosen = ok.filter(function (q) { return q.d.family === family; })[0] || ok[0];
-    else if (mode === 'variety') chosen = C().pick(rng, ok);
-    else if (mode === 'focus' && rng.next() < 0.6) {
-      var trainable = ok.filter(function (q) { return !(q.r.floor && q.r.p < md.floor); });
-      chosen = focusPick(lr, ex, ck, trainable.length ? trainable : ok, ctx.lab);
-    }
-    else { var bd = bandit(lr, ex, ck, ok.map(function (q) { return q.d; }), rng); chosen = ok.filter(function (q) { return q.d === bd; })[0]; }
+    var chosen = choose(lr, ex, ck, probeAll(lr, ex, ck, act, cands, comfort, mdx.target, rng, zs), ctx, family, mode, rng, mdx);
     dials = chosen.dials;
     out.focus = chosen.d.id; out.p = chosen.r.p; out.target = md.target;
-    if (out.p < md.floor) {
+    // the night's eased target with a surprise's or a change's cost can lie beyond the focus dial's easiest level with
+    // the other dials at comfort: they then ease too (equal shares, as for an anchor), never past their comfort the
+    // other way, so the night sits at its target on every trial kind (RV12-science M4)
+    if (xc && chosen.r.floor && out.p < mdx.target - 0.005) {
+      var oth = free.filter(function (d) { return d !== chosen.d; }), fx = {};
+      Object.keys(pins).forEach(function (k) { fx[k] = pins[k]; });
+      fx[chosen.d.id] = dials[chosen.d.id];
+      if (oth.length) {
+        var eq = equalShare(lr, ex, ck, oth, mdx.target, zs, fx, pinnedF(lr, ex, ck, act, fx, zs));
+        oth.forEach(function (d) { dials[d.id] = easier(d, dials[d.id], eq[d.id]); });
+        out.p = pAt(lr, ex, ck, act, dials, zs);
+      }
+    }
+    if (out.p < mdx.floor) {
       // adaptation floor: ease the other free dials, then pinned dials one step at a time, then the focus dial
       act.forEach(function (d) { if (d !== chosen.d && pins[d.id] === undefined) dials[d.id] = easiest(d); });
-      var r2 = levelFor(lr, ex, ck, act, chosen.d, dials, md.target, rng, zs, true);
+      var r2 = levelFor(lr, ex, ck, act, chosen.d, dials, mdx.target, rng, zs, true);
       out.p = r2.p;
-      if (out.p < md.floor && Object.keys(pins).length) { easePins(lr, ex, ck, act, dials, pins, md, zs, out); var r3 = levelFor(lr, ex, ck, act, chosen.d, dials, md.target, rng, zs, true); out.p = r3.p; }
-      if (out.p < md.floor) { dials[chosen.d.id] = easiest(chosen.d); out.p = pAt(lr, ex, ck, act, dials, zs); out.floor = true; }
+      if (out.p < mdx.floor && Object.keys(pins).length) { easePins(lr, ex, ck, act, dials, pins, mdx, zs, out); var r3 = levelFor(lr, ex, ck, act, chosen.d, dials, mdx.target, rng, zs, true); out.p = r3.p; }
+      if (out.p < mdx.floor) { dials[chosen.d.id] = easiest(chosen.d); out.p = pAt(lr, ex, ck, act, dials, zs); out.floor = true; }
     }
     if (chosen.r.saturated) out.saturated = true;
     out.dials = dials;
@@ -388,7 +398,9 @@
       return { d: d, r: r, dials: tr };
     });
   }
-  // 1.0's choice of the focus among probed candidates (forced focus, family, Variety, Focus, bandit).
+  // 1.0's choice of the focus among probed candidates (forced focus, family, Variety, Focus, bandit). A dial whose
+  // estimate says even its easiest level is beyond the edge gets the focus now and then (12 %; at its easiest level,
+  // the others eased): only its own focus trials can correct that estimate.
   function choose(lr, ex, ck, probe, ctx, family, mode, rng, md) {
     var floored = probe.filter(function (q) { return q.r.floor && q.r.p < md.floor && !q.d.family; });
     var ok = probe.filter(function (q) { return !(q.r.saturated && q.r.p > md.target + 0.06) && !(q.r.floor && q.r.p < md.floor); });
@@ -416,9 +428,7 @@
     var run = set.run, cands = free.length ? free : act;
     if (out.warmup) {
       // warm-ups ease every free dial, as in 1.0 (getting into the task); the run starts with the first trial after them
-      var evw = E.events ? E.events.cost(set, lr, ex) : 0, scw = E.scene ? E.scene.cost(set, lr, ex) : 0;
-      if (evw > 0) out.ev = evw;
-      if (scw > 0) { out.scn = scw; evw += scw; }
+      var evw = xcost(set, lr, ex, out);
       var wd = free.length ? equalShare(lr, ex, ck, free, Math.min(EV_TOP, md.warm + evw), zs, pins, pinnedF(lr, ex, ck, act, pins, zs)) : {};
       Object.keys(pins).forEach(function (id) { wd[id] = pins[id]; });
       out.focus = run && run.left > 0 && wd[run.dial] !== undefined ? run.dial : set.focus && wd[set.focus] !== undefined ? set.focus : (free[0] || act[0]).id;
@@ -442,12 +452,7 @@
     out.focus = run.dial; out.run = { n: run.n, len: Math.min(run.len, 99), review: !!run.review };
     var d = E.dialDef(ex, run.dial), cnd = S.condOf(ex, run.dial, run.level !== null ? run.level : comfort[run.dial], family);
     var prev = set.prevCond, stg = S.stageFor(set, cnd), swc = prev && prev.id !== cnd.id && stg !== 'blocked' && cnd.kind === 'confusable' ? swCost(lr, ex, ck, cnd) : 0;
-    // 1.2 B5 (events.js): a trial planned with a sudden event is planned easier by the event's expected cost, so that
-    // the accuracy expected with the event stays at the target and above the floor (a surprise set is never a wall)
-    var evc = E.events ? E.events.cost(set, lr, ex) : 0, scc = E.scene ? E.scene.cost(set, lr, ex) : 0;
-    if (evc > 0) out.ev = evc;
-    // 1.2 A2–A5 (scene.js): a change, a retro-cue or a fresh place in a held scene is planned easier by its cost too
-    if (scc > 0) { out.scn = scc; evc += scc; }
+    var evc = xcost(set, lr, ex, out);
     if (out.anchor || run.review) {
       // an easy trial inside the condition: hold the run's step and the other dials' confusable steps, ease the rest
       var hold = {}, tp = Math.min(EV_TOP, md.anchor + evc);
@@ -519,6 +524,16 @@
     if (swc > 0) out.sw = Math.round(swc * 1000) / 1000;
     out.dials = dials;
     return out;
+  }
+  /* 1.2 B5 (events.js): a trial planned with a sudden event is planned easier by the event's expected cost, so that the
+     accuracy expected with the event stays at the target and above the floor (a surprise set is never a wall); A2–A5
+     (scene.js): a change, a retro-cue or a fresh place in a held scene is planned easier by its cost too. Both are set
+     on the decision (out.ev, out.scn: flow logs `planned` without them); returns their sum (accuracy units). */
+  function xcost(set, lr, ex, out) {
+    var evc = E.events ? E.events.cost(set, lr, ex) : 0, scc = E.scene ? E.scene.cost(set, lr, ex) : 0;
+    if (evc > 0) out.ev = evc;
+    if (scc > 0) out.scn = scc;
+    return (evc > 0 ? evc : 0) + (scc > 0 ? scc : 0);
   }
   function swCost(lr, ex, ck, cnd) {
     var fam = cnd.family && cnd.family !== 'focus' && E.stage.liveOn(lr, ck, cnd.family) ? cnd.family : 'focus';
