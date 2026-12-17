@@ -22,3 +22,27 @@ Plan (in order):
    summary lines (FRESH-12 M8, C12-24), eventview lows (C12-18, C12-25, L2, L4, L5).
 5. FRESH-12 M9 (test builds open Wild Night and Storm; Home rows say when and why locked), C12-22, C12-29, L14.
 6. Far's text (C12-08), Missions (C12-20), breathe (L9), trialaudio stop (L1), Settings targets (L3), README.
+
+## 2026-12-17 20:05 UTC — closed so far (commits; the check that shows each)
+- RV12-play H4 (db6bd73, 9ad5f2f): content-sized words row, scroll under a pinned Next, event feedback compacted and
+  reordered on phones, coping keys in the extras row. tests/e2e/shell_evlayout.py 166/166 (no overlap of any text
+  block, key or button; Next on screen; the answer state never scrolls) at 360x640, 390x844, 640x360, 1366x768, light
+  and dark; screenshots looked at (worst case: a long review, a missed call sign and the tension tap fit 360x640).
+- FRESH-12 M3 (labels "word ✓" / "word · missed", ink, second row where they meet), M4 + RV12-play M5 (first-time key
+  notes, status lines; C12-16), M8 + C12-24 (Results tally as composure), L5, L6 (event trials wait for Next), L11.
+- FRESH-12 M1 + M10 + L1 + L3 (db6bd73): Crowd tutorial in five steps, reading lead, one Listen again. Careful reader
+  (FRESH-12's model, real time over HTTP): phone 1:47, desktop 1:48 (was 2:09, 2:14); shell_twomin12 models 100 s.
+- FRESH-12 M11 + RV12-code L2 (3d69d22, 977d151, db6bd73): opt-in in four steps; 295 words with labels, 220 prose
+  (773 before); briefing about 60 words. shell_twomin12 checks the counts (25/25).
+- RV12-claims C12-03, C12-05, C12-06, C12-07, C12-08, C12-11, C12-12 (a059b2f README), C12-14, C12-16, C12-18,
+  C12-19 (BET, record.js), C12-20, C12-21, C12-22, C12-23 (per-card left-out lines; single_subset.mjs ex), C12-24,
+  C12-25, C12-29; RV12-play M4, L1, L2 (tension half), L3, L4, L5, L6, L7, L9; FRESH-12 M9 (002fb61: test builds
+  open Wild Night and Storm; Home rows say when and why), L4, L7, L14, L15, L17 (Home; composure.js asked of fixL12).
+- fixE12's requests: trialview dropEvents (Pause › Stop surprises), kindsNote on the kinds step and in Settings.
+- My error: 320e578 carried two requests lines stamped with a local clock as UTC; corrected in aee399b; the lead
+  must fold 320e578 before pushing (privacy check refuses it). Times now come from `date -u` into a variable.
+
+## Not mine / asked
+- FRESH-12 L8 (a "surprises on" chip, play.js) and L10 (pressure set title, pressure.js): asked of fixE12.
+- FRESH-12 L2 (trial header wording: engine dials.js/stage.js), RV12-play L10 (planner, Far's rung-1 kinds): engine.
+- C12-13, C12-15, C12-17, C12-26, C12-28, C12-04: done by fixE12 in js/ui/surprise.js; C12-10/19/27/30 in js/lab by fixL12.
