@@ -86,7 +86,7 @@ The table below is generated from `data/manifest.js` by `tools/audio/report.py` 
 current build ships; a source that is not listed there is not in the build.
 
 <!-- ships:start -->
-_What ships in this build (generated 2026-12-11 01:41 UTC)._
+_What ships in this build (generated 2026-12-17 14:39 UTC)._
 
 | Source | Licence | Clips | Seconds | Packs | Use |
 |---|---|---|---|---|---|

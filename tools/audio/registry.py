@@ -32,6 +32,8 @@ LIC_VOICE = {
     'synth.scene': 'mixed by tools/audio/scenes.py (MIT): Freesound babble via MS-SNSD (CC0), music credited under '
                    'music.* (CC BY 3.0 / 4.0, public domain) and a trumpet loop by Mihai Sorohan (CC BY 3.0), '
                    'synthesised clatter and rooms',
+    # 1.2 D2 fallback (synth_rooms.py): never called measured
+    'synth.rooms': 'room responses synthesised by tools/audio/synth_rooms.py (MIT) with pyroomacoustics (MIT)',
 }
 
 
@@ -324,6 +326,11 @@ CREDITS = {   # source key -> credit; only sources present in the build are writ
                            'University ("A Binaural Room Impulse Response Database for the Evaluation of '
                            'Dereverberation Algorithms", 2009), as packaged in OpenSLR 28 (Apache License 2.0); '
                            'we trimmed them, removed the propagation delay and mixed them to mono.'},
+    'synth.rooms': {'asset': 'Synthesised rooms (1.2)', 'source': 'tools/audio/synth_rooms.py with pyroomacoustics 0.10.1',
+                    'licence': 'MIT', 'licenceUrl': 'https://opensource.org/licenses/MIT',
+                    'attribution': 'Room responses synthesised for this app from shoebox rooms with the octave-band '
+                                   'absorption of real materials (image sources and ray tracing in pyroomacoustics, '
+                                   'MIT); simulations, not measurements.'},
     'music.macleod': {'asset': 'Music beds (jazz-funk, an orchestral arrangement)', 'source': 'Kevin MacLeod '
                       '(incompetech.com), via the librosa example data (github.com/librosa/data)',
                       'licence': 'CC BY 3.0', 'licenceUrl': 'https://creativecommons.org/licenses/by/3.0/',
@@ -375,7 +382,8 @@ CREDITS = {   # source key -> credit; only sources present in the build are writ
 
 def credit_key(vid):
     src = vid.split('.', 1)[0]
-    return vid if vid in ('ms-snsd.demand', 'ms-snsd.freesound', 'synth.earshot', 'synth.scene') or src == 'music' else \
+    return vid if vid in ('ms-snsd.demand', 'ms-snsd.freesound', 'synth.earshot', 'synth.scene', 'synth.rooms') or \
+        src == 'music' else \
         ('ms-snsd.demand' if vid == 'ms-snsd.demandprobe' else src)
 
 
@@ -393,6 +401,18 @@ def build_credits(man, log):
     return out
 
 
+def phon_key(voc, voices):
+    """The inputs phon.build reads: the vocab with each Conversation question reduced to its keys (phon reads every
+    question's keys, asked or not, and nothing else of it: 1.2, retiring questions after the blind readers or changing a
+    written wrong option must not rebuild data/phon.js) and the cast names."""
+    import hashlib
+    v = json.loads(json.dumps(voc))
+    for c in v.get('conversations', []):
+        c['questions'] = [{'keys': q.get('keys', [])} for q in c.get('questions', [])]
+    return hashlib.sha1(json.dumps([v, sorted(x['cast']['name'] for x in voices.values() if x.get('cast'))],
+                                   sort_keys=True).encode()).hexdigest()
+
+
 def main():
     log = Log('registry')
     man = read_manifest()
@@ -401,10 +421,8 @@ def main():
     import phon                                     # 1.1 A2/A4: data/phon.js for options and typed answers
     # 1.2: phon reads only the vocab and the cast names; when they are what the published data/phon.js was built from,
     # the published file is kept (the build needs a few GB of memory and several minutes on a busy machine)
-    import hashlib
     import shutil
-    key = hashlib.sha1(json.dumps([voc, sorted(v['cast']['name'] for v in voices.values() if v.get('cast'))],
-                                  sort_keys=True).encode()).hexdigest()
+    key = phon_key(voc, voices)
     mark, last = WORK / 'phon-src.json', WORK / 'phon-last.js'      # the inputs' key and the file built from them
     prev = json.load(open(mark)) if mark.exists() else {}
     if prev.get('key') == key and last.exists():

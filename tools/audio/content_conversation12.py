@@ -2,9 +2,10 @@
 this app (CC BY-SA 4.0 with the other texts), nothing copied; same format and rules as content_conversation.py, whose
 items() and check() take these too (R17 amended: neutral questions, wrong options at least as typical as the answer,
 at least two of them said in the exchange; the answer stated by one talker only). The lead's isolated blind readers
-check every new question (tools/audio/conv_blind.py writes their set) before it is scored: until then every question
-here is PENDING, which content_conversation.items() marks `practice: true` (never asked; the exchanges play only in
-listen-only blocks). After the verdict, PENDING keeps only the questions the readers got right (retired for good).
+check every new question (tools/audio/conv_blind.py writes their set) before it is scored. Verdict (requests.md
+2026-12-11 01:51 UTC): two sets of isolated fresh readers scored 0.381 and 0.373 against chance 0.250; the 44 questions
+that both sets got right are PRACTICE here (content_conversation.items() marks them `practice: true`: never asked), the
+other 90 are scored, and an exchange left without a scored question plays only in listen-only blocks, as in 1.1.
 """
 
 EXCHANGES12 = [
@@ -30,14 +31,14 @@ EXCHANGES12 = [
         "Then I'll pick you up outside the bakery."], [
         ('At what time does the driver leave?', 'seven', ['eight', 'ten', 'six'], 1),
         ('Where will someone be picked up?', 'bakery', ['garage', 'office', 'station'], 3),
-        ('At what time does someone start work?', 'ten', ['seven', 'eight', 'nine'], 2)]),
+        ('At what time does someone start work?', 'ten', ['seven', 'eight', 'six'], 2)]),
     ('conv-073', 'a dinner booking', 'ABCA', [
         'I chose the Italian place for dinner tonight.',
         'I thought we said the Thai restaurant by the canal.',
         'The Thai place is shut on Mondays, and the Indian is full.',
         'Fine, after dinner we can walk to the river, not the park.'], [
         ('Which restaurant did someone choose?', 'italian', ['thai', 'indian', 'french'], 0),
-        ('Which restaurant is full?', 'indian', ['italian', 'thai', 'chinese'], 2),
+        ('Which restaurant is full?', 'indian', ['italian', 'thai', 'french'], 2),
         ('Where will they walk after dinner?', 'river', ['canal', 'park', 'harbor'], 3)]),
     ('conv-074', 'the farmers market', 'ABAB', [
         'The farmers market has moved from the square to the park.',
@@ -59,7 +60,7 @@ EXCHANGES12 = [
         'Practice on the quiet lanes near the farm in March or May.',
         "My test is in April, so I'll start next week."], [
         ('What scares the learner driver?', 'hills', ['parking', 'traffic', 'bridges'], 1),
-        ('In which month is the test?', 'april', ['march', 'may', 'june'], 3)]),
+        ('In which month is the test?', 'april', ['march', 'may', 'october'], 3)]),
     ('conv-077', 'a quiz night', 'ABCA', [
         'We came third in the quiz at the pub last night.',
         'We lost points on music and sport, as usual.',
@@ -73,13 +74,13 @@ EXCHANGES12 = [
         'No, the pigeons ate the cabbages this time.',
         "I'll bring some netting over on Sunday."], [
         ('What is ready on the allotment?', 'beans', ['peas', 'lettuce', 'carrots'], 0),
-        ('What ate the cabbages?', 'pigeons', ['slugs', 'rabbits', 'mice'], 2)]),
+        ('What ate the cabbages?', 'pigeons', ['slugs', 'rabbits', 'squirrels'], 2)]),
     ('conv-079', 'a school trip', 'ABCA', [
         'The school trip is to the castle, not the zoo.',
         'The coach leaves at eight from the church, not the school gate.',
         'Last year they went to the farm and it rained all day.',
         "I'll pack a raincoat and sandwiches for her."], [
-        ('Where is the school trip going?', 'castle', ['zoo', 'farm', 'beach'], 0),
+        ('Where is the school trip going?', 'castle', ['zoo', 'farm', 'aquarium'], 0),
         ('Where does the coach leave from?', 'church', ['gate', 'castle', 'library'], 1)]),
     ('conv-080', 'painting the bedroom', 'ABAB', [
         "Let's paint the bedroom yellow, it gets so little light.",
@@ -93,7 +94,7 @@ EXCHANGES12 = [
         'Keep it short, my sister talked far too long at hers.',
         'And tell the story about camping with your cousin, not the boat.',
         'End with a toast, and skip the school stories.'], [
-        ('Who is getting married?', 'brother', ['sister', 'cousin', 'friend'], 0),
+        ('Who is getting married?', 'brother', ['sister', 'cousin', 'neighbor'], 0),
         ('Which story should be told?', 'camping', ['boat', 'school', 'skiing'], 2)]),
     ('conv-082', 'the ice cream van', 'ABAB', [
         'The ice cream van comes by at four on Saturdays.',
@@ -101,7 +102,7 @@ EXCHANGES12 = [
         'Last week it came at three, before we got there.',
         "Then let's be at the corner by two, just in case."], [
         ('At what time does the van come by on Saturdays?', 'four', ['three', 'two', 'five'], 0),
-        ('Which flavor does one of them want?', 'strawberry', ['mint', 'chocolate', 'vanilla'], 1)]),
+        ('Which flavor does one of them want?', 'strawberry', ['mint', 'chocolate', 'banana'], 1)]),
     ('conv-083', 'the book club', 'ABCA', [
         "This month's book club pick is a mystery set in Venice.",
         'I preferred the spy novel set in Paris that we read in autumn.',
@@ -129,7 +130,7 @@ EXCHANGES12 = [
         'The forecast says clouds in the morning, sun after lunch, and no rain.',
         "Then we'll leave at ten and take the kite, it might be windy.",
         "I'll bring the umbrella and a ball, you bring the food."], [
-        ('What does the forecast say for the morning?', 'clouds', ['sun', 'rain', 'fog'], 1),
+        ('What does the forecast say for the morning?', 'clouds', ['sun', 'rain', 'thunder'], 1),
         ('What will they take with them?', 'kite', ['ball', 'boat', 'tent'], 2)]),
     ('conv-087', 'a hotel booking', 'ABCA', [
         'I booked the hotel by the harbor for three nights.',
@@ -145,7 +146,7 @@ EXCHANGES12 = [
         'I rang them, they only found a hat and an umbrella.',
         'Try the cafe where you had breakfast, or the bank.'], [
         ('Where was the scarf left?', 'bus', ['cafe', 'bank', 'train'], 0),
-        ('What did the depot find?', 'hat', ['umbrella', 'scarf', 'coat'], 2)]),
+        ('What did the depot find?', 'hat', ['umbrella', 'scarf', 'bag'], 2)]),
     ('conv-089', 'the night bus', 'ABCA', [
         'The last train from the station has gone, so we need the night bus.',
         'The night bus leaves from the square every half hour.',
@@ -159,27 +160,27 @@ EXCHANGES12 = [
         'They have two cats and a huge sofa, apparently.',
         'We could take them a cake on Saturday, not Sunday.'], [
         ('What did someone see going in?', 'piano', ['fridge', 'sofa', 'bed'], 1),
-        ('On which day will they take a cake?', 'saturday', ['sunday', 'monday', 'friday'], 3)]),
+        ('On which day will they take a cake?', 'saturday', ['sunday', 'monday', 'wednesday'], 3)]),
     ('conv-091', 'a humming fridge', 'ABAB', [
         'The freezer has started humming loudly at night.',
         'Ours did that, the fan at the back was full of dust.',
         "I cleaned the vents, but it's louder than the fridge now.",
         "Then call the shop, it's under warranty for a year."], [
         ('What was full of dust?', 'fan', ['vents', 'freezer', 'motor'], 1),
-        ('What has started humming?', 'freezer', ['fridge', 'fan', 'oven'], 0)]),
+        ('What has started humming?', 'freezer', ['fridge', 'fan', 'dishwasher'], 0)]),
     ('conv-092', 'the choir', 'ABCA', [
         'The choir is singing at the town hall on Friday.',
         'I thought it was the church on Saturday.',
         "That's the carol concert at the school, this one is the spring show.",
         "Rehearsal is on Wednesday, so bring the songs you've learned."], [
         ('Where is the choir singing on Friday?', 'hall', ['church', 'school', 'theater'], 0),
-        ('On which day is rehearsal?', 'wednesday', ['friday', 'saturday', 'thursday'], 3)]),
+        ('On which day is rehearsal?', 'wednesday', ['friday', 'saturday', 'tuesday'], 3)]),
     ('conv-093', 'a garden party', 'ABAB', [
         "For the garden party I'll make lemonade and a fruit salad.",
         "Then I'll bring sausages and some bread rolls.",
         "We're short of chairs, the bench only seats three.",
         'My uncle can lend us his folding tables.'], [
-        ('What will someone make?', 'lemonade', ['sausages', 'rolls', 'punch'], 0),
+        ('What will someone make?', 'lemonade', ['sausages', 'rolls', 'cake'], 0),
         ("What can someone's uncle lend them?", 'tables', ['chairs', 'bench', 'umbrella'], 3)]),
     ('conv-094', 'cinema snacks', 'ABCB', [
         "I'll get toffee popcorn before the film starts.",
@@ -194,7 +195,7 @@ EXCHANGES12 = [
         "I'll book a cabin, the deck gets cold at sea.",
         'Then bring cards, the seats on deck are hard.'], [
         ('How many hours does the crossing last?', 'four', ['three', 'ten', 'six'], 1),
-        ('What will someone book?', 'cabin', ['deck', 'seats', 'table'], 2)]),
+        ('What will someone book?', 'cabin', ['deck', 'seats', 'lounge'], 2)]),
     ('conv-096', 'a wedding cake', 'ABCA', [
         'The wedding cake will be lemon, with three tiers.',
         'I thought they wanted chocolate or carrot.',
@@ -207,7 +208,7 @@ EXCHANGES12 = [
         "I'm at work Monday to Friday, but the side gate is unlocked.",
         "He charges more for the back windows, they're hard to reach.",
         'Then just the front this month, and the back in spring.'], [
-        ('On which day does the window cleaner come?', 'tuesday', ['monday', 'friday', 'thursday'], 0),
+        ('On which day does the window cleaner come?', 'tuesday', ['monday', 'friday', 'sunday'], 0),
         ('Which windows will be cleaned this month?', 'front', ['back', 'side', 'top'], 3)]),
     ('conv-098', 'an eye test', 'ABCA', [
         'My eye test is on Thursday at the shop in town.',
@@ -215,7 +216,7 @@ EXCHANGES12 = [
         "I got contact lenses last year, they're easier for sport.",
         "I'd rather have frames, I'd lose anything that small."], [
         ('What does someone need glasses for?', 'driving', ['reading', 'sport', 'computers'], 1),
-        ('What did someone get last year?', 'lenses', ['glasses', 'frames', 'drops'], 2)]),
+        ('What did someone get last year?', 'lenses', ['glasses', 'frames', 'case'], 2)]),
     ('conv-099', 'the tennis club', 'ABAB', [
         'The tennis club has courts free on Wednesday from five.',
         "I can't do six, but seven is fine.",
@@ -257,7 +258,7 @@ EXCHANGES12 = [
         "I'll share a pepperoni with anyone who wants some.",
         'The place on the corner delivers in half an hour.'], [
         ('Which pizza will someone share?', 'pepperoni', ['mushroom', 'pineapple', 'vegetable'], 2),
-        ('What does someone want extra of on their pizza?', 'olives', ['garlic', 'ham', 'cheese'], 0)]),
+        ('What does someone want extra of on their pizza?', 'olives', ['garlic', 'ham', 'mushrooms'], 0)]),
     ('conv-105', 'a broken lamp', 'ABAB', [
         'The lamp in the hall flickers and then goes off.',
         'The one in the kitchen did that, it was the switch.',
@@ -369,14 +370,14 @@ EXCHANGES12 = [
         'We had the same in Wales, so we visited caves.',
         'We spent most days in the museums and the cinema.',
         "Next year let's try Spain, or at least the coast."], [
-        ("Where was someone's rainy holiday?", 'scotland', ['wales', 'spain', 'ireland'], 0),
+        ("Where was someone's rainy holiday?", 'scotland', ['wales', 'spain', 'portugal'], 0),
         ('What did someone visit in Wales?', 'caves', ['museums', 'cinema', 'castles'], 1)]),
     ('conv-121', 'lunch at work', 'ABCA', [
         'The canteen has soup today, but I brought a salad.',
         "I'm getting noodles from the van by the bank.",
         "The sandwich shop is better, and it's closer.",
         "Bring me back a coffee, I've got a meeting soon."], [
-        ('What does the canteen have today?', 'soup', ['salad', 'noodles', 'pasta'], 0),
+        ('What does the canteen have today?', 'soup', ['salad', 'noodles', 'pie'], 0),
         ('Where is someone getting noodles from?', 'van', ['shop', 'canteen', 'cafe'], 1)]),
     ('conv-122', 'the vet', 'ABAB', [
         'The vet says the dog should eat less and walk more.',
@@ -419,7 +420,7 @@ EXCHANGES12 = [
         'You printed it at work, it might be on the printer.',
         'Found it, it was in my handbag all along.'], [
         ('Where was the ticket found?', 'handbag', ['wallet', 'pocket', 'car'], 3),
-        ('Where might the ticket be, according to one of them?', 'printer', ['wallet', 'car', 'desk'], 2)]),
+        ('Where might the ticket be, according to one of them?', 'printer', ['wallet', 'car', 'cupboard'], 2)]),
     ('conv-128', 'a bird feeder', 'ABAB', [
         'I hung a bird feeder on the apple tree last week.',
         'We get sparrows and finches, but the squirrels eat everything.',
@@ -433,7 +434,7 @@ EXCHANGES12 = [
         'My uncle had one, it sat in the garage for years.',
         'Take it to the fair in the church hall, my father sells there.'], [
         ('Where was the radio?', 'cellar', ['garage', 'hall', 'attic'], 0),
-        ('Who left someone the radio?', 'aunt', ['uncle', 'father', 'grandmother'], 0)]),
+        ('Who left someone the radio?', 'aunt', ['uncle', 'father', 'mum'], 0)]),
     ('conv-130', 'a tea party', 'ABAB', [
         "For the tea party I'll bake scones and a sponge.",
         "I'll bring jam and cream, and some sandwiches.",
@@ -454,7 +455,7 @@ EXCHANGES12 = [
         'The stairs are narrow, so ask them to use the lift.',
         "The lift is broken, they'll bring it through the garden."], [
         ('When does the delivery window start?', 'eight', ['noon', 'nine', 'ten'], 0),
-        ('Which way will the sofa come in?', 'garden', ['stairs', 'lift', 'window'], 3)]),
+        ('Which way will the sofa come in?', 'garden', ['stairs', 'lift', 'balcony'], 3)]),
     ('conv-133', 'parking on match days', 'ABAB', [
         "There's never any parking by the stadium on match days.",
         "Park at the supermarket and walk, it's ten minutes.",
@@ -464,5 +465,19 @@ EXCHANGES12 = [
         ('After how many hours do they charge there?', 'two', ['ten', 'five', 'three'], 2)]),
 ]
 
-# R17: questions waiting for the isolated blind readers' verdict (all of them until it comes; see the module note)
-PENDING = {f'{cid}-q{k + 1}' for cid, _, _, _, qs in EXCHANGES12 for k in range(len(qs))}
+# R17 amended: the questions that both of two fresh sets of isolated blind readers (question and options only) got right,
+# retired from scoring (2026-12-11; 44 of 134; requests.md 01:51 UTC): practice only, like content_conversation.PRACTICE.
+# After the verdict (2026-12-17), the one unsaid wrong option of conv-079-q1, 081-q1, 086-q1, 090-q2 and 091-q2 became a
+# longer word: among the 90 scored questions the answer was the longest option too often (the house 'longest'
+# responder, tests/unit/engine-conv.test.mjs, 0.293 against chance 0.25 with tolerance 0.04); no audio changes.
+# Then the unsaid option of 17 more (conv-072-q3, 073-q2, 076-q2, 078-q2, 082-q2, 088-q2, 092-q2, 093-q1, 095-q2, 097-q1,
+# 098-q2, 104-q2, 120-q1, 121-q1, 127-q2, 129-q2, 132-q2) was chosen from a written pool of the same kind so that no
+# option-geometry responder (typical, different, hub, longest, shortest) beats chance + 0.01 in any talker class.
+PRACTICE = {
+    'conv-070-q1', 'conv-071-q3', 'conv-072-q1', 'conv-073-q3', 'conv-074-q2', 'conv-075-q1', 'conv-075-q2',
+    'conv-076-q1', 'conv-078-q1', 'conv-079-q2', 'conv-080-q2', 'conv-081-q2', 'conv-082-q1', 'conv-083-q1',
+    'conv-084-q1', 'conv-086-q2', 'conv-088-q1', 'conv-090-q1', 'conv-091-q1', 'conv-094-q1', 'conv-096-q2',
+    'conv-097-q2', 'conv-099-q1', 'conv-103-q2', 'conv-104-q1', 'conv-106-q2', 'conv-107-q1', 'conv-107-q2',
+    'conv-108-q1', 'conv-110-q2', 'conv-111-q2', 'conv-113-q1', 'conv-116-q1', 'conv-121-q2', 'conv-124-q2',
+    'conv-125-q1', 'conv-126-q2', 'conv-128-q1', 'conv-128-q2', 'conv-130-q1', 'conv-130-q2', 'conv-131-q1',
+    'conv-131-q2', 'conv-133-q2'}

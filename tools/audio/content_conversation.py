@@ -535,7 +535,7 @@ EXCHANGES = [
 # 1.2 (backlog B-04): more exchanges, same rules (content_conversation12.py)
 if __import__('os').path.dirname(__file__) not in __import__('sys').path:
     __import__('sys').path.insert(0, __import__('os').path.dirname(__file__))
-from content_conversation12 import EXCHANGES12, PENDING as PENDING12  # noqa: E402
+from content_conversation12 import EXCHANGES12, PRACTICE as PRACTICE12  # noqa: E402
 EXCHANGES = EXCHANGES + EXCHANGES12
 
 # words a conversation never uses: Lab matrix words (and their singular forms), call-sign, Echo caller and cast names
@@ -593,7 +593,7 @@ def items():
                  'alike': [w for w in wrong if sound_alike(w, ans)], 'turn': ti, 'role': tt[ti]['role']}
             if cid in TUTORIAL:
                 e['tutorial'] = True
-            if e['id'] in PRACTICE or e['id'] in PENDING12:      # 1.2: pending the blind readers (R17)
+            if e['id'] in PRACTICE or e['id'] in PRACTICE12:     # 1.2: retired by the blind readers (R17, 2026-12-11)
                 e['practice'] = True
             qq.append(e)
         out.append({'id': cid, 'topic': topic, 'talkers': len(letters), 'turns': tt, 'questions': qq})
@@ -689,8 +689,8 @@ def check():
             if c['id'] not in TUTORIAL and len(said_options(c, q)) < (1 if qid in ONE_SAID else 2):
                 errs.append(f"{qid}: only {len(said_options(c, q))} written option(s) said in the exchange")
     ids = {q['id'] for c in its for q in c['questions']}
-    if PRACTICE - ids:
-        errs.append(f'PRACTICE: unknown question ids {sorted(PRACTICE - ids)}')
+    if (PRACTICE | PRACTICE12) - ids:
+        errs.append(f'PRACTICE: unknown question ids {sorted((PRACTICE | PRACTICE12) - ids)}')
     if any(q.get('tutorial') and q.get('practice') for c in its for q in c['questions']):
         errs.append('PRACTICE: a tutorial question is marked practice (the tutorial is never scored anyway)')
     tut = [c for c in its if c['id'] in TUTORIAL]

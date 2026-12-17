@@ -1,5 +1,5 @@
 ;;; Subset of the CMU Pronouncing Dictionary (github.com/cmusphinx/cmudict): the first pronunciation of every word in
-;;; data/ that the dictionary lists (11449 words), for the shortcut responders in tests/sim/shortcuts.mjs.
+;;; data/ that the dictionary lists (11453 words), for the shortcut responders in tests/sim/shortcuts.mjs.
 ;;; Tests only: nothing in this file ships in the app. Regenerate with: node tools/make-cmudict-subset.mjs
 ;;; The dictionary's notice follows, as its licence asks.
 ;;;
@@ -290,6 +290,7 @@ april EY1 P R AH0 L
 apron EY1 P R AH0 N
 apt AE1 P T
 apter AE1 P T ER0
+aquarium AH0 K W EH1 R IY0 AH0 M
 ar AA1 R
 arb AA1 R B
 arbor AA1 R B ER0
@@ -492,6 +493,7 @@ balm B AA1 M
 baloney B AH0 L OW1 N IY0
 ban B AE1 N
 banal B AH0 N AA1 L
+banana B AH0 N AE1 N AH0
 banc B AE1 NG K
 band B AE1 N D
 bandage B AE1 N D IH0 JH
@@ -1771,7 +1773,6 @@ chimed CH AY1 M D
 chimes CH AY1 M Z
 chimp CH IH1 M P
 chin CH IH1 N
-chinese CH AY0 N IY1 Z
 chink CH IH1 NG K
 chip CH IH1 P
 chipped CH IH1 P T
@@ -2791,6 +2792,7 @@ disgorged D IH0 S G AO1 R JH D
 dish D IH1 SH
 dished D IH1 SH T
 dishes D IH1 SH AH0 Z
+dishwasher D IH1 SH W AA2 SH ER0
 disk D IH1 S K
 disparaged D IH0 S P EH1 R IH0 JH D
 disposer D IH0 S P OW1 Z ER0
@@ -5019,7 +5021,6 @@ ions AY1 AH0 N Z
 ip AY1 P IY1
 irate AY0 R EY1 T
 ire AY1 R
-ireland AY1 ER0 L AH0 N D
 irene AY0 R IY1 N
 ironing AY1 ER0 N IH0 NG
 is IH1 Z
@@ -6367,6 +6368,7 @@ museum M Y UW0 Z IY1 AH0 M
 museums M Y UW0 Z IY1 AH0 M Z
 mush M AH1 SH
 mushroom M AH1 SH R UW0 M
+mushrooms M AH1 SH R UW0 M Z
 music M Y UW1 Z IH0 K
 musical M Y UW1 Z IH0 K AH0 L
 musics M Y UW1 Z IH0 K S
@@ -6611,6 +6613,7 @@ ocean OW1 SH AH0 N
 oceans OW1 SH AH0 N Z
 och AA1 K
 oct AO1 K T
+october AA0 K T OW1 B ER0
 odd AA1 D
 odder AA1 D ER0
 oddly AA1 D L IY0
@@ -7437,6 +7440,7 @@ portrait P AO1 R T R AH0 T
 portraits P AO1 R T R AH0 T S
 portrays P AO0 R T R EY1 Z
 ports P AO1 R T S
+portugal P AO1 R CH AH0 G AH0 L
 portuguese P AO1 R CH AH0 G IY2 Z
 pos P AA1 S
 pose P OW1 Z
