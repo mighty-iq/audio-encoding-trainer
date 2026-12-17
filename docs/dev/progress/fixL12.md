@@ -35,3 +35,22 @@ Plan (in order; the meter's power waits for fixE12's placement line in docs/dev/
 
 In progress: M6 composure marks per step (code done in the working tree; calibration on real-engine traces from
 tests/sim/recovery.mjs --traces, waiting on fixE12's placement commit); H1 meter power on real-engine rows (same wait).
+
+## 2026-12-17 20:29 UTC — H1, M6 and the per-trial checks closed (commits on build)
+- RV12-science H1 (338c87a, 340cb0e, 4591d47, DECISIONS fdb2c62): measured on real-engine rows (tests/sim/recovery.mjs
+  at 338c87a, 24 + 24 players × 70 days, Full): 7.6–8.6 words after surprises a session, almost all from rungs 1–2;
+  14-day periods hold 91–129 words at the start and 33–81 later; a verdict of one's own (150 a period) never forms:
+  0/24 learners by week 10. Redesign: honest counts for one player (K of N right against the plan's expectation; the
+  first and latest two weeks), the cost in dB once its data-only range clears zero (19–24 of 24 from week 4), per-player
+  changes formed from 20 words a period for pooled files; pooled groups of 10 read a 10-point gain in 68 % (week 6) and
+  88–91 % (weeks 7–9), groups of 20 in 100 % (weeks 7–9); no-gain groups 0 %. The first two weeks are frozen once
+  complete (the 3,000-row cap had moved them: week 10 fell to 20 %). Check: tests/unit/lab-v12.test.mjs (pooled
+  changes, counts, freezing through the cap), browser v12-meter.
+- RV12-science M6 (1e5d4b6, fb1ddf9, f2ebdf3): per-step baselines (40 words), windows of 60, observed-share variances,
+  z 1.96, two windows in a row on different days; 26-week real-engine traces (tests/sim/fixtures/composure-traces.json):
+  false first marks 2.0 % / 2.3 %, a 10-point drop 13 % (median week 13); post-B-07 traces over 10 weeks 0.8 % / 1.3 %.
+  Check: tests/unit/game-v12.test.mjs (per-step logic; calibration replaying the traces).
+- 17:37 ruling for the Lab (973c35c): Through and Story through surprises read the settings and the session's stop
+  before every trial with sounds; FRESH-12 L17 (fb1ddf9) "without surprises".
+- Running at hand-back: confirmation runs of the meter with the frozen first period (tests/sim/recovery.mjs at 4591d47,
+  seeds fxL12le2, fxL12nl2; outputs under /tmp/fixL12/h1-*2.*).
