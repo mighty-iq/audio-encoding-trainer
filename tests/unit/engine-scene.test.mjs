@@ -146,6 +146,28 @@ export const tests = [
     assert.equal(JSON.stringify(lr.state.dials), dials, 'no threshold moved');
     assert.equal(E.planner.session({ learner: lr, mode: 'storm', log: { sessions: [] }, now: clock.t, rng: ES.core.rng('p') }).mode, 'storm');
   } },
+  { name: 'A5 (M7, RV12-science L1): a change touches the words its tags mark (under it or up to 2 s after its end); the cost caps at 0.4; a change trial is planned with the touched share', fn(ES, assert) {
+    const E = ES.engine, clock = { t: T0 }, lr = seasoned(E, clock, 'far'), ck = lr.ctxKey('far', false);
+    E.scene.rec(lr, ck, true).k.swell = new Date(clock.t - 3 * DAY).toDateString();
+    let n = 0, touched = 0;
+    for (let s = 0; s < 8; s++) {
+      playSet(E, lr, 'far', 'a5w:' + s, {}, clock, (spec) => {
+        if (!spec.audio.changes || spec.audio.events || spec.meta.catch) return;
+        E.events.tag(spec, null);
+        const tags = spec.meta.tags, nr = E.scene.near(spec, null);
+        assert.ok(Array.isArray(nr) && Array.isArray(tags) && nr.length === tags.length, 'flags per slot');
+        nr.forEach((x, i) => { n++; if (x) touched++; assert.equal(x, tags[i] !== 'clear', 'slot ' + i + ' tagged ' + tags[i] + ', near ' + x); });
+      });
+      clock.t += DAY;
+    }
+    assert.ok(n >= 10 && touched > 0, n + ' slots of change trials, ' + touched + ' touched');
+    const r = E.scene.rec(lr, ck, false);
+    assert.ok(r.cc.qn > 0 && r.cc.q > 0, 'the touched share is learned: ' + JSON.stringify(r.cc));
+    assert.equal(E.scene.changeShare({ cc: { q: 0, qn: 0 } }), 0.5, 'prior share');
+    assert.equal(E.scene.changeShare({ cc: { q: 9, qn: 10 } }), 0.767, '(5 × 0.5 + 9) / (5 + 10)');
+    assert.equal(E.scene.changeCost({ cc: { s: 40, n: 60, b: 0, m: 100 } }), 0.4, 'capped at 0.4');
+    assert.equal(E.scene.changeCost({ cc: { s: 6, n: 40, b: 0, m: 100 } }), 0.12, 'below the cap: (20 × 0.06 + 6) / 60');
+  } },
   { name: 'A5: words just after a change are left out of threshold updates until the cost is known, then counted with it', fn(ES, assert) {
     const E = ES.engine, clock = { t: T0 }, lr = E.learner.create(null, () => clock.t);
     const tr = { ex: 'crowd', meta: { ctxKey: 'crowd', near: [false, true] }, question: { slots: [{}, {}] } };

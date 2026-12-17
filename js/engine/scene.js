@@ -22,10 +22,14 @@
    - A4 templates that vary (Crowd; R20 V7): `retro` (the call sign to report shown only after the sound:
      question.retro; a learned offset like an answer format's) and `pre` (the voice to follow says a line before its
      call sign, so the key words come at another place), entering like the change kinds.
-   - A5: scored words that start less than 1 s after a change (or under a swell) carry the change cost: left out of
-     threshold updates until the cost is estimated from 30 such words, then counted with it (learner.update).
+   - A5: scored words that a change touches (during it, or starting less than 2 s after its end: the window of the
+     trial's change tags, events.js tag) carry the change cost: left out of threshold updates until the cost is
+     estimated from 30 such words, then counted with it (learner.update). M7 (RV12-science L1): the window was 1 s
+     after the onset, so words in the 2 s after a change counted at no cost, and the cost was capped at 0.2: both lowered
+     dials in simulated players who pay for those words (tests/sim/surprise.mjs --paired). A change trial is planned
+     easier by the cost times the share of its scored words that the change touches (learned, prior 1/2).
    State: learner.state.scn[ck] = {at, k: {kind: day entered}, d, sw: {l, d, kn, ks, wn, ws}, lg: {g, sxx, sxy}, cc: {s,
-   n}, rz: {z, n}}. Numbers from R20 §8 sit in P; those that wait on a paper say which. */
+   n, b, m, q, qn}, rz: {z, n}}. Numbers from R20 §8 sit in P; those that wait on a paper say which. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -52,8 +56,11 @@
     JOIN: { at: [0.5, 1.5] },
     WALK: { rate: [15, 30], dur: [1, 3], pre: [0.3, 1] },
     RANDOM_P: 0.5, FIRST: 2,
-    // A5: words within 1 s after a change; the change cost (accuracy) estimated from n0 such words, prior 0.06
-    NEAR: 1.0, CC: { n0: 30, prior: 0.06, k0: 20, max: 0.2 },
+    // A5: words a change touches (during it, within 1 s of its onset, or starting up to AFTER s after its end: the
+    // change tags' window, events.P.AFTER.end); the change cost (accuracy) estimated from n0 such words, prior 0.06,
+    // capped at max (M7: 0.2 sat below what a swell costs the words under it); the share of a change trial's scored
+    // words it touches, learned with prior share0 at weight ks (planning)
+    NEAR: 1.0, AFTER: 2, CC: { n0: 30, prior: 0.06, k0: 20, max: 0.4, share0: 0.5, ks: 5 },
     // A3 (R20 V5, §8.2): the ladder, the start, the set size it needs, the moves (1.1's switch-cost thresholds)
     SW: [0, 0.125, 0.25, 0.5, 1], SW_START: 1, SW_SET: 20, SW_UP: 0.05, SW_DOWN: 0.1, SW_N: 8, SW_TALKERS: 1,
     SWX: { crowd: 1, far: 1, strange: 1, repair: 1 },
@@ -72,7 +79,7 @@
   function rec(lr, ck, make) {
     var st = lr.state;
     if (!st.scn || typeof st.scn !== 'object') { if (!make) return null; st.scn = {}; }
-    if (!st.scn[ck] && make) st.scn[ck] = { at: lr.clock(), k: {}, d: '', sw: { l: P.SW_START, d: '', kn: 0, ks: 0, wn: 0, ws: 0 }, lg: { g: P.LEAD_DB.g, sxx: 0, sxy: 0 }, cc: { s: 0, n: 0, b: 0, m: 0 }, rz: { z: P.RETRO.z0, n: 0 } };
+    if (!st.scn[ck] && make) st.scn[ck] = { at: lr.clock(), k: {}, d: '', sw: { l: P.SW_START, d: '', kn: 0, ks: 0, wn: 0, ws: 0 }, lg: { g: P.LEAD_DB.g, sxx: 0, sxy: 0 }, cc: { s: 0, n: 0, b: 0, m: 0, q: 0, qn: 0 }, rz: { z: P.RETRO.z0, n: 0 } };
     return st.scn[ck] || null;
   }
   function clean(x) {
@@ -84,7 +91,7 @@
     return { at: x.at, k: k, d: typeof x.d === 'string' ? x.d : '',
       sw: { l: clamp(Math.round(nn(sw.l, P.SW_START)), 0, P.SW.length - 1), d: typeof sw.d === 'string' ? sw.d : '', kn: Math.max(0, nn(sw.kn, 0)), ks: nn(sw.ks, 0), wn: Math.max(0, nn(sw.wn, 0)), ws: nn(sw.ws, 0) },
       lg: { g: clamp(nn(lg.g, P.LEAD_DB.g), P.LEAD_DB.gMin, P.LEAD_DB.gMax), sxx: Math.max(0, nn(lg.sxx, 0)), sxy: nn(lg.sxy, 0) },
-      cc: { s: nn(cc.s, 0), n: Math.max(0, nn(cc.n, 0)), b: nn(cc.b, 0), m: Math.max(0, nn(cc.m, 0)) }, rz: { z: clamp(nn(rz.z, P.RETRO.z0), P.RETRO.zMin, P.RETRO.zMax), n: Math.max(0, nn(rz.n, 0)) } };
+      cc: { s: nn(cc.s, 0), n: Math.max(0, nn(cc.n, 0)), b: nn(cc.b, 0), m: Math.max(0, nn(cc.m, 0)), q: Math.max(0, nn(cc.q, 0)), qn: Math.max(0, nn(cc.qn, 0)) }, rz: { z: clamp(nn(rz.z, P.RETRO.z0), P.RETRO.zMin, P.RETRO.zMax), n: Math.max(0, nn(rz.n, 0)) } };
   }
   // per-kind opt-outs (profile.settings.changes; flow.start opts.changes overrides: sims and tests)
   function optedOut(opts) {
@@ -375,8 +382,9 @@
       dur: a.dur || 0, room: a.room ? JSON.parse(JSON.stringify(a.room)) : null };
   }
 
-  /* ---- A5: per scored slot, whether its words start within 1 s after a change's onset or lie under a swell; from the
-     report's changes (delivered times) or the plan's. meta.near = [bool per slot] (null without changes). */
+  /* ---- A5: per scored slot, whether a change touches its words: under the change (its span, or a word across a change
+     without one), starting within 1 s of its onset, or starting up to AFTER s after its end (the change tags' window);
+     from the report's changes (delivered times) or the plan's. meta.near = [bool per slot] (null without changes). */
   function near(spec, report) {
     var m = spec && spec.meta;
     if (!m) return null;
@@ -391,8 +399,8 @@
           var p = rp[pw[0]], w = p && p.words && p.words[k], t0, t1;
           if (w && num(w.t0)) { t0 = +w.t0; t1 = +w.t1; } else { var q = null; words.forEach(function (x) { if (x.part === pw[0] && x.k === k) q = x; }); if (!q) return; t0 = q.t0; t1 = q.t1; }
           ch.forEach(function (c) {
-            var end = c.at + (num(c.dur) && c.kind === 'swell' ? c.dur : 0);
-            if ((t0 >= c.at && t0 < c.at + P.NEAR) || (c.kind === 'swell' && t0 < end && t1 > c.at)) hit = true;
+            var end = c.at + (num(c.dur) ? c.dur : 0), aft = E.events && E.events.P && E.events.P.AFTER ? E.events.P.AFTER.end : P.AFTER;
+            if ((t0 >= c.at && t0 < c.at + P.NEAR) || (t0 < end && t1 > c.at) || (end <= c.at && t0 <= c.at && t1 >= c.at) || (t0 >= end && t0 <= end + aft)) hit = true;
           });
         });
       });
@@ -415,6 +423,11 @@
     if (cc.n < P.CC.n0) return { skip: m.near.slice(), cost: 0 };
     return { skip: m.near.map(function () { return false; }), near: m.near.slice(), cost: changeCost(r) };
   }
+  /** The share of a change trial's scored words that its change touches (A5's window), learned per context. */
+  function changeShare(r) {
+    var cc = r && r.cc ? r.cc : null, C = P.CC;
+    return r3(cc && cc.qn > 0 ? (C.ks * C.share0 + cc.q) / (C.ks + cc.qn) : C.share0);
+  }
   function changeCost(r) {
     var cc = r && r.cc ? r.cc : { s: 0, n: 0 }, b = cc.m > 0 ? cc.b / cc.m : 0;
     return r3(clamp((P.CC.k0 * P.CC.prior + cc.s - b * cc.n) / (P.CC.k0 + cc.n), 0, P.CC.max));
@@ -422,14 +435,14 @@
   /** The retro template's offset on the hearing term (logits) for this context. */
   function retroZ(lr, ck) { var r = lr && lr.state && lr.state.scn && lr.state.scn[ck]; return r && r.rz ? r.rz.z : P.RETRO.z0; }
 
-  /** The planned cost (accuracy) of this trial's scene for the controller: a retro template, a change (on about half the
-      scored words), a fresh place in a set whose place mostly holds. */
+  /** The planned cost (accuracy) of this trial's scene for the controller: a retro template, a change (its cost on the
+      share of the scored words it touches), a fresh place in a set whose place mostly holds. */
   function cost(set, lr, ex) {
     var x = set && set.scx && set.scx.x, s = set && set.scn;
     if (!x || !s) return 0;
     var r = rec(E.lrOf(lr), s.ck || (lr && E.lrOf(lr).ctxKey(ex, false)) || ex, false), c = 0;
     if (x.tpl === 'retro') { var z = r ? r.rz.z : P.RETRO.z0, p = E.model.target; c += Math.max(0, p - E.math.L(E.math.logit(p) - z)); }
-    if (x.ch) c += 0.5 * (r ? changeCost(r) : P.CC.prior);
+    if (x.ch) c += r ? changeShare(r) * changeCost(r) : P.CC.share0 * P.CC.prior;
     if (x.sw && x.run === 0 && s.sw && s.sw.l > 0 && s.sw.l < P.SW.length - 1 && r && r.sw.kn >= P.SW_N && r.sw.wn >= P.SW_N) c += clamp(r.sw.ks / r.sw.kn - r.sw.ws / r.sw.wn, 0, 0.1);
     return r3(c);
   }
@@ -461,6 +474,11 @@
         if (nr[i]) { r.cc.s = r3(r.cc.s * 0.998 + e); r.cc.n = r3(r.cc.n * 0.998 + 1); }
         else { r.cc.b = r3((r.cc.b || 0) * 0.995 + e); r.cc.m = r3((r.cc.m || 0) * 0.995 + 1); }
       });
+      // the share of a change trial's scored words that the change touched (the plan's cost, cost())
+      if (nr.length && res.slots.length) {
+        var sh = nr.filter(Boolean).length / res.slots.length;
+        r.cc.q = r3((r.cc.q || 0) * 0.99 + sh); r.cc.qn = r3((r.cc.qn || 0) * 0.99 + 1);
+      }
     }
     // A3: residuals after a switch and in a place that held
     var pl = m.scene && m.scene.place;
@@ -482,6 +500,6 @@
   }
 
   E.scene = { P: P, clean: clean, rec: rec, begin: begin, trial: trial, ctxFor: ctxFor, talkerCap: talkerCap, apply: apply, capture: capture, near: near,
-    annotate: annotate, nearMask: nearMask, changeCost: changeCost, retroZ: retroZ, leadDb: leadDb, cost: cost, after: after, chText: chText,
+    annotate: annotate, nearMask: nearMask, changeCost: changeCost, changeShare: changeShare, retroZ: retroZ, leadDb: leadDb, cost: cost, after: after, chText: chText,
     pickLead: pickLead, firstVoice: firstVoice, h: h, ready: ready, planSet: planSet };
 })(typeof window !== 'undefined' ? window : globalThis);

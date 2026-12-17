@@ -19,10 +19,12 @@
 // with events, changes and templates, and the learner record sizes (ev, scn, evb) after the run.
 // --paired: "event and change trials never lower a dial" (brief, acceptance). The same simulated players train twice,
 // with surprises and changes on and with both off; the listener finds the words a sound covers harder (−0.8 logit
-// during an event, −0.4 in the 2 s after it, −0.5 on words just after a change: the engine is told nothing of these
-// numbers). Reported: the median paired difference of each dial's end estimate (on − off, in mark steps: 1.5 dB, half a
-// level; positive = more able), and the share of dials estimated less able with surprises on. Target: the median
-// difference ≥ −0.25 step.
+// during an event, −0.4 in the 2 s after it, by the trial's tags, which a trial with changes only takes from its
+// changes; and −0.5 on a word starting within 1 s after a change starts or under a swell, simNear: the engine is told
+// nothing of these numbers, and since M7 the listener's near words no longer follow the engine's own A5 window).
+// Reported: the median paired difference of each dial's end estimate (on − off, in mark steps: 1.5 dB, half a level;
+// positive = more able), and the share of dials estimated less able with surprises on. Target: the median difference
+// ≥ −0.25 step.
 // M7 fix round (fixE12; DECISIONS 2026-12-17 17:37 and 17:48 UTC), also reported and checked with --check:
 //   rates — per exercise and the set's rung: trials planned with an event and trials that carried one (at any rung, and
 //           at the set's own rung); every exercise must deliver at least half the planned rate at every rung (C12-09);
@@ -31,10 +33,19 @@
 //           placements 'clear' (ends 0.1–0.3 s before a key word) and 'tail', and the scored words tagged after;
 //   pooled — per exercise, each responder pooled over every bin (after: the first option word whose start is after the
 //           onset; afterEnd: after the event's end); Conversation's after responder within chance + 0.05 (science M3).
-// Usage: node tests/sim/surprise.mjs [--learners 12] [--days 28] [--seed surprise] [--soft] [--json out.json] [--check] [--paired | --conv [--sets 60]]
+//   --paired diagnostics (RV12-science L1 at 48 players read lower in Crowd and Far): --arm events | scene turns on only
+//   the surprises or only the scene (changes, templates, places) in the "on" run; --no-cost drops the listener's cost
+//   in both runs; --scene-off lead,changes,switch takes those parts out of the scene; --near skip never counts a word
+//   A5 marks. Also printed per exercise: each run's median end error against the simulated listener's true threshold
+//   (in steps; negative = estimated less able than it is); in the "on" run the listener's true cost (every offset it
+//   pays) of the words A5 marks against the engine's estimate at the end (scene.changeCost, with the record's near and
+//   baseline residuals), the plan's accuracy without the scene's cost against the listener's (p0 − true) for marked
+//   words, the other words of change trials and words of trials without one, and A5's residuals as recorded against
+//   their expectation.
+// Usage: node tests/sim/surprise.mjs [--learners 12] [--days 28] [--seed surprise] [--soft] [--json out.json] [--check] [--paired [--arm events|scene] [--no-cost] [--scene-off lead,changes,switch] [--near skip] | --conv [--sets 60]]
 import fs from 'node:fs';
 import { loadEngine } from './load.mjs';
-import { makeLearner, respond, newDay, hear } from './learners.mjs';
+import { makeLearner, respond, newDay, hear, pTrue, trueTheta } from './learners.mjs';
 import { norm } from './solver.mjs';
 import { itemOf, spanOf, makeMemory, remember, rememberWho, answerSlot } from './memory.mjs';
 
@@ -98,8 +109,23 @@ function pick(counts, sl) {
   return top.includes(a) ? 1 / top.length : 0;
 }
 
+// The listener's near-change words (paired runs): a word starting within 1 s after a change starts, or overlapping a
+// swell (A5's rule when this check was written), fixed here so that the listener's cost never moves with the engine's
+// own window (scene.P.NEAR); plan times, as scene.near(spec, null)
+function simNear(spec) {
+  const m = spec.meta, ch = ((spec.audio && spec.audio.changes) || []).filter((c) => c && typeof c.at === 'number' && !(c.kind === 'walk' && c.ignored));
+  if (!ch.length) return null;
+  const words = E.events.targetWords(spec);
+  return (m.scoredAt || []).map((sa) => (sa || []).some((pw) => (pw[1] || []).some((k) => {
+    const q = words.find((x) => x.part === pw[0] && x.k === k);
+    if (!q) return false;
+    return ch.some((c) => { const end = c.at + (typeof c.dur === 'number' && c.kind === 'swell' ? c.dur : 0); return (q.t0 >= c.at && q.t0 < c.at + 1.0) || (c.kind === 'swell' && q.t0 < end && q.t1 > c.at); });
+  })));
+}
+
 function run(o = {}) {
-  const on = o.on !== false, SUR = on ? SURPRISE : { mode: 'off' }, ends = [];
+  const on = o.on !== false, arm = o.arm || 'both', SUR = on && arm !== 'scene' ? SURPRISE : { mode: 'off' }, ends = [], scOn = on && arm !== 'events';
+  const nearCost = {}, NC = (k) => (nearCost[k] = nearCost[k] || { n: 0, d: 0, est: [] });
   const bins = {}, plannedEv = [], counts = { trials: 0, ev: 0, ch: 0, tpl: 0, retro: 0, pre: 0, lead: [] }, sizes = [];
   const rates = {}, cover = { n: 0, bad: [], how: {}, after: {}, slots: {} }, pooled = {};
   const RT = (k) => (rates[k] = rates[k] || { elig: 0, planned: 0, got: 0, same: 0 }), PL = (k) => (pooled[k] = pooled[k] || { n: 0, v: 0, ch: 0, tg: 0 });
@@ -122,9 +148,9 @@ function run(o = {}) {
       const sess = { id: 's' + sid++, start: now, end: now, answered: 0, sets: [] };
       for (const st of plan.sets) {
         const ck = lr.ctxKey(st.exId, S.headphones);
-        if (on && (E.scene.P.KINDS[st.exId] || E.scene.P.TEMPLATES[st.exId])) { const rr = E.scene.rec(lr, ck, true); KINDS.forEach((k) => { if (rr.k[k] === undefined) rr.k[k] = 'Mon Jan 05 2026'; }); }
+        if (scOn && (E.scene.P.KINDS[st.exId] || E.scene.P.TEMPLATES[st.exId])) { const rr = E.scene.rec(lr, ck, true); KINDS.forEach((k) => { if (rr.k[k] === undefined) rr.k[k] = 'Mon Jan 05 2026'; }); }
         const sc = E.flow.start(st.exId, { mode: 'edge', learner: lr, seed: 'sur:' + li + ':' + sid + ':' + sess.sets.length, headphones: S.headphones, kind: st.kind, hint: st.hint,
-          avoidVoices: st.avoidVoices, daysAway: st.daysAway, trials: st.trials, role: st.role, packs: plan.phase, surprise: SUR, scene: on ? undefined : false });
+          avoidVoices: st.avoidVoices, daysAway: st.daysAway, trials: st.trials, role: st.role, packs: plan.phase, surprise: SUR, scene: scOn ? undefined : false });
         let spec, n = 0;
         while ((spec = E.flow.next(sc))) {
           counts.trials++;
@@ -170,15 +196,34 @@ function run(o = {}) {
             });
           }
           // the listener's own cost of a sound or a change on the words it covers (paired runs; the engine is not told)
-          let off = null;
+          let off = null, nearCheck = null;
           if (o.cost && !caught && (evT || chK)) {
             if (evT && !m.tags) E.events.tag(spec, null);
             if (chK && m.near === undefined) E.scene.near(spec, null);
-            off = spec.question.slots.map((sl, si) => (m.tags && m.tags[si] === 'during' ? -0.8 : m.tags && m.tags[si] === 'after' ? -0.4 : 0) + (m.near && m.near[si] ? -0.5 : 0));
+            const sn = chK ? simNear(spec) : null;
+            off = spec.question.slots.map((sl, si) => (m.tags && m.tags[si] === 'during' ? -0.8 : m.tags && m.tags[si] === 'after' ? -0.4 : 0) + (sn && sn[si] ? -0.5 : 0));
+            // the listener's true cost (accuracy, every offset it pays) of the words A5 counts as near a change on an
+            // evidence trial, for its estimate
+            if (chK && !evT && E.evidence(spec) && m.near) m.near.forEach((nr, si) => { if (nr) { const q = NC(ex); q.n++; q.d += pTrue(S, spec, 0, si) - pTrue(S, spec, off[si], si); } });
+          }
+          // the plan's accuracy without the scene's cost (A5's p0) against the listener's own (without any cost), by slot
+          // group: near-change slots, the other slots of change trials, slots of trials without a change (sets with changes)
+          if (on && !caught && E.evidence(spec) && !spec.setting.warmup && sc.set.scn && Object.keys(sc.set.scn.kinds || {}).length && typeof m.planned === 'number') {
+            const p0 = m.planned + (m.decision && typeof m.decision.scn === 'number' ? m.decision.scn : 0), q = NC(ex);
+            q.g = q.g || { near: [0, 0], other: [0, 0], plain: [0, 0] };
+            spec.question.slots.forEach((sl, si) => { const k = chK ? (m.near && m.near[si] ? 'near' : 'other') : 'plain'; q.g[k][0]++; q.g[k][1] += p0 - pTrue(S, spec, 0, si); });
+            nearCheck = { q, p0, keys: spec.question.slots.map((sl, si) => (chK ? (m.near && m.near[si] ? 'near' : 'other') : 'plain')), pw: spec.question.slots.map((sl, si) => pTrue(S, spec, (off && off[si]) || 0, si)) };
           }
           const { response } = respond(S, spec, 0, off);
           now += 7000;
           const ans = E.flow.answer(sc, spec, response);
+          // A5's residuals as the engine records them (p0 − the scored slot) against their expectation (p0 − the
+          // listener's probability with its cost), per slot group
+          if (nearCheck && ans.result && Array.isArray(ans.result.slots)) {
+            const q = nearCheck.q; q.r = q.r || {};
+            nearCheck.keys.forEach((k, si) => { const sl = ans.result.slots[si]; if (!sl) return; const o2 = q.r[k] = q.r[k] || [0, 0, 0]; o2[0]++; o2[1] += nearCheck.p0 - (sl.correct ? 1 : 0); o2[2] += nearCheck.p0 - nearCheck.pw[si]; });
+            if (ans.result.slots.length !== nearCheck.keys.length) q.mis = (q.mis || 0) + 1;
+          }
           if (!caught) {
             remember(M, ex, it); rememberBefore(BM, spec, it);
             if (evT) rememberTiming(TM, spec);
@@ -195,10 +240,11 @@ function run(o = {}) {
     Object.keys(lr.state.dials).forEach((k) => {
       const i = k.lastIndexOf('.'), ck = k.slice(0, i), id = k.slice(i + 1), ex = ck.split('@')[0], d = E.dialDef(ex, id), p = lr.state.dials[k];
       if (!d || !p || !(p.n >= 10)) return;
-      ends.push({ li, key: k, m: p.m, n: p.n, step: d.kind === 'ord' ? 0.5 : d.unit === 'dB' ? 1.5 : (d.step || 1) * 6, dir: d.dir });
+      ends.push({ li, key: k, m: p.m, n: p.n, step: d.kind === 'ord' ? 0.5 : d.unit === 'dB' ? 1.5 : (d.step || 1) * 6, dir: d.dir, th: trueTheta(S, ex, ck, d, now) });
     });
+    Object.keys(lr.state.scn || {}).forEach((ck) => { const r = lr.state.scn[ck], ex = ck.split('@')[0]; if (r && r.cc && r.cc.n >= E.scene.P.CC.n0) { const q = NC(ex); q.est.push(E.scene.changeCost(r)); (q.sn = q.sn || []).push(r.cc.s / r.cc.n); (q.bm = q.bm || []).push(r.cc.m > 0 ? r.cc.b / r.cc.m : 0); (q.nn = q.nn || []).push(r.cc.n); } });
   }
-  return { bins, plannedEv, counts, sizes, ends, rates, cover, pooled };
+  return { bins, plannedEv, counts, sizes, ends, rates, cover, pooled, nearCost };
 }
 
 // --conv (RV12-science M3): Conversation with forced surprises (pressure-like sets: every trial after the first two) at
@@ -239,14 +285,34 @@ if (args.includes('--conv')) {
   process.exit(args.includes('--check') && !ok ? 1 : 0);
 }
 if (args.includes('--paired')) {
-  const t1 = Date.now(), A = run({ on: true, cost: true }), B = run({ on: false, cost: true }), byKey = new Map();
+  const cost = !args.includes('--no-cost'), arm = opt('arm', 'both'), cut = String(opt('scene-off', '')).split(',').filter(Boolean);
+  // --scene-off lead,changes,switch: the scene without its roving leads (A1), its changes and templates (A2, A4) or its
+  // place switches (A3), in both runs (the "off" run has no scene anyway)
+  if (cut.includes('lead')) E.scene.P.LEAD.ex = {};
+  if (cut.includes('changes')) { E.scene.P.KINDS = {}; E.scene.P.TEMPLATES = {}; }
+  if (cut.includes('switch')) E.scene.P.SWX = {};
+  // --near skip | true: A5 never counts a near-change word (it waits for ever), or counts it with the listener's true cost
+  // (0.5 logit on every factor, as the simulated listener pays it) instead of the learned estimate
+  const nearMode = opt('near', '');
+  if (nearMode === 'skip') E.scene.P.CC.n0 = 1e12;
+  const t1 = Date.now(), A = run({ on: true, cost, arm }), B = run({ on: false, cost }), byKey = new Map();
   B.ends.forEach((x) => byKey.set(x.li + '|' + x.key, x));
   const diffs = A.ends.filter((x) => byKey.has(x.li + '|' + x.key)).map((x) => { const y = byKey.get(x.li + '|' + x.key); return { key: x.key, d: x.dir * (x.m - y.m) / x.step }; });
   const md = (a) => { const b = a.slice().sort((p, q) => p - q); return b.length ? b[Math.floor((b.length - 1) / 2)] : null; };
   const byEx = {}; diffs.forEach((x) => { const ex = x.key.split('@')[0].split('.')[0]; (byEx[ex] = byEx[ex] || []).push(x.d); });
   const med = md(diffs.map((x) => x.d)), lower = diffs.filter((x) => x.d < 0).length / Math.max(1, diffs.length);
   console.log('paired (' + N + ' players × ' + DAYS + ' days, ' + ((Date.now() - t1) / 1000).toFixed(0) + ' s): ' + diffs.length + ' dials; median (on − off) ' + (med === null ? '—' : med.toFixed(3)) + ' steps (positive = more able with surprises on); less able with them on: ' + (100 * lower).toFixed(0) + ' %');
-  Object.entries(byEx).sort().forEach(([ex, a]) => console.log('  ' + ex.padEnd(14) + String(a.length).padStart(4) + ' dials, median ' + md(a).toFixed(3)));
+  const err = (R) => { const o = {}; R.ends.forEach((x) => { const ex = x.key.split('@')[0].split('.')[0]; (o[ex] = o[ex] || []).push(x.dir * (x.m - x.th) / x.step); }); return o; };
+  const eA = err(A), eB = err(B);
+  if (nearMode) console.log('diagnostic: near-change words ' + (nearMode === 'skip' ? 'never counted' : nearMode));
+  if (arm !== 'both' || !cost || cut.length) console.log('diagnostic: on run with ' + (arm === 'both' ? 'surprises and the scene' : arm === 'events' ? 'surprises only' : 'the scene only') + (cut.length ? ' (scene without ' + cut.join(', ') + ')' : '') + (cost ? '' : ', no listener cost'));
+  Object.entries(byEx).sort().forEach(([ex, a]) => {
+    const nc = A.nearCost[ex], est = nc && nc.est.length ? md(nc.est) : null;
+    console.log('  ' + ex.padEnd(14) + String(a.length).padStart(4) + ' dials, median ' + md(a).toFixed(3) + '   end error on ' + (eA[ex] ? md(eA[ex]).toFixed(3) : '—') + ', off ' + (eB[ex] ? md(eB[ex]).toFixed(3) : '—') +
+      (nc && nc.n ? '   near-change cost: true ' + (nc.d / nc.n).toFixed(3) + ' (' + nc.n + ' words), estimate ' + (est === null ? '—' : est.toFixed(3)) + ' (' + nc.est.length + ' contexts; near residual ' + md(nc.sn).toFixed(3) + ', baseline ' + md(nc.bm).toFixed(3) + ', n ' + md(nc.nn).toFixed(0) + ')' : '') +
+      (nc && nc.g ? '   p0 − true: ' + ['near', 'other', 'plain'].map((k) => k + ' ' + (nc.g[k][0] ? (nc.g[k][1] / nc.g[k][0]).toFixed(3) : '—') + ' (' + nc.g[k][0] + ')').join(', ') : '') +
+      (nc && nc.r ? '   residual scored/expected: ' + ['near', 'other', 'plain'].map((k) => k + ' ' + (nc.r[k] ? (nc.r[k][1] / nc.r[k][0]).toFixed(3) + '/' + (nc.r[k][2] / nc.r[k][0]).toFixed(3) : '—')).join(', ') + (nc.mis ? ' (slot count mismatch ' + nc.mis + ')' : '') : ''));
+  });
   console.log('events on: ' + A.counts.ev + ' event trials, ' + A.counts.ch + ' change trials of ' + A.counts.trials);
   const pass = med !== null && med >= -0.25;
   console.log(pass ? 'dials not lowered by surprise and change trials (median ≥ −0.25 step)' : 'DIALS LOWERED: median below −0.25 step');
