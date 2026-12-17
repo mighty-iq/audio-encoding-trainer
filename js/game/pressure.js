@@ -90,7 +90,7 @@
     opts = opts || {};
     var C = E().composure, lr = K().learner(), counted = opts.practice ? false : openToday(opts.now);
     var flow = C && C.pressure && lr ? C.pressure.options(lr, ex, target, { counted: counted }) : { trials: 12, kind: 'pressure', pressure: { target: target, counted: counted } };
-    var set = { exId: ex, trials: flow.trials || 12, kind: 'pressure', title: 'Pressure run · ' + exName(ex), target: flow.pressure.target, counted: flow.pressure.counted, flow: flow };
+    var set = { exId: ex, trials: flow.trials || 12, kind: 'pressure', title: 'Pressure · ' + exName(ex), target: flow.pressure.target, counted: flow.pressure.counted, flow: flow };
     // its own plan in Edge whatever the training mode (RV12-code M2, DECISIONS 2026-12-17 17:37 UTC): Path and Free sets
     // have no schedule, so a run in them planned no surprise and could never count; profile.settings.mode stays as it is
     return { kind: 'pressure', title: 'Pressure run', mode: 'edge', sets: [set], done: { name: 'pressure', params: { after: true } } };

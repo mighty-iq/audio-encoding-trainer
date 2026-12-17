@@ -822,8 +822,9 @@
     if (!sc.learn) return out;
     var lr = sc.lr, r = rec(lr, sc.ex, true);
     var p0 = spec.meta.decision ? Math.max(0, (spec.meta.decision.p || 0) - (spec.meta.decision.sw || 0)) : null;
-    // a trial whose sounds all came in the tail, after every key word, tells nothing of the rung: not in its history
-    var tailOnly = m.list.every(function (e) { return e.how === 'tail'; });
+    // a trial whose sounds all came in the tail, after every key word, tells nothing of the rung: not in its history;
+    // nor one whose sound was taken out before it played (Pause › Stop surprises: the trial view's dropEvents)
+    var tailOnly = m.list.every(function (e) { return e.how === 'tail'; }) || !(spec.audio && spec.audio.events && spec.audio.events.length);
     if (num(p0) && !tailOnly && !res.again && !res.aside && !res.isCatch) { r.h.push([r2(res.prop || 0), r2(p0), m.rung]); if (r.h.length > P.H) r.h.splice(0, r.h.length - P.H); if (m.rung === r.r) r.n++; }
     m.list.forEach(function (e) { r.k[e.kind] = (r.k[e.kind] || 0) + 1; });
     // words caught during and after events (decayed tallies: the player's share for composure marks and pressure targets)
