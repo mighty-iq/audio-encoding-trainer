@@ -447,15 +447,16 @@
     var sl = ((spec.question && spec.question.slots) || []).filter(function (s) { return s && s.ask !== 'who' && Array.isArray(s.options) && s.options.length > 1; })[0];
     return sl ? sl.options.map(function (o) { return C().norm(o); }) : null;
   }
-  /** Key spans, which a no-cover event never overlaps: the scored words; Crowd's call sign and cue phrase (they say which
-      voice to follow); Conversation's option words wherever they are said; and the lock zone (the first 0.5 s of target
-      speech: R18 §8.4). [{t0, t1, w, lock}] by start. */
+  /** Key spans, which a no-cover event never overlaps: the scored words; Crowd's call sign and preview cue (they say
+      which voice to follow); Conversation's option words wherever they are said; and the lock zone (the first 0.5 s of
+      target speech: R18 §8.4). [{t0, t1, w, lock}] by start. */
   function keySpans(spec, words, slots, opts) {
     var ks = [], add = function (w) { if (w && ks.indexOf(w) < 0) ks.push(w); };
     slots.forEach(function (ws) { (ws || []).forEach(add); });
     var cs = spec.meta && spec.meta.callSign ? C().norm(spec.meta.callSign) : '';
     if (cs) words.forEach(function (w) { if (w.w === cs) add(w); });
-    roleWords(spec, 'cue').forEach(add);
+    // Crowd's preview cue names the voice to follow; Far's carrier sentence (also a cue part) does not, and may be covered
+    if (spec.ex === 'crowd') roleWords(spec, 'cue').forEach(add);
     if (opts) words.forEach(function (w) { if (opts.indexOf(w.w) >= 0) add(w); });
     var out = ks.map(function (w) { return { t0: w.t0, t1: w.t1, w: w }; });
     if (words.length) out.push({ t0: words[0].t0, t1: r3(words[0].t0 + P.T.lock), w: words[0], lock: true });
@@ -520,6 +521,12 @@
     var gs = gapsOf(keySpans(spec, words, slots, cp ? cp.opts : null)), tail = gs[gs.length - 1];
     var room = function (g) { return g.b - gp - g.a; }, minOf = function (k) { return P.MINDUR[k] || 0.3; };
     var open = gs.filter(function (g) { return !g.tail && (!cp || (!g.next.lock && cp.said.indexOf(g.next.w.w) >= 0)); });
+    // outside Conversation, gaps after which a scored word starts within the 'after' window come first (the capture R18
+    // §1.1 measures; the recovery meter's and a pressure run's words): a lead-in far before the words gives neither
+    var sw = [];
+    slots.forEach(function (ws) { (ws || []).forEach(function (w) { sw.push(w); }); });
+    var useful = function (g) { var end = g.b - gp; return sw.some(function (w) { return w.t0 >= end - 1e-9 && w.t0 <= end + P.AFTER.end; }); };
+    if (!conv && open.some(useful)) open = open.filter(useful);
     // the largest room before each said option (Conversation), or before any key span
     var best = function (o) { var m = -1; open.forEach(function (g) { if ((o === null || g.next.w.w === o) && room(g) > m) m = room(g); }); return m; };
     var fits = conv ? function (k) { return !!(cp && cp.opt) && cp.said.every(function (o) { return best(o) >= minOf(k) - 1e-9; }); } : function (k) { return best(null) >= minOf(k) - 1e-9; };

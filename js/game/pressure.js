@@ -101,7 +101,7 @@
      after a surprise. → {ok, why: null | 'none' (no surprise can come) | 'floor' (they cost more words than a set may
      lose, so they come after the words that count) | 'tail' (here, at this step, they come after the words that count)
      | 'few', words (per run), events, text} or null when the engine cannot tell. */
-  var CHECK = { runs: 2, minWords: 2 };
+  var CHECK = { runs: 3, minWords: 2 };
   function check(ex, opts) {
     opts = opts || {};
     var Eg = E(), lr = K().learner(), C = Eg.composure;
