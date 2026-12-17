@@ -182,13 +182,12 @@
      closing caption is on the end card (end: true); short practice captions, so a careful reader (230 words a minute)
      answers the set's first trial within 1:50 of opening the app. */
   function steps() {
-    var v = K() ? K().verb() : 'tap';
     return [
     { kind: 'demo', force: { dials: { tmr: 12, talkers: 0, similar: 0 } },
       notes: { masker: 'the blue voice said this', neighbour: 'sounds alike', number: 'another number', random: 'not said' },
-      text: 'Follow the red dot: it says a name, its call sign, then a word and a number. First an example, with a quieter blue voice.' },
+      text: 'Follow the red dot: it says its call sign, a name, then a word and a number. First an example, with a quieter blue voice.' },
     { kind: 'practice', force: { dials: { tmr: 12, talkers: 0, similar: 0 }, answerAt: [2, 0] },
-      text: 'Your turn: follow the call sign and ' + v + ' what that voice says.' },
+      text: 'Your turn.' },
     { kind: 'practice', force: { dials: { tmr: 3, talkers: 0, similar: 0 }, answerAt: [0, 3] },
       text: 'Now the blue voice is almost as loud.' },
     { kind: 'practice', force: { dials: { tmr: 6, talkers: 0, similar: 1 }, answerAt: [3, 1] },

@@ -90,7 +90,7 @@
       U.el('h1', { class: 'h-mid' }, 'Exercises'),
       // FRESH-A L11: no "mode" a new player has not met
       // fixT12 (FRESH-12 M1, L3): fewer words before the first set, and each set says its length on its button
-      U.el('p', { class: 'lead' }, 'Each holds itself at the edge of your hearing. A first set starts with a short tutorial.'),
+      U.el('p', { class: 'lead' }, 'Each stays at the edge of your hearing; a first set starts with a short tutorial.'),
       jumps(ids),
       U.el('ul', { class: 'ex-list' }, ids.map(row)),
       ES.ui.w.footer()
