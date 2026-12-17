@@ -4,10 +4,13 @@
    in dB through each exercise's slope, the player's general distance from the plan taken out, shrunk toward a prior).
    - meter(rows, opts) → {source, words, events, now: {costDb, lo, hi, n, show}, firstEvent, curve, first, latest,
      change: {d, lo, hi, se, verdict, claim}}. `show`: the interval clears zero, so a number may be said (R19 §5.3);
-     otherwise the screens say how many words after surprises are in so far. The change compares the first PERIOD days
-     from the first event trial with the latest PERIOD days (non-overlapping, each with MIN_WORDS words after events);
-     positive = the cost shrank; shown with its 90 % interval; claimed only when the careful-side bound (one-sided 98 %)
-     clears zero now and a week earlier (R19 §5.3: no claim from noise; the R16 rule of the level).
+     otherwise the screens say how many words after surprises are in so far, how many were right and how many the plan
+     expected (`counts`). The change compares the first PERIOD days from the first event trial with the latest PERIOD
+     days (non-overlapping); positive = the cost shrank. With MIN_POOL words in each period it is formed (d, se) for
+     pooled files ('pooled'); with MIN_WORDS in each it is a player's own reading, shown with its 90 % interval and
+     claimed only when the careful-side bound (one-sided 98 %) clears zero now and a week earlier (R19 §5.3: no claim
+     from noise; the R16 rule of the level). RV12-science H1: training gives one player too few such words for that
+     within weeks, so the change is a pooled measure first (tests/sim/recovery.mjs; DECISIONS 2026-12-17).
    - pool(list) → the community's mean change from per-player changes [{d, se}] (DerSimonian–Laird random effects),
      with a 90 % interval and a verdict on the careful side: small group effects that no single player can see
      (R19 §5.4.6).
@@ -25,7 +28,10 @@
   // MIN_SHOW: words before any number is said; Z: the 90 % interval
   // CLAIM_Z: a change is claimed only when its careful-side bound (one-sided 98 %, the rule the game's level uses: R16)
   // clears zero now and a week earlier (two looks on different days), so weekly looks do not add up to false claims
-  var P = { PERIOD: 14, MIN_WORDS: 150, MIN_SHOW: 60, Z: 1.645, CLAIM_Z: 2.054, LOOK_BACK: 7 };
+  // MIN_POOL (RV12-science H1 redesign, DECISIONS 2026-12-17): a player's change (d, se) is formed, exported and pooled
+  // once each period holds this many words; below MIN_WORDS it is for pooling only ('pooled'): training gives one player
+  // about 4 such words a session (tests/sim/recovery.mjs), so a personal verdict needs far more sessions than weeks
+  var P = { PERIOD: 14, MIN_WORDS: 150, MIN_POOL: 20, MIN_SHOW: 60, Z: 1.645, CLAIM_Z: 2.054, LOOK_BACK: 7 };
   var X = L.recovery = { P: P };
 
   function num(x) { return typeof x === 'number' && isFinite(x); }
@@ -76,7 +82,8 @@
   };
   function slim(e, d) {
     if (!e) return null;
-    return { costDb: e.costDb, lo: e.lo, hi: e.hi, n: e.n, data: d || null,
+    var a = e.after || null;
+    return { costDb: e.costDb, lo: e.lo, hi: e.hi, n: e.n, data: d || null, counts: a ? { n: a.n, k: a.k, exp: a.exp } : null,
       show: !!d && e.n >= P.MIN_SHOW && (d.lo > 0 || d.hi < 0) };
   }
   function firstOnly(e, flat) {
@@ -93,13 +100,15 @@
     var b = list.filter(function (r) { var t = col(r, 't'); return t > tEnd - period && t <= tEnd; });
     var ea = estimate(a, source), eb = estimate(b, source);
     out.first = slim(ea, X.dataOnly(estimate(a, source, true))); out.latest = slim(eb, X.dataOnly(estimate(b, source, true)));
-    if (!ea || !eb || ea.n < P.MIN_WORDS || eb.n < P.MIN_WORDS) { out.why = 'Each period needs about ' + P.MIN_WORDS + ' words after surprises.'; return out; }
+    if (!ea || !eb || ea.n < P.MIN_POOL || eb.n < P.MIN_POOL) { out.why = 'Each period needs ' + P.MIN_POOL + ' words after surprises before the two are compared.'; return out; }
     // the claim rests on the data alone (each period's prior taken out); the shrunk difference is kept beside it
     var da = out.first.data, dbb = out.latest.data;
     if (!da || !dbb) { out.why = 'Not enough words after surprises in one of the periods.'; return out; }
-    var d = da.costDb - dbb.costDb, se = Math.sqrt(da.se * da.se + dbb.se * dbb.se);
+    var d = da.costDb - dbb.costDb, se = Math.sqrt(da.se * da.se + dbb.se * dbb.se), few = ea.n < P.MIN_WORDS || eb.n < P.MIN_WORDS;
+    // below MIN_WORDS a period's change is for pooled files only: no verdict of one player's own
     Object.assign(out, { d: r2(d), lo: r2(d - P.Z * se), hi: r2(d + P.Z * se), se: r2(se), shrunk: r2(ea.costDb - eb.costDb), n1: ea.n, n2: eb.n,
-      verdict: 'unclear', careful: d - P.CLAIM_Z * se > 0 ? 'smaller' : d + P.CLAIM_Z * se < 0 ? 'larger' : null });
+      verdict: few ? 'pooled' : 'unclear', careful: few ? null : d - P.CLAIM_Z * se > 0 ? 'smaller' : d + P.CLAIM_Z * se < 0 ? 'larger' : null });
+    if (few) out.why = 'A change of your own is read once each period holds about ' + P.MIN_WORDS + ' words after surprises.';
     return out;
   }
   /** The meter over a player's rows (opts: {source 'events' | 'changes', now (ms), period (days)}). */
@@ -121,7 +130,7 @@
     out.first = c.first; out.latest = c.latest;
     delete c.first; delete c.latest;
     out.change = c;
-    if (c.d === null) return out;
+    if (c.d === null || c.verdict === 'pooled') return out;
     // a claim: the careful-side bound clears zero now and at the look a week earlier (two looks on different days)
     var back = c.careful ? change(list.filter(function (r) { return col(r, 't') <= tEnd - P.LOOK_BACK * DAY; }), source, period, t0, tEnd - P.LOOK_BACK * DAY) : null;
     c.verdict = c.careful && back && back.careful === c.careful ? c.careful : 'unclear';

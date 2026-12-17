@@ -3,7 +3,7 @@
    {ex, planned, ev, ch, tags, prop}.
    - recovery.estimate(records, opts) → {costDb, lo, hi, n, logit, base, curve: [{bin, lag, n, acc, exp, shrunk}],
      firstEvent: {costDb, lo, hi, n}, byEx: {ex: {costDb, lo, hi, n, seFit, seBase, priorDb, priorSd, first?, …}},
-     source}: the cost of an event (or, with opts.source 'changes', of
+     after: {n, k, exp}, source}: the cost of an event (or, with opts.source 'changes', of
      a scene change) on the words that start after it ("after" tags), in dB through each exercise's psychometric slope
      on its level dial, with an interval (opts.z, default 1.645: 90 %). Each word is expected to be right with the
      trial's planned accuracy without the event (planned + the event's planned cost, from the row's `ev`); the
@@ -93,7 +93,7 @@
         else b.clear.push(o);
       });
     });
-    var pooled = { num: 0, den: 0, n: 0 }, pooledF = { num: 0, den: 0, n: 0 }, curve = P.BINS.map(function (bn) { return { bin: bn[0] + '–' + (bn[1] === Infinity ? '' : bn[1]) + ' s', lag: bn, n: 0, k: 0, e: 0 }; });
+    var tot = { n: 0, k: 0, e: 0 }, pooled = { num: 0, den: 0, n: 0 }, pooledF = { num: 0, den: 0, n: 0 }, curve = P.BINS.map(function (bn) { return { bin: bn[0] + '–' + (bn[1] === Infinity ? '' : bn[1]) + ' s', lag: bn, n: 0, k: 0, e: 0 }; });
     var extra = { during: { n: 0, k: 0, e: 0 }, clear: { n: 0, k: 0, e: 0 } };
     Object.keys(by).forEach(function (ex) {
       var b = by[ex];
@@ -116,8 +116,9 @@
         pooledF.num += fdB / (fse * fse); pooledF.den += 1 / (fse * fse); pooledF.n += b.first.length;
       }
       b.after.forEach(function (o) {
-        var c = curve.filter(function (x) { return num(o.lag) && o.lag >= x.lag[0] && o.lag < x.lag[1]; })[0];
-        if (c) { c.n++; c.k += o.y; c.e += L(o.eta - base); }
+        var c = curve.filter(function (x) { return num(o.lag) && o.lag >= x.lag[0] && o.lag < x.lag[1]; })[0], ex0 = L(o.eta - base);
+        tot.n++; tot.k += o.y; tot.e += ex0;
+        if (c) { c.n++; c.k += o.y; c.e += ex0; }
       });
       ['during', 'clear'].forEach(function (k) { b[k].forEach(function (o) { extra[k].n++; extra[k].k += o.y; extra[k].e += L(o.eta - base); }); });
     });
@@ -126,6 +127,9 @@
       out.costDb = r2(m); out.lo = r2(m - z * s); out.hi = r2(m + z * s); out.n = pooled.n;
     }
     if (pooledF.den > 0) { var mf = pooledF.num / pooledF.den, sf = 1 / Math.sqrt(pooledF.den); out.firstEvent = { costDb: r2(mf), lo: r2(mf - z * sf), hi: r2(mf + z * sf), n: pooledF.n }; }
+    // the words after events in plain counts: right, and right as the plan expects without the event (the player's
+    // general distance from it taken out): what a screen can say of one player when no change can be read yet
+    out.after = { n: tot.n, k: tot.k, exp: r2(tot.e) };
     var row = function (name, c) { return { bin: name, n: c.n, acc: c.n ? r3(c.k / c.n) : null, exp: c.n ? r3(c.e / c.n) : null, shrunk: c.n ? r3((c.k + P.SHRINK * c.e / c.n) / (c.n + P.SHRINK)) : null }; };
     out.curve = [row('during', extra.during)].concat(curve.map(function (c) { return Object.assign(row(c.bin, c), { lag: [c.lag[0], c.lag[1] === Infinity ? null : c.lag[1]] }); }), [row('clear', extra.clear)]);
     return out;

@@ -57,19 +57,26 @@
         u.el('span', { role: 'cell', class: 'num mono' }, String(c.n))]);
     })));
   }
+  /** "K of N right (your plan expected about E without one)": the honest counts behind the meter (RV12-science H1). */
+  function countText(c) {
+    if (!c || !c.n) return null;
+    return c.k + ' of ' + c.n + ' right (your plan expected about ' + Math.round(c.exp) + ' without one)';
+  }
   function meterCard(m, title, what) {
     var u = U();
     if (!m || !m.events) return null;
-    var now = m.now, show = now && now.show, kids = [];
+    var now = m.now, show = now && now.show, kids = [], cnt = now ? countText(now.counts) : null;
     kids.push(u.el('p', { class: 'eyebrow mono' }, title));
     if (m.engine === false) kids.push(u.el('p', { class: 'hint' }, 'This build cannot estimate it yet.'));
     else if (show) {
       kids.push(u.el('p', { class: 'lab-meter-val' }, [u.el('span', { class: 'lab-big mono', 'data-lab-meter-value': m.source }, db(now.costDb)),
         u.el('span', { class: 'hint' }, 'recovery cost · likely range ' + db(now.lo) + ' to ' + db(now.hi))]));
-      kids.push(u.el('p', null, 'Words right after ' + what + ' were as hard as if the voice were about ' + dbAbs(now.costDb) + (now.costDb >= 0 ? ' quieter' : ' louder') + ' than without one (from ' + U().plural(now.n, 'word') + ').'));
+      kids.push(u.el('p', null, 'Words right after ' + what + ' were as hard as if the voice were about ' + dbAbs(now.costDb) + (now.costDb >= 0 ? ' quieter' : ' louder') + ' than without one (' + (cnt || U().plural(now.n, 'word')) + ').'));
     } else {
       kids.push(u.el('p', { class: 'lab-meter-val' }, [u.el('span', { class: 'lab-big mono', 'data-lab-meter-value': m.source }, 'measuring')]));
-      kids.push(u.el('p', null, U().plural(m.words || 0, 'word') + ' after ' + what + ' so far, over ' + U().plural(m.events, 'trial') + '. A number shows once its likely range clears zero; one player usually needs several hundred such words.'));
+      kids.push(u.el('p', { 'data-lab-meter-counts': '' }, (m.words ? U().plural(m.words, 'word') + ' started just after ' + what + ' so far, over ' + U().plural(m.events, 'trial') + (cnt ? ': ' + cnt : '') + '.'
+        : 'No word has started just after ' + what + ' yet, over ' + U().plural(m.events, 'trial') + '.') + ' A number shows once its likely range clears zero.' +
+        (m.source === 'events' ? ' Most of these words come from gentler surprises, which end just before a word that counts.' : '')));
     }
     // the change in plain words: d > 0 = the cost shrank; ranges are said as "smaller" or "larger" by so many dB
     var c = m.change, num = function (x) { return (Math.round(Math.abs(x) * 10) / 10) + '\u00a0dB'; };
@@ -79,7 +86,13 @@
     else if (c && c.verdict === 'unclear') kids.push(u.el('p', { class: 'hint', 'data-lab-meter-change': 'unclear' }, (c.lo > 0 || c.hi < 0
       ? 'Possibly ' + (c.lo > 0 ? 'smaller' : 'larger') + ' than in your first two weeks (likely ' + range(c.lo, c.hi) + '); a change counts once it holds on the careful side two weeks running.'
       : 'No clear change since your first two weeks (likely ' + range(c.lo, c.hi) + ').')));
-    else if (show) kids.push(u.el('p', { class: 'hint', 'data-lab-meter-change': 'early' }, (c && c.why) || 'The change since your first two weeks shows after about four weeks.'));
+    else if (c && c.verdict === 'pooled') {
+      // RV12-science H1: one player's words are counted honestly; the change itself is read from pooled files
+      var f1 = m.first && countText(m.first.counts), f2 = m.latest && countText(m.latest.counts);
+      kids.push(u.el('p', { class: 'hint', 'data-lab-meter-change': 'pooled' }, (f1 && f2 ? 'Your first two weeks: ' + f1 + '; your latest two weeks: ' + f2 + '. ' : '') +
+        'Pooled files from many players show how this cost changes, and yours joins them when you export (Lab › Export); ' + (c.why ? c.why.charAt(0).toLowerCase() + c.why.slice(1) : '')));
+    }
+    else if (show) kids.push(u.el('p', { class: 'hint', 'data-lab-meter-change': 'early' }, (c && c.why) || 'The change since your first two weeks is compared once both periods hold words after surprises.'));
     if (m.firstEvent && m.firstEvent.show && m.source === 'events') kids.push(u.el('p', { class: 'hint' }, 'The first surprise of a session: ' + db(m.firstEvent.costDb) + ' (likely range ' + db(m.firstEvent.lo) + ' to ' + db(m.firstEvent.hi) + '), shown apart: it is usually the largest.'));
     var cv = curveEl(m.curve);
     if (cv) kids.push(u.el('details', { class: 'lab-details' }, [u.el('summary', null, 'Words caught by time after ' + what), cv,

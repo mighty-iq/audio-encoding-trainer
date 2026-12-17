@@ -208,7 +208,7 @@
   /** The recovery meter as exported: numbers only. */
   X.meterOut = function (m) {
     if (!m) return null;
-    var e = function (x) { return x ? { costDb: x.costDb, lo: x.lo, hi: x.hi, n: x.n } : null; };
+    var e = function (x) { return x ? { costDb: x.costDb, lo: x.lo, hi: x.hi, n: x.n, k: x.counts ? x.counts.k : null, exp: x.counts ? x.counts.exp : null } : null; };
     return { events: m.events, words: m.words, now: e(m.now), firstEvent: e(m.firstEvent), first: e(m.first), latest: e(m.latest),
       change: m.change ? { d: m.change.d, se: m.change.se, lo: m.change.lo, hi: m.change.hi, n1: m.change.n1 || null, n2: m.change.n2 || null, verdict: m.change.verdict } : null,
       curve: (m.curve || []).map(function (c) { return { bin: String(c.bin), n: c.n, acc: c.acc, exp: c.exp }; }) };
