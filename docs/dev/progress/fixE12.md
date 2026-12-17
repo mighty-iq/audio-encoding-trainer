@@ -69,7 +69,7 @@ Soft sim, paired check.
   check's wording fixed in 12b6bbc (Results says "Trials with a surprise").
 Open: full unit suite on the final tree (running, the machine is loaded), paired check (running).
 
-## 2026-12-17 21:06 UTC — third batch (8022d5d, c3e379c)
+## 2026-12-17 21:00 UTC — third batch (8022d5d, c3e379c)
 - C12-02 (levels), the pass-by case: a pause can let a louder part of a long event into the trial (a pass-by siren
   asked 9 dB over the voice came out 9.54 in Chromium HRTF renders). dynLayer now takes each event's level from the
   loudest 0.4 s of the part the final trial plays and lowers it to the asked level when it is louder (8022d5d).
