@@ -6,7 +6,8 @@
 // pays --during logits on scored words a sound covers, an after-cost on words after it (cost0 → cost1 over gainWeeks:
 // constant for a non-learner; 0.9 → 0.45 logit is about a 10-point gain at the plan's accuracy), −0.5 on words just
 // after a scene change; the engine is told none of these numbers. Tags come from the plan's times (flow.answer does
-// the same without a render report). Rows: E.features.row(spec, result, t), as the shell stores them, capped at 3,000.
+// the same without a render report). Rows: E.features.row(spec, result, t), as the shell stores them, capped at 3,000;
+// the meter's first two weeks are frozen once complete, as the Lab keeps them (js/lab/recovery.js X.now).
 // Reported:
 //   - the Lab meter (js/lab/recovery.js) at the end of every week from week 4: words after surprises (all, the first
 //     and the latest 14 days), a number shown, the change verdict and claims;
@@ -40,7 +41,7 @@ export function runPlayers(o = {}) {
     let now = DAY0;
     const lr = E.learner.create(null, () => now); lr.state.seed = seed + li; lr.state.first = DAY0 - 8 * DAY;
     const log = { sessions: [] }, rows = [], game = {}, comp = { sittings: 0, through: 0, byRung: {}, firstMark: null, wins: 0, trace: [] };
-    let sid = 0, sessions = 0, evTrials = 0;
+    let sid = 0, sessions = 0, evTrials = 0, frozen = null;   // the meter's first period, frozen once complete (as js/lab/recovery.js now does)
     CP._reset();
     for (let day = 0; day < days; day++) {
       newDay(S, 'd' + day, DAY0 + day * DAY);
@@ -93,7 +94,8 @@ export function runPlayers(o = {}) {
         if (tr.length) comp.trace.push([day, tr]);
       }
       if ((day + 1) % 7 === 0 && day >= 27) {
-        const kept = rows.slice(-CAP), end = DAY0 + (day + 1) * DAY - 1000, mt = LR.meter(kept, { now: end });
+        const kept = rows.slice(-CAP), end = DAY0 + (day + 1) * DAY - 1000, mt = LR.meter(kept, { now: end, first: frozen || undefined });
+        if (!frozen && LR.firstOf) frozen = LR.firstOf(mt);
         out.weeks.push({ li, week: (day + 1) / 7, rows: kept.length, words: mt.words, events: mt.events, show: mt.now ? !!mt.now.show : false,
           costDb: mt.now ? mt.now.costDb : null, data: mt.now && mt.now.data ? mt.now.data : null, n1: mt.change.n1 || (mt.first ? mt.first.n : null), n2: mt.change.n2 || (mt.latest ? mt.latest.n : null),
           d: mt.change.d, se: mt.change.se, verdict: mt.change.verdict, claim: !!mt.change.claim, careful: mt.change.careful || null });

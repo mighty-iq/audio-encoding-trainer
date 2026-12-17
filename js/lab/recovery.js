@@ -92,14 +92,16 @@
     return slim(f, X.dataOnly(flat, 'first'));
   }
 
-  /** The change between the first and the latest period of rows `list` (all rows, ms times) at time tEnd. */
-  function change(list, source, period, t0, tEnd) {
-    var out = { d: null, lo: null, hi: null, se: null, verdict: 'early', claim: false, first: null, latest: null };
+  /** The change between the first and the latest period of rows `list` (all rows, ms times) at time tEnd. fr: the first
+      period as frozen once complete (X.freeze), used instead of the rows when given. */
+  function change(list, source, period, t0, tEnd, fr) {
+    var out = { d: null, lo: null, hi: null, se: null, verdict: 'early', claim: false, first: null, latest: null }, ea;
+    // the first period once it is over (so it can be frozen at once), from the frozen copy when given
+    if (fr) { ea = { n: fr.n, costDb: fr.costDb, lo: fr.lo, hi: fr.hi, after: fr.counts ? { n: fr.counts.n, k: fr.counts.k, exp: fr.counts.exp } : null }; out.first = slim(ea, fr.data || null); }
+    else if (tEnd >= t0 + period) { var a = list.filter(function (r) { var t = col(r, 't'); return t >= t0 && t < t0 + period; }); ea = estimate(a, source); out.first = slim(ea, X.dataOnly(estimate(a, source, true))); }
     if (tEnd - period < t0 + period) { out.why = 'The first and the latest ' + Math.round(period / DAY) + ' days still overlap.'; return out; }
-    var a = list.filter(function (r) { var t = col(r, 't'); return t >= t0 && t < t0 + period; });
-    var b = list.filter(function (r) { var t = col(r, 't'); return t > tEnd - period && t <= tEnd; });
-    var ea = estimate(a, source), eb = estimate(b, source);
-    out.first = slim(ea, X.dataOnly(estimate(a, source, true))); out.latest = slim(eb, X.dataOnly(estimate(b, source, true)));
+    var b = list.filter(function (r) { var t = col(r, 't'); return t > tEnd - period && t <= tEnd; }), eb = estimate(b, source);
+    out.latest = slim(eb, X.dataOnly(estimate(b, source, true)));
     if (!ea || !eb || ea.n < P.MIN_POOL || eb.n < P.MIN_POOL) { out.why = 'Each period needs ' + P.MIN_POOL + ' words after surprises before the two are compared.'; return out; }
     // the claim rests on the data alone (each period's prior taken out); the shrunk difference is kept beside it
     var da = out.first.data, dbb = out.latest.data;
@@ -124,15 +126,18 @@
     if (!all) { out.engine = false; return out; }
     out.words = all.n; out.now = slim(all, X.dataOnly(flat)); out.curve = all.curve || [];
     out.firstEvent = all.firstEvent ? firstOnly(all, flat) : null;
-    var t0 = Math.min.apply(null, mine.map(function (r) { return col(r, 't'); }));
+    // the first period: frozen once complete (opts.first), because the trials record keeps 3,000 rows and after about
+    // ten weeks the oldest are gone; otherwise from the rows, from their first trial with a surprise
+    var fr = opts.first && num(opts.first.t0) && num(opts.first.n) ? opts.first : null;
+    var t0 = fr ? fr.t0 : Math.min.apply(null, mine.map(function (r) { return col(r, 't'); }));
     var tEnd = num(opts.now) ? opts.now : Math.max.apply(null, list.map(function (r) { return col(r, 't'); }));
-    var c = change(list, source, period, t0, tEnd);
-    out.first = c.first; out.latest = c.latest;
+    var c = change(list, source, period, t0, tEnd, fr);
+    out.first = c.first; out.latest = c.latest; out.t0 = t0; out.firstDone = tEnd >= t0 + period;
     delete c.first; delete c.latest;
     out.change = c;
     if (c.d === null || c.verdict === 'pooled') return out;
     // a claim: the careful-side bound clears zero now and at the look a week earlier (two looks on different days)
-    var back = c.careful ? change(list.filter(function (r) { return col(r, 't') <= tEnd - P.LOOK_BACK * DAY; }), source, period, t0, tEnd - P.LOOK_BACK * DAY) : null;
+    var back = c.careful ? change(list.filter(function (r) { return col(r, 't') <= tEnd - P.LOOK_BACK * DAY; }), source, period, t0, tEnd - P.LOOK_BACK * DAY, fr) : null;
     c.verdict = c.careful && back && back.careful === c.careful ? c.careful : 'unclear';
     c.claim = c.verdict === 'smaller' || c.verdict === 'larger';
     return out;
@@ -181,5 +186,25 @@
   X.rows = function () {
     try { var t = ES.core.store.peek('trials'); return (t && Array.isArray(t.rows)) ? t.rows : []; } catch (e) { return []; }
   };
-  X.now = function (opts) { return X.meter(X.rows(), opts); };
+  /** The first period as kept from a meter (m) once it is complete: {t0, n, costDb, lo, hi, data, counts}, or null. */
+  X.firstOf = function (m) {
+    if (!m || !m.firstDone || !m.first || !num(m.t0) || !(m.first.n > 0)) return null;
+    var f = m.first;
+    return { t0: m.t0, n: f.n, costDb: f.costDb, lo: f.lo, hi: f.hi, data: f.data ? { costDb: f.data.costDb, se: f.data.se, lo: f.data.lo, hi: f.data.hi, n: f.data.n } : null,
+      counts: f.counts ? { n: f.counts.n, k: f.counts.k, exp: f.counts.exp } : null };
+  };
+  /** The frozen first period of a source from the store (lab record field recFirst: unknown fields pass the schema). */
+  X.frozen = function (source) {
+    try { var r = ES.core.store.peek('lab'), f = r && r.recFirst && r.recFirst[source === 'changes' ? 'changes' : 'events']; return f && num(f.t0) ? f : null; } catch (e) { return null; }
+  };
+  /** The meter from the store's rows with the frozen first period; freezes it the first time it is complete. */
+  X.now = function (opts) {
+    opts = opts || {};
+    var source = opts.source === 'changes' ? 'changes' : 'events', fr = X.frozen(source), m = X.meter(X.rows(), Object.assign({}, opts, { first: fr || undefined }));
+    if (!fr) {
+      var f = X.firstOf(m);
+      if (f) { try { ES.core.store.update('lab', function (rec) { rec.recFirst = rec.recFirst && typeof rec.recFirst === 'object' ? rec.recFirst : {}; if (!rec.recFirst[source]) rec.recFirst[source] = f; }); } catch (e) { /* kept in memory only */ } }
+    }
+    return m;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

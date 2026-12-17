@@ -134,6 +134,32 @@ export const tests = {
       } finally { if (S0) ES.ui.session = S0; else delete ES.ui.session; setSurprise(ES, 'off'); }
     });
   },
+  'RV12-science H1 redesign: a player\u2019s change is formed from 20 words a period for pooled files (a verdict of one\u2019s own needs about 150); the first two weeks are frozen once complete, so the 3,000-row cap cannot move them'(ES, assert) {
+    return ES.core.store.init({ force: true }).then(() => {
+      const R = ES.lab.recovery, cfg = { seed: 'frz', player: 1, weeks: 8, t0: T0, cost: 0.2, costEnd: 0.1, gainWeeks: 4, eventShare: 0.05 };
+      const rows = trainingRows(ES, cfg), m8 = meterAt(ES, rows, 8, T0);
+      assert.ok(m8.first.n >= R.P.MIN_POOL && m8.first.n < R.P.MIN_WORDS, 'few words a period: ' + m8.first.n);
+      assert.equal(m8.change.verdict, 'pooled'); assert.ok(m8.change.d !== null && m8.change.se > 0, 'd and se for pooled files');
+      assert.ok(m8.now.counts && m8.now.counts.n === m8.words && m8.now.counts.k <= m8.now.counts.n && m8.now.counts.exp > 0, 'honest counts: ' + JSON.stringify(m8.now.counts));
+      assert.equal(R.firstOf(meterAt(ES, rows, 1.5, T0)), null, 'not frozen before the first two weeks are over');
+      const f = R.firstOf(meterAt(ES, rows, 3, T0));
+      assert.ok(f && f.n === m8.first.n && f.data && f.counts, 'frozen once complete: ' + JSON.stringify(f));
+      // the cap drops the first three weeks of rows: without the frozen period the "first two weeks" would move
+      const cut = rows.filter((r) => r.t >= T0 + 21 * DAY), end = T0 + 56 * DAY;
+      const a = R.meter(cut, { now: end }), b = R.meter(cut, { now: end, first: f });
+      assert.ok(a.t0 > f.t0, 'from the rows alone the start moves');
+      assert.equal(b.t0, f.t0); assert.equal(b.first.n, f.n); assert.equal(b.change.n1, f.n); assert.equal(b.change.d, m8.change.d, 'the same change as before the cut');
+      // the store keeps it: the first look after the period freezes it, later looks reuse it
+      const rows0 = R.rows; R.rows = () => rows;
+      try {
+        R.now({ source: 'events', now: T0 + 22 * DAY });
+        const kept = ES.core.store.peek('lab').recFirst;
+        assert.ok(kept && kept.events && kept.events.t0 === f.t0, 'frozen in the lab record');
+        R.rows = () => cut;
+        assert.equal(R.now({ source: 'events', now: end }).change.n1, kept.events.n);
+      } finally { R.rows = rows0; }
+    });
+  },
   'RV12-science M5 New places on screen: a verdict under the claim rule or "no change seen", always with the likely range; never a bare gain'(ES, assert) {
     const X = ES.lab.exporter;
     assert.equal(X.showRun('newplace', { est: { m: 12, s: 18 } }), 'no change seen');

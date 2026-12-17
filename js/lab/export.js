@@ -164,7 +164,9 @@
     // player's seed holds out (so pooled files can tell "hard" from "never trained"), and the surprise arm
     if (opts.training !== false && L.recovery) {
       var rows = Array.isArray(src.trials) ? src.trials : [];
-      obj.recovery = { events: X.meterOut(L.recovery.meter(rows, { source: 'events' })), changes: X.meterOut(L.recovery.meter(rows, { source: 'changes' })) };
+      // the first period as frozen once complete (src.recFirst; the trials record keeps 3,000 rows)
+      var R1 = L.recovery, fz = function (s) { return src.recFirst && src.recFirst[s] ? src.recFirst[s] : null; };
+      obj.recovery = { events: X.meterOut(R1.meter(rows, { source: 'events', first: fz('events') || undefined })), changes: X.meterOut(R1.meter(rows, { source: 'changes', first: fz('changes') || undefined })) };
     }
     if (src.held && src.held.groups) {
       var g = src.held.groups;
@@ -255,7 +257,7 @@
     var lr = s.peek('learner') || {}, trials = s.peek('trials') || {};
     var held = null, seed = L.heldSeed ? L.heldSeed() : null;
     try { held = seed && ES.engine && ES.engine.heldout ? ES.engine.heldout.forSeed(seed) : null; } catch (e) { held = null; }
-    var obj = X.pooledObject({ runs: s.peek('lab').runs || [], sessions: s.peek('log').sessions || [], diary: s.peek('diary'), trials: trials.rows || [],
+    var obj = X.pooledObject({ runs: s.peek('lab').runs || [], recFirst: s.peek('lab').recFirst || null, sessions: s.peek('log').sessions || [], diary: s.peek('diary'), trials: trials.rows || [],
       assign: lr.assign || null, pid: L.records.pid(), nickname: prof.nickname, device: opts.device ? X.deviceFacts() : null,
       held: held, surprise: L.surprise ? L.surprise() : null }, opts);
     return { kind: 'pooled', name: 'earshot-pool-' + utcDate() + '.json', text: JSON.stringify(obj, null, 1), mime: 'application/json', obj: obj };

@@ -103,7 +103,7 @@
   /** The overview section, or null when there is nothing to show (Surprises off, no scene changes yet, no Through runs). */
   W.recoverySection = function (state) {
     var u = U(), R = L.recovery, ev = null, ch = null, st = state || L.records.state(), s = L.surprise ? L.surprise() : { on: false };
-    try { var rows = R ? R.rows() : []; ev = R ? R.meter(rows, { source: 'events' }) : null; ch = R ? R.meter(rows, { source: 'changes' }) : null; } catch (e) { ev = ch = null; }
+    try { ev = R ? R.now({ source: 'events' }) : null; ch = R ? R.now({ source: 'changes' }) : null; } catch (e) { ev = ch = null; }
     var hasThrough = (st.runs || []).some(function (r) { return r && r.probe === 'through'; });
     var due = W.throughDue(st), evCard = meterCard(ev, 'After surprises · in training', 'a surprise'), chCard = meterCard(ch, 'After the scene changes · in training', 'a change in the scene');
     if (!due && !evCard && !chCard && !hasThrough && !s.on) return null;
