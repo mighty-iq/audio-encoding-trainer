@@ -81,7 +81,8 @@
   function modeText(m) {
     var n = nums();
     if (m === 'soft') return 'Gentler surprises (with headphones, from the side), never over the words that count' + (n.softDb != null ? ', at most ' + n.softDb + ' dB louder than the voice' : '') + '. A good place to start.';
-    if (m === 'full') return 'The whole ladder as you hold the voice: sudden, from its third step sometimes over the words that count, at the top now and then two close together' + (n.fullDb != null ? ', up to ' + n.fullDb + ' dB louder than the voice' : '') + '.';
+    // (RV12-claims C12-04: two surprises in one trial never fit the trials as they are, so the text no longer says so)
+    if (m === 'full') return 'The whole ladder as you hold the voice: sudden, from its third step sometimes over the words that count' + (n.fullDb != null ? ', up to ' + n.fullDb + ' dB louder than the voice' : '') + '.';
     return 'No surprises. Everything else in Earshot trains as before.';
   }
   function howOften() {
