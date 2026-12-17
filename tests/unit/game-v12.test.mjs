@@ -26,8 +26,10 @@ function scenario(ES, wk, lr) {
     at: s.flow.wild.events ? Object.keys(s.flow.wild.events.at).sort() : null }));
 }
 /** A composure row as rowOf makes it: n through-words at expectation e and accuracy acc, m normal words at 0.72. */
-function row(n, acc, e = 0.77, m = 2 * n, kinds = ['siren']) {
-  return { ev: kinds, c: Math.round(n * acc), n, e: n * e, v: n * e * (1 - e), rc: Math.round(m * 0.72), m, pe: m * 0.72, pv: m * 0.72 * 0.28, ok: 1 };
+function row(n, acc, e = 0.77, m = 2 * n, kinds = ['siren'], rg) {
+  const x = { ev: kinds, c: Math.round(n * acc), n, e: n * e, v: n * e * (1 - e), rc: Math.round(m * 0.72), m, pe: m * 0.72, pv: m * 0.72 * 0.28, ok: 1 };
+  if (rg !== undefined) x.rg = rg;
+  return x;
 }
 /** An event trial and its result as trial:done carries them. */
 function evTrial(tags, correct, opts = {}) {
@@ -122,58 +124,50 @@ export const tests = {
     assert.equal(r.comp.ev, 3);
     assert.equal(C.throughText(3.5, 5, 72, 100), 'Through surprises you caught 3½ of 5 words (your normal: 72 %).');
   },
-  'composure marks against the player’s own baseline: two windows in a row on two sitting days; a constant cost earns none'(ES, assert) {
-    const C = ES.game.composure, P = C.P, k = P.winN / 30;
-    // an improver: baseline cost 15 points (60 % against 75 % expected... at 0.77 expected), then no cost
+  'composure marks at the same step (RV12-science M6): each step\u2019s first words are its baseline; two windows in a row on two sitting days; a constant cost earns none; a harder step reads no change'(ES, assert) {
+    const C = ES.game.composure, P = C.P, k = P.winN / 30, B = P.baseN / 30;
+    const at = (acc, rg, kinds) => row(30, acc, 0.77, 60, kinds || ['siren'], rg);
+    // an improver at step 2: a 22-point cost at the start (55 % against 77 % expected), then about none
     const r = {};
-    for (let i = 0; i < P.baseN / 30; i++) C.onSet(r, { now: i, day: 'd' + i, rows: [row(30, 0.62)] });
-    assert.ok(r.comp.base, 'the baseline is frozen after ' + P.baseN + ' words');
+    for (let i = 0; i < B; i++) C.onSet(r, { now: i, day: 'd' + i, rows: [at(0.55, 2)] });
+    assert.ok(r.comp.rb['2'] && r.comp.rb['2'].done, 'step 2\u2019s baseline is set after ' + P.baseN + ' words');
+    assert.equal(C.summary(r).toWindow, P.winN);
     let got = [];
-    for (let i = 0; i < k; i++) got = got.concat(C.onSet(r, { now: 100 + i, day: 'w1', rows: [row(30, 0.77)] }).marks);
+    for (let i = 0; i < k; i++) got = got.concat(C.onSet(r, { now: 100 + i, day: 'w1', rows: [at(0.85, 2)] }).marks);
     assert.equal(got.length, 0, 'one window passing is not a mark');
     assert.equal(r.comp.pass[1].n, 1);
-    for (let i = 0; i < k; i++) got = got.concat(C.onSet(r, { now: 200 + i, day: 'w1', rows: [row(30, 0.77)] }).marks);
+    for (let i = 0; i < k; i++) got = got.concat(C.onSet(r, { now: 200 + i, day: 'w1', rows: [at(0.85, 2)] }).marks);
     assert.equal(got.length, 0, 'a second window on the same sitting day does not confirm (B-15)');
-    for (let i = 0; i < k; i++) got = got.concat(C.onSet(r, { now: 300 + i, day: 'w2', rows: [row(30, 0.77)] }).marks);
+    for (let i = 0; i < k; i++) got = got.concat(C.onSet(r, { now: 300 + i, day: 'w2', rows: [at(0.85, 2)] }).marks);
     assert.equal(got.length, 1, 'the second window in a row on another day confirms mark 1');
-    assert.equal(got[0].kind, 'through'); assert.ok(/less than at your start/.test(got[0].text));
+    assert.equal(got[0].kind, 'through'); assert.ok(/when you first met them at the same step/.test(got[0].text));
+    // a player who moves up to a harder step, where surprises cost far more: that step sets its own baseline first, and
+    // its windows compare with it, so the climb alone reads neither worse nor better
+    const h = {};
+    for (let i = 0; i < 8; i++) C.onSet(h, { now: i, day: 'a' + i, rows: [at(0.62, 1)] });
+    const before = h.comp.wins.length;
+    for (let i = 0; i < 16; i++) C.onSet(h, { now: 100 + i, day: 'b' + i, rows: [at(0.42, 4, ['alarm'])] });
+    assert.ok(h.comp.rb['4'] && h.comp.rb['4'].done, 'step 4 has its own baseline');
+    assert.ok(h.comp.wins.length >= before + 6 && h.comp.wins.every((w) => Math.abs(w.g) < 1e-9), 'every window reads no change: ' + json(h.comp.wins.map((w) => w.g)));
+    assert.deepEqual(h.comp.marks, {});
+    // words without a step (older rows) keep a stratum of their own; a set's plain trials take its surprises' step
+    const s = {};
+    C.onSet(s, { now: 1, day: 'x', rows: [at(0.6, 3), { ev: null, c: 0, n: 0, e: 0, v: 0, rc: 20, m: 30, pe: 21.6, pv: 6.05, ok: 1 }] });
+    assert.equal(s.comp.rb['3'].m, 90, 'the plain trial\u2019s words joined step 3: ' + s.comp.rb['3'].m);
     // a player whose cost never changes: no mark
     const q = {};
-    for (let i = 0; i < 40; i++) C.onSet(q, { now: i, day: 'd' + i, rows: [row(30, 0.62)] });
+    for (let i = 0; i < 40; i++) C.onSet(q, { now: i, day: 'd' + i, rows: [at(0.62, 2)] });
     assert.deepEqual(q.comp.marks, {}, 'no mark without a change against the start');
     assert.ok(q.comp.wins.length > 3 && q.comp.wins.every((w) => Math.abs(w.g) < 1e-9), 'windows read no gain');
-  },
-  'composure marks: the window simulation behind the calibration in composure.js'(ES, assert) {
-    const C = ES.game.composure, P = C.P;
-    // 12 weeks × 4 sittings × P.calib through-words a sitting (a normal of twice as many words); the true cost of an event
-    // on a through-word is costAt(week); expectations at 0.77 (the plan without the event), normal at 0.72
-    function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
-    function run(costAt, seed) {
-      const r = {}, rand = rng(seed); let first = null;
-      for (let d = 0; d < 48; d++) {
-        const wk = d / 4, cst = costAt(wk), e = 0.77; let c = 0, rc = 0;
-        for (let i = 0; i < P.calib; i++) c += rand() < e - cst ? 1 : 0;
-        for (let i = 0; i < 2 * P.calib; i++) rc += rand() < 0.72 ? 1 : 0;
-        const rw = { ev: ['siren'], c, n: P.calib, e: P.calib * e, v: P.calib * e * (1 - e), rc, m: 2 * P.calib, pe: 2 * P.calib * 0.72, pv: 2 * P.calib * 0.72 * 0.28, ok: 1 };
-        const o = C.onSet(r, { now: d, day: 's' + d, rows: [rw] });
-        if (o.marks.length && first === null) first = wk;
-      }
-      return first;
-    }
-    const N = 400, flat = [], imp = [];
-    for (let s = 1; s <= N; s++) { flat.push(run(() => 0.15, s * 7 + 1)); imp.push(run((w) => 0.15 - 0.10 * Math.min(1, w / 6), s * 13 + 5)); }
-    const any = (a) => a.filter((x) => x !== null).length / N, med = (a) => { const b = a.filter((x) => x !== null).sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
-    const fp = any(flat), tp = any(imp);
-    console.log('    composure calibration: constant cost, a first mark in 12 weeks ' + (fp * 100).toFixed(1) + ' %; cost 15 → 5 points over 6 weeks ' + (tp * 100).toFixed(1) + ' %, median week ' + med(imp));
-    assert.ok(fp <= 0.12, 'false first marks stay rare: ' + fp);
-    assert.ok(tp >= 0.4, 'a real drop in cost earns a mark in most runs: ' + tp);
-    assert.ok(med(imp) >= 4 && med(imp) <= 9, 'within weeks: ' + med(imp));
-    assert.equal(P.calibFalse, '9 %'); assert.equal(P.calibTrue, 'half');      // the words in composure.js's header
-    assert.ok(Math.abs(fp - 0.09) < 0.03 && Math.abs(tp - 0.5) < 0.1, 'the header’s numbers match the simulation');
+    // a record from before the per-step windows keeps its totals and marks and starts its baselines afresh
+    const old = { comp: { at: 1, ev: 9, evk: { horn: 9 }, w: [5, 9], nm: [10, 14], base: { c: 1, n: 120 }, acc: { c: 1, n: 30 }, wins: [{ g: 0.1 }], pass: { 1: { n: 1 } }, marks: { 1: { c: 5, day: 'd', g: 0.1 } }, ms: { 10: 3 } } };
+    C.ensure(old);
+    assert.equal(old.comp.wv, P.wv); assert.equal(old.comp.base, undefined); assert.deepEqual(old.comp.rb, {}); assert.deepEqual(old.comp.wins, []);
+    assert.equal(old.comp.ev, 9); assert.ok(old.comp.marks[1], 'marks stay');
   },
   'no streak mechanics: the same sets with days skipped give the same composure, marks and pressure status; nothing counts days in a row'(ES, assert) {
     const C = ES.game.composure, sets = [];
-    for (let i = 0; i < 12; i++) sets.push([row(30, i < 4 ? 0.62 : 0.77)]);
+    for (let i = 0; i < 12; i++) sets.push([row(30, i < 4 ? 0.55 : 0.85)]);
     const daily = {}, gappy = {};
     sets.forEach((rows, i) => C.onSet(daily, { now: i * DAY, day: 'D' + i, rows: JSON.parse(json(rows)) }));
     let t = 0;

@@ -12,30 +12,32 @@
      too; §8.6: a claim only when the band clears zero). Each through-word is expected right at the plan's accuracy
      without the event (meta.planned + the event's planned cost), each normal word at the plan's accuracy, so a
      window's cost = (through right − expected)/n − (normal right − expected)/m: a player above or below the plan
-     everywhere does not read as composure, and the difficulty the engine picks cancels out. The first P.baseN
-     through-words of training sets and pressure runs are the baseline, frozen; later words fill windows of P.winN, one
-     after another, never overlapping. A window passes mark k when its cost is below the baseline's by at least
-     (k − 1)·P.step on the careful side (gain − P.z·SE, SE from the binomial variances of both windows); mark k is
-     confirmed when two windows, one right after the other, pass it and end on different sitting days (B-15), after
-     mark k − 1. A confirmed mark is never lost.
-     Calibration (a window simulation in tests/unit/game-v12.test.mjs with this code, 12 weeks of 4 sittings and
-     P.calib words a sitting): a player whose cost never changes earns a first mark in about P.calibFalse (9 %) of runs;
-     one whose cost falls by 10 of 15 points over six weeks in about P.calibTrue (half), at a median of about week 7. Marks come
-     slowly by design; events weathered and pressure runs give the quick feedback, and the Lab's Through check measures
-     carry-over to surprises never trained.
+     everywhere does not read as composure. Surprises differ by step (rung), so everything is compared at the same step
+     (RV12-science M6): each step has its own baseline, the first P.baseN through-words met at that step (with the normal
+     words of the same sets), frozen; once a step's baseline is set, its later words fill the current window (all steps
+     together) until it holds P.winN words; the window's gain is the precision-weighted mean over the steps it shares
+     with a baseline of (window cost − baseline cost). A window passes mark k when that gain beats (k − 1)·P.step on the
+     careful side (gain − P.z·SE, SE from the binomial variances); mark k is confirmed when two windows, one right after
+     the other, pass it and end on different sitting days (B-15), after mark k − 1. A confirmed mark is never lost.
+     Calibration (tests/unit/game-v12.test.mjs: windows over sittings resampled from the real engine's word counts and
+     steps, tests/sim/fixtures/composure-traces.json made by tests/sim/recovery.mjs): see P.calib*. Marks come slowly by
+     design; events weathered and pressure runs give the quick feedback, and the Lab's Through check measures carry-over
+     to surprises never trained.
    - Wild Night trials count toward events weathered and the words in all, never toward the windows (a night is eased
      and roved: R20 §5.3).
    - Pressure-run passes are composure marks too (pressure.js keeps the runs in the store's `pressure` record).
-   Record (game v6): comp = {at, ev, evk: {kind: n}, w: [caught, n], nm: [right, n], base: sums + {at, day}, acc: sums,
-   wins: [{at, day, n, g, se, cg}], pass: {k: {n, day}}, marks: {k: {c, day, g}}, ms: {events weathered milestone: at}};
-   sums = {c, n, e, v, rc, m, pe, pv}. */
+   Record (game v6): comp = {at, ev, evk: {kind: n}, w: [caught, n], nm: [right, n], wv: 2, rb: {step: sums + {at, day,
+   done}}, ra: {step: sums}, wn: words in the current window, wins: [{at, day, n, g, se, cg}], pass: {k: {n, day}},
+   marks: {k: {c, day, g}}, ms: {events weathered milestone: at}}; sums = {c, n, e, v, rc, m, pe, pv}; step '0' holds
+   rows without a step. A record from before wv 2 (one baseline over all steps) keeps its totals and marks and starts
+   its per-step baselines afresh. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
   ES.game = ES.game || {};
   // Parameters in one place (calibrated with the window simulation in tests/unit/game-v12.test.mjs)
-  var P = { baseN: 120, winN: 120, step: 0.05, z: 1.645, passes: 2, repair: 0.5, maxK: 6, keepWins: 12,
-    calib: 30, calibFalse: '9 %', calibTrue: 'half' };
+  var P = { baseN: 60, winN: 60, step: 0.05, z: 2.054, passes: 2, repair: 0.5, maxK: 6, keepWins: 12, wv: 2,
+    calibWeeks: 26, calibFalse: '—', calibTrue: '—' };
   var WEATHERED = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
   var KIND_NAMES = { siren: ['siren', 'sirens'], horn: ['car horn', 'car horns'], alarm: ['alarm', 'alarms'], impact: ['crash', 'crashes'], cheer: ['cheer', 'cheers'],
     laugh: ['burst of laughter', 'bursts of laughter'], shout: ['shout', 'shouts'], callout: ['name called out', 'names called out'], jump: ['crowd jump', 'crowd jumps'] };
@@ -47,14 +49,18 @@
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
   function sums() { var o = {}; SUMS.forEach(function (k) { o[k] = 0; }); return o; }
   function addTo(a, b) { SUMS.forEach(function (k) { a[k] = r3((a[k] || 0) + (num(b[k]) ? b[k] : 0)); }); return a; }
-  function blank() { return { at: 0, ev: 0, evk: {}, w: [0, 0], nm: [0, 0], base: null, acc: sums(), wins: [], pass: {}, marks: {}, ms: {} }; }
+  function blank() { return { at: 0, ev: 0, evk: {}, w: [0, 0], nm: [0, 0], wv: P.wv, rb: {}, ra: {}, wn: 0, wins: [], pass: {}, marks: {}, ms: {} }; }
   function ensure(r) {
     var c = r.comp;
     if (!c || typeof c !== 'object' || Array.isArray(c)) c = r.comp = blank();
+    // a record from before the per-step windows (wv 2): totals and marks stay, the windows start afresh
+    if (c.wv !== P.wv) { delete c.base; delete c.acc; c.rb = {}; c.ra = {}; c.wn = 0; c.pass = {}; c.wins = []; c.wv = P.wv; }
     var b = blank();
-    Object.keys(b).forEach(function (k) { if (c[k] === undefined || c[k] === null && k !== 'base') c[k] = b[k]; });
+    Object.keys(b).forEach(function (k) { if (c[k] === undefined || c[k] === null) c[k] = b[k]; });
     if (!Array.isArray(c.w) || c.w.length !== 2) c.w = [0, 0];
     if (!Array.isArray(c.nm) || c.nm.length !== 2) c.nm = [0, 0];
+    ['rb', 'ra', 'pass', 'marks', 'ms', 'evk'].forEach(function (k) { c[k] = obj(c[k]); });
+    if (!num(c.wn)) c.wn = 0;
     return c;
   }
 
@@ -77,6 +83,7 @@
     row.ev = null;
     if (isEvent(trial)) {
       row.ev = m.ev.list.map(function (e) { return e && typeof e.kind === 'string' ? e.kind : 'event'; });
+      if (num(m.ev.rung)) row.rg = m.ev.rung;                          // the surprise step: windows compare at the same step
       var tags = Array.isArray(m.tags) ? m.tags : null, half = result.act === 'again' || result.act === 'lean' ? P.repair : 1, tc = 0, tn = 0, cc = 0, cn = 0;
       if (tags && slots.length) {
         tags.forEach(function (t, i) {
@@ -100,11 +107,14 @@
   }
 
   // ---- the window rule
-  /** A window's cost against the plan (the general distance from the plan taken out) and its variance; null if empty. */
+  /** A window's cost against the plan (the general distance from the plan taken out) and its variance; null if empty.
+      The variance comes from the share actually right (smoothed: (right + 1)/(words + 2)), never below the plan's: a
+      step whose surprises cost a lot moves the share toward one half, where words vary most (RV12-science M6: with the
+      plan's variance alone, costly steps passed windows too often). */
   function cost(w) {
     if (!w || !(w.n > 0)) return null;
-    var a = (w.c - w.e) / w.n, va = w.v / (w.n * w.n);
-    if (w.m > 0) { a -= (w.rc - w.pe) / w.m; va += w.pv / (w.m * w.m); }
+    var po = (w.c + 1) / (w.n + 2), a = (w.c - w.e) / w.n, va = Math.max(w.v / w.n, po * (1 - po)) / w.n;
+    if (w.m > 0) { var qo = (w.rc + 1) / (w.m + 2); a -= (w.rc - w.pe) / w.m; va += Math.max(w.pv / w.m, qo * (1 - qo)) / w.m; }
     return { a: a, va: va };
   }
   /** Gain of window w over the baseline b: {g, se, cg} (cg = the careful side), or null. */
@@ -115,10 +125,26 @@
     var g = x.a - y.a, se = Math.sqrt(x.va + y.va);
     return { g: r3(g), se: r3(se), cg: r3(g - p.z * se) };
   }
+  /** Gain of a window over the baselines at the same steps (ra, rb: {step: sums}): the precision-weighted mean over the
+      steps the window shares with a set baseline. {g, se, cg, n} or null. */
+  function gainSteps(ra, rb, p) {
+    p = p || P;
+    var num0 = 0, den = 0, n = 0;
+    Object.keys(ra || {}).forEach(function (k) {
+      var b = rb && rb[k], x = cost(ra[k]), y = b && b.done ? cost(b) : null;
+      if (!x || !y) return;
+      var v = x.va + y.va;
+      if (!(v > 0)) return;
+      num0 += (x.a - y.a) / v; den += 1 / v; n += ra[k].n;
+    });
+    if (!(den > 0)) return null;
+    var g = num0 / den, se = Math.sqrt(1 / den);
+    return { g: r3(g), se: r3(se), cg: r3(g - p.z * se), n: n };
+  }
   /** A finished window (inside onSet): passes and confirmations. Returns the marks confirmed. */
-  function closeWindow(c, w, now, day, p) {
-    var gn = gain(w, c.base, p), out = [];
-    c.wins = (c.wins || []).concat([{ at: now, day: day, n: w.n, g: gn ? gn.g : null, se: gn ? gn.se : null, cg: gn ? gn.cg : null }]).slice(-p.keepWins);
+  function closeWindow(c, ra, now, day, p) {
+    var gn = gainSteps(ra, c.rb, p), out = [];
+    c.wins = (c.wins || []).concat([{ at: now, day: day, n: gn ? gn.n : 0, g: gn ? gn.g : null, se: gn ? gn.se : null, cg: gn ? gn.cg : null }]).slice(-p.keepWins);
     if (!gn) return out;
     for (var k = 1; k <= p.maxK; k++) {
       if (c.marks[k]) continue;
@@ -134,7 +160,7 @@
     return out;
   }
   function markOf(k, m) {
-    var t = k === 1 ? 'Surprises cost you less than at your start' : 'Surprises cost you at least ' + Math.round((k - 1) * P.step * 100) + ' points of accuracy less than at your start';
+    var t = k === 1 ? 'Surprises cost you less than when you first met them at the same step' : 'Surprises cost you at least ' + Math.round((k - 1) * P.step * 100) + ' points of accuracy less than when you first met them at the same step';
     return { kind: 'through', k: k, at: m.c, name: 'Composure mark ' + k, text: t + ': two windows of ' + P.winN + ' words through surprises, one right after the other, read on the careful side.' };
   }
 
@@ -177,16 +203,25 @@
     WEATHERED.forEach(function (x) { if (before < x && c.ev >= x && !c.ms[x]) { c.ms[x] = now; out.weathered = { total: c.ev, milestone: x }; } });
     if (!out.weathered) out.weathered = { total: c.ev, milestone: null };
     if (!learn) return out;
-    // windows: the baseline first, then windows one after another; a set's rows go in their order
+    // windows at the same step: a set's rows go in their order; its words without a surprise take the step of its
+    // surprises; each step's first p.baseN through-words (and the normal words with them) are its baseline, frozen;
+    // later words fill the current window until it holds p.winN words
+    var setStep = rows.filter(function (x) { return x.ev && num(x.rg); }).map(function (x) { return x.rg; })[0];
     rows.forEach(function (x) {
       if (!x.ok) return;
-      addTo(c.acc, x);
-      if (!c.base) { if (c.acc.n >= p.baseN) { c.base = addTo(sums(), c.acc); c.base.at = now; c.base.day = day; c.acc = sums(); } return; }
-      if (c.acc.n >= p.winN) {
-        var w = c.acc;
-        c.acc = sums();
+      var k = String(num(x.rg) ? x.rg : num(setStep) ? setStep : 0), b = c.rb[k] = c.rb[k] || sums();
+      if (!b.done) {
+        addTo(b, x);
+        if (b.n >= p.baseN) { b.done = true; b.at = now; b.day = day; }
+        return;
+      }
+      var a = c.ra[k] = c.ra[k] || sums();
+      addTo(a, x); c.wn = (c.wn || 0) + (x.n || 0);
+      if (c.wn >= p.winN) {
+        var w = c.ra;
+        c.ra = {}; c.wn = 0;
         var got = closeWindow(c, w, now, day, p);
-        out.window = gain(w, c.base, p);
+        out.window = gainSteps(w, c.rb, p);
         out.marks = out.marks.concat(got);
       }
     });
@@ -200,9 +235,14 @@
     Object.keys(obj(c.marks)).forEach(function (k) { var m = c.marks[k]; if (m && num(m.c)) ms.push(markOf(+k, m)); });
     passes(pressureRec).forEach(function (x) { ms.push(x); });
     ms.sort(function (a, b) { return a.at - b.at; });
-    var w = Array.isArray(c.w) ? c.w : [0, 0], nm = Array.isArray(c.nm) ? c.nm : [0, 0], acc = obj(c.acc);
+    var w = Array.isArray(c.w) ? c.w : [0, 0], nm = Array.isArray(c.nm) ? c.nm : [0, 0], per = c.wv === P.wv ? obj(c.rb) : {};
+    // base: the first step whose baseline is set; toBase: words still needed by the baseline of the step met last
+    var steps = Object.keys(per).map(function (k) { var b = obj(per[k]); return { step: +k, n: b.n || 0, done: !!b.done, at: b.at || null }; });
+    var done = steps.filter(function (s) { return s.done; }).sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+    var open = steps.filter(function (s) { return !s.done; }).sort(function (a, b) { return b.step - a.step; })[0];
     return { ev: c.ev | 0, evk: obj(c.evk), through: { c: w[0] || 0, n: w[1] | 0 }, normal: { right: nm[0] | 0, n: nm[1] | 0 }, marks: ms,
-      base: c.base ? { n: c.base.n, at: c.base.at } : null, toBase: c.base ? 0 : Math.max(0, P.baseN - (acc.n | 0)), toWindow: c.base ? Math.max(0, P.winN - (acc.n | 0)) : null,
+      base: done.length ? { n: done[0].n, at: done[0].at, steps: done.length } : null, steps: steps.sort(function (a, b) { return a.step - b.step; }),
+      toBase: open ? Math.max(0, P.baseN - open.n) : done.length ? 0 : P.baseN, toWindow: done.length ? Math.max(0, P.winN - (c.wn | 0)) : null,
       wins: Array.isArray(c.wins) ? c.wins.slice() : [] };
   }
   /** Pressure runs passed (counted ones), as composure marks. */
@@ -223,7 +263,7 @@
   function kindWords(kind, n) { var w = KIND_NAMES[kind] || [kind, kind + 's']; return n + ' ' + (n === 1 ? w[0] : w[1]); }
   function weatheredText(n) { return n + (n === 1 ? ' surprise' : ' surprises') + ' weathered'; }
 
-  ES.game.composure = { P: P, WEATHERED: WEATHERED, KIND_NAMES: KIND_NAMES, blank: blank, ensure: ensure, rowOf: rowOf, expected: expected, isEvent: isEvent, cost: cost, gain: gain,
+  ES.game.composure = { P: P, WEATHERED: WEATHERED, KIND_NAMES: KIND_NAMES, blank: blank, ensure: ensure, rowOf: rowOf, expected: expected, isEvent: isEvent, cost: cost, gain: gain, gainSteps: gainSteps,
     noteTrial: noteTrial, takePending: takePending, onSet: onSet, summary: summary, passes: passes, markOf: markOf, throughText: throughText, kindWords: kindWords,
     weatheredText: weatheredText, sums: sums, _reset: function () { pending = []; } };
 })(typeof window !== 'undefined' ? window : globalThis);
