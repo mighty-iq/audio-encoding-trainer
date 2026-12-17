@@ -8,8 +8,8 @@
 <meta name="description" content="What Earshot trains, how to train with it, how it measures carry-over, and the research behind each choice.">
 <!-- Earshot player guide. Text and figures: CC BY-SA 4.0, the Chimera community (LICENSE-TEXTS.md). Rendered to
      docs/Earshot-Guide.pdf by tools/build-pdf.py; figures come from tools/shots.py (simulated players only).
-     Research claims come from docs/research/R1-R6 and docs/research/v1.1/R7-R13 at the strength each note's
-     reading-depth tag allows; numbers
+     Research claims come from docs/research/R1-R6, docs/research/v1.1/R7-R13 and docs/research/v1.2/R18-R20 at the
+     strength each note's reading-depth tag allows; numbers
      about the app come from the code (tools/build-pdf.py FACTS lists the line behind each). Only links to https
      addresses or to #ids in this file. -->
 <link rel="stylesheet" href="guide.css">
@@ -18,7 +18,7 @@
 
 <!-- ============================================================ cover -->
 <section class="cover" aria-label="Cover">
-  <div class="top"><span class="kicker">Earshot · player guide</span><span class="kicker">Version 1.1.0 · 8 December 2026</span></div>
+  <div class="top"><span class="kicker">Earshot · player guide</span><span class="kicker">Version 1.2.0 · 17 December 2026</span></div>
   <div class="field">
     <svg viewBox="0 0 300 230" role="img" aria-label="An earshot field: you at the centre, one voice to follow in red, three other voices in blue, range rings at 1, 2, 4 and 8 metres">
       <g fill="none" stroke="#15171B">
@@ -87,7 +87,7 @@
   <div class="figrow" style="gap: 7mm">
     <div class="panel" style="flex: 1 1 0; margin: 0">
       <h3>About this guide</h3>
-      <p class="small">Every research claim here comes from the project's research notes, which record how much of each source we read: the full text, the abstract only, or a report of it in another paper. The references carry the same tags, and where a claim rests on an abstract or a second-hand report the text says so. Every number about the app matches its code (version 1.1.0).</p>
+      <p class="small">Every research claim here comes from the project's research notes, which record how much of each source we read: the full text, the abstract only, or a report of it in another paper. The references carry the same tags, and where a claim rests on an abstract or a second-hand report the text says so. Every number about the app matches its code (version 1.2.0).</p>
       <p class="small">The pictures show the app on a phone with a simulated player: a learner trained through the app’s own engine and game layer in simulation, five and a half weeks of daily play. Their numbers belong to no real person.</p>
     </div>
     <div class="panel" style="flex: 1 1 0; margin: 0">
@@ -809,7 +809,7 @@
   </ul>
   <p>The allowance is for the drift that repeating a check-in brings by itself, even with new sentences each time (about 0.1 to 0.2 dB a session in <a class="cite" href="#r-yund2010">Yund &amp; Woods 2010</a>): 0.05 dB for each day with a measured check-in since your baseline for Matrix and Rooms, 0.1 dB for Two voices and Open sentences.</p>
   <div class="figrow wide">
-    <figure class="crop" style="flex: 0 0 72mm"><img src="figures/lab-trend.png" alt="The Matrix trend card, tagged close to training: A clear gain, +1.4 dB, likely range +0.5 dB to +2.3 dB, with a chart of runs over four weeks and a rising trend line above the baseline"><figcaption><span class="label">Figure 12 · A Matrix trend card</span>A simulated player whose true threshold improved 0.4 dB a week, with 0.55 dB of noise per run. The hollow dots are the two practice runs; the line and band are the trend and its likely range.</figcaption></figure>
+    <figure class="crop" style="flex: 0 0 72mm"><img src="figures/lab-trend.png" alt="The Matrix trend card, tagged close to training: A clear gain, +1.4 dB, likely range +0.5 dB to +2.3 dB, with a chart of runs over four weeks and a rising trend line above the baseline"><figcaption><span class="label">Figure 13 · A Matrix trend card</span>A simulated player whose true threshold improved 0.4 dB a week, with 0.55 dB of noise per run. The hollow dots are the two practice runs; the line and band are the trend and its likely range.</figcaption></figure>
     <div class="panel" style="flex: 1 1 0; margin: 0">
       <h4>How to read the card</h4>
       <ul class="dash small">
@@ -857,7 +857,7 @@
   <div class="col">
 
   <h2 id="game-level">1. The Earshot level</h2>
-  <figure class="side phone"><img src="figures/progress.png" alt="The Progress screen: Your level 12 ± 1 with what it counts, this week’s sittings and the season, then skill meters: Crowd with 4 rungs and a full bar for a rung seen on one day, Far with 3 rungs and a bar toward its next one"><figcaption><span class="label">Figure 13 · Progress</span>Your level, what it counts and how sure it is today; then a meter per exercise: its rungs, and a bar toward the next one, read from your recent trials on the careful side. A simulated player after five and a half weeks.</figcaption></figure>
+  <figure class="side phone"><img src="figures/progress.png" alt="The Progress screen: Your level 12 ± 1 with what it counts, this week’s sittings and the season, then skill meters: Crowd with 4 rungs and a full bar for a rung seen on one day, Far with 3 rungs and a bar toward its next one"><figcaption><span class="label">Figure 14 · Progress</span>Your level, what it counts and how sure it is today; then a meter per exercise: its rungs, and a bar toward the next one, read from your recent trials on the careful side. A simulated player after five and a half weeks.</figcaption></figure>
   <p>Your <b>Earshot level</b> counts the rungs you handle now: steps on each exercise’s ladders in real units (decibels, metres, seconds of echo, line quality), such as “Equal footing” when you follow a voice as loud as the others or “Across the room” in Far; the venues you master on the night out, with their encores; and the Trace ceilings you finish in Seek. A rung counts when your most recent scored trials of that exercise (up to the last 150) show it on the careful side, the one-sided 98 % bound, on two different days within three weeks, the second time on mostly new trials. Trials that memory could answer, “not there” checks, answers set aside as too fast, listen-only items, warm-ups and fixed sets such as yardsticks and the daily minute are left out, and so, since 1.2, are trials with a surprise, Storm sets and Wild Night. A Trace ceiling counts when, among your last 12 boards, at least two at that level or harder were finished and most of those played there. A rung once counted is never taken away.</p>
   <p>The level describes what you handle, not how far you have come. It rises when you climb, and also when you first play an exercise or meet a new condition and your trials show what you already handle; whether you improved is for the Lab’s check-ins to say (chapter 6). Each exercise’s first week reads “measuring”; then the app says once how many rungs that week showed, and your level appears. A break never lowers the number: the level carries a ± band instead, which widens with the weeks an exercise has gone untrained, beyond a grace week, and narrows as soon as you train it again. When an independent reviewer re-checked a late 1.1 build, before its last round of fixes, with five simulated runs of 12 players who were not improving and 12 who were, each over 56 days, at most 4.2 % of players held a counted rung that their true ability did not support, on any check day. In those runs the improving players’ median level rose by 9 to 11 rungs from day 14 to day 56; the others gained rungs too, from 2 to 3.5 at day 14 to 8 to 10.5 at day 56, mostly as they met exercises and conditions for the first time. That is why the level states what you handle and leaves change to the Lab.</p>
 
@@ -878,7 +878,7 @@
   <h2 id="game-map">5. The night out</h2>
   <p>The map holds twelve venues on three lines that leave from you: <b>Many voices</b> (café, restaurant, bar, house party, club, concert), <b>Far and echoey</b> (lecture hall, park, station, stadium, cathedral) and the <b>Phone line</b>. Each venue is a family of listening conditions, and each shows <b>your earshot</b> there: the level at which you get about 7 in 10 right with the venue’s other dials set as they are there, in dB, metres or line quality. It is read on the careful side, a level the model is 90 % sure you reach, and never beyond the hardest level of that dial you have actually heard.</p>
   <div class="figrow wide">
-    <figure class="crop" style="flex: 0 0 72mm"><img src="figures/map.png" alt="The Night out map: lines of venues fanning out from you, Many voices to the right from café to concert, Far and echoey to the left from lecture hall to cathedral, and the phone line below; the open venues show 0 dB (top) at the café and the restaurant, +7 dB at the bar, not yet at the lecture hall and a dash at the phone line; the next venues, House party and Park, show their marks of +3 dB or lower and 2 m or more"><figcaption><span class="label">Figure 14 · The night out</span>A simulated player with 5 of 12 venues open. Each number is that player’s earshot at the venue; a ring is the next venue on its line, dotted venues come later.</figcaption></figure>
+    <figure class="crop" style="flex: 0 0 72mm"><img src="figures/map.png" alt="The Night out map: lines of venues fanning out from you, Many voices to the right from café to concert, Far and echoey to the left from lecture hall to cathedral, and the phone line below; the open venues show 0 dB (top) at the café and the restaurant, +7 dB at the bar, not yet at the lecture hall and a dash at the phone line; the next venues, House party and Park, show their marks of +3 dB or lower and 2 m or more"><figcaption><span class="label">Figure 15 · The night out</span>A simulated player with 5 of 12 venues open. Each number is that player’s earshot at the venue; a ring is the next venue on its line, dotted venues come later.</figcaption></figure>
     <div class="panel" style="flex: 1 1 0; margin: 0">
       <h4>Reading the map</h4>
       <ul class="dash small">
@@ -896,7 +896,7 @@
   <p>Earshot’s training voices are a cast of named characters, each with a role at one of the venues. A cast card fills in when you meet its voice, and it turns “known” once you have picked that voice out by ear three times in Voices. Each card says what the voice is, such as US English or a voice from a French model reading English, and synthetic voices are labelled as synthetic. The cast grows as you train, up to 38 voices (chapter 4, Voices).</p>
 
   <h2 id="game-growth">7. Results in real units</h2>
-  <figure class="side phone"><img src="figures/results.png" alt="The top of the Results screen after a Crowd set: 9 of 12 answers right; 4 of 6 trials fully right, 1 partly right; a row of six marks with one half-shaded"><figcaption><span class="label">Figure 15 · Results after a set</span>Two answers a trial, so the headline counts answers and the line below counts trials; the half-shaded mark is the partly right trial. A simulated player, answers given by script.</figcaption></figure>
+  <figure class="side phone"><img src="figures/results.png" alt="The top of the Results screen after a Crowd set: 9 of 12 answers right; 4 of 6 trials fully right, 1 partly right; a row of six marks with one half-shaded"><figcaption><span class="label">Figure 16 · Results after a set</span>Two answers a trial, so the headline counts answers and the line below counts trials; the half-shaded mark is the partly right trial. A simulated player, answers given by script.</figcaption></figure>
   <p>Results come between sets, never during them, and in units that mean something. The headline counts what you got right: where each trial asks for two or more answers, it counts answers, the line below counts trials, and a partly right trial gets a half-shaded mark in the row. Answers set aside as reflex taps are left out of the counts, and the screen says so. A line names the levels the set played (“Played: The voice you follow vs the others: +6 dB”), and a dial whose estimate moved at least one step harder, to a level you were tested at, gets a line with its old and new level (Distance, from 4 m to 6 m). Rungs mark abilities, never time spent: “Tuning in” when you follow a voice about 7 times in 10 with the two voices 3 dB apart, either one louder, and “Equal footing” when they are equally loud. A rung newly counted is named as a fact (“You handled: Equal footing”), at most three after a set, the rest in Progress, and you see only the next rung for each dial, never a wall of locked badges. Now and then a surprise first appears, the first right answer at a level harder than any before (after the measuring week, at most one a session, never random). A personal best, a rung, a season’s end or an export is a natural moment for an invitation to the Discord community, never more than one card on a screen.</p>
 
   <h2 id="game-weekly">8. The weekly night out</h2>
@@ -967,7 +967,7 @@
   <p>All audio was rendered or converted at build time; no speech synthesiser or recogniser ships with the app. <code>LICENSES-ASSETS.md</code> in the repository and <b>About › Credits</b> in the app hold the full notices and a generated list of exactly what each build ships.</p>
   </div>
   <table class="compact" id="tab-assets">
-    <caption>Table 6 · Sources of Earshot's sounds</caption>
+    <caption>Table 8 · Sources of Earshot's sounds</caption>
     <thead><tr><th style="width: 27%">Source</th><th style="width: 17%">Licence</th><th style="width: 23%">Used for</th><th>Attribution</th></tr></thead>
     <tbody>
       <tr><td><b>Kokoro-82M</b> v1.0 by hexgrad (ONNX export of the kokoro-onnx project)</td><td>Apache License 2.0 (model weights)</td><td>Synthetic voices: US and UK English, and voices of other languages reading English; from 1.2 also names called out and short shouts at raised effort, and talkers of Spanish, French, Italian, Portuguese, Hindi, Japanese and Mandarin models speaking five of those languages in the crowd beds</td><td>Speech synthesised with Kokoro-82M by hexgrad, Apache License 2.0. Its model card says the training data were permissive or public-domain audio plus synthetic audio from commercial synthesisers.</td></tr>
@@ -1164,7 +1164,7 @@
   <div class="figrow" style="margin-top: 22mm">
     <div class="panel" style="flex: 1 1 0; margin: 0"><h4>Play</h4><p class="small"><span data-url="pages">The web version (GitHub Pages)</span>, or the single file <code>earshot.html</code>, offline on any device.</p></div>
     <div class="panel" style="flex: 1 1 0; margin: 0"><h4>Source</h4><p class="small"><span data-url="repo">The Earshot repository on GitHub</span>: code (MIT), texts and this guide (CC BY-SA 4.0), research notes.</p></div>
-    <div class="panel" style="flex: 1 1 0; margin: 0"><h4>This guide</h4><p class="small">Version 1.1.0, 8 December 2026 (UTC), at <span data-url="guide">the Pages site, under docs</span>. Text and figures © 2026 the Chimera community, <a class="ext" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p></div>
+    <div class="panel" style="flex: 1 1 0; margin: 0"><h4>This guide</h4><p class="small">Version 1.2.0, 17 December 2026 (UTC), at <span data-url="guide">the Pages site, under docs</span>. Text and figures © 2026 the Chimera community, <a class="ext" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p></div>
   </div>
 </section>
 
