@@ -66,6 +66,7 @@ PACK_EXERCISES = {
     'music': ['crowd', 'echo', 'far'],
     'scenes': ['crowd', 'echo', 'far'],
     'conversation2': ['conversation'],                # 1.2 B-04: the exchanges written for 1.2
+    'rooms2': ['far'],                                # 1.2 D2 fallback: synthesised rooms (synth_rooms.py), web-only
 }
 
 
@@ -76,7 +77,7 @@ PACK_WHAT = {
     'crowds': 'the crowds speaking other languages',
     'music': 'the music beds',
     'scenes': 'the party and bar scenes',
-    'rooms2': 'the synthesised rooms added in 1.2',
+    'rooms2': 'the synthesised rooms',
 }
 
 

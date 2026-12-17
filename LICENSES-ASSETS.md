@@ -46,6 +46,12 @@ Not used: the HybridReverb2 impulse-response database (CC BY-SA 4.0) was checked
 notes say the responses were generated with an auralisation program, so they are simulated rather than measured
 rooms.
 
+## Synthesised rooms (1.2)
+
+| Source | Licence | What we used | Attribution |
+|---|---|---|---|
+| Room responses simulated by `tools/audio/synth_rooms.py` with pyroomacoustics 0.10.1 (image sources and ray tracing) | MIT (code and the responses it writes) | 20 responses of eight shoebox rooms of loud places (bar, restaurant, canteen, café, station concourse, living room, sports hall, shop) at 1 to 15 m, walls absorbing what each room's reverberation time needs; marked `room.synthetic` in `data/manifest.js` and never called measured. In the web version only (pack `rooms2`): the single offline file leaves them out, and no player's held-out rooms come from them. Used because no second measured database could be fetched from the build machine | "Room responses synthesised for this app (pyroomacoustics, MIT); simulations, not measurements." |
+
 ## Fonts
 
 | Font | Licence | Files |
@@ -63,6 +69,7 @@ rooms.
 | NVIDIA Parakeet TDT 0.6B v2 (int8, sherpa-onnx export; weights CC BY 4.0 by NVIDIA, who do not endorse this project), Whisper base.en (sherpa-onnx export; MIT) | CC BY 4.0 / MIT (models), sherpa-onnx Apache-2.0 | Build time: checking that every clip says its text |
 | onnxruntime, onnx, kokoro-onnx, numpy, scipy, soundfile, ffmpeg/libmp3lame | MIT / Apache-2.0 / BSD / LGPL | Build time: running the models, signal processing, MP3 encoding |
 | pyworld (WORLD vocoder by Masanori Morise) | MIT (pyworld) / modified BSD (WORLD) | Build time (1.2): raising the vocal effort of the called-out names and shouts (pitch, spectral tilt, breathiness) |
+| pyroomacoustics 0.10.1 (Copyright (c) 2014-2017 EPFL-LCAV) | MIT | Build time (1.2): simulating the synthesised rooms above; nothing of it ships |
 | wordfreq 3.1.1 (Robyn Speer; word frequencies from subtitles, Wikipedia, books and the web) | code Apache-2.0; data CC BY-SA 4.0 | Build time only (1.1): keeping open-set LibriVox sentences to words common in today's English (Zipf frequency at least 3.0), and choosing common words for the options (Zipf at least 3.2) and the real-word list (at least 2.5) in `data/phon.js`; no frequency numbers ship |
 
 `data/phon.js` (1.1) is generated from the three word sources above by `tools/audio/phon.py`: for every word the
@@ -86,18 +93,19 @@ The table below is generated from `data/manifest.js` by `tools/audio/report.py` 
 current build ships; a source that is not listed there is not in the build.
 
 <!-- ships:start -->
-_What ships in this build (generated 2026-12-17 14:39 UTC)._
+_What ships in this build (generated 2026-12-17 15:40 UTC)._
 
 | Source | Licence | Clips | Seconds | Packs | Use |
 |---|---|---|---|---|---|
-| Kokoro-82M v1.0 by hexgrad | Apache-2.0 | 1363 | 2974 | babble, cast, conversation, conversation2, crowds, events, probe, starter, strange, strange-a, words2 | Lab probes and training |
-| Piper voice en_US-libritts-high, trained on LibriTTS | CC BY 4.0 (training data) | 1320 | 2381 | babble, cast, conversation, conversation2, echo, far, far-a, probe-weekly, repair, strange, strange-a | Lab probes and training |
+| Kokoro-82M v1.0 by hexgrad | Apache-2.0 | 1358 | 2967 | babble, cast, conversation, conversation2, crowds, events, probe, starter, strange, strange-a, words2 | Lab probes and training |
+| Piper voice en_US-libritts-high, trained on LibriTTS | CC BY 4.0 (training data) | 1320 | 2383 | babble, cast, conversation, conversation2, echo, far, far-a, probe-weekly, repair, strange, strange-a | Lab probes and training |
 | AudioMNIST (Becker et al.) | MIT | 80 | 51 | probe | Lab probes |
 | CREMA-D (Cao et al., 2014) | ODbL 1.0 / DbCL 1.0 | 81 | 202 | probe | Lab probes |
 | LibriVox recordings via the Microsoft DNS Challenge data | Public domain | 119 | 362 | babble, natural, probe-open | Lab probes and training |
 | DEMAND noise database via Microsoft MS-SNSD | CC BY-SA 3.0 | 31 | 1810 | beds, beds-a, probe | Lab probes and training |
 | Freesound clips via Microsoft MS-SNSD | CC0 1.0 | 5 | 300 | beds, beds-a | training |
 | Aachen Impulse Response (AIR) database, RWTH Aachen University, via OpenSLR 28 | Apache-2.0 (OpenSLR 28 package; AIR itself: MIT) | 20 | 21 | rooms | training |
+| tools/audio/synth_rooms.py with pyroomacoustics 0.10.1 | MIT | 20 | 23 | rooms2 | training |
 | Kevin MacLeod (incompetech.com), via the librosa example data (github.com/librosa/data) | CC BY 3.0 | 2 | 118 | music | training |
 | Brahms, Hungarian Dance No. 5, performed by the US Army Strings, via Musopen and the librosa example data | Public domain | 1 | 40 | music | training |
 | ChoraleBricks multitrack dataset (Balke, Berndt & Mueller, TISMIR 2025), via the librosa example data | CC BY 4.0 | 1 | 30 | music | training |

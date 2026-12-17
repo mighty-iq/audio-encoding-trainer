@@ -395,6 +395,10 @@ Event speech (plan B1; contract §2.2 kinds `callout`, `shout`; content_events.p
   "overhears") by eight cast voices, four of each sex, two per sex from each Crowd cohort (af_heart, bf_emma, af_nova,
   af_sky; am_michael, bm_george, am_onyx, am_echo). Kept 313 of 384 on the first pass (bare 91, hey 101, over 121);
   every call sign has 7-8 voices of both sexes (harper 7). Shouts: ten friendly lines by the same voices, 74 of 80.
+  A retry pass (the 1.1 call-sign fixes: the breathy release after the last word cut, then 0.15 s before each word,
+  both wordings) gave every dropped item of the shipped voices one more chance. Shipped (B-06: six voices, bf_emma and
+  am_onyx left out; B-11: five fragile "hey" takes set aside): 254 callouts, every call sign in three voices of each
+  sex and all three wordings, and 58 shouts; pack 'events' 312 clips, 387 s, 0.886 MB of MP3 (1.193 MB of JS).
 - Rules (content_events.check): no word that an exercise with events asks for or offers (answers, written and
   sound-alike options, call signs, cast and caller names, numbers, Lab matrix words: answer_words()), no alarm or
   distress wording, every word in CMUdict; no near-match with a Lab probe sentence (probe_near.scan).
@@ -434,8 +438,8 @@ loop (Mihai Sorohan, CC BY 3.0, used in one scene). Rejected: "Choice", "Pistach
 Four beds (58.5, 60, 40.5 and 30 s): quiet head and tail cut (trim_quiet), level ridden like a venue's sound system
 (ride: 60 % of a 1-s envelope's change taken away, at most +-10 dB; the Brahms excerpt's 0.5-s levels spread 8.3 dB
 before, 2.7 dB after), looped. Category 'music', tags music:instrumental and genre:<jazz|orchestral|strings|wind>.
-No clean piece with singing was reachable: ccmixter.org requested (requests.md); procedural music with TTS vocals
-waits for the owner's answer.
+No clean piece with singing was reachable: ccmixter.org was requested (requests.md 2026-12-10) and not opened. The
+brief's fallback, procedural music with TTS vocals, was not built in 1.2 (open; see the progress note).
 
 Party and bar scenes (plan D1; scenes.py): seven 60-s scenes (jazz bar, pub, wine bar, restaurant, beer hall, café
 terrace: category 'bar'; house party: 'party', beside the 1.1 party bed) from CC0 crowd recordings no 1.1 bed uses
@@ -445,6 +449,41 @@ noise below 7.5 kHz, 0.5-2 events a second, +-6 dB) and synthetic rooms (RT60 0.
 (L10 / L50 / L90 of 125-ms frames in dB re its RMS, the spread of 0.5-s levels, the spectral centroid) and each scene
 `mix` (each part's RMS in dB re the scene): babble -0.2 to -3.1 dB, music -3.1 to -9.9 dB, clatter -11.8 to -18.0 dB;
 L10 +2.3 to +3.4 dB, L90 -3.4 to -6.0 dB, spread 1.4-2.7 dB, peaks at most -4.6 dBFS.
+
+Conversation (B-04; content_conversation12.py; R14, R17): 64 exchanges written for 1.2 (conv-070 to conv-133, 134
+questions) in pack 'conversation2' (web-only), voiced like 1.1's (render_conversation.py; every turn heard word for
+word on its MP3). Every new question stayed practice until the lead's isolated blind readers (sheets from
+conv_blind.py, one question per exchange per sheet): two fresh reader sets scored 0.381 and 0.373 against chance 0.250;
+the 44 questions both sets got right are practice for good (content_conversation12.PRACTICE), the other 90 scored, so
+211 questions in 121 exchanges are scored and 9 exchanges are listen-only (5 of them new). With the 90 scored, the house
+option-geometry responders of tests/unit/engine-conv.test.mjs beat chance inside talker classes (the longest option
+0.293 overall; by class the shortest 0.292, the phonetic hub 0.298, the most typical spelling 0.30): the one unsaid
+written option of 22 new questions was chosen again from a written pool of the same kind (no audio change), and every
+bin of that test is now within chance + 0.015 (low ones only where their opposite stays within chance + 0.02);
+tests/sim/conversation.mjs passes (a word-catcher 0.339 against its bound 0.35; who said it at chance in every class).
+The final blind check runs on the scored questions as committed (conv_blind.py --scored: sheets of 59, 30 and 1).
+
+Synthesised rooms (D2 fallback; synth_rooms.py; the lead's ruling of 2026-12-10 22:53, applied 2026-12-17 because the
+owner did not open speech.fit.vutbr.cz): 20 responses of eight shoebox rooms of loud places (bar, restaurant, canteen,
+café, station concourse, living room, sports hall, shop) at 1 to 15 m, simulated with pyroomacoustics (image sources to
+order 3, ray tracing for the tail, air absorption), walls absorbing what Sabine's formula needs for each room's occupied
+reverberation time (0.45 to 3.0 s, x1.25 for the simulation's drier result, more absorption at high frequencies).
+Measured like the AIR responses: T_mid 0.44-2.91 s (living room 0.44-0.45, café 0.66-0.69, shop 0.68-0.74, bar
+0.80-0.82, restaurant 0.89-0.97, canteen 1.16-1.18, sports hall 1.93-2.09, station 2.28-2.91), DRR +0.8 to -13.3 dB
+falling with distance. A first version with named materials gave 3-7 s in bars, shops and canteens and broken tails in
+the two largest rooms; it was replaced before any publish. Kind 'rir' with `room.synthetic: true`, "(synthesised)" in
+every name, voice 'synth.rooms', pack 'rooms2' (exercises ['far'], web-only: the offline file leaves it out, and the
+parity rule keeps it out of held-out picks); validate fails a synthesised room without both marks, and counts only
+measured rooms as measured. The app calls a room measured in places (js/game/ui-home.js gift text; far.js and
+rhythm.js name every 'rir' a measured room in code): told to the owners in requests.md.
+
+B-11 (asr_recheck.py): every shipped training speech clip (2,559) heard again by Parakeet with 30 ms of silence after
+it, and the 130 that flipped by Whisper base.en: 91 fragile (both missed). 74 came from phrase jobs: 67 got a strict new
+take (it must pass the plain and the padded pass), 7 kept (no strict take passed, mostly intros whose rare name the
+padded pass spells another way). 12 Conversation turns: 11 strict new takes in the same voice and words (tried in a
+scratch database, so a failed try never takes a turn out), among them the answers "hall" (conv-003) and "lemon"
+(conv-002) that both recognisers had heard as "hole" and "little"; one kept. 5 callouts whose "hey" both heard as
+another word were set aside; every call sign keeps three shipped voices of each sex in all three wordings.
 
 Budget (B-06; the lead's 2026-12-11 message: a release blocker). The single offline file measured 32.21 MB with every
 pack inlined after the first 1.2 publish (events, music, scenes), over the 31.0 MB warning (R14) and near the 32 MiB
@@ -466,50 +505,56 @@ publish limit, before the crowds and the 1.2 Conversation pack. The cut, measure
 - Measured on the first publish: 30.96 MB with the cut (32.21 MB without); a headless file:// load at 360 x 740 had
   no page errors, every kept clip's pack present, 69 exchanges. With six event voices and the crowds and the 1.2
   Conversation pack out, about 30.65 MB.
+- Final 1.2 data (2026-12-17, 3,046 clips, 23.75 MB of audio on Pages): the single offline file is 31.28 MB
+  (tools/build-single.mjs; left out conversation2 2.33 MB, scenes 0.64 MB, rooms2 0.73 MB as WAV, music 0.29 MB: 287
+  clips, 3.98 MB of sound), 0.72 MB under the 32.0 MB warning; a headless file:// load at 360 x 740: no page errors,
+  every kept clip's pack present (2,759 clips), 69 exchanges, the 20 measured rooms, ES.data.singleLeftOut naming the
+  four left-out packs.
 
 ## Numbers (last build)
 <!-- stats:start -->
-_Generated by tools/audio/report.py at 2026-12-17 14:39 UTC._
+_Generated by tools/audio/report.py at 2026-12-17 15:40 UTC._
 
-Total: 3031 clips, 132 voices, 23.03 MB of audio (MP3, and WAV for room responses; budget of the single offline file 20.3 MB); recogniser pass on the decoded MP3 of kept speech clips: 100.0%; clips sent back after MP3 coding in the last pack: 0.
+Total: 3046 clips, 133 voices, 23.75 MB of audio (MP3, and WAV for room responses; budget of the single offline file 20.3 MB); recogniser pass on the decoded MP3 of kept speech clips: 100.0%; clips sent back after MP3 coding in the last pack: 0.
 
 | Pack | Stage | Clips | Seconds | Audio MB | JS MB | Exercises |
 |---|---|---|---|---|---|---|
 | babble | first | 40 | 111 | 0.237 | 0.317 | crowd, echo, repair, far, seek, strange |
 | beds-a | first | 3 | 180 | 0.265 | 0.354 | crowd, echo, far, seek, repair, strange, voices |
-| far-a | first | 72 | 135 | 0.438 | 0.588 | far |
-| starter | first | 239 | 341 | 1.131 | 1.520 | crowd, seek, voices |
-| strange-a | first | 64 | 99 | 0.325 | 0.437 | strange |
+| far-a | first | 72 | 136 | 0.440 | 0.591 | far |
+| starter | first | 239 | 342 | 1.133 | 1.523 | crowd, seek, voices |
+| strange-a | first | 64 | 99 | 0.325 | 0.438 | strange |
 | beds | later | 33 | 1982 | 2.890 | 3.855 | crowd, echo, far, seek, repair, strange, voices |
-| cast | later | 190 | 411 | 1.318 | 1.764 | voices, game |
-| conversation | later | 277 | 635 | 2.030 | 2.717 | conversation |
-| conversation2 | later | 256 | 736 | 2.324 | 3.109 | conversation |
+| cast | later | 190 | 408 | 1.308 | 1.751 | voices, game |
+| conversation | later | 277 | 636 | 2.031 | 2.719 | conversation |
+| conversation2 | later | 256 | 737 | 2.325 | 3.110 | conversation |
 | crowds | later | 5 | 300 | 0.445 | 0.593 | crowd, echo, far |
-| echo | later | 355 | 475 | 1.584 | 2.136 | echo |
-| events | later | 317 | 393 | 0.900 | 1.213 | events |
-| far | later | 144 | 267 | 0.865 | 1.161 | far |
+| echo | later | 355 | 475 | 1.584 | 2.135 | echo |
+| events | later | 312 | 387 | 0.886 | 1.193 | events |
+| far | later | 144 | 267 | 0.866 | 1.163 | far |
 | music | later | 4 | 189 | 0.291 | 0.388 | crowd, echo, far |
 | natural | later | 42 | 130 | 0.410 | 0.548 | strange |
-| repair | later | 320 | 567 | 1.844 | 2.485 | repair |
+| repair | later | 320 | 568 | 1.847 | 2.489 | repair |
 | rooms | later | 20 | 21 | 0.676 | 0.902 | far |
+| rooms2 | later | 20 | 23 | 0.729 | 0.973 | far |
 | scenes | later | 7 | 420 | 0.635 | 0.847 | crowd, echo, far |
-| strange | later | 144 | 223 | 0.734 | 0.988 | strange |
-| words2 | later | 99 | 160 | 0.525 | 0.705 | crowd, seek, voices |
+| strange | later | 144 | 224 | 0.738 | 0.992 | strange |
+| words2 | later | 99 | 161 | 0.527 | 0.708 | crowd, seek, voices |
 | probe | lab | 272 | 676 | 2.152 | 2.877 | lab |
 | probe-open | lab | 68 | 200 | 0.631 | 0.844 | lab |
 | probe-weekly | lab | 60 | 119 | 0.384 | 0.515 | lab |
 
-By stage: first 2.40 MB audio, 3.22 MB JS; later 17.47 MB audio, 23.41 MB JS; lab 3.17 MB audio, 4.24 MB JS; all packs 23.03 MB audio, 30.87 MB JS.
+By stage: first 2.40 MB audio, 3.22 MB JS; later 18.19 MB audio, 24.37 MB JS; lab 3.17 MB audio, 4.24 MB JS; all packs 23.75 MB audio, 31.83 MB JS.
 
 | Kind | Set | Clips |
 |---|---|---|
 | bed | probe | 1 |
 | bed | train | 52 |
-| callout | train | 259 |
+| callout | train | 254 |
 | digit | probe | 80 |
 | intro | train | 38 |
 | phrase | train | 546 |
-| rir | train | 20 |
+| rir | train | 40 |
 | sentence | probe | 209 |
 | sentence | train | 1125 |
 | shout | train | 58 |
@@ -523,7 +568,7 @@ By stage: first 2.40 MB audio, 3.22 MB JS; later 17.47 MB audio, 23.41 MB JS; la
 | audiomnist | probe | 8 | 80 |
 | cremad | probe | 8 | 81 |
 | kokoro | probe | 2 | 110 |
-| kokoro | train | 36 | 1253 |
+| kokoro | train | 36 | 1248 |
 | librivox | probe | 8 | 68 |
 | librivox | train | 33 | 51 |
 | ms-snsd | probe | 1 | 1 |
@@ -531,7 +576,7 @@ By stage: first 2.40 MB audio, 3.22 MB JS; later 17.47 MB audio, 23.41 MB JS; la
 | music | train | 3 | 4 |
 | piper-libritts | probe | 8 | 60 |
 | piper-libritts | train | 20 | 1260 |
-| synth | train | 2 | 8 |
+| synth | train | 3 | 28 |
 
 Render jobs (render_phrases.py): items, kept, kept on the first render (main wording and voice at the base speed), kept with an alternative voice or wording, recogniser misses logged along the way.
 
@@ -551,18 +596,18 @@ Render jobs (render_phrases.py): items, kept, kept on the first render (main wor
 | far | 170 | 163 | 110 (65%) | 10 | 141 |
 | voices | 152 | 152 | 147 (97%) | 0 | 16 |
 | twovoices | 100 | 98 | 74 (74%) | 9 | 82 |
-| crowd14 | 352 | 344 | 281 (80%) | 38 | 330 |
+| crowd14 | 352 | 344 | 276 (78%) | 44 | 330 |
 | crowdtwin | 68 | 66 | 56 (82%) | 6 | 75 |
-| far14 | 216 | 216 | 128 (59%) | 35 | 270 |
-| sus14 | 288 | 251 | 200 (69%) | 18 | 418 |
-| repair14 | 480 | 478 | 377 (79%) | 25 | 280 |
-| echo14 | 360 | 355 | 271 (75%) | 17 | 260 |
+| far14 | 216 | 216 | 121 (56%) | 43 | 270 |
+| sus14 | 288 | 251 | 195 (68%) | 26 | 418 |
+| repair14 | 480 | 478 | 363 (76%) | 41 | 280 |
+| echo14 | 360 | 355 | 269 (75%) | 23 | 260 |
 
 natural: 437 kept of 596 rows; not kept: {'not recognised': 2, 'actor not chosen': 72, 'ST-14: announcement, replaced by a body sentence': 4, 'mp3-asr': 1, 'reader not used (None, None, 0 sentences)': 35, 'fragment: starts in lower case (a stop in the wrong place)': 17, 'held-out reader without a clear sex label: moved to training': 15, 'reader not used (f, probe, 7 sentences)': 1, 'reader not used (f, probe, 2 sentences)': 1, 'reader not used (m, train, 0 sentences)': 2, 'reader not used (m, None, 0 sentences)': 9}.
 
 words: 201 kept of 206 rows; not kept: {'not recognised': 5}.
 
-Variants that failed and were replaced or dropped (sentences db): 1395; the logs in ../stimwork/logs list each miss with what the recogniser heard.
+Variants that failed and were replaced or dropped (sentences db): 1500; the logs in ../stimwork/logs list each miss with what the recogniser heard.
 
 ### Measured rooms (kind rir; tools/audio/rooms.py)
 
@@ -589,6 +634,31 @@ Variants that failed and were replaced or dropped (sentences db): 1395; the logs
 | stairwell, 2.0 m | medium | 1.99 | 0.936 | 0.533 | 4.19 | 10.65 | 0.895 |
 | stairwell, 3.0 m | medium | 3.02 | 1.0 | 0.717 | 0.95 | 7.87 | 1.052 |
 
+### Synthesised rooms (kind rir, room.synthetic; tools/audio/synth_rooms.py; web-only pack rooms2)
+
+| Clip text | Size word | Distance m | RT60 s (T20) | EDT s | DRR dB | C50 dB | Seconds |
+|---|---|---|---|---|---|---|---|
+| bar with a wooden floor (synthesised), 1.5 m | medium | 1.53 | 0.804 | 0.867 | -3.52 | 2.16 | 0.721 |
+| bar with a wooden floor (synthesised), 3.0 m | medium | 3.01 | 0.82 | 0.788 | -9.7 | 1.18 | 0.742 |
+| bar with a wooden floor (synthesised), 6.0 m | medium | 6.01 | 0.822 | 0.747 | -13.29 | 1.36 | 0.731 |
+| small cafe (synthesised), 1.0 m | medium | 1.04 | 0.661 | 0.643 | -3.3 | 3.99 | 0.613 |
+| small cafe (synthesised), 2.5 m | medium | 2.52 | 0.694 | 0.662 | -10.99 | 2.2 | 0.606 |
+| canteen (synthesised), 2.0 m | large | 2.02 | 1.166 | 1.194 | -2.21 | 2.01 | 1.053 |
+| canteen (synthesised), 5.0 m | large | 5.01 | 1.177 | 1.084 | -7.79 | -0.54 | 1.053 |
+| canteen (synthesised), 10.0 m | large | 10.0 | 1.163 | 1.096 | -12.94 | -2.17 | 1.063 |
+| living room (synthesised), 1.0 m | small | 1.04 | 0.442 | 0.446 | -5.76 | 6.02 | 0.424 |
+| living room (synthesised), 2.5 m | small | 2.52 | 0.45 | 0.441 | -12.15 | 5.47 | 0.427 |
+| restaurant with tiled floor (synthesised), 2.0 m | medium | 2.02 | 0.97 | 0.922 | -5.23 | 1.9 | 0.847 |
+| restaurant with tiled floor (synthesised), 4.0 m | medium | 4.01 | 0.948 | 0.869 | -9.18 | 0.35 | 0.845 |
+| restaurant with tiled floor (synthesised), 7.0 m | medium | 7.01 | 0.894 | 0.884 | -12.92 | -1.25 | 0.864 |
+| shop (synthesised), 2.0 m | medium | 2.0 | 0.737 | 0.66 | -6.27 | 4.03 | 0.615 |
+| shop (synthesised), 4.0 m | medium | 4.0 | 0.684 | 0.65 | -11.07 | 3.9 | 0.608 |
+| sports hall (synthesised), 3.0 m | large | 3.01 | 1.926 | 2.157 | -1.51 | 2.03 | 1.741 |
+| sports hall (synthesised), 8.0 m | hall | 8.0 | 2.09 | 2.031 | -7.89 | -1.38 | 1.829 |
+| station concourse (synthesised), 3.0 m | hall | 3.01 | 2.284 | 2.961 | 0.77 | 3.81 | 2.478 |
+| station concourse (synthesised), 8.0 m | hall | 8.0 | 2.909 | 2.641 | -5.5 | -3.45 | 2.734 |
+| station concourse (synthesised), 15.0 m | hall | 15.0 | 2.626 | 2.833 | -7.93 | -5.31 | 2.754 |
+
 ### Recorded-bed recurrence (tools/audio/bed_exposure.py; plan M3 check)
 
 A simulated player trains every day for 14 days; the most-heard half-second of any training bed and the category it belongs to (policy: `random` = uniform offset as the renderer draws today; `least` = the offset this player has heard least, per bed; `pool` = the same over every bed the trial may use).
@@ -609,7 +679,7 @@ Shared Voices lines: 4 lines; 38 of 38 cast voices say all of them; line-1: 38; 
 
 ### Conversation (plan D7; content_conversation.py, render_conversation.py)
 
-133 exchanges (61 with three talkers), 533 turns (1372 s; 289 Kokoro, 244 Piper), 290 questions, 42 voices. Talker classes: mixed 24, mixed3 31, same 24, same3 30, similar 24. Every turn recognised word for word on its MP3; 463 of 533 on the first render (voice and speed as planned), the rest after a speed retry or with the role voiced again (19 clips set aside).
+133 exchanges (61 with three talkers), 533 turns (1372 s; 289 Kokoro, 244 Piper), 290 questions, 42 voices. Talker classes: mixed 24, mixed3 31, same 24, same3 30, similar 24. Every turn recognised word for word on its MP3; 459 of 533 on the first render (voice and speed as planned), the rest after a speed retry or with the role voiced again (19 clips set aside).
 
 ### Weekly Two-voices sentences (Lab E2; content_twovoices.py, job twovoices)
 
@@ -617,18 +687,18 @@ Shared Voices lines: 4 lines; 38 of 38 cast voices say all of them; line-1: 38; 
 
 ### data/phon.js (plan A2/A4; phon.py)
 
-1485 keys (1480 with a CMUdict pronunciation); sound-alike options for 653 of 730 closed-set words (514 with at least five); 243 with homophones, 1044 with plural or -s forms; 10693 real words within a typo of some key.
+1486 keys (1481 with a CMUdict pronunciation); sound-alike options for 656 of 731 closed-set words (518 with at least five); 243 with homophones, 1046 with plural or -s forms; 10695 real words within a typo of some key.
 
 ### Lilt gate, build-time part (plan D9; lilt_gate.py, lilt.mjs)
 
-2242 training speech clips through js/audio/dsp/psola.js and the recogniser: x1.5 92.8% recognised (2081), x0.25 90.7% (2034); F0 SD reached x1.447 (IQR 1.297-1.493) and x0.264 (IQR 0.248-0.307) of the original.
+2242 training speech clips through js/audio/dsp/psola.js and the recogniser: x1.5 93.5% recognised (2096), x0.25 91.4% (2049); F0 SD reached x1.447 (IQR 1.297-1.493) and x0.264 (IQR 0.248-0.306) of the original.
 
 | Kind | Clips | x1.5 recognised | x0.25 recognised |
 |---|---|---|---|
-| intro | 38 | 92.1% | 86.8% |
-| phrase | 546 | 89.6% | 89.9% |
-| sentence | 1125 | 93.9% | 90.7% |
-| turn | 533 | 94.0% | 91.9% |
+| intro | 38 | 89.5% | 86.8% |
+| phrase | 546 | 90.1% | 90.3% |
+| sentence | 1125 | 94.8% | 91.3% |
+| turn | 533 | 94.4% | 93.1% |
 
 Control on 300 random clips of the same set: white noise at +30 dB SNR (no pitch change) left 92.3% recognised word for word, against 94.0% (x1.5) and 93.7% (x0.25) for those clips.
 
@@ -636,7 +706,7 @@ Control on 300 random clips of the same set: white noise at +30 dB SNR (no pitch
 
 Within-utterance F0 SD in semitones (tools/audio/pitch.py: YIN-type track, 10-ms frames, SD of the voiced frames re each clip's median F0, frames more than 0.7 octave off dropped), median over a voice's clips: utterances of four or more words when the voice has at least three (material "sentences"), else all its utterances ("short": call-sign phrases or digits). Natural reading moves about 2.5-2.9 st (0.8 st when asked to be flat, 3.3 st when lively; Calandruccio et al. 2019 via docs/research/v1.1/R13 §3).
 
-88 training voices. Measured on sentences or phrases (88 voices): median 2.77 st, range 1.02-4.77 st, 9 below 2.0 st.
+88 training voices. Measured on sentences or phrases (88 voices): median 2.75 st, range 1.02-4.77 st, 9 below 2.0 st.
 
 | Voice | Sex | F0 Hz (median) | F0 SD st | IQR st | Clips | Material |
 |---|---|---|---|---|---|---|
@@ -646,18 +716,18 @@ Within-utterance F0 SD in semitones (tools/audio/pitch.py: YIN-type track, 10-ms
 | kokoro.bf_isabella | f | 200.8 | 2.23 | 2.18-2.24 | 5 | sentences |
 | kokoro.if_sara | f | 236.7 | 2.42 | 2.01-2.42 | 5 | sentences |
 | kokoro.bm_daniel | m | 130.1 | 2.50 | 2.13-2.57 | 5 | sentences |
-| kokoro.am_onyx | m | 92.0 | 2.54 | 2.25-2.71 | 7 | sentences |
-| kokoro.am_puck | m | 130.2 | 2.67 | 2.56-2.94 | 5 | sentences |
+| kokoro.am_onyx | m | 91.2 | 2.54 | 2.25-2.71 | 7 | sentences |
+| kokoro.am_puck | m | 126.7 | 2.67 | 2.56-2.86 | 5 | sentences |
 | kokoro.pm_alex | m | 134.2 | 2.70 | 2.57-2.80 | 16 | sentences |
-| kokoro.jf_alpha | f | 270.0 | 2.81 | 2.63-2.95 | 5 | sentences |
-| kokoro.af_heart | f | 207.3 | 2.89 | 2.69-3.16 | 5 | sentences |
-| kokoro.jm_kumo | m | 87.3 | 2.99 | 2.64-3.53 | 16 | sentences |
+| kokoro.af_heart | f | 210.0 | 2.81 | 2.69-3.16 | 5 | sentences |
+| kokoro.jf_alpha | f | 272.0 | 2.81 | 2.63-3.06 | 5 | sentences |
 | kokoro.zm_yunjian | m | 121.4 | 3.00 | 2.29-3.27 | 5 | sentences |
 | kokoro.af_alloy | f | 158.4 | 3.02 | 2.95-3.26 | 7 | sentences |
 | kokoro.bf_alice | f | 241.7 | 3.04 | 2.92-3.46 | 7 | sentences |
 | kokoro.bm_george | m | 151.8 | 3.04 | 3.01-3.11 | 5 | sentences |
 | kokoro.af_aoede | f | 180.1 | 3.05 | 3.00-3.12 | 7 | sentences |
-| kokoro.af_nova | f | 170.7 | 3.07 | 2.94-3.14 | 7 | sentences |
+| kokoro.af_nova | f | 173.2 | 3.07 | 2.96-3.14 | 7 | sentences |
+| kokoro.jm_kumo | m | 85.9 | 3.09 | 2.64-3.44 | 16 | sentences |
 | kokoro.am_michael | m | 125.4 | 3.16 | 2.97-3.39 | 5 | sentences |
 | kokoro.am_liam | m | 119.5 | 3.21 | 2.71-3.65 | 7 | sentences |
 | kokoro.ef_dora | f | 186.8 | 3.22 | 3.10-3.39 | 21 | sentences |
@@ -672,8 +742,8 @@ Within-utterance F0 SD in semitones (tools/audio/pitch.py: YIN-type track, 10-ms
 | kokoro.af_sky | f | 167.4 | 3.59 | 3.41-3.88 | 7 | sentences |
 | kokoro.af_sarah | f | 186.7 | 3.62 | 3.50-3.76 | 5 | sentences |
 | kokoro.am_fenrir | m | 158.8 | 3.69 | 3.35-3.85 | 5 | sentences |
-| kokoro.hm_psi | m | 148.2 | 3.89 | 3.74-4.05 | 16 | sentences |
-| kokoro.bf_lily | f | 181.6 | 4.18 | 3.96-4.35 | 5 | sentences |
+| kokoro.hm_psi | m | 148.2 | 3.96 | 3.74-4.16 | 16 | sentences |
+| kokoro.bf_lily | f | 180.6 | 4.35 | 4.18-4.35 | 5 | sentences |
 | kokoro.bm_fable | m | 159.3 | 4.50 | 4.24-4.87 | 5 | sentences |
 | librivox.r07339 | m | 148.5 | 1.02 | 1.02-1.02 | 1 | sentences |
 | librivox.r00215 | f | 167.0 | 1.69 | 1.69-1.69 | 1 | sentences |
@@ -709,23 +779,23 @@ Within-utterance F0 SD in semitones (tools/audio/pitch.py: YIN-type track, 10-ms
 | librivox.r01712 | f | 251.5 | 4.13 | 4.04-4.21 | 2 | sentences |
 | librivox.r05490 | f | 226.1 | 4.77 | 4.72-4.82 | 2 | sentences |
 | piper-libritts.p1383 | m | 110.4 | 1.07 | 0.78-1.24 | 22 | sentences |
-| piper-libritts.p8824 | m | 129.3 | 1.60 | 1.32-1.94 | 70 | sentences |
+| piper-libritts.p8824 | m | 129.3 | 1.60 | 1.34-1.93 | 70 | sentences |
 | piper-libritts.p1100 | f | 203.3 | 1.82 | 1.32-2.13 | 35 | sentences |
-| piper-libritts.p6509 | f | 194.5 | 1.89 | 1.57-2.42 | 70 | sentences |
-| piper-libritts.p8152 | m | 98.7 | 1.98 | 1.42-2.63 | 67 | sentences |
-| piper-libritts.p5123 | f | 171.9 | 2.04 | 1.67-2.65 | 32 | sentences |
-| piper-libritts.p4434 | f | 186.3 | 2.19 | 1.82-2.73 | 56 | sentences |
-| piper-libritts.p3187 | m | 129.0 | 2.24 | 1.87-2.64 | 34 | sentences |
-| piper-libritts.p2577 | f | 262.6 | 2.35 | 1.78-2.98 | 69 | sentences |
-| piper-libritts.p93 | f | 219.1 | 2.37 | 1.87-2.62 | 35 | sentences |
-| piper-libritts.p708 | m | 108.9 | 2.39 | 1.72-2.86 | 63 | sentences |
-| piper-libritts.p7383 | f | 192.5 | 2.40 | 1.93-3.04 | 53 | sentences |
-| piper-libritts.p2628 | m | 103.5 | 2.46 | 1.61-3.06 | 38 | sentences |
-| piper-libritts.p8684 | f | 194.8 | 2.47 | 2.03-2.84 | 70 | sentences |
-| piper-libritts.p7484 | m | 154.9 | 2.59 | 1.67-3.06 | 32 | sentences |
-| piper-libritts.p7169 | m | 128.0 | 2.66 | 2.10-3.09 | 69 | sentences |
+| piper-libritts.p6509 | f | 194.7 | 1.91 | 1.60-2.42 | 70 | sentences |
+| piper-libritts.p8152 | m | 101.3 | 1.98 | 1.42-2.65 | 67 | sentences |
+| piper-libritts.p5123 | f | 169.0 | 2.04 | 1.75-2.73 | 32 | sentences |
+| piper-libritts.p4434 | f | 186.3 | 2.17 | 1.79-2.68 | 56 | sentences |
+| piper-libritts.p3187 | m | 129.0 | 2.25 | 1.91-2.73 | 34 | sentences |
+| piper-libritts.p2577 | f | 262.6 | 2.35 | 1.78-2.93 | 69 | sentences |
+| piper-libritts.p93 | f | 219.7 | 2.37 | 1.87-2.62 | 35 | sentences |
+| piper-libritts.p708 | m | 108.9 | 2.39 | 1.76-2.86 | 62 | sentences |
+| piper-libritts.p7383 | f | 192.5 | 2.44 | 1.97-3.04 | 53 | sentences |
+| piper-libritts.p8684 | f | 194.8 | 2.47 | 2.03-2.83 | 70 | sentences |
+| piper-libritts.p2628 | m | 103.5 | 2.50 | 1.72-2.94 | 37 | sentences |
+| piper-libritts.p7484 | m | 153.7 | 2.58 | 1.67-3.06 | 32 | sentences |
+| piper-libritts.p7169 | m | 127.4 | 2.66 | 2.10-3.07 | 69 | sentences |
+| piper-libritts.p8725 | m | 116.4 | 2.66 | 2.01-2.81 | 16 | sentences |
 | piper-libritts.p3094 | f | 173.4 | 2.68 | 2.33-3.05 | 17 | sentences |
-| piper-libritts.p8725 | m | 115.6 | 2.68 | 2.28-2.89 | 16 | sentences |
-| piper-libritts.p637 | m | 94.7 | 2.89 | 2.32-3.22 | 33 | sentences |
+| piper-libritts.p637 | m | 94.7 | 2.77 | 2.21-3.22 | 33 | sentences |
 | piper-libritts.p2592 | f | 232.0 | 2.97 | 2.38-3.20 | 33 | sentences |
 <!-- stats:end -->

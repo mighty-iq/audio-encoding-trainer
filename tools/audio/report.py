@@ -160,15 +160,19 @@ def m6_tables(man):
 
 def rooms_table(man):
     rs = sorted((e for e in man.values() if e['kind'] == 'rir'), key=lambda e: (e['room']['type'], e['room']['dist']))
-    if not rs:
-        return []
-    out = ['', '### Measured rooms (kind rir; tools/audio/rooms.py)', '',
-           '| Clip text | Size word | Distance m | RT60 s (T20) | EDT s | DRR dB | C50 dB | Seconds |',
-           '|---|---|---|---|---|---|---|---|']
-    for e in rs:
-        r = e['room']
-        out.append(f"| {e['text']} | {r['size']} | {r['dist']} | {e.get('rt60')} | {e.get('edt')} | {e.get('drr')} | "
-                   f"{e.get('c50')} | {e['dur']} |")
+    out = []
+    for title, keep in (('### Measured rooms (kind rir; tools/audio/rooms.py)', lambda r: not r.get('synthetic')),
+                        ('### Synthesised rooms (kind rir, room.synthetic; tools/audio/synth_rooms.py; web-only pack '
+                         'rooms2)', lambda r: r.get('synthetic'))):
+        sel = [e for e in rs if keep(e['room'])]
+        if not sel:
+            continue
+        out += ['', title, '', '| Clip text | Size word | Distance m | RT60 s (T20) | EDT s | DRR dB | C50 dB | Seconds |',
+                '|---|---|---|---|---|---|---|---|']
+        for e in sel:
+            r = e['room']
+            out.append(f"| {e['text']} | {r['size']} | {r['dist']} | {e.get('rt60')} | {e.get('edt')} | {e.get('drr')} | "
+                       f"{e.get('c50')} | {e['dur']} |")
     return out
 
 

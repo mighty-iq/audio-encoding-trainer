@@ -27,7 +27,7 @@ import json
 import sys
 
 sys.path.insert(0, __import__('os').path.dirname(__file__))
-from common import STAGE, WORK, Log, utc_now, write_js  # noqa: E402
+from common import REPO, STAGE, WORK, Log, utc_now, write_js  # noqa: E402
 
 PICK = {'beds': 2, 'rooms': 1, 'maskerKinds': 1, 'eventKinds': 1}
 # bed categories never held out: a music bed's piece also plays inside the party and bar scenes (scenes.py), so a
@@ -132,6 +132,15 @@ def main():
     man = json.load(open(WORK / 'manifest.json'))['clips']
     reg = pack_table()
     out, errs = build(man, first_packs(reg), web_only(reg))
+    # keep the published `built` stamp when nothing else changed (as phon.keep_stamp does), so a publish that does not
+    # touch the tables leaves data/heldout.js as it is
+    try:
+        import asr_recheck as AR
+        pub = AR.js_obj(REPO / 'data' / 'heldout.js')
+        if {k: v for k, v in pub.items() if k != 'built'} == {k: v for k, v in out.items() if k != 'built'}:
+            out['built'] = pub['built']
+    except (OSError, ValueError, KeyError):
+        pass
     write_js(STAGE / 'data' / 'heldout.js', 'window.ES = window.ES || {}; ES.data = ES.data || {}; ES.data.heldout', out)
     log('heldout: ' + ', '.join(f"{k} {len(out[k]['groups'])} groups (pick {out[k]['pick']})"
                                 for k in ('beds', 'rooms', 'maskerKinds', 'eventKinds')))

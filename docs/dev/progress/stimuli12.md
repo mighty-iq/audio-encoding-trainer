@@ -45,3 +45,23 @@
 - Running (all under the lock): crowds (5 languages), Conversation pass 2, event retry pass.
 - Rooms: the lead's rule: synthesised fallback (tools/audio/synth_rooms.py, pyroomacoustics) at 03:00 UTC if the
   owner has not opened speech.fit.vutbr.cz; one test response checked (living room, 2.5 m: T_mid 0.41 s).
+
+## 2026-12-11 01:43 UTC — publish 2 committed (0a5d992)
+- Other-language crowds (Spanish, French, Italian, Portuguese, Hindi: 60-s loops, pack 'crowds' in every build),
+  Conversation pass 2 (133 exchanges voiced; 64 new in the web-only pack 'conversation2', all new questions practice
+  until the readers), events in six voices (B-06), the B-06 cut as decided at 01:06 (single file 31.29 MB measured with
+  shell12's wiring; held-out groups only from packs every build carries). Event retry pass done (01:19): every dropped
+  item of the six shipped voices retried once; 259 callouts and 58 shouts ship, every call sign 3 + 3 voices.
+- Stopped by the usage limit at about 02:15 UTC (blind-reader verdict being applied, uncommitted).
+
+## 2026-12-17 15:20 UTC — resumed after the restart: verdict, options, rooms, B-11
+- Verdict (046b48a): 44 practice, 90 scored; 22 unsaid options re-chosen so no option-geometry responder beats chance
+  in any talker class (engine-conv's shortcut test, all 24 bins); fresh sheets for the final check (032a26a,
+  ../stimwork/s12/conv-blind-final). registry keys data/phon.js on what phon reads, so no rebuild for option changes.
+  Two engine-conv tests fail on the new data by expectation (first-day pack, 84-trial horizon): told in requests.md.
+- Rooms fallback (owner silent): synth_rooms.py rewritten for occupied reverberation times (Sabine absorption, ISM 3 +
+  ray tracing); 20 responses, T_mid 0.44-2.91 s; pack 'rooms2' web-only; validate and report keep them apart from the
+  measured rooms; LICENSES-ASSETS.md and credits.
+- B-11: pad pass complete (2,559 clips, 130 flips), Whisper on the flips, 91 fragile; 67 + 11 strict new takes, 5
+  fragile callouts set aside, the rest kept and listed in ../stimwork/b11.json.
+- Not built: music with vocals (no reachable clean source; the procedural fallback with TTS vocals is open).

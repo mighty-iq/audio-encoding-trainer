@@ -161,8 +161,14 @@ def minimums(clips, vocab, reg, errs, warn, voices=None):
     for e in rirs:
         if not all(isinstance(e.get(k), (int, float)) for k in ('rt60', 'drr')) or not isinstance(e.get('room'), dict):
             errs.append(f"room response {e['text']}: rt60/drr/room metadata missing")
-    if len(rirs) < 15:
-        warn.append(f'measured rooms: {len(rirs)} responses (plan D3: about 20)')
+    measured = [e for e in rirs if not (e.get('room') or {}).get('synthetic')]
+    if len(measured) < 15:
+        warn.append(f'measured rooms: {len(measured)} responses (plan D3: about 20)')
+    # 1.2 D2 fallback (synth_rooms.py): synthesised rooms are never called measured and never held out
+    for e in rirs:
+        r = e.get('room') or {}
+        if e.get('voice') == 'synth.rooms' and not (r.get('synthetic') and 'synthesised' in str(r.get('name', ''))):
+            errs.append(f"room response {e['text']}: a synthesised room must carry room.synthetic and say so in its name")
     for ln in vocab.get('voicesLines', []):
         miss = sorted({v for v, d in (voices or {}).items() if d.get('cast')} - set(ln.get('voices', [])))
         if miss:

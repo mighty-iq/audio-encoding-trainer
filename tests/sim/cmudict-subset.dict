@@ -1,5 +1,5 @@
 ;;; Subset of the CMU Pronouncing Dictionary (github.com/cmusphinx/cmudict): the first pronunciation of every word in
-;;; data/ that the dictionary lists (11453 words), for the shortcut responders in tests/sim/shortcuts.mjs.
+;;; data/ that the dictionary lists (11473 words), for the shortcut responders in tests/sim/shortcuts.mjs.
 ;;; Tests only: nothing in this file ships in the app. Regenerate with: node tools/make-cmudict-subset.mjs
 ;;; The dictionary's notice follows, as its licence asks.
 ;;;
@@ -754,6 +754,7 @@ betting B EH1 T IH0 NG
 bettor B EH1 T ER0
 bettors B EH1 T ER0 Z
 between B IH0 T W IY1 N
+bevel B EH1 V AH0 L
 bey B EY1
 beyond B IH0 AA1 N D
 bi B AY1
@@ -995,7 +996,6 @@ booing B UW1 IH0 NG
 book B UH1 K
 booked B UH1 K T
 bookend B UH1 K EH2 N D
-bookie B UH1 K IY0
 booking B UH1 K IH0 NG
 books B UH1 K S
 bookshelf B UH1 K SH EH2 L F
@@ -1196,6 +1196,8 @@ broke B R OW1 K
 broken B R OW1 K AH0 N
 broker B R OW1 K ER0
 brolly B R AA1 L IY0
+bromine B R OW1 M IY2 N
+bronze B R AA1 N Z
 brooch B R UW1 CH
 brood B R UW1 D
 brook B R UH1 K
@@ -1212,10 +1214,15 @@ brougham B R UW1 G AH0 M
 brought B R AO1 T
 brow B R AW1
 brown B R AW1 N
+browned B R AW1 N D
 browner B R AW1 N ER0
 brownie B R AW1 N IY0
 brownies B R AW1 N IY0 Z
+browning B R AW1 N IH0 NG
+brownish B R AW1 N IH0 SH
+browns B R AW1 N Z
 brows B R AW1 Z
+browse B R AW1 Z
 browsed B R AW1 Z D
 browser B R AW1 Z ER0
 bruises B R UW1 Z AH0 Z
@@ -1724,6 +1731,7 @@ checkup CH EH1 K AH2 P
 cheek CH IY1 K
 cheer CH IH1 R
 cheered CH IH1 R D
+cheering CH IH1 R IH0 NG
 cheerio CH IH1 R IY0 OW0
 cheers CH IH1 R Z
 cheery CH IH1 R IY0
@@ -1841,6 +1849,7 @@ citing S AY1 T IH0 NG
 citrine S IH2 T R IY1 N
 citron S IH1 T R AH0 N
 city S IH1 T IY0
+civic S IH1 V IH0 K
 civil S IH1 V AH0 L
 clack K L AE1 K
 clad K L AE1 D
@@ -1902,8 +1911,6 @@ click K L IH1 K
 clicked K L IH1 K T
 clicker K L IH1 K ER0
 clicking K L IH1 K IH0 NG
-clicks K L IH1 K S
-cliff K L IH1 F
 cliffs K L IH1 F S
 climber K L AY1 M ER0
 climbing K L AY1 M IH0 NG
@@ -2087,6 +2094,7 @@ conch K AA1 N CH
 concoct K AH0 N K AA1 K T
 concoctions K AH0 N K AA1 K SH AH0 N Z
 concord K AA1 N K AO2 R D
+concourse K AA1 N K AO2 R S
 concrete K AH0 N K R IY1 T
 concur K AH0 N K ER1
 concurs K AH0 N K ER1 Z
@@ -2701,6 +2709,7 @@ deters D IH0 T ER1 Z
 detest D IH0 T EH1 S T
 dethroned D IH0 TH R OW1 N D
 detractor D IY0 T R AE1 K T ER0
+devil D EH1 V AH0 L
 devious D IY1 V IY0 AH0 S
 dey D EY1
 dhole D OW1 L
@@ -2922,7 +2931,6 @@ dram D R AE1 M
 drams D R AE1 M Z
 drank D R AE1 NG K
 drape D R EY1 P
-draper D R EY1 P ER0
 draperies D R EY1 P ER0 IY0 Z
 draping D R EY1 P IH0 NG
 draw D R AO1
@@ -3919,6 +3927,7 @@ fuse F Y UW1 Z
 fused F Y UW1 Z D
 fusion F Y UW1 ZH AH0 N
 fuss F AH1 S
+fuzzy F AH1 Z IY0
 g JH IY1
 ga G AA1
 gab G AE1 B
@@ -4767,8 +4776,11 @@ homing HH OW1 M IH0 NG
 homo HH OW1 M OW0
 hon HH AA1 N
 hone HH OW1 N
+honed HH OW1 N D
+hones HH OW1 N Z
 honestly AA1 N AH0 S T L IY0
 honey HH AH1 N IY0
+honeys HH AH1 N IY0 Z
 hong HH AO1 NG
 honing HH OW1 N IH0 NG
 honk HH AA1 NG K
@@ -4779,6 +4791,7 @@ hons HH AA1 N Z
 hoo HH UW1
 hood HH UH1 D
 hoods HH UH1 D Z
+hooey HH UW1 IY0
 hoof HH UW1 F
 hook HH UH1 K
 hooked HH UH1 K T
@@ -5498,6 +5511,7 @@ lefty L EH1 F T IY0
 leg L EH1 G
 legal L IY1 G AH0 L
 legals L IY1 G AH0 L Z
+legged L EH1 G AH0 D
 legging L EH1 G IH0 NG
 legit L EH1 JH IH0 T
 legs L EH1 G Z
@@ -5546,11 +5560,14 @@ lettuce L EH1 T AH0 S
 leu L UW1
 lev L EH1 V
 levant L AH0 V AE1 N T
+levee L EH1 V IY0
 level L EH1 V AH0 L
 leveling L EH1 V AH0 L IH0 NG
+levels L EH1 V AH0 L Z
 lever L EH1 V ER0
 levering L EH1 V ER0 IH0 NG
 levers L EH1 V ER0 Z
+levied L EH1 V IY0 D
 levin L EH1 V IH0 N
 levitated L EH1 V IH0 T EY2 T IH0 D
 levying L EH1 V IY0 IH0 NG
@@ -5829,6 +5846,7 @@ lute L UW1 T
 lymph L IH1 M F
 lynch L IH1 N CH
 lynda L IH1 N D AH0
+lyric L IH1 R IH0 K
 m EH1 M
 ma M AA1
 mac M AE1 K
@@ -6657,6 +6675,7 @@ omens OW1 M AH0 N Z
 omer OW1 M ER0
 omission OW0 M IH1 SH AH0 N
 omitted OW0 M IH1 T AH0 D
+omni AA1 M N IY0
 on AA1 N
 once W AH1 N S
 one W AH1 N
@@ -6992,6 +7011,7 @@ peas P IY1 Z
 peasant P EH1 Z AH0 N T
 peasants P EH1 Z AH0 N T S
 peat P IY1 T
+pebble P EH1 B AH0 L
 peck P EH1 K
 pecking P EH1 K IH0 NG
 pedal P EH1 D AH0 L
@@ -7847,7 +7867,6 @@ rance R AE1 N S
 ranches R AE1 N CH AH0 Z
 ranching R AE1 N CH IH0 NG
 rand R AE1 N D
-randy R AE1 N D IY0
 rang R AE1 NG
 range R EY1 N JH
 ranger R EY1 N JH ER0
@@ -8117,6 +8136,7 @@ resort R IH0 Z AO1 R T
 resorts R IH0 Z AO1 R T S
 respite R EH1 S P IH0 T
 response R IH0 S P AA1 N S
+responses R IH0 S P AA1 N S IH0 Z
 rest R EH1 S T
 restart R IY0 S T AA1 R T
 restated R IY0 S T EY1 T IH0 D
@@ -8148,6 +8168,7 @@ retried R IY0 T R AY1 D
 return R IH0 T ER1 N
 reuse R IY0 Y UW1 S
 rev R EH1 V
+revel R EH1 V AH0 L
 reveling R EH1 V AH0 L IH0 NG
 revere R IH0 V IH1 R
 revered R IH0 V IH1 R D
@@ -8285,7 +8306,6 @@ rood R UW1 D
 roof R UW1 F
 roofs R UW1 F S
 rook R UH1 K
-rookie R UH1 K IY0
 room R UW1 M
 rooms R UW1 M Z
 roomy R UW1 M IY0
@@ -8527,7 +8547,6 @@ scaled S K EY1 L D
 scales S K EY1 L Z
 scaling S K EY1 L IH0 NG
 scalp S K AE1 L P
-scalper S K AE1 L P ER0
 scalping S K AE1 L P IH0 NG
 scam S K AE1 M
 scammed S K AE1 M D
@@ -8611,20 +8630,12 @@ scouters S K AW1 T ER0 Z
 scow S K AW1
 scowling S K AW1 L IH0 NG
 scramble S K R AE1 M B AH0 L
-scrap S K R AE1 P
-scrape S K R EY1 P
-scraped S K R EY1 P T
 scraper S K R EY1 P ER0
-scrapers S K R EY1 P ER0 Z
 scrapes S K R EY1 P S
-scrapped S K R AE1 P T
 scrapping S K R AE1 P IH0 NG
-scrappy S K R AE1 P IY0
-scraps S K R AE1 P S
 scratched S K R AE1 CH T
 scratches S K R AE1 CH AH0 Z
 scream S K R IY1 M
-screamer S K R IY1 M ER0
 screed S K R IY1 D
 screen S K R IY1 N
 screens S K R IY1 N Z
@@ -8730,6 +8741,7 @@ series S IH1 R IY0 Z
 serious S IH1 R IY0 AH0 S
 sermon S ER1 M AH0 N
 serpent S ER1 P AH0 N T
+serum S IH1 R AH0 M
 servant S ER1 V AH0 N T
 servants S ER1 V AH0 N T S
 serves S ER1 V Z
@@ -8930,6 +8942,7 @@ shows SH OW1 Z
 shred SH R EH1 D
 shrink SH R IH1 NG K
 shrug SH R AH1 G
+shtick SH T IH1 K
 shuck SH AH1 K
 shudder SH AH1 D ER0
 shun SH AH1 N
@@ -9679,10 +9692,13 @@ stetson S T EH1 T S AH0 N
 steve S T IY1 V
 stewing S T UW1 IH0 NG
 stews S T UW1 Z
+stich S T IH1 CH
 stick S T IH1 K
 sticker S T IH1 K ER0
 stickers S T IH1 K ER0 Z
 stickle S T IH1 K AH0 L
+sticks S T IH1 K S
+sticky S T IH1 K IY0
 stiff S T IH1 F
 stifled S T AY1 F AH0 L D
 stifling S T AY1 F L IH0 NG
@@ -9782,7 +9798,6 @@ stringer S T R IH1 NG ER0
 strings S T R IH1 NG Z
 stringy S T R IH1 NG IY0
 strip S T R IH1 P
-striper S T R AY1 P ER0
 stripes S T R AY1 P S
 stripper S T R IH1 P ER0
 strippers S T R IH1 P ER0 Z
@@ -9985,6 +10000,7 @@ synod S IH1 N AH0 D
 synthetic S IH0 N TH EH1 T IH0 K
 syringe S ER0 IH1 N JH
 syrup S ER1 AH0 P
+syrups S ER1 AH0 P S
 system S IH1 S T AH0 M
 t T IY1
 ta T AA1
@@ -10202,6 +10218,7 @@ theme TH IY1 M
 themes TH IY1 M Z
 then DH EH1 N
 theo TH IY1 OW0
+theorem TH IH1 R AH0 M
 theories TH IH1 R IY0 Z
 theory TH IH1 R IY0
 there DH EH1 R
@@ -10323,6 +10340,7 @@ tighter T AY1 T ER0
 tights T AY1 T S
 til T IH1 L
 tile T AY1 L
+tiled T AY1 L D
 tiles T AY1 L Z
 till T IH1 L
 tillage T IH1 L AA0 JH
@@ -10488,6 +10506,7 @@ towered T AW1 ER0 D
 towers T AW1 ER0 Z
 towing T OW1 IH0 NG
 town T AW1 N
+townie T AW1 N IY0
 towns T AW1 N Z
 tows T OW1 Z
 toxic T AA1 K S IH0 K
@@ -10683,6 +10702,7 @@ turnip T ER1 N AH0 P
 turnips T ER1 N AH0 P S
 turns T ER1 N Z
 turquoise T ER1 K W OY0 Z
+turret T ER1 AH0 T
 turtle T ER1 T AH0 L
 tush T UH1 SH
 tusk T AH1 S K

@@ -11,7 +11,11 @@ that a few silent milliseconds flip about 6 % of the crossed-set clips. This ste
    and the padded pass), in the same voice, text and set; their old rows are marked not ok (why 'b11-fragile') only
    when a new take passes, so a crossed set never loses a member. Conversation turns are re-taken in their own voice
    only (a role is never voiced again here: the exchange's R13/R17 checks were run on its voices).
-Usage: python3 -I tools/audio/asr_recheck.py pad|whisper|report|rerender|all [--limit N]
+5. turns (1.2): fragile Conversation turns get a strict new take in the same voice and words, tried in a scratch
+   database ('b11turns'); only a take that passes replaces the shipped one;
+6. events (1.2): fragile callouts and shouts are set aside (why 'b11-fragile') while every call sign keeps three
+   shipped voices of each sex.
+Usage: python3 -I tools/audio/asr_recheck.py pad|whisper|report|rerender|turns|events|all [--limit N]
 """
 import base64
 import json
@@ -169,6 +173,67 @@ def rerender(log, limit=None):
     return 0
 
 
+def retake_turns(log):
+    """Fragile Conversation turns (render_conversation.py rows in the 'sentences' database, same id for every take): a
+    strict new take in the same voice and words, tried in a scratch database; only a take that passes replaces the
+    shipped one (render_variant writes the WAV only then), so a failed try never takes a turn out of an exchange."""
+    import asr
+    import content_conversation as CC
+    import render_conversation as RC
+    import render_phrases as RP
+    rep = load(OUT)
+    frag = [f['id'] for f in rep.get('fragile', []) if '.turn.conv-' in f['id']]
+    res, scratch = Results('sentences'), Results('b11turns')
+    by_id = {c['id']: c for c in CC.items()}
+    rec = asr.recogniser('parakeet')
+    kept = 0
+    for cid in frag:
+        old = res.get(cid)
+        if not old or not old.get('ok') or old.get('b11') == 'retake':
+            continue
+        voice, rest = cid.split('.turn.')
+        ex, n = rest.rsplit('-', 1)
+        it = dict(RC.turn_item(by_id[ex], int(n) - 1, voice), strict=True, speed=old.get('rate', 1.0))
+        if RP.render_variant(it, rec, scratch, log):
+            res.put(dict(scratch.get(cid), b11='retake'))
+            kept += 1
+            log('b11', cid, 'new strict take kept')
+        else:
+            log('b11', cid, 'no strict take passed; the shipped take stays')
+    log(f'b11 turns: {len(frag)} fragile, {kept} new takes')
+    return 0
+
+
+def drop_events(log):
+    """Fragile event speech (callouts, shouts) is set aside when every call sign keeps three shipped voices of each sex
+    in some wording (the brief's six voices of both sexes); otherwise it is only reported."""
+    import content_events as CE
+    rep = load(OUT)
+    frag = [f['id'] for f in rep.get('fragile', []) if '.callout.' in f['id'] or '.shout.' in f['id']]
+    res = Results('events')
+    ship = {it['id']: it for it in CE.call_items() if it['voice'] in CE.SHIP_VOICES}
+    def cover(out):
+        by = {}
+        for i, it in ship.items():
+            r = res.get(i, {})
+            if r.get('ok') and i not in out:
+                by.setdefault(it['call'], {}).setdefault(it['voice'][1], set()).add(it['voice'])
+        return all(len(v.get('f', ())) >= 3 and len(v.get('m', ())) >= 3 for v in by.values()) and len(by) == len(CE.NAMES)
+    out = set()
+    for cid in frag:
+        if cid.split('.')[2] == 'callout' and not cover(out | {cid}):
+            log('b11', cid, 'kept: a call sign would lose a voice of one sex')
+            continue
+        out.add(cid)
+    for cid in sorted(out):
+        r = res.get(cid)
+        if r and r.get('ok'):
+            res.put(dict(r, ok=False, why='b11-fragile'))
+            log('b11', cid, 'set aside (fragile)')
+    log(f'b11 events: {len(frag)} fragile, {len(out)} set aside')
+    return 0
+
+
 def main(argv):
     log = Log('b11')
     lim = int(argv[argv.index('--limit') + 1]) if '--limit' in argv else None
@@ -181,6 +246,10 @@ def main(argv):
         report(log)
     if step == 'rerender':
         rerender(log, lim)
+    if step == 'turns':
+        retake_turns(log)
+    if step == 'events':
+        drop_events(log)
     return 0
 
 
