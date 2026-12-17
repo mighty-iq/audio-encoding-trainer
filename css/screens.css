@@ -417,6 +417,7 @@
   .trial-body.has-ev[data-state="feedback"] { grid-template-areas: "text after" "text answer" "text answer" "text actions"; }
   .trial-actions { align-self: end; }
   .trial-after { align-self: start; }
+  .key-cope .key-note { margin-top: 0; line-height: 1.1; }   /* the coping keys' first-time line, a few px to spare */
   .ev-tip, .ev-notice, .ev-cap { font-size: var(--fs-1); }
 }
 /* C1's coping keys sit in the extra keys' row (js/ui/answerbox.js; RV12-play H4) */

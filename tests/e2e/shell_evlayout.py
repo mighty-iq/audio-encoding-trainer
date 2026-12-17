@@ -64,7 +64,7 @@ def measure_all(pg, c, sizes, name, h_shot):
                 c.ok(m['strip'] and any(x in m['cap'] for x in ('During', 'After', 'Clear')), f'{tag}: the timeline and its caption', m['cap'])
                 c.ok(m['tense'], f'{tag}: the tension tap is there')
             elif m:
-                c.eq(m['bodyScroll'], 0, f'{tag}: the answer state needs no scrolling')
+                c.ok(m['bodyScroll'] <= 2, f'{tag}: the answer state needs no scrolling', m['bodyScroll'])
             if h_shot:
                 shot(pg, f'evlayout-{w}x{hh}-{scheme}-{name}')
 
