@@ -1,9 +1,10 @@
 """Store v3 in the browser (1.2; CONTRACTS-v1.2 §0, §2.4; brief shell12 acceptance): the save the 1.1.0 release wrote
 for a simulated player (tests/unit/core-save110.json, made by tests/e2e/make_save110.py) opens in this build without
 loss (profile 2, learner, log and trials 3, surprises off, nothing rewritten on load) and plays on; then two tabs of
-one browser change the new fields at once and settle by the store's rules (the later mode choice, opt-outs stick)."""
+one browser change the new fields at the same moment, three times, and both end with every change (js/core/store.js:
+two tabs writing at once; the rules: tests/unit/core.tabs.test.mjs)."""
 import json
-from harness import ROOT, Checks, new_tab, file_url, wait_ready, close_sheets
+from harness import ROOT, Checks, new_tab, file_url, wait_ready, close_sheets, http_server
 
 SAVE = json.loads((ROOT / 'tests' / 'unit' / 'core-save110.json').read_text())['storage']
 
@@ -35,28 +36,70 @@ def run(h):
     lg = pg.evaluate("ES.core.store.get('log').sessions.map(s => s.id)")
     c.eq(lg, [s['id'] for s in json.loads(SAVE['earshot.v1.log'])['rec']['sessions']], '1.1.0 save: every session kept')
     c.ok(pg.locator('[data-start]').is_visible(), '1.1.0 save: Home works')
-    # two tabs of the same browser (shared localStorage): the new fields merge by their rules
-    other = pg.context.new_page()
-    other.goto(file_url())
-    wait_ready(other, 30000)
-    close_sheets(other)
-    # the race: the second tab changes the profile while its writes wait (store.hold, as during a sound), the first tab
-    # writes meanwhile; the waiting tab merges the event, then its own write on release (js/core/store.js)
-    other.evaluate("() => { ES.core.store.hold(); ES.core.store.update('profile', (r) => { const sp = r.settings.surprise; sp.kinds.horn = false; sp.mode = 'soft'; sp.at = 5; r.settings.changes.walk = false; }); }")
-    pg.evaluate("() => ES.core.store.update('profile', (r) => { Object.assign(r.settings.surprise, { mode: 'full', at: Date.now() + 1000 }); })")
-    other.wait_for_timeout(400)
-    other.evaluate("() => ES.core.store.release()")
-    pg.wait_for_timeout(400)
-    a = pg.evaluate("ES.core.store.get('profile').settings")
-    b = other.evaluate("ES.core.store.get('profile').settings")
-    stored = pg.evaluate("JSON.parse(localStorage.getItem('earshot.v1.profile')).rec.settings")
-    c.eq((stored['surprise']['mode'], stored['surprise']['kinds']['horn'], stored['changes']['walk']), ('full', False, False),
-         'two tabs: the later mode choice, a kind and a scene change switched off in the waiting tab')
-    c.eq((a['surprise']['mode'], a['surprise']['kinds']['horn']), ('full', False), 'two tabs: the first tab is told')
-    c.eq((b['surprise']['mode'], b['surprise']['kinds']['horn']), ('full', False), 'two tabs: the second tab holds the merge')
     mine, oth = tab.split()
-    c.ok(not mine, 'no page errors from shell files', mine[:3])
+    c.ok(not mine, 'no page errors from shell files (1.1.0 save)', mine[:3])
     for who, text in oth:
         c.warn(f'error from {who}: {text}')
     pg.context.close()
+    with http_server() as base:
+        two_tabs(h, c, base + '/index.html')
     return c
+
+
+def two_tabs(h, c, url):
+    """Two tabs of one browser write at once. Each tab reads its own copy of localStorage and gets the other tab's
+    write a moment later, so the second write often starts from the record before the first (the case that lost the
+    first tab's change before 1.2). Both changes must stay, and both tabs and the stored copy must end alike. The
+    rules, both delivery orders and random interleavings: tests/unit/core.tabs.test.mjs. Served over http like Pages:
+    two file:// tabs of headless Chromium often get separate storage, which tests nothing."""
+    tab = new_tab(h.browser, viewport=(390, 844), real=True, init=seed_script())
+    pg = tab.page
+    pg.goto(url)
+    wait_ready(pg, 30000)
+    close_sheets(pg)
+    other = pg.context.new_page()
+    other.goto(url)
+    wait_ready(other, 30000)
+    close_sheets(other)
+    # do the two tabs share one localStorage at all? (if not, nothing ever crosses, which says nothing about the store)
+    token = pg.evaluate("() => { const v = String(Math.random()); localStorage.setItem('test.share', v); return v; }")
+    try:
+        other.wait_for_function("(v) => localStorage.getItem('test.share') === v", arg=token, timeout=8000)
+        shared = True
+    except Exception:
+        shared = False
+    if not shared:
+        c.warn('two tabs: in this browser run the second tab got its own localStorage (a probe key never reached it); the two-tab checks are skipped')
+    stale = 0
+    for turn in range(3 if shared else 0):
+        for t in (pg, other):
+            t.evaluate("() => ES.core.store.flush()")
+        mode = ['full', 'soft', 'full'][turn]
+        kind = ['horn', 'siren', 'alarm'][turn]
+        ch = ['walk', 'join', 'swell'][turn]
+        pg.evaluate("(m) => ES.core.store.update('profile', (r) => { Object.assign(r.settings.surprise, { mode: m, at: Date.now() }); })", mode)
+        other.evaluate("([k, c]) => ES.core.store.update('profile', (r) => { r.settings.surprise.kinds[k] = false; r.settings.changes[c] = false; })", [kind, ch])
+        # did the second write start from the record before the first? (its parent is not the first tab's write)
+        stale += other.evaluate("(id) => { const e = JSON.parse(localStorage.getItem('earshot.v1.profile')); return e.by === ES.core.store.tab && e.pv[0] !== id ? 1 : 0; }",
+                                pg.evaluate("() => { const e = JSON.parse(localStorage.getItem('earshot.v1.profile')); return e.rev + ':' + e.by; }"))
+        want = "([m, k, c]) => { const ok = (s) => s.surprise.mode === m && s.surprise.kinds[k] === false && s.changes[c] === false; return ok(ES.core.store.get('profile').settings) && ok(JSON.parse(localStorage.getItem('earshot.v1.profile')).rec.settings); }"
+        for t in (pg, other):
+            try:
+                t.wait_for_function(want, arg=[mode, kind, ch], timeout=5000)
+            except Exception:
+                pass
+        a = pg.evaluate("ES.core.store.get('profile').settings")
+        b = other.evaluate("ES.core.store.get('profile').settings")
+        sa = pg.evaluate("JSON.parse(localStorage.getItem('earshot.v1.profile')).rec.settings")
+        sb = other.evaluate("JSON.parse(localStorage.getItem('earshot.v1.profile')).rec.settings")
+        got = [(x['surprise']['mode'], x['surprise']['kinds'][kind], x['changes'][ch]) for x in (sa, sb, a, b)]
+        c.eq(got, [(mode, False, False)] * 4, f'two tabs, turn {turn + 1}: both changes in both tabs and in each tab\'s stored copy')
+    if shared:
+        c.ok(True, f'two tabs: the second write started from the record before the first in {stale} of 3 turns (the race this guards)')
+        end_a = pg.evaluate("ES.core.store.get('profile').settings.surprise.kinds")
+        c.eq(sorted(k for k, v in end_a.items() if not v), ['alarm', 'horn', 'siren'], 'two tabs: every opt-out of the three turns kept')
+    mine, oth = tab.split()
+    c.ok(not mine, 'no page errors from shell files (two tabs)', mine[:3])
+    for who, text in oth:
+        c.warn(f'error from {who}: {text}')
+    pg.context.close()

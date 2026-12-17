@@ -7,6 +7,16 @@
    - Two tabs: before each write the stored text is compared with the last one this tab saw; if another tab
      wrote meanwhile, the records are merged field by field (store-schema.js rules), as are `storage` events
      that arrive while this tab holds unsaved changes.
+   - Two tabs writing at once (1.2): localStorage is only eventually consistent between browser processes, so a
+     tab can write from a view that still lacks another tab's newer write. Each envelope names the stored records
+     it descends from (`pv`: "rev:by" ids, its parent first, at most PV_MAX); each tab keeps the stored texts it saw
+     or wrote in the last HIST_MS (at least HIST_MIN, at most HIST_MAX), all of them in its own line. A record that
+     descends from what the tab holds is adopted as before. A sibling (one that does not) is merged with the tab's
+     record over the newest record both descend from, and the result is written, instead of being adopted whole
+     (which lost a change); ties break the same way in every tab. An event for a record the tab has already taken
+     in is ignored (a late event never rolls a tab back). Past SIB_MAX merge writes per record in SIB_WINDOW_MS (a
+     guard against two tabs answering each other forever) the merged record waits SIB_DELAY_MS before it is
+     written. A sibling whose line the tab does not know at all is adopted whole, as before 1.2.
    - hold()/release(): writes wait while a stimulus plays (CONTRACTS §0) and flush on release or page hide.
    - Older records are migrated when read (store-merge.js: 1.1's v2 learner, log and trials); a learner record is
      migrated with the log that belongs with it (this device's, or the backup's on import), so the log loads first.
@@ -25,13 +35,16 @@
   var EXPORT_KEYS = KEYS.filter(function (k) { return k !== 'playtest' && k !== 'session'; });
   var NEAR_FULL_CHARS = SC.BUDGET_CHARS || 2200000, PROBE_CHARS = 262144, MAX_IMPORT_CHARS = 40000000;
   var TAB = U.uid('tab');
+  var HIST_MS = 3000, HIST_MIN = 2, HIST_MAX = 16, PV_MAX = 16, SIB_MAX = 16, SIB_WINDOW_MS = 5000, SIB_DELAY_MS = 1000;
 
   var ls = null, held = 0, inited = false, listening = false;
-  var S, cache, baseRec, baseRaw, dirty, sizes, stuck;
+  var S, cache, baseRec, baseRaw, baseId, hist, sib, top, dirty, sizes, stuck, timers = {};
   function resetState() {
+    Object.keys(timers).forEach(function (k) { try { win.clearTimeout(timers[k]); } catch (e) { /* ignore */ } });
+    timers = {};
     S = { mode: 'memory', reason: 'init', readOnly: false, saved: true, lastError: null, bytes: 0, nearFull: false,
       newerVersion: false, corrupt: [] };
-    cache = {}; baseRec = {}; baseRaw = {}; dirty = {}; sizes = {}; stuck = {};
+    cache = {}; baseRec = {}; baseRaw = {}; baseId = {}; hist = {}; sib = {}; top = {}; dirty = {}; sizes = {}; stuck = {};
   }
   function stuckKeys() { return Object.keys(stuck); }
   /** A record whose migration threw (L7): kept at its old version, repaired to the current fields in memory. */
@@ -58,17 +71,91 @@
   function fresh(key) { return { rev: 0, at: 0, by: '', rec: SC.defaultRecord(key) }; }
   function entry(key) { if (!cache[key]) cache[key] = fresh(key); return cache[key]; }
   /** Defaults in memory; they are also the base for merges (every tab starts from the same defaults). */
-  function freshen(key) { cache[key] = fresh(key); baseRaw[key] = null; baseRec[key] = U.copy(cache[key].rec); }
+  function freshen(key) { cache[key] = fresh(key); baseRaw[key] = null; baseId[key] = ''; baseRec[key] = U.copy(cache[key].rec); }
   function parseEnv(raw) {
     if (typeof raw !== 'string' || !raw) return null;
     var o;
     try { o = JSON.parse(raw); } catch (e) { return null; }
     if (!U.isObj(o)) return null;
-    if (U.isObj(o.rec)) return { rev: +o.rev || 0, at: +o.at || 0, by: String(o.by || ''), rec: o.rec };
-    if (has(o, 'v')) return { rev: 0, at: 0, by: '', rec: o };   // a bare record (hand-made or older tool)
+    if (U.isObj(o.rec)) return { rev: +o.rev || 0, at: +o.at || 0, by: String(o.by || ''), pv: ids(o.pv), rec: o.rec };
+    if (has(o, 'v')) return { rev: 0, at: 0, by: '', pv: [], rec: o };   // a bare record (hand-made or older tool)
     return null;
   }
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  /** Which stored write an envelope is ("rev:by"); '' for a bare or never-written record. */
+  function idOf(env) { return env && +env.rev > 0 && env.by ? env.rev + ':' + env.by : ''; }
+  function ids(v) {
+    return (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []).filter(function (x) { return typeof x === 'string' && x.length > 0 && x.length < 80; }).slice(0, PV_MAX);
+  }
+  /** The ids a new write descends from: its parent first, then the rest of this tab's line, newest first. */
+  function lineOf(key, parent) {
+    var out = parent ? [parent] : [], h = hist[key] || [];
+    for (var i = h.length - 1; i >= 0 && out.length < PV_MAX; i--) if (out.indexOf(h[i].id) < 0) out.push(h[i].id);
+    return out;
+  }
+  /** Adopting a record that does not descend from this tab's current one: keep only the line it names. */
+  function trimLine(key, pv) {
+    hist[key] = (hist[key] || []).filter(function (x) { return pv.indexOf(x.id) >= 0; });
+  }
+  /** The stored texts this tab saw or wrote lately, per record: every one is in this tab's own line of records. A
+      sibling comes within moments, so recent ones are enough (a burst of quick writes keeps them all); the texts are
+      the strings already made for storage, so the newest costs nothing extra. */
+  function remember(key, id, raw) {
+    if (!id || typeof raw !== 'string') return;
+    top[key] = Math.max(top[key] || 0, parseInt(id, 10) || 0);
+    var now = Date.now(), h = (hist[key] || []).filter(function (x) { return x.id !== id; });
+    h.push({ id: id, raw: raw, t: now });
+    h = h.filter(function (x, i) { return i >= h.length - HIST_MIN || now - x.t < HIST_MS; });
+    hist[key] = h.length > HIST_MAX ? h.slice(h.length - HIST_MAX) : h;
+  }
+  function knownRaw(key, id) {
+    var h = id ? hist[key] || [] : [];
+    for (var i = h.length - 1; i >= 0; i--) if (h[i].id === id) return h[i].raw;
+    return null;
+  }
+  function known(key, env) { return knownRaw(key, idOf(env)) != null; }
+  /** The next revision for a write of this tab: above every one it has seen or written, so that no two writes of
+      one tab share an id (after adopting an older sibling, cache.rev can fall below this tab's own last write). */
+  function nextRev(key, a, b) { return Math.max(a || 0, b || 0, top[key] || 0) + 1; }
+  /** What this tab now holds as the stored record. */
+  function seen(key, raw, env, rec) {
+    baseRaw[key] = raw; baseRec[key] = U.copy(rec); baseId[key] = idOf(env);
+    remember(key, baseId[key], raw);
+  }
+  /** The newest record in another tab's line that this tab also knows; null when none. */
+  function commonId(key, env) {
+    for (var i = 0; i < env.pv.length; i++) if (knownRaw(key, env.pv[i]) != null) return env.pv[i];
+    return null;
+  }
+  /** The record both lines share, for a three-way merge (else the last one this tab saw, as before 1.2). */
+  function baseFor(key, env) {
+    var id = commonId(key, env);
+    if (!id || id === baseId[key]) return baseRec[key];
+    var raw = knownRaw(key, id), benv = raw != null ? parseEnv(raw) : null;
+    if (!benv) return baseRec[key];
+    var m = SC.migrate(key, benv.rec, mctx());
+    return m.newer || m.failed ? baseRec[key] : SC.sanitizeRecord(key, m.rec);
+  }
+  /** Equal records, or equal but for the order inside lists (two tabs' merges may list the same entries apart). */
+  function canon(x) {
+    if (Array.isArray(x)) return '[' + x.map(canon).sort().join(',') + ']';
+    if (U.isObj(x)) return '{' + Object.keys(x).sort().map(function (k) { return JSON.stringify(k) + ':' + canon(x[k]); }).join(',') + '}';
+    return JSON.stringify(x === undefined ? null : x);
+  }
+  function same(a, b) { return U.deepEqual(a, b) || canon(a) === canon(b); }
+  /** True while merge writes of this record stay under SIB_MAX in SIB_WINDOW_MS. */
+  function mergeBudget(key) {
+    var now = Date.now(), list = (sib[key] || []).filter(function (t) { return now - t < SIB_WINDOW_MS; });
+    list.push(now); sib[key] = list;
+    if (list.length <= SIB_MAX) return true;
+    if (list.length === SIB_MAX + 1 && ES._keepError) ES._keepError({ at: now, kind: 'store', msg: 'two tabs: ' + key + ' merged ' + SIB_MAX + ' times in ' + SIB_WINDOW_MS / 1000 + ' s; later merges wait ' + SIB_DELAY_MS + ' ms' });
+    return false;
+  }
+  /** Write a waiting record a little later (it stays in memory, merged, and counts as not yet saved). */
+  function later(key) {
+    if (timers[key] || typeof win.setTimeout !== 'function') return;
+    timers[key] = win.setTimeout(function () { delete timers[key]; if (dirty[key]) flush(key); }, SIB_DELAY_MS);
+  }
   function emitStatus() { ES.hooks.emit('store:status', status()); }
   function changed(key, source) { ES.hooks.emit('store:changed', { key: key, source: source }); }
 
@@ -84,8 +171,29 @@
     if (m.failed) rec = holdOld(key, m);
     else { rec = SC.sanitizeRecord(key, m.rec); if (stuck[key]) { delete stuck[key]; settle(); } }
     cache[key] = { rev: env.rev, at: env.at, by: env.by, rec: rec };
-    baseRaw[key] = raw;
-    baseRec[key] = U.copy(rec);
+    seen(key, raw, env, rec);
+    return true;
+  }
+  /** A record another tab wrote, for a tab without unsaved changes: adopted whole when it descends from what this tab
+      holds. A sibling (written from an older record, so it lacks something this tab holds) is merged with this tab's
+      record over the newest record both descend from, and the result is written. */
+  function receive(key, raw, env) {
+    if (known(key, env)) return false;                            // taken in already (a late event): nothing new
+    if (baseId[key] && env.pv.indexOf(baseId[key]) >= 0) return adopt(key, raw, env);     // it descends from ours
+    var cur = cache[key];
+    var sibling = !!cur && env.by !== TAB && !stuck[key] && commonId(key, env) !== null;
+    if (!sibling) { trimLine(key, env.pv); return adopt(key, raw, env); }
+    var tm = SC.migrate(key, env.rec, mctx());
+    if (tm.newer || tm.failed) return adopt(key, raw, env);        // adopt's own handling: read-only, or kept at its version
+    var trec = SC.sanitizeRecord(key, tm.rec);
+    // a conflict (both changed one value since the shared record) goes the same way in every tab: merges that meet
+    // again agree, so the tabs stop writing
+    var merged = SC.mergeRecord(key, baseFor(key, env), cur.rec, trec, { oursNewer: true, stable: true });
+    seen(key, raw, env, trec);
+    if (same(merged, trec)) { cache[key] = { rev: env.rev, at: env.at, by: env.by, rec: trec }; return true; }
+    cache[key] = { rev: nextRev(key, cur.rev, env.rev), at: Date.now(), by: TAB, rec: merged };
+    dirty[key] = true;
+    if (mergeBudget(key)) flush(key); else later(key);
     return true;
   }
   function load(key) {
@@ -128,7 +236,7 @@
   }
   function resetAll(source) {
     KEYS.forEach(freshen);
-    dirty = {}; sizes = {}; stuck = {};
+    dirty = {}; sizes = {}; stuck = {}; hist = {}; sib = {}; top = {};
     changed('*', source);
   }
 
@@ -184,7 +292,7 @@
     if (raw === baseRaw[key]) return;
     if (raw == null) { freshen(key); return; }
     var env = parseEnv(raw);
-    if (env) adopt(key, raw, env);
+    if (env) receive(key, raw, env);
   }
   /** A deep copy of the record (defaults when missing). */
   function get(key) { refresh(key); return U.copy(entry(key).rec); }
@@ -196,20 +304,22 @@
     if (S.readOnly || !ls) { S.saved = false; return false; }
     if (stuck[key]) { S.saved = false; S.lastError = 'migrate'; return false; }   // L7: the stored original stays as it was
     if (held > 0) return false;
-    var e = cache[key], raw;
+    var e = cache[key], raw, parent = baseId[key] || '';
     try { raw = ls.getItem(PREFIX + key); } catch (err) { raw = baseRaw[key]; }
     if (raw != null && raw !== baseRaw[key]) {          // another tab wrote since this tab last looked
       var theirs = parseEnv(raw);
-      if (theirs) {
+      if (theirs && !known(key, theirs)) {
         var m = SC.migrate(key, theirs.rec, mctx());
         if (m.newer) { goNewer(); return false; }
         if (!m.failed) {                                 // a record another tab wrote that cannot be migrated: ours stands
           var trec = SC.sanitizeRecord(key, m.rec);
-          var merged = SC.mergeRecord(key, baseRec[key], e.rec, trec, { oursNewer: true });
-          e = cache[key] = { rev: Math.max(e.rev, theirs.rev) + 1, at: Date.now(), by: TAB, rec: merged };
+          var merged = SC.mergeRecord(key, baseFor(key, theirs), e.rec, trec, { oursNewer: true });
+          e = cache[key] = { rev: nextRev(key, e.rev, theirs.rev), at: Date.now(), by: TAB, rec: merged };
+          parent = idOf(theirs); remember(key, parent, raw);
         }
       }
     }
+    e.pv = lineOf(key, parent);                          // the stored records this write descends from
     var out = JSON.stringify(e);
     try { ls.setItem(PREFIX + key, out); }
     catch (err) {
@@ -220,6 +330,7 @@
       return false;
     }
     baseRaw[key] = out; baseRec[key] = JSON.parse(out).rec; delete dirty[key];      // the copy from the text just written
+    baseId[key] = idOf(e); remember(key, baseId[key], out);
     sizes[key] = (PREFIX.length + key.length + out.length) * 2;
     var before = S.saved;
     settle();
@@ -239,7 +350,7 @@
     // A record saved from a long-lived copy (the engine's learner) merges per record with what other tabs wrote.
     if (sch && typeof sch.onSet === 'function' && e.rev > 0) rec = SC.sanitizeRecord(key, sch.onSet(e.rec, rec));
     if (stuck[key]) rec.v = stuck[key].from;                  // still the old version in memory, never written (L7)
-    cache[key] = { rev: e.rev + 1, at: Date.now(), by: TAB, rec: rec };
+    cache[key] = { rev: nextRev(key, e.rev), at: Date.now(), by: TAB, rec: rec };
     dirty[key] = true;
     var ok = flush(key);
     if (ok && Object.keys(dirty).length) flushAll();              // space came back: retry what failed before (status reports it)
@@ -280,20 +391,20 @@
       return;
     }
     var theirs = parseEnv(raw);
-    if (!theirs) return;
-    if (!dirty[key]) { if (adopt(key, raw, theirs)) changed(key, 'remote'); return; }
+    if (!theirs || known(key, theirs)) return;          // a late event for a record this tab has taken in already
+    if (!dirty[key]) { if (receive(key, raw, theirs)) changed(key, 'remote'); return; }
     var mg = SC.migrate(key, theirs.rec, mctx());
     if (mg.newer) { goNewer(); return; }
     if (mg.failed) {                                     // their record cannot be migrated (L7): ours stands
       if (ES._keepError) ES._keepError({ at: Date.now(), kind: 'store', msg: 'migrate ' + key + ' (another tab): ' + mg.failed.error });
-      baseRaw[key] = raw; flush(key);
+      baseRaw[key] = raw; baseId[key] = idOf(theirs); flush(key);
       return;
     }
     var trec = SC.sanitizeRecord(key, mg.rec), e = cache[key];
-    var merged = SC.mergeRecord(key, baseRec[key], e.rec, trec, { oursNewer: e.at >= theirs.at });
-    cache[key] = { rev: Math.max(e.rev, theirs.rev) + 1, at: Date.now(), by: TAB, rec: merged };
-    baseRaw[key] = raw; baseRec[key] = U.copy(trec);
-    flush(key);
+    var merged = SC.mergeRecord(key, baseFor(key, theirs), e.rec, trec, { oursNewer: e.at >= theirs.at, stable: !!timers[key] });
+    cache[key] = { rev: nextRev(key, e.rev, theirs.rev), at: Date.now(), by: TAB, rec: merged };
+    seen(key, raw, theirs, trec);
+    if (!timers[key]) flush(key);                        // a record held back by the loop guard waits for its timer
     changed(key, 'remote');
   }
 

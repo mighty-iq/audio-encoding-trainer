@@ -222,6 +222,7 @@
       if (ta > tb || (isFinite(ta) && !isFinite(tb))) return a;
       if (tb > ta || (isFinite(tb) && !isFinite(ta))) return b;
     }
+    if (ctx.stable) return JSON.stringify(a) >= JSON.stringify(b) ? a : b;   // two tabs at once: the same pick in every tab
     return ctx.oursNewer ? a : b;
   }
   function mergeKeys(descOf, base, ours, theirs, ctx) {
@@ -262,7 +263,8 @@
   }
   function deep(desc) { return !desc.merge || desc.merge === 'deep'; }
 
-  /** Merge two edits of one value that share `base`. ctx.oursNewer breaks lww ties. */
+  /** Merge two edits of one value that share `base`. ctx.oursNewer breaks lww ties; with ctx.stable the tie goes to
+      the larger value as JSON instead, the same in every tab whichever merges (store.js: two tabs writing at once). */
   function merge3(desc, base, ours, theirs, ctx) {
     desc = desc || ANY;
     ctx = ctx || { oursNewer: true };
