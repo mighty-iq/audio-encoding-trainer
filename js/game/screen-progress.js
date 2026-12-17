@@ -144,11 +144,12 @@
     kids.push(el('p', { 'data-comp-ev': String(sm.ev) }, [el('strong', { class: 'g-mono' }, String(sm.ev)), ' ' + (sm.ev === 1 ? 'surprise' : 'surprises') + ' weathered' + (kinds.length ? ': ' + kinds.join(', ') + '.' : '.')]));
     if (sm.through.n) kids.push(el('p', { 'data-comp-through': '' }, CP.throughText(sm.through.c, sm.through.n, sm.normal.right, sm.normal.n).replace('Through surprises you caught', 'Through surprises you have caught, in all,')));
     var pts = function (x) { return Math.round(Math.abs(x) * 100); };
-    if (!sm.base) kids.push(el('p', { class: 'g-note', 'data-comp-base': 'pending' }, 'Your start for composure marks: the first ' + P.baseN + ' words through surprises in training' + (sm.through.n ? ' (' + sm.toBase + ' to go)' : '') +
+    // fixL12 (requests 2026-12-17 20:12 UTC; RV12-science M6): composure compares at the same surprise step
+    if (!sm.base) kids.push(el('p', { class: 'g-note', 'data-comp-base': 'pending' }, 'Your start for composure marks: the first ' + P.baseN + ' words through surprises at each step of the surprise ladder' + (sm.through.n ? ' (' + sm.toBase + ' to go at your current step)' : '') +
       '. Each word is judged against what the plan expected without the surprise, so the difficulty you play at cancels out.'));
     else {
       var w = sm.wins.filter(function (x) { return x && typeof x.g === 'number'; }).slice(-1)[0];
-      kids.push(el('p', { class: 'g-note', 'data-comp-base': 'set' }, (w ? 'Your last window of ' + P.winN + ' words: surprises cost you ' + pts(w.g) + ' points of accuracy ' + (w.g >= 0 ? 'less' : 'more') + ' than at your start (90 % band: ± ' + pts(P.z * w.se) + '). ' : '') +
+      kids.push(el('p', { class: 'g-note', 'data-comp-base': 'set' }, (w ? 'Your last window of ' + P.winN + ' words: surprises cost you ' + pts(w.g) + ' points of accuracy ' + (w.g >= 0 ? 'less' : 'more') + ' than when you first met them at the same steps (90 % band: ± ' + pts((P.band || 1.645) * w.se) + '). ' : '') +
         'Next window in ' + sm.toWindow + ' words. A mark needs two windows, one right after the other, whose careful reading beats your start.'));
     }
     if (sm.marks.length) kids.push(el('ul', { class: 'g-also', 'data-comp-marks': String(sm.marks.length) }, sm.marks.slice().reverse().slice(0, 12).map(function (m) {

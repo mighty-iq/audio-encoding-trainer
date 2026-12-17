@@ -30,11 +30,15 @@
       for (var j = 0; j < Math.min(n, 30); j++) ol.appendChild(U.el('li'));
       return;
     }
-    ol.setAttribute('aria-label', 'Trial ' + at + ' of ' + n);
+    // fixT12 (FRESH-12 L8): a set in which surprises can come says so in the bar, the same for every such set (one set
+    // in five has none: the mark never tells which); static, painted between trials; gone after Stop surprises
+    var SU = ES.ui.surprise, sp = SU && typeof SU.active === 'function' && SU.active(set.exId) ? (SU.mode() === 'full' ? 'Full' : 'Soft') : '';
+    ol.setAttribute('aria-label', 'Trial ' + at + ' of ' + n + (sp ? ', surprises on (' + sp + ')' : ''));
     // RV11-a11y M1: the heading carries the trial's condition, as the label above the prompt shows it
     if (h1) h1.textContent = (cur.name || '') + ', trial ' + at + ' of ' + n + (cur.cue ? ': ' + cur.cue.label + (cur.cue.run ? ', ' + cur.cue.run.n + ' of ' + cur.cue.run.len + ' in a row' : '') : '');
-    if (n > 30) { ol.appendChild(U.el('li', { class: 'dots-count mono' }, at + '/' + n)); return; }
-    for (var i = 0; i < n; i++) ol.appendChild(U.el('li', { class: i < done ? 'is-done' : i === done ? 'is-now' : '' }));
+    if (n > 30) ol.appendChild(U.el('li', { class: 'dots-count mono' }, at + '/' + n));
+    else for (var i = 0; i < n; i++) ol.appendChild(U.el('li', { class: i < done ? 'is-done' : i === done ? 'is-now' : '' }));
+    if (sp) ol.appendChild(U.el('li', { class: 'dots-tag mono', 'aria-hidden': 'true', title: 'Surprises on: ' + sp, 'data-surprises-on': sp }, 'Surprises'));
   }
   /** The level in the bar: the dial's name shortens first, its value only when it alone is too long for the bar,
       and then from its start (FRESH-B C6; css/screens.css .tb-val). The value sits in a <bdi> so its own
