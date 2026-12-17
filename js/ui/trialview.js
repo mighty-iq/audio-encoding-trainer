@@ -50,6 +50,9 @@
     var state = 'loading', player = null, playTok = 0, panel, result = null, resp = null, autoT = null, aborted = false;
     var needsReplay = false, cache = {}, t0 = 0, resolveDone, nextBtn = null, keyBound = false, wordsEl = null;
     var cue = cfg.cue || null, cueAt = Date.now(), cueT = null, CUE_MS = ES.ui.trialCue ? ES.ui.trialCue.LEAD_MS : 1000;
+    // fixT12 (FRESH-12 M10; tutorials): cfg.leadMs, the time from the trial's start before its sound may begin (to read
+    // the step first); cfg.listenAgain, how many times "Listen again" may replay the sound before answering
+    var leadAt = cueAt + Math.max(0, Math.min(10000, +cfg.leadMs || 0)), againLeft = Math.max(0, cfg.listenAgain | 0);
     var done = new Promise(function (r) { resolveDone = r; });
 
     U.clear(host);
@@ -124,7 +127,7 @@
     function start() { load('Getting the sound ready…'); }
     function listen(buf) {
       // a new condition: its name has been on screen for CUE_MS before the sound starts (plan B2)
-      var wait = cue && cue.isNew && state !== 'cue' ? cueAt + CUE_MS - Date.now() : 0;
+      var wait = Math.max(cue && cue.isNew && state !== 'cue' ? cueAt + CUE_MS - Date.now() : 0, leadAt - Date.now());
       if (wait > 30) { setState('cue', 'Get ready…'); cueT = setTimeout(function () { cueT = null; if (!aborted && state === 'cue') listen(buf); }, wait); return; }
       if (ES.ui.trialCue && ES.ui.trialCue.clearCaption) ES.ui.trialCue.clearCaption(prompt);
       setState('listen', mode === 'demo' ? 'Listen to the example…' : 'Listen…');
@@ -175,6 +178,23 @@
       t0 = Date.now();
       panel.focusFirst();
       (trial.feedback && trial.feedback.replays || []).forEach(function (x, i) { get(i).catch(function () { /* replay shows its own error */ }); });
+      if (againLeft > 0 && mode !== 'set') listenAgainKey();
+    }
+    /** FRESH-12 M10: "Listen again" before answering (tutorial practice): the same sound once more while the keys wait;
+        nothing else on screen changes while it plays. */
+    function listenAgainKey() {
+      U.clear(actions);
+      actions.appendChild(ES.ui.button('Listen again', { kind: 'secondary', cls: 'replay', attrs: { 'data-listen-again': '' }, onClick: function () {
+        if (state !== 'answer' || againLeft <= 0) return;
+        againLeft--;
+        U.clear(actions);
+        panel.disable();
+        setState('relisten', 'Listen again…');
+        get(null).then(function (buf) {
+          if (aborted || state !== 'relisten') return;
+          playBuf(buf, function () { if (aborted || state !== 'relisten') return; setState('answer', answerLine(null)); panel.enable(); panel.focusFirst(); });
+        }, function (e) { report(e); if (!aborted && state === 'relisten') { setState('answer', answerLine(null)); panel.enable(); } });
+      } }));
     }
     function fail(err) {
       report(err);
@@ -265,7 +285,9 @@
       if (EVV && mode === 'set') {
         try {
           var sx = EVV.strip(trial, result), tp = sx ? EVV.tip(trial) : '';
-          if (sx) fb.appendChild(sx);
+          // RV12-play H4: the layout makes room for it, and the surprise's block (the tension tap, the stop control)
+          // comes before the marked keys, in the page's order too (focus and reading follow it)
+          if (sx) { fb.appendChild(sx); body.classList.add('has-ev'); if (afterEl.parentNode === body) body.insertBefore(afterEl, answerBox); }
           if (tp) fb.appendChild(U.el('p', { class: 'hint ev-tip', 'data-ev-tip': '' }, tp));
           nl = EVV.noticeLine(trial, resp);
           if (nl) fb.appendChild(U.el('p', { class: 'ev-notice', 'data-ev-notice': '' }, nl));
@@ -409,6 +431,7 @@
         if (primeT) { clearTimeout(primeT); primeT = null; }
         if (state === 'hold') { if (holdT) { clearTimeout(holdT); holdT = null; } needsHold = true; setState('paused', 'Paused'); return; }
         if (state === 'again') { loadTok++; stopPlayer(); needsReveal = true; setState('paused', 'Paused'); return; }   // the miss is already counted
+        if (state === 'relisten') { stopPlayer(); setState('answer', answerLine(null)); panel.enable(); return; }      // the keys are back
         if (state === 'listen') { listenPauses++; if (listenPauses >= 2) voided = true; }
         if (cueT) { clearTimeout(cueT); cueT = null; }
         if (state === 'listen' || state === 'loading' || state === 'prime' || state === 'cue') { loadTok++; stopPlayer(); needsReplay = true; setState('paused', 'Paused'); }
@@ -429,6 +452,19 @@
         load('Listen again…');
       },
       voided: function () { return voided; },
+      /** RV12-play M6, FRESH-12 M5 (fixE12, requests 2026-12-17 18:53 UTC): Pause › "Stop surprises" — the trial goes on
+          without its sound: every audio spec of the trial (the stimulus, "I didn't catch it", the coping replays and the
+          feedback replays) loses its events and the talkers' reaction, the render cache is dropped so the resume renders
+          it again, and the feedback draws no timeline for a sound that did not play (trial._evDropped). */
+      dropEvents: function () {
+        var specs = [trial.audio, trial.question && trial.question.again && trial.question.again.audio];
+        Object.keys(trial.coping || {}).forEach(function (k) { specs.push(trial.coping[k] && trial.coping[k].audio); });
+        ((trial.feedback && trial.feedback.replays) || []).forEach(function (r) { specs.push(r && r.audio); });
+        specs.forEach(function (a) { if (a && typeof a === 'object') { delete a.events; delete a.react; } });
+        cache = {};
+        try { Object.defineProperty(trial, '_evDropped', { value: true, configurable: true, writable: true, enumerable: false }); } catch (e) { /* frozen */ }
+        return true;
+      },
       /** When the answers opened (ms since the epoch; 0 before): the start of the response time (M4, plan A7). */
       answerAt: function () { return t0; },
       abort: function () {

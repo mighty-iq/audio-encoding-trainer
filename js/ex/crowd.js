@@ -166,7 +166,9 @@
         k.q(rs.map(function (r) { return r.answer; }).join(', ')) + '.');
     });
     lines = lines.concat(other);
-    if (borrowed.length) lines.push(cueOf(t) === 'callsign' ? 'Real words, from the wrong voice: lock on at the call sign.' : 'Real words, from the wrong voice: stay with the voice you follow from its first word.');
+    // after a surprise the timeline's own tip says how to find the voice again (js/ui/eventview.js), so this one waits
+    var evT = !!(t.meta && t.meta.ev && t.meta.ev.list && t.meta.ev.list.length);
+    if (borrowed.length && !evT) lines.push(cueOf(t) === 'callsign' ? 'Real words, from the wrong voice: lock on at the call sign.' : 'Real words, from the wrong voice: stay with the voice you follow from its first word.');
     if (result.correct) lines.push(k.cap(who) + ' said ' + k.q(result.slots.map(function (r) { return r.answer; }).join(', ')) + '.');
     return { text: lines.join(' '), words: null, auto: result.correct ? [] : [0] };
   };
@@ -175,23 +177,24 @@
   M.tutorialTrial = function (step, i, rng) { return K().tutorialTrial(M, step, i, rng); };
 
   /* ---- two-minute tutorial: an example, then three practice trials from easy to a little harder ----
-     Every dial is forced (ordinal = level index): talkers 0 = one other voice; similar 0 = other sex, 1 = same sex. */
+     Every dial is forced (ordinal = level index): talkers 0 = one other voice; similar 0 = other sex, 1 = same sex.
+     fixT12 (FRESH-12 M1, L1): the opening caption is the worked example's own text, where the red dot is on screen; the
+     closing caption is on the end card (end: true); short practice captions, so a careful reader (230 words a minute)
+     answers the set's first trial within 1:50 of opening the app. */
   function steps() {
     var v = K() ? K().verb() : 'tap';
     return [
-    { kind: 'caption', minMs: 3000, then: 'tap',
-      text: 'One voice says a name first, its call sign, then a word and a number. It is the red dot. Follow it and ' + v + ' what it says.' },
     { kind: 'demo', force: { dials: { tmr: 12, talkers: 0, similar: 0 } },
       notes: { masker: 'the blue voice said this', neighbour: 'sounds alike', number: 'another number', random: 'not said' },
-      text: 'An example first. The blue voice talks quietly over the red one.' },
+      text: 'Follow the red dot: it says a name, its call sign, then a word and a number. First an example, with a quieter blue voice.' },
     { kind: 'practice', force: { dials: { tmr: 12, talkers: 0, similar: 0 }, answerAt: [2, 0] },
-      text: 'Your turn. Listen for the call sign, then ' + v + ' what that voice says.' },
+      text: 'Your turn: follow the call sign and ' + v + ' what that voice says.' },
     { kind: 'practice', force: { dials: { tmr: 3, talkers: 0, similar: 0 }, answerAt: [0, 3] },
-      text: 'The blue voice is almost as loud now. Stay with the call sign.' },
+      text: 'Now the blue voice is almost as loud.' },
     { kind: 'practice', force: { dials: { tmr: 6, talkers: 0, similar: 1 }, answerAt: [3, 1] },
       text: 'Now a voice of the same sex talks over it.' },
-    { kind: 'caption', minMs: 3000, then: 'tap',
-      text: 'From here either voice may be the louder one: follow the call sign, not the loudness. The crowd adapts to your answers, always near your edge.' }
+    { kind: 'caption', end: true,
+      text: 'From here either voice may be the louder one: follow the call sign.' }
   ]; }
   M.tutorial = {};
   Object.defineProperty(M.tutorial, 'steps', { get: steps, enumerable: true });

@@ -68,7 +68,25 @@
       words during them, in the seconds after, away from them, scored apart), why the surprises moved a step at this
       set's start, the optional breathing reset, and the stop control while surprises can come in the next set. */
   var WHY = { stop: 'you used Stop', tense: 'your last taps said very tense', misses: 'they were costing many words', left: 'a surprise set was left early' };
-  function frac(p) { return Array.isArray(p) && p[1] ? p[0] + ' of ' + p[1] : null; }
+  function frac(p) {
+    if (!Array.isArray(p) || !p[1]) return null;
+    var k = Math.floor(p[0] + 1e-9);
+    return k + (p[0] - k > 0.25 ? '½' : '') + ' of ' + p[1];
+  }
+  /** FRESH-12 M8: the words during and just after the surprises, counted as the composure line under this card counts
+      them (js/game/composure.js noteTrial): a word caught after Say that again or Lean in counts half, and fast answers
+      set aside, "not there" trials and trials a memory could answer are left out; so the two lines agree. → {during,
+      after, half} | null without the counts (the set record's own tally is then used, every word in full). */
+  function tally(set) {
+    var t = { during: [0, 0], after: [0, 0], half: false }, any = false;
+    (set.results || []).forEach(function (r) {
+      if (!r || !r.ev || !r.tags || r.aside || r.notThere || r.memoryPossible) return;
+      any = true;
+      var h = r.act ? 0.5 : 1;
+      ['during', 'after'].forEach(function (k) { var c = r.tags[k] || [0, 0]; t[k][0] += (c[0] | 0) * h; t[k][1] += c[1] | 0; if (h < 1 && c[0] > 0) t.half = true; });
+    });
+    return any ? t : null;
+  }
   function surpriseCard(S, set, entry) {
     var SU = ES.ui.surprise;
     if (!SU || set.demo || S.demo) return null;
@@ -77,11 +95,12 @@
     if (!had && !stop) return null;
     var lines = [];
     if (had) {
-      var t = ev.tags || {}, parts = [];
+      var t = tally(set) || ev.tags || {}, parts = [];
       if (frac(t.during)) parts.push('during them ' + frac(t.during));
       if (frac(t.after)) parts.push('just after ' + frac(t.after));
-      if (frac(t.clear)) parts.push('away from them ' + frac(t.clear));
-      lines.push(U.el('p', { 'data-surprise-sum': '' }, 'Surprises in this set: ' + ev.n + '.' + (parts.length ? ' Words right: ' + parts.join(' · ') + '.' : '')));
+      // RV12-claims C12-24: trials, not surprises (the news line counts the surprises themselves)
+      lines.push(U.el('p', { 'data-surprise-sum': '' }, 'Trials with a surprise: ' + ev.n + '.' + (parts.length ? ' Words right ' + parts.join(' · ') + '.' : '') +
+        (t.half ? ' A word caught after Say that again or Lean in counts half.' : '')));
       if (ev.moved && ev.moved.dir) lines.push(U.el('p', { class: 'hint', 'data-surprise-moved': '' }, ev.moved.dir > 0 ? 'They were a step stronger this set: you held the voice through the last ones.'
         : 'They were a step gentler this set: ' + (WHY[ev.moved.why] || 'the last ones were hard') + '.'));
     }

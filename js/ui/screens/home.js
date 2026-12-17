@@ -59,7 +59,7 @@
   function lead() {
     if (!ES.ui.session.realAvailable()) return 'Demo session: two short sets of tone trials walk you through the flow. The voice exercises arrive with the audio build.';
     var min = (ES.core.store.peek('profile').settings || {}).sessionMin || 15;
-    return 'About ' + min + ' minutes of short mixed sets, each held at the edge of what you can hear.';
+    return 'About ' + min + ' minutes of short mixed sets, each at the edge of your hearing.';
   }
 
   /** Today's amount for the exercises trained today (plan B1), once anything was trained today. */

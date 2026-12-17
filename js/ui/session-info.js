@@ -140,6 +140,8 @@
     if (trial.meta && trial.meta.memoryPossible === true) rec.memoryPossible = true;   // R14 (c): the game skips such results
     // 1.2: an event trial (its events), the coping action used (C1), notice (C2: 1 heard, 0 missed, −1 a tap when not called)
     if (trial.meta && trial.meta.ev && trial.meta.ev.list && trial.meta.ev.list.length) rec.ev = trial.meta.ev.list.length;
+    // the engine's word counts {during, after, clear: [right, n]}: the Results card tallies them as composure does
+    if (rec.ev && result.tags && typeof result.tags === 'object') rec.tags = { during: (result.tags.during || [0, 0]).slice(0, 2), after: (result.tags.after || [0, 0]).slice(0, 2) };
     if (result.act === 'again' || result.act === 'lean') rec.act = result.act;
     if (result.notice === 1 || result.notice === 0 || result.notice === -1) rec.notice = result.notice;
     return rec;

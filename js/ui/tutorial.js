@@ -89,6 +89,8 @@
 
   function mount(root, params) {
     var exId = params.exId || 'demo', steps = stepsOf(exId), info = ES.ui.session.exInfo(exId), k = 0, trials;
+    // fixT12 (FRESH-12 M1): a closing caption flagged end: true is said on the end card, not on a screen of its own
+    var endText = steps.length && steps[steps.length - 1].kind === 'caption' && steps[steps.length - 1].end ? steps.pop().text : '';
     try { trials = prepare(exId, steps); } catch (e) {
       if (win.console) console.error('[tutorial]', e);
       steps = steps.filter(function (s) { return s.kind === 'caption'; });
@@ -187,16 +189,22 @@
       U.clear(host);
       var tries = st.tries > 0 ? st.tries : 3, partOk = st.partOk !== false;
       var text = typeof st.textFor === 'function' ? (function () { try { return st.textFor(trial, attempt); } catch (e) { return st.text; } })() : st.text;
+      // 1.0.1 (plan A2): the options appear only when the sound has ended, and the hint says so; fixT12 (FRESH-12 M1):
+      // the hint comes with the first example and the first practice trial only (the steps after work the same way)
+      var firstOfKind = steps.slice(0, k).every(function (x) { return x.kind !== st.kind; }) && attempt === 1;
+      var hint = !firstOfKind ? null : U.el('span', { class: 'tut-next-inline' },
+        st.kind === 'demo' ? 'Next: listen; then the answer is marked.' : 'Next: listen; when the sound ends, ' + (fine() ? 'pick' : 'tap') + ' your answer.');
       // a retry says it is a new one (FRESH-B L1): its words have not been on screen
-      var cap = U.el('p', { class: 'tut-caption', 'data-step': st.kind }, [attempt > 1 ? 'A new one. ' : '', text || '', ' ', U.el('span', { class: 'tut-next-inline' },
-        // 1.0.1 (plan A2): the options appear only when the sound has ended, and the hint says so
-        st.kind === 'demo' ? 'Next: listen; when the sound ends, the answer is marked.' : 'Next: listen; when the sound ends, ' + (fine() ? 'pick' : 'tap') + ' your answer.')]);
+      var cap = U.el('p', { class: 'tut-caption', 'data-step': st.kind }, [attempt > 1 ? 'A new one. ' : '', text || '', hint ? ' ' : '', hint]);
       var slot = U.el('div', { class: 'tut-trial' });
       host.appendChild(cap);
       host.appendChild(slot);
       var label = st.next || 'Continue', practice = st.kind === 'practice';
       function retry(r) { return !!r && !r.correct && attempt < tries && !(partOk && (+r.prop || 0) > 0); }
-      var view = ES.ui.trialView.run(slot, { trial: trial, mode: practice ? 'practice' : 'demo', autoNext: false,
+      // FRESH-12 M10: time to read the step before its sound (its caption at a careful reader's 230 words a minute,
+      // 1.5–4 s), and in a practice trial one "Listen again" before answering
+      var leadMs = Math.max(1500, Math.min(4000, Math.round(String(text || '').split(/\s+/).filter(Boolean).length / 230 * 60000)));
+      var view = ES.ui.trialView.run(slot, { trial: trial, mode: practice ? 'practice' : 'demo', autoNext: false, leadMs: leadMs, listenAgain: practice ? 1 : 0,
         nextLabel: label, answerNote: exId === 'demo' ? 'the red voice' : 'the answer', score: ES.ui.session.plainScorer(trial), foilWords: st.notes,
         nextLabelFor: function (r) { return practice && retry(r) ? 'Try a new one' : label; },
         autoReplays: function (r) { return practice && r && !r.correct && st.replayOnMiss ? (Array.isArray(st.replayOnMiss) ? st.replayOnMiss : [0]) : []; } });
@@ -226,6 +234,7 @@
       U.clear(host);
       host.appendChild(U.el('div', { class: 'tut-card card', 'data-step': 'end' }, [
         U.el('p', { class: 'tut-text' }, 'You are ready.'),
+        endText ? U.el('p', { 'data-end-text': '' }, endText) : null,
         U.el('p', null, ['Earshot was built by the Chimera community on Discord. Join us: ', ES.core.chimera.linkEl('discord.gg/chmr', { where: 'tutorial', cls: 'chimera-tap' })]),
         U.el('p', { class: 'tut-next' }, 'Next: ' + tap() + ' ' + (params.resume ? 'Back to the set.' : 'Start the set.')),
         ES.ui.button(params.resume ? 'Back to the set' : 'Start the set', { kind: 'primary', wide: true, attrs: { 'data-continue': '' }, onClick: function () { finish(false); } })

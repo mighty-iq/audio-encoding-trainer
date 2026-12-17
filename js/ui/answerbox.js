@@ -39,7 +39,7 @@
     var enabled = false, locked = false, enabledAt = 0, firstAt = 0, switched = false, panel = null, panelAt = 0;
     var form = null, inputs = [], doneBtn = null, typedOut = null, extras = null, ntKey = null, agKey = null, answeredBy = null, extrasTip = null, tipIds = [];
     // 1.2 C1/C2 (CONTRACTS-v1.2 §2.4; engine fields: question.actions, trial.coping, question.notice)
-    var copeRow = null, copeKeys = [], noKey = null, act = null, busy = false, noticed = false;
+    var copeKeys = [], noKey = null, act = null, busy = false, noticed = false;
     function copeKinds() { var a = q.actions || {}, c = trial.coping || {}; return plain ? [] : ['again', 'lean'].filter(function (k) { return a[k] === true && c[k] && c[k].audio; }); }
 
     function first() { if (enabled && !locked && !firstAt) firstAt = Date.now(); }
@@ -216,13 +216,20 @@
 
     root.appendChild(mixed ? buildMixed() : typing ? buildForm() : buildPanel());
     var ex = buildExtras();
-    if (ex) root.appendChild(ex);
     // C1: "Say that again" and "Lean in" once a set each (question.actions); one per trial; the trial view plays
-    // trial.coping[kind].audio while the keys wait, then the answer goes on (a repaired answer counts for half: engine)
-    if (copeKinds().length) {
-      copeRow = U.el('div', { class: 'answer-cope', role: 'group', 'aria-label': 'Ask for it again, once a set each', 'data-cope-row': '' });
-      copeKinds().forEach(function (k) {
-        var c = trial.coping[k], b = U.el('button', { type: 'button', class: 'btn btn-secondary btn-small key-cope', 'data-cope': k, on: { click: function () {
+    // trial.coping[kind].audio while the keys wait, then the answer goes on (a word caught after it counts half in the
+    // surprise tally: js/game/composure.js). RV12-play H4: they join the extra keys in one row (up to four keys), so an
+    // event trial's answer fits a 640×360 screen; each is explained in one line the first time it appears (RV12-play
+    // M5, FRESH-12 M4).
+    var cks = copeKinds();
+    if (cks.length) {
+      if (!ex) ex = extras = U.el('div', { class: 'answer-extras', 'data-extras': '' });
+      var copeSr = U.uid('cope'), COPE_NOTE = { again: 'without the surprise', lean: 'the voice louder' };
+      cks.forEach(function (k) {
+        // the first time a key appears it says what it does on a line of its own (the same words stay in its description)
+        var fresh = !cardSeen('x-cope-' + k), note = fresh ? U.el('span', { class: 'key-note', 'data-cope-note': '' }, COPE_NOTE[k]) : null;
+        if (fresh) tipIds.push('x-cope-' + k);
+        var c = trial.coping[k], b = U.el('button', { type: 'button', class: 'key key-extra key-cope', 'data-cope': k, 'aria-describedby': copeSr, on: { click: function () {
           if (!enabled || locked || busy || act) return;
           // not an answer: the response time still runs from when the answers opened, so an answer after the repair is
           // never "too fast" (A7); the keys wait while it plays
@@ -230,16 +237,17 @@
           if (panel) panel.disable();
           paint();
           var done = function () {
-            busy = false; if (copeRow) copeRow.hidden = true; firstAt = 0;
+            busy = false; copeKeys.forEach(function (x) { x.hidden = true; }); firstAt = 0;
             if (panel && enabled && !locked) { panel.enable(); panelAt = Date.now(); }
             paint(); handle.focusFirst();
           };
           if (typeof opts.onCope === 'function') opts.onCope(k, done); else done();
-        } } }, c.label || (k === 'again' ? 'Say that again' : 'Lean in'));
-        copeKeys.push(b); copeRow.appendChild(b);
+        } } }, [U.el('span', { class: 'key-t' }, c.label || (k === 'again' ? 'Say that again' : 'Lean in')), note]);
+        copeKeys.push(b); ex.appendChild(b);
       });
-      root.appendChild(copeRow);
+      ex.appendChild(U.el('span', { class: 'sr-only', id: copeSr }, 'Say that again plays the trial once more without the surprise; Lean in plays it once more with the voice louder from the surprise on. Once a set each; a word you catch after either counts half.'));
     }
+    if (ex) root.appendChild(ex);
     if (extrasTip) root.appendChild(extrasTip);
 
     function paint() {

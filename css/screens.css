@@ -72,7 +72,11 @@
 .dots li.is-now { background: var(--ink); }
 .dots .dots-count { flex: none; height: auto; background: none; font-size: 12px; color: var(--ink-3); }
 .trial-host { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.trial-body { flex: 1; display: grid; grid-template-rows: minmax(64px, 1fr) auto auto auto; gap: 8px; min-height: 0; padding-bottom: 10px; }
+/* 1.2 (RV12-play H4): the words row is sized to its content (a min-content track), so text never runs under the keys;
+   a state that holds more than the screen scrolls inside the body while the actions row (Next) stays pinned at its
+   bottom. The body reaches 8 px into the trial's side padding, so the ✓/✕ badges on the keys' corners stay whole. */
+.trial-body { flex: 1; display: grid; grid-template-rows: minmax(64px, 1fr) min-content auto auto auto; gap: 8px; min-height: 0;
+  margin: 0 -8px; padding: 0 8px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .trial-field { min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .trial-field .field { width: auto; height: 100%; max-width: 100%; aspect-ratio: 1 / 1; }
 .trial-text { min-height: 3.4em; text-align: center; }
@@ -87,6 +91,12 @@
 .fb-text { margin: 2px auto 0; max-width: 36em; color: var(--ink-2); font-size: var(--fs-2); line-height: 1.4; }
 .fb-words { margin: 4px auto 0; max-width: 34em; font-size: var(--fs-3); font-weight: 600; }
 .trial-actions { display: flex; gap: 8px; min-height: var(--tap); }
+/* pinned: when the body scrolls, the words pass under the actions row, which carries the page's own paper (a fixed
+   background lines its grid up with the page's); the body's bottom margin is this row's own padding, so the pinned
+   row's paper reaches the screen's edge */
+.trial-actions { position: sticky; bottom: 0; z-index: 2; padding: 6px 0 10px; margin-top: -6px; min-height: calc(var(--tap) + 16px); background-color: var(--bg);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px; background-attachment: fixed; }
 .trial-actions .btn { flex: 1 1 0; padding: 0 10px; }
 .trial-actions .next { flex: 1.25 1 0; }
 .trial-body[data-mode="demo"] .key-mark, .trial-body[data-mode="demo"] .key { cursor: default; }
@@ -110,8 +120,9 @@
   .answer-label { font-size: 12px; }
   .answer-grid[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .trial-body { grid-template-columns: minmax(0, 0.62fr) minmax(0, 1.38fr); grid-template-rows: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "field text" "field answer" "field ." "field actions"; row-gap: 6px; padding-bottom: 6px; }
-  .trial-text { min-height: 0; }
+    grid-template-areas: "field text" "field answer" "field ." "field actions"; row-gap: 6px; }
+  .trial-actions { padding-bottom: 6px; min-height: calc(var(--tap) + 12px); }
+  .trial-text { min-height: auto; }      /* 1.2 H4: its content's height, never squeezed under the keys */
   .trial-prompt { font-size: var(--fs-2); }
   .trial-actions:empty { display: none; }
   .trial-body[data-state="feedback"], .trial-body[data-state="example"] {
@@ -124,7 +135,7 @@
   /* RV11-a11y L5: typing on a sideways phone drops the picture column, so the line and Done stay above the keyboard */
   .trial-body.is-typing { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "answer" "actions"; grid-template-rows: auto auto auto; }
 }
-@media (min-width: 900px) and (min-height: 640px) { .trial-body { padding-bottom: 24px; } .key { min-height: 56px; } }
+@media (min-width: 900px) and (min-height: 640px) { .trial-actions { padding-bottom: 24px; min-height: calc(var(--tap) + 30px); } .key { min-height: 56px; } }
 
 /* Results */
 .results { padding-top: 28px; }
@@ -337,6 +348,14 @@
 .surprise-calls { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
 .surprise-calls .surprise-choice { justify-items: center; text-align: center; padding: 8px; }
 .surprise-sample { margin: 12px 0 4px; }
+/* the opt-in's settings step (FRESH-12 M11): a row per setting with Change; its panel opens under it */
+.surprise-set-row { border-bottom: 1px solid var(--rule); }
+.surprise-set-row:first-of-type { border-top: 1px solid var(--rule); }
+.surprise-set-panel { padding: 0 0 10px; }
+.surprise-set-panel .surprise-choices { margin-top: 4px; }
+/* RV12-play L3: 44-px targets on Settings › Surprises (the call sign's select, the Off segment) */
+.surprise-select { min-height: var(--tap); min-width: 8em; padding: 0 10px; border: 1px solid var(--rule-2); border-radius: var(--r-1); background: var(--surface); }
+.surprise .seg-btn { min-width: var(--tap); }
 .surprise-card .row-buttons { margin-top: 4px; }
 .surprise-stop-row { display: flex; justify-content: flex-start; margin: 8px 0 0; }
 .surprise-stopped { margin: 8px 0 0; }
@@ -350,13 +369,34 @@
 .ev-band.is-change .ev-band-label { color: var(--blue); bottom: auto; top: 18px; }
 .ev-word { position: absolute; bottom: -4px; width: 2px; height: 8px; margin-left: -1px; background: var(--ink-3); }
 .ev-word.is-right { background: var(--ok); height: 12px; bottom: -6px; }
-.ev-word.is-wrong { background: var(--red); height: 12px; bottom: -6px; }
+/* a missed word in ink (red is the voice you follow's colour), labelled "missed" (FRESH-12 M3) */
+.ev-word.is-wrong { background: var(--ink); height: 12px; bottom: -6px; }
 .ev-word-label { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: 12px; white-space: nowrap; font-weight: 600; }
+.ev-word-label.is-row2 { top: 30px; }
+.ev-word-label.is-start { left: 0; transform: none; }
+.ev-word-label.is-end { left: auto; right: 0; transform: none; }
+.ev-band-label.is-end { left: auto; right: 0; }
 .ev-word.is-right .ev-word-label { color: var(--ok); }
-.ev-word.is-wrong .ev-word-label { color: var(--red); }
+.ev-word.is-wrong .ev-word-label { color: var(--ink); }
 .ev-cap { margin: 22px 0 0; }
+.ev-track.has-row2 ~ .ev-cap { margin-top: 38px; }
 .ev-tip, .ev-notice { margin: 4px 0 0; }
 .ev-tense { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* RV12-play L5: like the stop control, the tension tap keeps its place but is out of reach while a replay plays */
+.trial-body[data-playing] .ev-tense { visibility: hidden; }
+/* RV12-play H4: in the feedback the extra keys hold nothing new (disabled and unmarked) and give their room to the words;
+   a marked key (the right "Not there") stays */
+.trial-body[data-state="feedback"] .key-extra:not(.right):not(.wrong):not(.answer) { display: none; }
+.trial-body[data-state="feedback"] .answer-extras:not(:has(.right, .wrong, .answer)), .trial-body[data-state="feedback"] .answer-tip { display: none; }
+/* … and on a phone held upright an event trial's timeline takes the picture's place */
+@media (orientation: portrait), (max-width: 559px) {
+  .trial-body.has-ev[data-state="feedback"] { grid-template-rows: min-content auto auto 1fr; }
+  .trial-body.has-ev[data-state="feedback"] .trial-field { display: none; }
+  .trial-body.has-ev[data-state="feedback"] .trial-actions { align-self: end; }
+  /* the keys keep what they mark (your pick, the right answer); the words above say why */
+  .trial-body.has-ev[data-state="feedback"] .answer-grid .key:not(.right):not(.wrong):not(.answer) { display: none; }
+}
+.tut-host .trial-actions { padding-bottom: 0; min-height: calc(var(--tap) + 6px); }   /* the tutorial's host keeps its own bottom margin */
 .ev-tense-q { font-weight: 600; font-size: var(--fs-1); }
 .trial-after { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .trial-after:empty { display: none; }
@@ -365,16 +405,22 @@
   .trial-body { grid-template-rows: 1fr auto auto auto auto 1fr;
     grid-template-areas: "field ." "field text" "field answer" "field after" "field actions" "field ."; }
   .trial-after { grid-area: after; }
+  /* an event trial's feedback: the surprise's block (tension tap, Stop surprises) before the marked keys, as in the
+     page's order (js/ui/trialview.js moves it), so the eye and the focus go the same way */
+  .trial-body.has-ev[data-state="feedback"] { grid-template-areas: "field ." "field text" "field after" "field answer" "field actions" "field ."; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
-  .trial-body { grid-template-areas: "field text" "field answer" "field after" "field actions"; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  /* H4: rows at their content's height (the tension row and the stop control never run into Next); the last row takes
+     what is left and holds the actions at its foot */
+  .trial-body { grid-template-areas: "field text" "field answer" "field after" "field actions"; grid-template-rows: auto auto auto 1fr; }
   .trial-body[data-state="feedback"], .trial-body[data-state="example"] { grid-template-areas: "text answer" "text answer" "text after" "text actions"; }
+  .trial-body.has-ev[data-state="feedback"] { grid-template-areas: "text after" "text answer" "text answer" "text actions"; }
+  .trial-actions { align-self: end; }
   .trial-after { align-self: start; }
   .ev-tip, .ev-notice, .ev-cap { font-size: var(--fs-1); }
 }
-.answer-cope { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+/* C1's coping keys sit in the extra keys' row (js/ui/answerbox.js; RV12-play H4) */
 .key-notice[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.trial-body[data-state="feedback"] .answer-cope { display: none; }
 /* breathing reset (js/ui/breathe.js; C3): between sets only; still for reduced motion */
 .breathe-stage { display: grid; justify-items: center; gap: 6px; margin: 10px 0 4px; }
 .breathe-ring { width: 72px; height: 72px; border-radius: 50%; border: 2px solid var(--blue); transform: scale(0.7); transition: transform 4s ease-in-out; }

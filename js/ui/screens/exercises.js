@@ -54,7 +54,7 @@
       bet ? U.el('p', { class: 'ex-bet hint' }, [U.el('strong', null, 'Bets on: '), bet]) : null,
       U.el('div', { class: 'row-buttons' }, [
         mission ? ES.ui.button('Open missions', { small: true, kind: 'primary', go: 'missions', attrs: { 'data-ex-play': exId } })
-          : ES.ui.button('Play a set', { small: true, kind: 'primary', disabled: !ok, attrs: { 'data-ex-play': exId }, onClick: function () { playSet(exId); } }),
+          : ES.ui.button('Play a set (' + setTrials(exId) + ' trials)', { small: true, kind: 'primary', disabled: !ok, attrs: { 'data-ex-play': exId }, onClick: function () { playSet(exId); } }),
         ES.ui.button('How it works', { small: true, kind: 'ghost', attrs: { 'data-ex-help': exId }, onClick: function () { help(exId); } })
       ]),
       ok || mission ? null : U.el('p', { class: 'hint' }, 'Plays once the voice exercises are installed (the demo has tones only).'),
@@ -80,7 +80,8 @@
       ES.ui.w.header({ back: true, title: 'Exercises' }),
       U.el('h1', { class: 'h-mid' }, 'Exercises'),
       // FRESH-A L11: no "mode" a new player has not met
-      U.el('p', { class: 'lead' }, 'Every exercise holds itself at the edge of what you can hear. Play a set of one here; the first time, its two-minute tutorial comes first.'),
+      // fixT12 (FRESH-12 M1, L3): fewer words before the first set, and each set says its length on its button
+      U.el('p', { class: 'lead' }, 'Each holds itself at the edge of your hearing. A first set starts with a short tutorial.'),
       jumps(ids),
       U.el('ul', { class: 'ex-list' }, ids.map(row)),
       ES.ui.w.footer()

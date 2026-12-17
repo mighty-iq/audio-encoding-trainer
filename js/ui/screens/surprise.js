@@ -1,36 +1,45 @@
 /* Screen 'surprises' — Settings › Surprises (PLAN-v1.2 B7; CONTRACTS-v1.2 §2.4; R19 §6.2–§6.5, §8.1; R18 §5.1 (3)).
-   First visit: the opt-in in six short steps (what it is → hear one sample at the cap, with Turn it down and Stop right
-   there → a 20-second briefing → Off / Soft / Full, Soft suggested → a switch per kind → your call sign), then a
-   summary of where and when they start. Later visits: the settings (mode, kinds, call sign, the sample and the
-   briefing again) and the per-kind opt-outs for scene changes (A2, for everyone). No health questions. The flow can be
-   left at any step: nothing changes until the mode step is confirmed. Nothing on this screen moves while the sample
-   plays. MIT licence. */
+   First visit: the opt-in in four short steps (what it is, with where surprises come and who should leave them off →
+   hear the loudest one at the cap, with Soft's loudest and Stop right there → a briefing of about 20 seconds → your
+   settings on one screen: Soft suggested, every kind on, Change beside each), then a summary of where and when they
+   start. fixT12 (FRESH-12 M11): about 250 words on the default path, readable in well under five minutes; the details
+   (the other strengths, each kind, the call sign) open with Change. Later visits: the settings (mode, kinds, call sign,
+   the sample and the briefing again) and the per-kind opt-outs for scene changes (A2). No health questions. The flow
+   can be left at any step: nothing changes until Done. Nothing on this screen moves while the sample plays. MIT. */
 (function (ES) {
   'use strict';
   var U = ES.core.util;
   function SU() { return ES.ui.surprise; }
   function parts() { return ES.ui.settingsParts; }
-  var STEPS = ['what', 'sample', 'brief', 'mode', 'kinds', 'call', 'done'];
-  var flow = null;                                      // {i, mode, kinds, myCall, played} while the opt-in runs
+  var STEPS = ['what', 'sample', 'brief', 'set', 'done'];
+  var flow = null;                                      // {i, mode, kinds, myCall, played, open} while the opt-in runs
+  var NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
 
   function stepHead(i, title) {
-    return [U.el('p', { class: 'eyebrow mono', 'data-step': STEPS[i] }, 'Surprises · step ' + (i + 1) + ' of 6'),
+    return [U.el('p', { class: 'eyebrow mono', 'data-step': STEPS[i] }, 'Surprises · step ' + (i + 1) + ' of 4'),
       U.el('h1', { class: 'h-big', tabindex: '-1', 'data-autofocus': '' }, title)];
   }
   function nav(primary, secondary) { return U.el('div', { class: 'surprise-nav row-buttons' }, [primary, secondary || null]); }
   function next(label, attrs, kind) { return ES.ui.button(label, { kind: kind || 'primary', attrs: Object.assign({ 'data-surprise-next': '' }, attrs || {}), onClick: function () { go(flow.i + 1); } }); }
   function leave(label) { return ES.ui.button(label || 'Not now', { kind: 'ghost', attrs: { 'data-surprise-leave': '' }, onClick: function () { SU().stopSample(); flow = null; ES.core.router.back(); } }); }
   function list(items) { return U.el('ul', { class: 'surprise-list' }, items.map(function (t) { return U.el('li', null, t); })); }
+  /** Where surprises come (RV12-claims C12-03, C12-07; DECISIONS 2026-12-17 17:37 UTC): training sets in the modes
+      that schedule them, the Lab's two check-ins made for them, never tutorials or the daily minute. */
+  var WHERE = 'Where: training sets (not in Path or Free mode) and two Lab check-ins that say so first; never in tutorials or the daily minute.';
+  /** The unlock rule as the engine has it (events.js ready(): the family's head exercise has three training days, and
+      a week has passed since the first session; C12-06). */
+  function waitLine(f) {
+    var head = f.id === 'far' ? 'Far' : 'Crowd';
+    return (f.id === 'far' ? 'Far opens' : f.name + ' open') + ' after three training days in ' + head + ', once a week has passed since your first session' +
+      (f.days != null ? ' (' + Math.min(f.days, 3) + ' of 3 days in ' + head + ' so far)' : '') + '.';
+  }
 
   // ---- the steps
   function what() {
     return stepHead(0, 'A listening game with surprises').concat([
-      U.el('p', { class: 'lead' }, 'Practise keeping hold of the voice when something loud happens: an ambulance goes by, a horn, a tray of dishes, a cheer, someone calls a name.'),
       list([
-        'What you hear: everyday sounds only, made by Earshot itself: sirens, car horns, alarm beeps, dishes and doors, cheers and laughter, raised voices, names called out, the room getting louder. Never an air-raid wail, an explosion, gunfire or a scream.',
-        SU().howOften(),
-        'How loud: you choose Soft or Full in a moment, after hearing the loudest one. They start gentle and grow as you hold the voice through them, and step back down when you stop them or find them hard.',
-        'Where: ' + SU().FAMILIES.crowd + ' once Crowd is ready, Far once Far is ready. Never in tutorials, the Lab’s check-ins or the daily minute.'
+        'Keep hold of a voice when something loud cuts in: sirens, horns, dishes, cheers, a name called out. Never an air-raid wail, explosion, gunfire or scream.',
+        WHERE
       ]),
       SU().testOpen() ? U.el('p', { class: 'hint', 'data-test-open': '' }, SU().TEST_LINE) : null,
       U.el('p', { class: 'hint surprise-who', 'data-surprise-who': '' }, SU().WHO),
@@ -38,10 +47,10 @@
     ]);
   }
   function sample() {
-    var status = U.el('p', { class: 'hint', role: 'status', 'aria-live': 'polite', 'data-sample-status': '' }, 'Set your volume as you usually train, then play it.');
+    var status = U.el('p', { class: 'hint', role: 'status', 'aria-live': 'polite', 'data-sample-status': '' }, '');
     var nextBtn = next(flow.played ? 'Next' : 'Go on without it', null, flow.played ? 'primary' : 'ghost');
     function done(r, m) {
-      if (r.ok) { flow.played = true; status.textContent = m === 'soft' ? 'That was Soft’s loudest. Soft is suggested to start.' : 'That was Full’s loudest. Soft stays gentler: Turn it down plays it.'; }
+      if (r.ok) { flow.played = true; status.textContent = m === 'soft' ? 'That was Soft’s loudest. Soft is suggested to start.' : 'That was Full’s loudest. Soft’s loudest is gentler.'; }
       else if (r.why === 'stopped') status.textContent = 'Stopped.';
       else if (r.why === 'no-sample') { flow.played = true; status.textContent = 'The sample needs the training sounds, which this build does not have. You can go on; Soft is suggested to start.'; }
       else status.textContent = r.silent ? 'No sound came out. Check the volume, then play it again.' : 'The sample could not play. You can go on; Soft is suggested to start.';
@@ -53,10 +62,11 @@
       SU().sample(m, { kinds: flow.kinds }).then(function (r) { if (flow) done(r, m); });
     }
     return stepHead(1, 'Hear the loudest one first').concat([
-      U.el('p', null, 'This is the loudest surprise Full plays, over a voice, so that you meet it here rather than in a set.'),
+      // FRESH-12 L7: Full is named for what it is before its sound plays; "Soft’s loudest" says what the second key plays
+      U.el('p', null, 'Full, the stronger setting: its loudest surprise, over a voice. Play it at your usual volume.'),
       U.el('div', { class: 'row-buttons surprise-sample' }, [
         ES.ui.button('Play it', { kind: 'primary', attrs: { 'data-sample-play': '' }, onClick: function () { play('full'); } }),
-        ES.ui.button('Turn it down', { attrs: { 'data-sample-soft': '' }, onClick: function () { play('soft'); } }),
+        ES.ui.button('Soft’s loudest', { attrs: { 'data-sample-soft': '' }, onClick: function () { play('soft'); } }),
         ES.ui.button('Stop', { attrs: { 'data-sample-stop': '' }, onClick: function () { SU().stopSample(); status.textContent = 'Stopped.'; } })
       ]),
       status,
@@ -92,84 +102,106 @@
     });
     return box;
   }
-  function modeStep() {
-    var items = [['soft', 'Soft', SU().modeText('soft'), 'Suggested to start'], ['full', 'Full', SU().modeText('full')], ['off', 'Off', SU().modeText('off')]];
-    var nextBtn = ES.ui.button(flow.mode === 'off' ? 'Done' : 'Next', { kind: 'primary', attrs: { 'data-surprise-next': '' }, onClick: function () {
-      if (flow.mode === 'off') { SU().save({ mode: 'off', briefedAt: Date.now() }); go(STEPS.indexOf('done')); } else go(flow.i + 1);
-    } });
-    return stepHead(3, 'How strong?').concat([
-      choice('Surprise strength', items, flow.mode, function (v) { flow.mode = v; nextBtn.querySelector('.btn-label').textContent = v === 'off' ? 'Done' : 'Next'; }, 'data-mode'),
-      U.el('p', { class: 'hint' }, 'Change it any time in Settings › Surprises.'),
-      nav(nextBtn, leave())
-    ]);
+  /** The call sign's line (RV12-claims C12-05, C12-14; DECISIONS 2026-12-17 17:37 UTC: noticing is optional and
+      unscored; "I heard my name" is right whenever the call sign was said in the trial). */
+  var CALL_TEXT = 'At Full, from the step where names are called out, someone now and then calls your call sign, or a voice says it. Tap “I heard my name” when you hear it: the feedback tells you whether you caught it.';
+  function shortMode(m) {
+    var n = SU().nums();
+    return m === 'soft' ? 'Soft, gentler' + (n.softDb != null ? ': at most ' + n.softDb + ' dB over the voice' : '') + ' (suggested)'
+      : m === 'full' ? 'Full, the whole ladder' + (n.fullDb != null ? ': up to ' + n.fullDb + ' dB over the voice' : '') : 'Off';
   }
-  function kindsStep() {
-    var P = parts();
-    return stepHead(4, 'Which kinds?').concat([
-      U.el('p', null, 'Switch off any kind you would rather not hear. The rest still train you.'),
-      U.el('div', { class: 'surprise-kinds' }, SU().KINDS.map(function (k) {
-        return P.toggle(k[1], k[2], flow.kinds[k[0]] !== false, function (v) { flow.kinds[k[0]] = v; }, { key: 'kind-' + k[0] });
-      })),
-      nav(next('Next'), leave())
-    ]);
-  }
-  function callStep() {
-    var names = SU().callSigns();
-    var note = U.el('p', { class: 'hint', role: 'status', 'data-call-note': '' }, flow.myCall ? 'Your call sign: ' + SU().cap(flow.myCall) + '.' : 'None picked yet.');
-    var box = choice('Your call sign', names.map(function (n) { return [n, SU().cap(n)]; }), flow.myCall, function (v) { flow.myCall = v; note.textContent = 'Your call sign: ' + SU().cap(v) + '.'; }, 'data-call');
-    box.classList.add('surprise-calls');
-    var off = flow.kinds.callout === false;
-    function finish() {
-      SU().save({ mode: flow.mode, kinds: flow.kinds, myCall: flow.myCall || '', briefedAt: Date.now() });
-      go(STEPS.indexOf('done'));
+  function kindsOn() { return SU().KINDS.filter(function (k) { return flow.kinds[k[0]] !== false; }).length; }
+  /** Step 4: the defaults on one screen (FRESH-12 M11): strength, kinds and (at Full) the call sign, each with Change. */
+  function setStep() {
+    var P = parts(), open = flow.open = flow.open || {};
+    function row(id, label, summary, panel) {
+      var sum = U.el('span', { class: 'hint', 'data-set-summary': id }, summary);
+      var body = U.el('div', { class: 'surprise-set-panel', id: 'set-panel-' + id, hidden: !open[id] }, panel);
+      var btn = ES.ui.button(open[id] ? 'Close' : 'Change', { small: true, kind: 'ghost', attrs: { 'data-set-change': id, 'aria-expanded': String(!!open[id]), 'aria-controls': 'set-panel-' + id }, onClick: function () {
+        open[id] = !open[id];
+        body.hidden = !open[id];
+        btn.setAttribute('aria-expanded', String(open[id]));
+        btn.querySelector('.btn-label').textContent = open[id] ? 'Close' : 'Change';
+      } });
+      return { el: U.el('section', { class: 'surprise-set-row', 'data-set-row': id }, [U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, label), sum]), btn]), body]), sum: sum };
     }
-    return stepHead(5, 'Your call sign').concat([
-      U.el('p', null, 'Now and then at Full, someone calls your call sign from elsewhere in the room. When you hear it, tap “I heard my name”: noticing it scores. Earshot never asks you to ignore what matters.'),
-      off ? U.el('p', { class: 'hint' }, 'Names called out are switched off, so this waits until you switch them on.') : null,
-      box, note,
-      nav(ES.ui.button('Pick one for me', { kind: 'ghost', attrs: { 'data-call-auto': '' }, onClick: function () {
+    var callRow = null, note = U.el('p', { class: 'hint', role: 'status', 'data-kinds-note': '' }, SU().kindsNote ? SU().kindsNote(flow.kinds, flow.mode) : '');
+    note.hidden = !note.textContent;
+    function paintNote() { var t = SU().kindsNote ? SU().kindsNote(flow.kinds, flow.mode) : ''; note.textContent = t; note.hidden = !t; }
+    var modeItems = [['soft', 'Soft', SU().modeText('soft'), 'Suggested to start'], ['full', 'Full', SU().modeText('full')], ['off', 'Off', SU().modeText('off')]];
+    var mode = row('mode', 'Strength', shortMode(flow.mode), [choice('Surprise strength', modeItems, flow.mode, function (v) {
+      flow.mode = v; mode.sum.textContent = shortMode(v); doneBtn.querySelector('.btn-label').textContent = 'Done'; paintNote();
+      if (callRow) callRow.el.hidden = v !== 'full';
+    }, 'data-mode')]);
+    var kinds = row('kinds', 'Kinds', kindsOn() === SU().KINDS.length ? 'All ' + NUM[SU().KINDS.length] + ' on' : kindsOn() + ' of ' + SU().KINDS.length + ' on', [
+      U.el('p', { class: 'hint' }, 'Switch off any kind you would rather not hear; the rest still train you.'),
+      U.el('div', { class: 'surprise-kinds' }, SU().KINDS.map(function (k) {
+        return P.toggle(k[1], k[2], flow.kinds[k[0]] !== false, function (v) {
+          flow.kinds[k[0]] = v; kinds.sum.textContent = kindsOn() === SU().KINDS.length ? 'All ' + NUM[SU().KINDS.length] + ' on' : kindsOn() + ' of ' + SU().KINDS.length + ' on'; paintNote();
+        }, { key: 'kind-' + k[0] });
+      })), note]);
+    var names = SU().callSigns();
+    var cnote = U.el('p', { class: 'hint', role: 'status', 'data-call-note': '' }, flow.myCall ? 'Your call sign: ' + SU().cap(flow.myCall) + '.' : 'None picked yet.');
+    var box = choice('Your call sign', names.map(function (n) { return [n, SU().cap(n)]; }), flow.myCall, function (v) {
+      flow.myCall = v; cnote.textContent = 'Your call sign: ' + SU().cap(v) + '.'; callRow.sum.textContent = SU().cap(v);
+    }, 'data-call');
+    box.classList.add('surprise-calls');
+    callRow = row('call', 'Your call sign', flow.myCall ? SU().cap(flow.myCall) : 'None yet', [
+      U.el('p', { class: 'hint' }, CALL_TEXT),
+      flow.kinds.callout === false ? U.el('p', { class: 'hint' }, 'Names called out are switched off, so this waits until you switch them on.') : null,
+      box, cnote,
+      U.el('div', { class: 'row-buttons' }, [ES.ui.button('Pick one for me', { small: true, kind: 'ghost', attrs: { 'data-call-auto': '' }, onClick: function () {
         if (!names.length) return;
         var n = names[Math.floor(Math.random() * names.length)], b = box.querySelector('[data-call="' + n + '"]');
         if (b) b.click();
-      } }), null),
-      nav(ES.ui.button('Done', { kind: 'primary', attrs: { 'data-surprise-finish': '' }, onClick: finish }), leave('Leave it off'))
-    ]);
+      } })])]);
+    callRow.el.hidden = flow.mode !== 'full';
+    var doneBtn = ES.ui.button('Done', { kind: 'primary', attrs: { 'data-surprise-finish': '' }, onClick: function () {
+      SU().save(flow.mode === 'off' ? { mode: 'off', briefedAt: Date.now() } : { mode: flow.mode, kinds: flow.kinds, myCall: flow.myCall || '', briefedAt: Date.now() });
+      go(STEPS.indexOf('done'));
+    } });
+    return stepHead(3, 'Your settings').concat([mode.el, kinds.el, callRow.el,
+      U.el('p', { class: 'hint' }, 'Change any of it later in Settings › Surprises.'),
+      nav(doneBtn, leave('Leave it off'))]);
   }
   function whereText() {
     var open = SU().families(), wait = SU().pending();
     if (SU().mode() === 'off') return 'Surprises stay off. You can turn them on here any time.';
     var out = [];
     if (open.length) out.push('They come in your next ' + open.map(function (f) { return f.name; }).join(' or ') + ' set.');
-    wait.forEach(function (f) {
-      out.push(f.name + ' opens after three training days there and your first week' + (f.days != null ? ' (' + Math.min(f.days, 3) + ' of 3 days so far)' : '') + '.');
-    });
+    // the opt-in's last step names the families still closed only when none is open (Settings always lists them)
+    if (!open.length || !flow) wait.forEach(function (f) { out.push(waitLine(f)); });
     return out.join(' ');
   }
   function doneStep() {
     var m = SU().mode();
     return [U.el('p', { class: 'eyebrow mono' }, 'Surprises'), U.el('h1', { class: 'h-big', tabindex: '-1', 'data-autofocus': '', 'data-step': 'done' }, m === 'off' ? 'Surprises are off' : 'Surprises: ' + (m === 'soft' ? 'Soft' : 'Full')),
       U.el('p', { 'data-where': '' }, whereText()),
-      m === 'off' ? null : U.el('p', { class: 'hint' }, 'Between trials, “Stop surprises” ends them for the rest of a session.'),
       m === 'off' ? null : U.el('p', { class: 'hint' }, SU().BET),
       nav(ES.ui.button('Done', { kind: 'primary', attrs: { 'data-surprise-done': '' }, onClick: function () { flow = null; ES.core.router.back(); } }))];
   }
-  var BUILD = { what: what, sample: sample, brief: brief, mode: modeStep, kinds: kindsStep, call: callStep, done: doneStep };
+  var BUILD = { what: what, sample: sample, brief: brief, set: setStep, done: doneStep };
 
   // ---- the settings, once the briefing was read
   function settingsView() {
     var P = parts(), s = SU().get(), m = SU().mode(), status = U.el('p', { class: 'hint', role: 'status', 'aria-live': 'polite', 'data-sample-status': '' }, '');
     var modeHint = U.el('p', { class: 'hint', 'data-mode-text': '' }, SU().modeText(m));
     var where = U.el('p', { class: 'hint', 'data-where': '' }, whereText());
-    var sel = U.el('select', { 'aria-label': 'Your call sign', 'data-call-select': '' }, [U.el('option', { value: '' }, 'None')].concat(
+    // RV12-play L3: the call sign's select is a 44-px row control (css .surprise-select)
+    var sel = U.el('select', { class: 'surprise-select', 'aria-label': 'Your call sign', 'data-call-select': '' }, [U.el('option', { value: '' }, 'None')].concat(
       SU().callSigns().map(function (n) { return U.el('option', { value: n }, SU().cap(n)); })));
     sel.value = s.myCall || '';
     sel.addEventListener('change', function () { SU().save({ myCall: sel.value }); ES.ui.toast('Call sign saved'); });
     var kinds = s.kinds || {};
+    // RV12-play H3 (fixE12's kindsNote): one line under the switches when they leave the gentlest steps without a kind
+    var knote = U.el('p', { class: 'hint', role: 'status', 'data-kinds-note': '' }, SU().kindsNote ? SU().kindsNote(kinds, m) : '');
+    knote.hidden = !knote.textContent;
+    function paintKnote() { var t = SU().kindsNote ? SU().kindsNote(SU().get().kinds || {}, SU().mode()) : ''; knote.textContent = t; knote.hidden = !t; }
     return [U.el('h1', { class: 'h-big' }, 'Surprises'),
       U.el('p', { class: 'lead' }, 'A listening game with surprises: keep hold of the voice when something loud happens.'),
       P.section('Strength', [
         P.seg('Surprise strength', [['off', 'Off'], ['soft', 'Soft'], ['full', 'Full']], m, function (v) {
-          SU().save({ mode: v }); modeHint.textContent = SU().modeText(v); where.textContent = whereText();
+          SU().save({ mode: v }); modeHint.textContent = SU().modeText(v); where.textContent = whereText(); paintKnote();
           ES.ui.toast(v === 'off' ? 'Surprises off' : 'Surprises: ' + (v === 'soft' ? 'Soft' : 'Full'));
         }),
         modeHint, where,
@@ -190,11 +222,12 @@
         status
       ], 'strength'),
       P.section('Kinds', SU().KINDS.map(function (k) {
-        return P.toggle(k[1], k[2], kinds[k[0]] !== false, function (v) { var o = {}; o[k[0]] = v; SU().save({ kinds: o }); }, { key: 'kind-' + k[0] });
-      }), 'kinds'),
+        return P.toggle(k[1], k[2], kinds[k[0]] !== false, function (v) { var o = {}; o[k[0]] = v; SU().save({ kinds: o }); paintKnote(); }, { key: 'kind-' + k[0] });
+      }).concat([knote]), 'kinds'),
       P.section('Your call sign', [U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Your call sign'),
-        U.el('span', { class: 'hint' }, 'At Full, now and then someone calls it from elsewhere in the room; tap “I heard my name” when you hear it.')]), sel])], 'call'),
-      P.section('Scene changes', [U.el('p', { class: 'hint' }, 'For everyone, surprises or not: once your level holds, the scene starts to move. One new kind comes in a training day.')].concat(
+        U.el('span', { class: 'hint' }, CALL_TEXT)]), sel])], 'call'),
+      // RV12-claims C12-07 (DECISIONS 2026-12-17 17:37 UTC): scene changes come in the modes that schedule sets
+      P.section('Scene changes', [U.el('p', { class: 'hint' }, 'For everyone, surprises or not, in Edge, Focus, Variety and Storm sets (Path and Free stay as they are): once your level holds, the scene starts to move. One new kind comes in a training day.')].concat(
         SU().CHANGES.map(function (c) { return P.toggle(c[1], c[2], SU().changes()[c[0]] !== false, function (v) { SU().saveChange(c[0], v); }, { key: 'change-' + c[0] }); })), 'changes'),
       U.el('p', { class: 'hint surprise-who', 'data-surprise-who': '' }, SU().WHO)];
   }
@@ -214,7 +247,6 @@
     SU().stopSample();
     if (!flow) return;
     flow.i = Math.max(0, Math.min(STEPS.length - 1, i));
-    if (STEPS[flow.i] === 'call' && flow.mode === 'off') flow.i = STEPS.indexOf('done');
     render();
     if (typeof window !== 'undefined' && window.scrollTo) { try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } }
   }
@@ -224,7 +256,7 @@
     if (fresh) {
       var kinds = {};
       SU().KINDS.forEach(function (k) { kinds[k[0]] = !(s.kinds && s.kinds[k[0]] === false); });
-      flow = { i: Math.max(0, STEPS.indexOf((params && params.step) || 'what')), mode: s.mode === 'full' ? 'full' : 'soft', kinds: kinds, myCall: s.myCall || '', played: !!s.sampleAt };
+      flow = { i: Math.max(0, STEPS.indexOf((params && params.step) || 'what')), mode: s.mode === 'full' ? 'full' : 'soft', kinds: kinds, myCall: s.myCall || '', played: !!s.sampleAt, open: {} };
     } else flow = null;
     render();
   }
