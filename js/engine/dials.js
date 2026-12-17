@@ -196,10 +196,11 @@
     // B-07 (M7 fix round; RV12-science M7): the plan's accuracy calibrated per exercise, logits added to the hearing
     // term where the controller predicts (controller.js calOf; never in the learner's estimates): simulated mixed
     // learners in Edge scored above the uncalibrated plan by 0.01–0.05 on edge trials (posterior spread and learning
-    // between updates: DECISIONS 2026-12-04 09:27 UTC). Tuned so that observed accuracy on trials planned at the edge
-    // lands within ±0.02 of the target per exercise (tests/sim/run.mjs --calib-why; tests/sim/calib.mjs, stimuli as
-    // built, with changes, with and without surprises; docs/dev/progress/fixP12.md).
-    cal: { crowd: 0.45, far: 0.23, strange: 0.18, repair: 0.30, echo: 0.05, seek: 0.15, voices: 0.19, conversation: 0 } };
+    // between updates: DECISIONS 2026-12-04 09:27 UTC). The offsets that bring observed accuracy to the target in sims
+    // (crowd 0.45, far 0.23, strange 0.18, repair 0.30, echo 0.05, seek 0.15, voices 0.19) push non-learners'
+    // estimates up (B-09) and broke R16's gate on one seed; half of each ships (DECISIONS 2026-12-17 20:39 UTC;
+    // tests/sim/run.mjs --calib-why, tests/sim/calib.mjs, tests/sim/drift.mjs; docs/dev/progress/fixP12.md).
+    cal: { crowd: 0.225, far: 0.115, strange: 0.09, repair: 0.15, echo: 0.025, seek: 0.075, voices: 0.095, conversation: 0 } };
 
   // Margins in dial units for the UI ("the other dials sit this far below your edge"); live dials do not count
   // among the typical dials (they stay at level 0 until their kind enters).

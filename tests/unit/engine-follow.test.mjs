@@ -188,8 +188,16 @@ tests.push(
       const pr = spec.meta.decision.primary;
       if (pr) { held++; assert.equal(pr, 'tmr'); assert.notEqual(spec.setting.focus, 'tmr'); }
       const before = JSON.parse(JSON.stringify(lr.state.dials));
+      // (learner heldPlan: tmr delivered at its 0 dB limit with its estimate already past it learns nothing there, and the
+      // held step learns fully; with the plan's calibration, B-07, plans reach that limit more often)
+      const dt = E.dialDef('crowd', 'tmr'), lim = E.limits.hardAt('crowd', 'tmr', spec.setting.dials), pt = lr.post('crowd', dt, spec.meta.ctxKey || 'crowd');
+      const atLimit = lim !== null && Math.abs(spec.setting.dials.tmr - lim) < 1e-9 && dt.dir * (pt.m - lim) >= 0;
       const up = E.flow.answer(sc, spec, { picks: spec.question.slots.map((s, i) => (i % 2 ? s.answer : s.options.find((o) => o !== s.answer))) }).update;
-      if (pr && up && up.updated.length) {
+      if (pr && up && up.updated.length && atLimit) {
+        const k = 'crowd.' + spec.setting.focus, nb = before[k] ? before[k].n : 0;
+        assert.deepEqual(up.updated, [spec.setting.focus], 'at the delivery limit only the held step learns');
+        assert.ok(Math.abs(lr.state.dials[k].n - nb - 1) < 0.011, 'fully: ' + (lr.state.dials[k].n - nb));
+      } else if (pr && up && up.updated.length) {
         assert.equal(up.updated[0], 'tmr', 'the level dial learns first');
         const k = 'crowd.' + spec.setting.focus, nb = before[k] ? before[k].n : 0;
         assert.ok(Math.abs(lr.state.dials[k].n - nb - 0.3) < 0.011, 'the held step learns at 0.3: ' + (lr.state.dials[k].n - nb));

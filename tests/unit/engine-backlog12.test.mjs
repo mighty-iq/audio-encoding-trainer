@@ -85,6 +85,6 @@ export const tests = [
   } },
   { name: 'B-13: condition names in plain words (no "Level difference")', fn(ES, assert) {
     const E = ES.engine, c = E.stage.condOf('crowd', 'tmr', 4);
-    assert.equal(c.label, 'The voice you follow vs the others');
+    assert.equal(c.label, 'Loudness gap');   // M7 fix round, FRESH-12 L2 (the trial header's condition, in a player's words)
   } }
 ];

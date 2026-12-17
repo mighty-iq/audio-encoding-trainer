@@ -108,7 +108,8 @@ function nightOf(lr, S, now, W) {
       W.trials++;
       if (m.ev) { W.ev++; if (d.ev > 0 && Math.abs((m.ev.cost || 0) - d.ev) < 1e-9) W.evWithCost++; }
       const kind = s.warmup ? 'warm-up' : s.anchor ? 'anchor' : m.ev ? 'event' : d.scn ? 'change' : 'plain';
-      if (!m.catch && !res.aside) add(W.byKind, kind, m.planned, res.prop);
+      // (a plan at its ceiling, the easiest levels, or at a dial's delivered end cannot sit at the night's 0.8: apart)
+      if (!m.catch && !res.aside) add(W.byKind, kind + (d.floor || d.saturated ? ' (at an end)' : ''), m.planned, res.prop);
     }
     E.flow.end(sc);
   }

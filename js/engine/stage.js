@@ -47,7 +47,8 @@
     conversation: { snr: 'level', talkers: 'distinct', overlap: 'level', similar: 'confusable' }
   };
   var DISTINCT_AT = { 'crowd.similar': [0], 'voices.similar': [0], 'conversation.similar': [0] };   // other-sex / mixed voices: a distinct step
-  var NAME = { 'crowd.tmr': 'The voice you follow vs the others', 'far.dist': 'Distance', 'far.noise': 'Room noise', 'repair.gap': 'Lost part of the word',
+  // (M7 fix round, FRESH-12 L2: the trial header names the level dial in a player's words; its size is on the bar beside it)
+  var NAME = { 'crowd.tmr': 'Loudness gap', 'far.dist': 'Distance', 'far.noise': 'Room noise', 'repair.gap': 'Lost part of the word',
     'repair.gate': 'Broken-up sentence', 'echo.snr': 'Speech in noise', 'echo.rate': 'Speech rate', 'echo.delay': 'Wait before the questions',
     'seek.snr': 'Voice in noise', 'seek.size': 'Target size', 'seek.gap': 'Pause between calls', 'voices.snr': 'Speech in noise', 'voices.length': 'Clip length',
     'conversation.snr': 'Party noise', 'conversation.overlap': 'Turn-taking' };
