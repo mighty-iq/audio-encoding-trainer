@@ -54,3 +54,11 @@ tests/sim/recovery.mjs --traces, waiting on fixE12's placement commit); H1 meter
   before every trial with sounds; FRESH-12 L17 (fb1ddf9) "without surprises".
 - Running at hand-back: confirmation runs of the meter with the frozen first period (tests/sim/recovery.mjs at 4591d47,
   seeds fxL12le2, fxL12nl2; outputs under /tmp/fixL12/h1-*2.*).
+
+## 2026-12-17 21:10 UTC — done
+- Confirmation of the meter with the frozen first period (4591d47, new seeds; DECISIONS 21:10 UTC): no verdict of a
+  player's own (0/24 learners, 0/24 non-learners); pooled groups of 20 read the 10-point gain in 40–100 % of weekly
+  looks (median 100 %), groups of 10 in 6–91 %; non-learner groups 0 %; week 10 for groups of 10: 86 % (20 % before
+  freezing).
+- Final checks: unit lab + engine-estimators + game-v11/v12/claims 130/130; browser lab_e2e all 237/237 (before the
+  freeze), v12 suites 67/67 after it; game_all v12 217/217; privacy check clean; build-index check clean.
