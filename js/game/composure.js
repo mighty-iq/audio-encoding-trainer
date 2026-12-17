@@ -36,8 +36,13 @@
   var ES = root.ES = root.ES || {};
   ES.game = ES.game || {};
   // Parameters in one place (calibrated with the window simulation in tests/unit/game-v12.test.mjs)
-  var P = { baseN: 60, winN: 60, step: 0.05, z: 2.054, passes: 2, repair: 0.5, maxK: 6, keepWins: 12, wv: 2,
-    calibWeeks: 26, calibFalse: '—', calibTrue: '—' };
+  // band: the z of the 90 % band the screens draw around a window's gain (z is the careful side marks use)
+  // z: the careful side of a window (one-sided 97 %); calibFalse, calibTrue: first composure marks in calibWeeks of the
+  // engine's real traces (16 players × 26 weeks, tests/sim/fixtures/composure-traces.json) for a cost that never changes
+  // (same at every step, or more at higher steps: 2.5 and 2.9 % in 800 runs each) and for a cost that falls by about
+  // 10 points over six weeks (16.6 %, median week 12); marks come slowly by design
+  var P = { baseN: 40, winN: 60, step: 0.05, z: 1.88, band: 1.645, passes: 2, repair: 0.5, maxK: 6, keepWins: 12, wv: 2,
+    calibWeeks: 26, calibFalse: '3 %', calibTrue: '17 %' };
   var WEATHERED = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
   var KIND_NAMES = { siren: ['siren', 'sirens'], horn: ['car horn', 'car horns'], alarm: ['alarm', 'alarms'], impact: ['crash', 'crashes'], cheer: ['cheer', 'cheers'],
     laugh: ['burst of laughter', 'bursts of laughter'], shout: ['shout', 'shouts'], callout: ['name called out', 'names called out'], jump: ['crowd jump', 'crowd jumps'] };
@@ -254,11 +259,12 @@
     });
   }
   function pct(a, b) { return b > 0 ? Math.round(a / b * 100) : null; }
-  /** "Through surprises you caught 7 of 9 words (your normal: 74 %)." — the half credit of repaired words rounds down. */
+  /** "Through surprises you caught 7 of 9 words (without surprises: 74 %)." — the half credit of repaired words rounds
+      down (FRESH-12 L17: "your normal" was never explained). */
   function throughText(c, n, rc, m) {
     if (!(n > 0)) return '';
     var k = Math.floor(c + 1e-9), half = c - k > 0.25;
-    return 'Through surprises you caught ' + k + (half ? '½' : '') + ' of ' + n + ' word' + (n === 1 ? '' : 's') + (m > 0 ? ' (your normal: ' + pct(rc, m) + ' %)' : '') + '.';
+    return 'Through surprises you caught ' + k + (half ? '½' : '') + ' of ' + n + ' word' + (n === 1 ? '' : 's') + (m > 0 ? ' (without surprises: ' + pct(rc, m) + ' %)' : '') + '.';
   }
   function kindWords(kind, n) { var w = KIND_NAMES[kind] || [kind, kind + 's']; return n + ' ' + (n === 1 ? w[0] : w[1]); }
   function weatheredText(n) { return n + (n === 1 ? ' surprise' : ' surprises') + ' weathered'; }

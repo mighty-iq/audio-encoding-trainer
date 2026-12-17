@@ -1,8 +1,13 @@
 // Game layer 1.2 (M5; brief docs/dev/briefs/v1.2/game12.md): Wild Night (E1), the Storm entry (E2), pressure runs (C5),
 // composure marks and surprises weathered (C4), the season's event pool, B-15 (sitting days), B-19 (level-up lines
 // through the window), the level window leaving surprise trials out, the game record v6, and no streak mechanics.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnGame } from './game-env.mjs';
 export { setup } from './game-env.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const DAY = 864e5;
 const json = (x) => JSON.stringify(x);
@@ -122,7 +127,7 @@ export const tests = {
     assert.equal(out.set.events, 3); assert.equal(r.comp.ev, 3); assert.deepEqual(r.comp.evk, { horn: 2, siren: 1 });
     assert.equal(C.onSet(r, { now: 2, day: '2026-12-10', rows: [C.rowOf({ ex: 'crowd', setting: {}, meta: { planned: 0.7 } }, { prop: 1, slots: [{ correct: true }] })] }).set, null, 'a set without surprises adds nothing');
     assert.equal(r.comp.ev, 3);
-    assert.equal(C.throughText(3.5, 5, 72, 100), 'Through surprises you caught 3½ of 5 words (your normal: 72 %).');
+    assert.equal(C.throughText(3.5, 5, 72, 100), 'Through surprises you caught 3½ of 5 words (without surprises: 72 %).');
   },
   'composure marks at the same step (RV12-science M6): each step\u2019s first words are its baseline; two windows in a row on two sitting days; a constant cost earns none; a harder step reads no change'(ES, assert) {
     const C = ES.game.composure, P = C.P, k = P.winN / 30, B = P.baseN / 30;
@@ -164,6 +169,51 @@ export const tests = {
     C.ensure(old);
     assert.equal(old.comp.wv, P.wv); assert.equal(old.comp.base, undefined); assert.deepEqual(old.comp.rb, {}); assert.deepEqual(old.comp.wins, []);
     assert.equal(old.comp.ev, 9); assert.ok(old.comp.marks[1], 'marks stay');
+  },
+  'composure marks calibrated on the real engine\u2019s words and steps (RV12-science M6): at most 5 % false first marks in 26 weeks, whether surprises cost the same at every step or more at higher ones'(ES, assert) {
+    const C = ES.game.composure, P = C.P, T = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/sim/fixtures/composure-traces.json'), 'utf8'));
+    // Each simulated player replays a trace of the real engine (tests/sim/recovery.mjs --traces: per sitting and per
+    // surprise step, the words through surprises and the normal words with the plan's expectations) with new outcomes:
+    // through-words right at the plan's expectation shifted by a true cost in logits, normal words at the plan's. The
+    // words of a sitting are cut into trial-sized rows (at most two through-words each), as the game sees them.
+    function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+    const Lg = (z) => 1 / (1 + Math.exp(-z)), lg = (p) => { const q = Math.min(0.99, Math.max(0.01, p)); return Math.log(q / (1 - q)); };
+    function run(trace, costAt, seed) {
+      const r = {}, rand = rng(seed); let first = null;
+      for (const [day, steps] of trace) {
+        if (day >= P.calibWeeks * 7) break;
+        const rows = [];
+        for (const [step, n, e, m, pe] of steps) {
+          const p = n ? e / n : 0.75, q = m ? pe / m : 0.72, pc = Lg(lg(p) - costAt(day / 7, step)), k = Math.max(1, Math.ceil(n / 2));
+          for (let i = 0; i < k; i++) {
+            const nn = Math.max(0, Math.min(2, n - 2 * i)), mm = Math.round(m / k * (i + 1)) - Math.round(m / k * i);
+            let c = 0, rc = 0;
+            for (let j = 0; j < nn; j++) c += rand() < pc ? 1 : 0;
+            for (let j = 0; j < mm; j++) rc += rand() < q ? 1 : 0;
+            rows.push({ ev: nn ? ['siren'] : null, rg: step, c, n: nn, e: nn * p, v: nn * p * (1 - p), rc, m: mm, pe: mm * q, pv: mm * q * (1 - q), ok: 1 });
+          }
+        }
+        const o = C.onSet(r, { now: day, day: 'd' + day, src: 'train', rows });
+        if (o.marks.length && first === null) first = day / 7;
+      }
+      return first;
+    }
+    const players = T.players.filter((t) => t.length > 10), N = 300, flat = [], steps = [], imp = [];
+    for (let s = 0; s < N; s++) {
+      const tr = players[s % players.length];
+      flat.push(run(tr, () => 0.9, s * 7 + 1));
+      steps.push(run(tr, (w, st) => 0.3 + 0.3 * st, s * 11 + 3));
+      imp.push(run(tr, (w) => 0.9 - 0.45 * Math.min(1, w / 6), s * 13 + 5));    // about a 10-point drop over six weeks
+    }
+    const any = (a) => a.filter((x) => x !== null).length / N, med = (a) => { const b = a.filter((x) => x !== null).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : null; };
+    const fp = any(flat), fs2 = any(steps), tp = any(imp);
+    console.log('    composure calibration (' + players.length + ' engine traces, ' + N + ' runs each case, ' + P.calibWeeks + ' weeks): false first marks ' + (100 * fp).toFixed(1) + ' % (same cost at every step), ' +
+      (100 * fs2).toFixed(1) + ' % (costlier steps); a 10-point drop ' + (100 * tp).toFixed(1) + ' %, median week ' + med(imp));
+    assert.ok(fp <= 0.05 && fs2 <= 0.05, 'false first marks at most 5 %: ' + fp + ', ' + fs2);
+    assert.ok(tp >= fp + 0.04, 'a real drop earns marks more often than no change: ' + tp + ' vs ' + fp);
+    // the words in composure.js's header and P match this simulation
+    const pc = (t) => parseFloat(String(t)) / 100;
+    assert.ok(Math.abs(fp - pc(P.calibFalse)) <= 0.025 && Math.abs(tp - pc(P.calibTrue)) <= 0.05, 'P.calibFalse ' + P.calibFalse + ' and P.calibTrue ' + P.calibTrue + ' against ' + fp + ', ' + tp);
   },
   'no streak mechanics: the same sets with days skipped give the same composure, marks and pressure status; nothing counts days in a row'(ES, assert) {
     const C = ES.game.composure, sets = [];
