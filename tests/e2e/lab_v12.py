@@ -304,10 +304,16 @@ def t_storyev(browser, base, rel, ctx):
     checks, tab, shot = ctx['checks'], ctx['tab'], ctx['shot']
     t = tab(browser, base, rel, viewport=(390, 844), records={'log': C.session_log(1)})
     p = t.page
-    p.evaluate(SURPRISE_ON, 'soft')
+    # Full here: the end-to-end run keeps the drawn placement. Soft's placement (no sound near a scored word, from word
+    # times estimated from the passage's text) is tested on the real stories in tests/unit/lab-v12-engine.test.mjs; the
+    # fixture's story clips carry no word list, so at Soft they play no sound at all (checked below)
+    p.evaluate(SURPRISE_ON, 'full')
     # the test page gives every probe clip a short synthetic sound (lab_common.ALIAS); a story lasts 33–40 s in the real
     # data, so its manifest length is set back to that here (the rest of the passage is the restaurant bed)
     p.evaluate("() => { const c = ES.data.manifest.clips; Object.keys(c).forEach((id) => { if (c[id].kind === 'story') c[id].dur = 36; }); }")
+    soft = p.evaluate("""() => { const t = ES.lab.probes.storyev.make(0, ES.core.rng('e2e-soft'), { kinds: ['siren', 'horn', 'impact'], mode: 'soft' }).next();
+      return { n: t.audio.events.length, ok: t.audio.events.every(e => ['siren', 'horn', 'impact'].includes(e.kind) && e.hard), skipped: t.meta.softSkipped }; }""")
+    checks.ok(soft['ok'] and soft['n'] + soft['skipped'] >= 3, 'at Soft: only Soft kinds, each cut at its length, or left out where no place keeps off the scored words', json.dumps(soft))
     C.go(p, 'report', {'probe': 'storyev'})
     p.locator('[data-lab-run-now=storyev]').click()
     p.wait_for_selector('[data-lab-start]')
@@ -315,8 +321,9 @@ def t_storyev(browser, base, rel, ctx):
         C.run_open_probe(p, timeout=120)
         panel = p.inner_text('.lab-panel')
         run = p.evaluate("() => ES.lab.records.all().find(r => r.probe === 'storyev')")
-        checks.ok(run and run['extra']['events'] >= 3 and set(run['extra']['kinds']) <= {'siren', 'horn', 'alarm', 'impact', 'jump'} and 'saved' in panel.lower(),
-                  'Story through surprises: a passage with 3–4 trained kinds of sound, five questions, saved', json.dumps(run and run['extra'])[:300])
+        x = run and run['extra']
+        checks.ok(x and x['events'] >= 3 and set(x['kinds']) <= {'siren', 'horn', 'alarm', 'impact', 'jump'} and 'saved' in panel.lower(),
+                  'Story through surprises: a passage with 3–4 trained kinds of sound, five questions, saved', json.dumps(x)[:300])
         C.go(p, 'report', {'probe': 'storyev'})
         p.wait_for_selector('[data-lab-report12=storyev]')
         txt = p.inner_text('[data-lab-report12=storyev]')

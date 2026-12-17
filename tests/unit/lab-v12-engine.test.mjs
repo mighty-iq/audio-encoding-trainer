@@ -109,5 +109,57 @@ export const tests = [
     assert.ok(rep >= 0.8 * sd && rep <= 1.25 * sd, 'reported SD ' + rep.toFixed(1) + ' vs real ' + sd.toFixed(1));
     assert.ok(easier / N <= 0.05, 'false verdicts ' + easier + '/' + N);
     assert.equal(L.placeVerdict({ m: 12, s: 18 }).verdict, 'none'); assert.equal(L.placeVerdict({ m: 40, s: 15 }).verdict, 'easier');
+  } },
+  { name: 'Soft ruling (C12-01) in Story through surprises: for Soft players no sound covers a scored word of the passage (estimated word times, a margin the estimate keeps in 95 % of passages); a sound that cannot fit is left out; Full keeps its placement', fn(ES, assert) {
+    const L = ES.lab, M = L.materials, P = L.P12.storyev, man = ES.data.manifest.clips;
+    // 1. the margin covers the estimate's error: 35-s passages made of one Kokoro voice's timed clips, estimated as one text
+    const byVoice = {};
+    Object.keys(man).filter((k) => man[k].wt && man[k].words && man[k].words.length >= 4 && /^kokoro\./.test(k) && man[k].text && ['turn', 'sentence', 'intro'].includes(man[k].kind))
+      .forEach((k) => { (byVoice[man[k].voice] = byVoice[man[k].voice] || []).push(k); });
+    const r = ES.core.rng('story-times'), worst = [];
+    for (let it = 0; it < 120; it++) {
+      const vs = Object.keys(byVoice).filter((v) => byVoice[v].length >= 12), pool = byVoice[vs[Math.floor(r.next() * vs.length)]].slice();
+      let t = 0; const text = [], words = [], truth = [];
+      while (t < 33 && pool.length) {
+        const c = man[pool.splice(Math.floor(r.next() * pool.length), 1)[0]];
+        if (!L.textTimes(c.text, c.words, c.dur)) continue;
+        c.wt.forEach((w) => truth.push(t + w[0])); text.push(c.text); words.push(...c.words); t += c.dur;
+      }
+      const est = L.textTimes(text.join(' '), words, t);
+      if (est) worst.push(Math.max(...est.map((w, i) => Math.abs(w.t0 - truth[i]))));
+    }
+    worst.sort((a, b) => a - b);
+    const p95 = worst[Math.floor(0.95 * (worst.length - 1))];
+    console.log('    Story word times from text: worst word per 35-s passage p95 ' + p95.toFixed(2) + ' s (' + worst.length + ' passages; margin ' + P.softMargin + ' s)');
+    assert.ok(worst.length >= 100 && p95 <= P.softMargin, 'the margin covers the estimate in 95 % of passages: ' + p95);
+    // 2. every story, several forms: Soft sounds keep the margin from every scored word; Full ones keep their slots
+    let placed = 0, skipped = 0, slots = 0, fullOver = 0, fullN = 0;
+    const X = M.idx();
+    assert.ok(X.stories.length >= 5, 'stories: ' + X.stories.length);
+    X.stories.forEach((st) => {
+      for (let form = 0; form < 4; form++) {
+        const pick = (mode) => {
+          const run = L.probes.storyev.make(form, ES.core.rng('soft-story:' + st.id + ':' + form), { kinds: ['siren', 'horn', 'impact'], mode, heardStories: Object.fromEntries(X.stories.filter((x) => x.id !== st.id).map((x) => [x.id, 1])) });
+          return run.next();
+        };
+        const t = pick('soft'), clip = t.audio.parts[0], cm = M.meta(clip.clip), tt = L.textTimes(cm.text, cm.words, M.dur(clip.clip, 35));
+        assert.ok(tt, 'word times for ' + clip.clip);
+        const sc = L.storyScored(st, cm.words), spans = sc.map((i) => [clip.at + tt[i].t0, clip.at + tt[i].t1]);
+        assert.ok(sc.length >= 3, st.id + ': scored words ' + sc.length);
+        t.audio.events.forEach((e) => {
+          assert.ok(['siren', 'horn', 'impact'].includes(e.kind) && e.hard && e.dur === P.softDur[e.kind], JSON.stringify(e));
+          spans.forEach((s) => assert.ok(e.at + e.dur + P.softMargin <= s[0] + 1e-6 || e.at - P.softMargin >= s[1] - 1e-6, st.id + ': ' + e.kind + '@' + e.at + ' near a scored word at ' + s.map((x) => x.toFixed(2))));
+        });
+        for (let i = 1; i < t.audio.events.length; i++) assert.ok(t.audio.events[i].at >= t.audio.events[i - 1].at + t.audio.events[i - 1].dur + P.softGap - 1e-6);
+        placed += t.audio.events.length; skipped += t.meta.softSkipped;
+        const f = pick('full');
+        slots += f.audio.events.length;
+        f.audio.events.forEach((e) => { fullN++; assert.ok(!e.hard, 'Full keeps its sounds as drawn'); if (spans.some((s) => e.at < s[1] && e.at + 2 > s[0])) fullOver++; });
+        assert.ok(f.audio.events.length >= 3, 'Full: 3–4 sounds');
+      }
+    });
+    console.log('    Story through surprises at Soft: ' + placed + ' sounds placed, ' + skipped + ' left out (Full: ' + slots + ' slots, ' + fullOver + ' of ' + fullN + ' near a scored word)');
+    assert.ok(placed >= 1.5 * X.stories.length * 4, 'Soft still has sounds: ' + placed);
+    assert.ok(fullOver > 0, 'Full placement unchanged: some of its sounds come near scored words');
   } }
 ];

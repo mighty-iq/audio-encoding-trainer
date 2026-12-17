@@ -18,7 +18,8 @@
      (logistic in trial index: ES.engine.adapt.rate; Kattner et al. 2017 via R20 §6.2).
    - F4 Story through surprises ('storyev', proc storyev-1): a Story passage in the restaurant bed with three or four
      events of the kinds the player trains with (switched on, not held out; Soft kinds only for Soft players; +3 dB re
-     the voice), then the five questions and the effort
+     the voice; for Soft players each sound keeps 1.5 s from every word an answer names, from word times estimated from
+     the passage's text, and a slot where none fits is left out: C12-01), then the five questions and the effort
      rating: a far check that surprise training does no harm to taking in a passage (R18 §6.2: the continuous-lecture
      design moves little, so it is a no-harm check, not the gain meter). Story and its event version never repeat a
      passage. F4 diary item 'sudden' (everyone; kept out of the five-item weekly average so 1.1 trends do not move).
@@ -75,7 +76,17 @@
     storyev: {
       db: 3, jumpDb: 6, jumpDur: 3,   // Soft-level (R18 §8.7 rung 2: 0 to +6 dB); a scene jump +6 dB for 3 s
       first: 5, every: 9, jitter: 2, endGap: 4, max: 4,   // s: the first event ≥ 5 s into the passage, then about every 9 s (R18 §6.2: ~10 s)
-      kinds: ['siren', 'horn', 'alarm', 'impact', 'jump']  // trained kinds that render without recordings
+      kinds: ['siren', 'horn', 'alarm', 'impact', 'jump'],  // trained kinds that render without recordings
+      // Soft (DECISIONS 2026-12-17 17:37 UTC, C12-01; the lead's follow-up to fixL12): a sound never covers a scored word
+      // of the passage. Story clips carry no word times, so they are estimated from the text (L.textTimes); on 35-s
+      // passages made of the manifest's timed Kokoro clips the worst word of a passage is off by 1.24–1.31 s in 95 % of
+      // passages (median word 0.20 s), so each sound keeps softMargin s from every scored word; it moves at most softWin
+      // s from its slot, keeps softGap s from the sound before, lasts softDur s (cut there: ev.hard), or is left out
+      softMargin: 1.5, softWin: 3, softGap: 2.5,
+      softDur: { siren: 2, horn: 0.4, impact: 0.5 },
+      // the text-time estimate (fitted on those clips): a word's share is its letters + word; a comma adds comma, a
+      // sentence end sent; silence of edge s at each end of the clip
+      times: { word: 1, comma: 1, sent: 5, edge: 0.1 }
     }
   };
   var KINDS12 = ['bark', 'bell', 'chirp', 'horn', 'alarm', 'impact', 'siren', 'jump', 'cheer', 'laugh', 'shout', 'callout'];
@@ -482,6 +493,48 @@
     (runs || []).forEach(function (r) { if (r && (r.probe === 'story' || r.probe === 'storyev') && r.extra && typeof r.extra.story === 'string') u[r.extra.story] = 1; });
     return u;
   };
+  /** Word times estimated from a clip's text when it carries none (story clips): [{w, t0, t1}] in clip time, or null
+      when the text's words and the clip's word list disagree (P12.storyev.times). */
+  L.textTimes = function (text, words, dur) {
+    var T = P12.storyev.times, toks = [];
+    // a hyphenated token ("wind-up") is two words in the clip's list, as M.norm splits it
+    String(text || '').split(/\s+/).filter(Boolean).forEach(function (t) {
+      var end = /[.!?]["')\u201d\u2019]*$/.test(t) ? 'sent' : /[,;:]["')\u201d\u2019]*$/.test(t) ? 'comma' : '', ws = M.norm(t).split(' ').filter(Boolean);
+      ws.forEach(function (w, j) { toks.push({ w: w, end: j === ws.length - 1 ? end : '' }); });
+    });
+    if (!Array.isArray(words) || toks.length !== words.length || !(dur > 2 * T.edge)) return null;
+    var tot = 0, ws = toks.map(function (t, i) { var w = t.w.replace(/'/g, '').length + T.word, p = i < toks.length - 1 && t.end ? T[t.end] : 0; tot += w + p; return [w, p]; });
+    var span = dur - 2 * T.edge, x = T.edge;
+    return ws.map(function (q, i) { var d = q[0] / tot * span, o = { w: toks[i].w, t0: x, t1: x + d }; x += d + q[1] / tot * span; return o; });
+  };
+  var STOPW = ' the and his her its their our your they them she him was were had has have with for from into onto than then that this there what who which when where why how not but all are one some any off out over under upon about after before again just very too also only ';
+  function same(a, b) { return a === b || a + 's' === b || b + 's' === a || a + "'s" === b || b + "'s" === a || a + 'es' === b || b + 'es' === a; }
+  /** The passage's scored words: every place it says a content word of a question's answer (three letters or more, not
+      a function word). story: {questions}; words: the clip's word list. → [word index]. */
+  L.storyScored = function (story, words) {
+    var keys = [];
+    ((story && story.questions) || []).forEach(function (q) {
+      var a = typeof q.answer === 'number' || (/^\d+$/.test(String(q.answer)) && (q.options || []).map(String).indexOf(String(q.answer)) < 0) ? (q.options || [])[+q.answer] : q.answer;
+      String(a || '').split(/\s+/).map(function (w) { return M.norm(w); }).forEach(function (w) { if (w.length >= 3 && STOPW.indexOf(' ' + w + ' ') < 0 && keys.indexOf(w) < 0) keys.push(w); });
+    });
+    var out = [];
+    (words || []).forEach(function (w, i) { var n = M.norm(w); if (keys.some(function (k) { return same(k, n); })) out.push(i); });
+    return out;
+  };
+  /** A Soft sound's start near `at` (s, trial time) whose span [t, t + d], widened by m on each side, meets no scored span
+      ([[t0, t1]] in trial time), within [lo, hi]; the nearest to `at`, or null. */
+  function softFit(spans, at, d, m, lo, hi) {
+    for (var k = 0; k <= 200; k++) {
+      var dt = k * 0.05, c = [at - dt, at + dt];
+      for (var j = 0; j < (k ? 2 : 1); j++) {
+        var t = c[j];
+        if (t < lo - 1e-9 || t > hi + 1e-9) continue;
+        if (!spans.some(function (s) { return t - m < s[1] && t + d + m > s[0]; })) return t;
+      }
+      if (at - dt < lo && at + dt > hi) break;
+    }
+    return null;
+  }
   var STORY = PROBES.story, storyMake = STORY.make;
   /** Story picks the first passage in its seeded order that the player has not heard in either version; with none
       heard in the event version this is exactly the 1.1 order. */
@@ -530,12 +583,28 @@
         if (made && made.t === t) return t;
         var clip = t.audio.parts[0], start = clip.at, end = start + M.dur(clip.clip, 35), r = rng.fork('events' + (run.redraws ? 'r' + run.redraws : '')), evs = [];
         var ks = kindSeq(r.fork('kinds'), kinds, P.max), at = start + P.first + r.next() * P.jitter;
+        // Soft: the scored words' estimated spans in trial time (null when no estimate can be made: then no sound plays)
+        var spans = null, skipped = 0, lastEnd = -Infinity;
+        if (soft) {
+          var cm = M.meta(clip.clip) || {}, st = (M.idx().stories || []).filter(function (s) { return s.id === t.meta.items[0]; })[0] || null;
+          var tt = L.textTimes(cm.text, cm.words, M.dur(clip.clip, 35)), sc = tt && st ? L.storyScored(st, cm.words) : null;
+          spans = sc ? sc.map(function (i) { return [start + tt[i].t0, start + tt[i].t1]; }) : null;
+        }
         while (kinds.length && at < end - P.endGap && evs.length < P.max) {
           var kind = ks[evs.length], e = { id: 'e' + evs.length, kind: kind, at: r2(at), db: kind === 'jump' ? 0 : P.db, az: azOf(r.fork('az' + evs.length), P12.through),
             seed: 'storyev:' + rng.seed + ':' + evs.length + (run.redraws ? 'r' + run.redraws : ''), p: kind === 'jump' ? { db: P.jumpDb, dur: P.jumpDur } : {} };
+          if (soft) {
+            // Full keeps the slot as drawn; Soft moves the sound off the scored words, or leaves it out
+            var d = P.softDur[kind] || 0.5, ft = spans ? softFit(spans, at, d, P.softMargin + 0.01 /* the rounding of e.at */, Math.max(start + 0.5, at - P.softWin, lastEnd + P.softGap), Math.min(end - d, at + P.softWin)) : null;
+            if (ft === null) { skipped++; at += P.every + (2 * r.next() - 1) * P.jitter; continue; }
+            e.at = r2(ft); e.dur = d; e.hard = true;
+            e.p = kind === 'siren' ? { dur: d } : kind === 'horn' ? { taps: 1, tap: 0.3, blast: 0 } : kind === 'impact' ? { type: 'door' } : {};
+            lastEnd = ft + d;
+          }
           evs.push(e);
           at += P.every + (2 * r.next() - 1) * P.jitter;
         }
+        if (soft) t.meta = Object.assign({}, t.meta, { softSkipped: skipped, softSpans: spans ? spans.length : null });
         t.id = t.id.replace(/^story-/, 'storyev-'); t.probe = 'storyev';
         t.audio = Object.assign({}, t.audio, { events: evs, react: { raise: 0.35, pauseAbove: 6, maxPause: 4 } });
         t.meta = Object.assign({}, t.meta, { events: evs.map(function (e) { return e.kind + '@' + e.at; }) });
@@ -544,7 +613,8 @@
       };
       run.finish = function () {
         var f = finish0();
-        f.extra = Object.assign({}, f.extra, { events: made ? made.t.audio.events.length : 0, kinds: made ? made.t.audio.events.map(function (e) { return e.kind; }) : [], mode: opts.mode || null, db: P.db });
+        f.extra = Object.assign({}, f.extra, { events: made ? made.t.audio.events.length : 0, kinds: made ? made.t.audio.events.map(function (e) { return e.kind; }) : [], mode: opts.mode || null, db: P.db,
+          skipped: made && soft ? made.t.meta.softSkipped || 0 : null });
         return f;
       };
       return run;
