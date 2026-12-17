@@ -52,3 +52,19 @@ audio-events, audio-coping, audio-react: 35/35 in a worktree of HEAD with my fil
 - RV12-play M2, M6 / FRESH-12 M5, L2: inline stopped line with a settings link, focus to it; Stop surprises in Pause.
 Open: browser checks (shell_surprise), L6, the trial view's dropEvents (requested from fixT12), full unit suite,
 Soft sim, paired check.
+
+## 2026-12-17 20:31 UTC — second batch (4061cdc, f0dda4e, 12b6bbc, 333258d)
+- Placement: outside Conversation, gaps that lead into scored words come first; Far's carrier sentence is no key word
+  (only Crowd's preview cue is). Sim tests/sim/surprise.mjs, 12 × 28 days, Full, seed fx3: after-words per event trial
+  Crowd 1.09 / 1.48, Far 1.80 / 1.76, Repair 0.40 / 0.81 at rungs 1 / 2 (before: Far 0.07 / 0.67); delivered ÷
+  planned 0.81–1.00 (Conversation r1 0.81, every other row ≥ 0.91); 0 of 1,110 rung 1–2 events over a key word; every
+  responder bin within target. Soft (seed fx3s): rates 0.97–1.00, 0 of 3,679 over a key word, Conversation after 0.238.
+  --conv (3,000 forced Conversation trials): first option word after the onset 0.272 pooled, after the end 0.256.
+- RV12-code L6: speech level with pauses equals the event-free render (audio-events-m7: 0.03, 0.00, 0.00, 0.00 dB in
+  Far, Crowd, Conversation mono and headphones; before up to 0.38, mean 0.19); turns no longer overlap after a pause.
+- FRESH-12 H1: the pressure check now passes a fresh Soft player (shell_surprise_m7 64/64) and stops a costly one.
+- fixT12's trialview dropEvents (Pause stop): such trials stay out of the ladder's history.
+- C12-04: the Full text drops "two close together" (0 two-event trials in 385 rung-5 trials).
+- Browser (worktree of build, tools/with-browser.sh): shell_surprise_m7 64/64; shell_surprise 252/253 → the last
+  check's wording fixed in 12b6bbc (Results says "Trials with a surprise").
+Open: full unit suite on the final tree (running, the machine is loaded), paired check (running).
