@@ -92,14 +92,15 @@
   }
   // R19 §6.4 rule 6 and §6.5: the one plain line, and what the mode is (a bet, measured in the Lab)
   var WHO = 'If sudden loud sounds are hard for you, after a war, an accident or a loud injury, or with hyperacusis, misophonia or tinnitus, leave this off. Earshot trains everything else without it.';
-  var BET = 'Our bet: practising with surprises helps you find the voice again faster in real ones. The Lab’s check-in shows your own answer.';
-  // R19 §8.1: the briefing, read once (about 20 seconds)
+  // RV12-claims C12-19: one Through run is a rough reading, so the check "tests" the bet (the runs build the trend)
+  var BET = 'Our bet: practising with surprises helps you find a voice again faster in real ones. The Lab’s Through check tests that with sounds you never train with.';
+  // R19 §8.1: the briefing, read once: under 70 words, so a careful reader (230 words a minute) is through in under
+  // 20 seconds (RV12-code L2, FRESH-12 M11); the reappraisal line (the jolt as readiness) stays
   var BRIEFING = [
-    ['What happens', 'In some sets, something loud cuts in while the voice is talking. The sentence keeps going.'],
-    ['The jolt', 'You will probably still feel a jolt, even after weeks of practice. That is normal: the aim is to keep hearing through it.'],
-    ['The plan', 'Keep following the voice. Find it again by its pitch and its timbre, how it sounds, then by where it is.'],
-    ['Use it', 'The jolt is your body getting ready. Use it to listen harder.'],
-    ['Stopping', 'Between trials, “Stop surprises” ends them for the rest of the session. Off in Settings ends them for good.']
+    ['What happens', 'Something loud cuts in while the voice talks. The sentence goes on.'],
+    ['The jolt', 'You will still feel a jolt, even after weeks. That is your body getting ready: use it to listen harder.'],
+    ['The plan', 'Find the voice again by its pitch and timbre, then the words.'],
+    ['Stopping', '“Stop surprises”, between trials or in Pause, ends them for the session; Off in Settings ends them for good.']
   ];
 
   // ---- families
@@ -107,7 +108,7 @@
   function today() { return new Date().toDateString(); }
   /** Families open now (the engine's word), recording the day each first opened. → [{id, name, day}] */
   function testOpen() { return !!ES.TEST_BUILD; }
-  var TEST_LINE = 'Test build: surprises are open from the start in every family. A release build opens each family after a few days of training there.';
+  var TEST_LINE = 'Test build: surprises are open from the start. A release build opens them in Crowd, Conversation and Repair after three training days in Crowd, and in Far after three in Far, once a week has passed since your first session.';
   function families() {
     var V = EV(), lr = learner(), ids = [];
     if (testOpen()) ids = Object.keys(FAMILIES);
