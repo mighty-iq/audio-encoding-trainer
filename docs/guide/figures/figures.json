@@ -27,7 +27,7 @@
   "file": "figures/crowd-feedback.png",
   "screen": "play",
   "state": "feedback",
-  "text": "1 m\n2 m\n3 m\nyou\nfirst voice\n\nAgain, with the words…\n\nNot quite\n\n“fan, two” came from another voice; the first voice said “can, three”. Real words, from the wrong voice: stay with the voice you follow from its first word.\n\nThe red voice said “can, three”.\n\nNot quite. The words are on screen.\n\nWord\nfan\n(your answer, wrong)\ncan\n(the right answer)\npan\nvan\nNumber\neight\ntwo\n(your answer, wrong)\nseven\nth",
+  "text": "1 m\n2 m\n3 m\nyou\nMolly\n\nAgain, with the words…\n\nNot quite\n\n“fan, two” came from another voice; “Molly” said “pan, seven”. Real words, from the wrong voice: lock on at the call sign.\n\n“Molly” (red) said “pan, seven”.\n\nNot quite. The words are on screen.\n\nWord\ncan\nfan\n(your answer, wrong)\nvan\npan\n(the right answer)\nNumber\ntwo\n(your answer, wrong)\nthree\neight\nseven\n(the right answer)\nAgain, with the w",
   "trial": {
    "dials": {
     "pace": 0,
@@ -39,8 +39,8 @@
    "ex": "crowd",
    "focus": "tmr",
    "level": null,
-   "prompt": "Follow the voice you hear first: tap the word and number it says next.",
-   "title": "The voice to follow is red; 2 other voices, all from the same place"
+   "prompt": "Follow the voice that says “Molly”: tap its word and number.",
+   "title": "Voice to follow: “Molly”; 2 other voices, all from the same place"
   },
   "viewport": [
    390,
@@ -58,7 +58,7 @@
     "details": 1,
     "pace": 0,
     "rate": 0,
-    "snr": 19,
+    "snr": 20,
     "swell": 0
    },
    "ex": "echo",
@@ -99,16 +99,16 @@
   "state": "answer",
   "trial": {
    "dials": {
-    "dist": 3,
-    "noise": 20,
-    "rt60": 2,
+    "dist": 5,
+    "noise": 16,
+    "rt60": 4,
     "swell": 0
    },
    "ex": "far",
    "focus": "dist",
    "level": null,
    "prompt": "Listen to the room, then tap two words from the second phrase.",
-   "title": "A talker 3 m ahead in a small room with 0.6 s of echo"
+   "title": "A talker 6 m ahead in a large room with 1.0 s of echo"
   },
   "viewport": [
    390,
@@ -120,11 +120,11 @@
   "file": "figures/home.png",
   "level": {
    "band": 1,
-   "level": 12,
+   "level": 10,
    "measuring": false
   },
   "screen": "home",
-  "text": "Earshot\nSettings\n\nTONIGHT\n\nReady when you are.\n\nAbout 15 minutes of short mixed sets, each held at the edge of what you can hear.\n\nStart session\nPlay one exercise\n4\nThis week · 4 sessions\n\nYou are in the good rhythm for this week. Extra sessions are welcome, never needed.\n\nYOUR EAR\n\nYOUR LEVEL\n12 ± 1\n\nSeason 1 · 4 days left · goal 12 of 12 (reached)\n\nYour rungs and meters\nSet a weekly plan\nSeason 1\n\nYARDSTICK · CROWD\n\nA short set at a fixed setting (about two minutes). In two weeks the same setting returns with new items, and Progress sets the two results side by side.\n\nPlay the yardstick\n\nDAILY MINUTE · FRIDAY 13 FEBRUARY\n\nCrowd at the restaurant: 8 trials from easy to hard, the same for ev",
+  "text": "Earshot\nSettings\n\nTONIGHT\n\nReady when you are.\n\nAbout 15 minutes of short mixed sets, each at the edge of your hearing.\n\nStart session\nPlay one exercise\n0\nThis week · 0 sessions\n\nA new week. Four or five sessions make a good rhythm; any day works.\n\nYOUR EAR\n\nYOUR LEVEL\n10 ± 1\n\nSeason 1 · 1 day left · goal 12 of 12 (reached)\n\nYour rungs and meters\nSet a weekly plan\nSeason 1\n\nYARDSTICK · CROWD\n\nA short set at a fixed setting (about two minutes). In two weeks the same setting returns with new items, and Progress sets the two results side by side.\n\nPlay the yardstick\n\nDAILY MINUTE · MONDAY 16 FEBRUARY\n\nRepair at the café: 8 trials from easy to hard, the same for everyone today. About a minute.\n\n",
   "viewport": [
    390,
    844
@@ -169,7 +169,7 @@
   "file": "figures/map.png",
   "open": 5,
   "screen": "map",
-  "text": "‹ Back\nMap\nSettings\n\nTHE NIGHT OUT · 5 OF 12 VENUES OPEN\n\nYour earshot, venue by venue\n\nEach number is the level where you get about 7 in 10 right at that venue. A venue opens when the one before it reaches its mark and it comes within your reach.\n\n↖ FAR & ECHOEY\nMANY VOICES ↗\nyou\nCafé\n0 dB (top)\nRestaurant\n0 dB (top)\nBar\n+7 dB\nHouse party\n≤ +3 dB\nClub\nConcert\nLecture hall\nnot yet\nPark\n≥ 2 m\nStation\nStadium\nCathedral\nPhone line\n–\nMany voices\n\nMore voices, and voices more like the one you follow.",
+  "text": "‹ Back\nMap\nSettings\n\nTHE NIGHT OUT · 5 OF 12 VENUES OPEN\n\nYour earshot, venue by venue\n\nEach number is the level where you get about 7 in 10 right at that venue. A venue opens when the one before it reaches its mark and it comes within your reach.\n\n↖ FAR & ECHOEY\nMANY VOICES ↗\nyou\nCafé\n0 dB (top)\nRestaurant\n0 dB (top)\nBar\nnot yet\nHouse party\n≤ +3 dB\nClub\nConcert\nLecture hall\n3 m\nPark\n≥ 2 m\nStation\nStadium\nCathedral\nPhone line\n–\nMany voices\n\nMore voices, and voices more like the one you follow.\n\n",
   "viewport": [
    390,
    844
@@ -180,12 +180,12 @@
   "file": "figures/progress.png",
   "level": {
    "band": 1,
-   "level": 12,
+   "level": 10,
    "measuring": false
   },
   "meters": 7,
   "screen": "progress",
-  "text": "‹ Back\nProgress\nSettings\n\nPROGRESS\n\nYour ear\n\nYOUR LEVEL\n12 ± 1\n\nYour level counts the rungs you handle: steps on each exercise’s ladders in real units, venues mastered and Trace ceilings. A rung counts when your recent scored trials of that exercise (up to the last 150) show it on the careful side (the 98 % bound), on two training days, the second time on mostly new trials (Trace ceilings: from your last 12 boards). It says what you handle, not how far you have come: the Lab’s check-ins measure change. A rung, once counted, stays counted. The ± says how sure the number is today; it widens after time away and never lowers the number.\n\nThis week: 4 of 4 sittings · sittings in all: 32\nSeason 1",
+  "text": "‹ Back\nProgress\nSettings\n\nPROGRESS\n\nYour ear\n\nYOUR LEVEL\n10 ± 1\n\nYour level counts the rungs you handle: steps on each exercise’s ladders in real units, venues mastered and Trace ceilings. A rung counts when your recent scored trials of that exercise (up to the last 150) show it on the careful side (the 98 % bound), on two training days, the second time on mostly new trials (Trace ceilings: from your last 12 boards). It says what you handle, not how far you have come: the Lab’s check-ins measure change. A rung, once counted, stays counted. The ± says how sure the number is today; it widens after time away and never lowers the number.\n\nThis week: 0 of 4 sittings · sittings in all: 34\nSeason 1",
   "viewport": [
    390,
    844
@@ -225,7 +225,7 @@
   "file": "figures/results.png",
   "pattern": "RRPRWR",
   "screen": "results",
-  "text": "SET 1 OF 1 · CROWD\n\n9 of 12 answers right\n\n4 of 6 trials fully right, 1 partly right.\n\nYour trials:\n\nPlayed: The voice you follow vs the others: +6 dB\n\nAfter this set\nNew voice: Freya (pours the drinks at the bar on the square).\nNew voice: Jonah (answers calls on the help line).\nFinish session",
+  "text": "SET 1 OF 1 · CROWD\n\n9 of 12 answers right\n\n4 of 6 trials fully right, 1 partly right.\n\nYour trials:\n\nPlayed: The voice you follow vs the others: 0 dB · Loudness moves: none\n\nAfter this set\nNew voice: Freya (pours the drinks at the bar on the square).\nNew voice: Jonah (answers calls on the help line)",
   "viewport": [
    390,
    844
@@ -246,7 +246,7 @@
   ],
   "screen": "play",
   "state": "feedback",
-  "text": "5 m\n\nFinished\n: yes\n·\n0.3 m\n\nYou traced the whole path in 13 s, on average 0.3 m from it. Next board: the voice 7 dB over the crowd on the path (this one: +9 dB).\n\nFinished. You traced the whole path in 13 s, on average 0.3 m from it.\n\nNext",
+  "text": "5 m\n\nFinished\n: yes\n·\n0.3 m\n\nYou traced the whole path in 12 s, on average 0.3 m from it. Next board: the voice 7 dB over the crowd on the path (this one: +9 dB).\n\nFinished. You traced the whole path in 12 s, on average 0.3 m from it.\n\nNext",
   "viewport": [
    390,
    844
@@ -272,6 +272,95 @@
    844
   ]
  },
+ "surprise": {
+  "caption": "During the jump in noise: 1 of 2 right.",
+  "clip": {
+   "height": 521.4375,
+   "width": 390,
+   "x": 0,
+   "y": 0
+  },
+  "crop": "from the top to the last answer row",
+  "ev": {
+   "callSign": "Jasper",
+   "dials": {
+    "pace": 0,
+    "similar": 0,
+    "swell": 0,
+    "talkers": 0,
+    "tmr": 12
+   },
+   "list": [
+    {
+     "at": 1.292,
+     "db": 7,
+     "end": 3.692,
+     "how": "over",
+     "id": "e0",
+     "kind": "jump"
+    }
+   ],
+   "prompt": "Follow the voice that says “Jasper”: tap its word and number.",
+   "rung": 3,
+   "tags": [
+    "during",
+    "during"
+   ],
+   "title": "Voice to follow: “Jasper”; 1 other voice, all from the same place"
+  },
+  "file": "figures/surprise.png",
+  "screen": "play",
+  "state": "feedback",
+  "text": "Partly right\n\nNumber: “Jasper” said “eight”, not “nine”.\n\n“Jasper” (red) said “fan, eight”.\n\nroom got louder\nfan ✓\neight · missed\nDuring the jump in noise: 1 of 2 right.\n\nFind Jasper again by pitch and timbre, then the words.\n\nPartly right. The words are on screen.\n\nHow tense?\nCalm\nA little\nVery\nStop surprises\nEnds the surprises for the rest of this session; the next ones start a step gentler.\nWord\nfan\n(your answer, right)\nNumber\nnine\n(your answer, wrong)\neight\n(the right answer)\nAgain, with the words\n“Jasper” alone\nNext",
+  "viewport": [
+   390,
+   844
+  ]
+ },
+ "surprise-answer": {
+  "clip": {
+   "height": 361.875,
+   "width": 390,
+   "x": 0,
+   "y": 422.125
+  },
+  "crop": "the answer keys and the extra keys",
+  "ev": {
+   "callSign": "Jasper",
+   "dials": {
+    "pace": 0,
+    "similar": 0,
+    "swell": 0,
+    "talkers": 0,
+    "tmr": 12
+   },
+   "list": [
+    {
+     "at": 1.292,
+     "db": 7,
+     "end": 3.692,
+     "how": "over",
+     "id": "e0",
+     "kind": "jump"
+    }
+   ],
+   "prompt": "Follow the voice that says “Jasper”: tap its word and number.",
+   "rung": 3,
+   "tags": [
+    "during",
+    "during"
+   ],
+   "title": "Voice to follow: “Jasper”; 1 other voice, all from the same place"
+  },
+  "file": "figures/surprise-answer.png",
+  "screen": "play",
+  "state": "answer",
+  "text": "1 m\n2 m\n3 m\nyou\nJasper\n\nCondition:\nLoudness gap\n\nFollow the voice that says “Jasper”: tap its word and number.\n\nYour answers, one per row:\n\nCondition: Loudness gap. Follow the voice that says “Jasper”: tap its word and number. Answer now: 2 answers.\n\nWord\npan\ntan\nfan\ncan\nvan\nman\nNumber\nnine\neight\nthree\nseven\ntwo\nsix\nNot there\nI didn’t catch it\nSay that again\nwithout the surprise\nLean in\nthe voice louder\nSay that again plays the trial once more without the surprise; Lean in plays it once more with the voice louder from the surprise on. Once a set each; a word you catch after either counts half.",
+  "viewport": [
+   390,
+   844
+  ]
+ },
  "voices": {
   "clip": null,
   "file": "figures/voices.png",
@@ -282,12 +371,12 @@
     "cast": 0,
     "length": 0,
     "similar": 0,
-    "snr": 16
+    "snr": 11
    },
    "ex": "voices",
    "focus": "cast",
    "level": null,
-   "prompt": "Meet Omar: plays records at the club on Fridays. Listen for about 8 s, then tap the name.",
+   "prompt": "Meet Omar: plays records at the club on Fridays. Listen for about 7 s, then tap the name.",
    "title": "A new voice: Omar"
   },
   "viewport": [
