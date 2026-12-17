@@ -11,6 +11,9 @@
      day's attempt stays open (the stop control is a safety control and costs nothing: R19 §6.4). Runs after the
      day's counted attempt are practice and say so.
    - Only for players who switched surprises on (settings.surprise.mode Soft or Full) once a venue family is open.
+   - Planned in Edge whatever the training mode (RV12-code M2). Before it starts, check(ex) dry-runs it: a run that could
+     not score (no surprise can come, or its surprises would all come after the words that count) says why and is offered
+     as practice only (FRESH-12 H1). Two tabs never both count a run on one day (RV12-code L3).
    Record: the store's `pressure` record (store v3, shell): goal = {ex, target, at} (the last target picked), runs =
    [{id, at, day, ex, target, got, n, share, hit, counted, why}] (the newest 200). */
 (function (root) {
@@ -88,7 +91,57 @@
     var C = E().composure, lr = K().learner(), counted = opts.practice ? false : openToday(opts.now);
     var flow = C && C.pressure && lr ? C.pressure.options(lr, ex, target, { counted: counted }) : { trials: 12, kind: 'pressure', pressure: { target: target, counted: counted } };
     var set = { exId: ex, trials: flow.trials || 12, kind: 'pressure', title: 'Pressure run · ' + exName(ex), target: flow.pressure.target, counted: flow.pressure.counted, flow: flow };
-    return { kind: 'pressure', title: 'Pressure run', sets: [set], done: { name: 'pressure', params: { after: true } } };
+    // its own plan in Edge whatever the training mode (RV12-code M2, DECISIONS 2026-12-17 17:37 UTC): Path and Free sets
+    // have no schedule, so a run in them planned no surprise and could never count; profile.settings.mode stays as it is
+    return { kind: 'pressure', title: 'Pressure run', mode: 'edge', sets: [set], done: { name: 'pressure', params: { after: true } } };
+  }
+  /* Can a run in ex score (FRESH-12 H1: a run with no words through surprises can never count, and must say so before
+     it starts)? A dry run of the run's own plan on a copy of the learner, CHECK.runs runs' worth of trials on other seeds
+     with every pack counted in (nothing is stored, nothing is played), counts the scored words it would tag during or
+     after a surprise. → {ok, why: null | 'none' (no surprise can come) | 'floor' (they cost more words than a set may
+     lose, so they come after the words that count) | 'tail' (here, at this step, they come after the words that count)
+     | 'few', words (per run), events, text} or null when the engine cannot tell. */
+  var CHECK = { runs: 2, minWords: 2 };
+  function check(ex, opts) {
+    opts = opts || {};
+    var Eg = E(), lr = K().learner(), C = Eg.composure;
+    if (!Eg.flow || !Eg.events || !lr || !lr.state || !Eg.learner || typeof Eg.learner.create !== 'function') return null;
+    try {
+      var copy = Eg.learner.create(JSON.parse(JSON.stringify(lr.state)), lr.clock || function () { return K().now(); });
+      var base = C && C.pressure ? C.pressure.options(copy, ex, 0.6, { counted: false }) : { trials: 12, kind: 'pressure', pressure: { target: 0.6, counted: false } };
+      var day = dayOf(opts.now), words = 0, events = 0, tail = 0, floor = 0, hp = K().headphones ? K().headphones() : false;
+      var answer = function (spec) {
+        var sl = (spec.question && spec.question.slots) || [], ans = sl.map(function (x) { return x.answer; });
+        return spec.question && spec.question.mode === 'type' ? { mode: 'type', typed: ans.map(String) } : { picks: ans };
+      };
+      var go = function () {
+        for (var k = 0; k < CHECK.runs; k++) {
+          var sc = Eg.flow.start(ex, Object.assign({}, base, { learner: copy, mode: 'edge', seed: 'pressure-check:' + day + ':' + ex + ':' + k, headphones: hp, surprise: opts.surprise }));
+          for (var spec, guard = 0; (spec = Eg.flow.next(sc)) && guard < 80; guard++) {
+            var m = spec.meta || {};
+            if (spec.audio && spec.audio.events && m.ev) {
+              events++;
+              if (m.ev.list.every(function (e) { return e.how === 'tail'; })) { tail++; if (m.ev.floor) floor++; }
+              Eg.events.tag(spec, null);
+              (m.tags || []).forEach(function (t) { if (t === 'during' || t === 'after') words++; });
+            }
+            Eg.flow.answer(sc, spec, answer(spec));
+          }
+        }
+      };
+      var packs = Object.keys((ES.data && ES.data.packs) || {}), D = Eg.items && Eg.items.data;
+      if (packs.length && D && typeof D.fromPacks === 'function') D.fromPacks(packs, go); else go();
+      var per = words / CHECK.runs, ok = per >= CHECK.minWords;
+      var why = ok ? null : !events ? 'none' : tail === events ? (floor * 2 >= tail ? 'floor' : 'tail') : 'few';
+      return { ok: ok, why: why, words: Math.round(per * 10) / 10, events: events / CHECK.runs, text: ok ? '' : whyText(ex, why, per) };
+    } catch (e) { return null; }
+  }
+  function whyText(ex, why, per) {
+    var nm = exName(ex), soft = settings().mode === 'soft';
+    if (why === 'none') return 'With the kinds of surprise switched on now, none can come in ' + nm + ' yet, so a run here would have nothing to score and could not count.';
+    if (why === 'floor') return 'Right now a surprise costs you so many words in ' + nm + ' that a run would play its surprises after the words that count, so it could not count. Sets with surprises measure that again as you train; this page checks each time you open it.';
+    if (why === 'tail') return 'At your surprise step, the sounds in ' + nm + ' come after the words that count, so a run here would have nothing to score and could not count. Pick another exercise' + (soft ? ', or choose Full in Settings' : '') + '.';
+    return 'A run in ' + nm + ' would score about ' + Math.round(per) + ' word' + (Math.round(per) === 1 ? '' : 's') + ' through surprises, too few to count. Pick another exercise.';
   }
   /** After a pressure set (outside the game record's update: the store's own record). entry = the set record (flow.end:
       ev.pressure carries the verdict); o = {now, id, partial}. Returns the news {run, pass, practice, text} or null. */
@@ -101,12 +154,17 @@
     var run = { id: String(o.id || ('p' + now)), at: now, day: day, ex: entry.ex, target: num(pv.target) ? pv.target : null, got: pv.got | 0, n: n,
       share: num(pv.share) ? pv.share : null, hit: counted ? pv.hit === true : null, counted: counted };
     if (why) run.why = why;
-    var first = false;
+    var first = false, late = false;
     update(function (r) {
-      first = counted && run.hit && !(r.runs || []).some(function (x) { return x && x.counted !== false && x.hit === true; });
+      // RV12-code L3: another tab may have stored that day's counted run meanwhile; then this one is practice
+      if (run.counted && (r.runs || []).some(function (x) { return x && x.id !== run.id && x.day === day && x.counted !== false; })) {
+        run.counted = false; run.hit = null; run.why = 'practice'; late = true;
+      }
+      first = run.counted && run.hit && !(r.runs || []).some(function (x) { return x && x.counted !== false && x.hit === true; });
       r.runs = (r.runs || []).filter(function (x) { return !(x && x.id === run.id); }).concat([run]);
     });
-    return { run: run, pass: counted && run.hit === true, first: first, practice: pv.counted === false, text: say(run, pv.counted === false) };
+    var practice = pv.counted === false || late;
+    return { run: run, pass: run.counted && run.hit === true, first: !!first, practice: practice, text: say(run, practice) };
   }
   function pct(x) { return Math.round((x || 0) * 100) + ' %'; }
   /** The run in words: a pass, a miss (nothing lost), practice, or a run that did not count. */
@@ -120,5 +178,5 @@
   }
 
   ES.game.pressure = { P: P, rec: rec, update: update, dayOf: dayOf, exercises: exercises, openToday: openToday, status: status, targets: targets, pick: pick, plan: plan,
-    onSet: onSet, say: say };
+    check: check, CHECK: CHECK, onSet: onSet, say: say };
 })(typeof window !== 'undefined' ? window : globalThis);

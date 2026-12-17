@@ -27,7 +27,7 @@
     ['cheer', 'Cheers and laughter', 'A table bursting out cheering or laughing.'],
     ['shout', 'Raised voices', 'Someone calling across the room, such as “Over here!”. Never a scream.'],
     ['callout', 'Names called out', 'A call sign called from elsewhere in the room.'],
-    ['jump', 'The room gets louder', 'The noise steps up and stays up.']
+    ['jump', 'The room gets louder', 'The noise steps up for a few seconds.']
   ];
   // A2 scene changes (for everyone; per-kind opt-outs)
   var CHANGES = [
@@ -75,18 +75,19 @@
       none: P && P.NONE ? Math.round(1 / P.NONE) : null
     };
   }
+  function words(n) { return ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n); }
   function pct(list) { return list.slice(0, -1).map(function (x) { return x + ' %'; }).join(', ') + ' or ' + list[list.length - 1] + ' %'; }
   /** One line per mode, with the engine's numbers. */
   function modeText(m) {
     var n = nums();
-    if (m === 'soft') return 'Gentler surprises, from the side, never over the words that count' + (n.softDb != null ? ', at most ' + n.softDb + ' dB louder than the voice' : '') + '. A good place to start.';
-    if (m === 'full') return 'The whole ladder as you hold the voice: sudden, sometimes over the words that count, now and then two at once' + (n.fullDb != null ? ', up to ' + n.fullDb + ' dB louder than the voice' : '') + '.';
+    if (m === 'soft') return 'Gentler surprises (with headphones, from the side), never over the words that count' + (n.softDb != null ? ', at most ' + n.softDb + ' dB louder than the voice' : '') + '. A good place to start.';
+    if (m === 'full') return 'The whole ladder as you hold the voice: sudden, from its third step sometimes over the words that count, at the top now and then two close together' + (n.fullDb != null ? ', up to ' + n.fullDb + ' dB louder than the voice' : '') + '.';
     return 'No surprises. Everything else in Earshot trains as before.';
   }
   function howOften() {
     var n = nums();
     var first = EV() && EV().P.FIRST ? EV().P.FIRST : 0, after = first === 2 ? ' after the first two' : first ? ' after the first ' + first : '';
-    return n.rates ? 'In a surprise set, ' + pct(n.rates) + ' of the trials' + after + ' carry one' + (n.none ? '; one set in ' + n.none + ' has none' : '') + '. You never know exactly when.'
+    return n.rates ? 'In a surprise set, about ' + pct(n.rates) + ' of the trials' + after + ' carry one (a gentler one where a trial is already at your limit)' + (n.none ? '; one set in ' + words(n.none) + ' has none' : '') + '. You never know exactly when.'
       : 'Some trials of a set carry one; some sets have none. You never know exactly when.';
   }
   // R19 §6.4 rule 6 and §6.5: the one plain line, and what the mode is (a bet, measured in the Lab)
@@ -153,7 +154,7 @@
     card.appendChild(U.el('p', { class: 'eyebrow mono' }, first ? 'New · opt-in' : 'Surprises'));
     card.appendChild(U.el('h2', { class: 'h-small', id: 'surprise-card-h' }, first ? 'Surprises are ready in ' + fam.name : 'Surprises now also come in ' + fam.name));
     card.appendChild(U.el('p', { class: 'hint' }, first ? 'Practise keeping hold of the voice when something loud happens: a siren going by, a horn, dishes, a name called out. Off until you choose.'
-      : 'Your ' + mode() + ' setting applies there too. Change it any time in Settings.'));
+      : 'Your ' + (mode() === 'soft' ? 'Soft' : 'Full') + ' setting applies there too. Change it any time in Settings.'));
     card.appendChild(U.el('div', { class: 'row-buttons' }, first ? [
       ES.ui.button('See how it works', { small: true, kind: 'primary', attrs: { 'data-surprise-open': '' }, onClick: function () { seen(); ES.core.router.go('surprises'); } }),
       ES.ui.button('Not now', { small: true, kind: 'ghost', attrs: { 'data-surprise-later': '' }, onClick: close })
@@ -170,18 +171,43 @@
     store().update('profile', function (r) { var sp = r.settings.surprise; sp.stops = (sp.stops || []).concat([Date.now()]).slice(-20); });
     ES.hooks.emit('surprise:stop', { at: Date.now() });
   }
-  /** The control itself: a plain button, static (it never moves or flashes). */
+  // RV12-play M2: the stop says so in place (no toast: one covered Next and lasted into the next trial's sound), with a
+  // plain link to the surprise settings beside it
+  function stoppedLine() {
+    return U.el('p', { class: 'hint surprise-stopped', role: 'status', 'data-surprise-stopped': '' }, ['Surprises are off for the rest of this session. ',
+      U.el('a', { href: '#surprises', 'data-surprise-settings': '', on: { click: function (e) { e.preventDefault(); ES.core.router.go('surprises'); } } }, 'Surprise settings')]);
+  }
+  /** The control itself: a plain button, static (it never moves or flashes). After a stop, the set it was used in keeps
+      the line that says the surprises are stopped until it ends (DECISIONS 2026-12-17 17:37 UTC, RV12-code H1/H2). */
   function stopControl(exId, opts) {
+    var cs = ES.ui.session && typeof ES.ui.session.currentSet === 'function' ? ES.ui.session.currentSet() : null;
+    if (cs && cs.evStopped && cs.exId === exId) return U.el('div', { class: 'surprise-stop-row' }, [stoppedLine()]);
     if (!active(exId)) return null;
     opts = opts || {};
     var b = ES.ui.button('Stop surprises', { small: true, kind: 'secondary', cls: 'surprise-stop', attrs: { 'data-surprise-stop': '', 'aria-describedby': 'surprise-stop-h' }, onClick: function () {
       stopNow();
       var box = b.parentNode;
-      if (box) box.replaceChild(U.el('p', { class: 'hint surprise-stopped', role: 'status', 'data-surprise-stopped': '' }, 'Surprises are off for the rest of this session.'), b);
+      var line = stoppedLine();
+      if (box) box.replaceChild(line, b);
+      // RV12-play L2: the focus goes to the line that says so, not to the page
+      line.setAttribute('tabindex', '-1'); try { line.focus(); } catch (e) { /* not focusable here */ }
       if (typeof opts.onStop === 'function') opts.onStop();
-      ES.ui.toast('Surprises stopped for this session', { action: { label: 'Settings', onClick: function () { ES.core.router.go('surprises'); }, attrs: { 'data-surprise-settings': '' } } });
     } });
-    return U.el('div', { class: 'surprise-stop-row' }, [b, U.el('span', { class: 'sr-only', id: 'surprise-stop-h' }, 'Ends the surprises for the rest of this session. Nothing else changes.')]);
+    return U.el('div', { class: 'surprise-stop-row' }, [b, U.el('span', { class: 'sr-only', id: 'surprise-stop-h' }, 'Ends the surprises for the rest of this session; the next ones start a step gentler.')]);
+  }
+
+  /** RV12-play H3: one line for the kinds step when the switches (with this player's held-out kind) leave the gentlest
+      steps without a kind, from the engine's ladder; '' otherwise. */
+  function kindsNote(kinds, m) {
+    var V = EV();
+    if (!V) return '';
+    var P = V.P, k = kinds || get().kinds || {}, mm = m === 'soft' || m === 'full' ? m : mode(), lr = learner(), ps = lr && lr.state ? lr.state.seed : null, H = E().heldout;
+    var ok = function (x) { return k[(P.SWITCH && P.SWITCH[x]) || x] !== false && P.HELD.indexOf(x) < 0 && !(ps && H && H.kindHeld(ps, x)); };
+    var cap = mm === 'soft' ? P.SOFT_MAX : P.LADDER.length - 1, lo = 0;
+    for (var g = 1; g <= cap && !lo; g++) if (P.LADDER[g].kinds.some(ok)) lo = g;
+    if (!lo) return mm === 'soft' ? 'With these off, Soft has no surprise left: switch on sirens, cheers and laughter, car horns or dishes and doors, or choose Full.' : 'With every kind off, no surprise comes.';
+    if (lo > 1) return 'With these off, surprises start at the ' + ['', 'first', 'second', 'third', 'fourth', 'fifth'][lo] + ' step: no gentler kind is left on.';
+    return '';
   }
 
   // ---- the sample (B7)
@@ -216,6 +242,6 @@
 
   ES.ui.surprise = { KINDS: KINDS, CHANGES: CHANGES, FAMILIES: FAMILIES, BRIEFING: BRIEFING, WHO: WHO, BET: BET, get: get, changes: changes, mode: mode, on: on,
     save: save, saveChange: saveChange, nums: nums, modeText: modeText, howOften: howOften, families: families, pending: pending, familyOf: familyOf,
-    active: active, homeCard: homeCard, forFlow: forFlow, stopNow: stopNow, stopControl: stopControl, sample: sample, stopSample: stopSample,
+    active: active, homeCard: homeCard, forFlow: forFlow, stopNow: stopNow, stopControl: stopControl, stoppedLine: stoppedLine, kindsNote: kindsNote, sample: sample, stopSample: stopSample,
     callSigns: callSigns, cap: cap, testOpen: testOpen, TEST_LINE: TEST_LINE };
 })(window.ES, window);

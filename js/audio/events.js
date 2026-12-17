@@ -435,6 +435,9 @@
       default: c.warn('unknown event kind ' + kind + ' (ignored)'); return null;
     }
     if (!res) return null;
+    // ev.hard (the engine's no-cover placement, M7 fix round): the sound ends at ev.dur, faded over HELD_FADE, so that it
+    // never reaches the key word after it
+    if (ev.hard && +ev.dur > 0 && kind !== 'jump') capAt(res, sr, +ev.dur);
     var cap = Math.round(maxDur * sr);
     if (res.x.length > cap) res.x = res.x.subarray(0, Math.max(1, cap)); // beyond the trial: never heard (render fades it)
     if (EV.CREST_DB[kind]) { crestCap(res.x, sr, EV.CREST_DB[kind]); res.info.crest = EV.CREST_DB[kind]; }

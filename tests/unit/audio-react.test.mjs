@@ -38,9 +38,12 @@ export const tests = [
   } },
   { name: 'B6: under pauseAbove the target carries on, 0.35 dB louder per dB of event, with more 1-4 kHz (Lombard tilt)', async fn(ES, assert) {
     const { A, D } = setup(ES);
-    const res = await A.render(scene([alarm({ db: 3, at: 1.0, p: { type: 'alt', dur: 1.6 } })], { who: 'target' }), { seed: 5, stems: true }), r = res.report;
-    assert.deepEqual(r.pauses, [], 'no pause at +3 dB');
-    near(assert, r.events[0].db, 3, 0.05, 'event level');
+    // (db is re the target voice since the M7 fix round; the reaction follows the event's level over the mix: 3 dB here)
+    const pr = await A.render(scene([alarm({ db: 3, at: 1.0, p: { type: 'alt', dur: 1.6 } })], { who: 'target' }), { seed: 5 });
+    const db = Math.round((3 - pr.report.layer.voiceDb) * 100) / 100;
+    const res = await A.render(scene([alarm({ db, at: 1.0, p: { type: 'alt', dur: 1.6 } })], { who: 'target' }), { seed: 5, stems: true }), r = res.report;
+    assert.deepEqual(r.pauses, [], 'no pause at +3 dB over the mix');
+    near(assert, r.events[0].dbMix, 3, 0.05, 'event level over the mix'); near(assert, r.events[0].db, db, 0.05, 'over the voice, as asked');
     const a = Math.round(1.4 * SR), b = Math.round(2.4 * SR), t = res.stems.target, d = res.stems.delta;
     const sum = [0, 1].map((c) => Float32Array.from(t[c], (v, i) => v + d[c][i]));
     const rise = D.rmsDb(sum, a, b) - D.rmsDb(t, a, b);

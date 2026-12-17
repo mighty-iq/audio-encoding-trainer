@@ -229,20 +229,29 @@
     var set = cur.set, n = set.n, i = onScreen(set);
     if (cur.view) cur.view.pause();
     ES.core.clock.pause('menu');
+    // RV12-play M6, FRESH-12 M5 (fixE12): the stop is in Pause too, the control a startled player reaches for at once
+    var SU = ES.ui.surprise, canStop = !set.demo && !set.evStopped && !!(SU && typeof SU.active === 'function' && SU.active(set.exId));
     var h = ES.ui.sheet({ title: 'Paused', cls: 'sheet-pause', body: function (b) {
       b.appendChild(U.el('p', null, cur.view && cur.view.isListen ? 'Listen-only sentences after trial ' + set.results.length + ' of ' + n +
         '. What you heard so far counts; nothing is lost while you pause.' : cur.practice ? 'A practice board: it does not count. Nothing is lost while you pause.'
         : 'Trial ' + i + ' of ' + n + ' in this set. Nothing is lost while you pause.'));
+      if (canStop) b.appendChild(U.el('p', { class: 'hint', 'data-pause-stop-note': '' }, 'Stop surprises ends them for the rest of this session; this trial goes on without its sound.'));
     }, actions: [
+      canStop ? { label: 'Stop surprises', value: 'stop-surprises', attrs: { 'data-pause-stop-surprises': '' } } : null,
       { label: 'End set', value: 'end', attrs: { 'data-end-set': '' } },
       { label: 'Help', value: 'help' },
       { label: 'Resume', kind: 'primary', value: 'resume', attrs: { 'data-resume': '' } }
-    ] });
+    ].filter(Boolean) });
     h.closed.then(function (v) {
       ES.core.clock.resume('menu');
       if (!cur) return;
       if (v === 'end') { cur.aborted = true; if (cur.view && typeof cur.view.abort === 'function') cur.view.abort(); ES.ui.session.endSetEarly(); return; }
       if (v === 'help') { openHelp(true); return; }
+      if (v === 'stop-surprises') {
+        SU.stopNow();
+        // the trial on screen goes on without its sound where the view can drop it (trialview: dropEvents)
+        if (cur.view && typeof cur.view.dropEvents === 'function') { try { cur.view.dropEvents(); } catch (e) { if (win.console) console.error('[play]', e); } }
+      }
       if (cur.view) cur.view.resume();
     });
   }

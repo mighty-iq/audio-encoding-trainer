@@ -117,6 +117,8 @@
       if (typeof fl === 'function') o.gamma = sl.reduce(function (a, x) { return a + (fm === 'type' ? fl(ex, x) : fl(x)); }, 0) / sl.length;
     }
     var p = lr.predict(ex, dl, 0, o);
+    // B-07 (fixP12, requests 2026-12-17 18:39 UTC): the controller's per-exercise calibration, identity where it is off
+    if (typeof p === 'number' && E.controller && typeof E.controller.calibrate === 'function') p = E.controller.calibrate(lr, ex, p, dl, o.gamma);
     return typeof p === 'number' && isFinite(p) ? p : null;
   }
   function breadthFor(sc) {
@@ -225,9 +227,11 @@
     // could not be placed plays without one and loses its planned cost
     // (and none where the trial as delivered could not hold the floor with it: the generator may deliver a harder
     // setting than planned, or the easiest levels may not reach it; a surprise set is never a wall)
+    // (M7 fix round, C12-09: where the set's rung does not hold the floor, events.plan places a lower rung's event, and
+    // none only below rung 1; it sets decision.ev to the cost of the event it placed)
     if (E.events && E.events.planned(sc.set, sc.i)) {
-      var dq = spec.meta.decision, withEv = (dq.p || 0) - (dec.sw || 0) - (dq.scn || 0) - (dq.ev || E.events.cost(sc.set, lr, ex));
-      if (withEv < E.model.floor - 1e-9 || !E.events.plan(sc, spec)) delete dq.ev;
+      var dq = spec.meta.decision;
+      if (!E.events.plan(sc, spec, { p: dq.p || 0, sw: dec.sw || 0, scn: dq.scn || 0, floor: E.model.floor })) delete dq.ev;
     }
     // B6: the accuracy the plan expects for this trial (switch cost and event cost included)
     spec.meta.planned = Math.round(Math.max(0, spec.meta.decision.p - (dec.sw || 0) - (spec.meta.decision.ev || 0) - (spec.meta.decision.scn || 0)) * 1000) / 1000;

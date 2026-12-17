@@ -8,14 +8,17 @@ function setup(ES) {
   const D = ES.audio.dsp, t = burstClip(D, 1, 2.4), m = burstClip(D, 2, 2.2);
   return stubAssets(ES, { tw: t.x, mw: m.x }, { tw: { words: t.words.map((_, k) => 'w' + k), wt: t.words }, mw: { words: m.words.map((_, k) => 'm' + k), wt: m.words } });
 }
-const trial = (lean, react) => ({ audio: { spatial: 'ild', parts: [Object.assign({ clip: 'tw', at: 0.4, db: 0, role: 'target' }, lean ? { lean } : {}), { clip: 'mw', at: 0.45, db: -3, role: 'masker', az: 60 }],
-  beds: [{ kind: 'babble', clips: ['b1', 'b2', 'b3'], db: -8 }], events: [{ kind: 'alarm', at: 1.0, db: 8, az: 120, seed: 1, p: { type: 'alt', dur: 1 } }], react: react || { who: 'target' } } });
+// (db: re the target voice since the M7 fix round; the talkers' reaction follows the event's level over the mix)
+const trial = (lean, react, db) => ({ audio: { spatial: 'ild', parts: [Object.assign({ clip: 'tw', at: 0.4, db: 0, role: 'target' }, lean ? { lean } : {}), { clip: 'mw', at: 0.45, db: -3, role: 'masker', az: 60 }],
+  beds: [{ kind: 'babble', clips: ['b1', 'b2', 'b3'], db: -8 }], events: [{ kind: 'alarm', at: 1.0, db: db === undefined ? 8 : db, az: 120, seed: 1, p: { type: 'alt', dur: 1 } }], react: react || { who: 'target' } } });
 const add = (x, y) => [0, 1].map((c) => Float32Array.from(x[c], (v, i) => v + (y ? y[c][i] : 0)));
 
 export const tests = [
   { name: 'C1 lean: +3 dB on the target from word k as finally said (after the pause) to its end; nothing else changes', async fn(ES, assert) {
     const { A, D } = setup(ES);
-    const r0 = await A.render(trial(), { seed: 9, stems: true }), r1 = await A.render(trial({ from: 3, db: 3 }), { seed: 9, stems: true });
+    // an alarm 8 dB over the mix, which pauses the target (pauseAbove 6)
+    const pr = await A.render(trial(), { seed: 9 }), db = Math.round((8 - pr.report.layer.voiceDb) * 100) / 100;
+    const r0 = await A.render(trial(null, null, db), { seed: 9, stems: true }), r1 = await A.render(trial({ from: 3, db: 3 }, null, db), { seed: 9, stems: true });
     assert.ok(r0.report.pauses.length === 1 && r1.report.pauses.length === 1, 'the event pauses the target in both: ' + JSON.stringify(r1.report.pauses));
     const w3 = r1.report.parts[0].words[3], ln = r1.report.lean[0];
     assert.ok(ln.part === 0 && ln.from === 3 && ln.at === w3.t0 && ln.db === 3, 'lean reported at the final word time: ' + JSON.stringify(ln) + ' vs ' + w3.t0);

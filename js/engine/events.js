@@ -10,12 +10,19 @@
    - B5 rate: per set 25, 40 or 60 % of its trials (drawn from the set's seed), one set in five without; never the set's
      first two trials (R19 §8.2: not in the first trial; the set's warm-ups); two events in one trial only on rung 5.
      Nothing on screen announces them (R18 §8.5): the plan lives in sc.set.ev and spec.audio.events only.
-   - B3 timing (R18 §8.4): never in the first 0.5 s of target speech; onset 100–300 ms before a scored word ('before'),
-     or over one ('over': from rung 3, one event in three); at least 1.5 s of target speech after the onset where the
-     exercise has that much (Crowd's call-sign phrases last 1.2–1.8 s, so there the rule is "at least one scored word
-     after the onset": logged as ev.short); from 45° to 180° away from the target, never from its place. Conversation
-     anchors each event on any content word of the exchange, so an event never points at the word that will be asked
-     (a timing shortcut: tests/sim/surprise.mjs).
+   - B3 timing (R18 §8.4, §8.7; DECISIONS 2026-12-17 17:37 and 17:48 UTC): never in the first 0.5 s of target speech.
+     At rungs 1–2 (and so for every Soft player) a surprise never covers a key word: it starts after one key word ends
+     and ends 0.1–0.3 s before the next begins ('clear'), or sits in the lead-in or the tail ('tail', the trial made
+     longer to hold it); the renderer cuts it at its planned length (ev.hard). Key words: the scored words; in Crowd
+     also the call sign and a cue phrase (they say which voice to follow); in Conversation every word of the question's
+     options. From rung 3 an event may cover words: onset 100–300 ms before a scored word ('before') or over one
+     ('over', one event in three), at least 1.5 s of target speech after the onset where the exercise has that much
+     (else ≥ one scored word after it: ev.short). Conversation places each event by an option drawn uniformly from the
+     question's options, never by the answer (RV12-science M3), so where the sound falls tells nothing of it. From 45°
+     to 180° away from the target, never from its place.
+   - Settings are read again at every trial (RV12-code H1, H2): Off, a kind switched off, Soft and the session's stop
+     take effect from the next trial, Wild Night included. A trial that cannot hold the accuracy floor with its event
+     (or has no place for it) gets the event of a lower rung instead (C12-09), and none only when rung 1 does not fit.
    - B4 ladder (R18 §8.7; R19 §8.2 axes predictability, intensity, overlap, density, novelty; R18 addendum (Levy 2025):
      artificial alerts arouse more, so alarms come late): one axis per step on the low rungs — 1 distant (density on:
      gradual onsets, −6..0 dB, everyday kinds, never over a key word) → 2 sudden (intensity: abrupt onsets, 0..+6 dB,
@@ -73,6 +80,16 @@
     W: { far: { siren: 2, horn: 1.5, impact: 0.7 }, conversation: { cheer: 1.5, laugh: 1.5, impact: 1.3, shout: 1.3 }, crowd: {}, repair: {} },
     // B3 timing (R18 §8.4)
     T: { lock: 0.5, before: [0.1, 0.3], overFrac: 0.5, after: 1.5, tail: 1.0, second: 2.5 },
+    // no-cover placement (rungs 1–2, Soft; R18 §8.7): the event ends gap s before the next key word (R18 §1.1's
+    // interrupters: 100–300 ms), starts ≥ after s past the last one (≥ start s into the trial); in the tail it starts
+    // tail s after the last key word and lasts at most tailMax s, the trial lengthened to hold it plus pad s (ours)
+    NOCOVER: { gap: [0.1, 0.3], after: 0.05, start: 0.15, tail: [0.1, 0.3], tailMax: 2.5, pad: 0.3 },
+    // the shortest each kind may be made to fit a gap (s; ours): a siren of 1.2 s still sweeps or alternates, a cheer
+    // keeps a 0.3-s rise and fall, one horn tap, one door or dish
+    MINDUR: { siren: 1.2, cheer: 0.6, laugh: 0.6, horn: 0.15, impact: 0.3, alarm: 0.5, shout: 0.4, callout: 0.4, jump: 2 },
+    // Conversation (RV12-science M3, DECISIONS 2026-12-17 17:48 UTC): the first option word after a sound is the answer at
+    // most CONV_T of the time (the rule: chance + 0.05 = 0.30; 0.03 of margin)
+    CONV_T: 0.27,
     // the 'after' window: words that start after an event's end and before the later of end + 2 s (contract §2.2) and
     // onset + 3 s (R18 addendum, Levy 2025: skin conductance peaks 2–3 s after an event)
     AFTER: { end: 2, onset: 3 },
@@ -111,6 +128,23 @@
       stops: Array.isArray(s.stops) ? s.stops.filter(num) : [] };
   }
   function familyOf(ex) { return P.EX[ex] || null; }
+  /** Soft's kinds (the Soft rung's list): one filter for training, Wild Night, the sample and the Lab (RV12-code M1). */
+  function softKinds() { return P.LADDER[P.SOFT_MAX].kinds.slice(); }
+  /** The level cap of a mode (dB over the target voice's active level: DECISIONS 2026-12-17 17:37 UTC). */
+  function capOf(mode) { return P.CAP[mode === 'soft' ? 'soft' : 'full']; }
+  /* What the current settings allow for a set's events (RV12-code H1, H2: read at every trial, so Off, a kind switched
+     off, Soft and the session's stop act from the next trial): {mode, ok: {kind: true}, myCall} or null when none may
+     come. ev.src: the settings the set was started with by its caller (flow.start's opts.surprise: the session's stop,
+     sims), else the stored profile's. */
+  function live(set) {
+    var ev = set && set.ev;
+    if (!ev || ev.stopped) return null;
+    var S = settings(ev.src ? { surprise: ev.src } : null);
+    if (S.mode === 'off' || (ev.fam && !S.unlocked[ev.fam])) return null;
+    var soft = S.mode === 'soft' || ev.mode === 'soft', sk = softKinds(), ok = {}, n = 0;
+    (ev.kinds || []).forEach(function (k) { if (S.kinds[k] !== false && (!soft || sk.indexOf(k) >= 0)) { ok[k] = true; n++; } });
+    return n ? { mode: soft ? 'soft' : 'full', ok: ok, myCall: S.myCall } : null;
+  }
 
   /** Is a venue family ready to open for surprises (R19 §8.1: after a confirmed level there; R18 §8.7: once the base
       thresholds are stable)? Its head exercise has ≥ 3 training days and the player's first trial is ≥ 7 days old.
@@ -127,10 +161,12 @@
   function open(lr) { return Object.keys(P.HEAD).filter(function (f) { return ready(lr, f).ok; }); }
 
   // ---- the ladder record
+  // pv: the placement the history was recorded under (2: rungs 1–2 cover no key word, the M7 fix round)
+  var PV = 2;
   function rec(lr, ex, make) {
     var st = lr.state;
     if (!st.ev || typeof st.ev !== 'object') { if (!make) return null; st.ev = {}; }
-    if (!st.ev[ex] && make) st.ev[ex] = { r: 1, since: lr.clock(), d: '', at: lr.clock(), n: 0, h: [], last: [], k: {} };
+    if (!st.ev[ex] && make) st.ev[ex] = { r: 1, since: lr.clock(), d: '', at: lr.clock(), n: 0, h: [], last: [], k: {}, pv: PV };
     return st.ev[ex] || null;
   }
   /** The events rung of an exercise for a player (0 when the layer is off for it). */
@@ -142,19 +178,28 @@
     return S.mode === 'soft' ? Math.min(rung, P.SOFT_MAX) : rung;
   }
   function mean(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; }
-  /* B4 moves at a set's start (at most one step a training day; never both): down on a safety signal — the stop
-     control used since the rung began (settings.surprise.stops), the mean of the last 3 tension taps ≥ 2.5 (1–3 scale),
-     the last 8 event trials below 45 % right, or a surprise set left early (r.left) — else up after 12 event trials at
-     the rung with ≥ 62 % right on them (the plan eases the other dials by the event's cost, so this is "near the plan"). */
-  function move(lr, ex, r, S, today) {
-    if (!E.stage.newer(r.d, today)) return null;                      // once a sitting day; never on a day gone back
-    var h = r.h.filter(function (x) { return x[2] === r.r; }), cap = S.mode === 'soft' ? P.SOFT_MAX : P.LADDER.length - 1;
-    var stop = S.stops.some(function (t) { return t > r.since; });
+  /* B4 moves at a set's start: down on a safety signal — the stop control used since the rung began (settings.surprise.
+     stops), the mean of the last 3 tension taps ≥ 2.5 (1–3 scale), the last 8 event trials below 45 % right, or a
+     surprise set left early (r.left) — else up after 12 event trials at the rung with ≥ 62 % right on them (the plan
+     eases the other dials by the event's cost, so this is "near the plan"), at most one step a sitting day and never on
+     a day gone back. The player's own signals (a stop, tension) step down whatever the day (RV12-play M1: the once-a-day
+     rule is for steps up) and count as handled even where the rung cannot go lower (H2: r.sh, the last stop handled, so
+     one stop never blocks the ladder for good); `lo`: the lowest rung that still has a kind switched on (H3). */
+  function move(lr, ex, r, S, today, lo) {
+    lo = Math.max(1, lo || 1);
+    var t = lr.clock(), h = r.h.filter(function (x) { return x[2] === r.r; }), cap = S.mode === 'soft' ? P.SOFT_MAX : P.LADDER.length - 1;
+    var seen = Math.max(num(r.since) ? r.since : 0, num(r.sh) ? r.sh : 0), stop = S.stops.some(function (x) { return x > seen; });
     var taps = (r.tense || []).slice(-P.DOWN.tenseN), tense = taps.length >= P.DOWN.tenseN && mean(taps) >= P.DOWN.tense;
-    var last = h.slice(-P.DOWN.n), poor = last.length >= P.DOWN.n && mean(last.map(function (x) { return x[0]; })) < P.DOWN.acc;
-    var t = lr.clock(), why = stop ? 'stop' : tense ? 'tense' : poor ? 'misses' : r.left ? 'left' : null;
-    if (why && r.r > 1) { r.r--; r.since = t; r.d = today; r.n = 0; r.tense = []; r.left = 0; r.at = t; return { dir: -1, why: why }; }
-    if (why) { r.tense = []; r.left = 0; r.at = t; return null; }
+    var newDay = E.stage.newer(r.d, today);
+    var last = h.slice(-P.DOWN.n), poor = newDay && last.length >= P.DOWN.n && mean(last.map(function (x) { return x[0]; })) < P.DOWN.acc;
+    var why = stop ? 'stop' : tense ? 'tense' : poor ? 'misses' : newDay && r.left ? 'left' : null;
+    if (why) {
+      if (stop) r.sh = Math.max.apply(null, S.stops.concat([t]));
+      r.tense = []; r.left = 0; r.at = t;
+      if (r.r > lo) { r.r--; r.since = t; r.d = today; r.n = 0; return { dir: -1, why: why }; }
+      return null;
+    }
+    if (!newDay) return null;                                         // up: once a sitting day; never on a day gone back
     var lastUp = h.slice(-P.UP.n);
     if (r.r < cap && lastUp.length >= P.UP.n && mean(lastUp.map(function (x) { return x[0]; })) >= P.UP.acc) {
       r.r++; r.since = t; r.d = today; r.n = 0; r.at = t; return { dir: 1, why: 'success' };
@@ -165,43 +210,57 @@
   /* ---- the set's plan (flow.start, after stage.begin): sc.set.ev = {rung, rate, at: {trial index: 1}, mode, kinds,
      myCall, act: {again, lean}, tense: n asked, notice: n, moved} or null */
   function begin(sc, opts) {
-    var set = sc.set;
+    var set = sc.set, src = opts && opts.surprise && typeof opts.surprise === 'object' ? opts.surprise : null;
     set.ev = null;
     // E1 Wild Night (wild.js): the night's own slots and kinds (only for a player who opted in; at most their rung); a
-    // learn:false set moves no rung
+    // learn:false set moves no rung. Every stop reads the settings as they are now (RV12-code H1): Off, the session's
+    // stop (opts.surprise {mode: 'off'}), the family, kinds switched off, and Soft (its kinds, rungs 1–2: M1)
     if (opts && opts.wild && opts.wild.events && P.EX[sc.ex]) {
-      var we = opts.wild.events;
-      set.ev = { rung: Math.max(1, Math.min(5, we.rung || 1)), name: P.LADDER[Math.max(1, Math.min(5, we.rung || 1))].name, rate: null, at: JSON.parse(JSON.stringify(we.at || {})),
-        n: Object.keys(we.at || {}).length, mode: we.mode === 'soft' ? 'soft' : 'full', kinds: (we.kinds || []).filter(function (k) { return P.KINDS.indexOf(k) >= 0 && P.HELD.indexOf(k) < 0; }),
-        myCall: we.myCall || '', act: { again: true, lean: true }, tense: P.TENSE_MAX, notice: 0, moved: null, used: 0, wild: true };
-      if (!set.ev.kinds.length) set.ev = null;
+      var we = opts.wild.events, S0 = settings(opts), fam0 = familyOf(sc.ex);
+      if (S0.mode === 'off' || !S0.unlocked[fam0]) return null;
+      var soft0 = S0.mode === 'soft' || we.mode === 'soft', sk0 = softKinds(), wr = Math.max(1, Math.min(soft0 ? P.SOFT_MAX : 5, we.rung || 1));
+      var wk = (we.kinds || []).filter(function (k) {
+        return P.KINDS.indexOf(k) >= 0 && P.HELD.indexOf(k) < 0 && S0.kinds[k] !== false && (!soft0 || sk0.indexOf(k) >= 0) && !(E.heldout && E.heldout.kindHeld(sc.playerSeed, k));
+      });
+      if (!wk.length) return null;
+      set.ev = { rung: wr, name: P.LADDER[wr].name, rate: null, at: JSON.parse(JSON.stringify(we.at || {})), n: Object.keys(we.at || {}).length, mode: soft0 ? 'soft' : 'full', kinds: wk,
+        myCall: S0.myCall || we.myCall || '', act: { again: true, lean: true }, tense: P.TENSE_MAX, notice: 0, moved: null, used: 0, wild: true, fam: fam0, src: src };
       return set.ev;
     }
-    if (!sc.learn || !set.sched || !P.EX[sc.ex] || sc.kind === 'overnight' || sc.check || (opts && opts.events === false)) return null;
+    // C5 pressure run (composure.js): its own plan, which carries its event slots whatever the training mode (RV12-code
+    // M2; the game plans it in Edge, and a run without a schedule still gets its slots)
+    var pres = opts && opts.pressure && typeof opts.pressure === 'object' ? opts.pressure : null;
+    if (!sc.learn || !(set.sched || pres) || !P.EX[sc.ex] || sc.kind === 'overnight' || sc.check || (opts && opts.events === false)) return null;
     var S = settings(opts), fam = familyOf(sc.ex);
     if (S.mode === 'off' || !S.unlocked[fam]) return null;
-    var lr = sc.lr, r = rec(lr, sc.ex, true), today = sc.day || dayOf(lr), moved = move(lr, sc.ex, r, S, today);
-    var rung = S.mode === 'soft' ? Math.min(r.r, P.SOFT_MAX) : r.r, rng = ES.core.rng(String(sc.seed) + ':events');
-    // never a Lab-only kind, nor the trainable kind this player's seed holds out (heldout.js, D3)
-    var kinds = P.LADDER[rung].kinds.filter(function (k) { return S.kinds[k] !== false && P.HELD.indexOf(k) < 0 && !(E.heldout && E.heldout.kindHeld(sc.playerSeed, k)); });
+    var lr = sc.lr, r = rec(lr, sc.ex, true), today = sc.day || dayOf(lr), rng = ES.core.rng(String(sc.seed) + ':events');
+    // never a Lab-only kind, nor the trainable kind this player's seed holds out (heldout.js, D3), nor one switched off
+    var allow = function (k) { return S.kinds[k] !== false && P.HELD.indexOf(k) < 0 && !(E.heldout && E.heldout.kindHeld(sc.playerSeed, k)); };
+    // RV12-play H3: switches can leave the low rungs without a kind (sirens and crowd bursts off empty rung 1): the ladder
+    // starts at the lowest rung that has one (Soft: within its two rungs, else no surprise at all; Settings says so)
+    var capR = S.mode === 'soft' ? P.SOFT_MAX : P.LADDER.length - 1, lo = 0;
+    for (var g = 1; g <= capR && !lo; g++) if (P.LADDER[g].kinds.some(allow)) lo = g;
+    if (lo && r.r < lo) { r.r = lo; r.since = lr.clock(); r.n = 0; r.at = lr.clock(); }
+    var moved = move(lr, sc.ex, r, S, today, lo);
+    var rung = S.mode === 'soft' ? Math.min(r.r, P.SOFT_MAX) : r.r;
+    var kinds = P.LADDER[rung].kinds.filter(allow);
     // the first surprise set of an exercise (no event trial yet) always holds events: a player who just switched them on
     // meets one within the set's first minutes (shell12, requests 2026-12-11 00:06 UTC); P.NONE applies from the next set
     var firstSet = !r.n && !(r.h && r.h.length), none = rng.next() < P.NONE && !firstSet;
     var rate = none || !kinds.length ? 0 : P.RATES[Math.floor(rng.next() * P.RATES.length)];
-    // C5 pressure run (composure.js): every trial after the first two carries an event, never a set without
-    var pres = opts && opts.pressure && typeof opts.pressure === 'object' ? opts.pressure : null;
+    // C5 pressure run: every trial after the first two carries an event, never a set without
     if (pres && kinds.length) rate = 1;
     // which trials: round(rate × eligible) of the trials after the set's first two, placed at random
     var elig = []; for (var i = P.FIRST; i < sc.n; i++) elig.push(i);
     var k = Math.round(rate * elig.length), at = {};
     rng.shuffle(elig).slice(0, k).forEach(function (j) { at[j] = 1; });
     set.ev = { rung: rung, name: P.LADDER[rung].name, rate: rate, at: at, n: k, mode: S.mode, kinds: kinds, myCall: S.myCall,
-      act: { again: true, lean: true }, tense: 0, notice: 0, moved: moved, used: 0 };
+      act: { again: true, lean: true }, tense: 0, notice: 0, moved: moved, used: 0, fam: fam, src: src };
     if (pres) set.ev.pressure = { target: pres.target, counted: pres.counted !== false };
     return set.ev;
   }
-  /** Is trial i of this set planned with an event? */
-  function planned(set, i) { return !!(set && set.ev && set.ev.at && set.ev.at[i === undefined ? set.i || 0 : i]); }
+  /** Is trial i of this set planned with an event (and do the settings, read now, still allow one)? */
+  function planned(set, i) { return !!(set && set.ev && set.ev.at && set.ev.at[i === undefined ? set.i || 0 : i]) && !!live(set); }
   /** The planned cost of this trial's event (accuracy units) for the controller: the rung's prior, shrunk toward what
       the player's own event trials at that rung cost (planned without the event minus right), K0 trials of prior. */
   function cost(set, lr, ex) {
@@ -229,10 +288,12 @@
 
   // ---- words and times from the spec (manifest word times; the render report gives the delivered ones)
   /** The target's words in trial time: [{part, k, t0, t1, w}] sorted by start, from part.at + the clip's word times. */
-  function targetWords(spec) {
+  function targetWords(spec) { return roleWords(spec, 'target'); }
+  /** The same for the parts of another role (Crowd's cue phrase: 'cue'). */
+  function roleWords(spec, role) {
     var out = [], parts = (spec.audio && spec.audio.parts) || [];
     parts.forEach(function (p, i) {
-      if (!p || p.role !== 'target') return;
+      if (!p || p.role !== role) return;
       var c = X().clip(p.clip) || {}, wt = Array.isArray(c.wt) ? c.wt : [], at = +p.at || 0, ws = c.words || [];
       wt.forEach(function (w, k) { if (Array.isArray(w)) out.push({ part: i, k: k, t0: r3(at + +w[0]), t1: r3(at + +w[1]), w: ws[k] ? C().norm(ws[k]) : '' }); });
       if (!wt.length && num(c.dur)) out.push({ part: i, k: -1, t0: r3(at), t1: r3(at + c.dur), w: '' });
@@ -380,47 +441,235 @@
     return c;
   }
 
-  /* ---- a trial's events (flow.nextRaw, after the generator and the answer format; never on a "not there" trial):
-     adds spec.audio.events (and the same to "I didn't catch it"'s mix), spec.audio.react, spec.meta.ev, and the C1–C3
-     question fields. Returns the events or null. */
-  function plan(sc, spec) {
-    var set = sc.set, ev = set.ev;
-    if (!ev || !ev.at[sc.i] || !spec || !spec.audio || (spec.meta && spec.meta.catch) || spec.ex !== sc.ex) return null;
-    var rng = ES.core.rng(String(spec.seed || spec.id) + ':events'), rung = ev.rung, L = P.LADDER[rung];
-    var words = targetWords(spec), slots = slotWords(spec, words), anchors = anchorWords(spec, words, slots);
-    var lr = sc.lr, r = rec(lr, sc.ex, !!sc.learn) || { last: [], k: {} }, last = (r.last || []).slice(-2);
-    // C2: on about 1 in 12 event trials at Full, the player's own call sign called from elsewhere (never the trial's own
-    // call sign; callouts switched off: no notice trials)
-    var tn = spec.meta && spec.meta.callSign ? C().norm(spec.meta.callSign) : '';
-    var own = ev.mode === 'full' && !!ev.myCall && ev.myCall !== tn && ev.kinds.indexOf('callout') >= 0 && rng.fork('notice').next() < P.NOTICE;
+  /* ---- no-cover placement (rungs 1–2 and every Soft surprise: DECISIONS 2026-12-17 17:37 and 17:48 UTC; R18 §8.7) ---- */
+  /** The options of the question a Conversation event is placed by (its first gist slot, normalised), or null. */
+  function convOptions(spec) {
+    var sl = ((spec.question && spec.question.slots) || []).filter(function (s) { return s && s.ask !== 'who' && Array.isArray(s.options) && s.options.length > 1; })[0];
+    return sl ? sl.options.map(function (o) { return C().norm(o); }) : null;
+  }
+  /** Key spans, which a no-cover event never overlaps: the scored words; Crowd's call sign and cue phrase (they say which
+      voice to follow); Conversation's option words wherever they are said; and the lock zone (the first 0.5 s of target
+      speech: R18 §8.4). [{t0, t1, w, lock}] by start. */
+  function keySpans(spec, words, slots, opts) {
+    var ks = [], add = function (w) { if (w && ks.indexOf(w) < 0) ks.push(w); };
+    slots.forEach(function (ws) { (ws || []).forEach(add); });
+    var cs = spec.meta && spec.meta.callSign ? C().norm(spec.meta.callSign) : '';
+    if (cs) words.forEach(function (w) { if (w.w === cs) add(w); });
+    roleWords(spec, 'cue').forEach(add);
+    if (opts) words.forEach(function (w) { if (opts.indexOf(w.w) >= 0) add(w); });
+    var out = ks.map(function (w) { return { t0: w.t0, t1: w.t1, w: w }; });
+    if (words.length) out.push({ t0: words[0].t0, t1: r3(words[0].t0 + P.T.lock), w: words[0], lock: true });
+    return out.sort(function (a, b) { return a.t0 - b.t0 || a.t1 - b.t1; });
+  }
+  /** The gaps between key spans, [{a, b (the next span's start), next}], and last the tail {a (the end of the latest
+      span), last (that span), tail: true}. */
+  function gapsOf(spans) {
+    var out = [], end = null, lastS = null, NC = P.NOCOVER;
+    spans.forEach(function (s) {
+      var a = end === null ? NC.start : end + NC.after;
+      if (s.t0 > a) out.push({ a: a, b: s.t0, next: s });
+      if (end === null || s.t1 > end) { end = s.t1; lastS = s; }
+    });
+    out.push({ a: end === null ? NC.start : end, last: lastS, tail: true });
+    return out;
+  }
+  /** Make an event's own parameters fit `dur` s (the renderer also cuts it there: ev.hard). */
+  function shorten(kind, pr, dur) {
+    var p = pr.p;
+    if (!(pr.dur > dur + 1e-9)) return pr;
+    if (kind === 'siren' || kind === 'alarm' || kind === 'jump') { p.dur = dur; if (p.fade) p.fade = r2(Math.min(p.fade, 0.5 * dur)); }
+    else if (kind === 'horn') {
+      if (p.pattern === 'blast') p.len = r2(Math.max(0.15, dur));
+      else { while (p.taps > 1 && p.taps * p.len + (p.taps - 1) * 0.2 > dur) p.taps--; if (p.len > dur) p.len = r2(Math.max(0.15, dur)); }
+    } else if (kind === 'impact') { if (p.type === 'dishes') while (p.n > 1 && 0.45 + (p.n - 1) * 0.25 > dur) p.n--; }
+    else if (kind === 'cheer' || kind === 'laugh') {
+      var over = p.rise + p.hold + p.fall - dur, f;
+      if (over > 0) { f = Math.min(over, Math.max(0, p.fall - 0.3)); p.fall = r2(p.fall - f); over -= f; }
+      if (over > 0) { f = Math.min(over, p.hold); p.hold = r2(p.hold - f); over -= f; }
+      if (over > 0) p.rise = r2(Math.max(0.3, p.rise - over));
+    }
+    pr.dur = dur;
+    return pr;
+  }
+  /* Conversation (RV12-science M3): which option an event is placed by. The answer is always said in the exchange and a
+     wrong option only sometimes, so a sound just before a said option is the answer's with chance 1/s (s: options said).
+     An option is drawn uniformly among the said ones, and with probability tau(s) none is (the sound then comes after
+     the last option word, so none follows it): tau(s) = (1/s − CONV_T) / (1/s − 1/n) when 1/s > CONV_T (n options), so
+     the first option word after the sound is the answer at most CONV_T of the time, and avoiding that word gains
+     nothing over knowing which options were said. → {opt (a said option, or null), opts, said} or null (no options). */
+  function convPick(spec, words, r) {
+    var opts = convOptions(spec);
+    if (!opts) return null;
+    var said = opts.filter(function (o, i) { return opts.indexOf(o) === i && words.some(function (w) { return w.w === o; }); }), s = said.length, n = opts.length;
+    var tau = !s ? 1 : 1 / s > P.CONV_T ? Math.min(1, (1 / s - P.CONV_T) / (1 / s - 1 / n)) : 0;
+    if (!s || r.next() < tau) return { opt: null, opts: opts, said: said };
+    return { opt: said[Math.floor(r.next() * s)], opts: opts, said: said };
+  }
+  /* One event that covers no key word: it ends gap s before the next key span (R18 §1.1: 100–300 ms) and starts after
+     the last one, made as short as the gap needs (never under the kind's MINDUR). The kind is drawn as usual; when no
+     gap holds it, another allowed kind that fits a gap is drawn; when none fits, the event plays in the tail (how
+     'tail'), the trial lengthened to hold it. Conversation (RV12-science M3): the gap is the one before an occurrence of
+     the option convPick draws, used only when the kind fits before every said option (so the choice never leans on
+     where the answer sits); otherwise, and when convPick draws none, the tail, where no option word follows. */
+  function placeClear(sc, spec, r, rung, kinds, words, slots, last, mode, tAz, tailOnly) {
+    // (never a scene jump, a shout or a call here: a jump's length is the bed's, a voice's is its clip's)
+    kinds = kinds.filter(function (k) { return k !== 'jump' && k !== 'shout' && k !== 'callout'; });
+    if (!words.length || !kinds.length) return null;
+    var er = r.fork('e0'), kind = pickKind(er, sc.ex, kinds, last), NC = P.NOCOVER, conv = spec.ex === 'conversation';
+    var cp = conv ? convPick(spec, words, er.fork('opt')) : null, gp = uni(er, NC.gap);
+    var gs = gapsOf(keySpans(spec, words, slots, cp ? cp.opts : null)), tail = gs[gs.length - 1];
+    var room = function (g) { return g.b - gp - g.a; }, minOf = function (k) { return P.MINDUR[k] || 0.3; };
+    var open = gs.filter(function (g) { return !g.tail && (!cp || (!g.next.lock && cp.said.indexOf(g.next.w.w) >= 0)); });
+    // the largest room before each said option (Conversation), or before any key span
+    var best = function (o) { var m = -1; open.forEach(function (g) { if ((o === null || g.next.w.w === o) && room(g) > m) m = room(g); }); return m; };
+    var fits = conv ? function (k) { return !!(cp && cp.opt) && cp.said.every(function (o) { return best(o) >= minOf(k) - 1e-9; }); } : function (k) { return best(null) >= minOf(k) - 1e-9; };
+    if (!fits(kind)) { var alt = kinds.filter(fits); if (alt.length) kind = pickKind(er.fork('fit'), sc.ex, alt, last); }
+    var pr = params(er, sc.ex, rung, kind, spec, false, '', 0), min = minOf(kind), cand = [];
+    if (fits(kind) && !tailOnly) open.forEach(function (g) { if ((!conv || g.next.w.w === cp.opt) && room(g) >= min - 1e-9) cand.push(g); });
+    var at, dur, how, aw;
+    if (cand.length) {
+      var c = cand[Math.floor(er.next() * cand.length)], end = c.b - gp;
+      dur = Math.floor(Math.max(min, Math.min(pr.dur || min, end - c.a)) * 100) / 100; at = r3(end - dur); how = 'clear'; aw = c.next.w;
+    } else {
+      dur = r2(Math.max(min, Math.min(pr.dur || min, NC.tailMax))); at = r3(tail.a + uni(er, NC.tail)); how = 'tail'; aw = tail.last ? tail.last.w : words[words.length - 1];
+    }
+    shorten(kind, pr, dur);
+    var e = { id: 'e0', kind: kind, at: at, dur: dur, db: levelFor(er, rung, kind, false, mode), az: azFor(er, rung, tAz), p: pr.p, seed: String(spec.seed || spec.id) + ':e0', how: how, hard: true };
+    if (aw) e.anchor = { part: aw.part, word: aw.k, rel: r3(at - aw.t0) };
+    return [e];
+  }
+  /** Conversation, rungs 3–5 (RV12-science M3): anchors from convPick: 'before' the drawn option's occurrences; 'over'
+      the word just before one with no option word between, so that the first option word after the onset is the drawn
+      one. Used only when every said option has such an anchor that the timing rules allow (after the first 0.5 s of
+      speech and after `from`), so that which option can carry the sound never leans on where the answer sits; else,
+      and when convPick draws none, words late enough that no option word follows the onset. */
+  function convAnchors(spec, words, r, how, from) {
+    var cp = convPick(spec, words, r);
+    if (!cp) return anchorWords(spec, words, slotWords(spec, words));
+    var isOpt = function (w) { return cp.opts.indexOf(w.w) >= 0; }, t0 = Math.max(words.length ? words[0].t0 + P.T.lock : 0, from === undefined ? -Infinity : from);
+    var ok = function (o) {
+      var out = [];
+      words.forEach(function (T, i) {
+        if (T.w !== o) return;
+        if (how === 'before') { if (T.t0 - P.T.before[1] >= t0 - 1e-9) out.push(T); return; }
+        var x = i > 0 ? words[i - 1] : null;
+        if (x && x.w && !isOpt(x) && x.t1 <= T.t0 + 1e-9 && x.t0 >= t0 - 1e-9) out.push(x);
+      });
+      return out;
+    };
+    if (cp.opt && cp.said.every(function (o) { return ok(o).length > 0; })) return ok(cp.opt);
+    var lastO = words.filter(isOpt).pop(), late = lastO ? lastO.t0 + 0.05 + P.T.before[1] : -Infinity;
+    return words.filter(function (w) { return w.w && w.t0 >= late; });
+  }
+  /* Rungs 3–5: events that may cover words (the 1.2 placement): onset 100–300 ms before a scored word or over one (one
+     event in three), a second one at rung 5 in a third of the trials. */
+  function placeCover(sc, spec, rng, rung, kinds, words, slots, last, own, myCall, mode, tAz) {
+    var L = P.LADDER[rung], conv = spec.ex === 'conversation', anchors = conv ? null : anchorWords(spec, words, slots);
     var n = 1 + (L.two && rng.fork('two').next() < L.two ? 1 : 0), out = [], from;
-    var tAz = (spec.audio.parts || []).filter(function (p) { return p.role === 'target'; }).map(function (p) { return +p.az || 0; })[0] || 0;
     for (var j = 0; j < n; j++) {
-      var er = rng.fork('e' + j), kind = j === 0 && own ? 'callout' : pickKind(er, sc.ex, ev.kinds, last);
+      var er = rng.fork('e' + j), kind = j === 0 && own ? 'callout' : pickKind(er, sc.ex, kinds, last), jdb = null;
+      // a scene jump whose rise would take the beds past the mode's cap over the voice gives way to another kind
+      if (kind === 'jump' && (jdb = jumpDb(er.fork('jump'), spec, mode)) === null) {
+        var nj = kinds.filter(function (k) { return k !== 'jump'; });
+        if (!nj.length) break;
+        kind = pickKind(er, sc.ex, nj, last);
+      }
       var how = L.over && er.next() < L.over ? 'over' : 'before';
-      var on = onset(er, words, anchors, how, from);
-      if (!on && how === 'over') on = onset(er, words, anchors, 'before', from);
+      var on = onset(er, words, conv ? convAnchors(spec, words, er.fork('opt'), how, from) : anchors, how, from);
+      if (!on && how === 'over') on = onset(er, words, conv ? convAnchors(spec, words, er.fork('opt'), 'before', from) : anchors, 'before', from);
       if (!on) break;
-      var pr = params(er, sc.ex, rung, kind, spec, j === 0 && own, ev.myCall, on.at);
-      if (kind === 'callout' && !pr.p.callsign) { kind = 'cheer'; pr = params(er, sc.ex, rung, kind, spec, false, ev.myCall, on.at); }
+      var pr = params(er, sc.ex, rung, kind, spec, j === 0 && own, myCall, on.at);
+      if (kind === 'callout' && !pr.p.callsign) { kind = 'cheer'; pr = params(er, sc.ex, rung, kind, spec, false, myCall, on.at); }
       var end = (spec.audio.dur || 0) + P.T.tail, dur = r2(Math.max(0.1, Math.min(pr.dur, Math.max(0.3, end - on.at))));
       if (pr.p.dur !== undefined && pr.p.dur > dur) pr.p.dur = dur;      // the renderer reads p.dur for sirens, alarms, jumps
       if ((kind === 'cheer' || kind === 'laugh') && pr.dur > dur) pr.p.fall = r2(Math.max(0.3, dur - pr.p.rise - pr.p.hold));
-      var e = { id: 'e' + j, kind: kind, at: on.at, dur: dur, db: levelFor(er, rung, kind, kind === 'siren' && pr.p.v > 0, ev.mode), az: azFor(er, rung, tAz), p: pr.p,
+      var e = { id: 'e' + j, kind: kind, at: on.at, dur: dur, db: kind === 'jump' ? jdb : levelFor(er, rung, kind, kind === 'siren' && pr.p.v > 0, mode), az: azFor(er, rung, tAz), p: pr.p,
         seed: String(spec.seed || spec.id) + ':e' + j, anchor: on.anchor, how: on.how };
+      if (j === 0 && own && kind === 'callout') e.own = true;
       if (on.short) e.short = true;
       out.push(e);
       last = last.concat([kind]).slice(-2);
       from = on.at + Math.max(P.T.second, dur + 0.5);
     }
-    if (!out.length) return null;
-    spec.audio.events = out;
-    spec.audio.react = { raise: P.REACT.raise, pauseAbove: P.REACT.pauseAbove, maxPause: P.REACT.maxPause };
-    var q = spec.question = spec.question || {};
-    if (q.again && q.again.audio) { q.again.audio.events = JSON.parse(JSON.stringify(out)); q.again.audio.react = spec.audio.react; }
-    var dc = spec.meta.decision, cst = dc && num(dc.ev) ? dc.ev : cost(set, lr, sc.ex);
-    spec.meta.ev = { rung: rung, name: L.name, cost: cst, list: out.map(function (e) { return { id: e.id, kind: e.kind, at: e.at, end: r3(e.at + e.dur), db: e.db, how: e.how }; }) };
-    if (own) spec.meta.ev.own = true;
+    return out.length ? out : null;
+  }
+  /* A scene jump's rise (R18 §8.2: the bed up 6–12 dB), held so that the raised beds stay at most the mode's cap over
+     the voice (beds are planned in dB re the target and delivered at that level); null when even 6 dB would pass it. */
+  function jumpDb(r, spec, mode) {
+    var v = Math.round(uni(r, P.DB.jump)), bp = 0;
+    ((spec.audio && spec.audio.beds) || []).forEach(function (b) { if (b && num(b.db)) bp += Math.pow(10, b.db / 10); });
+    if (!(bp > 0)) return v;
+    var room = Math.floor(capOf(mode) - 10 * Math.log10(bp));
+    return room >= P.DB.jump[0] ? Math.min(v, room) : null;
+  }
+  /** Where the player's call sign is said in the trial: 'target', 'talker' (another voice), or null (RV12-code M3). */
+  function saidIn(spec, name) {
+    if (!name) return null;
+    var who = null;
+    ((spec.audio && spec.audio.parts) || []).forEach(function (p) {
+      if (!p || who === 'target') return;
+      var c = X().clip(p.clip) || {}, ws = (c.words && c.words.length ? c.words : String(c.text || '').split(/\s+/)).map(function (w) { return C().norm(w); });
+      if (ws.indexOf(name) >= 0) who = p.role === 'target' ? 'target' : 'talker';
+    });
+    return who;
+  }
+
+  /* ---- a trial's events (flow.nextRaw, after the generator and the answer format; never on a "not there" trial):
+     adds spec.audio.events (and the same to "I didn't catch it"'s mix), spec.audio.react, spec.meta.ev, and the C1–C3
+     question fields. `fit` (flow): {p, sw, scn, floor}: the trial as delivered must hold the floor with the event's
+     planned cost; else a lower rung's event (cheaper; at rungs 1–2 it covers no key word) and, below rung 1, none
+     (C12-09). The settings are read again here (live). Returns the events or null. */
+  function plan(sc, spec, fit) {
+    var set = sc.set, ev = set.ev;
+    if (!ev || !ev.at[sc.i] || !spec || !spec.audio || (spec.meta && spec.meta.catch) || spec.ex !== sc.ex) return null;
+    var lv = live(set);
+    if (!lv) return null;
+    var rng = ES.core.rng(String(spec.seed || spec.id) + ':events'), words = targetWords(spec), slots = slotWords(spec, words);
+    var lr = sc.lr, r = rec(lr, sc.ex, !!sc.learn) || { last: [], k: {} }, cr = rec(E.lrOf(lr), sc.ex, false), last = (r.last || []).slice(-2);
+    var dc = spec.meta.decision, top = lv.mode === 'soft' ? Math.min(ev.rung, P.SOFT_MAX) : ev.rung, myCall = lv.myCall;
+    var costOf = function (g) { return g === ev.rung && dc && num(dc.ev) ? dc.ev : costAt(cr, g); };
+    var holds = function (g) { return !fit || (fit.p || 0) - (fit.sw || 0) - (fit.scn || 0) - costOf(g) >= fit.floor - 1e-9; };
+    var tn = spec.meta && spec.meta.callSign ? C().norm(spec.meta.callSign) : '';
+    var tAz = (spec.audio.parts || []).filter(function (p) { return p.role === 'target'; }).map(function (p) { return +p.az || 0; })[0] || 0;
+    var out = null, rung, own = false;
+    for (rung = top; rung >= 1 && !out; rung--) {
+      if (!holds(rung)) continue;
+      var kinds = P.LADDER[rung].kinds.filter(function (k) { return lv.ok[k]; });
+      if (!kinds.length) continue;
+      var rr = rung === top ? rng : rng.fork('down' + rung);
+      // C2: on about 1 in 12 event trials at Full, the player's own call sign called from elsewhere (never the trial's
+      // own call sign; callouts switched off: no notice trials)
+      own = lv.mode === 'full' && !!myCall && myCall !== tn && kinds.indexOf('callout') >= 0 && rr.fork('notice').next() < P.NOTICE;
+      out = P.LADDER[rung].over ? placeCover(sc, spec, rr, rung, kinds, words, slots, last, own, myCall, lv.mode, tAz) : placeClear(sc, spec, rr, rung, kinds, words, slots, last, lv.mode, tAz);
+      if (!out) own = false;
+    }
+    if (out) rung++;
+    // no rung's event holds the floor: a sound in the tail, after every key word, which costs the trial nothing (C12-09:
+    // the floor protection keeps the rate; the trial itself must still hold the floor)
+    for (var g1 = 1; !out && g1 <= top && (!fit || (fit.p || 0) - (fit.sw || 0) - (fit.scn || 0) >= fit.floor - 1e-9); g1++) {
+      var k1 = P.LADDER[g1].kinds.filter(function (k) { return lv.ok[k]; });
+      if (k1.length) { out = placeClear(sc, spec, rng.fork('tail' + g1), g1, k1, words, slots, last, lv.mode, tAz, true); rung = g1; if (out) out.floor = true; }
+    }
+    if (!out) return null;
+    own = out.some(function (e) { return e.own; });         // (a callout without a clip in this build fell back to a cheer)
+    var L = P.LADDER[rung], a = spec.audio, q = spec.question = spec.question || {};
+    a.events = out;
+    a.react = { raise: P.REACT.raise, pauseAbove: P.REACT.pauseAbove, maxPause: P.REACT.maxPause };
+    // a sound in the tail: the trial is made long enough to hold it (and "I didn't catch it"'s mix with it)
+    var need = 0;
+    out.forEach(function (e) { if (e.hard) need = Math.max(need, e.at + e.dur + P.NOCOVER.pad); });
+    if (need > (a.dur || 0)) a.dur = r2(need);
+    if (q.again && q.again.audio) { q.again.audio.events = JSON.parse(JSON.stringify(out)); q.again.audio.react = a.react; if (need > (q.again.audio.dur || 0)) q.again.audio.dur = r2(need); }
+    // the plan's expectation carries the cost of the event placed (a sound in the tail, after every key word: none)
+    var tailOnly = out.every(function (e) { return e.how === 'tail'; }), cst = tailOnly ? 0 : costOf(rung);
+    if (dc) dc.ev = cst;
+    spec.meta.ev = { rung: rung, name: L.name, cost: cst, list: out.map(function (e) { var o = { id: e.id, kind: e.kind, at: e.at, end: r3(e.at + e.dur), db: e.db, how: e.how }; if (e.own) o.own = true; return o; }) };
+    if (rung !== ev.rung) spec.meta.ev.down = ev.rung;     // a milder event than the set's rung (the floor, or no place)
+    if (out.floor) spec.meta.ev.floor = true;              // no rung held the floor: a sound in the tail (FRESH-12 H1)
+    // C2: "I heard my name" is right whenever the player's call sign is said in the trial, by the target, another voice
+    // or a callout (DECISIONS 2026-12-17 17:37 UTC, RV12-code M3)
+    var notice = lv.mode === 'full' && !!myCall && !!lv.ok.callout, named = own ? 'callout' : notice ? saidIn(spec, myCall) : null;
+    if (own || named) { spec.meta.ev.own = true; spec.meta.ev.named = named; }
     // R19 §8.2 / C6: the first event of a sitting (no event trial in the last 45 minutes) is logged apart
     var gap = E.dose && E.dose.SIT_GAP ? E.dose.SIT_GAP : 2700000;
     if (!num(r.la) || lr.clock() - r.la > gap) spec.meta.ev.first = true;
@@ -428,8 +677,9 @@
     q.actions = { again: !!ev.act.again, lean: !!ev.act.lean };
     var cp = coping(spec);
     if (cp) spec.coping = cp;
-    // C2: "I heard my name" is offered on every event trial of a Full set with a call sign (its presence tells nothing)
-    if (ev.mode === 'full' && ev.myCall && ev.kinds.indexOf('callout') >= 0) q.notice = { label: 'I heard my name', own: own };
+    // C2: "I heard my name" is offered on every event trial of a Full set with a call sign and callouts (its presence
+    // tells nothing)
+    if (notice) q.notice = { label: 'I heard my name', own: !!(own || named) };
     // C3: a one-tap tension label on about 1 in 4 event trials, at most 3 a set (never blocks the trial)
     if (ev.tense < P.TENSE_MAX && rng.fork('tense').next() < P.TENSE) { q.tense = true; ev.tense++; }
     return out;
@@ -486,6 +736,10 @@
   function tag(spec, report) {
     if (!spec || !spec.meta) return null;
     var sp = spans(spec, report);
+    // RV12-code L4: an event trial is tagged by its events alone (composure, the pressure verdict and the recovery cost
+    // count words through surprises, not near a swell or a join); a trial with changes only, by its changes
+    var evs = sp.filter(function (e) { return !e.change; });
+    if (evs.length) sp = evs;
     if (!sp.length) return null;
     var rp = (report && report.parts) || [], planned = targetWords(spec);
     var words = function (pw) {
@@ -541,7 +795,7 @@
     var m = spec && spec.meta && spec.meta.ev;
     if (!m) return null;
     return ['r' + m.rung + (m.first ? 'f' : ''), 'c' + r2(m.cost || 0)].concat(m.list.map(function (e) {
-      return e.kind + (e.kind === 'callout' && m.own && e.id === 'e0' ? '!' : '') + '@' + r2(e.at) + (e.db >= 0 ? '+' : '') + e.db;
+      return e.kind + (e.kind === 'callout' && e.own ? '!' : '') + '@' + r2(e.at) + (e.db >= 0 ? '+' : '') + e.db;
     })).join(' ');
   }
   function isEvent(spec) { return !!(spec && spec.meta && spec.meta.ev && spec.meta.ev.list && spec.meta.ev.list.length); }
@@ -561,7 +815,9 @@
     if (!sc.learn) return out;
     var lr = sc.lr, r = rec(lr, sc.ex, true);
     var p0 = spec.meta.decision ? Math.max(0, (spec.meta.decision.p || 0) - (spec.meta.decision.sw || 0)) : null;
-    if (num(p0) && !res.again && !res.aside && !res.isCatch) { r.h.push([r2(res.prop || 0), r2(p0), m.rung]); if (r.h.length > P.H) r.h.splice(0, r.h.length - P.H); if (m.rung === r.r) r.n++; }
+    // a trial whose sounds all came in the tail, after every key word, tells nothing of the rung: not in its history
+    var tailOnly = m.list.every(function (e) { return e.how === 'tail'; });
+    if (num(p0) && !tailOnly && !res.again && !res.aside && !res.isCatch) { r.h.push([r2(res.prop || 0), r2(p0), m.rung]); if (r.h.length > P.H) r.h.splice(0, r.h.length - P.H); if (m.rung === r.r) r.n++; }
     m.list.forEach(function (e) { r.k[e.kind] = (r.k[e.kind] || 0) + 1; });
     // words caught during and after events (decayed tallies: the player's share for composure marks and pressure targets)
     if (!res.again && !res.aside && Array.isArray(spec.meta.tags) && Array.isArray(res.slots)) {
@@ -623,10 +879,18 @@
      loudest kind switched on) at the mode's cap, onset 1.2 s into the sentence, the talker reacting as in training.
      opts {mode 'soft' | 'full', kind, seed, kinds (the switches)}. Returns {audio, seed, kind, db} or null (no voice). */
   var LOUD = ['horn', 'siren', 'alarm', 'jump', 'impact', 'cheer', 'shout', 'callout', 'laugh'];
+  /* Soft samples Soft's kinds only (RV12-code M1); neither mode plays the kind this player's seed holds out for the
+     Lab (L5: opts.playerSeed, else the app learner's seed). */
+  function sampleKinds(opts) {
+    var mode = opts.mode === 'soft' ? 'soft' : 'full', kinds = opts.kinds || {}, sk = softKinds(), lr = null;
+    try { lr = E.learner && E.learner.state ? E.learner : null; } catch (e) { lr = null; }
+    var ps = opts.playerSeed !== undefined ? opts.playerSeed : lr ? lr.state.seed : null;
+    return LOUD.filter(function (k) { return kinds[P.SWITCH[k] || k] !== false && (mode !== 'soft' || sk.indexOf(k) >= 0) && !(ps && E.heldout && E.heldout.kindHeld(ps, k)); });
+  }
   function sample(opts) {
     opts = opts || {};
-    var mode = opts.mode === 'soft' ? 'soft' : 'full', seed = String(opts.seed || 'sample'), r = ES.core.rng(seed + ':sample'), kinds = opts.kinds || {};
-    var kind = opts.kind && P.KINDS.indexOf(opts.kind) >= 0 ? opts.kind : LOUD.filter(function (k) { return kinds[P.SWITCH[k] || k] !== false; })[0];
+    var mode = opts.mode === 'soft' ? 'soft' : 'full', seed = String(opts.seed || 'sample'), r = ES.core.rng(seed + ':sample');
+    var kind = opts.kind && P.KINDS.indexOf(opts.kind) >= 0 && (mode !== 'soft' || softKinds().indexOf(opts.kind) >= 0) ? opts.kind : sampleKinds(opts)[0];
     if (!kind) return null;
     var okP = X().packTest(), cast = I().voices && I().voices.cast ? I().voices.cast() : X().idx().voices, clip = null;
     for (var i = 0; i < cast.length && !clip; i++) {
@@ -652,12 +916,16 @@
     Object.keys(x.k && typeof x.k === 'object' ? x.k : {}).forEach(function (n) { if (P.KINDS.indexOf(n) >= 0 && num(x.k[n]) && x.k[n] >= 0) k[n] = Math.floor(x.k[n]); });
     var o = { r: clamp(Math.round(x.r), 1, P.LADDER.length - 1), since: num(x.since) ? x.since : 0, d: str(x.d), at: x.at, n: num(x.n) && x.n >= 0 ? Math.floor(x.n) : 0,
       h: (Array.isArray(x.h) ? x.h : []).filter(function (e) { return Array.isArray(e) && num(e[0]) && num(e[1]) && num(e[2]); }).map(function (e) { return [clamp(e[0], 0, 1), clamp(e[1], 0, 1), clamp(Math.round(e[2]), 0, 5)]; }).slice(-P.H),
-      last: (Array.isArray(x.last) ? x.last : []).filter(function (n) { return P.KINDS.indexOf(n) >= 0; }).slice(-2), k: k };
+      last: (Array.isArray(x.last) ? x.last : []).filter(function (n) { return P.KINDS.indexOf(n) >= 0; }).slice(-2), k: k, pv: PV };
+    // a history recorded before the no-cover placement measured covering events at rungs 1–2: those entries go once, so
+    // the floor check reads the cost of the events as they are placed now (FRESH-12 H1)
+    if (x.pv !== PV) o.h = o.h.filter(function (e) { return e[2] > P.SOFT_MAX; });
     if (Array.isArray(x.tense)) o.tense = x.tense.filter(function (t) { return num(t) && t >= 1 && t <= 3; }).slice(-P.DOWN.tenseN);
     if (num(x.left) && x.left > 0) o.left = Math.floor(x.left);
     if (Array.isArray(x.z) && num(x.z[0]) && num(x.z[1]) && x.z[1] >= 0) o.z = [x.z[0], x.z[1]];
     if (Array.isArray(x.tg) && num(x.tg[0]) && num(x.tg[1]) && x.tg[1] >= 0) o.tg = [Math.max(0, x.tg[0]), x.tg[1]];
     if (num(x.la) && x.la > 0) o.la = x.la;
+    if (num(x.sh) && x.sh > 0) o.sh = x.sh;
     return o;
   }
   /** Is this trial evidence for thresholds, format offsets, response times and the level? Not a "not there" trial, not
@@ -665,7 +933,8 @@
   function evidence(spec) { var m = (spec && spec.meta) || {}; return !m.catch && m.memoryPossible !== true && m.storm !== true && m.wild !== true && !isEvent(spec); }
   E.evidence = evidence;
 
-  E.events = { P: P, clean: clean, evidence: evidence, stop: stop, sample: sample, settings: settings, familyOf: familyOf, ready: ready, open: open, level: level, rec: rec, begin: begin, planned: planned, cost: cost,
+  E.events = { P: P, clean: clean, evidence: evidence, stop: stop, sample: sample, sampleKinds: sampleKinds, settings: settings, familyOf: familyOf, ready: ready, open: open, level: level, rec: rec, begin: begin, planned: planned, cost: cost,
     costAt: costAt, note0: note0, plan: plan, coping: coping, tag: tag, counts: counts, tagText: tagText, parseTags: parseTags, evText: evText, isEvent: isEvent, after: after, tense: tense,
-    end: end, targetWords: targetWords, slotWords: slotWords, anchorWords: anchorWords, onset: onset, move: move };
+    end: end, targetWords: targetWords, roleWords: roleWords, slotWords: slotWords, anchorWords: anchorWords, onset: onset, move: move, live: live, softKinds: softKinds, capOf: capOf,
+    keySpans: keySpans, gapsOf: gapsOf, convOptions: convOptions, convPick: convPick, saidIn: saidIn };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -5,7 +5,8 @@
    - A2 changes: join (a masker part starts at `at`), walk (a part's azimuth moves, headphones only), swell (the masker
      bus rises), jump (the beds rise and stay).
    - B1/B2 events: each event is its own stem, levelled after the mix is normalised (db = its loudest 0.4 s re the
-     mix's active level), peaks at most P.EVENT.peakDbfs and P.EVENT.overMix over the mix. Events, the talkers' raise and
+     target voice's active level as delivered: R18 §5.1, DECISIONS 2026-12-17 17:37 UTC; until 1.2's fix round it was re
+     the mix), peaks at most P.EVENT.peakDbfs and P.EVENT.overMix over the mix (ceilings). Events, the talkers' raise and
      the swell/jump rises form one layer added after the mix's normalisation and limiter; where the sum would pass
      the ceiling, only the layer is lowered (D.duckGain), so the speech is never pushed down by an event and the
      limiter never acts because of one.
@@ -109,6 +110,8 @@
     changes(srcs, a, X, c);
     if (X.lead != null) X.leadRep = leadReport(srcs, X, a, sr);
     X.ev = []; X.jumps = []; X.spansDone = {};
+    X.vRel = voiceRel(srcs, a, c);   // the target's level re the mix, estimated: the pauses are decided with it (B6)
+    X.srcs = srcs; X.a = a;           // (dynLayer sets the talkers' raise again from the levels as delivered)
     var order = X.events.map(function (ev, k) { return k; }).sort(function (i, j) { return (+X.events[i].at || 0) - (+X.events[j].at || 0) || i - j; });
     order.forEach(function (k) {
       var ev = X.events[k];
@@ -119,7 +122,7 @@
       // event loud enough to pause the talkers, a pause and half a second more
       srcs.forEach(function (s) { end = Math.max(end, s.at + s.u.length); });
       X.e1 = Math.max(end + Math.round(((c.room ? Math.min(1, 0.5 * c.room.rt60) : 0) + 0.15) * sr), a.dur ? Math.round(a.dur * sr) : 0);
-      var canPause = X.react && (+ev.db || 0) > X.react.pauseAbove - 1;
+      var canPause = X.react && (+ev.db || 0) + X.vRel > X.react.pauseAbove - 1;
       X.bound = X.e1 + Math.round((canPause ? X.react.maxPause + 0.5 : 0.25) * sr);
       var e = eventStem(ev, k, a, clipData, c, model);
       if (e) { X.ev.push(e); if (X.react) pauses(srcs, a, X, c); }
@@ -209,6 +212,35 @@
     return [D.place(len, lr[0], at0), D.place(len, lr[1], at0)];
   };
 
+  /* B2 (DECISIONS 2026-12-17 17:37 UTC: events re the target voice): the target's active level re the mix's, estimated
+     from the planned levels before the beds and the mix exist (sources sit at REF + db; a room's distance and its
+     reverberant energy where levels are 'source'; beds at the target's db + their own; the target's parts take turns,
+     so they count once). Only the talkers' reaction uses it; dynLayer levels each event on the measured voice. */
+  function voiceRel(srcs, a, c) {
+    var room = c.room, pt = 0, nt = 0, all = 0, tDb = null;
+    srcs.forEach(function (s) {
+      var lv = s.db || 0;
+      if (s.inRoom && room && room.levels === 'source') { var d = Math.max(0.1, s.dist || 1); lv += 20 * Math.log10(1 / d) + 10 * Math.log10(1 + Math.pow(d / (room.dc || 1), 2)); }
+      var p = Math.pow(10, lv / 10);
+      if (s.role === 'target') { pt += p; nt++; if (tDb === null) tDb = s.db || 0; } else all += p;
+    });
+    if (!nt) return 0;
+    (a.beds || []).forEach(function (b) { if (b) all += Math.pow(10, ((tDb || 0) + (+b.db || 0)) / 10); });
+    var t = pt / nt;
+    return 10 * Math.log10(t) - 10 * Math.log10(t + all);
+  }
+  /* The target's active level in the final mix (dBFS), without the layer: its stems at their final gains (calibration,
+     output gain, the mix limiter), as the report measures targetDb; null without a target. */
+  function targetLevel(stems, n, sr, G, lim) {
+    var tg = stems.filter(function (st) { return st.g && st.ch && st.src && st.src.role === 'target'; });
+    if (!tg.length) return null;
+    var L = scratch('tgL', n), R = scratch('tgR', n);
+    tg.forEach(function (st) { D.addInto(L, st.ch[0], 0, st.g * G); D.addInto(R, st.ch[1], 0, st.g * G); });
+    if (lim && lim.gain) D.applyGain([L, R], lim.gain);
+    var lv = D.activeDb([L, R], sr, { tail: D.SOURCE_TAIL });
+    return lv > D.FLOOR_DB + 1 ? lv : null;
+  }
+
   // ---- B1/B2: one event's stem (stereo at the ears, unscaled) and its gain ----
   function panGains(az) { var th = (D.PAN_WIDTH * Math.sin(az * Math.PI / 180) + 1) * Math.PI / 4; return [Math.cos(th), Math.sin(th)]; }
   function eventStem(ev, k, a, clipData, c, model) {
@@ -236,10 +268,12 @@
     var asked = +ev.db || 0, db = Math.max(E.dbMin, Math.min(E.dbMax, asked));
     if (db !== asked) c.warn('event db ' + asked + ' outside ' + E.dbMin + '..' + E.dbMax + '; clamped');
     if (!(loud.ms > 0)) { c.warn(ev.kind + ' event is silent; skipped'); return null; }
-    var g = D.db2g(c.outDb + db) / Math.sqrt(loud.ms), cap = Math.min(E.peakDbfs, c.outDb + E.overMix), capDb = 0;
+    // re the voice (its estimated level here; dynLayer corrects to the delivered one), the mix's caps as ceilings
+    var g = D.db2g(c.outDb + c.dyn.vRel + db) / Math.sqrt(loud.ms), gU = g, cap = Math.min(E.peakDbfs, c.outDb + E.overMix), capDb = 0;
     if (peak * g > D.db2g(cap)) { var g2 = D.db2g(cap) / peak; capDb = 20 * Math.log10(g2 / g); g = g2; }
     var lt = D.levelTrack(ch, sr, P.REACT.win, P.REACT.hop, S), ltf = D.levelTrack(ch, sr, 0.02, 0.005, S); // ltf: the end, to 10 ms
-    return { ev: ev, k: k, ch: ch, off: Math.round(ev.at * sr) - pre, g: g, asked: asked, capDb: capDb, lt: lt, ltf: ltf, ltOff: 20 * Math.log10(g) - c.outDb,
+    // g (capped) sets the talkers' reaction; gU (uncapped) is what dynLayer corrects to the delivered voice, then caps
+    return { ev: ev, k: k, ch: ch, off: Math.round(ev.at * sr) - pre, g: g, gU: gU, ms: loud.ms, asked: asked, capDb: capDb, lt: lt, ltf: ltf, ltOff: 20 * Math.log10(g) - c.outDb,
       info: src.info, cap: D.db2g(cap), db0: 10 * Math.log10(loud.ms * g * g) - c.outDb };
   }
 
@@ -364,7 +398,11 @@
     function span(a, b) { a = Math.max(0, a); b = Math.min(n, b); if (b > a) { if (a < lo) lo = a; if (b > hi) hi = b; } }
     var keep = !!c.opts.stems, buf = function (name, m, fill) { return keep ? (fill ? new Float32Array(m).fill(fill) : new Float32Array(m)) : scratch(name, m, fill); };
     var evL = buf('evL', n), evR = buf('evR', n), cutN = Math.round(E.cutFade * sr);
+    // B2: each event's level re the target voice as delivered (its active level in the final mix, without the layer)
+    var tOut = X.ev.length ? targetLevel(stems, n, sr, G, lim) : null;
+    X.tRel = tOut === null ? X.vRel : tOut - c.outDb;
     X.ev.forEach(function (e) {
+      e.g = e.gU * D.db2g(X.tRel - X.vRel); e.db0 = 10 * Math.log10(e.ms * e.g * e.g) - c.outDb;
       var m = e.ch[0].length, a0 = e.off, i0 = Math.max(0, -a0), i1 = Math.max(i0, Math.min(m, n - a0)), over = a0 + m > n;
       // the peak cap holds over everything the final trial plays (a pause may have let more of the event in)
       var pk = Math.max(D.peak(e.ch[0].subarray(i0, i1)), D.peak(e.ch[1].subarray(i0, i1)));
@@ -378,6 +416,8 @@
       e.cut = over;
       span(a0 + i0, a0 + i1);
     });
+    // B6: the raise follows each event's level over the mix as delivered (its gain is final now)
+    if (X.react && X.ev.length) { X.ev.forEach(function (e) { e.ltOff = 20 * Math.log10(e.g) - c.outDb; }); raise(X.srcs, X.a, X, c); }
     var groups = groupGains(X, n, sr, buf), dL = null, dR = null;
     ['T', 'M', 'B'].forEach(function (k) { if (groups[k]) span(groups[k].a, groups[k].b); });
     stems.forEach(function (st) { if (st.src && st.src.lean && st.g) span(st.src.lean.at, n); });
@@ -557,9 +597,12 @@
       words.forEach(function (w, i) { if ((w.t1 > at && w.t0 < end) || (w.t0 >= end && w.t0 <= end + E.after)) out.push(i); });
       return out;
     }
+    // db: the loudest 0.4 s re the target voice as delivered (what the engine asked for, unless a ceiling lowered it);
+    // dbMix: the same re the mix's active level
+    var tr = X.tRel != null ? X.tRel : 0;
     var evs = X.ev.map(function (e) {
-      var o = { id: e.ev.id != null ? e.ev.id : null, kind: e.ev.kind, type: e.info.type || null, at: r3(e.ev.at), end: r3(Math.min(e.end, len / sr)), db: r2(e.db), asked: e.asked,
-        peakDb: r2(e.peakDb), capDb: r2(Math.min(0, e.db - e.asked)), az: e.ev.az != null ? +e.ev.az : null, words: hit(e.ev.at, e.end), k: e.k };
+      var o = { id: e.ev.id != null ? e.ev.id : null, kind: e.ev.kind, type: e.info.type || null, at: r3(e.ev.at), end: r3(Math.min(e.end, len / sr)), db: r2(e.db - tr), dbMix: r2(e.db), asked: e.asked,
+        peakDb: r2(e.peakDb), capDb: r2(Math.min(0, e.db - tr - e.asked)), az: e.ev.az != null ? +e.ev.az : null, words: hit(e.ev.at, e.end), k: e.k };
       if (e.cut) o.cut = true;
       if (e.ev.anchored) o.anchored = true;
       if (e.info) o.info = e.info;
@@ -583,6 +626,7 @@
     if (X.react) rep.react = { raise: X.react.raise, pauseAbove: X.react.pauseAbove, maxPause: X.react.maxPause, who: X.react.who, maxRaiseDb: R ? r2(R.max) : 0 };
     if (X.pauses.length || X.react) rep.pauses = X.pauses;
     rep.layer = { duckDb: X.duck ? r2(X.duck.reductionDb) : 0 };
+    if (X.ev.length) { rep.layer.voiceDb = r2(tr); rep.layer.voiceEstDb = r2(X.vRel); }   // the voice re the mix: delivered, estimated
     if (X.leanRep) rep.lean = X.leanRep;
     if (X.notes.length) rep.notes = X.notes;
   };

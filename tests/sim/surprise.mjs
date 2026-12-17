@@ -23,7 +23,15 @@
 // numbers). Reported: the median paired difference of each dial's end estimate (on − off, in mark steps: 1.5 dB, half a
 // level; positive = more able), and the share of dials estimated less able with surprises on. Target: the median
 // difference ≥ −0.25 step.
-// Usage: node tests/sim/surprise.mjs [--learners 12] [--days 28] [--seed surprise] [--json out.json] [--check] [--paired]
+// M7 fix round (fixE12; DECISIONS 2026-12-17 17:37 and 17:48 UTC), also reported and checked with --check:
+//   rates — per exercise and the set's rung: trials planned with an event and trials that carried one (at any rung, and
+//           at the set's own rung); every exercise must deliver at least half the planned rate at every rung (C12-09);
+//   cover — at rungs 1–2 (every Soft surprise) no event overlaps a key word (scored words, Crowd's call sign and cue,
+//           Conversation's option words, the first 0.5 s of target speech), by the plan's times (C12-01, science M1);
+//           placements 'clear' (ends 0.1–0.3 s before a key word) and 'tail', and the scored words tagged after;
+//   pooled — per exercise, each responder pooled over every bin (after: the first option word whose start is after the
+//           onset; afterEnd: after the event's end); Conversation's after responder within chance + 0.05 (science M3).
+// Usage: node tests/sim/surprise.mjs [--learners 12] [--days 28] [--seed surprise] [--soft] [--json out.json] [--check] [--paired]
 import fs from 'node:fs';
 import { loadEngine } from './load.mjs';
 import { makeLearner, respond, newDay, hear } from './learners.mjs';
@@ -33,7 +41,7 @@ import { itemOf, spanOf, makeMemory, remember, rememberWho, answerSlot } from '.
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const N = +opt('learners', 12), DAYS = +opt('days', 28), DAY = 86400000, DAY0 = Date.UTC(2026, 0, 5, 17, 0, 0);
 const ES = loadEngine({ realData: true }), E = ES.engine, SEED = opt('seed', 'surprise');
-const SURPRISE = { mode: 'full', kinds: {}, myCall: 'juniper', unlocked: { crowd: 'Mon Jan 05 2026', far: 'Mon Jan 05 2026' }, stops: [] };
+const SURPRISE = { mode: args.includes('--soft') ? 'soft' : 'full', kinds: {}, myCall: 'juniper', unlocked: { crowd: 'Mon Jan 05 2026', far: 'Mon Jan 05 2026' }, stops: [] };
 const KINDS = ['swell', 'join', 'walk', 'retro', 'pre'];
 
 // ---- responders that need the event's times
@@ -76,6 +84,13 @@ function afterAcc(spec, si) {
   for (const w of tw) { const i = o.indexOf(w.w); if (i >= 0) return o[i] === norm(sl.answer) ? 1 : 0; }
   return 1 / o.length;
 }
+/** afterEnd: the same, from the first event's end (the first option word heard once the sound is over). */
+function afterEndAcc(spec, si) {
+  const sl = spec.question.slots[si]; if (spec.ex !== 'conversation' || !Array.isArray(sl.options) || sl.options.length < 2 || sl.ask === 'who') return null;
+  const e = spec.audio.events[0], end = e.at + e.dur, tw = E.events.targetWords(spec).filter((w) => w.t0 >= end - 0.05), o = sl.options.map(norm);
+  for (const w of tw) { const i = o.indexOf(w.w); if (i >= 0) return o[i] === norm(sl.answer) ? 1 : 0; }
+  return 1 / o.length;
+}
 function pick(counts, sl) {
   const o = sl.options.map(norm), a = norm(sl.answer), c = o.map((x) => counts.get(x) || 0), m = Math.max(...c);
   if (!(m > 0)) return 1 / o.length;
@@ -86,6 +101,8 @@ function pick(counts, sl) {
 function run(o = {}) {
   const on = o.on !== false, SUR = on ? SURPRISE : { mode: 'off' }, ends = [];
   const bins = {}, plannedEv = [], counts = { trials: 0, ev: 0, ch: 0, tpl: 0, retro: 0, pre: 0, lead: [] }, sizes = [];
+  const rates = {}, cover = { n: 0, bad: [], how: {}, after: {}, slots: {} }, pooled = {};
+  const RT = (k) => (rates[k] = rates[k] || { elig: 0, planned: 0, got: 0, same: 0 }), PL = (k) => (pooled[k] = pooled[k] || { n: 0, v: 0, ch: 0, tg: 0 });
   const B = (k) => (bins[k] = bins[k] || { n: 0, mem: 0, ch: 0, tg: 0, bn: 0, bef: 0, bch: 0, btg: 0, tn: 0, tim: 0, tch: 0, ttg: 0, an: 0, aft: 0, ach: 0, atg: 0 });
   const tgt = (c, six) => (six ? Math.max(c + 0.05, 0.3) : c + 0.05);
   for (let li = 0; li < N; li++) {
@@ -113,22 +130,43 @@ function run(o = {}) {
           counts.trials++;
           const ex = spec.ex, it = itemOf(ES, spec.audio, spec.meta), m = spec.meta, caught = !!m.catch;
           const evT = !!spec.audio.events, chK = spec.audio.changes ? spec.audio.changes[0].kind : null, tpl = m.scene && m.scene.tpl ? m.scene.tpl.kind : null;
+          // rates (C12-09): eligible trials of the sets that hold events, by the set's rung
+          const sev = sc.set.ev;
+          if (sev && sev.rate > 0 && sc.i >= E.events.P.FIRST && !caught) {
+            const rr = RT(ex + ' r' + sev.rung); rr.elig++;
+            if (sev.at[sc.i]) { rr.planned++; if (evT) { rr.got++; if (m.ev.rung === sev.rung) rr.same++; } }
+          }
+          // cover (C12-01, science M1): rungs 1–2 never overlap a key word (plan times)
+          if (evT && m.ev.rung <= 2) {
+            const tw = E.events.targetWords(spec), keys = E.events.keySpans(spec, tw, E.events.slotWords(spec, tw), ex === 'conversation' ? E.events.convOptions(spec) : null);
+            spec.audio.events.forEach((e) => {
+              cover.n++; const hk = ex + ' r' + m.ev.rung + ' ' + e.how; cover.how[hk] = (cover.how[hk] || 0) + 1;
+              keys.forEach((k) => { if (e.at < k.t1 - 1e-9 && e.at + e.dur > k.t0 + 1e-9 && cover.bad.length < 20) cover.bad.push(ex + ' r' + m.ev.rung + ' ' + e.kind + ' ' + e.how + ' over ' + (k.lock ? 'lock' : k.w.w) + ' ' + JSON.stringify([e.at, e.dur, k.t0, k.t1])); });
+            });
+          }
           if (typeof spec.audio.lead === 'number') counts.lead.push(spec.audio.lead);
           if (evT) { counts.ev++; plannedEv.push({ p: m.planned, floor: !!m.decision.floor, cost: m.decision.ev || 0, ex, d: m.decision, w: !!spec.setting.warmup, a: !!spec.setting.anchor }); }
           if (chK) counts.ch++; if (tpl) { counts.tpl++; counts[tpl]++; }
           if (!caught && (evT || chK || tpl)) {
             E.events.tag(spec, null); E.scene.near(spec, null);
             const kind = (evT ? 'ev r' + m.ev.rung : '') + (chK ? ' ' + chK : '') + (tpl ? ' ' + tpl : '');
+            if (evT && m.tags) m.tags.forEach((t) => { const sk = ex + ' r' + m.ev.rung; const o = cover.slots[sk] = cover.slots[sk] || { during: 0, after: 0, clear: 0, trials: 0 }; o[t]++; });
+            if (evT && m.tags) cover.slots[ex + ' r' + m.ev.rung].trials++;
             spec.question.slots.forEach((sl, si) => {
               const tag = (m.tags && m.tags[si]) || 'clear', A = B(ex + ' | ' + kind.trim() + ' | ' + tag), mm = answerSlot(M, ES, spec, it, si);
               if (!mm || mm.typed || m.memoryPossible) return;
               const six = sl.options.length >= 6, tg1 = tgt(mm.chance, six);
               A.n++; A.mem += mm.acc; A.ch += mm.chance; A.tg += tg1;
+              const pl = (name, v) => { const q = PL(ex + ' | ' + name); q.n++; q.v += v; q.ch += mm.chance; q.tg += tg1; };
+              pl('memory', mm.acc);
               if (evT && tag !== 'clear') {
-                const b = beforeAcc(BM, spec, it, si); if (b !== null) { A.bn++; A.bef += b; A.bch += mm.chance; A.btg += tg1; }
-                const t = timingAcc(TM, spec, si); if (t !== null) { A.tn++; A.tim += t; A.tch += mm.chance; A.ttg += tg1; }
+                const b = beforeAcc(BM, spec, it, si); if (b !== null) { A.bn++; A.bef += b; A.bch += mm.chance; A.btg += tg1; pl('before', b); }
+                const t = timingAcc(TM, spec, si); if (t !== null) { A.tn++; A.tim += t; A.tch += mm.chance; A.ttg += tg1; pl('timing', t); }
               }
-              if (evT) { const f = afterAcc(spec, si); if (f !== null) { A.an++; A.aft += f; A.ach += mm.chance; A.atg += tg1; } }
+              if (evT) {
+                const f = afterAcc(spec, si); if (f !== null) { A.an++; A.aft += f; A.ach += mm.chance; A.atg += tg1; pl('after', f); }
+                const g = afterEndAcc(spec, si); if (g !== null) pl('afterEnd', g);
+              }
             });
           }
           // the listener's own cost of a sound or a change on the words it covers (paired runs; the engine is not told)
@@ -160,7 +198,7 @@ function run(o = {}) {
       ends.push({ li, key: k, m: p.m, n: p.n, step: d.kind === 'ord' ? 0.5 : d.unit === 'dB' ? 1.5 : (d.step || 1) * 6, dir: d.dir });
     });
   }
-  return { bins, plannedEv, counts, sizes, ends };
+  return { bins, plannedEv, counts, sizes, ends, rates, cover, pooled };
 }
 
 if (args.includes('--paired')) {
@@ -205,5 +243,27 @@ console.log('event trials: ' + pe.length + ', planned accuracy with the event me
 console.log('trials ' + C.trials + ': events ' + C.ev + ', changes ' + C.ch + ', templates ' + C.tpl + ' (retro ' + C.retro + ', pre ' + C.pre + '); mean lead ' + f3(out.counts.leadMean) + ' s');
 console.log('learner record after ' + DAYS + ' days (max over players, characters): ev ' + out.sizes.ev + ', scn ' + out.sizes.scn + ', evb ' + out.sizes.evb + ', whole learner ' + out.sizes.learner);
 console.log(missed ? missed + ' bin(s) above target' : 'every bin within target');
+// M7 fix round: rates, cover, pooled responders
+let rateBad = 0;
+console.log('rates (C12-09): per exercise and the set\'s rung, eligible trials of sets with events, planned, delivered (any rung / the set\'s rung), delivered ÷ planned');
+Object.entries(res.rates).sort().forEach(([k, r]) => {
+  const q = r.planned ? r.got / r.planned : null, bad = r.planned >= 20 && q < 0.5; if (bad) rateBad++;
+  console.log('  ' + k.padEnd(18) + String(r.elig).padStart(6) + String(r.planned).padStart(7) + String(r.got).padStart(7) + ' / ' + String(r.same).padEnd(6) + (q === null ? '—' : q.toFixed(2)) + (bad ? '  BELOW HALF' : ''));
+});
+out.rates = res.rates;
+const cv = res.cover;
+console.log('cover (rungs 1–2): ' + cv.n + ' events, ' + cv.bad.length + ' over a key word' + (cv.bad.length ? ': ' + cv.bad.slice(0, 4).join('; ') : '') + '; placed ' + Object.entries(cv.how).sort().map(([k, v]) => k + ' ' + v).join(', '));
+console.log('scored slots on event trials by tag (during/after/clear) and after-words per event trial:');
+Object.entries(cv.slots).sort().forEach(([k, o]) => console.log('  ' + k.padEnd(18) + [o.during, o.after, o.clear].join(' / ').padEnd(18) + (o.trials ? (o.after / o.trials).toFixed(3) : '—')));
+out.cover = { n: cv.n, bad: cv.bad.length, how: cv.how, slots: cv.slots };
+let poolBad = 0;
+console.log('pooled per exercise × responder (value, chance, target, n; * above target + 2.5 SE; Conversation after strictly ≤ target):');
+Object.entries(res.pooled).sort().forEach(([k, q]) => {
+  const v = q.v / q.n, c = q.ch / q.n, tg = q.tg / q.n, se = Math.sqrt(Math.max(0, c * (1 - c)) / Math.max(1, q.n));
+  const strict = /^conversation \| after/.test(k), bad = q.n >= 20 && (strict ? v > tg + 1e-9 : v > tg + 2.5 * se);
+  if (bad) poolBad++;
+  console.log('  ' + k.padEnd(30) + v.toFixed(3) + (bad ? '*' : ' ') + ' ' + c.toFixed(3) + ' ' + tg.toFixed(3) + ' ' + String(q.n).padStart(6));
+});
+out.pooled = res.pooled;
 const jf = opt('json', null); if (jf) fs.writeFileSync(jf, JSON.stringify(out, null, 1));
-if (args.includes('--check') && (missed || belowNoFloor.length)) process.exit(1);
+if (args.includes('--check') && (missed || belowNoFloor.length || rateBad || cv.bad.length || poolBad)) process.exit(1);

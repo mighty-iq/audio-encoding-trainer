@@ -45,8 +45,11 @@ export const tests = [
     const r = withEv.report, e = r.events[0];
     near(assert, r.outDb, -20, 0.05, 'base mix at the output level');
     near(assert, D.activeDb([0, 1].map((c) => Float32Array.from(mix[c], (v, i) => v - withEv.stems.event[c][i])), SR, T(D)), -20, 0.05, 'base measured');
-    near(assert, D.loudest(withEv.stems.event, SR, 0.4).db - r.outDb, 3, 0.1, 'loudest 0.4 s re the mix active level');
-    near(assert, e.db, 3, 0.1, 'reported db'); assert.ok(e.peakDb <= -5 + 1e-6 && D.peakDb(withEv.stems.event) <= -5 + 1e-6, 'event peak <= -5 dBFS: ' + e.peakDb);
+    // M7 fix round (C12-02): db is re the target voice's active level as delivered; dbMix re the mix's
+    const vDb = D.activeDb(withEv.stems.target, SR, T(D)), lz = D.loudest(withEv.stems.event, SR, 0.4).db;
+    near(assert, lz - vDb, 3, 0.1, 'loudest 0.4 s re the voice active level');
+    near(assert, e.db, 3, 0.1, 'reported db (re the voice)'); near(assert, e.dbMix, lz - r.outDb, 0.02, 'reported dbMix (re the mix)');
+    near(assert, r.layer.voiceDb, vDb - r.outDb, 0.02, 'the voice re the mix, as delivered'); assert.ok(e.peakDb <= -5 + 1e-6 && D.peakDb(withEv.stems.event) <= -5 + 1e-6, 'event peak <= -5 dBFS: ' + e.peakDb);
     assert.ok(r.limitDb === 0 && r.layer.duckDb === 0 && r.peakDb <= -1, 'limiter and guard idle: ' + JSON.stringify([r.limitDb, r.layer, r.peakDb]));
     assert.ok(e.at === 1.1 && e.end > 2.5 && e.end < 2.8 && e.kind === 'alarm' && e.type === 'alt', 'span ' + JSON.stringify(e));
     assert.deepEqual(r.warnings, [], 'no warnings');
@@ -88,11 +91,11 @@ export const tests = [
     const e1 = await noSeed(3), e2 = await noSeed(3), e3 = await noSeed(4);
     assert.ok(maxDiff(e1.stems.event, e2.stems.event) === 0 && maxDiff(e1.stems.event, e3.stems.event) > 1e-3, 'without an event seed: from the trial seed');
   } },
-  { name: 'B1: every kind: level within 0.3 dB of the asked db, peak <= -5 dBFS, spectral centroid in range, 4 seeds', async fn(ES, assert) {
+  { name: 'B1: every kind: level within 0.3 dB of the asked db over the voice, peak <= -5 dBFS, spectral centroid in range, 4 seeds', async fn(ES, assert) {
     const { A, D } = setup(ES), bad = [], DB = -10; // the lowest db: no kind's crest reaches the peak cap there
     for (const { ev, cent } of KINDS) for (let s = 0; s < 4; s++) {
       const res = await A.render(scene({ events: [Object.assign({ at: 1, db: DB, az: 100, seed: 10 + s }, ev)], react: false }, { spatial: 'mono' }), { seed: 4, stems: true });
-      const e = res.report.events[0], m = D.loudest(res.stems.event, SR, 0.4).db - res.report.outDb, c = D.centroid(res.stems.event[0], SR);
+      const e = res.report.events[0], m = D.loudest(res.stems.event, SR, 0.4).db - D.activeDb(res.stems.target, SR, T(D)), c = D.centroid(res.stems.event[0], SR);
       const id = ev.kind + ':' + JSON.stringify(ev.p || {}) + ' seed ' + (10 + s);
       if (Math.abs(m - DB) > 0.3 || Math.abs(e.db - m) > 0.02) bad.push(id + ' level ' + m.toFixed(2) + ' report ' + e.db);
       if (D.peakDb(res.stems.event) > -5 + 1e-6) bad.push(id + ' peak ' + D.peakDb(res.stems.event));

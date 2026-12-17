@@ -72,20 +72,29 @@
         tBox.appendChild(el('p', { class: 'g-note' }, tg.base === null ? 'Picked around a first guess: your own share shows after about 20 words through surprises.'
           : 'Picked around your own share of words through surprises lately, ' + pct(tg.base) + ': the middle one is about that share, the others five points either side.'));
       }
+      var aBox = el('div', { 'data-pressure-act': '' });
       if (open.length > 1) {
         kids.push(el('p', { class: 'g-pr-lab' }, 'Exercise'));
-        kids.push(seg('Exercise', open.map(function (x) { return { v: x.ex, label: x.name }; }), ex, 'data-pressure-ex', function (v) { ex = v; targets(); }));
+        kids.push(seg('Exercise', open.map(function (x) { return { v: x.ex, label: x.name }; }), ex, 'data-pressure-ex', function (v) { ex = v; targets(); act(); }));
       } else kids.push(el('p', { class: 'g-pr-lab' }, 'Exercise: ' + open[0].name));
       targets();
       kids.push(tBox);
       var sup = ES.ui.session && ES.ui.session.supports && ES.ui.session.supports.flow;
-      kids.push(el('p', { class: st.open ? 'g-pr-open' : 'g-note', 'data-pressure-today': st.open ? 'open' : 'done' }, st.open ? 'Today’s counted run is open.'
-        : 'Today’s counted run is done' + (st.today ? ' (' + (st.today.hit ? 'passed' : 'missed') + ')' : '') + '. The next one opens tomorrow; a practice run never counts.'));
-      kids.push(el('div', { class: 'g-actions' }, [ES.ui.button(st.open ? 'Start the counted run' : 'Practice run (does not count)', { kind: st.open ? 'primary' : 'secondary', wide: true,
-        disabled: G.ui.sessionRunning() || !sup, attrs: { 'data-pressure-start': st.open ? 'counted' : 'practice' }, onClick: function () {
-          G.pressure.pick(ex, target, G.core.now());
-          G.ui.startPlan(G.pressure.plan(ex, target, { practice: !st.open }));
-        } })]));
+      // FRESH-12 H1: a run that could not score says why before it starts (a dry run of its plan) and is offered as practice
+      function act() {
+        U().clear(aBox);
+        var ck = G.pressure.check ? G.pressure.check(ex) : null, can = !ck || ck.ok, counted = st.open && can;
+        aBox.appendChild(el('p', { class: st.open ? 'g-pr-open' : 'g-note', 'data-pressure-today': st.open ? 'open' : 'done' }, st.open ? 'Today’s counted run is open.'
+          : 'Today’s counted run is done' + (st.today ? ' (' + (st.today.hit ? 'passed' : 'missed') + ')' : '') + '. The next one opens tomorrow; a practice run never counts.'));
+        if (!can) aBox.appendChild(el('p', { class: 'g-note g-pr-cannot', role: 'status', 'data-pressure-cannot': ck.why || 'few' }, ck.text));
+        aBox.appendChild(el('div', { class: 'g-actions' }, [ES.ui.button(counted ? 'Start the counted run' : 'Practice run (does not count)', { kind: counted ? 'primary' : 'secondary', wide: true,
+          disabled: G.ui.sessionRunning() || !sup, attrs: { 'data-pressure-start': counted ? 'counted' : 'practice' }, onClick: function () {
+            G.pressure.pick(ex, target, G.core.now());
+            G.ui.startPlan(G.pressure.plan(ex, target, { practice: !counted }));
+          } })]));
+      }
+      act();
+      kids.push(aBox);
       if (!sup) kids.push(el('p', { class: 'g-note', 'data-pressure-later': '' }, 'Starting a pressure run from here arrives with the next build.'));
       kids.push(el('p', { class: 'g-note' }, 'The stop control works as always: a run whose surprises you stop, or that ends early, does not count, and today’s counted run stays open.'));
     }

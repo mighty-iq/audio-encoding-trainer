@@ -70,10 +70,14 @@ export const tests = [
     ['kind', 'at', 'dur', 'db', 'az', 'p', 'seed'].forEach((k) => assert.ok(ev[k] !== undefined, 'event field ' + k));
     assert.ok(E.events.P.KINDS.includes(ev.kind) && !E.events.P.HELD.includes(ev.kind), ev.kind);
     const words = E.events.targetWords(sp), s0 = words[0].t0;
-    assert.ok(ev.at >= s0 + 0.5 - 1e-9, 'not in the first 0.5 s of target speech: ' + ev.at + ' vs ' + s0);
+    // M7 fix round (DECISIONS 2026-12-17 17:37/17:48 UTC): rung 1 covers no key word (scored words, the call sign, the
+    // first 0.5 s of target speech); it ends 0.1–0.3 s before the next one or sits in the tail, cut at its length
+    const keys = E.events.keySpans(sp, words, E.events.slotWords(sp, words), null);
+    keys.forEach((k) => assert.ok(!(ev.at < k.t1 - 1e-9 && ev.at + ev.dur > k.t0 + 1e-9), 'no key word under it: ' + JSON.stringify([ev.at, ev.dur, k.t0, k.t1, k.w.w])));
+    assert.ok(ev.hard === true && ['clear', 'tail'].includes(ev.how), 'placed clear of the key words, cut at its length: ' + ev.how);
     const aw = words.find((w) => w.part === ev.anchor.part && w.k === ev.anchor.word);
-    assert.ok(aw && Math.abs(aw.t0 + ev.anchor.rel - ev.at) < 1e-6, 'the anchor names the word the onset was placed on');
-    if (ev.how === 'before') assert.ok(ev.anchor.rel <= -0.1 + 1e-9 && ev.anchor.rel >= -0.3 - 1e-9, 'onset 100–300 ms before a scored word');
+    assert.ok(aw && Math.abs(aw.t0 + ev.anchor.rel - ev.at) < 1e-6, 'the anchor names the word the onset was placed by');
+    if (ev.how === 'clear') { const nx = keys.filter((k) => k.t0 >= ev.at + ev.dur - 1e-9).sort((x, y) => x.t0 - y.t0)[0]; assert.ok(nx && nx.t0 - (ev.at + ev.dur) >= 0.1 - 2e-3 && nx.t0 - (ev.at + ev.dur) <= 0.3 + 2e-3, 'ends 0.1–0.3 s before the next key word'); }
     const dAz = Math.abs(((ev.az - 0 + 540) % 360) - 180);     // angular distance to the target (at 0° without headphones)
     assert.ok(dAz >= 45 - 1e-9, 'at least 45° from the target: ' + ev.az);
     assert.deepEqual(sp.audio.react, { raise: 0.35, pauseAbove: 6, maxPause: 4 });
@@ -156,10 +160,17 @@ export const tests = [
         while ((spec = E.flow.next(sc))) {
           if (spec.audio.events) {
             const words = E.events.targetWords(spec), s0 = words[0].t0, s1 = words[words.length - 1].t1;
+            const rg = spec.meta.ev.rung, keys = E.events.keySpans(spec, words, E.events.slotWords(spec, words), spec.ex === 'conversation' ? E.events.convOptions(spec) : null);
             spec.audio.events.forEach((e, j) => {
               n++;
-              if (e.at < s0 + 0.5 - 1e-9) bad.push(ex + ' early ' + e.at + ' ' + s0);
-              if (e.short) shortN++; else if (s1 - e.at < 1.5 - 1e-9) bad.push(ex + ' < 1.5 s after the onset');
+              if (rg <= 2) {                // no key word covered, cut at its length (M7 fix round)
+                if (!e.hard || !['clear', 'tail'].includes(e.how)) bad.push(ex + ' rung ' + rg + ' placed ' + e.how);
+                keys.forEach((k) => { if (e.at < k.t1 - 1e-9 && e.at + e.dur > k.t0 + 1e-9) bad.push(ex + ' rung ' + rg + ' covers ' + (k.lock ? 'the lock zone' : k.w.w)); });
+                if (e.how === 'tail' && spec.audio.dur < e.at + e.dur - 1e-9) bad.push(ex + ' tail event outlasts the trial');
+              } else {
+                if (e.at < s0 + 0.5 - 1e-9) bad.push(ex + ' early ' + e.at + ' ' + s0);
+                if (e.short) shortN++; else if (s1 - e.at < 1.5 - 1e-9) bad.push(ex + ' < 1.5 s after the onset');
+              }
               const tAz = (spec.audio.parts.find((p) => p.role === 'target') || {}).az || 0, d = Math.abs(((e.az - tAz + 540) % 360) - 180);
               if (d < 45 - 1e-6) bad.push(ex + ' az ' + e.az + ' vs ' + tAz);
               if (!P.LADDER[spec.meta.ev.rung].kinds.includes(e.kind)) bad.push(ex + ' kind ' + e.kind + ' on rung ' + spec.meta.ev.rung);
@@ -186,7 +197,7 @@ export const tests = [
     }
     assert.equal(firstNone, 0, 'a first surprise set always holds events');
     assert.deepEqual(Object.keys(rates).map(Number).sort(), [0.25, 0.4, 0.6]);
-    assert.ok(shortN < n, 'the 1.5-s rule holds where the speech allows (short: ' + shortN + ' of ' + n + ')');
+    assert.ok(shortN < n / 2, 'the 1.5-s rule holds where the speech allows (short: ' + shortN + ' of ' + n + ')');
   } },
   { name: 'B4 ladder: up after success (one step a training day), down on a stop, high tension or many misses; Soft caps at 2', fn(ES, assert) {
     const E = ES.engine, mv = (r, S, d) => E.events.move({ clock: () => T0 + 1000 }, 'crowd', r, Object.assign({ stops: [] }, S), d);
