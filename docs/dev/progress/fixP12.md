@@ -113,3 +113,6 @@ Plateau cards at 1.0 fire about 40 % less (PB share of stalled learners' sets 0.
   is unchanged (shared with the game's venue texts and other owners' tests).
 - engine-follow "B2 runs" now allows learner.heldPlan's delivery-limit case (tmr at 0 dB with its estimate past it: the
   held step learns fully), which calibrated plans reach more often. Unit: engine 201/201 at the half-strength tree.
+- Full unit suite on the working tree at 059d620 (others' uncommitted files included): 658/658 passed (21:32 UTC).
+  Browser suites not run: the changes are engine-only (controller, plateau, stage, wild, dials) and the machine ran at a
+  load of 10–17 for most of the round.
