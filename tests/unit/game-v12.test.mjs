@@ -208,7 +208,7 @@ export const tests = {
     const any = (a) => a.filter((x) => x !== null).length / N, med = (a) => { const b = a.filter((x) => x !== null).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : null; };
     const fp = any(flat), fs2 = any(steps), tp = any(imp);
     console.log('    composure calibration (' + players.length + ' engine traces, ' + N + ' runs each case, ' + P.calibWeeks + ' weeks): false first marks ' + (100 * fp).toFixed(1) + ' % (same cost at every step), ' +
-      (100 * fs2).toFixed(1) + ' % (costlier steps); a 10-point drop ' + (100 * tp).toFixed(1) + ' %, median week ' + med(imp));
+      (100 * fs2).toFixed(1) + ' % (costlier steps); a 10-point drop ' + (100 * tp).toFixed(1) + ' %, median week ' + (med(imp) === null ? '—' : med(imp).toFixed(1)));
     assert.ok(fp <= 0.05 && fs2 <= 0.05, 'false first marks at most 5 %: ' + fp + ', ' + fs2);
     assert.ok(tp >= fp + 0.04, 'a real drop earns marks more often than no change: ' + tp + ' vs ' + fp);
     // the words in composure.js's header and P match this simulation
