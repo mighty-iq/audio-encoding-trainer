@@ -57,10 +57,10 @@
         u.el('span', { role: 'cell', class: 'num mono' }, String(c.n))]);
     })));
   }
-  /** "K of N right (your plan expected about E without one)": the honest counts behind the meter (RV12-science H1). */
+  /** "K of N right, where your plan expected about E without one": the honest counts behind the meter (RV12-science H1). */
   function countText(c) {
     if (!c || !c.n) return null;
-    return c.k + ' of ' + c.n + ' right (your plan expected about ' + Math.round(c.exp) + ' without one)';
+    return c.k + ' of ' + c.n + ' right, where your plan expected about ' + Math.round(c.exp) + ' without one';
   }
   function meterCard(m, title, what) {
     var u = U();
@@ -71,10 +71,10 @@
     else if (show) {
       kids.push(u.el('p', { class: 'lab-meter-val' }, [u.el('span', { class: 'lab-big mono', 'data-lab-meter-value': m.source }, db(now.costDb)),
         u.el('span', { class: 'hint' }, 'recovery cost · likely range ' + db(now.lo) + ' to ' + db(now.hi))]));
-      kids.push(u.el('p', null, 'Words right after ' + what + ' were as hard as if the voice were about ' + dbAbs(now.costDb) + (now.costDb >= 0 ? ' quieter' : ' louder') + ' than without one (' + (cnt || U().plural(now.n, 'word')) + ').'));
+      kids.push(u.el('p', null, 'Words right after ' + what + ' were as hard as if the voice were about ' + dbAbs(now.costDb) + (now.costDb >= 0 ? ' quieter' : ' louder') + ' than without one: ' + (cnt || 'from ' + U().plural(now.n, 'word')) + '.'));
     } else {
       kids.push(u.el('p', { class: 'lab-meter-val' }, [u.el('span', { class: 'lab-big mono', 'data-lab-meter-value': m.source }, 'measuring')]));
-      kids.push(u.el('p', { 'data-lab-meter-counts': '' }, (m.words ? U().plural(m.words, 'word') + ' started just after ' + what + ' so far, over ' + U().plural(m.events, 'trial') + (cnt ? ': ' + cnt : '') + '.'
+      kids.push(u.el('p', { 'data-lab-meter-counts': '' }, (m.words ? (cnt ? 'Words that started just after ' + what + ', over ' + U().plural(m.events, 'trial') + ': ' + cnt + '.' : U().plural(m.words, 'word') + ' started just after ' + what + ' so far, over ' + U().plural(m.events, 'trial') + '.')
         : 'No word has started just after ' + what + ' yet, over ' + U().plural(m.events, 'trial') + '.') + ' A number shows once its likely range clears zero.' +
         (m.source === 'events' ? ' Most of these words come from gentler surprises, which end just before a word that counts.' : '')));
     }
@@ -89,7 +89,7 @@
     else if (c && c.verdict === 'pooled') {
       // RV12-science H1: one player's words are counted honestly; the change itself is read from pooled files
       var f1 = m.first && countText(m.first.counts), f2 = m.latest && countText(m.latest.counts);
-      kids.push(u.el('p', { class: 'hint', 'data-lab-meter-change': 'pooled' }, (f1 && f2 ? 'Your first two weeks: ' + f1 + '; your latest two weeks: ' + f2 + '. ' : '') +
+      kids.push(u.el('p', { class: 'hint', 'data-lab-meter-change': 'pooled' }, (f1 && f2 ? 'Your first two weeks: ' + f1 + '. Your latest two weeks: ' + f2 + '. ' : '') +
         'Pooled files from many players show how this cost changes, and yours joins them when you export (Lab › Export); ' + (c.why ? c.why.charAt(0).toLowerCase() + c.why.slice(1) : '')));
     }
     else if (show) kids.push(u.el('p', { class: 'hint', 'data-lab-meter-change': 'early' }, (c && c.why) || 'The change since your first two weeks is compared once both periods hold words after surprises.'));

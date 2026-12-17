@@ -373,7 +373,9 @@
   };
   PROBES.newplace = {
     id: 'newplace', name: 'New places', distance: 'mid', reach: 'a step from training', minutes: 3, core: false, proc: 'newplace-1', n: P12.newplace.n,
-    unit: 'points', better: 1, sigmaW: 15, sigmaSource: 'working', sigmaX: 5, practice: { c0: 0, sd: 5, q: 0.35 }, ref: null,
+    // sigmaW: the gain's spread for a simulated listener who does not adapt (words weighted, sentence SD 0.5–1 logit,
+    // start 45–75 %: 17–23 points, about 19; RV12-science M5)
+    unit: 'points', better: 1, sigmaW: 19, sigmaSource: 'working', sigmaX: 5, practice: { c0: 0, sd: 5, q: 0.35 }, ref: null,
     practiceRuns: 0, drift: 0, rtPerUnit: null, needs: 'places',
     short: 'Sentences in a place you have never trained in, kept aside for this check. How fast it gets easier.',
     measures: 'How many points more of the words you catch at the last of 16 sentences than at the first, in a place new to you, with its likely range. Higher is better.',
