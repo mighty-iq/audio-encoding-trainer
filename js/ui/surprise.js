@@ -94,13 +94,13 @@
   var WHO = 'If sudden loud sounds are hard for you, after a war, an accident or a loud injury, or with hyperacusis, misophonia or tinnitus, leave this off. Earshot trains everything else without it.';
   // RV12-claims C12-19: one Through run is a rough reading, so the check "tests" the bet (the runs build the trend)
   var BET = 'Our bet: practising with surprises helps you find a voice again faster in real ones. The Lab’s Through check tests that with sounds you never train with.';
-  // R19 §8.1: the briefing, read once: under 70 words, so a careful reader (230 words a minute) is through in under
-  // 20 seconds (RV12-code L2, FRESH-12 M11); the reappraisal line (the jolt as readiness) stays
+  // R19 §8.1: the briefing, read once: about 60 words with its headings, so a careful reader (230 words a minute) is
+  // through in under 20 seconds (RV12-code L2, FRESH-12 M11); the reappraisal line (the jolt as readiness) stays
   var BRIEFING = [
     ['What happens', 'Something loud cuts in while the voice talks. The sentence goes on.'],
-    ['The jolt', 'You will still feel a jolt, even after weeks. That is your body getting ready: use it to listen harder.'],
+    ['The jolt', 'A jolt is normal, even after weeks: your body getting ready. Use it to listen harder.'],
     ['The plan', 'Find the voice again by its pitch and timbre, then the words.'],
-    ['Stopping', '“Stop surprises”, between trials or in Pause, ends them for the session; Off in Settings ends them for good.']
+    ['Stopping', '“Stop surprises”, between trials or in Pause, ends them for the session; Off in Settings, for good.']
   ];
 
   // ---- families
