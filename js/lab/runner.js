@@ -250,6 +250,9 @@
     var t = null;
     try { t = cur.run.next(); } catch (e) { report(e); }
     if (!t) { finish(); return; }
+    // the 17:37 UTC ruling (RV12-code H1, H2): a trial with sounds plays only while the settings as they are now allow
+    // them (Off, a kind switched off, Soft, the session's stop); otherwise the run ends unsaved
+    if (cur.def.events && L.eventsAllowed && !L.eventsAllowed(t)) { endUnsaved('Surprises were stopped, switched off or made gentler since this check-in began, so it ended here and nothing was saved. It opens again with your settings as they are.', true); return; }
     cur.trial = t;
     cur.heardPauses = 0;
     var p = cur.run.progress();

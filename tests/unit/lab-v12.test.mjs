@@ -112,6 +112,28 @@ export const tests = {
     assert.equal(caught, 0, 'real listeners never read as guessing: ' + caught);
     assert.ok(weakCaught <= 2, 'weak listeners almost never: ' + weakCaught + '/120');
   },
+  'Lab checks with sounds read the settings as they are now before every trial (DECISIONS 2026-12-17 17:37 UTC): Off, a kind switched off, Soft and the session\u2019s stop'(ES, assert) {
+    return ES.core.store.init({ force: true }).then(() => {
+      const L = ES.lab, tr = (kind, db) => ({ audio: { events: [{ kind, db: db == null ? 3 : db }] } });
+      setSurprise(ES, 'full');
+      assert.ok(L.eventsAllowed(tr('bark')) && L.eventsAllowed(tr('alarm')) && L.eventsAllowed({ audio: {} }), 'Full: every kind; a trial without sounds always');
+      setSurprise(ES, 'full', { horn: false, cheer: false });
+      assert.equal(L.eventsAllowed(tr('horn')), false, 'a kind switched off'); assert.equal(L.eventsAllowed(tr('laugh')), false, 'laughs follow the cheer switch');
+      assert.ok(L.eventsAllowed(tr('bell')), 'the Lab-only kinds have no switch');
+      setSurprise(ES, 'soft');
+      assert.equal(L.eventsAllowed(tr('alarm')), false, 'Soft: no alarm'); assert.ok(L.eventsAllowed(tr('horn')) && L.eventsAllowed(tr('chirp')), 'Soft kinds and the Lab-only kinds at +3 dB');
+      assert.equal(L.eventsAllowed(tr('chirp', 6)), false, 'never above Soft\u2019s cap');
+      setSurprise(ES, 'off');
+      assert.equal(L.eventsAllowed(tr('bark')), false, 'Off');
+      setSurprise(ES, 'full');
+      const S0 = ES.ui && ES.ui.session; ES.ui = ES.ui || {}; ES.ui.session = { eventsOff: () => true };
+      try {
+        assert.equal(L.eventsAllowed(tr('bark')), false, 'the session\u2019s stop');
+        assert.equal(L.probes.through.available().ok, false); assert.ok(/stopped surprises in this session/.test(L.probes.through.available().why));
+        assert.equal(L.probes.storyev.available().ok, false);
+      } finally { if (S0) ES.ui.session = S0; else delete ES.ui.session; setSurprise(ES, 'off'); }
+    });
+  },
   'RV12-science M5 New places on screen: a verdict under the claim rule or "no change seen", always with the likely range; never a bare gain'(ES, assert) {
     const X = ES.lab.exporter;
     assert.equal(X.showRun('newplace', { est: { m: 12, s: 18 } }), 'no change seen');

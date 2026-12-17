@@ -174,6 +174,7 @@
       if (!a.ok) return a;
       if (M.idx().matrix.voices.length < 2) return { ok: false, why: 'This check-in needs two of the check-in voices; they arrive in a later build.' };
       if (!L.surprise().on) return { ok: false, needs: 'surprises', why: 'This check-in plays short sudden sounds, so it opens once you switch Surprises on (Settings › Surprises).' };
+      if (L.eventsStopped()) return { ok: false, needs: 'surprises', why: 'You stopped surprises in this session, so this check-in, which plays them, waits for your next session.' };
       return { ok: true };
     },
     /** What make() reads from the record (the runner merges it into the options). */
@@ -279,8 +280,34 @@
   /** The kinds Soft allows (the engine's ladder at its Soft step: DECISIONS 2026-12-17 17:37 UTC, Soft kinds at Soft
       levels in the Lab's checks too). */
   L.softKinds = function () {
-    var EP = E().events && E().events.P, st = EP && EP.LADDER && EP.LADDER[EP.SOFT_MAX];
+    var V = E().events;
+    if (V && typeof V.softKinds === 'function') { try { var k = V.softKinds(); if (k && k.length) return k.slice(); } catch (e) { /* the fallback below */ } }
+    var EP = V && V.P, st = EP && EP.LADDER && EP.LADDER[EP.SOFT_MAX];
     return st && Array.isArray(st.kinds) && st.kinds.length ? st.kinds.slice() : ['siren', 'cheer', 'laugh', 'horn', 'impact'];
+  };
+  /** The session's stop control was used (ES.ui.session.eventsOff: training's Stop surprises, for the rest of that
+      session); the Lab's checks with sounds then wait (DECISIONS 2026-12-17 17:37 UTC: every Lab check reads it). */
+  L.eventsStopped = function () {
+    try { var S = ES.ui && ES.ui.session; return !!(S && typeof S.eventsOff === 'function' && S.eventsOff()); } catch (e) { return false; }
+  };
+  /** Before each Lab trial with sounds (the runner asks): the settings as they are now still allow its sounds (on, not
+      stopped this session, no kind of it switched off, and for Soft only Soft kinds at Soft's level; the Lab-only kinds
+      have no switch). */
+  L.eventsAllowed = function (trial) {
+    var evs = (trial && trial.audio && trial.audio.events) || [];
+    if (!evs.length) return true;
+    if (L.eventsStopped()) return false;
+    var s = L.surprise();
+    if (!s.on) return false;
+    var lab = P12.through.labKinds, SW = (E().events && E().events.P && E().events.P.SWITCH) || { laugh: 'cheer' };
+    var soft = s.mode === 'soft' ? L.softKinds() : null, cap = 3;
+    try { if (E().events && typeof E().events.capOf === 'function') cap = E().events.capOf('soft'); } catch (e) { cap = 3; }
+    return evs.every(function (e) {
+      var k = e && e.kind;
+      if (lab.indexOf(k) >= 0) return !soft || !(+e.db > cap);
+      if (s.kinds[SW[k] || k] === false) return false;
+      return !soft || (soft.indexOf(k) >= 0 && !(+e.db > cap));
+    });
   };
   /** Kinds the Through check plays for a player: the Lab-only kinds, plus the player's own held-out kind when it renders
       without recordings, is not switched off and, for a Soft player (mode 'soft'), is a Soft kind. */
@@ -478,6 +505,7 @@
       if (!X.stories.length) return { ok: false, why: 'The recorded stories arrive in a later build.' };
       var s = L.surprise();
       if (!s.on) return { ok: false, needs: 'surprises', why: 'This check-in plays sudden sounds, so it opens once you switch Surprises on (Settings › Surprises).' };
+      if (L.eventsStopped()) return { ok: false, needs: 'surprises', why: 'You stopped surprises in this session, so this check-in, which plays them, waits for your next session.' };
       if (!this.context().kinds.length) return { ok: false, needs: 'surprises', why: 'Every kind of sudden sound this check-in uses is switched off in Settings › Surprises.' };
       return { ok: true };
     },
