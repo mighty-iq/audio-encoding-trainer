@@ -18,7 +18,7 @@ const right = (t) => ({ picks: t.answer.slice() });
 const setSurprise = (ES, mode, kinds) => ES.core.store.update('profile', (p) => { p.settings = p.settings || {}; p.settings.surprise = { mode, kinds: kinds || {} }; });
 
 export const tests = {
-  'F1 Through: 14 + 14 trials in balanced pairs; a held-out kind at +4 dB 100–300 ms before the number or the kind word, never in the first 0.5 s; the other voice differs in every slot; no talker reaction'(ES, assert) {
+  'F1 Through: 14 + 14 trials in balanced pairs; a held-out kind at +3 dB re the voice that ends 50–250 ms before the number or the kind word (fixL12), never in the first 0.5 s; the other voice differs in every slot; no talker reaction'(ES, assert) {
     const M = ES.lab.materials, P = ES.lab.P12.through;
     for (let form = 0; form < 6; form++) {
       const { trials, fin } = drive(ES, 'through', form, { heldKinds: KINDS }, right);
@@ -36,8 +36,10 @@ export const tests = {
         assert.ok(KINDS.includes(e.kind), 'held-out kind ' + e.kind);
         assert.equal(e.db, P.db); assert.equal(t.audio.react, false);
         assert.ok(e.at >= target0 + 0.5 - 1e-9, 'never in the first 0.5 s of the voice: ' + e.at + ' vs ' + target0);
-        const before = word.at - e.at;
-        assert.ok(before >= 0.1 - 1e-9 && before <= 0.3 + 1e-9, 'onset 100–300 ms before the anchored word: ' + before);
+        const before = word.at - e.at, gap = word.at - (e.at + e.dur);
+        assert.ok(gap >= P.gap[0] - 0.011 && (gap <= P.gap[1] + 0.011 || e.at <= 0.9 + 1e-9), 'the sound ends 50–250 ms before the anchored word: ' + gap.toFixed(3));
+        assert.ok(e.dur >= P.minDur - 1e-9 && e.dur <= P.dur + 1e-9, 'a short sound: ' + e.dur);
+        assert.equal(e.p.dur === undefined ? e.dur : Math.min(e.p.dur, e.dur), e.dur, 'the renderer is asked for that length');
         assert.ok([2, 3].includes(t.meta.anchor));
         assert.ok(Math.abs(e.az) >= 45 && Math.abs(e.az) <= 180, 'away from the voice: ' + e.az);
         assert.deepEqual(e.anchor, { part: t.meta.anchor, word: 0, rel: -(Math.round(before * 100) / 100) });
@@ -50,7 +52,7 @@ export const tests = {
         assert.equal(t.ui.cue, t.meta.items[0].charAt(0).toUpperCase() + t.meta.items[0].slice(1));
       });
       assert.ok(Math.abs(fin.est.m - (fin.extra.ev - fin.extra.none)) < 0.011, 'result = the surprise track minus the quiet track');
-      assert.ok(Math.abs(fin.est.s - Math.hypot(fin.extra.evS, fin.extra.noneS)) < 0.011);
+      assert.ok(Math.abs(fin.est.s - P.sdScale * Math.hypot(fin.extra.evS, fin.extra.noneS)) < 0.011, 'L6: the reported SD is the posterior SD × ' + P.sdScale);
     }
   },
   'F1 Through scoring: matched words from the anchored word; words before the sound logged apart; a word the sound covers is left out; intrusions counted'(ES, assert) {
@@ -66,9 +68,30 @@ export const tests = {
     const row = run.log[run.log.length - 1];
     assert.equal(out.n, 2, 'number left out (covered), kind and object scored');
     assert.equal(out.k, 1);
-    assert.deepEqual([row[8], row[11], row[12], row[13], row[14]], [2, 1, 0, 1, 1], 'anchor, masked, before right/total, intrusions');
+    // the verb (the word right before the anchored number) is where the sound plays: it is in neither track's
+    // before-tally (fixL12); with anchor 2 no word is said before the sound
+    assert.deepEqual([row[8], row[11], row[12], row[13], row[14]], [2, 1, 0, 0, 1], 'anchor, masked, before right/total, intrusions');
     assert.equal(row[9], ES.lab.KINDS12.indexOf(t.meta.kind));
     assert.ok(kind.t0 > num.t1, 'the kind word starts after the sound');
+  },
+  'F1 Through before-words (fixL12): with the kind word anchored, the verb is said before the sound and the number, where the sound plays, is in neither tally; Soft players get Soft kinds only'(ES, assert) {
+    const run = ES.lab.probes.through.make(1, ES.core.rng('before3'), { heldKinds: ['bark', 'bell', 'chirp', 'alarm', 'horn'], mode: 'soft' });
+    let t = run.next(), seen = new Set();
+    while (t) {
+      if (t.cond === 'ev') seen.add(t.meta.kind);
+      if (t.cond === 'ev' && t.meta.anchor === 3 && !run.checked) {
+        const picks = t.answer.slice(); picks[1] = 'x';   // the number wrong
+        run.record(t, { picks });
+        const row = run.log[run.log.length - 1];
+        assert.deepEqual([row[8], row[12], row[13]], [3, 1, 1], 'verb right and counted; the number left out of the before-tally');
+        run.checked = true;
+      } else run.record(t, right(t));
+      t = run.next();
+    }
+    assert.ok(run.checked, 'a trial anchored on the kind word');
+    assert.ok(!seen.has('alarm'), 'no alarm for a Soft player'); assert.ok(seen.has('horn') && seen.has('bark'), 'the Lab-only kinds and a Soft own kind: ' + [...seen]);
+    assert.deepEqual(ES.lab.storyKinds(null, {}, 'soft'), ['siren', 'horn', 'impact'], 'Story through surprises at Soft: Soft kinds only');
+    assert.deepEqual(ES.lab.storyKinds(null, {}, 'full'), ['siren', 'horn', 'alarm', 'impact', 'jump']);
   },
   'F1 alternate forms: a seed repeats exactly; forms differ in words, kinds and timing; every form balances voices and anchors'(ES, assert) {
     const a = drive(ES, 'through', 3, { heldKinds: KINDS }, right, 'form-a').trials, b = drive(ES, 'through', 3, { heldKinds: KINDS }, right, 'form-a').trials;
@@ -214,7 +237,7 @@ export const tests = {
     assert.equal(o.due.title, 'Through: second baseline run');
     const three = [run(0, 1), run(0, 2), run(1, 3)];
     o = S(Object.assign({}, base, { now: day(9), runs: three, block: { k: 0, n: 4, need: 7, due: false } }));
-    assert.ok(!o.due && /3 more sessions/.test(o.next.text) && /4 of 7/.test(o.next.text), o.next.text);
+    assert.ok(!o.due && /3 more days with surprises/.test(o.next.text) && /4 of 7/.test(o.next.text), o.next.text);   // C12-10: the blocks count days
     o = S(Object.assign({}, base, { now: day(20), runs: three, block: { k: 0, n: 7, need: 7, due: true } }));
     assert.equal(o.due.title, 'Through: after your block');
     assert.deepEqual(o.due.items.map((i) => i.role), ['measured']);

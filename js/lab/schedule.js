@@ -169,8 +169,8 @@
   /* 1.2 F1: the Through check's own plan (CONTRACTS-v1.2 §2.6; PLAN-v1.2 C6; R18 §6.4). Once Surprises are on: a
      practice run and a first measured run (best before the first surprise sessions, so the baseline shows where the
      player starts; a run made later records how many surprise sessions came first), a second baseline run on another
-     day, then one run after each block of 6–8 surprise sessions (engine composure.block: due), which starts the next
-     block. Never required, never blocking training. state as for schedule(), plus block ({k, n, need, due}).
+     day, then one run after each block of 6–8 days with surprises (engine composure.block: due; it counts sitting days
+     with at least one surprise trial, RV12-claims C12-10), which starts the next block. Never required, never blocking training. state as for schedule(), plus block ({k, n, need, due}).
      → {due, next, runs, measured, block} or null while the check is not open (Surprises off, no materials). */
   function through(state) {
     var st = state || {}, now = st.now || Date.now(), dayKey = st.dayKey || utcDay;
@@ -192,11 +192,11 @@
       if (ranToday) out.next = { kind: 'through', inDays: 1, text: 'The second Through baseline run opens tomorrow (any later day works too).' };
       else due('Through: second baseline run', [item('measured')], 'Two baseline runs make the starting point steadier.');
     } else if (b && b.due) {
-      due('Through: after your block', [item('measured')], 'You finished a block of ' + (b.need || b.n) + ' sessions with surprises. This check uses sudden sounds you never train with, so it shows whether finding the voice again carries over.');
+      due('Through: after your block', [item('measured')], 'You finished a block of ' + (b.need || b.n) + ' days with surprises. This check uses sudden sounds you never train with, so it tests whether finding the voice again carries over: one run is a rough reading, and the runs after each block build your trend.');
     } else {
       var left = b && b.need ? Math.max(1, b.need - (b.n || 0)) : null;
-      out.next = { kind: 'through', text: left ? 'Next Through check after ' + left + ' more ' + (left === 1 ? 'session' : 'sessions') + ' with surprises (' + (b.n || 0) + ' of ' + b.need + ' in this block).'
-        : 'Next Through check after your next block of sessions with surprises.' };
+      out.next = { kind: 'through', text: left ? 'Next Through check after ' + left + ' more ' + (left === 1 ? 'day' : 'days') + ' with surprises (' + (b.n || 0) + ' of ' + b.need + ' in this block).'
+        : 'Next Through check after your next block of days with surprises.' };
     }
     return out;
   }

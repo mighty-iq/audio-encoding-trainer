@@ -3,8 +3,9 @@
    - F1 Through ('through', proc through-1): the voice to follow says a matrix sentence that starts with the name on
      screen (as in Space); a second voice of the other sex says another one at the same time (every slot a different
      word, so a lost thread shows as intrusions). On half the trials, in balanced pairs, a short sudden sound of a kind
-     this player never trains (bark, bell, chirp; the player's own held-out kind when it renders without recordings)
-     starts 100–300 ms before the number or the kind word (never in the first 0.5 s of the voice). Two Bayesian tracks
+     this player never trains (bark, bell, chirp; the player's own held-out kind when it renders without recordings and,
+     for Soft players, is a Soft kind), +3 dB re the voice, ends 50–250 ms before the number or the kind word (never in
+     the first 0.5 s of the voice), so no scored word is under it (fixL12, DECISIONS 2026-12-17). Two Bayesian tracks
      on the voice's level against the other voice, both scored on the same word positions: from the word the sound
      came before to the end (R18 §6.1: matched words, never the same trial's earlier words). Result: the surprise track
      minus the quiet track in dB (the recovery cost; lower is better) with its interval. Its event rate (50 %) is none
@@ -16,7 +17,8 @@
      (alternate held-out conditions). Result: how many points the player gains from the first to the last sentence
      (logistic in trial index: ES.engine.adapt.rate; Kattner et al. 2017 via R20 §6.2).
    - F4 Story through surprises ('storyev', proc storyev-1): a Story passage in the restaurant bed with three or four
-     events of the kinds the player trains with (switched on, not held out), then the five questions and the effort
+     events of the kinds the player trains with (switched on, not held out; Soft kinds only for Soft players; +3 dB re
+     the voice), then the five questions and the effort
      rating: a far check that surprise training does no harm to taking in a passage (R18 §6.2: the continuous-lecture
      design moves little, so it is a no-harm check, not the gain meter). Story and its event version never repeat a
      passage. F4 diary item 'sudden' (everyone; kept out of the five-item weekly average so 1.1 trends do not move).
@@ -32,17 +34,28 @@
   /* ---- design numbers ---- */
   var P12 = L.P12 = {
     through: {
-      // Level re the mix's active level (the renderer's reference). R18 §1.1: Liang et al. 2025 (JASA 158:4048) used
-      // 250-ms sounds at +5 dB RMS re the syllables, 125 ms before an item; +4 dB re the whole mix stays inside Soft's
-      // range (0 to +6, R18 §8.7). PAPER: Liang, Brown, Noyce & Shinn-Cunningham 2025, supplementary material (absolute
-      // accuracies with and without interrupters) would set the expected cost behind the tracks' common prior.
-      db: 4,
-      rel: [0.1, 0.3],          // s before the anchored word (R18 §8.4; Liang: 125 ms)
+      // Level in dB re the voice to follow (DECISIONS 2026-12-17 17:37 UTC: event levels against the target voice; Soft
+      // at most +3 dB over it). One level for every player, Soft's cap, so the check is the same in both modes and pooled
+      // files can compare them. R18 §1.1: Liang et al. 2025 (JASA 158:4048) used 250-ms sounds at +5 dB RMS re the
+      // syllables. PAPER: Liang, Brown, Noyce & Shinn-Cunningham 2025, supplementary material (absolute accuracies with
+      // and without interrupters) would set the expected cost behind the tracks' common prior.
+      db: 3,
+      // s between the sound's end and the anchored word (fixL12, DECISIONS 2026-12-17): the scored words are ones the
+      // sound does not overlap, R18 §6.1's recovery words (capture and re-locking, not masking), and Soft's "never over
+      // the words that count" holds here too. The 1.2 freeze started the sound 100–300 ms before the word (Liang: 125 ms).
+      gap: [0.05, 0.25],
       anchors: [2, 3],          // the number or the kind word (index in the sentence; ≥ 0.5 s into the voice)
-      dur: 0.3,                 // s asked of the renderer for Lab kinds; the delivered end is read from the report
+      dur: 0.3,                 // s asked of the renderer for every kind; the delivered end is read from the report
+      minDur: 0.15,             // s: shortest sound when an early anchor leaves less room before the word
       maskedShare: 0.5,         // a scored word the event covers by more than this share is left out (masking, not recovery)
-      labKinds: ['bark', 'bell', 'chirp'],     // Lab only for everyone (contract §2.2)
-      ownKinds: ['horn', 'alarm', 'impact'],   // the player's own held-out kind, when it is one of these (renders without recordings)
+      labKinds: ['bark', 'bell', 'chirp'],     // Lab only for everyone (contract §2.2); 0.3-s tokens, kept for Soft players too
+      ownKinds: ['horn', 'alarm', 'impact'],   // the player's own held-out kind, when it is one of these (renders without
+                                               // recordings) and, for Soft players, a Soft kind (never alarm)
+      // L6 (RV12-science): the tracks' posterior SDs overstate a run's real error because they spread over slopes the
+      // listener does not have; the reported SD is the posterior SD × sdScale, the run-to-run SD over simulated listeners
+      // with word slopes 4–15 %/dB (900 runs: error SD 2.14 dB against a posterior 2.99 dB; steep listeners 0.55, shallow
+      // ones 0.9 of it). The trend (stats.trend) refines it from the player's own runs.
+      sdScale: 0.72,
       az: [45, 180],            // degrees away from the voice (R18 §8.4); mono render: panned on speakers
       otherLead: [-0.05, 0.05], // s, the other voice's start against the voice to follow (ours)
       perCond: 14,              // trials per track (Space's design; R18 §6.4: about 28 trials, 4.5 min)
@@ -65,6 +78,7 @@
   L.KINDS12 = KINDS12;
 
   function r2(x) { return K.r2(x); }
+  function r3(x) { return Math.round(x * 1000) / 1000; }
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
   function num(x) { return typeof x === 'number' && isFinite(x); }
   function E() { return ES.engine || {}; }
@@ -130,18 +144,21 @@
     return out.slice(0, n);
   }
   function azOf(r, P) { var a = P.az[0] + r.next() * (P.az[1] - P.az[0]); return Math.round(r.next() < 0.5 ? -a : a); }
-  /** Event parameters for trained kinds used as short tokens in the Lab (audio fills what is left from the seed). */
-  function shortP(kind, r) {
-    if (kind === 'horn') return { taps: 1, tap: r2(0.2 + 0.1 * r.next()), blast: 0 };
-    if (kind === 'alarm') return { dur: 0.6 };
+  /** Event parameters for trained kinds used as short tokens in the Lab (audio fills what is left from the seed); dur:
+      the sound's length (s), so that it ends before the anchored word. */
+  function shortP(kind, r, dur) {
+    var d = num(dur) ? dur : P12.through.dur;
+    if (kind === 'horn') return { taps: 1, tap: r2(Math.min(d, 0.2 + 0.1 * r.next())), blast: 0 };
+    if (kind === 'alarm') return { dur: d };
     if (kind === 'impact') return { type: 'door' };
-    return {};
+    return { dur: d };
   }
 
   /* ---- F1 Through ---- */
   PROBES.through = {
     id: 'through', name: 'Through', distance: 'mid', reach: 'a step from training', minutes: 4.5, core: false, proc: 'through-1', n: 28, perCond: P12.through.perCond,
-    unit: 'dB', better: -1, sigmaW: 3, sigmaSource: 'working', sigmaX: 0.8, practice: { c0: 0.1, sd: 0.6, q: 0.35 }, ref: null, baselineN: 2,
+    // sigmaW: the run-to-run SD of simulated listeners (word slopes 4–15 %/dB: 2.14 dB; L6, P12.through.sdScale)
+    unit: 'dB', better: -1, sigmaW: 2.1, sigmaSource: 'working', sigmaX: 0.8, practice: { c0: 0.1, sd: 0.6, q: 0.35 }, ref: null, baselineN: 2,
     practiceRuns: 1, drift: 0, rtPerUnit: null, needs: 'surprises', events: true,
     short: 'Follow one voice while another talks, as short sudden sounds you never train with cut in. Needs Surprises on.',
     measures: 'How much louder the voice must be to keep up through a sudden sound than without one, in dB: your recovery cost. Lower is better.',
@@ -158,13 +175,14 @@
     /** What make() reads from the record (the runner merges it into the options). */
     context: function () {
       var s = L.surprise(), seed = L.heldSeed(), b = L.block();
-      return { heldKinds: L.throughKinds(seed, s.kinds), mode: s.mode, block: b ? { k: b.k, n: b.n, need: b.need, due: !!b.due } : null };
+      return { heldKinds: L.throughKinds(seed, s.kinds, s.mode), mode: s.mode, block: b ? { k: b.k, n: b.n, need: b.need, due: !!b.due } : null };
     },
     make: function (form, rng, opts) {
       opts = opts || {};
       var def = this, P = P12.through, X = M.idx(), voices = X.matrix.voices.slice(), run = K.base(def, form, rng, def.n), avoid = Object.assign({}, opts.avoid);
       if (voices.length < 2) throw new Error('Through needs two matrix voices');
-      var kinds = (opts.heldKinds && opts.heldKinds.length ? opts.heldKinds : P.labKinds).filter(function (k) { return KINDS12.indexOf(k) >= 0; });
+      var soft = opts.mode === 'soft' ? L.softKinds() : null;
+      var kinds = (opts.heldKinds && opts.heldKinds.length ? opts.heldKinds : P.labKinds).filter(function (k) { return KINDS12.indexOf(k) >= 0 && (!soft || P.labKinds.indexOf(k) >= 0 || soft.indexOf(k) >= 0); });
       var tracks = { none: null, ev: null };
       Object.keys(tracks).forEach(function (c) {
         tracks[c] = PR.bayes({ grid: def.grid, n: def.perCond, start: def.grid.mu + 8, temper: 0.7, round: 0.5, min: -28, max: 12, targets: [0.7, 0.5], maxStep: 8 });
@@ -195,9 +213,12 @@
         if (cond === 'ev') {
           if (kindAt[i] === undefined) kindAt[i] = ks[evCount++ % ks.length];
           kind = kindAt[i];
-          var rel = r2(P.rel[0] + r.next() * (P.rel[1] - P.rel[0])), at = r2(Math.max(0.9, tgt.parts[j].at - rel));
-          var ev = { id: 'e0', kind: kind, at: at, dur: P.dur, db: P.db, az: azOf(r.fork('az'), P), seed: 'through:' + rng.seed + ':' + i + (run.redraws ? 'r' + run.redraws : ''),
-            anchor: { part: j, word: 0, rel: -rel }, p: shortP(kind, r.fork('p')) };
+          // the sound ends gap s before the anchored word; never in the first 0.5 s of the voice (lead 0.4 s), where an
+          // early anchor shortens the sound (to minDur at least) before it would touch the word
+          var gap = P.gap[0] + r.next() * (P.gap[1] - P.gap[0]), w0 = tgt.parts[j].at, at = r2(Math.max(0.9, w0 - P.dur - gap));
+          var dur = r2(Math.max(P.minDur, Math.min(P.dur, w0 - P.gap[0] - at))), rel = r2(w0 - at);
+          var ev = { id: 'e0', kind: kind, at: at, dur: dur, db: P.db, az: azOf(r.fork('az'), P), seed: 'through:' + rng.seed + ':' + i + (run.redraws ? 'r' + run.redraws : ''),
+            anchor: { part: j, word: 0, rel: -rel }, p: shortP(kind, r.fork('p'), dur) };
           audio.events = [ev];
           audio.react = false;   // a measurement: the voice keeps its level through the sound
         }
@@ -220,7 +241,9 @@
         ans.forEach(function (w, a) {
           var p = picks[a], right = p != null && M.norm(p) === M.norm(w);
           if (p != null && !right && other[a] != null && M.norm(other[a]) === M.norm(p)) intr++;
-          if (a < from) { bn++; if (right) bk++; return; }
+          // words before the anchored one: the word right before it is where the sound plays (left out of both tracks'
+          // before-tallies alike); earlier words are the ones said before the sound
+          if (a < from) { if (a < from - 1) { bn++; if (right) bk++; } return; }
           if (tags && tags[a] === 'masked') { mk++; return; }
           n++; if (right) k++;
         });
@@ -238,21 +261,27 @@
         var edge = b.atEdge === 'lo' || a.atEdge === 'hi' ? 'top' : a.atEdge || b.atEdge ? 'bottom' : null;
         var pr = function (x) { return x[1] ? r2(x[0] / x[1]) : null; };
         lags.sort(function (p, q) { return p - q; });
-        return { est: { m: r2(b.m - a.m), s: r2(Math.sqrt(a.s * a.s + b.s * b.s)) }, n: run.i, trials: run.log, edge: edge,
-          extra: { ev: r2(b.m), none: r2(a.m), evS: r2(b.s), noneS: r2(a.s), beforeEv: pr(before.ev), beforeNone: pr(before.none), masked: masked,
+        return { est: { m: r2(b.m - a.m), s: r2(P12.through.sdScale * Math.sqrt(a.s * a.s + b.s * b.s)) }, n: run.i, trials: run.log, edge: edge,
+          extra: { ev: r2(b.m), none: r2(a.m), evS: r2(b.s), noneS: r2(a.s), evSlope: r3(b.slope), noneSlope: r3(a.slope), beforeEv: pr(before.ev), beforeNone: pr(before.none), masked: masked,
             intrusions: intrTotal, lagMed: lags.length ? lags[lags.length >> 1] : null, delivered: delivered, db: P12.through.db, rate: 0.5,
             kinds: run.kinds.slice(), mode: opts.mode || null, block: opts.block || null } };
       };
       return run;
     }
   };
+  /** The kinds Soft allows (the engine's ladder at its Soft step: DECISIONS 2026-12-17 17:37 UTC, Soft kinds at Soft
+      levels in the Lab's checks too). */
+  L.softKinds = function () {
+    var EP = E().events && E().events.P, st = EP && EP.LADDER && EP.LADDER[EP.SOFT_MAX];
+    return st && Array.isArray(st.kinds) && st.kinds.length ? st.kinds.slice() : ['siren', 'cheer', 'laugh', 'horn', 'impact'];
+  };
   /** Kinds the Through check plays for a player: the Lab-only kinds, plus the player's own held-out kind when it renders
-      without recordings and is not switched off. */
-  L.throughKinds = function (seed, off) {
-    var P = P12.through, H = E().heldout, held = [];
+      without recordings, is not switched off and, for a Soft player (mode 'soft'), is a Soft kind. */
+  L.throughKinds = function (seed, off, mode) {
+    var P = P12.through, H = E().heldout, held = [], soft = mode === 'soft' ? L.softKinds() : null;
     try { held = H && seed ? H.forSeed(seed).eventKinds : []; } catch (e) { held = []; }
     var out = P.labKinds.slice();
-    P.ownKinds.forEach(function (k) { if (held.indexOf(k) >= 0 && !(off && off[k] === false) && out.indexOf(k) < 0) out.push(k); });
+    P.ownKinds.forEach(function (k) { if (held.indexOf(k) >= 0 && !(off && off[k] === false) && (!soft || soft.indexOf(k) >= 0) && out.indexOf(k) < 0) out.push(k); });
     return out;
   };
 
@@ -390,11 +419,12 @@
   };
 
   /* ---- F4 Story through surprises ---- */
-  /** Kinds the Story's event version plays: trained kinds that render without recordings, switched on, not held out. */
-  L.storyKinds = function (seed, off) {
-    var H = E().heldout, held = [];
+  /** Kinds the Story's event version plays: trained kinds that render without recordings, switched on, not held out,
+      and for a Soft player (mode 'soft') only Soft kinds (no alarm, no jump). */
+  L.storyKinds = function (seed, off, mode) {
+    var H = E().heldout, held = [], soft = mode === 'soft' ? L.softKinds() : null;
     try { held = H && seed ? H.forSeed(seed).eventKinds : []; } catch (e) { held = []; }
-    return P12.storyev.kinds.filter(function (k) { return held.indexOf(k) < 0 && !(off && off[k] === false); });
+    return P12.storyev.kinds.filter(function (k) { return held.indexOf(k) < 0 && !(off && off[k] === false) && (!soft || soft.indexOf(k) >= 0); });
   };
   /** Stories heard in Story or its event version (ids from the runs' extras). */
   L.storiesHeard = function (runs) {
@@ -433,11 +463,14 @@
     context: function () {
       var s = L.surprise(), h = {};
       try { h = L.storiesHeard(L.records ? L.records.all() : []); } catch (e) { h = {}; }
-      return { kinds: L.storyKinds(L.heldSeed(), s.kinds), mode: s.mode, heardStories: h };
+      return { kinds: L.storyKinds(L.heldSeed(), s.kinds, s.mode), mode: s.mode, heardStories: h };
     },
     make: function (form, rng, opts) {
       opts = opts || {};
-      var P = P12.storyev, kinds = (opts.kinds && opts.kinds.length ? opts.kinds : ['horn', 'alarm', 'impact']).filter(function (k) { return KINDS12.indexOf(k) >= 0; });
+      var P = P12.storyev, soft = opts.mode === 'soft' ? L.softKinds() : null;
+      // the kinds come from context() (switches, held-out set, Soft); a kind Soft does not allow never plays for a Soft
+      // player, and with no kind left the passage plays without events (available() keeps the check closed then)
+      var kinds = (opts.kinds && opts.kinds.length ? opts.kinds : ['horn', 'alarm', 'impact']).filter(function (k) { return KINDS12.indexOf(k) >= 0 && (!soft || soft.indexOf(k) >= 0); });
       var run = STORY.make.call(STORY, form, rng, opts), next0 = run.next, finish0 = run.finish, made = null;
       run.probe = 'storyev'; run.proc = 'storyev-1';
       run.next = function () {
@@ -446,7 +479,7 @@
         if (made && made.t === t) return t;
         var clip = t.audio.parts[0], start = clip.at, end = start + M.dur(clip.clip, 35), r = rng.fork('events' + (run.redraws ? 'r' + run.redraws : '')), evs = [];
         var ks = kindSeq(r.fork('kinds'), kinds, P.max), at = start + P.first + r.next() * P.jitter;
-        while (at < end - P.endGap && evs.length < P.max) {
+        while (kinds.length && at < end - P.endGap && evs.length < P.max) {
           var kind = ks[evs.length], e = { id: 'e' + evs.length, kind: kind, at: r2(at), db: kind === 'jump' ? 0 : P.db, az: azOf(r.fork('az' + evs.length), P12.through),
             seed: 'storyev:' + rng.seed + ':' + evs.length + (run.redraws ? 'r' + run.redraws : ''), p: kind === 'jump' ? { db: P.jumpDb, dur: P.jumpDur } : {} };
           evs.push(e);

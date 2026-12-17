@@ -98,7 +98,7 @@
       u.el('h2', { class: 'h-small', id: 'lab-rec' }, 'Finding the voice again'),
       due, evCard, chCard,
       !s.on && !evCard ? u.el('p', { class: 'hint', 'data-lab-surprises-off': '' }, 'Surprises are off. Switch them on in Settings › Surprises to add sudden sounds to training, the Through check-in and a recovery meter for them.') : null,
-      u.el('p', { class: 'hint' }, 'The meter compares each word after a surprise with what you catch without one, at the same setting. The Through check-in uses sounds you never train with, so only it can show that finding the voice again carries over.')]);
+      u.el('p', { class: 'hint' }, 'The meter compares each word after a surprise with what you catch without one, at the same setting. The Through check-in uses sounds you never train with, so it tests whether finding the voice again carries over.')]);
   };
 
   /** Report notes for the 1.2 probes (null for the others). */
@@ -109,7 +109,8 @@
         (typeof x.beforeEv === 'number' && typeof x.beforeNone === 'number' ? ' Words said before the sound: ' + pct(x.beforeEv) + ' caught, against ' + pct(x.beforeNone) + ' in the same places without one.' : ''));
       var late = (s.runs || []).filter(function (r) { return r.extra && r.extra.block && (r.extra.block.n || r.extra.block.k); })[0];
       if (late && (s.runs || []).indexOf(late) < 3) notes.push('Part of your baseline came after sessions with surprises had started, so it may already include some of their effect.');
-      notes.push('Its sudden sounds (a bark, a bell, a phone-like chirp, and for some players one more kind) never come in training, half of its sentences have one, and none is announced: the rate and the sounds differ from training on purpose, so expecting them cannot pass for the skill.');
+      notes.push('Its sudden sounds (a bark, a bell, a phone-like chirp, and for some players one more kind) never come in training, half of its sentences have one, and none is announced: the rate and the sounds differ from training on purpose, so expecting them cannot pass for the skill. Each sound ends just before the word it precedes, so the words that count are never under it.');
+      notes.push('One run is a rough reading. The runs after each block of days with surprises build your trend, and pooled files from many players show the average change.');
       var m = null;
       try { m = L.recovery.now({ source: 'events' }); } catch (e) { m = null; }
       var card = meterCard(m, 'After surprises · in training', 'a surprise');

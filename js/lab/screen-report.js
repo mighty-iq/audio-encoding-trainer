@@ -83,7 +83,7 @@
       tr.ok ? u.el('div', { class: 'lab-figure' }, [u.el('span', { class: 'lab-big' }, (tr.gain >= 0 ? '+' : '−') + L.exporter.showGain(id, tr.gain)),
         L.ui.verdictChip(tr), u.el('span', { class: 'hint' }, 'vs your baseline · likely range ' + L.ui.gainLine(id, tr).split('likely range ')[1])]) : null,
       tr.ok ? u.el('p', null, verdictText(id, tr)) : u.el('p', null, s.n ? 'Runs so far: ' + s.n + '. ' + (p.practiceRuns === 0 ? 'Its first run sets your starting point.' : 'The baseline is ' + baseText(p)) +
-        (id === 'through' ? ' The trend and its verdict start with your first check after a block of sessions with surprises.' : ' The trend and its verdict start with the first weekly check-in.')
+        (id === 'through' ? ' The trend and its verdict start with your first check after a block of days with surprises.' : ' The trend and its verdict start with the first weekly check-in.')
         : av.ok ? 'This check-in has not been run yet.' : av.why),
       s.runs.length ? L.charts.trend(info, { width: Math.min(640, (rootEl.clientWidth || root.innerWidth || 640) - 32) }).el : null,
       s.runs.length ? u.el('details', { class: 'lab-details' }, [u.el('summary', null, 'Show the numbers'), L.charts.table(info)]) : null,
