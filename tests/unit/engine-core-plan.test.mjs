@@ -122,7 +122,10 @@ export const tests = [
     }
     const share = (mode) => { const lr = E.learner.create(null, () => T0), sc = E.flow.start('far', { learner: lr, mode, lab: { weakest: 'rooms' }, seed: 'fc02t', trials: 60 }); let t, n = 0, d = 0;
       while ((t = E.flow.next(sc))) { if (!t.setting.anchor && !t.setting.warmup) { n++; if (t.setting.focus === 'dist') d++; } E.flow.answer(sc, t, { picks: t.question.slots.map((x) => x.answer) }); } return d / n; };
-    assert.ok(share('focus') > share('edge') + 0.2, 'focus ' + share('focus') + ' edge ' + share('edge'));
+    // Focus puts about 60 % of edge trials on the target's dial; Edge's share there is the bandit's (about 0.4 with the
+    // plan's calibration, B-07, where Far's other dials reach their delivered ends sooner)
+    const fs = share('focus'), es = share('edge');
+    assert.ok(fs >= 0.55 && fs > es + 0.15, 'focus ' + fs + ' edge ' + es);
   } },
   { name: 'planner: Focus mode makes the weakest probe\'s exercise the day\'s main exercise about every other day (≈ 60 % of sets)', fn(ES, assert) {
     const E = ES.engine; let days = 0, far = 0, n = 0;

@@ -75,7 +75,8 @@ export const tests = [
       if (Math.round(dec.dials.talkers) === 0) { one++; assert.ok(dec.dials.tmr >= 0, 'planned ' + dec.dials.tmr + ' dB with one other voice'); }
       if (dec.focus === 'tmr' && !dec.anchor && !dec.warmup) edgeTmr++;
       assert.ok(Math.abs(dec.p - E.controller.pAt(lr, 'crowd', ck, act, dec.dials, zs)) < 1e-9);
-      assert.ok(Math.abs(dec.p - lr.predict('crowd', dec.dials, 0, { ctxKey: ck })) < 1e-9, 'the plan names the delivered setting');
+      // the learner's model at the planned setting, on the plan's calibrated scale (B-07)
+      assert.ok(Math.abs(dec.p - E.controller.calibrate(lr, 'crowd', lr.predict('crowd', dec.dials, 0, { ctxKey: ck }), dec.dials)) < 1e-9, 'the plan names the delivered setting');
     }
     assert.ok(one > 50, 'one-voice plans: ' + one);
     // levelFor stops a dial at its delivery limit and calls it saturated
@@ -96,7 +97,7 @@ export const tests = [
     while ((spec = E.flow.next(sc))) {
       const d = spec.setting.dials, dec = spec.meta.decision;
       assert.equal(d.tmr, 0);
-      const p = lr.predict('crowd', d, 0, { ctxKey: spec.meta.ctxKey, focus: spec.setting.focus });
+      const p = E.controller.calibrate(lr, 'crowd', lr.predict('crowd', d, 0, { ctxKey: spec.meta.ctxKey, focus: spec.setting.focus }), d);   // B-07: calibrated
       assert.ok(Math.abs(dec.p - Math.round(p * 1000) / 1000) < 1e-9, 'p ' + dec.p + ' vs ' + p);
       if (dec.planned !== undefined) changed++;
       E.flow.answer(sc, spec, { picks: spec.question.slots.map((s) => s.answer) });

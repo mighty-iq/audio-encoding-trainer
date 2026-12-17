@@ -37,9 +37,10 @@ export const tests = [
     assert.equal(lr.state.fmt[ck].s, 1, 'the ladder itself stays on its typed step after one such set');
     // the preview (planner) says the same
     assert.deepEqual(fmt(E, lr, 'echo', now, false), Object.assign({}, a), 'preview = set');
-    // Repair's typed step falls to its six-option step, which has room
+    // Repair's typed step falls to its six-option step, which has room (a typed offset that leaves no room even on the
+    // plan's calibrated scale, B-07: at zt 0.5 the calibrated typed plan has room)
     const rk = lr.ctxKey('repair', false);
-    lr.state.fmt[rk] = { s: 2, d: new Date(now.t - 3 * DAY).toDateString(), k: 0, z6: 0.15, n6: 0, zt: 0.5, nt: 0, at: 0 };
+    lr.state.fmt[rk] = { s: 2, d: new Date(now.t - 3 * DAY).toDateString(), k: 0, z6: 0.15, n6: 0, zt: 0.8, nt: 0, at: 0 };
     const r = fmt(E, lr, 'repair', now);
     assert.deepEqual([r.mode, r.n, r.step, r.fell], ['tap', 6, 'six', 'type'], 'Repair typed → six options: ' + JSON.stringify(r));
     // a player with room types
@@ -166,10 +167,11 @@ export const tests = [
     while ((spec = E.flow.next(sc))) {
       if (spec.meta.decision.planned !== undefined && !spec.setting.warmup) {
         const dl = spec.setting.dials, ck = 'far';
-        const typed = lr.predict('far', dl, 0, { ctxKey: ck, family: undefined, focus: spec.setting.focus, fmtZ: A.fmtZ(lr, ck, 'type'), gamma: A.P.typedGamma });
-        const tapped = lr.predict('far', dl, 0, { ctxKey: ck, focus: spec.setting.focus });
+        // on the plan's calibrated scale (B-07: flow.deliveredP applies controller.calibrate over the slots' floor)
+        const typed = E.controller.calibrate(lr, 'far', lr.predict('far', dl, 0, { ctxKey: ck, family: undefined, focus: spec.setting.focus, fmtZ: A.fmtZ(lr, ck, 'type'), gamma: A.P.typedGamma }), dl, A.P.typedGamma);
+        const tapped = E.controller.calibrate(lr, 'far', lr.predict('far', dl, 0, { ctxKey: ck, focus: spec.setting.focus }), dl);
         assert.ok(Math.abs(spec.meta.decision.p - Math.round(typed * 1000) / 1000) < 0.002, 'typed delivered p ' + spec.meta.decision.p + ' vs ' + typed);
-        assert.ok(tapped > typed + 0.03, 'a tapped prediction would be higher');
+        assert.ok(tapped > typed + 0.015, 'a tapped prediction would be higher: ' + tapped + ' vs ' + typed);
         seen++;
       }
       E.flow.answer(sc, spec, { typed: 'o0 o0', mode: 'type' });

@@ -5,7 +5,7 @@
 // accuracy after the first week. Targets (RV11b-science L8: which median): the signed median shift within ±0.5 step
 // (a bias: estimates that creep one way); the median |Δm| is reported, not a target (a posterior that tracks with drift
 // wanders about a step either way over 8 weeks: driftScale 1.5); worst dial reported; planned vs observed ±0.03.
-// Usage: node tests/sim/drift.mjs [--learners 24] [--days 56] [--type stalled] [--json out.json] [--assume k=v,…] [--plug-in]
+// Usage: node tests/sim/drift.mjs [--learners 24] [--days 56] [--type stalled] [--json out.json] [--assume k=v,…] [--plug-in] [--no-cal] [--cal ex=z,…]
 import fs from 'node:fs';
 import { loadEngine } from './load.mjs';
 import { makeLearner, respond, synthSpec, newDay, hear, trueTheta, ASSUME } from './learners.mjs';
@@ -71,7 +71,9 @@ export function drift({ learners = 24, days = 56, type = 'stalled', seed = 'drif
 
 if (process.argv[1] && process.argv[1].endsWith('drift.mjs')) {
   const as = {}; (opt('assume', '') || '').split(',').filter(Boolean).forEach((kv) => { const [k, v] = kv.split('='); as[k] = +v; });
-  const plug = args.includes('--plug-in'), tune = plug ? (E) => { E.model.plugIn = true; } : null;   // E.model.plugIn: M1 experiment
+  // E.model.plugIn: M1 experiment; --no-cal / --cal ex=z,…: B-07's per-exercise calibration off or overridden (controller.js)
+  const plug = args.includes('--plug-in'), noCal = args.includes('--no-cal'), cal = (opt('cal', '') || '').split(',').filter(Boolean).map((kv) => kv.split('='));
+  const tune = plug || noCal || cal.length ? (E) => { if (plug) E.model.plugIn = true; if (noCal) E.model.calib = false; cal.forEach(([ex, z]) => { E.model.cal = Object.assign({}, E.model.cal, { [ex]: +z }); }); } : null;
   const t0 = Date.now(), out = drift({ learners: +opt('learners', 24), days: +opt('days', 56), type: opt('type', 'stalled'), seed: opt('seed', 'drift'), assume: as, tune });
   out.secs = (Date.now() - t0) / 1000;
   if (opt('json', null)) fs.writeFileSync(opt('json'), JSON.stringify(out, null, 1));

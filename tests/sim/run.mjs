@@ -3,7 +3,7 @@
 // learner, path and plateau code. Most simulated trials use a synthetic spec with the fields the engine reads;
 // every 25th trial, and every Voices trial, uses the real generator.
 // Usage: node tests/sim/run.mjs [--seeds 10000] [--learners 200] [--days 60] [--modes edge,path,variety,focus]
-//        [--skip-checks] [--skip-sim] [--json out.json] [--salt s] [--room margin] [--plug-in] [--calib-detail] [--schedule 1.1|1.0] [--assume T=40,rove=0.5,sc=0.25,consol=1,b9=1]
+//        [--skip-checks] [--skip-sim] [--json out.json] [--salt s] [--room margin] [--plug-in] [--calib-detail] [--calib-why] [--no-cal] [--cal crowd=0.3,…] [--scene] [--schedule 1.1|1.0] [--assume T=40,rove=0.5,sc=0.25,consol=1,b9=1]
 //        [--mixed] (B-01: the answer box shows one typed question beside tapped ones, ES.engine.answers.uiMixed)
 //        [--compare] (Edge under the 1.0 and the 1.1 schedule, for several learner assumptions: time to +1 dB-eq,
 //        gain at the end, retention 30 days after the last session)
@@ -96,7 +96,12 @@ function trueIdx(ES, S, ex, ck, now) {
 
 // The model's p for a trial's delivered setting with every component at its posterior mean (no uncertainty), in the
 // trial's answer format (offset and slot floors): --calib-detail compares it with the plan's p (RV11b-science M1).
-const CALIB_DETAIL = flag('calib-detail');
+const CALIB_DETAIL = flag('calib-detail'), CALIB_WHY = flag('calib-why');
+// B-07 (M7 fix round): the synthetic specs carry no scene (flow applies scene.js only to real specs), so a set planned
+// with scene changes (1.2 A2–A5) eased trials by changes that never played: planned and observed both sat above the
+// edge. Scene planning is off here unless --scene (the 1.2 runs before this fix); scenes are simulated with real
+// stimuli in tests/sim/calib.mjs and tests/sim/surprise.mjs.
+const SCENE = flag('scene');
 function plugIn(E, lr, spec) {
   const ex = spec.ex, ck = spec.meta.ctxKey || lr.ctxKey(ex, false), dials = spec.setting.dials || {}, zs = lr.zStar(ex, ck), L = E.math.L, lg = E.math.logit;
   const act = lr.active(ex, { ctxKey: ck, family: lr.familyOf(ex, dials) }).filter((d) => typeof dials[d.id] === 'number');
@@ -117,9 +122,12 @@ function simMode(mode, sopt = {}) {
   if (opt('drift', null)) E.model.driftScale = +opt('drift', 1);
   if (opt('room', null) !== null && E.answers) E.answers.P.roomMargin = +opt('room');      // answers.setFormat's margin (H2)
   if (flag('plug-in')) E.model.plugIn = true;                                                // plans at the posterior means (M1 experiment)
+  // B-07: the plan's per-exercise calibration (controller.js calOf): --no-cal turns it off, --cal ex=z,… overrides it
+  if (flag('no-cal')) E.model.calib = false;
+  (opt('cal', '') || '').split(',').filter(Boolean).forEach((kv) => { const [ex, z] = kv.split('='); E.model.cal = Object.assign({}, E.model.cal, { [ex]: +z }); });
   const out = { mode, schedule, assume, learners: [], times: [], plateau: [], path: [], first: { n: 0, all: 0, maxNew: 0 }, variety: { diffVoice: 0, n: 0, diffFam: 0, nFam: 0 },
     focus: { dist: 0, farEdge: 0, farSets: 0, sets: 0 }, runs: { n: 0, short: 0, labelled: 0, trials: 0, perSetEx: [], dose: { days: 0, reached: 0 }, exPerSession: [] },
-    calib: {}, calibD: {}, condP: {}, typed: {}, fell: {}, target: E.model.target, floor: E.model.floor };
+    calib: {}, calibD: {}, calibW: {}, condP: {}, typed: {}, fell: {}, target: E.model.target, floor: E.model.floor };
   const lab = mode === 'focus' ? { weakest: 'rooms' } : null, targetEx = E.controller.hasTarget(lab) ? E.controller.PROBE_MAP[lab.weakest].ex : null;
   const ctrlNext = E.controller.next;
   E.controller.next = function (ex, ctx) { const t = performance.now(); const r = ctrlNext(ex, ctx); out.times.push(performance.now() - t); return r; };
@@ -154,7 +162,7 @@ function simMode(mode, sopt = {}) {
         for (const st of plan.sets) {
           out.focus.sets++; if (st.exId === 'far') out.focus.farSets++;
           const sc = E.flow.start(st.exId, { mode, learner: lr, seed: SALT + 'sim:' + li + ':' + sid + ':' + st.exId + ':' + sess.sets.length, headphones: S.headphones, kind: st.kind, hint: st.hint,
-            avoidVoices: st.avoidVoices, lab, synth, daysAway: st.daysAway, trials: st.trials, role: st.role });
+            avoidVoices: st.avoidVoices, lab, synth, daysAway: st.daysAway, trials: st.trials, role: st.role, scene: SCENE ? undefined : false });
           let spec, runLen = 0, prevC = null, prevKind = null, prevStage = null;
           while ((spec = E.flow.next(sc))) {
             const pre = CALIB_DETAIL && day >= 7 ? plugIn(E, lr, spec) : null;      // before the answer updates the posterior
@@ -193,6 +201,13 @@ function simMode(mode, sopt = {}) {
             // planned vs observed accuracy per exercise on edge trials (B9 check), planned p per mixed condition (R7 §13.5)
             if (day >= 7 && !setg.anchor && !setg.warmup && !spec.meta.decision.overnight) {
               const c = (out.calib[st.exId] = out.calib[st.exId] || { n: 0, p: 0, o: 0 }); c.n++; c.p += spec.meta.planned !== undefined ? spec.meta.planned : spec.meta.decision.p; c.o += res.prop;
+              // --calib-why (B-07, fix round M7): the same trials by what set their plan (first that applies): a review of a
+              // mastered level, a capped set, a saturated or floored plan, a held step carried by the primary dial, another
+              // trial of a run, an unscheduled edge trial
+              if (CALIB_WHY) {
+                const dq = spec.meta.decision, cat = setg.review ? 'review' : dq.capped ? 'capped' : dq.saturated ? 'saturated' : dq.floor ? 'floor' : dq.run && dq.primary ? 'held' : dq.run ? 'run' : 'plain';
+                const w = (out.calibW[st.exId + '|' + cat] = out.calibW[st.exId + '|' + cat] || { n: 0, p: 0, o: 0 }); w.n++; w.p += spec.meta.planned !== undefined ? spec.meta.planned : dq.p; w.o += res.prop;
+              }
               // --calib-detail (RV11b-science M1): the same trials planned without the switch cost, and at the posterior
               // means (no uncertainty in the components), by learner type
               if (CALIB_DETAIL && pre) {
@@ -318,6 +333,15 @@ function summarise(o) {
   if (o.mode === 'focus') s.focus = { farShareOfSets: r3(o.focus.farSets / Math.max(1, o.focus.sets)), distShareOfFarEdge: r3(o.focus.dist / Math.max(1, o.focus.farEdge)) };
   s.schedule = o.schedule;
   s.calibByEx = Object.fromEntries(Object.entries(o.calib).map(([ex, c]) => [ex, { n: c.n, planned: r3(c.p / c.n), observed: r3(c.o / c.n), gap: r3((c.o - c.p) / c.n) }]));
+  if (Object.keys(o.calibW).length) {
+    s.calibWhy = Object.fromEntries(Object.entries(o.calibW).sort().map(([k, c]) => [k, { n: c.n, share: r3(c.n / o.calib[k.split('|')[0]].n), planned: r3(c.p / c.n), observed: r3(c.o / c.n) }]));
+    // trials planned at the edge target (held steps, other run trials, unscheduled edge trials): B-07's target is their
+    // observed accuracy within ±0.02 of the target per exercise; reviews, capped sets, saturated and floored plans are
+    // easier (or harder) by design or by the dials' limits and stay in calibByEx
+    const eg = {};
+    Object.entries(o.calibW).forEach(([k, c]) => { const [ex, cat] = k.split('|'); if (!['held', 'run', 'plain'].includes(cat)) return; const e = (eg[ex] = eg[ex] || { n: 0, p: 0, o: 0 }); e.n += c.n; e.p += c.p; e.o += c.o; });
+    s.calibEdge = Object.fromEntries(Object.entries(eg).map(([ex, c]) => [ex, { n: c.n, planned: r3(c.p / c.n), observed: r3(c.o / c.n), offTarget: r3(c.o / c.n - o.target) }]));
+  }
   if (Object.keys(o.calibD).length) s.calibDetail = Object.fromEntries(Object.entries(o.calibD).map(([k, c]) => [k, { n: c.n, planned: r3(c.planned / c.n), p: r3(c.p / c.n),
     plugIn: r3(c.plug / c.n), observed: r3(c.o / c.n), sw: r3(c.sw / c.n), gap: r3((c.o - c.planned) / c.n), gapPlugIn: r3((c.o - c.plug) / c.n) }]));
   s.typedByEx = Object.fromEntries(Object.entries(o.typed).map(([ex, c]) => [ex, { trials: c.n, plannedShare: r3(c.planned / Math.max(1, c.n)), typedShare: r3(c.typed / Math.max(1, c.n)),

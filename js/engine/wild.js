@@ -8,10 +8,11 @@
      each player's own, eased to about 80 % predicted correct (the controller's target in mode 'wild'); the sets are
      learn:false, so the night never moves a dial, a stage or the level. wild.plan(weekKey, learner, opts) →
      {week, seed, version, target, sets: [{exId, n, label, flow: <flow.start options>}], kinds: {changes, events}}.
-   - E2 Storm (opt-in mode 'storm', planned like Edge): for an exercise past its first variety stage (its stage record
-     beyond 'blocked'), every change kind and template of the exercise mixed at random and a place switch rate of 1/2 or
-     1 drawn per set of ≥ 20 trials (scene.js); its trials train but never move the default record (no threshold,
-     stage gate or level: learner.update counts their exposure; E.evidence false). Elsewhere a Storm set plays as Edge. */
+   - E2 Storm (opt-in mode 'storm', planned like Edge): for an exercise whose measuring week is over and that is past
+     its first variety stage (its stage record beyond 'blocked'), every change kind and template of the exercise mixed
+     at random and a place switch rate of 1/2 or 1 drawn per set of ≥ 20 trials (scene.js); its trials train but never
+     move the default record (no threshold, stage gate or level: learner.update counts their exposure; E.evidence
+     false). Elsewhere a Storm set plays as Edge. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -21,6 +22,8 @@
     VERSION: 'n1',
     // R20 §5.3: 3–5 minutes; change kinds the player has met; p ≈ 1/2; eased to p ≈ 0.8; never moves training
     TARGET: 0.8, SWITCH_P: 0.5, CHANGE_P: 0.5, EVENT_RATE: 0.4,
+    // E2 Storm opens per exercise once its measuring week is over (the game's marks.P.measureDays)
+    MEASURE_DAYS: 7,
     // the stops (seeded order), each with its trials: about 4 minutes at dials.js secPerTrial
     STOPS: [['crowd', 12], ['far', 8], ['conversation', 2], ['echo', 4]], N_STOPS: 3,
     LABEL: { crowd: 'Many voices', far: 'Far and echoey', conversation: 'A conversation at the party', echo: 'A message in the noise' }
@@ -67,11 +70,24 @@
     });
     return out;
   }
-  /** Is a Storm set real Storm for this exercise (past its first variety stage)? */
+  /** Is a Storm set real Storm for this exercise: its measuring week is over (RV12-play M3; DECISIONS 2026-12-17 18:39
+      UTC: as Wild Night waits for a first exercise's week, each exercise opens on its own) and it is past its first
+      variety stage? Before that a Storm set plays as Edge, so a newcomer who makes Storm the standing mode still moves
+      their levels in the exercises they are measuring. */
   function stormy(lr, ex, ck) {
     var rec = lr.state.stage && lr.state.stage[(E.stage ? E.stage.recKey(ck, 'focus') : ck + '|focus')];
-    return !!rec && rec.s !== 'blocked';
+    return !!rec && rec.s !== 'blocked' && weekOver(lr, ex);
+  }
+  /** The exercise's measuring week is over: P.MEASURE_DAYS (the game's marks.P.measureDays) since its first training
+      day (dose.js day tallies; a day with scored practice); a 1.0 player's history counts as over (migrate.js v1days). */
+  function weekOver(lr, ex) {
+    var st = lr.state, D = E.dose;
+    if (((st.v1days || {})[ex] || 0) > 0) return true;
+    var days = D ? D.trainingDays(lr, ex, 1) : [];
+    if (!days.length) return false;
+    var first = D.dayMs(days[0]), today = D.dayMs(D.dayOf(lr));
+    return !!first && !!today && (today - first) / 86400000 >= P.MEASURE_DAYS - 0.5;   // (half a day: a DST change)
   }
 
-  E.wild = { P: P, plan: plan, changePlan: changePlan, stormy: stormy };
+  E.wild = { P: P, plan: plan, changePlan: changePlan, stormy: stormy, weekOver: weekOver };
 })(typeof window !== 'undefined' ? window : globalThis);

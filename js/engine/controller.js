@@ -49,13 +49,22 @@
   var FMT = null;
   function gOf(lr, ex, dl) { var g = FMT ? (typeof FMT.g === 'function' ? FMT.g(dl) : FMT.g) : null; return typeof g === 'number' ? g : lr.gammaOf(ex, dl); }
   /* B-07 (M7 fix round; RV12-science M7): the plan's accuracy is calibrated per exercise, a constant offset on the
-     hearing term (logits, dialMeta[ex].cal: positive = players do better than the uncalibrated model predicts), measured
-     on simulated mixed learners in Edge (tests/sim/run.mjs --calib-why; tests/sim/calib.mjs with surprises) so that
-     observed accuracy on edge trials lands at the target; anchors, warm-ups and the floor then mean what they say too.
-     The learner's own estimates and predictions (learner.js, the game's and the Lab's) are not calibrated.
-     E.model.calib === false turns it off (experiments). */
-  function calOf(ex) { var m = E.dialMeta[ex]; return M().calib !== false && m && typeof m.cal === 'number' && isFinite(m.cal) ? m.cal : 0; }
+     hearing term (logits, E.model.cal[ex] in dials.js: positive = players do better than the uncalibrated model
+     predicts), measured on simulated mixed learners in Edge (tests/sim/run.mjs --calib-why; tests/sim/calib.mjs on the
+     stimuli as built, with changes and surprises) so that observed accuracy on edge trials lands at the target; anchors,
+     warm-ups and the floor then mean what they say too. The learner's own estimates and predictions (learner.js, the
+     game's and the Lab's) are not calibrated. E.model.calib === false turns it off (experiments). */
+  function calOf(ex) { var md = M(), c = md.calib !== false && md.cal ? md.cal[ex] : 0; return typeof c === 'number' && isFinite(c) ? c : 0; }
   function zOn(F, z) { return z ? E.math.L(E.math.logit(Math.max(1e-9, Math.min(1 - 1e-9, F))) - z) : F; }
+  /** B-07: an accuracy from the learner's own model (lr.predict at a setting) on the plan's calibrated scale: the same
+      per-exercise offset on the hearing term over the guessing floor g (default: the learner's floor at `dials`). For
+      flow's p of a setting the generator delivered instead of the plan's (Conversation, Repair, Far, Voices relax). */
+  function calibrate(lr0, ex, p, dials, g) {
+    var c = calOf(ex);
+    if (!c || typeof p !== 'number' || !isFinite(p)) return p;
+    var gg = typeof g === 'number' ? g : E.lrOf(lr0).gammaOf(ex, dials || {}), lp = M().lapse, F = (p - gg) / Math.max(1e-6, 1 - gg - lp);
+    return F > 0 && F < 1 ? gg + (1 - gg - lp) * zOn(F, -c) : p;
+  }
   function pAt(lr, ex, ck, act, dials, zs) {
     var dl = dlv(ex, dials), F = 1;
     for (var i = 0; i < act.length; i++) F *= comp(lr, ex, act[i], dl[act[i].id], ck, zs);
@@ -642,5 +651,6 @@
   }
 
   E.controller = { supports: { pin: true }, exposureN: exposureN, famStats: famStats, next: next, levelFor: levelFor, pAt: pAt, equalShare: equalShare, comfortOf: comfortOf, chooseFamily: chooseFamily,
-    bandit: bandit, PROBE_MAP: PROBE_MAP, FAMILY_ORDER: FAMILY_ORDER, hasTarget: hasTarget, targetOf: targetOf, hardOf: hardOf, room: room };
+    bandit: bandit, PROBE_MAP: PROBE_MAP, FAMILY_ORDER: FAMILY_ORDER, hasTarget: hasTarget, targetOf: targetOf, hardOf: hardOf, room: room,
+    calOf: calOf, calibrate: calibrate };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -192,7 +192,14 @@
     missions: { gamma: 0, slots: 0, primary: null, setTrials: 0, secPerTrial: 0 }
   };
   // driftScale multiplies every dial's drift (1.5 tracked simulated learning best: docs/dev/progress/engine.md)
-  var MODEL = { target: 0.72, anchor: 0.9, warm: 0.85, floor: 0.65, lapse: 0.04, fc: 0.92, driftScale: 1.5 };
+  var MODEL = { target: 0.72, anchor: 0.9, warm: 0.85, floor: 0.65, lapse: 0.04, fc: 0.92, driftScale: 1.5,
+    // B-07 (M7 fix round; RV12-science M7): the plan's accuracy calibrated per exercise, logits added to the hearing
+    // term where the controller predicts (controller.js calOf; never in the learner's estimates): simulated mixed
+    // learners in Edge scored above the uncalibrated plan by 0.01–0.05 on edge trials (posterior spread and learning
+    // between updates: DECISIONS 2026-12-04 09:27 UTC). Tuned so that observed accuracy on trials planned at the edge
+    // lands within ±0.02 of the target per exercise (tests/sim/run.mjs --calib-why; tests/sim/calib.mjs, stimuli as
+    // built, with changes, with and without surprises; docs/dev/progress/fixP12.md).
+    cal: { crowd: 0.45, far: 0.23, strange: 0.18, repair: 0.30, echo: 0.05, seek: 0.15, voices: 0.19, conversation: 0 } };
 
   // Margins in dial units for the UI ("the other dials sit this far below your edge"); live dials do not count
   // among the typical dials (they stay at level 0 until their kind enters).

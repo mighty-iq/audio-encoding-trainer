@@ -284,7 +284,10 @@
       var recs = [record(lr, ex, sched.ck, 'focus')];
       Object.keys(sched.kinds || {}).forEach(function (k) { recs.push(record(lr, ex, sched.ck, k)); });
       if (ex === 'strange') recs.push(record(lr, ex, sched.ck, 'talker'));
-      recs.forEach(function (r) { roll(r, today); r.dn++; r.n++; });
+      // 1.2 (RV12-code M4; DECISIONS 2026-12-17 17:37 UTC): a Storm trial trains but never moves the default record, so
+      // it adds nothing to its stages' day and trial counts (the gates read them)
+      var stormT = !!(spec.meta && spec.meta.storm === true);
+      recs.forEach(function (r) { roll(r, today); if (!stormT) { r.dn++; r.n++; } });
       // switch cost: the residual on trials whose condition differs from the previous trial's (a confusable side)
       var rec = cd && sched.kinds && sched.kinds[cd.family] ? record(lr, ex, sched.ck, cd.family) : recs[0];
       var prev = set.prevCond, judged = rec.s !== 'blocked' && !(rec.s === 'runs' && rec.since === today);

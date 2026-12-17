@@ -12,14 +12,23 @@ function runSet(ES, ex, opts = {}, answer = () => true) {
 }
 
 export const tests = [
-  { name: 'edge: warm-ups first, anchors every 4th–5th trial, edge trials planned near p = 0.72', fn(ES, assert) {
+  { name: 'edge: warm-ups first, anchors every 4th–5th trial, edge trials planned near p = 0.72 (or saturated above it)', fn(ES, assert) {
     const { out } = runSet(ES, 'crowd', { trials: 60 }, (s, i, k) => k % 4 !== 1);
     assert.ok(out[0].setting.warmup && out[1].setting.warmup, 'first two trials are warm-ups');
     const edge = out.filter((s) => !s.setting.warmup && !s.setting.anchor), anchors = out.filter((s) => s.setting.anchor);
-    const pm = edge.reduce((a, s) => a + s.meta.decision.p, 0) / edge.length;
-    assert.ok(Math.abs(pm - 0.72) < 0.03, 'mean planned p ' + pm);
+    const mean = (a) => a.reduce((x, s) => x + s.meta.decision.p, 0) / a.length;
+    // B-07 (M7 fix round): with the plan's calibration a fixture beginner's Crowd edge lies beyond tmr's delivered 0 dB in
+    // this condition: those trials are flagged saturated and planned above the target, never below it
+    const sat = edge.filter((s) => s.meta.decision.saturated), free = edge.filter((s) => !s.meta.decision.saturated);
+    if (free.length >= 5) assert.ok(Math.abs(mean(free) - 0.72) < 0.03, 'mean planned p ' + mean(free));
+    sat.forEach((s) => assert.ok(s.meta.decision.p >= 0.72 - 0.01, 'saturated at ' + s.meta.decision.p));
     const share = anchors.length / out.filter((s) => !s.setting.warmup).length;
     assert.ok(share > 0.15 && share < 0.3, 'anchor share ' + share);
+    // exercises whose dials reach the edge: planned near the target
+    for (const ex of ['far', 'echo', 'strange']) {
+      const fe = runSet(ES, ex, { trials: 60 }, (s, i, k) => k % 4 !== 1).out.filter((s) => !s.setting.warmup && !s.setting.anchor);
+      assert.ok(Math.abs(mean(fe) - 0.72) < 0.03, ex + ' mean planned p ' + mean(fe));
+    }
   } },
   { name: 'edge: two misses in a row bring an anchor', fn(ES, assert) {
     const { out } = runSet(ES, 'far', { trials: 30 }, () => false);
@@ -50,8 +59,10 @@ export const tests = [
     assert.ok(out[2].meta.decision.coach && typeof out[2].meta.decision.coach.value === 'number');
   } },
   { name: 'pinned dials hold and the focus dial adapts', fn(ES, assert) {
-    const { out } = runSet(ES, 'crowd', { trials: 12, pin: { talkers: 1, similar: 1 }, focus: 'tmr' });
-    out.forEach((s) => { assert.equal(s.setting.dials.talkers, 1); assert.equal(s.setting.dials.similar, 1); });
+    // a condition whose edge lies inside tmr's delivered range for a fixture beginner (B-07: with the plan's calibration,
+    // two other voices of the same sex put it at tmr's 0 dB limit)
+    const { out } = runSet(ES, 'crowd', { trials: 12, pin: { talkers: 2, similar: 0 }, focus: 'tmr' });
+    out.forEach((s) => { assert.equal(s.setting.dials.talkers, 2); assert.equal(s.setting.dials.similar, 0); });
     assert.ok(new Set(out.map((s) => s.setting.dials.tmr)).size > 2);
     assert.equal(ES.engine.controller.supports.pin, true);
   } },
