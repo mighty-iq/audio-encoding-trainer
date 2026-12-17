@@ -47,7 +47,9 @@ export const tests = [
             evTrials++;
             assert.ok(typeof d.ev === 'number' && d.ev >= 0, 'a surprise trial of the night carries its cost in the plan: ' + JSON.stringify(d));
             assert.equal(m.ev.cost, d.ev, 'the event column carries the cost the plan paid');
-            // (a sound placed in the tail, after every key word, costs nothing: events.plan, M7 fix round C12-09)
+            // (a sound placed in the tail, after every key word, costs nothing: events.plan, M7 fix round C12-09; a player
+            // whose own event trials beat their plans can learn a cost of 0 at a rung, but these players have no event
+            // history, so every other event carries its rung's prior cost)
             if (m.ev.list.some((e) => e.how !== 'tail')) assert.ok(d.ev > 0, 'a surprise over or near the words is planned with its cost: ' + JSON.stringify(d));
           }
           if (!s.warmup && !s.anchor && !d.floor && !d.saturated) (m.ev ? rows.ev : d.scn ? rows.scn : rows.plain).push(m.planned);
