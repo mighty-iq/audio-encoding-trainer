@@ -2,7 +2,8 @@
    §7, R20 §6). Pure functions on trial rows (the `trials` record's arrays, ROW_V3: migrate.js) or plain objects
    {ex, planned, ev, ch, tags, prop}.
    - recovery.estimate(records, opts) → {costDb, lo, hi, n, logit, base, curve: [{bin, lag, n, acc, exp, shrunk}],
-     firstEvent: {costDb, lo, hi, n}, byEx: {ex: {…}}, source}: the cost of an event (or, with opts.source 'changes', of
+     firstEvent: {costDb, lo, hi, n}, byEx: {ex: {costDb, lo, hi, n, seFit, seBase, priorDb, priorSd, first?, …}},
+     source}: the cost of an event (or, with opts.source 'changes', of
      a scene change) on the words that start after it ("after" tags), in dB through each exercise's psychometric slope
      on its level dial, with an interval (opts.z, default 1.645: 90 %). Each word is expected to be right with the
      trial's planned accuracy without the event (planned + the event's planned cost, from the row's `ev`); the
@@ -102,11 +103,15 @@
       var beta = slopeOf(ex), bf = b.base.length ? shift(b.base, 0, 1) : { d: 0, se: 0 }, base = bf.d;
       var flat = opts.prior === false, pr = flat ? 0 : (P.PRIOR_DB[ex] || 2) * beta, ps = (flat ? P.FLAT_SD_DB : P.PRIOR_SD_DB) * beta;
       var adj = function (os) { return os.map(function (o) { return { eta: o.eta - base, y: o.y }; }); };
-      var fit = shift(adj(b.after), pr, ps), dB = fit.d / beta, se = Math.sqrt(fit.se * fit.se + bf.se * bf.se) / beta;
-      out.byEx[ex] = { costDb: r2(dB), lo: r2(dB - z * se), hi: r2(dB + z * se), n: b.after.length, logit: r3(fit.d), base: r3(base), baseSe: r3(bf.se), slope: beta };
+      // seFit: the fit's own posterior SD (the base taken as known); seBase: the base's SD in dB. lo/hi count both once;
+      // a reader that takes the prior back out (js/lab/recovery.js) works from seFit and adds seBase itself (RV12-science M2)
+      var fit = shift(adj(b.after), pr, ps), dB = fit.d / beta, seF = fit.se / beta, seB = bf.se / beta, se = Math.sqrt(seF * seF + seB * seB);
+      out.byEx[ex] = { costDb: r2(dB), lo: r2(dB - z * se), hi: r2(dB + z * se), n: b.after.length, logit: r3(fit.d), base: r3(base), baseSe: r3(bf.se), slope: beta,
+        seFit: r3(seF), seBase: r3(seB), priorDb: r2(pr / beta), priorSd: r2(ps / beta) };
       if (b.after.length) { pooled.num += dB / (se * se); pooled.den += 1 / (se * se); pooled.n += b.after.length; }
       if (b.first.length) {
-        var ff = shift(adj(b.first), pr, ps), fdB = ff.d / beta, fse = Math.sqrt(ff.se * ff.se + bf.se * bf.se) / beta;
+        var ff = shift(adj(b.first), pr, ps), fdB = ff.d / beta, fseF = ff.se / beta, fse = Math.sqrt(fseF * fseF + seB * seB);
+        out.byEx[ex].first = { costDb: r2(fdB), seFit: r3(fseF), n: b.first.length };
         pooledF.num += fdB / (fse * fse); pooledF.den += 1 / (fse * fse); pooledF.n += b.first.length;
       }
       b.after.forEach(function (o) {

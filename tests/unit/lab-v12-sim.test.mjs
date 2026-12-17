@@ -19,6 +19,25 @@ function community(ES, k, label, cfg, week) {
 }
 
 export const tests = {
+  'RV12-science M2: the data-only part counts the base variance once (the fit\'s SD and the base\'s SD in quadrature); non-learners\' change z-scores have SD near 1'(ES, assert) {
+    const R = ES.lab.recovery, E = ES.engine.recovery;
+    const rows = trainingRows(ES, { seed: 'm2-once', player: 1, weeks: 4, t0: T0, cost: 0.9, costEnd: 0.9, logit: true });
+    const f = E.estimate(rows, { prior: false, z: 1.645 }), b = f.byEx.crowd, d = R.dataOnly(f);
+    assert.ok(b.seFit > 0 && b.seBase > 0, 'the engine reports the fit\'s SD and the base\'s SD apart');
+    assert.ok(Math.abs(d.se - Math.sqrt(b.seFit * b.seFit + b.seBase * b.seBase)) <= 0.011, 'SD ' + d.se + ' = √(' + b.seFit + '² + ' + b.seBase + '²)');
+    assert.ok(Math.abs(d.costDb - b.costDb) <= 0.011, 'one exercise: the data-only cost is the flat fit\'s');
+    // the shrunk estimate's interval counts the base once too (its half-width over z, against the fit with the prior)
+    const s = E.estimate(rows, { z: 1.645 }).byEx.crowd;
+    assert.ok(Math.abs((s.hi - s.lo) / (2 * 1.645) - Math.sqrt(s.seFit * s.seFit + s.seBase * s.seBase)) <= 0.011);
+    const zs = [];
+    for (let p = 0; p < 3 * N; p++) {
+      const m = meterAt(ES, trainingRows(ES, { seed: 'm2-z', player: p, weeks: 10, t0: T0, cost: 0.9, costEnd: 0.9, logit: true }), 10, T0);
+      if (m.change.d !== null) zs.push(m.change.d / m.change.se);
+    }
+    const mz = zs.reduce((a, x) => a + x, 0) / zs.length, sz = Math.sqrt(zs.reduce((a, x) => a + (x - mz) ** 2, 0) / zs.length);
+    console.log('    no gain: change z at week 10, mean ' + mz.toFixed(2) + ', SD ' + sz.toFixed(2) + ' (' + zs.length + ' players)');
+    assert.ok(zs.length >= 2 * N && sz >= 0.7 && sz <= 1.15 && Math.abs(mz) < 0.5, 'calibrated: SD ' + sz.toFixed(2) + ', mean ' + mz.toFixed(2));
+  },
   'pooled data: a real 10-point gain reads "smaller" by week 6 in nearly every simulated community of 20 players; no gain never does'(ES, assert) {
     const C = Math.max(4, Math.round(N / 3)), gain = { cost: 0.2, costEnd: 0.1, gainWeeks: 4 }, none = { cost: 0.2, costEnd: 0.2 };
     let hit = 0, false1 = 0;
