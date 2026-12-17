@@ -267,7 +267,8 @@
       D.addInto(L, ch[0], 0); D.addInto(R, ch[1], 0); D.addInto(L, w[0], pre, gr); D.addInto(R, w[1], pre, gr);
       ch = [L, R];
     }
-    // level: the loudest 0.4 s of what the trial plays (up to its end as it would be without a pause)
+    // level: the loudest 0.4 s of what the trial plays (up to its end as it would be without a pause; dynLayer lowers an
+    // event whose pause let a louder part in, so it is never delivered above what was asked)
     var S = D.powerPrefix(ch), hear = Math.max(Math.round(E.win * sr), Math.min(ch[0].length, c.dyn.e1 - (Math.round(ev.at * sr) - pre)));
     var loud = D.loudest(ch, sr, E.win, S.subarray(0, hear + 1)), peak = Math.max(D.peak(ch[0].subarray(0, hear)), D.peak(ch[1].subarray(0, hear)));
     var asked = +ev.db || 0, db = Math.max(E.dbMin, Math.min(E.dbMax, asked));
@@ -461,6 +462,16 @@
     X.ev.forEach(function (e) {
       e.g = e.gU * D.db2g(X.tRel - X.vRel); e.db0 = 10 * Math.log10(e.ms * e.g * e.g) - c.outDb;
       var m = e.ch[0].length, a0 = e.off, i0 = Math.max(0, -a0), i1 = Math.max(i0, Math.min(m, n - a0)), over = a0 + m > n;
+      // never above what was asked over the voice: a pause may let a louder part of a long event into the trial (M7),
+      // so its level is the loudest 0.4 s of the part the final trial plays
+      if (i1 - i0 > Math.round(E.win * sr)) {
+        var lz = D.loudest([e.ch[0].subarray(i0, i1), e.ch[1].subarray(i0, i1)], sr, E.win), want = Math.max(E.dbMin, Math.min(E.dbMax, e.asked));
+        if (lz.ms > 0) {
+          var dl = 10 * Math.log10(lz.ms * e.g * e.g) - c.outDb - X.tRel;
+          if (dl > want + 0.01) e.g *= D.db2g(want - dl);
+          e.db0 = 10 * Math.log10(lz.ms * e.g * e.g) - c.outDb;
+        }
+      }
       // the peak cap holds over everything the final trial plays (a pause may have let more of the event in)
       var pk = Math.max(D.peak(e.ch[0].subarray(i0, i1)), D.peak(e.ch[1].subarray(i0, i1)));
       if (pk * e.g > e.cap) { e.dbFix = 20 * Math.log10(e.cap / pk / e.g); e.g = e.cap / pk; }
