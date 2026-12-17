@@ -69,7 +69,8 @@
   function leftOut(exId) {
     var L = ES.data && ES.data.singleLeftOut, xs = L && L.ex && Array.isArray(L.ex[exId]) ? L.ex[exId] : null;
     if (!xs || !xs.length) return null;
-    return U.el('p', { class: 'hint', 'data-left-out': exId }, 'To fit in one file, this offline copy leaves out ' + listing(xs.map(function (w) { return String(w).replace(/\bsynthesi[sz]ed\b/g, 'simulated'); })) + ' here; the web version has them.');
+    // short (the first card a new player reads carries it); About gives the whole note
+    return U.el('p', { class: 'hint', 'data-left-out': exId }, 'Web only, not in this file: ' + listing(xs.map(function (w) { return String(w).replace(/\bsynthesi[sz]ed\b/g, 'simulated'); })) + '.');
   }
   /** fix3-ui (FRESH-A M5): every exercise one tap away from the top of the list (Conversation was the 8th card). */
   function jumps(ids) {
