@@ -93,6 +93,25 @@ export const tests = {
     assert.deepEqual(ES.lab.storyKinds(null, {}, 'soft'), ['siren', 'horn', 'impact'], 'Story through surprises at Soft: Soft kinds only');
     assert.deepEqual(ES.lab.storyKinds(null, {}, 'full'), ['siren', 'horn', 'alarm', 'impact', 'jump']);
   },
+  'FRESH-12 H2 Through: a run answered by guessing measures nothing (no value, no edge, set aside by the runner); real listeners, weak ones included, are never caught by it'(ES, assert) {
+    const P = ES.lab.P12.through;
+    for (let form = 0; form < 4; form++) {
+      // a listener who hears nothing: a random word in every column (one in ten right)
+      const r = ES.core.rng('guess:' + form);
+      const { fin } = drive(ES, 'through', form, { heldKinds: KINDS }, (t) => ({ picks: t.ui.columns.map((c) => c.options[Math.floor(r.next() * c.options.length)]) }), 'guess:' + form);
+      assert.equal(fin.est.m, null, 'no value from guessing'); assert.equal(fin.edge, null, 'and no "or better"');
+      assert.ok(fin.unmeasured && fin.unmeasured.why === 'chance' && fin.unmeasured.n >= P.chanceMin, JSON.stringify(fin.unmeasured));
+      assert.equal(fin.extra.unmeasured, 'chance');
+    }
+    let caught = 0, weakCaught = 0;
+    for (let p = 0; p < 120; p++) {
+      if (throughListener(ES, { seed: 'h2', player: p, form: p % 4, cost: 4 }).fin.unmeasured) caught++;
+      // a weak listener who needs the voice well above the other one (threshold +6 dB, shallow slope) still hears it
+      if (throughListener(ES, { seed: 'h2w', player: p, form: p % 4, cost: 4, th: 6, slope: 0.05 }).fin.unmeasured) weakCaught++;
+    }
+    assert.equal(caught, 0, 'real listeners never read as guessing: ' + caught);
+    assert.ok(weakCaught <= 2, 'weak listeners almost never: ' + weakCaught + '/120');
+  },
   'RV12-science M5 New places on screen: a verdict under the claim rule or "no change seen", always with the likely range; never a bare gain'(ES, assert) {
     const X = ES.lab.exporter;
     assert.equal(X.showRun('newplace', { est: { m: 12, s: 18 } }), 'no change seen');

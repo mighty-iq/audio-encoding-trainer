@@ -101,8 +101,9 @@
         ' Check-ins, practice included, give no right-or-wrong feedback: just your best answer each time.' : 'No right-or-wrong feedback during check-ins: just your best answer each time.'),
       def.id === 'open' ? u.el('p', { class: 'hint', 'data-lab-left': '' }, openLeft()) : null,
       def.id === 'diary' ? null : u.el('p', { class: 'hint' }, 'Sound: ' + (hp ? 'headphones' : 'speaker') + '. Use the same setup each time; a quiet spot helps.'),
-      def.events ? u.el('p', { class: 'hint', 'data-lab-events-note': '' }, 'Sudden sounds come in some trials, never announced. The Stop button above ends the check-in between trials; nothing is saved then.') : null,
-      ES.ui.button(def.id === 'diary' ? 'Start the diary' : 'Start', { kind: 'primary', wide: true, attrs: { 'data-lab-start': '' }, onClick: begin })
+      def.events ? u.el('p', { class: 'hint', 'data-lab-events-note': '' }, 'Sudden sounds come in some trials, never announced. Between trials a Stop button at the top ends the check-in; nothing is saved then.') : null,
+      ES.ui.button(def.id === 'diary' ? 'Start the diary' : 'Start', { kind: 'primary', wide: true, attrs: { 'data-lab-start': '' }, onClick: begin }),
+      backButton(false)   // FRESH-12 M6: never a dead end
     ]);
     // 1.2: what the probe reads from the record (held-out kinds and places, the dose block, surprise settings)
     cur.ctx = {};
@@ -154,7 +155,7 @@
   function stopEvents() {
     if (!cur || cur.state === 'done' || cur.state === 'intro') return;
     stopVis(false);
-    endUnsaved('You stopped the check-in, so nothing was saved. Sudden sounds in training are unchanged: Settings › Surprises turns them down or off.');
+    endUnsaved('You stopped the check-in, so nothing was saved. Sudden sounds in training are unchanged: Settings › Surprises turns them down or off.', true);
   }
   /** Resolves true when the audio context runs (tries to resume a suspended one first). */
   function running() {
@@ -312,16 +313,19 @@
       var wk = u.weekKey(cur.t0), items = def.items.map(function (it) { var v = fin.extra.ratings[it.id]; return { id: it.id, v: v >= 1 && v <= 5 ? v : null }; });
       saved = ES.core.store.update('diary', function (d) { d.entries = (d.entries || []).filter(function (e) { return e.week !== wk; }).concat([{ week: wk, at: cur.t0, items: items }]); });
     } else {
+      // FRESH-12 H2: a run that measured nothing (Through: the voice was not followed even without a sound) is kept as
+      // set aside (aborted), so it is never a practice run, a baseline or a trend point, and closes nothing
+      var none = !!fin.unmeasured;
       var rec = { id: u.uid('run'), probe: def.id, form: cur.form, seed: cur.seed, at: cur.t0, end: now, practice: !!cur.practice, kind: cur.kind,
-        proc: cur.run.proc || def.proc, est: fin.est, n: fin.n, unit: def.unit, trials: fin.trials, extra: fin.extra, edge: fin.edge || null, hp: cur.hp, aborted: false };
+        proc: cur.run.proc || def.proc, est: none ? { m: null, s: null } : fin.est, n: fin.n, unit: def.unit, trials: fin.trials, extra: fin.extra, edge: none ? null : fin.edge || null, hp: cur.hp, aborted: none };
       if (fin.items) rec.items = fin.items;           // E5: the sentences heard, never given again
       if (cur.dev) rec.dev = cur.dev;                 // E3: response times compare within one device
       if (cur.spatial) rec.spatial = cur.spatial;
       saved = R().add(rec);
-      ES.hooks.emit('lab:run', { probe: def.id, est: fin.est, practice: !!cur.practice, kind: cur.kind });
+      if (!none) ES.hooks.emit('lab:run', { probe: def.id, est: fin.est, practice: !!cur.practice, kind: cur.kind });
       // 1.2 C6 (engine composure.js): a measured Through run after a full block of surprise sessions is the block's
       // held-out check; the next block starts
-      if (def.id === 'through' && saved && !cur.practice && cur.ctx && cur.ctx.block && cur.ctx.block.due) {
+      if (def.id === 'through' && saved && !none && !cur.practice && cur.ctx && cur.ctx.block && cur.ctx.block.due) {
         try { var C = ES.engine && ES.engine.composure, lr = L.learner && L.learner(); if (C && lr) { C.checked(lr); if (lr.save) lr.save(); } } catch (e) { report(e); }
       }
     }
@@ -329,6 +333,7 @@
     ES.ui.inSet = cur.prevInSet;
     root.document.documentElement.classList.remove('in-trial');
     cur.state = 'done';
+    if (fin.unmeasured) { notMeasured(fin.unmeasured, saved); return; }
     var tr = def.id === 'diary' ? R().trend('diary') : R().trend(def.id), after = L.schedule(R().state(now)).baseline.complete;
     cur.done = cur.done.concat([{ probe: def.id, m: fin.est.m, s: fin.est.s, practice: !!cur.practice }]);
     var value = fin.est.m == null ? 'No items answered' : cap(L.exporter.showRun(def.id, { est: fin.est })), invites = u.el('div', { class: 'invites' });
@@ -339,7 +344,7 @@
     panel([
       u.el('p', { class: 'eyebrow mono' }, def.name + ' · ' + (cur.practice ? 'practice run' : KIND[cur.kind] || 'run') + (saved ? ' · saved' : ' · not saved on this device')),
       u.el('h1', { 'data-autofocus': '' }, [u.el('span', { class: 'mono' }, (edgeWord ? 'about ' : '') + value + edgeWord), margin ? u.el('span', { class: 'hint' }, margin) : null]),
-      fin.est.m != null && def.id !== 'diary' ? u.el('p', { 'data-lab-better': '' }, def.id === 'newplace' ? placeLine(fin) : betterLine(def, fin.est.m)) : null,
+      fin.est.m != null && def.id !== 'diary' ? u.el('p', { 'data-lab-better': '' }, def.id === 'newplace' ? placeLine(fin) : def.id === 'through' ? throughLine(fin.est.m) : betterLine(def, fin.est.m)) : null,
       u.el('p', null, line),
       fin.edge ? u.el('p', { class: 'hint', 'data-lab-edge': fin.edge }, fin.edge === 'top' ? 'You reached the far end of this check-in’s range: your true value may be better still.'
         : 'This run reached the easiest setting this check-in has, so the result is only approximate.') : null,
@@ -351,6 +356,25 @@
   }
   function cap(t) { return String(t).charAt(0).toUpperCase() + String(t).slice(1); }
   /** FRESH-B M4: which way is better, in words, with what this result means where the probe says it plainly. */
+  /** FRESH-12 H2: a run that measured nothing: said plainly, with what to try, and only a way back to the Lab. */
+  function notMeasured(why, saved) {
+    var u = U(), k = why && why.k != null ? why.k : null, n = why && why.n != null ? why.n : null;
+    panel([u.el('p', { class: 'eyebrow mono' }, cur.def.name + ' · not measured'), u.el('h1', { 'data-autofocus': '', 'data-lab-unmeasured': why && why.why || 'yes' }, 'Not measured'),
+      u.el('p', null, 'Even without a sudden sound, about as many words were right as guessing gives' + (k !== null && n ? ' (' + k + ' of ' + n + ')' : '') +
+        ', so this run cannot show what a sudden sound costs you. Nothing was added to your results.'),
+      u.el('p', { class: 'hint' }, 'Try a quieter spot, headphones or a little more volume, then start the check again from the Lab.'),
+      backButton(true)]);
+  }
+  /** The way out of a check-in: back to the Lab (primary when it is the only button). */
+  function backButton(primary) {
+    return ES.ui.button('Back to the Lab', { kind: primary ? 'primary' : null, wide: true, attrs: { 'data-lab-back': '' }, onClick: function () { abort(); } });
+  }
+  /** FRESH-12 L16: what Through's number is. */
+  function throughLine(m) {
+    var v = Math.round(Math.abs(m) * 10) / 10;
+    return 'Lower is better: ' + (m > 0.05 ? 'with a sudden sound the voice had to be ' + v + '\u00a0dB louder against the other voice to keep up than without one.'
+      : m < -0.05 ? 'with a sudden sound the voice could be ' + v + '\u00a0dB quieter against the other voice than without one.' : 'a sudden sound made no difference to how loud the voice had to be.');
+  }
   /** New places (RV12-science M5): what the run's verdict means, never a bare gain. */
   function placeLine(fin) {
     var x = fin.extra || {}, v = L.placeVerdict ? L.placeVerdict(fin.est).verdict : 'none';
@@ -373,7 +397,15 @@
 
   // ---- pause and abort (M7: one replay per trial after a pause; a second pause while it plays voids the trial)
   function openPause() {
-    if (!cur || cur.state === 'done' || cur.state === 'intro' || ES.ui.sheetOpen()) return;
+    if (!cur || ES.ui.sheetOpen()) return;
+    // FRESH-12 M6: on the intro and after a run the Pause control offers the way back (nothing is playing or open)
+    if (cur.state === 'done' || cur.state === 'intro') {
+      var intro0 = cur.state === 'intro';
+      ES.ui.sheet({ title: intro0 ? 'Not started' : 'Run over', body: intro0 ? 'Nothing has started, so nothing is lost.' : 'This run is over; the screen behind says what was kept.',
+        actions: [{ label: 'Back to the Lab', value: 'back', attrs: { 'data-lab-pause-back': '' } }, { label: intro0 ? 'Stay' : 'Close', kind: 'primary', value: 'stay', attrs: { 'data-lab-pause-stay': '' } }] })
+        .closed.then(function (v) { if (v === 'back' && cur) abort(); });
+      return;
+    }
     var wasListening = cur.state === 'listen' || cur.state === 'loading' || cur.state === 'cue';
     var heard = cur.state === 'listen' && !!cur.trial && Date.now() - (cur.playAt || 0) > 500;
     if (wasListening) { stopSound(); cur.state = 'paused'; }
@@ -400,14 +432,17 @@
     if (cur.run && cur.run.redraw) cur.run.redraw();
     loop();
   }
-  function endUnsaved(text) {
-    var u = U();
+  /** stopped: the player stopped the sudden sounds, so the way out is back to the Lab, never on to the next part
+      (FRESH-12 M6, L13); other unsaved ends offer the next part and the way back. */
+  function endUnsaved(text, stopped) {
+    var u = U(), nx = cur.items[cur.i + 1] && L.probes[cur.items[cur.i + 1].probe];
     stopSound();
     stopVis(false);
     cur.state = 'done';
     ES.ui.inSet = cur.prevInSet;
     root.document.documentElement.classList.remove('in-trial');
-    panel([u.el('p', { class: 'eyebrow mono' }, cur.def.name + ' · not saved'), u.el('h1', { 'data-autofocus': '' }, 'Run set aside'), u.el('p', { 'data-lab-unsaved': '' }, text), nextButton()]);
+    panel([u.el('p', { class: 'eyebrow mono' }, cur.def.name + ' · not saved'), u.el('h1', { 'data-autofocus': '' }, 'Run set aside'), u.el('p', { 'data-lab-unsaved': '' }, text),
+      stopped ? backButton(true) : nextButton(), !stopped && nx ? backButton(false) : null]);
   }
   function abort() {
     stopSound();

@@ -56,6 +56,10 @@
       // with word slopes 4–15 %/dB (900 runs: error SD 2.14 dB against a posterior 2.99 dB; steep listeners 0.55, shallow
       // ones 0.9 of it). The trend (stats.trend) refines it from the player's own runs.
       sdScale: 0.72,
+      // FRESH-12 H2: a run whose quiet track (no sound) has at most chanceMax of its scored words right, over at least
+      // chanceMin words, measured nothing (ten words a column: guessing gets about one in ten; a guessing run of 14
+      // quiet trials passes 0.25 about once in a hundred); it is set aside, never a best-end baseline
+      chanceMax: 0.25, chanceMin: 12,
       az: [45, 180],            // degrees away from the voice (R18 §8.4); mono render: panned on speakers
       otherLead: [-0.05, 0.05], // s, the other voice's start against the voice to follow (ours)
       perCond: 14,              // trials per track (Space's design; R18 §6.4: about 28 trials, 4.5 min)
@@ -228,7 +232,7 @@
           audio: audio, ui: { kind: 'matrix', columns: cols, cue: Name, prompt: 'What did ' + Name + ' say?' }, answer: tgt.words.slice(1),
           meta: { probe: true, items: tgt.words, voices: [v, o], form: form, cond: cond, anchor: j, kind: kind, others: [oth.words.slice(1)], synthetic: M.synthetic(v) } };
       };
-      var before = { ev: [0, 0], none: [0, 0] }, masked = 0, lags = [], intrTotal = 0, delivered = 0;
+      var before = { ev: [0, 0], none: [0, 0] }, scored = { ev: [0, 0], none: [0, 0] }, masked = 0, lags = [], intrTotal = 0, delivered = 0;
       run.record = function (trial, resp) {
         var picks = (resp && resp.picks) || [], ans = trial.answer, j = trial.meta.anchor, from = j - 1, other = trial.meta.others[0] || [];
         var isEv = trial.cond === 'ev', ev = isEv ? deliveredEvent(trial) : null, tags = null, k = 0, n = 0, bk = 0, bn = 0, intr = 0, mk = 0, lag = null;
@@ -247,7 +251,7 @@
           if (tags && tags[a] === 'masked') { mk++; return; }
           n++; if (right) k++;
         });
-        if (n) tracks[trial.cond].record(trial.level, k, n);
+        if (n) { tracks[trial.cond].record(trial.level, k, n); scored[trial.cond][0] += k; scored[trial.cond][1] += n; }
         before[isEv ? 'ev' : 'none'][0] += bk; before[isEv ? 'ev' : 'none'][1] += bn;
         masked += mk; intrTotal += intr; if (lag !== null) lags.push(lag);
         run.log.push([trial.i, trial.level, k, n, isEv ? 1 : 0].concat(K.tail(resp, K.matrixCode(trial.meta.items)),
@@ -257,14 +261,17 @@
       };
       run.progress = function () { return { i: run.i, n: def.n }; };
       run.finish = function () {
-        var a = tracks.none.estimate(), b = tracks.ev.estimate();
+        var a = tracks.none.estimate(), b = tracks.ev.estimate(), P = P12.through, q = scored.none;
         var edge = b.atEdge === 'lo' || a.atEdge === 'hi' ? 'top' : a.atEdge || b.atEdge ? 'bottom' : null;
         var pr = function (x) { return x[1] ? r2(x[0] / x[1]) : null; };
         lags.sort(function (p, q) { return p - q; });
-        return { est: { m: r2(b.m - a.m), s: r2(P12.through.sdScale * Math.sqrt(a.s * a.s + b.s * b.s)) }, n: run.i, trials: run.log, edge: edge,
+        // FRESH-12 H2: no sound and still about guessing: nothing was measured (the runner sets the run aside)
+        var chance = q[1] >= P.chanceMin && q[0] / q[1] <= P.chanceMax;
+        var est = chance ? { m: null, s: null } : { m: r2(b.m - a.m), s: r2(P.sdScale * Math.sqrt(a.s * a.s + b.s * b.s)) };
+        return { est: est, n: run.i, trials: run.log, edge: chance ? null : edge, unmeasured: chance ? { why: 'chance', k: q[0], n: q[1] } : null,
           extra: { ev: r2(b.m), none: r2(a.m), evS: r2(b.s), noneS: r2(a.s), evSlope: r3(b.slope), noneSlope: r3(a.slope), beforeEv: pr(before.ev), beforeNone: pr(before.none), masked: masked,
             intrusions: intrTotal, lagMed: lags.length ? lags[lags.length >> 1] : null, delivered: delivered, db: P12.through.db, rate: 0.5,
-            kinds: run.kinds.slice(), mode: opts.mode || null, block: opts.block || null } };
+            kinds: run.kinds.slice(), mode: opts.mode || null, block: opts.block || null, quiet: pr(scored.none), quietN: scored.none[1], unmeasured: chance ? 'chance' : null } };
       };
       return run;
     }

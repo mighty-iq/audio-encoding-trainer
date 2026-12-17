@@ -27,8 +27,18 @@ FIT = """() => { const d = document.querySelector('[data-lab-done]'), se = docum
 STOP_VIS = "() => { const b = document.querySelector('[data-lab-stop]'); return b ? getComputedStyle(b).visibility : null; }"
 
 
-def drive(p, until_runs=None, timeout=240, first=None):
-    """Answer matrix trials through the real buttons until the result panel; first(page) runs at the first answer."""
+def guess_trial(p):
+    """A listener who hears nothing: a wrong word in every column (FRESH-12 H2), through the real buttons."""
+    t = C.runner_state(p)['trial']
+    for ci, w in enumerate(t['answer']):
+        word = p.evaluate('(ci) => ES.lab.runner.state().trial.ui.columns[ci].options.find((o) => o !== ES.lab.runner.state().trial.answer[ci])', ci)
+        p.locator('.lab-key[data-col="%d"][data-word="%s"]' % (ci, word)).click()
+    p.locator('[data-lab-done]').click()
+
+
+def drive(p, until_runs=None, timeout=240, first=None, guess=False):
+    """Answer matrix trials through the real buttons until the result panel; first(page) runs at the first answer;
+    guess: every word wrong."""
     n = 0
     for _ in range(80):
         p.wait_for_function("() => { const s = ES.lab.runner.state(); return !s || ['answer', 'done', 'error'].includes(s.state); }", timeout=timeout * 1000)
@@ -39,7 +49,10 @@ def drive(p, until_runs=None, timeout=240, first=None):
             raise AssertionError('runner error: ' + p.inner_text('.trial-host')[:200])
         if n == 0 and first:
             first(p)
-        C.answer_trial(p, st, right=(st['trial']['i'] % 3) != 0)
+        if guess:
+            guess_trial(p)
+        else:
+            C.answer_trial(p, st, right=(st['trial']['i'] % 3) != 0)
         n += 1
         p.wait_for_function('(i) => { const s = ES.lab.runner.state(); return !s || s.state === "done" || !s.trial || s.trial.i !== i; }', arg=st['trial']['i'], timeout=timeout * 1000)
     raise AssertionError('the check-in did not finish')
@@ -141,7 +154,48 @@ def t_through_stop(browser, base, rel, ctx):
     txt = p.inner_text('[data-lab-unsaved]')
     saved = p.evaluate("() => (ES.core.store.get('lab').runs || []).filter(r => r.probe === 'through').length")
     checks.ok('nothing was saved' in txt and saved == 0, 'Stop ends the Through check-in, nothing saved', txt[:200])
+    # FRESH-12 M6, L13: after a stop the way out is back to the Lab, never on to the next part
+    checks.ok(p.locator('[data-lab-back]').count() == 1 and p.locator('[data-lab-next]').count() == 0, 'after Stop: Back to the Lab, no "Next"')
     shot(p, 'v12-through-stopped')
+    p.locator('[data-lab-pause]').click()
+    p.wait_for_selector('[data-lab-pause-back]')
+    checks.ok(True, 'after Stop the Pause control offers the way back')
+    p.locator('[data-lab-pause-back]').click()
+    C.wait_for(p, "() => location.hash.indexOf('lab') >= 0 && !ES.lab.runner.state()", timeout=10000)
+    checks.ok(True, 'and it leads back to the Lab')
+    p.context.close()
+
+
+def t_through_guess(browser, base, rel, ctx):
+    """FRESH-12 H2 and M6: a run answered by guessing reads as no measurement and is never a baseline; the intro has a
+    way back and so has its Pause control."""
+    checks, tab, shot = ctx['checks'], ctx['tab'], ctx['shot']
+    t = tab(browser, base, rel, viewport=(390, 844), records={'log': C.session_log(1)})
+    p = t.page
+    p.evaluate(SURPRISE_ON, 'full')
+    C.go(p, 'report', {'probe': 'through'})
+    p.locator('[data-lab-run-now=through]').click()
+    p.wait_for_selector('[data-lab-start]')
+    checks.ok(p.locator('.lab-panel [data-lab-back]').count() == 1, 'the intro has Back to the Lab')
+    p.locator('[data-lab-pause]').click()
+    p.wait_for_selector('[data-lab-pause-back]')
+    checks.ok(True, 'Pause on the intro offers the way back')
+    p.locator('[data-lab-pause-stay]').click()
+    p.wait_for_timeout(300)
+    p.locator('[data-lab-start]').click()
+    try:
+        n = drive(p, guess=True)
+    except Exception as e:  # noqa: BLE001
+        checks.ok(False, 'a guessed Through run ends', repr(e)[:300]); shot(p, 'fail-v12-through-guess'); p.context.close(); return
+    panel = p.inner_text('.lab-panel')
+    checks.ok(n == 28 and p.locator('[data-lab-unmeasured]').count() == 1 and 'Not measured' in panel and 'or better' not in panel, 'a guessed run reads "Not measured", never a best-end value', panel[:300])
+    checks.ok(p.locator('[data-lab-back]').count() == 1 and p.locator('[data-lab-next]').count() == 0, 'and offers only the way back')
+    shot(p, 'v12-through-guess')
+    got = p.evaluate("""() => { const runs = (ES.core.store.get('lab').runs || []).filter(r => r.probe === 'through'), t = ES.lab.schedule.through(ES.lab.records.state());
+      return { n: runs.length, aborted: runs.map(r => !!r.aborted), m: runs.map(r => r.est && r.est.m), why: runs.map(r => r.extra && r.extra.unmeasured), due: t && t.due && t.due.title,
+        trend: ES.lab.records.runsOf(ES.lab.records.all(), 'through').length }; }""")
+    checks.ok(got['n'] == 1 and got['aborted'] == [True] and got['m'] == [None] and got['why'] == ['chance'] and got['trend'] == 0 and got['due'] == 'Through: your baseline',
+              'kept as set aside: no practice, no baseline, no trend point; the baseline card stays', json.dumps(got))
     p.context.close()
 
 
@@ -293,4 +347,5 @@ def t_desktop(browser, base, rel, ctx):
         p.context.close()
 
 
-SUITES = [('v12-desktop', t_desktop), ('v12-storyev', t_storyev), ('v12-through', t_through), ('v12-through-stop', t_through_stop), ('v12-newplace', t_newplace), ('v12-meter', t_meter), ('v12-pool', t_pool12)]
+SUITES = [('v12-desktop', t_desktop), ('v12-storyev', t_storyev), ('v12-through', t_through), ('v12-through-stop', t_through_stop), ('v12-through-guess', t_through_guess),
+          ('v12-newplace', t_newplace), ('v12-meter', t_meter), ('v12-pool', t_pool12)]
