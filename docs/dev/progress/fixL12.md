@@ -19,3 +19,19 @@ Plan (in order; the meter's power waits for fixE12's placement line in docs/dev/
 5. M6 — composure marks per rung (baseline and windows at the same rung), calibrated on real-engine word counts.
 6. H1 — tests/sim harness on rows from the real engine; power and false claims at weeks 4–10; redesign if one player
    cannot reach a verdict on a 10-point change within 10 weeks with useful power.
+
+## 2026-12-17 18:44 UTC — closed so far (commits on build)
+- RV12-science M2 (e8d9537): the engine reports seFit and seBase apart; the Lab's data-only part is the flat-prior fit
+  with the base variance once. Check: tests/unit/lab-v12-sim.test.mjs (SD identity; no-gain change z SD 0.79–0.93 on
+  synthetic rows: conservative, as the base SE treats a trial's proportion as one coin).
+- Soft in the Lab + RV12-science L6 + C12-10, C12-19 (aa9cb47): Through's sound ends 50–250 ms before the anchored word,
+  +3 dB re the voice for everyone, Soft own kinds only; Story through surprises Soft kinds only; Through's SD = posterior
+  × 0.72 (simulated run-to-run SD over word slopes 4–15 %/dB: 2.14 vs 2.99 dB), sigmaW 2.1. Check: tests/unit/lab-v12.
+- RV12-science M5 + C12-27 (45e0ebc): New places weighted by words with a quasi-binomial dispersion; verdict "easier"
+  only under the claim rule (2.1–3.5 % false in simulation), else "no change seen", always with the 90 % range on every
+  screen. Check: tests/unit/lab-v12-engine (no adaptation: reported SD within the real spread, ≤ 5 % false), lab-v12.
+- FRESH-12 H2, M6, L12, L13, L16 (1b2791e): a guessed Through run is "Not measured" and kept as set aside; Back to the
+  Lab on every intro, after Stop, and from the Pause control. Check: browser v12-through* 43/43, unit lab 82/82.
+
+In progress: M6 composure marks per step (code done in the working tree; calibration on real-engine traces from
+tests/sim/recovery.mjs --traces, waiting on fixE12's placement commit); H1 meter power on real-engine rows (same wait).
