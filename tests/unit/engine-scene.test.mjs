@@ -137,6 +137,8 @@ export const tests = [
     const s0 = E.flow.start('crowd', { learner: lr, seed: 'storm0', mode: 'storm' });
     assert.ok(!s0.set.scn.storm, 'a new exercise plays Storm as Edge');
     lr.state.stage = { 'crowd|focus': { s: 'runs', since: '', d: '', dn: 0, days: 0, n: 0, back: 0, sw: { sn: 0, ss: 0, rn: 0, rs: 0 }, at: 1 } };
+    // RV12-play M3: Storm also needs the exercise's measuring week over (its first training day 8 days back)
+    lr.state.days = { crowd: [[new Date(clock.t - 8 * 86400000).toDateString(), 40, 0, 'edge']] };
     const dials = JSON.stringify(lr.state.dials), r = playSet(E, lr, 'crowd', 'storm1', { mode: 'storm' }, clock);
     assert.ok(r.sc.set.scn.storm && r.sc.set.scn.sw.p >= 0.5, JSON.stringify(r.sc.set.scn.sw));
     assert.ok(Object.values(r.sc.set.scn.kinds).every((s) => s === 'random') && Object.keys(r.sc.set.scn.kinds).length >= 3);
