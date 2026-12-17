@@ -1,6 +1,6 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-17 21:45 UTC
+Updated: 2026-12-17 21:36 UTC
 
 ## Phase
 1.2, phase 3 (fix round). Done: fixL12 (recovery meter redesigned: counts for one player, verdicts in pooled files;
