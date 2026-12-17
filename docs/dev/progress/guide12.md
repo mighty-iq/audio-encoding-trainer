@@ -28,3 +28,19 @@ Earlier guide notes (1.0, 1.0.1, 1.1): docs/dev/progress/guide.md.
 - Layout: body 9.3 pt (was 9.4), exercise pages 8.7 pt (was 9) so each exercise fits one page; PAGES_OK (24, 56);
   draft PDF 53 pages, no nearly empty page, only Archivo and JetBrains Mono (a ✓ glyph had pulled in a fallback font:
   replaced by words).
+
+## 2026-12-17 23:37 UTC — figures, proofreading, numbers after the fix round (status: waiting on fixT12's second pass)
+- Figures (a5a4186): 14 re-shot from the simulated player of docs/guide/player11.mjs on the 1.2 app (captions and
+  alt texts follow figures.json); two new ones from docs/guide/shots12.py, a Crowd set at Full with forced events:
+  surprise-answer.png (the coping keys) and surprise.png (the timeline, the scored-apart line, the tension row, Stop).
+- Proofread chapters 5, 6 and 7 as plain text. Fixes: the room getting louder rises 6 to 12 dB and stays within 10 dB
+  of the voice (events.js jumpDb); the plateau watch quotes fixP12's 1.2 runs with the calibrated plan (about a third
+  of true stalls, false alarms in under 5 % of improving exercises; requests.md 21:01 UTC) instead of the 1.1 runs; a
+  change trial is planned easier by the cost for the share of words a change touches (2635577).
+- Checked and unchanged: typed trials planned 71 to 75 % right and under 1 % below the floor still hold at half
+  strength (fixP12's c5 runs: 0.711–0.742; 2 and 26 floor trials of about 95,000–99,000); Edge's 72 % is the plan's
+  target; no text claims two surprises in one trial (C12-04).
+- FACTS 611 of 612 on the working tree; the version row waits for 1.2.0. PDF 53 pages, clean apart from that row.
+- Waiting on fixT12's second pass (DECISIONS 23:27 UTC): first launch straight into the Crowd how-to, a shorter first
+  example screen, Stop surprises shown at once between trials, a Storm label in the trial header. Chapter 2's "first
+  two minutes" and chapter 5's Stop paragraph may need words; figures only if a pictured screen changes.
