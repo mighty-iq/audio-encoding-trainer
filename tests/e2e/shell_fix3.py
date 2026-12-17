@@ -180,7 +180,8 @@ def seek(h, c):
                 pg.click('.tut-card [data-continue]')
     # 1.2 B-16: the tutorial's last step is the practice board itself, hands-on
     pg.wait_for_selector('.tut-show .tr-field', timeout=30000)
-    c.ok('Your turn' in pg.inner_text('.tut-show'), 'seek: the tutorial ends with a hands-on practice board (B-16)', pg.inner_text('.tut-show')[:120])
+    cap = pg.locator('.tut-caption[data-step="show"]').last.inner_text()
+    c.ok('Your turn' in cap, 'seek: the tutorial ends with a hands-on practice board (B-16)', cap[:120])
     errors(c, tab, 'seek tutorial')
     pg.context.close()
     # FRESH-B L7 on the in-set practice board, which a player who skipped the tutorial still gets
