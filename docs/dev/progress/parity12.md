@@ -77,3 +77,22 @@ no packs", so it loaded nothing for a stop; fixed in withPacks (a set without ma
   needs stimuli12's pending cut (data/heldout.js never cut) or the rebuilt table, both now in the working tree.
 - Slip: a `run_all.py --help` call started the browser suites outside tools/with-browser.sh at about 01:35 UTC; stopped
   after 2 minutes (three shell suites had run, all passing; nothing written to the repository).
+
+## 2026-12-17 15:54 UTC — final runs (after the pause of 2026-12-11 02:15 to 2026-12-17 14:13 UTC)
+- Commits since the 01:39 notes: bbd66e4 (fallback table = published table; synthetic packs moved by kind), 97256b7 and
+  99ce1b4 (requests; the times of my two lines corrected to the clock), 8a692cb (engine-packs, engine-follow: a
+  first-day Conversation reads its own packs; the offline table gives ['conversation']), 2091adc (engine-conv: first-day
+  turns from Conversation's own packs; R14 c runs ceil((K.list.length + 6) / 12) sets: 11 for 121 scored exchanges).
+  The engine test edits were asked for by the lead (engine12 had finished).
+- Unit, clean worktrees: 622/622 on 8a692cb's code with 0a5d992's data; 620/622 at 2091adc (046b48a's data): the two
+  failures are wall-clock budgets measured under load 7-8 on 2 cores (audio-budget: live stage x4 over 30 ms;
+  engine-controller: controller.next p99 7.3 ms over 5 ms); both files pass alone (20/20). engine-conv 18/18,
+  parity 10/10.
+- Sims: `node tests/sim/run.mjs` (default) on 8a692cb's code: solver 7 x 10,000, 0 failing; shortcut flags only Repair
+  3/22 bins (fixture); learners edge/path/variety/focus done (accuracy 0.788/0.740/0.788/0.784). A/B at 2091adc with and
+  without my three engine files (`--seeds 1000 --learners 20 --days 20`): identical output apart from timing fields
+  (0 of 23 lines differ): the fixture has no `single` flags and one café bed, so nothing in the sims reaches my code.
+- Browser: game 437/437 (2026-12-11, main tree), lab 229/229 (8a692cb, clean worktree); game at 2091adc 428/429: the
+  weekly card's blocked-download fallback timed out at 6 s under load; game_weekly.py alone 20/20.
+- Observation (not parity): the other-language crowds use bed category 'lang', so 'lang' enters season place pools in
+  both builds (no text names places yet).
