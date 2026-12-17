@@ -1,14 +1,15 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-11 01:07 UTC
+Updated: 2026-12-17 14:14 UTC
 
 ## Phase
-1.2, phase 2 (build). Done: audio12, game12, lab12, engine12 (final 00:4x UTC: engine unit 184/184; B-01, B-03, B-10
-closed; B-09 open (Crowd tmr non-learner drift +1.05–1.25 steps), B-07 unchanged, Far leans +0.2–0.7 steps with scene
-changes (feeds B-02)). Running: stimuli12 (crowds, Conversation pass 2, event retries, B-06 data side), shell12
-(screens; B-06 wiring and the multi-file test build option), parity12 (new, 01:07 UTC: the parity rule, below).
-Test build 2 republished 00:52 UTC from 60f34a4 (Wild Night, Storm, pressure runs, Lab checks; 32.21 MB single file,
-the last one that fits in one file). 1.1.0 is live on Pages (main = 94a6df8). build pushed to 60f34a4.
+1.2, phase 2 (build). The weekly usage limit stopped every builder on 2026-12-11 at about 02:15 UTC; the owner asked
+to resume on 2026-12-17 14:13 UTC (BRIEF); the container had just restarted, and shell12, stimuli12 and parity12 were
+resumed from their transcripts at 14:14 UTC. Done: audio12, game12, lab12, engine12; parity12's code and test are in
+(033db37, bbd66e4, 8a692cb). stimuli12 publish 2 (0a5d992): crowds in every build, 64 new Conversation exchanges; the
+blind readers (R17) scored 0.381 / 0.373, so 44 new questions go to practice and a final check follows (a2ffa6a).
+Test build 3 is a multi-file page from 8671671 (2026-12-11 01:11 UTC). 1.1.0 is live (main = 94a6df8). build pushed
+to a2ffa6a.
 
 ## B-06 (single offline file size), decided 01:06 UTC
 - The offline file leaves out web-only packs (conversation2, music, scenes, rooms2), says so in the file; keeps crowds.
