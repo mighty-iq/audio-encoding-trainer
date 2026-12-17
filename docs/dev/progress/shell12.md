@@ -118,6 +118,20 @@
   model with no pending rule (every tab gets every event, even with its own write on the way): 0 of 2,000 with 2–3
   tabs (1.1 store: 1,022), 70 of 2,000 with 3–4 tabs and up to 5 writes each (1.1 store: 1,438): there the bounded
   history runs out and the unknown-line fallback adopts whole.
+- Real browser (two Chromium tabs over http, ad-hoc script outside the repository): when the second tab writes at
+  the end of a 600 ms task that began before the first tab's write (its view still without it: 10 of 10 turns),
+  the 1.1 store lost one of the two changes in 10 of 10 turns and this store kept both in 10 of 10.
 - Tests: tests/unit/core.tabs.test.mjs (9: both orders, the line in each envelope, a stale tab writing twice, both
   events, a conflict, a late event, an unknown line, 300 random interleavings of 2–4 tabs with lww changes, the loop
   guard); tests/e2e/shell_store12.py two-tab part over http, three turns of simultaneous writes.
+
+## 2026-12-17 16:43 UTC — checks on 7b72fa6 in a clean worktree (the build tree holds other builders' uncommitted packs)
+- Unit 631/631. Browser --only=shell 1695/1696 checks in 22 suites (4 expected warnings); --only=ex_a --only=ex_b
+  10/10 suites. build-index --check and build-licences --check clean; single file 31.30 MB (conversation2, music,
+  scenes left out).
+- The one failure: shell_packs, first session 3.83 MB on the wire (3,834,294 bytes) against 3.8 MB, also with sw.js
+  rebuilt for the commit. Since the limit was raised (8671671) the eager data grew: data/manifest.js +28.5 KB gzip,
+  data/vocab.js +19.1 KB, data/phon.js +2.6 KB (stimuli12), js/core/store.js +2.5 KB, parity12's code about +2 KB.
+  The limit is the lead's (DECISIONS 2026-12-11): request line of this time.
+- In the build tree itself game-fix4 C4 fails (12 room gifts for 14 rooms) while stimuli12 rebuilds packs; it
+  passes on 7b72fa6 alone and on HEAD plus the store change.
