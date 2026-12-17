@@ -35,7 +35,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HTML = ROOT / 'docs' / 'guide' / 'guide.html'
 PDF = ROOT / 'docs' / 'Earshot-Guide.pdf'
-PAGES_OK = (24, 48)
+PAGES_OK = (24, 56)   # 1.2: a new chapter (scenes that move, surprises) and the Lab's and game's 1.2 parts
 FONTS_OK = ('Archivo', 'JetBrainsMono')
 META = {
     'title': 'Earshot — player guide',

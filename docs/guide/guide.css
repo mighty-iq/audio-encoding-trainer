@@ -43,7 +43,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: var(--paper); }
 body {
-  font-family: var(--font); font-size: 9.4pt; line-height: 1.47; color: var(--ink);
+  font-family: var(--font); font-size: 9.3pt; line-height: 1.46; color: var(--ink);
   -webkit-print-color-adjust: exact; print-color-adjust: exact; text-rendering: geometricPrecision;
   font-variant-numeric: tabular-nums; hyphens: manual; orphans: 3; widows: 3;
 }
@@ -107,7 +107,7 @@ section.chapter { break-before: page; page-break-before: always; }
 
 /* section that should start a new page (exercises); a little denser so that each fits one page */
 .newpage { break-before: page; page-break-before: always; }
-article.newpage { font-size: 9pt; line-height: 1.42; }
+article.newpage { font-size: 8.7pt; line-height: 1.4; }
 article.newpage p { margin-bottom: 1.8mm; }
 article.newpage h3 { margin: 3.2mm 0 1.1mm; font-size: 9.8pt; }
 article.newpage .bet { margin: 2.4mm 0 2.6mm; padding: 2.4mm 3.4mm 1mm; }
