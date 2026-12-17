@@ -31,7 +31,7 @@
 //           placements 'clear' (ends 0.1–0.3 s before a key word) and 'tail', and the scored words tagged after;
 //   pooled — per exercise, each responder pooled over every bin (after: the first option word whose start is after the
 //           onset; afterEnd: after the event's end); Conversation's after responder within chance + 0.05 (science M3).
-// Usage: node tests/sim/surprise.mjs [--learners 12] [--days 28] [--seed surprise] [--soft] [--json out.json] [--check] [--paired]
+// Usage: node tests/sim/surprise.mjs [--learners 12] [--days 28] [--seed surprise] [--soft] [--json out.json] [--check] [--paired | --conv [--sets 60]]
 import fs from 'node:fs';
 import { loadEngine } from './load.mjs';
 import { makeLearner, respond, newDay, hear } from './learners.mjs';
@@ -201,6 +201,43 @@ function run(o = {}) {
   return { bins, plannedEv, counts, sizes, ends, rates, cover, pooled };
 }
 
+// --conv (RV12-science M3): Conversation with forced surprises (pressure-like sets: every trial after the first two) at
+// rungs 1–5, many sets; per rung and pooled: the responder that picks the first option word starting after the onset
+// (after) or after the sound's end (afterEnd), one that avoids that word and picks among the said options (avoid), and
+// the word-catcher that picks a said option without the sound (said). Target: after ≤ chance + 0.05 pooled.
+if (args.includes('--conv')) {
+  const SETS = +opt('sets', 60), acc = {}, A = (k) => (acc[k] = acc[k] || { n: 0, on: 0, end: 0, avoid: 0, said: 0, s: {} });
+  for (const rung of [1, 2, 3, 4, 5]) for (let s = 0; s < SETS; s++) {
+    let t = DAY0;
+    const lr = E.learner.create(null, () => t); lr.state.seed = 'cv' + s; lr.state.first = DAY0 - 9 * DAY;
+    lr.state.ev = { conversation: { r: rung, since: 0, d: '', at: 1, n: 0, h: [], last: [], k: {}, pv: 2 } };
+    const sc = E.flow.start('conversation', { learner: lr, seed: SEED + ':cv:' + rung + ':' + s, surprise: SURPRISE, pressure: { target: 0.6 }, trials: 12 });
+    let spec;
+    while ((spec = E.flow.next(sc))) {
+      const sl = spec.audio.events && !spec.meta.catch ? spec.question.slots.find((x) => x.ask !== 'who' && Array.isArray(x.options)) : null;
+      if (sl) {
+        const o = sl.options.map(norm), a = norm(sl.answer), tw = E.events.targetWords(spec), e = spec.audio.events[0];
+        const said = o.filter((x) => tw.some((w) => w.w === x));
+        const first = (from) => { for (const w of tw) if (w.t0 >= from - 0.05) { const i = o.indexOf(w.w); if (i >= 0) return o[i]; } return null; };
+        const f0 = first(e.at), f1 = first(e.at + e.dur), avoidPool = said.filter((x) => x !== f0);
+        for (const q of [A('r' + spec.meta.ev.rung), A('pooled')]) {
+          q.n++; q.on += f0 === null ? 1 / o.length : f0 === a ? 1 : 0; q.end += f1 === null ? 1 / o.length : f1 === a ? 1 : 0;
+          q.avoid += avoidPool.length ? (avoidPool.includes(a) ? 1 / avoidPool.length : 0) : 1 / o.length; q.said += said.includes(a) ? 1 / said.length : 0;
+          q.s[said.length] = (q.s[said.length] || 0) + 1;
+        }
+      }
+      E.flow.answer(sc, spec, { picks: spec.question.slots.map((x) => x.answer) });
+      t += 7000;
+    }
+  }
+  console.log('Conversation, forced surprises (' + SETS + ' sets a rung): responder accuracy (chance 0.25; target for after ≤ 0.30)');
+  console.log('  ' + 'rung'.padEnd(8) + 'n'.padStart(6) + '  after  afterEnd  avoid  said-catcher  options said');
+  Object.entries(acc).sort().forEach(([k, q]) => console.log('  ' + k.padEnd(8) + String(q.n).padStart(6) + '  ' + (q.on / q.n).toFixed(3) + '  ' + (q.end / q.n).toFixed(3) + '     ' + (q.avoid / q.n).toFixed(3) + '  ' + (q.said / q.n).toFixed(3) + '         ' + JSON.stringify(q.s)));
+  const P = acc.pooled, ok = P && P.on / P.n <= 0.3 + 1e-9;
+  console.log(ok ? 'after responder within chance + 0.05 pooled' : 'AFTER RESPONDER ABOVE chance + 0.05');
+  const jf = opt('json', null); if (jf) fs.writeFileSync(jf, JSON.stringify(acc, null, 1));
+  process.exit(args.includes('--check') && !ok ? 1 : 0);
+}
 if (args.includes('--paired')) {
   const t1 = Date.now(), A = run({ on: true, cost: true }), B = run({ on: false, cost: true }), byKey = new Map();
   B.ends.forEach((x) => byKey.set(x.li + '|' + x.key, x));

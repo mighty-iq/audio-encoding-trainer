@@ -21,3 +21,34 @@ Plan (in order):
 3. Levels against the voice (C12-02): the renderer sets each event's loudest 0.4 s re the target's active level;
    the mix caps stay ceilings; renders across kinds, seeds and spatial modes. L6 (speech level with pauses).
 4. Shell: the stop control stays on screen after a stop until the set ends (H1/H2 ruling); browser checks.
+
+## 2026-12-17 18:54 UTC — first batch committed (9357b55), decisions (76c8bf9)
+Routed to me on top of the brief: FRESH-12 H1, M5 (lead 18:29); RV12-play H1, H2, H3, M1, M2, M6, js/ui/surprise.js
+and the Pause sheet of js/ui/screens/play.js (lead 18:39).
+Closed, with the check that shows it (unit suite: tests/unit/engine-events-m7, audio-events-m7, engine-events,
+audio-events, audio-coping, audio-react: 35/35 in a worktree of HEAD with my files; sims in /tmp, numbers below):
+- RV12-code H1 / RV12-play H1 (Wild Night after a stop): engine-events-m7 "stop and Off": 0 event trials in stops
+  started with surprise {mode: 'off'} (4 weeks of nights; the same stops with Full: events).
+- RV12-code H2 (Off or a kind switched off mid-set): same test, 0 events and 0 planned after Off; 0 sirens after
+  Sirens off, other kinds go on.
+- RV12-code M1 (Soft everywhere): engine-events-m7 "Soft everywhere": training (4 exercises), Wild Night, the sample:
+  Soft kinds only, rung ≤ 2, db ≤ 3. L5: the sample never plays the seed's held-out kind.
+- RV12-code M2 (pressure runs in Path/Free): every trial after the first two has a surprise in Path, Free, Edge.
+- RV12-code M3 (heard my name): own flag = callout or said by the target/a talker; taps scored hit/false alarm.
+- RV12-code L4 (tags): events alone tag an event trial; a change-only trial keeps its change tags.
+- RV12-claims C12-01, RV12-science M1 (no cover at rungs 1–2): 0 of 1,406 rung 1–2 events over a key word (sim
+  12 × 28 days, seed fx1, plan times); 0 scored words under a delivered event (audio-events-m7, report times).
+- RV12-claims C12-09 (rates): delivered ÷ planned 0.94–1.00 per exercise and rung (same sim); Conversation's rung 5
+  steps down to rung 4 (its cost 0.17 does not fit the floor), so its own-rung share at rung 5 is 0.
+- RV12-science M3 (Conversation): forced surprises, 3,000 trials: first option word after the onset 0.272 pooled
+  (0.249–0.294 by rung), after the end 0.256; avoiding that word 0.326 against the word-catcher's 0.329.
+- RV12-claims C12-02 (levels): audio-events-m7, 40 renders, 38 events, 4 exercises, Soft/Full, rungs 1–5, mono and
+  ild: uncapped events at the asked dB over the voice (max error 0.000 dB), Soft ≤ 2.50, Full ≤ 5.50 dB over the
+  voice (15 lowered by a ceiling), peaks ≤ −5.00 dBFS and ≤ +15.00 dB over the mix, the limiter never acted.
+- RV12-play H2, M1, H3: engine-events-m7 "the ladder" and "kinds switched off".
+- FRESH-12 H1: engine-events-m7 "the floor keeps the rate" (a Soft player at the cost cap: surprises delivered,
+  in the tail at no cost); pressure.check dry-runs a run before it starts (screen-pressure says why, practice only).
+- RV12-code L3: pressure.onSet makes a second counted run of a day practice.
+- RV12-play M2, M6 / FRESH-12 M5, L2: inline stopped line with a settings link, focus to it; Stop surprises in Pause.
+Open: browser checks (shell_surprise), L6, the trial view's dropEvents (requested from fixT12), full unit suite,
+Soft sim, paired check.
