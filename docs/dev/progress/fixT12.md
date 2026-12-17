@@ -46,3 +46,17 @@ Plan (in order):
 - FRESH-12 L8 (a "surprises on" chip, play.js) and L10 (pressure set title, pressure.js): asked of fixE12.
 - FRESH-12 L2 (trial header wording: engine dials.js/stage.js), RV12-play L10 (planner, Far's rung-1 kinds): engine.
 - C12-13, C12-15, C12-17, C12-26, C12-28, C12-04: done by fixE12 in js/ui/surprise.js; C12-10/19/27/30 in js/lab by fixL12.
+
+## 2026-12-17 21:12 UTC — final checks (on 15aff56 and later)
+- Browser, shell: shell_evlayout 166/166, shell_twomin12 25/25, shell_layout 549/549, shell_m0 56/56, shell_m12 47/47,
+  shell_fix3 32/32, shell_fix4 94/94, shell_m4 73/73, shell_open 40/40, shell_packs 76/76, shell_round1 117/117,
+  shell_round2 44/44, shell_session 80/80, shell_ui 32/32 (expected warnings only).
+- Other owners' suites: ex_a_tutorial (and --miss), ex_a_layout, ex_b_tutorial, ex_b_layout, ex_b_map, ex_b_own,
+  ex_b_sound, ex_b_trace, ex_conv, game_all: pass; ex_b_crowd failed once on a timing check under load (3.95 s cold
+  prepare, limit 3 s) and passed alone (2.1 s): unrelated to these changes (Seek's audio scene).
+- Unit: exa-views, ex-fix3, ex-fix4, ex-seek-fix3, engine-m0, game-*, core.loader, core.session-store, parity: all pass
+  (135); the full suite was not finished in this round (the machine was loaded; engine-scene had one failure from
+  fixE12's work in progress at the time).
+- Two-minute start on the release single file built from 579d0aa (file://, FRESH-12's careful-reader model, real time):
+  phone 1:46.9, desktop 1:45.9.
+- Opt-in: 295 words with every label (220 of prose) on the default path; briefing 69 words with headings.
