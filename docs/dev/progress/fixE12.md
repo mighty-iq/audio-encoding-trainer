@@ -82,3 +82,16 @@ Open: full unit suite on the final tree (running, the machine is loaded), paired
 - Paired check (tests/sim/surprise.mjs --paired, 16 players × 28 days, seed fxE-p1): median (on − off) −0.134
   steps over 252 dials, gate ≥ −0.25: pass.
 - Full unit suite on a clean worktree of c3e379c: running (/tmp only; the count goes in the final report).
+
+## 2026-12-17 22:38 UTC — RV12-science L1 (routed by the lead at about 21:50 UTC), commits 757a94f, 2635577
+- Diagnostics (tests/sim/surprise.mjs --paired, 16 players, seed fxE-d1, on c3e379c): on − off −0.302 with surprises
+  and the scene, −0.188 scene only, −0.268 surprises only, −0.046 without the listener's cost; against the simulated
+  listener's true thresholds, Far ended 1.7 (scene only 2.0) steps low with changes, +0.25 with the scene but no
+  changes, +0.16 off. A change-only trial keeps its change tags, so the listener pays −0.8 under a change and −0.4 up
+  to 2 s after it besides −0.5 near its onset: A5's 1-s window missed the after-words and its 0.2 cap sat under the
+  marked words' cost (0.16–0.26 against estimates 0.14–0.19).
+- Fix (2635577): A5's window = the change tags' window, cap 0.4, change trials planned with the learned touched share;
+  the sim's listener keeps its own near rule (simNear). Paired at 48 players × 28 days: fxp-p1 −0.172, fxp-p2 −0.170
+  (was −0.324 / −0.378), fxE-p3 −0.112 (limit −0.25). Unit 659/659 on a worktree of 757a94f with the change.
+- Left (DECISIONS 2026-12-17 22:38 UTC): Far still ends about 1 step under the off run on two seeds; calib.mjs and recovery.mjs read
+  m.near for their listener; R16 not re-run.
