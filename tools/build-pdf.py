@@ -344,7 +344,7 @@ FACTS = [
     ('plateau stage lever: random with cost > 0.05 -> runs; blocked 4 days -> runs', 'js/engine/plateau.js', r"\(rec\.s === 'random' && sw\.s > S\.GATE\.swMax\) \|\| \(rec\.s === 'blocked' && rec\.days >= 4\)"),
     ('plateau rest: 3 sessions, never the Focus target', 'js/engine/plateau.js', r"rest: target !== ex,[\s\S]*if \(b\.kind === 'rest'\) pl\.rest = 3;"),
     ('plateau: a lever tried in this stall waits until the others had their turn', 'js/engine/plateau.js', r"the first lever that applies and has not been tried in this stall"),
-    ('plateau simulation after fix round 4 (Edge 40 x 60, two salts): stalls caught 0.31/0.40, false alarms 4.8/5.7 %; the guide says a third to a half, 2 to 6 % (guide runs with three more salts: 41/48/47 %, 1.6/4.6/3.1 %)', 'docs/dev/progress/engine.md', r"plateau detection 0\.50/0\.38 → 0\.31/0\.40, false alarms 3\.4/6\.5 % → 4\.8/5\.7 %"),
+    ('plateau simulation of 1.2 with the calibrated plan (fixP12, Edge 40 learners, six runs): about a third of true stalls caught (0.29-0.42), false alarms at most 5 of about 110 improving learners; the guide says about a third, under 5 %', 'docs/dev/requests.md', r"about a third of true stalls get a card \(0\.29–0\.42 over six runs; false alarms 0–5 of about 110 improving trends\)"),
     ('plateau: no card in a fresh-ears sitting nor across a break of more than 14 days', 'js/engine/plateau.js', r"RV11-play P16: no card in a fresh-ears sitting[\s\S]{0,1200}> 14 \* 86400000\) return null;"),
     # chapter 4: exercises
     ('Crowd: delivered never below 0 dB, any number of other voices (R4)', 'js/engine/dials.js', r"'crowd\.tmr': \{ at: function \(\) \{ return 0; \}, any: function \(\) \{ return 0; \} \}"),
