@@ -288,13 +288,17 @@ export const tests = [
       }
     }
   } },
-  { name: 'first day: the noise draws only from first packs while the turns come from the conversation pack', fn(ES, assert) {
+  { name: 'first day: the noise draws only from first packs while the turns come from Conversation\'s own packs', fn(ES, assert) {
     const G = ES.engine.items.conversation, P = ES.data.packs, C = ES.data.manifest.clips;
+    // Conversation's own packs: those tagged with Conversation alone (on the web data the 1.1 turns and the web-only 1.2
+    // exchanges, conversation2; the offline file's data has 'conversation' alone: tests/unit/engine-packs)
+    const own = Object.keys(P).filter((n) => (P[n].exercises || []).length && P[n].exercises.every((x) => x === 'conversation'));
+    assert.ok(own.includes('conversation'), 'own packs: ' + own.join(','));
     for (let i = 0; i < 20; i++) {
       const t = G.make(ES.core.rng('first' + i), { dials: { snr: 5 } }, { packs: 'first' });
       const noise = t.audio.beds.flatMap((b) => (b.clips || []).concat(b.bed ? [b.bed] : []));
       assert.ok(noise.every((id) => P[C[id].pack].stage === 'first'), 'noise from first packs');
-      assert.ok(t.audio.parts.every((p) => C[p.clip].pack === 'conversation'));
+      t.audio.parts.forEach((p) => assert.ok(own.includes(C[p.clip].pack), 'a turn ' + p.clip + ' in ' + C[p.clip].pack));
     }
   } },
   { name: 'fixture world: not ready, and make says why; the dials still register', setup: true, fn(ES, assert, env) {
@@ -366,7 +370,10 @@ export const tests = [
     // once before any comes back
     const { lr: lr2 } = lrAt(E, 'mem-flow'), before = new Set();
     let firsts = 0, returns = 0, firstReturnAt = -1, i = 0;
-    for (let s = 0; s < 7; s++) {
+    // enough sets of 12 to hear every scored exchange once and then at least six returns (the pool grows with the data:
+    // 121 scored exchanges after the 1.2 blind readers)
+    const sets = Math.ceil((K.list.length + 6) / 12);
+    for (let s = 0; s < sets; s++) {
       const sc = E.flow.start('conversation', { learner: lr2, mode: 'edge', seed: 'u:mem:' + s, trials: 12, listen: false });
       let t;
       while ((t = E.flow.next(sc))) {
