@@ -111,6 +111,11 @@
     if (X.lead != null) X.leadRep = leadReport(srcs, X, a, sr);
     X.ev = []; X.jumps = []; X.spansDone = {};
     X.vRel = voiceRel(srcs, a, c);   // the target's level re the mix, estimated: the pauses are decided with it (B6)
+    // turn-taking (M7, found with RV12-code L6): the parts of the voices to follow (a conversation's turns, a cue then its
+    // sentence) in order, each with its gap (or overlap) to the one before, so a pause never makes two turns overlap
+    X.seq = srcs.filter(function (s) { return (s.role === 'target' || s.role === 'cue') && s.wd.length; })
+      .sort(function (x, y) { return (x.at + x.wd[0].a) - (y.at + y.wd[0].a) || x.i - y.i; });
+    X.seq.forEach(function (s, j) { var q = X.seq[j - 1]; s.gap0 = q ? (s.at + s.wd[0].a) - (q.at + q.wd[q.wd.length - 1].b) : null; });
     X.srcs = srcs; X.a = a;           // (dynLayer sets the talkers' raise again from the levels as delivered)
     var order = X.events.map(function (ev, k) { return k; }).sort(function (i, j) { return (+X.events[i].at || 0) - (+X.events[j].at || 0) || i - j; });
     order.forEach(function (k) {
@@ -125,7 +130,7 @@
       var canPause = X.react && (+ev.db || 0) + X.vRel > X.react.pauseAbove - 1;
       X.bound = X.e1 + Math.round((canPause ? X.react.maxPause + 0.5 : 0.25) * sr);
       var e = eventStem(ev, k, a, clipData, c, model);
-      if (e) { X.ev.push(e); if (X.react) pauses(srcs, a, X, c); }
+      if (e) { X.ev.push(e); if (X.react) { pauses(srcs, a, X, c); follow(X, c); } }
     });
     X.changes.forEach(function (ch, k) { if (ch.kind === 'jump') X.jumps.push({ at: ch.at, db: +ch.db || 0, dur: ch.dur, k: k, event: false }); });
     if (X.react) raise(srcs, a, X, c);
@@ -352,6 +357,21 @@
       });
     });
   }
+  /* After a pause, each later part of the voices to follow keeps its gap (or overlap) to the part before it: a turn that
+     starts after one that paused moves by as much as that one's end moved (before, a later turn kept its time and two
+     talkers of a conversation could speak at once). Logged in report.pauses with follow: true. */
+  function follow(X, c) {
+    var sr = c.sr, seq = X.seq || [];
+    for (var j = 1; j < seq.length; j++) {
+      var q = seq[j - 1], s = seq[j];
+      if (s.gap0 === null || !s.wd.length || !q.wd.length) continue;
+      var need = (q.at + q.wd[q.wd.length - 1].b) + s.gap0 - (s.at + s.wd[0].a);
+      if (need < Math.round(0.005 * sr)) continue;
+      var cut = Math.max(0, s.wd[0].a - Math.round(0.02 * sr));
+      insert(s, cut, need, sr);
+      X.pauses.push({ part: s.i, role: s.role, at: r3((s.at + cut) / sr), dur: r3(need / sr), word: 0, follow: true });
+    }
+  }
   // The raise: react.raise dB per dB of the events' level over the mix, from 0 to pauseAbove, smoothed (one pole of
   // `smooth` s); jumps count here (a louder room makes talkers louder) though they never pause anyone.
   function raise(srcs, a, X, c) {
@@ -380,15 +400,52 @@
   }
   function finalWords(s, sr) { return s.wd.map(function (w) { return { w: w.w, t0: r3((s.at + w.a) / sr), t1: r3((s.at + w.b) / sr), offsetDb: w.offsetDb }; }); }
 
-  /* B6: the mix's active level without the stretches where a talker pauses, so that the output gain (and with it the
-     speech's level) is the one the trial would have without the event: a pause adds bed-only time, which alone would
-     raise the gain by up to about 1 dB. */
-  P.dynMixLevel = function (chs, c) {
-    var X = c.dyn, sr = c.sr, n = chs[0].length, cut = new Uint8Array(n), m = 0, i;
-    X.pauses.forEach(function (p) { var a = Math.max(0, Math.round(p.at * sr)), b = Math.min(n, Math.round((p.at + p.dur) * sr)); for (i = a; i < b; i++) cut[i] = 1; });
-    var L = new Float32Array(n), R = new Float32Array(n), l = chs[0], r = chs[1];
-    for (i = 0; i < n; i++) if (!cut[i]) { L[m] = l[i]; R[m] = r[i]; m++; }
-    return D.activeDb([L.subarray(0, m), R.subarray(0, m)], sr, { tail: D.SOURCE_TAIL });
+  /* B6, RV12-code L6: the output gain of a trial whose talkers paused is the one it would have without the pauses. The
+     mix's active level is measured on the stems rebuilt without them: each talker's own inserted silences taken out (at
+     their final places: a later pause shifts the earlier ones after it), the beds and the whole cut to the length the
+     trial has without the pauses (as render.js sets it). Before this, cutting the union of the pause stretches from the
+     mix left the speech 0.1–0.4 dB low (the talkers pause at different word boundaries, and the trial's end moves). */
+  function insertedAt(s) {
+    var segs = [];
+    (s.ins || []).forEach(function (q) { segs.forEach(function (g) { if (g[0] >= q.at) g[0] += q.n; }); segs.push([q.at, q.n]); });
+    return segs.sort(function (a, b) { return a[0] - b[0]; });
+  }
+  function withoutSegs(x, segs, off, n0) {
+    var y = new Float32Array(n0), j = 0, i = 0, k = 0;
+    while (i < x.length && j < n0) {
+      if (k < segs.length && i === off + segs[k][0]) { i += segs[k][1]; k++; continue; }
+      var stop = k < segs.length ? Math.min(x.length, off + segs[k][0]) : x.length;
+      if (stop <= i) { k++; continue; }
+      var m = Math.min(stop - i, n0 - j);
+      y.set(x.subarray(i, i + m), j); i += m; j += m;
+    }
+    return y;
+  }
+  /** A stem's channels without its talker's inserted pauses (for levels measured as the trial would have them). */
+  P.depause = function (chs, s) {
+    if (!s || !s.ins || !s.ins.length) return chs;
+    var segs = insertedAt(s), t = 0;
+    segs.forEach(function (g) { t += g[1]; });
+    var n0 = Math.max(1, chs[0].length - t), l = withoutSegs(chs[0], segs, s.at, n0);
+    return [l, chs[1] === chs[0] ? l : withoutSegs(chs[1], segs, s.at, n0)];
+  };
+  P.dynMixLevel = function (chs, c, stems, srcs, room, a) {
+    var X = c.dyn, sr = c.sr, n = chs[0].length;
+    var inRoom = !!room && (srcs.some(function (s) { return s.inRoom; }) || stems.some(function (st) { return st.kind === 'bed' && st.bed && st.bed.room; }));
+    var tail = inRoom ? Math.round(Math.min(1.0, 0.5 * room.rt60) * sr) : 0, end0 = 0;
+    srcs.forEach(function (s) { var t = 0; (s.ins || []).forEach(function (q) { t += q.n; }); end0 = Math.max(end0, s.at + s.u.length - t); });
+    var free = end0 + tail + Math.round(0.15 * sr), n0 = a && a.dur ? Math.max(1, Math.round(a.dur * sr)) : Math.max(Math.round(0.5 * sr), free);
+    if (X.changes.length || X.lead != null || X.lean) n0 = Math.max(n0, free);     // the trial without its events keeps its dynamic scene
+    n0 = Math.min(n0, n);
+    X.n0 = n0;
+    var L = new Float32Array(n0), R = new Float32Array(n0), segOf = {};
+    stems.forEach(function (st) {
+      if (!st.g || !st.ch) return;
+      var s = st.src, segs = s && s.ins && s.ins.length ? (segOf[s.i] = segOf[s.i] || insertedAt(s)) : null;
+      var l = segs ? withoutSegs(st.ch[0], segs, s.at, n0) : st.ch[0].subarray(0, n0), r = st.ch[1] === st.ch[0] ? l : segs ? withoutSegs(st.ch[1], segs, s.at, n0) : st.ch[1].subarray(0, n0);
+      D.addInto(L, l, 0, st.g); D.addInto(R, r, 0, st.g);
+    });
+    return D.activeDb([L, R], sr, { tail: D.SOURCE_TAIL });
   };
 
   /* ---- the layer: after the mix is normalised and limited (render.js finish) ----

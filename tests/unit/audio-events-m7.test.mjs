@@ -104,4 +104,42 @@ export const tests = [
     assert.deepEqual(bad, [], bad.slice(0, 6).join('; '));
     assert.ok(st.n >= 30 && st.renders >= 30, 'enough renders: ' + st.renders + ' / ' + st.n);
   } }
+,
+  { name: 'talkers who pause keep their speech level and their turns (RV12-code L6): the target as without the pauses, later turns move with the one that paused', async fn(ES, assert) {
+    stub(ES);
+    const A = ES.audio, D = A.dsp, E = ES.engine, diffs = [], bad = [];
+    for (const [ex, hp, k0] of [['far', false, 0], ['crowd', false, 1], ['conversation', false, 2], ['conversation', true, 3]]) for (let k = k0; k < k0 + 40 && diffs.length < 6; k += 10) {
+      if (diffs.found && diffs.found[ex + hp]) break;
+      let t = T0;
+      const lr = E.learner.create(null, () => t);
+      lr.state.seed = 'l6' + k; lr.state.first = T0 - 9 * DAY; lr.state.ev = { [ex]: { r: 5, since: 0, d: '', at: 1, n: 0, h: [], last: [], k: {}, pv: 2 } };
+      const sc = E.flow.start(ex, { learner: lr, seed: 'l6:' + ex + k, surprise: SUR('full'), pressure: { target: 0.6 }, trials: 8, headphones: hp });
+      let spec, done = false;
+      while ((spec = E.flow.next(sc)) && !done) {
+        if (spec.audio.events) {
+          spec.audio.events.forEach((e) => { if (e.kind !== 'jump') e.db = 10; });        // loud enough to make the talkers pause
+          const r1 = await A.render(spec.audio, { seed: String(spec.seed) });
+          if (r1.report.pauses && r1.report.pauses.length) {
+            // the same trial without its events, with the same length rule (a dynamic scene with no effect)
+            const a0 = JSON.parse(JSON.stringify(spec.audio)); delete a0.events; delete a0.react; a0.lean = true;
+            const r0 = await A.render(a0, { seed: String(spec.seed) });
+            diffs.push(r1.report.targetDb - r0.report.targetDb); diffs.found = Object.assign(diffs.found || {}, { [ex + hp]: 1 });
+            // turns: no two parts of the voice(s) to follow overlap by more than they did without the pauses
+            const span = (rep) => rep.parts.map((p, i) => ({ i, role: p.role, w: p.words || [] })).filter((x) => (x.role === 'target' || x.role === 'cue') && x.w.length)
+              .map((x) => [x.w[0].t0, x.w[x.w.length - 1].t1]).sort((a, b) => a[0] - b[0]);
+            const ov = (sp) => sp.slice(1).map((x, j) => sp[j][1] - x[0]);
+            const o0 = ov(span(r0.report)), o1 = ov(span(r1.report));
+            o1.forEach((v, j) => { if (v > (o0[j] || 0) + 0.05) bad.push(ex + ': turn ' + (j + 1) + ' overlaps the one before by ' + v.toFixed(2) + ' s (without the pauses ' + (o0[j] || 0).toFixed(2) + ')'); });
+            done = true;
+          }
+        }
+        E.flow.answer(sc, spec, { picks: spec.question.slots.map((q) => q.answer) });
+        t += 7000;
+      }
+    }
+    console.log('    paused renders ' + diffs.length + '; target level with − without the pauses: ' + diffs.map((d) => d.toFixed(2)).join(', ') + ' dB');
+    assert.ok(diffs.length >= 3, 'renders whose talkers paused: ' + diffs.length);
+    assert.deepEqual(bad, [], bad.join('; '));
+    assert.ok(diffs.every((d) => Math.abs(d) <= 0.25), 'the speech keeps its level (within 0.25 dB): ' + diffs.map((d) => d.toFixed(2)).join(', '));
+  } }
 ];

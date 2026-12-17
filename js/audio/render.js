@@ -107,7 +107,10 @@
     if (c.dyn) len = Math.max(len, contentEnd + tail + Math.round(0.15 * sr)); // a pause never cuts the speech
     // target span (for bed levels and the report)
     var tA = Infinity, tB = 0, targetDb = 0, haveTarget = false;
-    srcs.forEach(function (s) { if (s.role === 'target') { if (!haveTarget) targetDb = s.db; haveTarget = true; tA = Math.min(tA, s.at); tB = Math.max(tB, s.at + s.u.length); } });
+    // (1.2 M7, RV12-code L6: a talker's pauses do not widen the span the beds are calibrated over: their level re the
+    // target is the one the trial has without the pauses, even where a bed ends with the trial's own length)
+    var insOf = function (s) { var t = 0; (s.ins || []).forEach(function (q) { t += q.n; }); return t; };
+    srcs.forEach(function (s) { if (s.role === 'target') { if (!haveTarget) targetDb = s.db; haveTarget = true; tA = Math.min(tA, s.at); tB = Math.max(tB, s.at + s.u.length - insOf(s)); } });
     if (!haveTarget) { tA = 0; tB = len; } else tB = Math.min(tB, len);
     mark(c, 'fx');
     // 2. stems
@@ -199,7 +202,8 @@
       if (st.src.inRoom && room.levels === 'ear') { // only a first guess: direct + room sound are measured below
         var eo = D.energy(st.ch); st.g = eo > 0 && st.eIn > 0 ? D.db2g(st.want - 10 * Math.log10(eo / st.eIn)) : 0; return;
       }
-      var lv = D.activeDb(st.ch, sr, TAIL);
+      // (1.2 M7, RV12-code L6: measured without the talker's pauses, whose silences and their hangover would read low)
+      var lv = D.activeDb(c.dyn && P.depause ? P.depause(st.ch, st.src) : st.ch, sr, TAIL);
       st.g = lv > D.FLOOR_DB + 1 ? D.db2g(REF + st.want - st.airLoss - lv) : 0;
     });
     // Room sound: energy re the direct sound without air absorption = (dist / dc)^2, i.e. DRR = 20 log10(dc / dist).
@@ -221,7 +225,7 @@
       if (!r) { s.rxRel = d.g ? d.want - d.airLoss : D.FLOOR_DB; return; }
       var SL = new Float32Array(len), SR = new Float32Array(len);
       D.addInto(SL, d.ch[0], 0, d.g); D.addInto(SR, d.ch[1], 0, d.g); D.addInto(SL, r.ch[0], 0, r.g); D.addInto(SR, r.ch[1], 0, r.g);
-      var lv = D.activeDb([SL, SR], sr, TAIL);
+      var lv = D.activeDb(c.dyn && P.depause ? P.depause([SL, SR], s) : [SL, SR], sr, TAIL);
       if (room.levels === 'ear' && lv > D.FLOOR_DB + 1) { var k = D.db2g(REF + s.db - lv); d.g *= k; r.g *= k; s.rxRel = s.db; }
       else s.rxRel = lv - REF;
     });
@@ -230,8 +234,9 @@
     var L = new Float32Array(len), R = new Float32Array(len);
     stems.forEach(function (st) { if (st.g) { D.addInto(L, st.ch[0], 0, st.g); D.addInto(R, st.ch[1], 0, st.g); } });
     // 6. output level, limiter, hard ceiling (a numerical guard only)
-    var lev = c.dyn && c.dyn.pauses.length ? P.dynMixLevel([L, R], c) : D.activeDb([L, R], sr, TAIL), G = lev > D.FLOOR_DB + 1 ? D.db2g(c.outDb - lev) : 1;
+    var lev = c.dyn && c.dyn.pauses.length ? P.dynMixLevel([L, R], c, stems, srcs, room, c.spec && c.spec.audio ? c.spec.audio : c.spec) : D.activeDb([L, R], sr, TAIL), G = lev > D.FLOOR_DB + 1 ? D.db2g(c.outDb - lev) : 1;
     D.scaleInPlace(L, G); D.scaleInPlace(R, G);
+    c.mixLev = lev;
     var lim = D.limiterGain([L, R], sr, { ceilDb: -1, lookMs: 5, relMs: 80 });
     if (lim.gain && lim.reductionDb < -0.3) { // limiting moved levels: restore each stem's level relative to the target
       var ch0 = rebalance(stems, lim.gain, tA, tB);
@@ -329,6 +334,19 @@
       var TL = new Float32Array(len), TR = new Float32Array(len);
       stems.forEach(function (st) { if (st.src && st.src.role === 'target' && st.g) { D.addInto(TL, st.ch[0], 0, st.g * G); D.addInto(TR, st.ch[1], 0, st.g * G); } });
       D.applyGain([TL, TR], lim.gain);
+      // (1.2 M7, RV12-code L6: where a talker paused, each target part is measured without its pauses, so the level is
+      // the speech's and not its silences' and their hangover's)
+      if (c.dyn && P.depause && tg.some(function (s) { return s.ins && s.ins.length; })) {
+        var parts = [], tl = 0;
+        stems.forEach(function (st) {
+          if (!(st.src && st.src.role === 'target' && st.g)) return;
+          var ch = [D.scale(st.ch[0], st.g * G), D.scale(st.ch[1], st.g * G)];
+          if (lim.gain) D.applyGain(ch, lim.gain);
+          ch = P.depause(ch, st.src); tl = Math.max(tl, ch[0].length); parts.push(ch);
+        });
+        TL = new Float32Array(tl); TR = new Float32Array(tl);
+        parts.forEach(function (ch) { D.addInto(TL, ch[0], 0, 1); D.addInto(TR, ch[1], 0, 1); });
+      }
       tLev = D.activeDb([TL, TR], sr, TAIL);
     }
     var mk = parts.filter(function (p) { return p.role === 'masker'; }), mMax = null, mSum = 0;
@@ -342,6 +360,7 @@
       tmrAllDb: tLev != null && mk.length ? r2(tLev - D.p2db(mSum)) : null, // vs all maskers together
       outDb: r2(c.baseOutDb != null ? c.baseOutDb : D.activeDb(mix, sr, TAIL)), peakDb: r2(D.peakDb(mix)), limitDb: r2(lim.reductionDb), bedCrestDb: r2(crestDb),
       targetDb: r2(tLev), bedDb: r2(bedDb), // dBFS at the output
+      mixDb: r2(c.mixLev),                  // the mix's active level before the output gain (1.2 M7: with pauses, rebuilt without them)
       drrDb: t0 ? r2(20 * Math.log10(room.dc / t0.dist)) : null, dc: room ? r2(room.dc) : null,
       rt60: room ? r2(room.rt60) : null, levels: room ? room.levels : null,
       dur: r2(len / sr), span: [tA / sr, tB / sr], sr: sr, spatial: c.spatial, seed: c.seed,
