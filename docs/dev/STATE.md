@@ -1,15 +1,14 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-17 21:36 UTC
+Updated: 2026-12-17 22:46 UTC
 
 ## Phase
-1.2, phase 3 (fix round). Done: fixL12 (recovery meter redesigned: counts for one player, verdicts in pooled files;
-New places under the claim rule; composure marks 2.0–2.3 % false; Through and Story at Soft never cover scored
-words), fixT12 (layout suite 166/166 at four sizes; two-minute start 1:46.9 phone / 1:45.9 desktop for a careful
-reader; opt-in 295 words in four steps; README 1.2), fixP12 (Wild Night costs; plateaus without Storm; Storm opens per
-exercise after a week; B-07 at half strength: edge trials +0.00..+0.028 over 0.72, drift +0.43/+0.33). Running: fixE12
-(surprises; also RV12-science L1, which fails on one seed at −0.32/−0.38 against −0.25). Next: RV12-recheck
-(docs/dev/briefs/v1.2/recheck12.md) and a short fresh-player re-test on a new freeze, then guide12, release files.
+1.2, phase 3 (re-check). The fix round is closed: fixE12 (stop and Off at once, Soft everywhere, no cover at rungs 1–2,
+levels against the voice, pressure runs in every mode, Pause sheet stop, L1 settled by A5's window: paired check
+−0.17/−0.17/−0.11 on three seeds), fixP12, fixL12, fixT12 (see their progress files and DECISIONS 2026-12-17). Unit
+659/659 (fixE12, on 757a94f plus the fix). Next: RV12-recheck (closure of every high and medium finding, regressions,
+R16 gates, Far's unexplained 1-step low with surprises) and FRESH-12b (two-minute start and opt-in) on freeze F12b;
+then guide12, release files, release checklist page.
 
 ## B-06 (single offline file size), decided 01:06 UTC
 - The offline file leaves out web-only packs (conversation2, music, scenes, rooms2), says so in the file; keeps crowds.
