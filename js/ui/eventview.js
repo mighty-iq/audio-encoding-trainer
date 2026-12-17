@@ -145,7 +145,7 @@
     var name = ES.ui.surprise ? ES.ui.surprise.cap(ES.ui.surprise.get().myCall || '') : '';
     // C12-25: the tap is what is known (a return to the voice is not measured); one short line (RV12-play H4)
     if (own && tapped) return 'You heard your name' + (name ? ', ' + name : '') + '. Noticed.';
-    if (own) return 'Missed your call sign' + (name ? ', ' + name : '') + (call ? ', at ' + U.round(call.at, 1) + ' s.' : m.ev && m.ev.named && m.ev.named !== 'callout' ? ': a voice in the room said it.' : '.');
+    if (own) return 'Missed your call sign' + (name ? ', ' + name : '') + (call ? ', at ' + U.round(call.at, 1) + ' s.' : m.ev && m.ev.named && m.ev.named !== 'callout' ? ': a voice said it.' : '.');
     if (tapped) return 'Your name was not called this time.';
     return '';
   }
@@ -175,6 +175,21 @@
     return box;
   }
 
-  ES.ui.eventView = { strip: strip, tip: tip, noticeLine: noticeLine, tense: tense, isEvent: isEvent, targetWords: targetWords, spans: spans, slotsOf: slotsOf,
+  /** Once the strip is on the page (before it is painted: the caller runs this right after inserting it), the labels
+      take the second row only where they really meet (the first guess, labelRows, plans for the narrowest strip). */
+  function settle(fig) {
+    var labs = fig && fig.querySelectorAll ? Array.prototype.slice.call(fig.querySelectorAll('.ev-word-label')) : [];
+    if (labs.length < 2) return;
+    labs.forEach(function (l) { l.classList.remove('is-row2'); });
+    var track = fig.querySelector('.ev-track'), end = [-1e9, -1e9], any = false;
+    labs.map(function (l) { return { l: l, r: l.getBoundingClientRect() }; }).sort(function (a, b) { return a.r.left - b.r.left; }).forEach(function (x) {
+      var row = x.r.left >= end[0] + 6 ? 0 : 1;
+      if (row) { x.l.classList.add('is-row2'); any = true; }
+      end[row] = x.r.right;
+    });
+    if (track) track.classList.toggle('has-row2', any);
+  }
+
+  ES.ui.eventView = { strip: strip, settle: settle, tip: tip, noticeLine: noticeLine, tense: tense, isEvent: isEvent, targetWords: targetWords, spans: spans, slotsOf: slotsOf,
     caption: caption, placeOf: placeOf, KIND: KIND, TENSE: TENSE };
 })(window.ES);

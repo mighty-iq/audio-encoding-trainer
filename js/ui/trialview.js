@@ -291,6 +291,7 @@
           // RV12-play H4: the layout makes room for it, and the surprise's block (the tension tap, the stop control)
           // comes before the marked keys, in the page's order too (focus and reading follow it)
           if (sx) { fb.appendChild(sx); body.classList.add('has-ev'); if (afterEl.parentNode === body) body.insertBefore(afterEl, answerBox); }
+          if (sx && EVV.settle) EVV.settle(sx);       // its labels' rows from their real widths, before it is painted
           if (tp) fb.appendChild(U.el('p', { class: 'hint ev-tip', 'data-ev-tip': '' }, tp));
           nl = EVV.noticeLine(trial, resp);
           if (nl) fb.appendChild(U.el('p', { class: 'ev-notice', 'data-ev-notice': '' }, nl));
