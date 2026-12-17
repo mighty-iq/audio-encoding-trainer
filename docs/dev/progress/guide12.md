@@ -44,3 +44,12 @@ Earlier guide notes (1.0, 1.0.1, 1.1): docs/dev/progress/guide.md.
 - Waiting on fixT12's second pass (DECISIONS 23:27 UTC): first launch straight into the Crowd how-to, a shorter first
   example screen, Stop surprises shown at once between trials, a Storm label in the trial header. Chapter 2's "first
   two minutes" and chapter 5's Stop paragraph may need words; figures only if a pictured screen changes.
+
+## 2026-12-17 23:48 UTC — reference links, offline (the shell reaches only package registries and GitHub)
+- One curl pass from the shell at about 23:37 UTC was refused by the network for every host (doi.org, PMC, NTRS and
+  others); no more probing from the shell. The PDF's 135 unique link targets (196 annotations) are all https, every
+  doi.org link has the form doi.org/10.xxxx/..., none is file://.
+- 127 of 135 appear in docs/research/ as written; 3 more in another form (arXiv:1310.3174, PubMed 10589297, PMID
+  26901263); Kuai 2005's doi:10.1038/nn1546 (1.1) is in R11 by citation only; the Chimera and CC BY-SA links are fixed.
+  Two 1.2 links are not in the notes: Low et al. 2021's repository PDF (shura.shu.ac.uk) and Pearsons & Horonjeff
+  1982 (ntrs.nasa.gov); both URLs appear as results of today's web searches, neither was opened. No WebFetch used.
