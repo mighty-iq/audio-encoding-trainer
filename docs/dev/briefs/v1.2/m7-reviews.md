@@ -7,6 +7,17 @@ the file, `date -u` times never later than the clock, no personal data, no quote
 docs/dev/PLAN-v1.2.md with docs/dev/CONTRACTS-v1.2.md; the 1.1 contracts and rulings R1–R17 still hold where 1.2 does
 not change them. Research behind 1.2: docs/research/v1.2/R18, R19, R20.
 
+## Lean launch (lead, 2026-12-17): five agents instead of nine
+To spend less of the weekly usage on repeated reading, the sections below run as five agents on one frozen commit:
+- **RV12-code** = RV12-code + RV12-safety, plus the B-06 cut and the parity rule (DECISIONS 2026-12-11 01:06 UTC: the
+  offline file, `node tools/build-single.mjs`, and a multi-file test build, `--test --external`, behave as described;
+  fixed sets, held-out picks, Lab forms and season places match between the two builds; tests/unit/parity.test.mjs).
+- **RV12-play** = RV12-play + RV12-a11y.
+- **RV12-claims** as below, plus the offline file's left-out text and the README.
+- **RV12-science** = RV12-science + RV12-stimuli.
+- **FRESH-12** = FRESH-A-12, then FRESH-B-12, in that order, by one agent (A is the two-minute test, so it comes first).
+Each writes docs/dev/reviews/RV12-<name>.md (FRESH-12: docs/dev/reviews/FRESH-12.md) and replies in at most 40 lines.
+
 ## RV12-safety (surprises: safety and consent; new for 1.2)
 Every path by which a sudden event can reach a player: never without opt-in (fresh profile, 1.1 save migrated, import
 of an old backup, two tabs, Wild Night, Storm, daily minute, weekly, Lab probes, tutorials, the sample step); the stop
