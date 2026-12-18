@@ -1,14 +1,22 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-17 22:46 UTC
+Updated: 2026-12-18 02:26 UTC
 
 ## Phase
-1.2, phase 3 (re-check). The fix round is closed: fixE12 (stop and Off at once, Soft everywhere, no cover at rungs 1–2,
-levels against the voice, pressure runs in every mode, Pause sheet stop, L1 settled by A5's window: paired check
-−0.17/−0.17/−0.11 on three seeds), fixP12, fixL12, fixT12 (see their progress files and DECISIONS 2026-12-17). Unit
-659/659 (fixE12, on 757a94f plus the fix). Next: RV12-recheck (closure of every high and medium finding, regressions,
-R16 gates, Far's unexplained 1-step low with surprises) and FRESH-12b (two-minute start and opt-in) on freeze F12b;
-then guide12, release files, release checklist page.
+1.2, phase 3: release candidate ready, waiting for the owner's yes to merge `build` into `main`. RC app code 695c8ec
+(version 1.2.0); release files: earshot.html 31.40 MB (4f1a739), sw.js 203 files and 19 lazy packs (71313a0),
+VERIFY.md (49d3dfe). Checks: unit 659/659 (clean worktree), browser --all 1,962/1,962 + 15/15 other suites, pwa
+--release 67/67, guide facts 626/626, single-file smoke clean, privacy check clean. Test build at the RC and the
+release checklist page (answers in db answers/owner12) are up; announcement 1,768 characters; build log and playbook
+saved to the project. Re-check: 48/49 closed, B-07 partly (half strength); v1.3 backlog C-01..C-09.
+
+## At the owner's yes (merge day)
+1. Guide date → the merge day (cover and back page of docs/guide/guide.html), rebuild the PDF with --pages-url
+   https://mighty-iq.github.io/audio-encoding-trainer/ --repo-url https://github.com/mighty-iq/audio-encoding-trainer
+   --guide-url https://mighty-iq.github.io/audio-encoding-trainer/docs/Earshot-Guide.pdf; facts check; commit.
+2. `node tools/build-sw.mjs --check --rev HEAD` (rebuild if the PDF is precached), privacy check, push build, then
+   `git push origin build:main` (fast-forward); check the Pages deploy and the live About (Version 1.2.0).
+3. Send the announcement and the guide PDF; update the build log and status note.
 
 ## B-06 (single offline file size), decided 01:06 UTC
 - The offline file leaves out web-only packs (conversation2, music, scenes, rooms2), says so in the file; keeps crowds.
@@ -52,9 +60,9 @@ then guide12, release files, release checklist page.
   clone failed one test that the build checkout passed. Release files (29eb396, b48929d).
 
 ## Next three steps
-1. Collect stimuli12, shell12 and parity12 reports; publish the test build as a multi-file page (shell12's option).
-2. Blind readers for the new Conversation questions (R17) when stimuli12 delivers questions.json/key.json.
-3. M7: reviews per docs/dev/briefs/v1.2/m7-reviews.md on a frozen commit, then fix rounds, guide, release files.
+1. Wait for the owner's yes (release checklist page, test build at the RC).
+2. Merge-day steps above.
+3. Plan 1.3 from docs/dev/PLAN-v1.3-backlog.md when the owner asks.
 
 ## Open questions
 - D9 melody (lilt) stays behind its gate unless the owner's blind check passes (R11).
