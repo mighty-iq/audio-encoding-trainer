@@ -1,48 +1,49 @@
-# Release verification 1.1.0 (every line checked against the built files)
+# Release verification 1.2.0 (every line checked against the built files)
 
-Release candidate: version 1.1.0 on `build`, commit b48929d (app code as in 4148cee; release files built from 88ca2ff) ·
-checked 2026-12-04 UTC by the lead from the independent
-reviews of 07caae4 (docs/dev/reviews/RV11-*.md, FRESH-A-11, FRESH-B-11), the re-checks after fix round 3 (RV11b-*.md,
-FRESH-C-11), the lead's blind readers and held-out typed set, and the runs listed in the legend.
-Legend: unit = `node tests/unit/run.mjs` (517/517 on 88ca2ff, in the build checkout and in a fresh worktree of the commit); e2e = `tools/with-browser.sh python3 tests/e2e/run_all.py --all` (1378/1378 checks and 15/15 other owners' suites on 7bc0ce7, the app code as released except 4148cee's HRTF wait; on b48929d again: audio_render, shell_real, shell_open and shell_fix4, 155/155 checks and 1/1 suite);
-sims = `node tests/sim/run.mjs --real` (solvers 0 failures on 10,000 trials per generator; shortcut responders);
-items = `node tests/sim/items.mjs` (R14 memory responders); guide facts = `python3 tools/build-pdf.py --facts --code 4148cee` (456/456).
+Release candidate: version 1.2.0 on `build`, app code at 695c8ec (release files built from it) · checked 2026-12-18 UTC
+by the lead from the independent reviews of 1f874b8 (docs/dev/reviews/RV12-code.md, RV12-claims.md, RV12-science.md,
+RV12-play.md, FRESH-12.md), the re-check of the fix round on 6dc705b (RV12-recheck.md: 48 of 49 high and medium
+findings closed, B-07 partly), the fresh re-test FRESH-12b, the lead's blind readers, and the runs in the legend.
+Legend: unit = `node tests/unit/run.mjs` (659/659 on 695c8ec in a clean worktree); e2e = `tools/with-browser.sh
+python3 tests/e2e/run_all.py --all` on 695c8ec (1,962/1,962 checks, 4 expected warnings, other owners' suites 15/15, 4,114 s); sims = the re-check's runs on 6dc705b (R16 gates 0.0 %
+unsupported rungs on two seeds; R14 items rows within target; surprise sims within target, rungs 1–2 cover 0 of 9,177
+scored slots; Conversation surprise responder 0.259 pooled); parity = tests/unit/parity.test.mjs (in unit); guide
+facts = `python3 tools/build-pdf.py --facts --code <commit>` (626/626 against 695c8ec).
 
 ## Fixed for every new tool (standing rules)
 | Requirement | Where / how verified | Result |
 |---|---|---|
-| Chimera pop-up on open: full welcome first launch, light one-tap later, clickable https://discord.gg/chmr in a new tab | js/core/chimera.js; e2e shell; FRESH-A/B/C: full welcome once, light card later, link opens in a new tab (44 px target after fix round 4) | pass |
-| Permanent Chimera link in the interface | footer link (js/ui/widgets.js), About | pass |
-| Link in README first line, guide, end of every tutorial, every share text | README line 1; guide cover and back page; tutorial end card (FRESH-A: every tutorial ends with it); share texts in js/game (RV11b-claims: every share text carries it) | pass |
-| Invitations at personal best, milestone, plateau, export; never inside a set | ES.core.chimera.invite callers; RV11-play: no sheet, invitation or card while a stimulus played (2,157 samples) | pass |
-| Seeded challenges identical for everyone, result card | weekly challenge and the daily minute (UTC date seed); RV11-play: identical for two profiles in two time zones; fixed sets draw in a device-independent pack scope (RV11b-code: byte-identical whatever is loaded) | pass |
-| No Duolingo-style streaks; nothing punishes a missed day | no streak mechanic; welcome-back gift; season goals are practice and variety goals (R16 final); RV11-claims and RV11b-claims: nothing counts days in a row | pass |
-| Timed stimuli clean | RV11-a11y: no screen change or animation during 24 sounds (128 s); RV11-play: no sheet during a stimulus | pass |
-| Fun: game layer (clear goals, fast feedback, visible growth, variety, wins worth sharing, a reason to come back) | Earshot level (descriptive, R16 final), rungs, venues, seasons, weekly plan, daily minute, ghost race, share cards, welcome-back gifts | pass (owner's feel check at release) |
-| Default mode holds difficulty at the edge on every dimension | Edge planner/controller; fix4-engine: typed trials planned at 0.711–0.745, < 1 % below the 0.65 floor; Edge observed accuracy runs about +0.03 above plan (RV11b-science M1, cause measured, left) | pass (calibration noted) |
-| Plateau detection with a stated change and reason | js/engine/plateau.js; plateau cards with lever and reason; new-seed runs: about a third to a half of true stalls caught, false alarms 2–6 % (guide states these) | pass |
-| Transfer portfolio, each exercise tagged with its bet, ≥ 1 new or under-tested bet | ES.ex[*].bet; Live voices (D9) and Seek Trace as new bets, worded as untested | pass |
-| Several progression modes on one record; app says when each is right | Edge, Path, Variety, Focus, Free; Settings copy; Path mode plays Conversation after fix round 4 (RV11b-code H2b) | pass |
-| Probes near/mid/far, baselines, alternate forms, poolable export; gains visible within weeks | Lab E1–E5 (six baseline blocks, weekly check-ins, Two voices weekly form); lab sims (docs/dev/progress/lab.md); no training text near a Lab probe sentence (probe_near.py, S11b-02) | pass |
-| Two-minute start, tested on fresh agents | FRESH-A/B (07caae4) and FRESH-C (a28012e): first scored trial 1:05–1:25 right first time, 1:35–2:20 with one miss per step | pass (Seek at the edge with misses) |
-| Playtest mode in test builds, off by default at release | ES.TEST_BUILD only with --test; earshot.html built without it (headless file:// load: version 1.1.0, playtest off, no errors) | pass |
-| Deliverable 1: repository ready for GitHub Pages | index.html at root, relative paths, manifest + sw.js precache (178 files and 13 lazy packs, version 02539d055eae; `node tools/build-sw.mjs --check --rev HEAD`), `node tests/unit/run.mjs pwa --release` 10/10 | pass |
-| Deliverable 2: one self-contained HTML, offline, from disk, sandboxed preview, phones | earshot.html (28.86 MB, playtest off, all 13 lazy packs inlined); e2e file:// suites; headless load at 360×740 and 1280×800: 3.2–3.3 s, welcome with the link, no errors | pass |
-| Deliverable 3: PDF guide with references and clickable links | docs/Earshot-Guide.pdf, 42 pages, 456/456 facts checked against 4148cee, metadata the Chimera community, CC BY-SA 4.0 | pass |
-| Deliverable 4: Discord announcement < 2,000 characters | docs/dev/announcement.md (1,787 characters with the addresses) | pass |
-| Deliverable 5: build log in the project; lessons merged into claude/playbook.md | claude/build-log-earshot-v1.1.md, claude/playbook.md (139 lines) | pass |
-| Code MIT; texts and guide CC BY-SA 4.0; no GPL/AGPL/NC assets; no copied test items or clinical clones; no commercial trainer names | LICENSE, LICENSE-TEXTS.md, licences/ (Apache-2.0, AIR MIT, SCOWL, WordNet notices travel with the app), LICENSES-ASSETS.md; matrix words checked against the published list; RV11-claims and RV11b-claims: no trainer or test names | pass |
-| Data on the device; versioned saves; export and import | store schema v2 with one 2.2 M-character budget (RV11b-code's year-long re-check: peak 1.79 M, 1.89 M with the window rows at their cap; at the default pace the budget is passed near day 750, logged); 1.0.0, 1.0.1 and 1.1-dev saves load without loss (RV11b-code) | pass |
-| Privacy: commits noreply + UTC, no session links, pre-push check, nothing about the owner | tools/privacy_check.py on every push (one history rewrite before a push for a mis-stamped line); exports carry no locale or timezone unless switched on | pass |
-| Visual concept of its own; phone and desktop screenshots looked at | Audiogram look; screenshots at 360–1366 px by fix builders and reviewers | pass |
+| Chimera pop-up on open: full welcome first launch, light one-tap later, clickable https://discord.gg/chmr in a new tab | js/core/chimera.js; first launch's "Start listening" now starts the first set (the × goes Home); RV12-play: full welcome once, light card on 22 later opens; e2e shell | pass |
+| Permanent Chimera link in the interface | footer link and About (unchanged from 1.1; e2e shell) | pass |
+| Link in README first line, guide, end of every tutorial, every share text | README line 1; guide cover and back page; tutorial end card; Wild Night and weekly cards carry the link (game texts; RV12-claims checked every 1.2 text) | pass |
+| Invitations at personal best, milestone, plateau, export; never inside a set | ES.core.chimera.invite callers; RV12-play: Wild Night's invitation between sets, none during a set | pass |
+| Seeded challenges identical for everyone, result card | weekly, daily minute and Wild Night's route and code (RV12-code: two profiles, same week, same stops, seeds and slots); parity rule: the web build and the offline file give identical fixed sets, held-out picks, Lab forms and season places (parity test 10/10 with negative controls; RV12-code compared both built files) | pass |
+| No Duolingo-style streaks; nothing punishes a missed day | composure marks, surprises weathered and pressure runs count totals and attempts, never days in a row; a missed pressure run costs nothing (RV12-claims: no count of days in a row in any 1.2 text) | pass |
+| Timed stimuli clean | RV12-play: at real sound lengths no DOM change or animation during 25 sounds (82 s) except the stop's toast, fixed in the fix round (the toast never lasts into the next sound; RV12-recheck closed it) | pass |
+| Fun: game layer | 1.1's layer plus Wild Night (weekly, its own card), Storm, pressure runs, composure marks, surprises weathered, test-build unlocks; FRESH-12b opened Wild Night and Storm | pass |
+| Default mode holds difficulty at the edge on every dimension | Edge planner with surprise and change costs; B-07 calibration at half strength: edge trials −0.014…+0.028 off the 0.72 target in sims (RV12-recheck; fixP12), logged as partly met | pass (B-07 partly) |
+| Plateau detection with a stated change and reason | js/engine/plateau.js; Storm and Wild Night sets out of plateau windows; about a third of true stalls caught, false alarms under 5 % of improving exercises in the calibrated sims (the guide states these) | pass |
+| Transfer portfolio, each exercise tagged with its bet, ≥ 1 new or under-tested bet | ES.ex[*].bet; 1.2's bets (hold the thread through changes and surprises, held-out places, composure) worded as bets in the app and guide (RV12-claims) | pass |
+| Several progression modes on one record; app says when each is right | Edge, Path, Variety, Focus, Free and Storm (Storm opens per exercise a week after its first training day); Settings and Storm texts say when to use each | pass |
+| Probes near/mid/far, baselines, alternate forms, poolable export; gains visible within weeks | Lab adds Through, New places (held-out places per player) and Story through surprises; New places gives a verdict under the claim rule with its 90 % range; the recovery meter shows one player's counts and pools per-period changes for community files (one player's change is not detectable within weeks at 1.2's surprise rates; pooled groups of 20 read a 10-point gain in a median 100 % of weekly looks, non-learners 0 %) | pass (recovery verdicts pooled only, by design) |
+| Two-minute start, tested on fresh agents | FRESH-12 (2:09 phone, 2:14 desktop) → fixes → shell_twomin12 (27/27 in the release run) models 88.2 s phone, 99.7 s desktop for a careful reader (230 words a minute, every word on the path), limit 110 s; RV12-recheck modelled 95.3 s / 95.4 s on 6dc705b; FRESH-12b measured 2:18 / 2:45 before fixT12's second pass (626e812), which removed the Home stop and 220 words | pass (model) |
+| Playtest mode in test builds, off by default at release | ES.TEST_BUILD only with --test; release file built without it (headless file:// load of earshot.html at 360×740 and 1280×800 in 3.4–3.5 s: version 1.2.0, playtest off, the welcome with the Chimera link in a new tab, no errors) | pass |
+| Deliverable 1: repository ready for GitHub Pages | index.html at root, relative paths, manifest + sw.js precache (203 files and 19 lazy packs, version 6ac5d6d7aff7, `node tools/build-sw.mjs --check --rev HEAD`; `pwa.py --release` 67/67); first session within the 3.9 MB compressed budget (shell_packs 76/76; 3.84 MB measured at 341615e) | pass |
+| Deliverable 2: one self-contained HTML, offline, from disk, sandboxed preview, phones | earshot.html (31.40 MB, playtest off); it leaves out the web-only sounds (the 1.2 Conversation exchanges, music beds, simulated rooms, party and bar scenes) and says so on About and on each exercise card that lacks them (B-06) | pass |
+| Deliverable 3: PDF guide with references and clickable links | docs/Earshot-Guide.pdf, 53 pages, new chapter 5 "Hold the thread", 135 https link targets, no file:// links, metadata the Chimera community, CC BY-SA 4.0 (626/626 against 695c8ec) | pass |
+| Deliverable 4: Discord announcement < 2,000 characters | docs/dev/announcement.md (1,768 characters with the addresses) | pass |
+| Deliverable 5: build log in the project; lessons merged into claude/playbook.md | claude/build-log-earshot-v1.2.md, claude/playbook.md | pass |
+| Code MIT; texts and guide CC BY-SA 4.0; no GPL/AGPL/NC assets; no copied test items or clinical clones; no commercial trainer names | LICENSE, LICENSE-TEXTS.md, licences/; new sounds: event speech and crowds from Kokoro voices (Apache-2.0), music beds CC BY 3.0 / CC BY 4.0 / public domain, simulated rooms made at build time; `node tools/build-licences.mjs --check` clean; RV12-science: the licence ledger covers every source | pass |
+| Data on the device; versioned saves; export and import | store v3 (1.1 saves migrate; two tabs keep both changes: 0 lost in 5,000 modelled runs); three-year peak 2.02 M of 2.2 M characters; exports keep tension taps out unless ticked | pass |
+| Privacy: commits noreply + UTC, no session links, pre-push check, nothing about the owner | tools/privacy_check.py on every push; three unpushed histories were rewritten before a push (a brief with a container path, a review with a simulated clock written as UTC, a requests line with a local clock); exports carry no locale or timezone | pass |
+| Visual concept of its own; phone and desktop screenshots looked at | the 1.1 look; event-trial layout suite at 360×640, 390×844, 640×360 and 1366×768, light and dark (shell_evlayout 166/166), screenshots looked at by fixT12 and the re-check | pass |
 
 ## Owner's instructions (BRIEF.md)
 | Instruction | Where / how verified | Result |
 |---|---|---|
-| (1.0) Ultimate audio-encoding trainer; loud places, far away, non-standard speech, encoding; progression, interleaving, variability | 1.0 table (git history of this file) still holds; 1.1 adds the items below | pass |
-| 2026-11-28: better progression, levels and tracking, anti-strategy measures for transfer | PLAN-v1.1 A1–A7, B1–B10, C1–C8; R14 (memory cannot answer: items sims, RV11b-stimuli), R15 (one typed guess: hedging responders ≤ committing; held-out agreement 98.3 %), R17 (Conversation: blind readers 0.223 / 0.264 vs chance 0.25; a letter-centre check the questions were never written against, 0.259 vs 0.250 over 121 questions), options after the sound, catch trials, fast-answer rule | pass |
-| 2026-11-28: add variety where it serves the purpose | D-series: noise types, natural voices, 20 measured room responses, 36 recorded beds, answer formats, dosed by readiness (stages over training days); R14 trades word variety inside a set for memory-proof scoring (DECISIONS, STIMULI) | pass |
-| 2026-11-28: any check-in page is fine; list of papers | decision board 1.1, test builds, lilt blind check, release checklist; paper list sent | pass |
-| 2026-11-28: papers uploaded; a better subagent for Scholar | R10 (seven papers read in full), R11/R12 through Scholar with a browsing agent | pass |
-| 2026-11-30: voices that change while speaking, as a new dial | D9 Live voices: loudness and pace moves (melody behind its gate, off until the owner's blind check) | pass (melody off) |
-| 2026-12-03: Go; daily minute yes, level as a number, sessions of up to three exercises, typing at the top step, all exercise cards kept | daily minute; Earshot level (number); planner sittings ≤ 3 exercises; typed answers at the top step (Echo's typed step only when the plan can reach the floor); every board card implemented | pass |
+| (1.0, 1.1) every earlier instruction | the 1.1 table (git history of this file) still holds; the 1.1 features are unchanged or extended | pass |
+| 2026-12-10: more variation and/or an extreme-variation mode (a sudden ambulance) to train staying calm and keeping on hearing | scenes that move for everyone (lead, swell, join, walk, places that switch); opt-in surprises (eight kinds a player can switch, sirens among them; Off / Soft / Full; Stop between trials and in Pause); Wild Night weekly and Storm as the extreme-variation modes; composure marks, coping keys and pressure runs for keeping on hearing (R18–R20 notes; DECISIONS 2026-12-10) | pass |
+| 2026-12-10: say if papers are needed | docs/research/ACCESS.md 1.2 section; no paper blocked a core decision | pass |
+| 2026-12-10: keep fetching pages freely; the owner can tap allow | research agents fetched freely; no restriction kept | pass |
+| 2026-12-10: start building | 1.2 built from the recommendations (no board answers) | pass |
+| 2026-12-17: resume | builders resumed from their transcripts; reviews, fix round, re-check, guide and release files done | pass |
