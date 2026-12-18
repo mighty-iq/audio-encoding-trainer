@@ -27,7 +27,7 @@
   "file": "figures/crowd-feedback.png",
   "screen": "play",
   "state": "feedback",
-  "text": "1 m\n2 m\n3 m\nyou\nMolly\n\nAgain, with the words…\n\nNot quite\n\n“fan, two” came from another voice; “Molly” said “pan, seven”. Real words, from the wrong voice: lock on at the call sign.\n\n“Molly” (red) said “pan, seven”.\n\nNot quite. The words are on screen.\n\nWord\ncan\nfan\n(your answer, wrong)\nvan\npan\n(the right answer)\nNumber\ntwo\n(your answer, wrong)\nthree\neight\nseven\n(the right answer)\nAgain, with the w",
+  "text": "you\nFelix\n\nAgain, with the words… Next skips it.\n\nNot quite\n\n“can, seven” came from another voice; “Felix” said “fan, two”. Real words, from the wrong voice: lock on at the call sign.\n\n“Felix” (red) said “fan, two”.\n\nNot quite. The words are on screen.\n\nWord\ncan\n(your answer, wrong)\nfan\n(the right answer)\npan\nvan\nNumber\neight\nseven\n(your answer, wrong)\ntwo\n(the right answer)\nthree\nAgain, with the ",
   "trial": {
    "dials": {
     "pace": 0,
@@ -39,8 +39,8 @@
    "ex": "crowd",
    "focus": "tmr",
    "level": null,
-   "prompt": "Follow the voice that says “Molly”: tap its word and number.",
-   "title": "Voice to follow: “Molly”; 2 other voices, all from the same place"
+   "prompt": "Follow the voice that says “Felix”: tap its word and number.",
+   "title": "Voice to follow: “Felix”; 2 other voices, all from the same place"
   },
   "viewport": [
    390,
@@ -108,7 +108,7 @@
    "focus": "dist",
    "level": null,
    "prompt": "Listen to the room, then tap two words from the second phrase.",
-   "title": "A talker 6 m ahead in a large room with 1.0 s of echo"
+   "title": "A talker 6 m ahead in a large room with 0.91 s of echo"
   },
   "viewport": [
    390,
@@ -225,7 +225,7 @@
   "file": "figures/results.png",
   "pattern": "RRPRWR",
   "screen": "results",
-  "text": "SET 1 OF 1 · CROWD\n\n9 of 12 answers right\n\n4 of 6 trials fully right, 1 partly right.\n\nYour trials:\n\nPlayed: The voice you follow vs the others: 0 dB · Loudness moves: none\n\nAfter this set\nNew voice: Freya (pours the drinks at the bar on the square).\nNew voice: Jonah (answers calls on the help line)",
+  "text": "SET 1 OF 1 · CROWD\n\n9 of 12 answers right\n\n4 of 6 trials fully right, 1 partly right.\n\nYour trials:\n\nPlayed: The voice you follow vs the others: 0 dB · Voice similarity: near-twin voice\n\nAfter this set\nNew voice: Emil (waits tables at the busy restaurant downtown).\nNew voice: Jonah (answers calls on",
   "viewport": [
    390,
    844
@@ -242,7 +242,7 @@
   "game": "trace",
   "head": [
    "1",
-   "0.31"
+   "0.33"
   ],
   "screen": "play",
   "state": "feedback",
@@ -273,16 +273,16 @@
   ]
  },
  "surprise": {
-  "caption": "During the jump in noise: 1 of 2 right.",
+  "caption": "During the horn: 1 of 2 right.",
   "clip": {
-   "height": 521.4375,
+   "height": 471.4375,
    "width": 390,
    "x": 0,
    "y": 0
   },
   "crop": "from the top to the last answer row",
   "ev": {
-   "callSign": "Jasper",
+   "callSign": "Tyler",
    "dials": {
     "pace": 0,
     "similar": 0,
@@ -292,26 +292,27 @@
    },
    "list": [
     {
-     "at": 1.292,
-     "db": 7,
-     "end": 3.692,
-     "how": "over",
+     "at": 1.018,
+     "db": 1,
+     "end": 1.573,
+     "how": "before",
      "id": "e0",
-     "kind": "jump"
+     "kind": "horn",
+     "peakDb": -7.45
     }
    ],
-   "prompt": "Follow the voice that says “Jasper”: tap its word and number.",
+   "prompt": "Follow the voice that says “Tyler”: tap its word and number.",
    "rung": 3,
    "tags": [
     "during",
     "during"
    ],
-   "title": "Voice to follow: “Jasper”; 1 other voice, all from the same place"
+   "title": "Voice to follow: “Tyler”; 1 other voice, all from the same place"
   },
   "file": "figures/surprise.png",
   "screen": "play",
   "state": "feedback",
-  "text": "Partly right\n\nNumber: “Jasper” said “eight”, not “nine”.\n\n“Jasper” (red) said “fan, eight”.\n\nroom got louder\nfan ✓\neight · missed\nDuring the jump in noise: 1 of 2 right.\n\nFind Jasper again by pitch and timbre, then the words.\n\nPartly right. The words are on screen.\n\nHow tense?\nCalm\nA little\nVery\nStop surprises\nEnds the surprises for the rest of this session; the next ones start a step gentler.\nWord\nfan\n(your answer, right)\nNumber\nnine\n(your answer, wrong)\neight\n(the right answer)\nAgain, with the words\n“Jasper” alone\nNext",
+  "text": "Partly right\n\nNumber: “Tyler” said “seven”, not “five”.\n\n“Tyler” (red) said “can, seven”.\n\nhorn\ncan ✓\nseven · missed\nDuring the horn: 1 of 2 right.\n\nFind Tyler again by its pitch and tone, then the words.\n\nPartly right. The words are on screen.\n\nStop surprises\nEnds the surprises for the rest of this session; the next ones start a step gentler.\nWord\ncan\n(your answer, right)\nNumber\nfive\n(your answer, wrong)\nseven\n(the right answer)\nAgain, with the words\n“Tyler” alone\nNext",
   "viewport": [
    390,
    844
@@ -322,11 +323,11 @@
    "height": 361.875,
    "width": 390,
    "x": 0,
-   "y": 422.125
+   "y": 396.578125
   },
   "crop": "the answer keys and the extra keys",
   "ev": {
-   "callSign": "Jasper",
+   "callSign": "Tyler",
    "dials": {
     "pace": 0,
     "similar": 0,
@@ -336,26 +337,27 @@
    },
    "list": [
     {
-     "at": 1.292,
-     "db": 7,
-     "end": 3.692,
-     "how": "over",
+     "at": 1.018,
+     "db": 1,
+     "end": 1.573,
+     "how": "before",
      "id": "e0",
-     "kind": "jump"
+     "kind": "horn",
+     "peakDb": -7.45
     }
    ],
-   "prompt": "Follow the voice that says “Jasper”: tap its word and number.",
+   "prompt": "Follow the voice that says “Tyler”: tap its word and number.",
    "rung": 3,
    "tags": [
     "during",
     "during"
    ],
-   "title": "Voice to follow: “Jasper”; 1 other voice, all from the same place"
+   "title": "Voice to follow: “Tyler”; 1 other voice, all from the same place"
   },
   "file": "figures/surprise-answer.png",
   "screen": "play",
   "state": "answer",
-  "text": "1 m\n2 m\n3 m\nyou\nJasper\n\nCondition:\nLoudness gap\n\nFollow the voice that says “Jasper”: tap its word and number.\n\nYour answers, one per row:\n\nCondition: Loudness gap. Follow the voice that says “Jasper”: tap its word and number. Answer now: 2 answers.\n\nWord\npan\ntan\nfan\ncan\nvan\nman\nNumber\nnine\neight\nthree\nseven\ntwo\nsix\nNot there\nI didn’t catch it\nSay that again\nwithout the surprise\nLean in\nthe voice louder\nSay that again plays the trial once more without the surprise; Lean in plays it once more with the voice louder from the surprise on. Once a set each; a word you catch after either counts half.",
+  "text": "you\nTyler\n\nCondition:\nLoudness gap\n\nFollow the voice that says “Tyler”: tap its word and number.\n\nCondition: Loudness gap. Follow the voice that says “Tyler”: tap its word and number. Answer now: 2 answers.\n\nWord\ncan\ntan\npan\nman\nvan\nfan\nNumber\nfive\nnine\nseven\neight\nthree\ntwo\nNot there\nI didn’t catch it\nSay that again\nwithout the surprise\nLean in\nthe voice louder\nSay that again plays the trial once more without the surprise; Lean in plays it once more with the voice louder from the surprise on. Once a set each; a word you catch after either counts half.\n\nOnce a set each; a word you catch after ",
   "viewport": [
    390,
    844
@@ -376,7 +378,7 @@
    "ex": "voices",
    "focus": "cast",
    "level": null,
-   "prompt": "Meet Omar: plays records at the club on Fridays. Listen for about 7 s, then tap the name.",
+   "prompt": "Meet Omar: plays records at the club on Fridays. Listen for about 8 s, then tap the name.",
    "title": "A new voice: Omar"
   },
   "viewport": [
