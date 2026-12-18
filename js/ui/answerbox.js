@@ -221,7 +221,7 @@
     // surprise tally: js/game/composure.js). RV12-play H4: they join the extra keys in one row (up to four keys), so an
     // event trial's answer fits a 640×360 screen; each is explained in one line the first time it appears (RV12-play
     // M5, FRESH-12 M4).
-    var cks = copeKinds();
+    var cks = copeKinds(), copeRule = null;
     if (cks.length) {
       if (!ex) ex = extras = U.el('div', { class: 'answer-extras', 'data-extras': '' });
       var copeSr = U.uid('cope'), COPE_NOTE = { again: 'without the surprise', lean: 'the voice louder' };
@@ -246,16 +246,13 @@
         copeKeys.push(b); ex.appendChild(b);
       });
       ex.appendChild(U.el('span', { class: 'sr-only', id: copeSr }, 'Say that again plays the trial once more without the surprise; Lean in plays it once more with the voice louder from the surprise on. Once a set each; a word you catch after either counts half.'));
-      // fixT12 (FRESH-12b L13): the first time, their rule is on screen too, just under the keys
-      if (cks.some(function (k) { return tipIds.indexOf('x-cope-' + k) >= 0; })) {
-        var rule = 'Once a set each; a word you catch after either counts half.';
-        if (extrasTip) extrasTip.textContent += ' ' + rule;
-        else extrasTip = U.el('p', { class: 'hint answer-tip', 'data-extras-tip': '' }, rule);
-        extrasTip.setAttribute('data-cope-rule', '');
-      }
+      // fixT12 (FRESH-12b L13): the first time, their rule is on screen too, just under the keys (where the screen has
+      // the room: css .cope-rule; the description above says it to screen readers everywhere)
+      if (cks.some(function (k) { return tipIds.indexOf('x-cope-' + k) >= 0; })) copeRule = U.el('p', { class: 'hint answer-tip cope-rule', 'data-cope-rule': '' }, 'Once a set each; a word you catch after either counts half.');
     }
     if (ex) root.appendChild(ex);
     if (extrasTip) root.appendChild(extrasTip);
+    if (copeRule) root.appendChild(copeRule);
 
     function paint() {
       var live = enabled && !locked && !busy;

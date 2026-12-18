@@ -54,6 +54,20 @@ READER = r"""(() => {
     }
   }
   setInterval(scan, 100);
+  // the tutorial's reading lead, in the page: from a trial body's arrival to its sound's start (state "listen")
+  const L = window.__leads = [];
+  const watch = () => new MutationObserver((ms) => {
+    const now = Date.now();
+    for (const m of ms) {
+      if (m.type === 'childList') m.addedNodes.forEach((n) => { if (n.nodeType !== 1) return;
+        const b = n.matches('.trial-body') ? n : n.querySelector('.trial-body'); if (b && !b.__t0) b.__t0 = now; });
+      else if (m.target.classList && m.target.classList.contains('trial-body') && m.target.getAttribute('data-state') === 'listen' && m.target.__t0 && !m.target.__lead) {
+        m.target.__lead = now - m.target.__t0;
+        L.push({ ms: m.target.__lead, count: (document.querySelector('.tut-count') || {}).textContent || '' });
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state'] });
+  if (document.documentElement) watch(); else document.addEventListener('readystatechange', watch, { once: true });
 })();"""
 
 
@@ -66,7 +80,7 @@ def two_minutes(h, c, kind):
     ctx.add_init_script(READER)
     tab = new_tab(h.browser, context=ctx)
     pg = tab.page
-    marks, t0, leads = [], time.time() * 1000, []
+    marks, t0 = [], time.time() * 1000
 
     def reader_done():
         ch = pg.evaluate('() => window.__rd ? window.__rd.chunks : []')
@@ -108,13 +122,12 @@ def two_minutes(h, c, kind):
         st = pg.evaluate("() => { const k = document.querySelector('.tut-card, .tut-caption'); return { route: ES.core.router.current().name, step: k ? k.dataset.step : null, count: (document.querySelector('.tut-count') || {}).textContent || '' }; }")
         if st['route'] != 'tutorial':
             break
-        cnt, t1 = st['count'], time.time()
+        cnt = st["count"]
         if st['step'] in ('caption', 'end'):
             act("() => { const b = document.querySelector('.tut-card [data-continue]'); return !!b && !b.disabled; }", '.tut-card [data-continue]', f'{cnt} {st["step"]}')
         else:
             # FRESH-12 M10: the sound waits until the step could be read (no sound in its first 1.4 s)
             pg.wait_for_function("() => { const b = document.querySelector('.trial-body'); return !!b && ['listen', 'answer', 'example', 'feedback'].indexOf(b.dataset.state) >= 0; }", timeout=60000)
-            leads.append((cnt, round(time.time() - t1, 2)))
             if st['step'] == 'demo':
                 act("() => { const b = document.querySelector('.trial-body'); return !!b && b.dataset.state === 'example' && !b.hasAttribute('data-playing'); }", '.trial-actions [data-next]', f'{cnt} example')
             else:
@@ -128,9 +141,10 @@ def two_minutes(h, c, kind):
     pg.wait_for_function("() => document.querySelector('.trial-body').dataset.state === 'feedback'", timeout=20000)
     right = pg.evaluate("() => { const r = ES.ui.session.currentSet().results; return !!(r.length && r[r.length - 1].correct); }")
     rd, ch = reader_done()
+    leads = [(x['count'], x['ms']) for x in pg.evaluate('() => window.__leads || []') if x['count']]
     c.ok(right, f'{tag}: the first trial of the set is answered and scored right')
     c.ok(total <= LIMIT, f'{tag}: a careful reader (every word on every screen) answers the first scored Crowd trial within 1:50 ({total:.0f} s, {sum(x["w"] for x in ch)} words)', ' · '.join(marks))
-    c.ok(leads and min(x[1] for x in leads) >= 1.4, f'{tag}: no tutorial sound starts before its step could be read (1.4 s)', leads)
+    c.ok(len(leads) >= 4 and min(x[1] for x in leads) >= 1400, f'{tag}: no tutorial sound starts before its step could be read (1.4 s, measured in the page)', leads)
     print(f'    two-minute start, {tag}: {total:.1f} s, {sum(x["w"] for x in ch)} words · ' + ' · '.join(marks) + f' · leads {leads}', flush=True)
     mine, other = tab.split()
     c.ok(not mine, f'{tag}: no page errors from shell files', mine[:3])

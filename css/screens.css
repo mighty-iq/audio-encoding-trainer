@@ -126,6 +126,7 @@
   .trial-actions { padding-bottom: 6px; min-height: calc(var(--tap) + 12px); }
   .trial-text { min-height: auto; }      /* 1.2 H4: its content's height, never squeezed under the keys */
   .trial-prompt { font-size: var(--fs-2); }
+  .trial-status { margin-top: 0; }       /* fixT12: a two-line prompt and the first trial's tip fit (1 px over at 640×360) */
   .trial-actions:empty { display: none; }
   .trial-body[data-state="feedback"], .trial-body[data-state="example"] {
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); grid-template-areas: "text answer" "text answer" "text ." "text actions"; }
@@ -197,6 +198,9 @@
    the step count is a strip of marks, as in a set's bar ("Step 2 of 5" for screen readers) */
 .trial-body[data-state="example"] .key-n { display: none; }
 .tut-rule { display: block; font: 400 12px/1.4 var(--mono); color: var(--ink-2); }   /* FRESH-12b L7 */
+/* FRESH-12b L13: the coping keys' rule under them, the first time, where the screen has the room; gone in the feedback */
+.trial-body[data-state="feedback"] .cope-rule { display: none; }
+@media (max-height: 700px) { .cope-rule { display: none; } }
 .tut-dots { display: inline-flex; gap: 2px; width: 60px; vertical-align: middle; }
 .tut-dots i { flex: 1; height: 4px; border-radius: 2px; background: var(--rule-2); }
 .tut-dots i.is-done { background: var(--ink-3); }
