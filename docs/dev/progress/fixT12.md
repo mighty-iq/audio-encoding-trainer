@@ -60,3 +60,25 @@ Plan (in order):
 - Two-minute start on the release single file built from 579d0aa (file://, FRESH-12's careful-reader model, real time):
   phone 1:46.9, desktop 1:45.9.
 - Opt-in: 295 words with every label (220 of prose) on the default path; briefing 69 words with headings.
+
+## 2026-12-18 00:43 UTC — second pass (FRESH-12b, then RV12-recheck N1)
+- H1 + M1 + M2 + L1–L4 (626e812): "Start listening" opens the Crowd how-to on first launch; shorter example screen
+  (only the blue voice's words labelled), no "Next:" lines after an example or on the end card, a step strip, no
+  replays after a fully right practice, Crowd's rings without metres, no pre-pick answer line on touch ("Keys 1–4, top
+  row first." on a desktop). FRESH-12b's model (my script counts about 10 % more words than theirs), release file:
+  first scored answer phone 145.6 → 87.0 s (554 → 331 words), desktop 173.5 → 100.7 s (662 → 384 words).
+  shell_twomin12 now measures it that way (27/27: phone 88.2 s, desktop 99.7 s; reading lead measured in the page).
+- M3 (626e812): Stop surprises shown at once, a tap during a replay stops it and drops the surprise. M4 (626e812):
+  one Storm session from Storm's list (session.start opts.only), "Storm" tag in the bar.
+- Lows (626e812, 0a8dcce): L6 "Next skips it.", L7 retry rule, L9 sample names both strengths, L10 "pitch and tone",
+  L11 "Turn on" and Through explained, L12 Home cards of listed families marked, L13 coping rule under the keys (only
+  on screens taller than 700 px), L14 "All eight on, gentlest first", L15 "…without the surprise", L16 Wild Night
+  texts, bar and skip sheet, L17 Storm text. Kept: L5, L8 (DECISIONS).
+- RV12-recheck N1 (dd2c080): the mark, the between-trials stop and Pause's stop only in a set with a surprise plan;
+  results.js offers the next set's stop only in a session whose sets have held a plan.
+- Checks: shell_fresh12b 22/22 (new: M3, M4, L6, L13, L15, L16, N1), shell_evlayout 166/166, shell_layout 549/549,
+  shell_twomin12 27/27, shell_surprise 253/253, shell_surprise_m7 64/64, shell_fix4 94/94, shell_m0 57/57, shell_m12
+  47/47, shell_fix3 32/32, shell_open 40/40, shell_srcdoc 17/17; ex_a_tutorial (and --miss), ex_b_tutorial pass; unit
+  exa-views, ex-fix3, ex-fix4, engine-m0, engine-items-m2, engine-conv-view, ex-voices-packs: 45/45.
+- Figure 12 (surprise-answer, 390×844) needs no re-shoot: the rule line is its own paragraph now, same text, same
+  style, still shown at that height.
