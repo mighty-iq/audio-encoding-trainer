@@ -53,3 +53,20 @@ Earlier guide notes (1.0, 1.0.1, 1.1): docs/dev/progress/guide.md.
   26901263); Kuai 2005's doi:10.1038/nn1546 (1.1) is in R11 by citation only; the Chimera and CC BY-SA links are fixed.
   Two 1.2 links are not in the notes: Low et al. 2021's repository PDF (shura.shu.ac.uk) and Pearsons & Horonjeff
   1982 (ntrs.nasa.gov); both URLs appear as results of today's web searches, neither was opened. No WebFetch used.
+
+## 2026-12-18 00:26 UTC — final (status: done; the version row waits for the release commit)
+- Followed fixT12's second pass (626e812; requests 00:14 UTC) in add7c83: Start listening opens the first session,
+  the tutorial's example labels (Crowd: the other voice's words), "its call sign (a name)", "pitch and tone" where
+  the guide quotes the app, Turn on, Stop surprises on screen at once (a replay stops too), Wild Night and Storm
+  texts, One Storm session. FRESH-12b L14 explained in chapter 5 (a667b00; requests 00:05 UTC).
+- Figures re-shot on add7c83 (86ee728): 10 PNGs changed (Crowd's rings without metres, answer screens without the
+  pre-pick line, the surprise trial now a car horn with Tyler, Seek traced again); captions and alt texts follow
+  figures.json. shots11's Seek shot paused twice inside a full run and finished when run alone (the same shooter,
+  through a wrapper outside the repository): a timing flake of the script, not of the app (a diagnostic trace on the
+  same build finished).
+- Facts: `python3 tools/build-pdf.py --facts --code` on a clean worktree of 86ee728: 625 of 626 match; only the app
+  version row waits for 1.2.0. PDF 53 pages, 2884 KiB, fonts Archivo and JetBrains Mono only, 135 https link targets.
+- Open for the lead: the cover and back page say 17 December 2026 (set the merge day at release, as for 1.1); the
+  release build needs --pages-url/--repo-url/--guide-url; RV12-recheck N1 (the Surprises mark and Stop in sets that
+  cannot hold one): the guide describes the intended rule; an uncommitted answerbox.js/css change (the coping keys'
+  rule under the keys) may change Figure 12 slightly if it lands.
