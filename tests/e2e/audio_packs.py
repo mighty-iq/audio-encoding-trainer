@@ -103,7 +103,7 @@ def drr_of(out):
 
 def run_rooms(browser, quick):
     pg, errors = open_page(browser, ('rooms',))
-    man = pg.evaluate('() => { const c = ES.data.manifest.clips, o = {}; for (const id in c) if (c[id].kind === "rir") o[id] = c[id]; return o; }')
+    man = pg.evaluate('() => { const c = ES.data.manifest.clips, o = {}; for (const id in c) if (c[id].kind === "rir" && !(c[id].room && c[id].room.synthetic)) o[id] = c[id]; return o; }')  # measured rooms only (1.2: rooms2 is simulated and web-only)
     ids = sorted(man)
     if quick:  # one response of each room type
         seen, pick = set(), []

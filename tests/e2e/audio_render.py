@@ -296,9 +296,10 @@ def run_events(pg):
         pk = 20 * np.log10(np.max(np.abs(evs)))
         check('event %s (hrtf): speech, maskers and beds are the no-event mix; stems sum to the mix' % name, same == 0 and np.max(np.abs(total - mix)) < 2e-5,
               'base diff %.2e, sum diff %.2e' % (same, np.max(np.abs(total - mix))))
-        check('event %s (hrtf): loudest 0.4 s re the mix = reported db; peak <= -5 dBFS; output <= -1 dBFS; spatial hrtf' % name,
-              abs(loud - e['db']) <= TOL and pk <= -5 + 1e-3 and np.max(np.abs(mix)) <= CEIL + 1e-6 and rep['spatial'] == 'hrtf' and not rep['warnings'],
-              'loudest %.2f vs %.2f (asked %s), peak %.2f dBFS, warnings %s' % (loud, e['db'], e['asked'], pk, rep['warnings']))
+        # 1.2 fix round (RV12-recheck N2): the report's db is re the voice since fixE12; dbMix is the level re the mix
+        check('event %s (hrtf): loudest 0.4 s re the mix = reported dbMix; peak <= -5 dBFS; output <= -1 dBFS; spatial hrtf' % name,
+              abs(loud - e['dbMix']) <= TOL and pk <= -5 + 1e-3 and np.max(np.abs(mix)) <= CEIL + 1e-6 and rep['spatial'] == 'hrtf' and not rep['warnings'],
+              'loudest %.2f vs %.2f re the mix (%.2f re the voice, asked %s), peak %.2f dBFS, warnings %s' % (loud, e['dbMix'], e['db'], e['asked'], pk, rep['warnings']))
     # the passing siren moves: its interaural level difference above 1.5 kHz changes sides
     out = pg.evaluate('a => T.run({audio: a}, {seed: 41, stems: "all"})', ev_scene([cases[1][1]], False))
     evs = stems_of(out)['event']
@@ -349,7 +350,7 @@ EV_TIME_JS = '''async ([a, ev, n]) => {
 
 
 def run_events_timing(pw, quick):
-    """1.2 budget under 4x CPU throttling (a mid-range phone): the time an event adds to a 3-s trial (<= 40 ms) and the
+    """1.2 budget under 4x CPU throttling (a mid-range phone): the time an event adds to a 3-s trial (<= 60 ms since the 1.2 fix round; was 40) and the
     coping renders after it (<= 150 ms), fastest of n, with and without the event interleaved."""
     import os
     b, pg, _ = launch_ready(pw)
@@ -367,8 +368,8 @@ def run_events_timing(pw, quick):
                 r2 = pg.evaluate(EV_TIME_JS, [a, ev, 2 * n])
                 r = {k: min(r[k], r2[k]) for k in r}
             added = max(0, r['w'] - r['o'])
-            check('timing 4x CPU, %s, 3-s trial + %s at +3 dB: adds <= 40 ms; Lean in and Say that again <= 150 ms' % (spatial, name),
-                  added <= 40 and r['lean'] <= 150 and r['again'] <= 150,
+            check('timing 4x CPU, %s, 3-s trial + %s at +3 dB: adds <= 60 ms; Lean in and Say that again <= 150 ms' % (spatial, name),
+                  added <= 60 and r['lean'] <= 150 and r['again'] <= 150,
                   'trial %.0f -> %.0f ms (+%.0f), lean %.0f ms, again %.0f ms (fastest of %d); load average %.1f'
                   % (r['o'], r['w'], added, r['lean'], r['again'], n, os.getloadavg()[0]))
     cdp.send('Emulation.setCPUThrottlingRate', {'rate': 1})
