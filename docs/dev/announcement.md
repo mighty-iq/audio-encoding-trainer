@@ -1,21 +1,20 @@
-<!-- Discord announcement for Earshot 1.1. Post everything below this comment. 1,787 characters with the release addresses (limit 2,000). Says only that Earshot was built by the Chimera community, plus the invitation link. Text: CC BY-SA 4.0. -->
+<!-- Discord announcement for Earshot 1.2. Post everything below this comment. Under 2,000 characters with the release addresses. Says only that Earshot was built by the Chimera community, plus the invitation link. Text: CC BY-SA 4.0. -->
 
-**Earshot 1.1: hear it, don't guess it**
+**Earshot 1.2: hold the thread**
 
-Built by the Chimera community. Earshot is a free trainer for hearing people in loud rooms, at a distance and in unfamiliar voices, and for holding on to what you heard. Version 1.1 makes every scored answer depend on what you actually heard, and shows where you stand as one number.
+Built by the Chimera community. Earshot is a free trainer for hearing people in loud rooms, at a distance and in unfamiliar voices, and for holding on to what you heard. Version 1.2 trains the moment real places throw at you: the room changes mid-sentence, or something loud cuts in, and you keep following the voice.
 
-**New in 1.1**
-- **Conversation**, a ninth exercise: two or three people talk at a party; then say what was said and who said it
-- **Seek Trace**: follow a hidden path by ear, where a voice in a crowd sounds clearest
-- **Voices that move**: talkers get louder and softer, faster and slower while they speak, a new difficulty dial
-- **Answers after the sound**, and a miss replays the sound with its words on screen
-- **No shortcuts**: answer sets built so that remembering earlier trials never gives the answer, fresh noise every trial, rare "not there" trials
-- **Type what you heard** at the top steps, scored with spelling slack and one guess per answer
-- **Your Earshot level**: the rungs you handle now; the Lab's check-ins, on voices and rooms you never train on, tell you whether you improved
-- **A daily minute** that everyone plays the same, seasons, a weekly plan you set, and races against your own best runs
-- **More real sound**: recorded cafés, streets and stations, measured rooms, natural voices
+**New in 1.2**
+- **Scenes that move**: the room swells, new voices join, someone walks past, the place switches between trials
+- **Surprises, only if you switch them on**: sirens, horns, a door, dishes, cheers, a shout. Off, Soft or Full; Soft never covers the words you need, and Stop works any time
+- **Wild Night**: a weekly night out that throws everything at you, on the same route for everyone that week
+- **Storm**: everything at once, for when your normal sets feel settled
+- **Pressure runs**: one counted try a day at a surprise set; a miss costs nothing
+- **Composure marks**: how much surprises cost you now against your own start
+- **New Lab checks**: Through (hearing through a sudden sound) and New places (rooms, scenes and crowds you never train on)
+- **More sound**: crowds in five languages, party and bar scenes, music, simulated rooms, shouted call signs, 64 new Conversation exchanges
 
-No streaks, and nothing punishes a missed day. Runs in any browser on phone or desktop, works offline, and keeps your data on your device.
+Leave surprises off if sudden loud sounds are hard for you. No streaks, and nothing punishes a missed day. Runs in any browser on phone or desktop, works offline, and keeps your data on your device.
 
 Play: https://mighty-iq.github.io/audio-encoding-trainer/
 Player guide (PDF, with the research behind every choice): https://mighty-iq.github.io/audio-encoding-trainer/docs/Earshot-Guide.pdf
