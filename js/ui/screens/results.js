@@ -91,7 +91,10 @@
     var SU = ES.ui.surprise;
     if (!SU || set.demo || S.demo) return null;
     var ev = entry && entry.ev && typeof entry.ev === 'object' ? entry.ev : null, nx = S.sets[set.index + 1] || null;
-    var stop = nx ? SU.stopControl(nx.exId) : null, had = !!(ev && ev.n > 0);
+    // RV12-recheck N1 (fixT12): the next set's plan does not exist yet, so the stop is offered only in a session whose
+    // sets have held a surprise plan (never in Path or Free, the daily minute, weekly sets or yardsticks)
+    var planned = (S.sets || []).some(function (x) { return !!(x && x.sc && x.sc.set && x.sc.set.ev); });
+    var stop = nx && planned ? SU.stopControl(nx.exId) : null, had = !!(ev && ev.n > 0);
     if (!had && !stop) return null;
     var lines = [];
     if (had) {

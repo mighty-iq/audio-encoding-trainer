@@ -17,6 +17,10 @@
   }
   /** The trial on screen (1-based): during its feedback it is the one just answered (RV P14), so the dots, the heading
       and the pause sheet always agree (fix3-ui, FRESH-B L7). */
+  /** RV12-recheck N1: can this set hold a surprise? Only when its engine context has a surprise plan (sc.set.ev; the
+      one set in five without surprises has one too, at rate 0, so the mark never tells which). Path and Free sets, the
+      daily minute, weekly sets, yardsticks and check sets have none, so they show no mark, no stop and no Pause stop. */
+  function evPlanned(set) { return !!(set && !set.demo && set.sc && set.sc.set && set.sc.set.ev); }
   function onScreen(set) {
     var st = cur && cur.view && typeof cur.view.state === 'function' ? cur.view.state() : '';
     return Math.max(1, Math.min(set.results.length + (/^(feedback|example|done)$/.test(st) ? 0 : 1), set.n));
@@ -32,7 +36,7 @@
     }
     // fixT12 (FRESH-12 L8): a set in which surprises can come says so in the bar, the same for every such set (one set
     // in five has none: the mark never tells which); static, painted between trials; gone after Stop surprises
-    var SU = ES.ui.surprise, sp = SU && typeof SU.active === 'function' && SU.active(set.exId) ? (SU.mode() === 'full' ? 'Full' : 'Soft') : '';
+    var SU = ES.ui.surprise, sp = evPlanned(set) && SU && typeof SU.active === 'function' && SU.active(set.exId) ? (SU.mode() === 'full' ? 'Full' : 'Soft') : '';
     // fixT12 (FRESH-12b M4): a set that plays Storm says so in the bar, like the surprises mark
     var storm = !!(cur && cur.storm), wild = !!(set.plan && set.plan.kind === 'wild');
     ol.setAttribute('aria-label', 'Trial ' + at + ' of ' + n + (wild ? ', Wild Night' : '') + (storm ? ', Storm' : '') + (sp ? ', surprises on (' + sp + ')' : ''));
@@ -159,7 +163,7 @@
         // fixT12 (FRESH-12b M3): on screen at once, also while a replay plays; a tap stops that replay, and nothing
         // in this trial plays its surprise again (trialview: dropEvents)
         between: function () {
-          if (set.demo || !ES.ui.surprise) return null;
+          if (set.demo || !ES.ui.surprise || !evPlanned(set)) return null;
           return ES.ui.surprise.stopControl(set.exId, { onStop: function () {
             var v = cur && cur.view;
             if (!v) return;
@@ -251,7 +255,7 @@
     if (cur.view) cur.view.pause();
     ES.core.clock.pause('menu');
     // RV12-play M6, FRESH-12 M5 (fixE12): the stop is in Pause too, the control a startled player reaches for at once
-    var SU = ES.ui.surprise, canStop = !set.demo && !set.evStopped && !!(SU && typeof SU.active === 'function' && SU.active(set.exId));
+    var SU = ES.ui.surprise, canStop = !set.demo && !set.evStopped && evPlanned(set) && !!(SU && typeof SU.active === 'function' && SU.active(set.exId));
     var h = ES.ui.sheet({ title: 'Paused', cls: 'sheet-pause', body: function (b) {
       b.appendChild(U.el('p', null, cur.view && cur.view.isListen ? 'Listen-only sentences after trial ' + set.results.length + ' of ' + n +
         '. What you heard so far counts; nothing is lost while you pause.' : cur.practice ? 'A practice board: it does not count. Nothing is lost while you pause.'
