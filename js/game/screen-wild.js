@@ -36,7 +36,8 @@
     var m = surpriseMode();
     if (m === 'off') return el('p', { class: 'g-note', 'data-wild-surprises': 'off' }, ['Surprises are off for you, so your night has none: the same night, without them. ',
       link('settings', 'Surprises are in Settings'), '.']);
-    return el('p', { class: 'g-note', 'data-wild-surprises': m }, 'Your night includes the surprises you have met (' + (m === 'soft' ? 'Soft' : 'Full') + '), at most as strong as in your training. The stop control works here too, between trials.');
+    // fixT12 (FRESH-12b L16): the stop is named as on its button
+    return el('p', { class: 'g-note', 'data-wild-surprises': m }, 'Your night includes the surprises you have met (' + (m === 'soft' ? 'Soft' : 'Full') + '), at most as strong as in your training. “Stop surprises” works here too, between trials and in Pause.');
   }
   function cardArea(res) {
     var box = el('section', { class: 'card g-wild-card', 'data-wild-card': '' });
@@ -75,7 +76,8 @@
     kids.push(el('h1', { class: 'h-mid' }, G.wild.weekLabel(wk)));
     // RV12-claims C12-22: the stops, trial seeds and switches are shared; the sounds are each player's own (their kinds,
     // their level); FRESH-12 L14: a stop of an exercise not played yet starts with its short how-to
-    kids.push(el('p', { class: 'g-sub' }, 'Everything you have met, mixed all night: the place switches about every other trial, the scene changes you have met come and go, and so do the surprises you switched on. The same stops and switches for everyone this week, each at your own level, eased so that you get about 4 in 5 right; a stop you have never played starts with its short how-to. It never moves your levels.'));
+    // fixT12 (FRESH-12b L16): short plain sentences; nothing claims that every stop was met before
+    kids.push(el('p', { class: 'g-sub' }, 'The same stops and switches for everyone this week. At each stop the place switches about every other trial, and the changes in the room and the surprises you have met come and go. Each player plays at their own level, eased so that you get about 4 in 5 right. A stop you have never played starts with its short how-to. It never moves your levels.'));
     if (!op.ok) {
       kids.push(el('div', { class: 'g-empty', 'data-wild-closed': op.why || '' }, [el('p', null, op.why === 'engine' ? 'Wild Night needs the training engine of the full build.'
         : 'Wild Night opens after your first week of training: it mixes everything you have met, and a first week gives it plenty to mix.'),
@@ -85,7 +87,7 @@
     } else {
       kids.push(stopList(rt, res));
       kids.push(surpriseNote());
-      kids.push(el('p', { class: 'g-note' }, ['Everyone plays these stops until Monday. ', el('span', { class: 'g-mono g-code' }, 'Night code ' + rt.code)]));
+      kids.push(el('p', { class: 'g-note' }, ['Everyone plays these stops until Monday. ', el('span', { class: 'g-mono g-code' }, 'Night code ' + rt.code), ': the same code means the same night, so cards with it compare.']));
       kids.push(playArea(wk, rt, res));
       if (res.played) kids.push(cardArea(res));
     }

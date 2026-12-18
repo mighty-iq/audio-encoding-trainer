@@ -11,7 +11,8 @@
    1.1, plan B2: cfg.cue (ES.ui.trialCue.of) names the trial's condition above the prompt, static while the sound
    plays; a new condition is on screen for LEAD_MS before the sound starts (state 'cue').
    cfg = { trial, mode:'set'|'practice'|'demo', score(trial, resp)→result, onResult?(result, resp), autoNext,
-           autoMs, nextLabel, nextLabelFor?(result), answerNote, foilWords?, autoReplays?(result)→[idx], cue?,
+           autoMs, nextLabel, nextLabelFor?(result), answerNote ('' for none), foilWords?, autoReplays?(result)→[idx], cue?,
+           replaysIfRight? (false: no replay keys after a fully right answer),
            between?(result, trial)→element|null (1.2: shown at the end of the feedback, between trials),
            onTense?(value 1–3, trial) (1.2 C3: the one-tap tension label after an event trial) }
    → { done: Promise<{result, response, trial}|{skipped}|{aborted}>, pause(), resume(), abort(), state() }
@@ -156,10 +157,15 @@
       setState('hold', 'Hold it in mind…');
       holdT = setTimeout(function () { holdT = null; if (aborted || state !== 'hold') return; delayLeft = false; openAnswer(r); }, delayMs);
     }
-    /** fix3-ui (FRESH-A M3, L10): what the answer line says: one per row, the number keys on a desktop, then the picks. */
+    /** fix3-ui (FRESH-A M3, L10): what the answer line says: the number keys on a desktop, then the picks.
+        fixT12 (FRESH-12b H1, L2): before the first pick the labelled rows and the prompt say what to pick, so a touch
+        screen shows no line, and a desktop only how the keys work; typed lines keep their line. */
     function answerLine(picks) {
-      var many = q.slots.length > 1, keys = !(panel.typed && panel.typed()) && fine() ? ' (keys 1–' + Math.min(9, maxOpts()) + (many ? ', top row first' : '') + ')' : '';
-      if (!picks) return (many ? 'Your answers, one per row' : 'Your answer') + keys + ':';
+      var many = q.slots.length > 1, typed = !!(panel.typed && panel.typed());
+      if (!picks) {
+        if (typed) return many ? 'Your answers, one per row:' : 'Your answer:';
+        return fine() ? 'Keys 1–' + Math.min(9, maxOpts()) + (many ? ', top row first.' : '.') : '';
+      }
       return (many ? 'Your answers: ' : 'Your answer: ') + picks.map(function (x) { return x == null ? '…' : x; }).join(' · ');
     }
     function fine() { if (ES.ui.fineInput) return ES.ui.fineInput(); try { return !!(win.matchMedia && win.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch (e) { return false; } }
@@ -299,8 +305,8 @@
           if (te) afterEl.appendChild(te);
         } catch (e) { report(e); }
       }
-      // 1.2 B7: what the session shows between trials (the stop control while surprises can come); static, and hidden
-      // (its space kept) while a replay plays: css .trial-body[data-playing] .surprise-stop-row
+      // 1.2 B7: what the session shows between trials (the stop control while surprises can come); static, and on
+      // screen at once, a replay playing or not (fixT12, FRESH-12b M3)
       if (typeof cfg.between === 'function') { try { var bx = cfg.between(result, trial); if (bx) afterEl.appendChild(bx); } catch (e) { report(e); } }
       // RV A2, RV11-a11y M5/L1/L4: a short verdict is read out (and a typed answer's counts); the details stay on screen
       // to read on demand, so speech never runs into the with-words replay
@@ -344,7 +350,8 @@
         if (i >= list.length) { body.removeAttribute('data-playing'); status.textContent = ''; setReplays(true); then(); return; }
         var first = i === 0, idx = list[i++], tok = replayTok, r = TA.replay(trial, idx) || {};
         if (r.showText) showWords();
-        status.textContent = text || (r.label ? r.label + '…' : 'Listen again…');
+        // fixT12 (FRESH-12b L6): in a set, the line says that Next does not wait for the replay
+        status.textContent = (text || (r.label ? r.label + '…' : 'Listen again…')) + (mode === 'set' ? ' Next skips it.' : '');
         function go() {
           if (aborted || state !== 'feedback' || tok !== replayTok) return;
           get(idx).then(function (buf) { if (!aborted && state === 'feedback' && tok === replayTok) playBuf(buf, step); }, function (e) { report(e); step(); });
@@ -360,7 +367,7 @@
       panel.annotate(q.slots.map(function (s) {
         var n = {};
         Object.keys(s.foils || {}).forEach(function (k) { n[k] = words[s.foils[k]] || ''; });
-        n[String(s.answer)] = cfg.answerNote || 'the answer';
+        n[String(s.answer)] = typeof cfg.answerNote === 'string' ? cfg.answerNote : 'the answer';   // '' : the ✓ alone (FRESH-12b M2)
         return n;
       }));
       U.clear(fb);
@@ -374,6 +381,8 @@
     function buildActions(res) {
       U.clear(actions);
       var reps = trial.feedback && trial.feedback.replays || [], ww = withWordsIdx();
+      // fixT12 (FRESH-12b H1): a tutorial's practice trial answered fully right goes on with Continue alone
+      if (cfg.replaysIfRight === false && res && res.correct) reps = [];
       (ww >= 2 ? [0, ww] : [0, 1]).forEach(function (i) {
         var r = reps[i];
         if (r) actions.appendChild(ES.ui.button(r.label, { kind: 'secondary', cls: 'replay', attrs: { 'data-replay': String(i) }, onClick: function () { replay(i); } }));

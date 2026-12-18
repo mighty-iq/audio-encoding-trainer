@@ -33,11 +33,15 @@
     // fixT12 (FRESH-12 L8): a set in which surprises can come says so in the bar, the same for every such set (one set
     // in five has none: the mark never tells which); static, painted between trials; gone after Stop surprises
     var SU = ES.ui.surprise, sp = SU && typeof SU.active === 'function' && SU.active(set.exId) ? (SU.mode() === 'full' ? 'Full' : 'Soft') : '';
-    ol.setAttribute('aria-label', 'Trial ' + at + ' of ' + n + (sp ? ', surprises on (' + sp + ')' : ''));
+    // fixT12 (FRESH-12b M4): a set that plays Storm says so in the bar, like the surprises mark
+    var storm = !!(cur && cur.storm), wild = !!(set.plan && set.plan.kind === 'wild');
+    ol.setAttribute('aria-label', 'Trial ' + at + ' of ' + n + (wild ? ', Wild Night' : '') + (storm ? ', Storm' : '') + (sp ? ', surprises on (' + sp + ')' : ''));
     // RV11-a11y M1: the heading carries the trial's condition, as the label above the prompt shows it
     if (h1) h1.textContent = (cur.name || '') + ', trial ' + at + ' of ' + n + (cur.cue ? ': ' + cur.cue.label + (cur.cue.run ? ', ' + cur.cue.run.n + ' of ' + cur.cue.run.len + ' in a row' : '') : '');
     if (n > 30) ol.appendChild(U.el('li', { class: 'dots-count mono' }, at + '/' + n));
     else for (var i = 0; i < n; i++) ol.appendChild(U.el('li', { class: i < done ? 'is-done' : i === done ? 'is-now' : '' }));
+    if (wild) ol.appendChild(U.el('li', { class: 'dots-tag mono', 'aria-hidden': 'true', title: set.plan.title || 'Wild Night', 'data-wild-on': '' }, 'Wild Night'));
+    if (storm) ol.appendChild(U.el('li', { class: 'dots-tag mono', 'aria-hidden': 'true', title: 'Storm: everything at once; these trials never move your levels', 'data-storm-on': '' }, 'Storm'));
     if (sp) ol.appendChild(U.el('li', { class: 'dots-tag mono', 'aria-hidden': 'true', title: 'Surprises on: ' + sp, 'data-surprises-on': sp }, 'Surprises'));
   }
   /** The level in the bar: the dial's name shortens first, its value only when it alone is too long for the bar,
@@ -81,7 +85,10 @@
     ES.core.clock.resume('away');
     document.documentElement.classList.add('in-trial');
     var level = U.el('span', { class: 'tb-level mono' });
-    var dots = U.el('ol', { class: 'dots' }), h1 = U.el('h1', { class: 'sr-only' }), title = U.el('span', { class: 'tb-title' }, set.plan.title || info.name);
+    // fixT12 (FRESH-12b L16): a Wild Night stop names its exercise in the bar (the night is a tag under it), so a phone
+    // never cuts the title to "Wild Night · A co…" and the level keeps its name
+    var wildSet = set.plan.kind === 'wild';
+    var dots = U.el('ol', { class: 'dots' }), h1 = U.el('h1', { class: 'sr-only' }), title = U.el('span', { class: 'tb-title' }, wildSet ? info.name : set.plan.title || info.name);
     var bar = U.el('header', { class: 'trial-bar' }, [
       U.el('button', { type: 'button', class: 'tb-btn', 'aria-label': 'Pause', 'data-pause': '', on: { click: openPause } }, pauseIcon()),
       U.el('div', { class: 'tb-mid' }, [U.el('div', { class: 'tb-line' }, [title, level]), dots]),
@@ -145,11 +152,21 @@
       var cue = ES.ui.trialCue ? ES.ui.trialCue.of(trial, set.lastCond === undefined ? null : set.lastCond) : null;
       if (cue && place && cue.label === place.stage) cue = null;
       set.lastCond = cue ? cue.label : null;
-      cur.cue = cue; paintDots(dots, set);
+      cur.cue = cue; cur.storm = !!(trial.meta && trial.meta.storm); paintDots(dots, set);
       var view = ES.ui.trialView.run(host, { trial: trial, mode: 'set', score: sess.scorer(trial), cue: cue,
         onResult: function (result, resp, prepared) { sess.record(prepared || trial, result, resp); },
-        // 1.2 B7: the stop control between trials whenever surprises can come in this set (never during a sound)
-        between: function () { return !set.demo && ES.ui.surprise ? ES.ui.surprise.stopControl(set.exId) : null; },
+        // 1.2 B7: the stop control between trials whenever surprises can come in this set (never during a sound);
+        // fixT12 (FRESH-12b M3): on screen at once, also while a replay plays; a tap stops that replay, and nothing
+        // in this trial plays its surprise again (trialview: dropEvents)
+        between: function () {
+          if (set.demo || !ES.ui.surprise) return null;
+          return ES.ui.surprise.stopControl(set.exId, { onStop: function () {
+            var v = cur && cur.view;
+            if (!v) return;
+            try { if (typeof v.state === 'function' && /^(feedback|example)$/.test(v.state()) && typeof v.pause === 'function') v.pause(); } catch (e) { reportErr(e); }
+            try { if (typeof v.dropEvents === 'function') v.dropEvents(); } catch (e) { reportErr(e); }
+          } });
+        },
         onTense: function (v, t) { sess.tense(t, v); } });
       cur.view = view;
       view.done.then(function (out) {
@@ -239,7 +256,7 @@
       b.appendChild(U.el('p', null, cur.view && cur.view.isListen ? 'Listen-only sentences after trial ' + set.results.length + ' of ' + n +
         '. What you heard so far counts; nothing is lost while you pause.' : cur.practice ? 'A practice board: it does not count. Nothing is lost while you pause.'
         : 'Trial ' + i + ' of ' + n + ' in this set. Nothing is lost while you pause.'));
-      if (canStop) b.appendChild(U.el('p', { class: 'hint', 'data-pause-stop-note': '' }, 'Stop surprises ends them for the rest of this session; this trial goes on without its sound.'));
+      if (canStop) b.appendChild(U.el('p', { class: 'hint', 'data-pause-stop-note': '' }, 'Stop surprises ends them for the rest of this session; this trial goes on without the surprise.'));
     }, actions: [
       canStop ? { label: 'Stop surprises', value: 'stop-surprises', attrs: { 'data-pause-stop-surprises': '' } } : null,
       { label: 'End set', value: 'end', attrs: { 'data-end-set': '' } },

@@ -253,7 +253,8 @@ def event_trials(h, c, size):
             cap = pg.inner_text('[data-ev-cap]') if pg.locator('[data-ev-cap]').count() else ''
             c.ok(any(w in cap for w in ('During', 'After', 'Clear')), f'{tag}: words during and after scored apart', cap)
             tip = pg.inner_text('[data-ev-tip]') if pg.locator('[data-ev-tip]').count() else ''
-            c.ok('pitch' in tip and 'timbre' in tip, f'{tag}: the tip names the cue (pitch and timbre first)', tip)
+            # fixT12 (FRESH-12b L10): plain words, "its pitch and tone"
+            c.ok('pitch' in tip and 'tone' in tip, f'{tag}: the tip names the cue (pitch and tone first)', tip)
             nl = pg.inner_text('[data-ev-notice]') if pg.locator('[data-ev-notice]').count() else ''
             c.ok('heard your name' in nl or 'not called' in nl or 'Missed your call sign' in nl, f'{tag}: the notice line', nl)
             if k == 0:

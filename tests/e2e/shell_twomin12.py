@@ -1,11 +1,11 @@
-"""1.2 M7 (fixT12; FRESH-12 M1, M10, M11): the two-minute start and the surprises opt-in, for a careful reader.
-- Two-minute start, measured as FRESH-12 measured it (a fresh profile: the welcome → Home "Play one exercise" →
-  Exercises, Crowd "Play a set" → the tutorial → the set's first trial, answered right), on a phone (390×844, touch)
-  and a desktop (1366×768). The reader reads every instruction word at 230 words a minute, overlapping the sound;
-  0.8 s a tap; 1.2 s per answer row once the options are open (FRESH-12's counts: the welcome sheet, Home's hero, the
-  Exercises lead and Crowd's card, the tutorial's captions with their hints, the prompt on its first two trial steps,
-  the feedback, and the trial's bar, condition and prompt). The run goes as fast as the app allows and adds the
-  reading where it is longer than the app's own wait; the modelled time must stay within 1:50.
+"""1.2 M7 (fixT12; FRESH-12 M10, M11; FRESH-12b H1, M1, M2): the two-minute start and the surprises opt-in, for a
+careful reader.
+- Two-minute start, measured with FRESH-12b's model: a fresh profile; the welcome's "Start listening" → the Crowd
+  how-to (no stop on Home, M1) → the set's first trial, answered right; a phone (390×844, touch, mobile, scale 2) and a
+  desktop (1366×768). Before each action the reader has read every word of newly visible text (text nodes inside
+  the viewport, not covered by an overlay, not visually hidden; a line counts again when it left the screen for more
+  than 1 s) at 230 words a minute; reading overlaps the app's own sound; no motor or decision time; the clock starts
+  when the page is opened. The first scored answer must come within 1:50.
 - The tutorial gives time to read before each sound (FRESH-12 M10): no sound starts within 1.4 s of its step.
 - The surprises opt-in on its default path (FRESH-12 M11): about 250 words (all visible text, labels included, at
   most 300; the prose without labels at most 250), so a careful reader is through in well under five minutes, and a
@@ -15,123 +15,128 @@ import time
 
 from harness import Checks, new_tab, file_url, wait_ready, preset
 
-WPM, TAP, ROW, LIMIT = 230, 0.8, 1.2, 110.0
+WPM, LIMIT = 230, 110.0
 DAY = time.strftime('%a %b %d %Y')
 TUT = {k: True for k in ['crowd', 'far', 'strange', 'repair', 'echo', 'voices', 'seek', 'conversation', 'missions', 'demo']}
-WORDS_JS = """(sels) => { const vis = (e) => { const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false;
-  for (let x = e; x; x = x.parentElement) { const s = getComputedStyle(x); if (s.display === 'none' || s.visibility === 'hidden') return false; } return true; };
-  const seen = new Set(), text = [];
-  sels.forEach((s) => document.querySelectorAll(s).forEach((e) => { if (seen.has(e) || !vis(e)) return; for (const p of seen) if (p.contains(e)) return; seen.add(e); text.push(e.innerText); }));
-  const t = text.join(' ').replace(/[✓✕›]/g, ' ');
-  return (t.match(/[A-Za-z0-9’'%.:-]+/g) || []).filter(w => /[A-Za-z0-9]/.test(w)).length; }"""
+# FRESH-12b's reader: every 100 ms, each text node inside the viewport, not covered and not hidden, is counted when it
+# is new, changed, or back after more than 1 s off screen
+READER = r"""(() => {
+  if (window.__rd) return;
+  const R = window.__rd = { chunks: [], seen: new WeakMap(), lead: [] };
+  const words = (t) => (t.match(/[A-Za-z0-9’'%.:-]+/g) || []).filter((x) => /[A-Za-z0-9]/.test(x)).length;
+  function hidden(el) {
+    for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0) return true;
+      if (s.clipPath === 'inset(50%)' || (s.position === 'absolute' && /rect\(0(px)?,? 0/.test(s.clip || ''))) return true;
+    }
+    return false;
+  }
+  function scan() {
+    if (!document.body) return;
+    const now = Date.now(), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) {
+      const t = n.textContent; if (!t || !t.trim()) continue;
+      const el = n.parentElement; if (!el || el.closest('script,style')) continue;
+      const rg = document.createRange(); rg.selectNodeContents(n);
+      let pt = null;
+      for (const r of rg.getClientRects()) {
+        if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) continue;
+        pt = [(Math.max(r.left, 0) + Math.min(r.right, innerWidth)) / 2, (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2]; break;
+      }
+      if (!pt || hidden(el)) continue;
+      const top = document.elementFromPoint(pt[0], pt[1]);
+      if (top && !(top === el || el.contains(top) || top.contains(el))) continue;
+      const rec = R.seen.get(n);
+      if (!rec || rec.text !== t || now - rec.last > 1000) R.chunks.push({ t: now, w: words(t), s: t.trim().slice(0, 50) });
+      R.seen.set(n, { text: t, last: now });
+    }
+  }
+  setInterval(scan, 100);
+})();"""
 
 
 def two_minutes(h, c, kind):
     tag = 'phone' if kind == 'phone' else 'desktop'
-    tab = new_tab(h.browser, viewport=(390, 844) if kind == 'phone' else (1366, 768), real=True, touch=kind == 'phone')
+    if kind == 'phone':
+        ctx = h.browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    else:
+        ctx = h.browser.new_context(viewport={'width': 1366, 'height': 768})
+    ctx.add_init_script(READER)
+    tab = new_tab(h.browser, context=ctx)
     pg = tab.page
-    model, log, clicked = 0.0, [], [0.0]
+    marks, t0, leads = [], time.time() * 1000, []
 
-    def click(sel):
-        pg.click(sel)
-        clicked[0] = time.time()
+    def reader_done():
+        ch = pg.evaluate('() => window.__rd ? window.__rd.chunks : []')
+        r = t0
+        for x in ch:
+            r = max(r, x['t']) + x['w'] / WPM * 60000
+        return r, ch
 
-    def words(sels):
-        return pg.evaluate(WORDS_JS, sels)
+    def act(ready_js, sel, name):
+        """Wait until the app allows the action and every word seen so far is read, then act (no motor time)."""
+        while True:
+            ok = pg.evaluate(ready_js)
+            rd, ch = reader_done()
+            now = time.time() * 1000
+            if ok and now >= rd and now - (ch[-1]['t'] if ch else 0) > 150:
+                break
+            pg.wait_for_timeout(int(max(50, min(400, rd - now))))
+        loc = pg.locator(sel).first
+        if kind == 'phone':
+            loc.tap()
+        else:
+            loc.click()
+        marks.append(f'{name} {time.time() - t0 / 1000:.1f}s/{sum(x["w"] for x in ch)}w')
 
-    def add(name, wait_s, n_words, taps=1, rows=0, since=None):
-        # the app's own time from the last tap to this screen (a transition, a sound being prepared), then the longer of
-        # reading and the app's wait on the screen, then the taps and answer rows
-        nonlocal model
-        trans = max(0.0, since - clicked[0]) if since and clicked[0] else 0.0
-        t = trans + max(wait_s, n_words / WPM * 60) + taps * TAP + rows * ROW
-        model += t
-        log.append(f'{name} {t:.1f}s ({n_words} w, app {trans + wait_s:.1f}s)')
+    def keys_of():
+        return pg.evaluate("() => ES.ui.trialView.current.trial.question.slots.map(s => ({ answer: String(s.answer), options: s.options.map(o => String(o && typeof o === 'object' ? (o.id ?? o.value) : o)) }))")
 
-    def state():
-        return pg.evaluate("() => { const r = ES.core.router.current(); const b = document.querySelector('.trial-body'); const k = document.querySelector('.tut-card, .tut-caption');"
-                           "return { route: r && r.name, tb: b ? b.dataset.state : null, step: k ? k.dataset.step : null, count: (document.querySelector('.tut-count') || {}).textContent || '' }; }")
+    def answer(name):
+        for si, x in enumerate(keys_of()):
+            act("() => document.querySelector('.trial-body').dataset.state === 'answer'",
+                f'.answer-slot[data-slot="{si}"] .key[data-opt="{x["options"].index(x["answer"])}"]', f'{name} answer {si + 1}')
 
-    def answer_right():
-        slots = pg.evaluate("""() => ES.ui.trialView.current.trial.question.slots.map(s => ({ answer: String(s.answer), options: s.options.map(o => String(o && typeof o === 'object' ? (o.id ?? o.value) : o)) }))""")
-        for si, s in enumerate(slots):
-            pg.locator(f'.answer-slot[data-slot="{si}"] .key[data-opt="{s["options"].index(s["answer"])}"]').click()
-        return len(slots)
-
-    t0 = time.time()
-    pg.goto(file_url())
-    pg.wait_for_selector('.sheet-chimera', timeout=60000)
-    model += time.time() - t0
-    log.append(f'load {model:.1f}s')
-    add('welcome', 0, words(['.sheet-chimera .sheet-title', '.sheet-chimera p']))
-    pg.get_by_role('button', name='Start listening').click()
-    clicked[0] = time.time()
-    pg.wait_for_selector('.home-hero-text', timeout=10000)
-    add('home', 0, words(['.home-hero-text .eyebrow', '.home-hero-text h1', '.home-hero-text .lead', '.home-hero-text .btn']), since=time.time())
-    click('[data-one-exercise]')
-    pg.wait_for_selector('[data-ex-row="crowd"]', timeout=10000)
-    add('exercises', 0, words(['.exercises h1', '.exercises .lead', '[data-ex-row="crowd"] h2', '[data-ex-row="crowd"] p']), since=time.time())
-    click('[data-ex-play="crowd"]')
-    pg.wait_for_function("() => ES.core.router.current().name === 'tutorial' && document.querySelector('.tut-card, .tut-caption')", timeout=30000)
-    k, lead_ok = 0, True
-    while True:
-        st = state()
+    pg.goto(file_url(), timeout=120000)
+    act("() => !!document.querySelector('.sheet-chimera .btn-primary')", '.sheet-chimera .btn-primary', 'welcome')
+    pg.wait_for_function("() => ES.core.router.current().name !== 'home' || !document.querySelector('.sheet')", timeout=20000)
+    c.eq(pg.evaluate("ES.core.router.current().name"), 'tutorial', f'{tag}: "Start listening" opens the first set’s how-to, with no stop on Home (FRESH-12b M1)')
+    for _ in range(30):
+        pg.wait_for_function("() => ES.core.router.current().name !== 'tutorial' || document.querySelector('.tut-card, .tut-caption')", timeout=60000)
+        st = pg.evaluate("() => { const k = document.querySelector('.tut-card, .tut-caption'); return { route: ES.core.router.current().name, step: k ? k.dataset.step : null, count: (document.querySelector('.tut-count') || {}).textContent || '' }; }")
         if st['route'] != 'tutorial':
             break
-        k += 1
-        t1 = time.time()
+        cnt, t1 = st['count'], time.time()
         if st['step'] in ('caption', 'end'):
-            n = words(['.tut-bar .tb-title', '.tut-count', '.tut-card h2', '.tut-card .tut-text', '.tut-card p'] if st['step'] == 'caption' else ['.tut-card .tut-text', '.tut-card p'])
-            pg.wait_for_function("() => { const b = document.querySelector('.tut-card [data-continue]'); return b && !b.disabled; }", timeout=10000)
-            add(f'tutorial {st["count"]} {st["step"]}', time.time() - t1, n, since=t1)
-            click('.tut-card [data-continue]')
-            if st['step'] == 'end':
-                break
-            pg.wait_for_function("(p) => ((document.querySelector('.tut-count') || {}).textContent || '') !== p || ES.core.router.current().name !== 'tutorial'", arg=st['count'], timeout=20000)
-            continue
-        n = words(['.tut-caption'] + (['.trial-prompt'] if k <= 2 else []))
-        # FRESH-12 M10: the sound waits until the step could be read (no sound in its first 1.4 s)
-        listen_at = None
-        for _ in range(200):
-            s2 = pg.evaluate("() => (document.querySelector('.trial-body') || {}).dataset ? document.querySelector('.trial-body').dataset.state : null")
-            if s2 in ('listen', 'answer', 'example', 'feedback'):
-                listen_at = time.time() - t1
-                break
-            pg.wait_for_timeout(50)
-        if listen_at is not None and listen_at < 1.4:
-            lead_ok = False
-        if st['step'] == 'demo':
-            pg.wait_for_function("() => document.querySelector('.trial-body').dataset.state === 'example'", timeout=40000)
-            add(f'tutorial {st["count"]} example', time.time() - t1, n, taps=0, since=t1)
-            add('  its marked answer', 0, words(['.trial-feedback', '.key-note']))
+            act("() => { const b = document.querySelector('.tut-card [data-continue]'); return !!b && !b.disabled; }", '.tut-card [data-continue]', f'{cnt} {st["step"]}')
         else:
-            pg.wait_for_function("() => document.querySelector('.trial-body').dataset.state === 'answer'", timeout=40000)
-            wait = time.time() - t1
-            pg.wait_for_timeout(450)                    # past the fast-answer threshold
-            rows = answer_right()
-            add(f'tutorial {st["count"]} practice', wait, n, taps=0, rows=rows, since=t1)
-            pg.wait_for_function("() => document.querySelector('.trial-body').dataset.state === 'feedback'", timeout=20000)
-            add('  its feedback', 0, words(['.trial-feedback']))
-        click('.trial-actions [data-next]')
-        pg.wait_for_function("(p) => ((document.querySelector('.tut-count') || {}).textContent || '') !== p || ES.core.router.current().name !== 'tutorial'", arg=st['count'], timeout=20000)
-    t1 = clicked[0]
-    pg.wait_for_function("() => ES.core.router.current().name === 'play' && document.querySelector('.trial-body') && document.querySelector('.trial-body').dataset.state === 'answer'", timeout=60000)
-    n = words(['.trial-bar .tb-title', '.trial-bar .tb-level', '.dots-count', '.trial-cond', '.trial-cond-note', '.trial-prompt'])
-    wait = time.time() - t1
-    pg.wait_for_timeout(450)
-    rows = answer_right()
-    add('first trial', wait, n, taps=0, rows=rows)
+            # FRESH-12 M10: the sound waits until the step could be read (no sound in its first 1.4 s)
+            pg.wait_for_function("() => { const b = document.querySelector('.trial-body'); return !!b && ['listen', 'answer', 'example', 'feedback'].indexOf(b.dataset.state) >= 0; }", timeout=60000)
+            leads.append((cnt, round(time.time() - t1, 2)))
+            if st['step'] == 'demo':
+                act("() => { const b = document.querySelector('.trial-body'); return !!b && b.dataset.state === 'example' && !b.hasAttribute('data-playing'); }", '.trial-actions [data-next]', f'{cnt} example')
+            else:
+                pg.wait_for_function("() => document.querySelector('.trial-body').dataset.state === 'answer'", timeout=60000)
+                answer(cnt)
+                act("() => { const b = document.querySelector('.trial-body'); return !!b && b.dataset.state === 'feedback' && !!document.querySelector('.trial-actions [data-next]'); }", '.trial-actions [data-next]', f'{cnt} feedback')
+        pg.wait_for_function("(p) => ((document.querySelector('.tut-count') || {}).textContent || '') !== p || ES.core.router.current().name !== 'tutorial'", arg=cnt, timeout=60000)
+    pg.wait_for_function("() => ES.core.router.current().name === 'play' && document.querySelector('.trial-body') && document.querySelector('.trial-body').dataset.state === 'answer'", timeout=90000)
+    answer('trial 1')
+    total = time.time() - t0 / 1000
     pg.wait_for_function("() => document.querySelector('.trial-body').dataset.state === 'feedback'", timeout=20000)
     right = pg.evaluate("() => { const r = ES.ui.session.currentSet().results; return !!(r.length && r[r.length - 1].correct); }")
+    rd, ch = reader_done()
     c.ok(right, f'{tag}: the first trial of the set is answered and scored right')
-    c.ok(model <= LIMIT, f'{tag}: a careful reader answers the first scored Crowd trial within 1:50 ({model:.0f} s)', ' · '.join(log))
-    c.ok(lead_ok, f'{tag}: no tutorial sound starts before its step could be read (1.4 s)')
-    print(f'    two-minute start, {tag}: {model:.1f} s modelled · ' + ' · '.join(log), flush=True)
+    c.ok(total <= LIMIT, f'{tag}: a careful reader (every word on every screen) answers the first scored Crowd trial within 1:50 ({total:.0f} s, {sum(x["w"] for x in ch)} words)', ' · '.join(marks))
+    c.ok(leads and min(x[1] for x in leads) >= 1.4, f'{tag}: no tutorial sound starts before its step could be read (1.4 s)', leads)
+    print(f'    two-minute start, {tag}: {total:.1f} s, {sum(x["w"] for x in ch)} words · ' + ' · '.join(marks) + f' · leads {leads}', flush=True)
     mine, other = tab.split()
     c.ok(not mine, f'{tag}: no page errors from shell files', mine[:3])
     for who, text in other:
         c.warn(f'{tag}: error from {who}: {text}')
-    pg.context.close()
+    ctx.close()
 
 
 OPTIN_WORDS = """(labels) => { const r = document.querySelector('[data-surprise-screen]'); if (!r) return null; const t = [], p = [];

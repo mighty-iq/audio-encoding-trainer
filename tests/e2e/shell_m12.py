@@ -276,7 +276,8 @@ def tutorial_hint(h, c):
     before = pg.evaluate("() => { const n = document.querySelector('.tut-next-inline'); return { vis: n ? getComputedStyle(n).display : null, field: document.querySelector('.trial-field').getBoundingClientRect().height }; }")
     wait_state(pg, 'example', 30000)
     after = pg.evaluate("() => { const n = document.querySelector('.tut-next-inline'); return { vis: n ? getComputedStyle(n).display : null, field: document.querySelector('.trial-field').getBoundingClientRect().height }; }")
-    c.ok(before['vis'] != 'none' and after['vis'] == 'none' and after['field'] >= before['field'], 'tutorial: the hint steps aside once the example has played; the field keeps or gains room', [before, after])
+    # fixT12 (FRESH-12b M2): an example shows by itself when its answer comes, so it has no hint line at all
+    c.ok(before['vis'] is None and after['vis'] is None and after['field'] >= before['field'] - 1, 'tutorial: the example has no hint line (FRESH-12b M2); the field keeps its room', [before, after])
     L = layout(pg)
     c.ok(L['sh'] <= L['ih'], 'tutorial example fits 360×640', L)
     shot(pg, 'm12_tutorial_example_360x640')

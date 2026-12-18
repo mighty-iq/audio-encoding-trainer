@@ -63,9 +63,10 @@
     }
     return stepHead(1, 'Hear the loudest one first').concat([
       // FRESH-12 L7: Full is named for what it is before its sound plays; "Soft’s loudest" says what the second key plays
-      U.el('p', null, 'Full, the stronger setting: its loudest surprise, over a voice. Play it at your usual volume.'),
+      // fixT12 (FRESH-12b L9): the two strengths are named first; the main key plays Full's loudest, the worst case
+      U.el('p', null, 'Two strengths: Soft (suggested) and Full. Hear Full’s loudest first, over a voice, at your usual volume.'),
       U.el('div', { class: 'row-buttons surprise-sample' }, [
-        ES.ui.button('Play it', { kind: 'primary', attrs: { 'data-sample-play': '' }, onClick: function () { play('full'); } }),
+        ES.ui.button('Full’s loudest', { kind: 'primary', attrs: { 'data-sample-play': '' }, onClick: function () { play('full'); } }),
         ES.ui.button('Soft’s loudest', { attrs: { 'data-sample-soft': '' }, onClick: function () { play('soft'); } }),
         ES.ui.button('Stop', { attrs: { 'data-sample-stop': '' }, onClick: function () { SU().stopSample(); status.textContent = 'Stopped.'; } })
       ]),
@@ -111,6 +112,8 @@
       : m === 'full' ? 'Full, the whole ladder' + (n.fullDb != null ? ': up to ' + n.fullDb + ' dB over the voice' : '') : 'Off';
   }
   function kindsOn() { return SU().KINDS.filter(function (k) { return flow.kinds[k[0]] !== false; }).length; }
+  /** fixT12 (FRESH-12b L14): the summary says that the gentlest kinds come first (the ladder's first steps). */
+  function kindsSum() { var n = kindsOn(), all = SU().KINDS.length; return (n === all ? 'All ' + NUM[all] + ' on' : n + ' of ' + all + ' on') + ', gentlest first'; }
   /** Step 4: the defaults on one screen (FRESH-12 M11): strength, kinds and (at Full) the call sign, each with Change. */
   function setStep() {
     var P = parts(), open = flow.open = flow.open || {};
@@ -130,14 +133,14 @@
     function paintNote() { var t = SU().kindsNote ? SU().kindsNote(flow.kinds, flow.mode) : ''; note.textContent = t; note.hidden = !t; }
     var modeItems = [['soft', 'Soft', SU().modeText('soft'), 'Suggested to start'], ['full', 'Full', SU().modeText('full')], ['off', 'Off', SU().modeText('off')]];
     var mode = row('mode', 'Strength', shortMode(flow.mode), [choice('Surprise strength', modeItems, flow.mode, function (v) {
-      flow.mode = v; mode.sum.textContent = shortMode(v); doneBtn.querySelector('.btn-label').textContent = 'Done'; paintNote();
+      flow.mode = v; mode.sum.textContent = shortMode(v); doneBtn.querySelector('.btn-label').textContent = v === 'off' ? 'Done' : 'Turn on'; paintNote();
       if (callRow) callRow.el.hidden = v !== 'full';
     }, 'data-mode')]);
-    var kinds = row('kinds', 'Kinds', kindsOn() === SU().KINDS.length ? 'All ' + NUM[SU().KINDS.length] + ' on' : kindsOn() + ' of ' + SU().KINDS.length + ' on', [
+    var kinds = row('kinds', 'Kinds', kindsSum(), [
       U.el('p', { class: 'hint' }, 'Switch off any kind you would rather not hear; the rest still train you.'),
       U.el('div', { class: 'surprise-kinds' }, SU().KINDS.map(function (k) {
         return P.toggle(k[1], k[2], flow.kinds[k[0]] !== false, function (v) {
-          flow.kinds[k[0]] = v; kinds.sum.textContent = kindsOn() === SU().KINDS.length ? 'All ' + NUM[SU().KINDS.length] + ' on' : kindsOn() + ' of ' + SU().KINDS.length + ' on'; paintNote();
+          flow.kinds[k[0]] = v; kinds.sum.textContent = kindsSum(); paintNote();
         }, { key: 'kind-' + k[0] });
       })), note]);
     var names = SU().callSigns();
@@ -156,8 +159,10 @@
         if (b) b.click();
       } })])]);
     callRow.el.hidden = flow.mode !== 'full';
-    var doneBtn = ES.ui.button('Done', { kind: 'primary', attrs: { 'data-surprise-finish': '' }, onClick: function () {
+    // fixT12 (FRESH-12b L11): the button that switches surprises on says so
+    var doneBtn = ES.ui.button(flow.mode === 'off' ? 'Done' : 'Turn on', { kind: 'primary', attrs: { 'data-surprise-finish': '' }, onClick: function () {
       SU().save(flow.mode === 'off' ? { mode: 'off', briefedAt: Date.now() } : { mode: flow.mode, kinds: flow.kinds, myCall: flow.myCall || '', briefedAt: Date.now() });
+      if (flow.mode !== 'off' && SU().familiesSeen) SU().familiesSeen();
       go(STEPS.indexOf('done'));
     } });
     return stepHead(3, 'Your settings').concat([mode.el, kinds.el, callRow.el,

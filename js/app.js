@@ -35,6 +35,18 @@
     refreshT = setTimeout(function () { refreshT = null; if (!ES.ui.inSet && !ES.ui.sheetOpen()) ES.core.router.refresh(); }, 250);
   }
 
+  /** fixT12 (FRESH-12b H1, M1): on first launch "Start listening" starts listening. The first set's how-to opens at
+      once, with no stop on Home. The welcome resolves inside the tap, so the sound can still unlock. Nothing happens
+      when another screen, a sheet or a restored session is already there. */
+  function firstStart() {
+    try {
+      var cur = ES.core.router.current(), S = ES.ui.session;
+      if (!cur || cur.name !== 'home' || !S || typeof S.start !== 'function' || S.active() || ES.ui.sheetOpen()) return;
+      if (ES.ui.sound && typeof ES.ui.sound.unlock === 'function') ES.ui.sound.unlock();
+      S.start();
+    } catch (e) { if (win.console) console.error('[first start]', e); }
+  }
+
   function boot() {
     if (ES.app && ES.app.booted) return;
     ES.app.booted = true;
@@ -55,8 +67,9 @@
       try { if (ES.ui.session && typeof ES.ui.session.restore === 'function') ES.ui.session.restore(); } catch (e) { if (win.console) console.error('[restore]', e); }
       ES.core.router.start('home');
       var full = !ES.core.store.peek('profile').welcomeSeen;
-      ES.core.chimera.welcome(full).then(function () {
+      ES.core.chimera.welcome(full).then(function (v) {
         if (full) ES.core.store.update('profile', function (r) { r.welcomeSeen = Date.now(); });
+        if (full && v === 'start') firstStart();
       });
       ES.hooks.emit('app:ready', { mode: ES.core.store.status().mode });
     }).catch(function (e) {

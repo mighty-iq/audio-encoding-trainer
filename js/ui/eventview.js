@@ -131,9 +131,10 @@
   function tip(trial) {
     if (!isEvent(trial) && !changes(trial).length) return '';
     var w = who(trial);
-    if (!spatial(trial)) return 'Find ' + w + ' again by pitch and timbre, then the words.';
+    // fixT12 (FRESH-12b L10): plain words for pitch and timbre
+    if (!spatial(trial)) return 'Find ' + w + ' again by its pitch and tone, then the words.';
     var where = placeOf(trial);
-    return 'Find ' + w + ' again by pitch and timbre, then where' + (where ? ' (' + where + ')' : '') + ', then the words.';
+    return 'Find ' + w + ' again by its pitch and tone, then where' + (where ? ' (' + where + ')' : '') + ', then the words.';
   }
 
   // ---- C2: notice (optional and unscored: DECISIONS 2026-12-17 17:37 UTC, RV12-claims C12-05)

@@ -137,7 +137,8 @@ def srcdoc_part(p, rep, wav):
     fr.wait_for_function("() => window.ES && document.documentElement.classList.contains('ready')", timeout=20000)
     fl = page.frame_locator('iframe')
     try:
-        fl.locator('.sheet-chimera .btn-primary').first.click(timeout=5000)
+        # fixT12 (FRESH-12b M1): the full welcome's "Start listening" starts the first set, so it closes with its ×
+        fl.locator('.sheet-chimera-full .sheet-x, .sheet-chimera-light .btn-primary').first.click(timeout=5000)
     except Exception:  # noqa: BLE001
         pass
     fr.evaluate("() => ES.core.router.go('voices-own')")

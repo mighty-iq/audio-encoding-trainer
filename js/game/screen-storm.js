@@ -42,7 +42,8 @@
     if (one && !on) row.appendChild(ES.ui.button('One Storm session', { wide: true, disabled: G.ui.sessionRunning() || !n, attrs: { 'data-storm-once': '' }, onClick: function () {
       if (G.ui.sessionRunning()) return;
       try { if (ES.ui.sound && ES.ui.sound.unlock) ES.ui.sound.unlock(); } catch (e) { /* the next tap */ }
-      ES.ui.session.start({ mode: 'storm', kind: 'storm', title: 'Storm' });
+      // FRESH-12b M4: one Storm session plays only the exercises Storm changes now (never another one's how-to)
+      ES.ui.session.start({ mode: 'storm', kind: 'storm', title: 'Storm', only: S.ready().filter(function (x) { return x.ready; }).map(function (x) { return x.ex; }) });
     } }));
     kids.push(row);
     if (G.ui.sessionRunning()) kids.push(el('p', { class: 'g-note' }, 'A session is running: the mode changes once it ends.'));

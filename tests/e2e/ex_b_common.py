@@ -161,7 +161,8 @@ def boot(page, url):
     page.wait_for_selector('html.ready', timeout=20000)
     try:
         page.wait_for_selector('.sheet-chimera', timeout=6000)
-        page.click('.sheet-chimera .btn-primary')
+        # fixT12 (FRESH-12b M1): the full welcome's "Start listening" starts the first set, so it closes with its ×
+        page.click('.sheet-chimera-full .sheet-x, .sheet-chimera-light .btn-primary')
         page.wait_for_selector('.sheet-chimera', state='detached', timeout=5000)
     except Exception:
         pass

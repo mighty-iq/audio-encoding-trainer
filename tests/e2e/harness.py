@@ -230,8 +230,14 @@ def skip_tutorial(page, timeout=8000):
 
 
 def close_sheets(page):
-    """Dismiss the Chimera pop-up (full or light) and any other sheet with its primary button."""
+    """Dismiss the Chimera pop-up (full or light) and any other sheet with its primary button. The full welcome
+    closes with its ×: its "Start listening" starts the first set (fixT12, FRESH-12b M1)."""
     for _ in range(4):
+        x = page.locator('.sheet-chimera-full .sheet-x')
+        if x.count():
+            x.last.click()
+            page.wait_for_timeout(120)
+            continue
         btn = page.locator('.sheet .sheet-actions .btn-primary')
         if not btn.count():
             break

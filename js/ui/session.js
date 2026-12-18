@@ -35,10 +35,12 @@
     if (L && typeof L.save === 'function') { try { L.save(); } catch (e) { report('learner save', e); } }
   }
 
-  function buildPlan(id, mode) {
+  function buildPlan(id, mode, only) {
     if (realAvailable()) {
       try {
         var avail = (E().exercises || Object.keys(E().items || {})).filter(runnable), st = settings();
+        // fixT12 (FRESH-12b M4): opts.only plans from those exercises alone (one Storm session: Storm's own list)
+        if (Array.isArray(only) && only.length) { var o = avail.filter(function (x) { return only.indexOf(x) >= 0; }); if (o.length) avail = o; }
         mode = mode || st.mode || 'edge';
         // Free mode trains one exercise: the picked one (Settings, RV C06), else the first with the trial view
         var freeEx = mode !== 'free' ? undefined : st.free && st.free.exId && avail.indexOf(st.free.exId) >= 0 ? st.free.exId
@@ -58,7 +60,8 @@
 
   /** Start a session (call from the Start tap, so sound can unlock). opts (the game's venue sets and the Weekly
       Night Out): {sets:[planner-shaped sets, may carry make(i, ctx), title, pin, focus, family, learn], kind, title,
-      done:{name, params}, learn:false (never teaches the learner: RV M8)}. */
+      done:{name, params}, learn:false (never teaches the learner: RV M8), mode (one session in that mode), only:[exId]
+      (a planned session from those exercises alone)}. */
   function start(opts) {
     opts = opts && typeof opts === 'object' ? opts : {};
     var id = U.uid('s');
@@ -66,7 +69,7 @@
     // 1.2 (game12, requests 2026-12-10 23:20): opts.mode plays one planned session in that mode (Storm) and leaves
     // profile.settings.mode as it is
     var mode = typeof opts.mode === 'string' && opts.mode ? opts.mode : settings().mode || 'edge';
-    var plan = opts.sets ? { sets: opts.sets.filter(function (x) { return x && (typeof x.make === 'function' ? !!ES.engine.score : runnable(x.exId)); }), demo: false, notes: [] } : buildPlan(id, mode);
+    var plan = opts.sets ? { sets: opts.sets.filter(function (x) { return x && (typeof x.make === 'function' ? !!ES.engine.score : runnable(x.exId)); }), demo: false, notes: [] } : buildPlan(id, mode, opts.only);
     if (!plan.sets.length) plan = { sets: ES.ui.demo.plan().sets, demo: true, notes: [] };
     S = { id: id, start: Date.now(), mode: mode, demo: plan.demo, setIndex: 0, done: false, demoTmr: 6, rows: [], notes: plan.notes,
       kind: opts.kind || null, title: opts.title || null, doneRoute: opts.done || null, learn: opts.learn === false ? false : undefined,

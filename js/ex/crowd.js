@@ -111,6 +111,7 @@
     k.clusterSamePlace(vs, 1.5);
     base.voices = vs;
     base.maxDist = 2.6;
+    base.labels = false;       // fixT12 (FRESH-12b H1): every voice stands at the same distance, so the rings carry no metres
     base.title = retro ? vs.length + ' voices; who to report comes after the sound' + (same ? ', all from the same place' : '') :
       (cs ? 'Voice to follow: ' + qcs(cs) : 'The voice to follow is red') + '; ' +
       (vs.length - 1) + (vs.length === 2 ? ' other voice' : ' other voices') + (same ? ', all from the same place' : '');
@@ -183,17 +184,18 @@
      answers the set's first trial within 1:50 of opening the app. */
   function steps() {
     return [
-    { kind: 'demo', force: { dials: { tmr: 12, talkers: 0, similar: 0 } },
-      notes: { masker: 'the blue voice said this', neighbour: 'sounds alike', number: 'another number', random: 'not said' },
-      text: 'Follow the red dot: it says its call sign, a name, then a word and a number. First an example, with a quieter blue voice.' },
+    // fixT12 (FRESH-12b M2, L1): the example marks the answer with its ✓ and labels only the blue voice's two words
+    { kind: 'demo', force: { dials: { tmr: 12, talkers: 0, similar: 0 } }, answerNote: '',
+      notes: { masker: 'blue voice', neighbour: '', number: '', random: '' },
+      text: 'Follow the red dot: it says its call sign (a name), then a word and a number. First an example, with a quieter blue voice.' },
     { kind: 'practice', force: { dials: { tmr: 12, talkers: 0, similar: 0 }, answerAt: [2, 0] },
       text: 'Your turn.' },
     { kind: 'practice', force: { dials: { tmr: 3, talkers: 0, similar: 0 }, answerAt: [0, 3] },
       text: 'Now the blue voice is almost as loud.' },
     { kind: 'practice', force: { dials: { tmr: 6, talkers: 0, similar: 1 }, answerAt: [3, 1] },
-      text: 'Now a voice of the same sex talks over it.' },
+      text: 'Now a same-sex voice talks over the red one.' },
     { kind: 'caption', end: true,
-      text: 'From here either voice may be the louder one: follow the call sign.' }
+      text: 'From here either voice may be louder: follow the call sign.' }
   ]; }
   M.tutorial = {};
   Object.defineProperty(M.tutorial, 'steps', { get: steps, enumerable: true });

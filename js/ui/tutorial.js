@@ -126,10 +126,19 @@
     document.addEventListener('keydown', cur.onKey);
 
     function clearTimer() { if (cur && cur.timer) { clearTimeout(cur.timer); cur.timer = null; } }
+    /** fixT12 (FRESH-12b H1): the step count is a strip of marks, as in a set's bar; "Step 2 of 5" is said to screen
+        readers and stays the element's text. */
+    function paintCount() {
+      var at = Math.min(k + 1, total), strip = U.el('span', { class: 'tut-dots', 'aria-hidden': 'true' });
+      for (var i = 1; i <= total; i++) strip.appendChild(U.el('i', { class: i < at ? 'is-done' : i === at ? 'is-now' : null }));
+      U.clear(count);
+      count.appendChild(U.el('span', { class: 'sr-only' }, 'Step ' + at + ' of ' + total));
+      count.appendChild(strip);
+    }
     function show() {
       if (!cur || cur.aborted) return;
       clearTimer();
-      count.textContent = 'Step ' + Math.min(k + 1, total) + ' of ' + total;
+      paintCount();
       if (k >= steps.length) { last(); return; }
       var st = steps[k];
       if (st.kind === 'caption') caption(st);
@@ -189,11 +198,11 @@
       U.clear(host);
       var tries = st.tries > 0 ? st.tries : 3, partOk = st.partOk !== false;
       var text = typeof st.textFor === 'function' ? (function () { try { return st.textFor(trial, attempt); } catch (e) { return st.text; } })() : st.text;
-      // 1.0.1 (plan A2): the options appear only when the sound has ended, and the hint says so; fixT12 (FRESH-12 M1):
-      // the hint comes with the first example and the first practice trial only (the steps after work the same way)
-      var firstOfKind = steps.slice(0, k).every(function (x) { return x.kind !== st.kind; }) && attempt === 1;
-      var hint = !firstOfKind ? null : U.el('span', { class: 'tut-next-inline' },
-        st.kind === 'demo' ? 'Next: listen; when the sound ends, the answer is marked.' : 'Next: listen; when the sound ends, ' + (fine() ? 'pick' : 'tap') + ' your answer.');
+      // 1.0.1 (plan A2): the options appear only when the sound has ended, and the hint says so; fixT12 (FRESH-12 M1,
+      // FRESH-12b M2): only on the first practice trial of a tutorial without an example, which shows that already
+      var firstTrial = steps.slice(0, k).every(function (x) { return x.kind !== 'demo' && x.kind !== 'practice'; }) && attempt === 1;
+      var hint = !(firstTrial && st.kind === 'practice') ? null : U.el('span', { class: 'tut-next-inline' },
+        'Next: listen; when the sound ends, ' + (fine() ? 'pick' : 'tap') + ' your answer.');
       // a retry says it is a new one (FRESH-B L1): its words have not been on screen
       var cap = U.el('p', { class: 'tut-caption', 'data-step': st.kind }, [attempt > 1 ? 'A new one. ' : '', text || '', hint ? ' ' : '', hint]);
       var slot = U.el('div', { class: 'tut-trial' });
@@ -205,8 +214,15 @@
       // 1.5–4 s), and in a practice trial one "Listen again" before answering
       var leadMs = Math.max(1500, Math.min(4000, Math.round(String(text || '').split(/\s+/).filter(Boolean).length / 230 * 60000)));
       var view = ES.ui.trialView.run(slot, { trial: trial, mode: practice ? 'practice' : 'demo', autoNext: false, leadMs: leadMs, listenAgain: practice ? 1 : 0,
-        nextLabel: label, answerNote: exId === 'demo' ? 'the red voice' : 'the answer', score: ES.ui.session.plainScorer(trial), foilWords: st.notes,
-        nextLabelFor: function (r) { return practice && retry(r) ? 'Try a new one' : label; },
+        nextLabel: label, answerNote: typeof st.answerNote === 'string' ? st.answerNote : exId === 'demo' ? 'the red voice' : 'the answer',
+        score: ES.ui.session.plainScorer(trial), foilWords: st.notes, replaysIfRight: false,
+        nextLabelFor: function (r) {
+          var again = practice && retry(r), n = trial.question && trial.question.slots ? trial.question.slots.length : 1;
+          // fixT12 (FRESH-12b L7): a miss that brings a new item says what lets the player go on
+          if (again && !cap.querySelector('[data-tut-rule]')) cap.appendChild(U.el('span', { class: 'tut-rule', 'data-tut-rule': '' },
+            partOk && n > 1 ? 'Get one of the ' + (['', 'one', 'two', 'three'][n] || n) + ' right to go on.' : 'Get it right to go on.'));
+          return again ? 'Try a new one' : label;
+        },
         autoReplays: function (r) { return practice && r && !r.correct && st.replayOnMiss ? (Array.isArray(st.replayOnMiss) ? st.replayOnMiss : [0]) : []; } });
       cur.view = view;
       view.done.then(function (out) {
@@ -236,7 +252,6 @@
         U.el('p', { class: 'tut-text' }, 'You are ready.'),
         endText ? U.el('p', { 'data-end-text': '' }, endText) : null,
         U.el('p', null, ['Earshot was built by the Chimera community on Discord. Join us: ', ES.core.chimera.linkEl('discord.gg/chmr', { where: 'tutorial', cls: 'chimera-tap' })]),
-        U.el('p', { class: 'tut-next' }, 'Next: ' + tap() + ' ' + (params.resume ? 'Back to the set.' : 'Start the set.')),
         ES.ui.button(params.resume ? 'Back to the set' : 'Start the set', { kind: 'primary', wide: true, attrs: { 'data-continue': '' }, onClick: function () { finish(false); } })
       ]));
       U.focus(host.querySelector('[data-step="end"] [data-continue]'));
@@ -248,7 +263,9 @@
       if (v && typeof v.pause === 'function' && (!v.state || v.state() !== 'paused')) { try { v.pause(); paused = true; } catch (e) { paused = false; } }
       cur.asking = true;
       var h = ES.ui.sheet({ title: 'Skip the tutorial?', role: 'alertdialog', cls: 'sheet-skip',
-        body: (set ? 'The set starts at once, with no practice: its first trial counts.' : 'You leave the tutorial here.') + ' Help can replay the tutorial at any time.',
+        // fixT12 (FRESH-12b L16): a set that never moves the levels (Wild Night) does not say that its first trial counts
+        body: (set ? (s.currentSet().plan && s.currentSet().plan.learn === false ? 'The set starts at once, with no practice.' : 'The set starts at once, with no practice: its first trial counts.')
+          : 'You leave the tutorial here.') + ' Help can replay the tutorial at any time.',
         actions: [{ label: 'Back to the tutorial', kind: 'secondary', value: 'back', attrs: { 'data-skip-cancel': '' } },
           { label: 'Skip it', kind: 'primary', value: 'skip', attrs: { 'data-skip-confirm': '' } }] });
       h.closed.then(function (val) {

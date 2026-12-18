@@ -94,13 +94,13 @@
   // R19 §6.4 rule 6 and §6.5: the one plain line, and what the mode is (a bet, measured in the Lab)
   var WHO = 'If sudden loud sounds are hard for you, after a war, an accident or a loud injury, or with hyperacusis, misophonia or tinnitus, leave this off. Earshot trains everything else without it.';
   // RV12-claims C12-19: one Through run is a rough reading, so the check "tests" the bet (the runs build the trend)
-  var BET = 'Our bet: practising with surprises helps you find a voice again faster in real ones. The Lab’s Through check tests that with sounds you never train with.';
+  var BET = 'Our bet: practising with surprises helps you find a voice again faster in real ones. Through, a short Lab check, tests that with sounds you never train with.';
   // R19 §8.1: the briefing, read once: about 60 words with its headings, so a careful reader (230 words a minute) is
   // through in under 20 seconds (RV12-code L2, FRESH-12 M11); the reappraisal line (the jolt as readiness) stays
   var BRIEFING = [
     ['What happens', 'Something loud cuts in while the voice talks. The sentence goes on.'],
     ['The jolt', 'A jolt is normal, even after weeks: your body getting ready. Use it to listen harder.'],
-    ['The plan', 'Find the voice again by its pitch and timbre, then the words.'],
+    ['The plan', 'Find the voice again by its pitch and tone, then the words.'],
     ['Stopping', '“Stop surprises”, between trials or in Pause, ends them for the session; Off in Settings, for good.']
   ];
 
@@ -162,6 +162,13 @@
       ES.ui.button('Not now', { small: true, kind: 'ghost', attrs: { 'data-surprise-later': '' }, onClick: close })
     ] : [ES.ui.button('OK', { small: true, attrs: { 'data-surprise-ok': '' }, onClick: close })]));
     return card;
+  }
+
+  /** fixT12 (FRESH-12b L12): the opt-in's last step names every open family, so none of their Home cards comes after it. */
+  function familiesSeen() {
+    var fs = []; try { fs = families(); } catch (e) { fs = []; }
+    if (!fs.length) return;
+    store().update('profile', function (r) { r.cards = r.cards || {}; fs.forEach(function (f) { if (!r.cards[cardKey(f.id)]) r.cards[cardKey(f.id)] = Date.now(); }); });
   }
 
   // ---- the stop control (between trials only) and the session's pause
@@ -242,7 +249,7 @@
   function callSigns() { var V = (ES.data && ES.data.vocab) || {}; return (V.names || []).slice(); }
   function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
 
-  ES.ui.surprise = { KINDS: KINDS, CHANGES: CHANGES, FAMILIES: FAMILIES, BRIEFING: BRIEFING, WHO: WHO, BET: BET, get: get, changes: changes, mode: mode, on: on,
+  ES.ui.surprise = { KINDS: KINDS, CHANGES: CHANGES, FAMILIES: FAMILIES, BRIEFING: BRIEFING, WHO: WHO, BET: BET, get: get, changes: changes, mode: mode, on: on, familiesSeen: familiesSeen,
     save: save, saveChange: saveChange, nums: nums, modeText: modeText, howOften: howOften, families: families, pending: pending, familyOf: familyOf,
     active: active, homeCard: homeCard, forFlow: forFlow, stopNow: stopNow, stopControl: stopControl, stoppedLine: stoppedLine, kindsNote: kindsNote, sample: sample, stopSample: stopSample,
     callSigns: callSigns, cap: cap, testOpen: testOpen, TEST_LINE: TEST_LINE };

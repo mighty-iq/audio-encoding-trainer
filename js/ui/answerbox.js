@@ -246,6 +246,13 @@
         copeKeys.push(b); ex.appendChild(b);
       });
       ex.appendChild(U.el('span', { class: 'sr-only', id: copeSr }, 'Say that again plays the trial once more without the surprise; Lean in plays it once more with the voice louder from the surprise on. Once a set each; a word you catch after either counts half.'));
+      // fixT12 (FRESH-12b L13): the first time, their rule is on screen too, just under the keys
+      if (cks.some(function (k) { return tipIds.indexOf('x-cope-' + k) >= 0; })) {
+        var rule = 'Once a set each; a word you catch after either counts half.';
+        if (extrasTip) extrasTip.textContent += ' ' + rule;
+        else extrasTip = U.el('p', { class: 'hint answer-tip', 'data-extras-tip': '' }, rule);
+        extrasTip.setAttribute('data-cope-rule', '');
+      }
     }
     if (ex) root.appendChild(ex);
     if (extrasTip) root.appendChild(extrasTip);

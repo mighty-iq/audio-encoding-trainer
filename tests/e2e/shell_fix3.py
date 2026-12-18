@@ -78,8 +78,10 @@ def trials(h, c):
     c.eq(pg.locator('#toasts .toast').count(), 0, 'set: no toast from Home stays into the set (RV11-play P11)')
     wait_state(pg, 'answer', 45000)
     wait_open(pg)
-    st = pg.inner_text('.trial-status')
-    c.ok(st.startswith('Your answers, one per row'), 'trial: the status line says one per row (FRESH-A M3)', st)
+    st = pg.inner_text('.trial-status').strip()
+    # fixT12 (FRESH-12b L2): before the first pick a touch screen shows no line (the labelled rows and the prompt say
+    # what to pick); the picks are echoed once made (below)
+    c.eq(st, '', 'trial: no answer line before the first pick on a touch screen (FRESH-12b L2)')
     tip = pg.locator('[data-extras-tip]')
     c.ok(tip.count() == 1 and 'counts as a miss' in tip.inner_text(), 'trial: the extra key is explained the first time it shows (FRESH-A L3)', tip.count())
     h1 = pg.inner_text('h1.sr-only')

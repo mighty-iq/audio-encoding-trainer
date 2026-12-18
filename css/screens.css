@@ -191,7 +191,16 @@
 /* FRESH-A p-072: once the example has played (or the answer is marked) the "Next: listen…" hint has done its job,
    and its line goes back to the field, which stays readable on 360–390 px phones. */
 .tut-host:has(.trial-body[data-state="example"]) .tut-next-inline,
+.tut-host:has(.trial-body[data-state="answer"]) .tut-next-inline,
 .tut-host:has(.trial-body[data-state="feedback"]) .tut-next-inline { display: none; }
+/* fixT12 (FRESH-12b H1, L3): the hint goes once the keys open; an example's keys take no key press, so no numbers;
+   the step count is a strip of marks, as in a set's bar ("Step 2 of 5" for screen readers) */
+.trial-body[data-state="example"] .key-n { display: none; }
+.tut-rule { display: block; font: 400 12px/1.4 var(--mono); color: var(--ink-2); }   /* FRESH-12b L7 */
+.tut-dots { display: inline-flex; gap: 2px; width: 60px; vertical-align: middle; }
+.tut-dots i { flex: 1; height: 4px; border-radius: 2px; background: var(--rule-2); }
+.tut-dots i.is-done { background: var(--ink-3); }
+.tut-dots i.is-now { background: var(--ink); }
 .tut-trial { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .tut-bar .btn { flex: none; }
 
@@ -361,7 +370,7 @@
 .surprise-card .row-buttons { margin-top: 4px; }
 .surprise-stop-row { display: flex; justify-content: flex-start; margin: 8px 0 0; }
 .surprise-stopped { margin: 8px 0 0; }
-.trial-body[data-playing] .surprise-stop-row { visibility: hidden; }
+/* fixT12 (FRESH-12b M3): the stop control is on screen at once between trials, a replay playing or not */
 /* event timeline strip, tip, notice line and tension tap (js/ui/eventview.js; B9, C2, C3): static, after the sound */
 .ev-strip { margin: 8px 0 4px; }
 .ev-track { position: relative; height: 40px; border-bottom: 1px solid var(--rule-2); }

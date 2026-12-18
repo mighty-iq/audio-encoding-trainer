@@ -44,7 +44,7 @@ def run(h):
     c.ok(fr.locator('.sheet-chimera-full').count() == 1, 'srcdoc: the welcome shows')
     fr.locator('.sheet .sheet-actions .btn-primary').last.click()
     c.ok('not saved' in fr.locator('#banners').inner_text().lower(), 'srcdoc: a lasting not-saved banner')
-    fr.locator('[data-start]').click()
+    # fixT12 (FRESH-12b M1): "Start listening" opens the first set's how-to at once, with no stop on Home
     skip_tutorial(fr)
     frame.wait_for_function("() => document.querySelector('.trial-body') && document.querySelector('.trial-body').dataset.state === 'answer'", timeout=15000)
     ans = frame.evaluate("() => { const s = ES.ui.trialView.current.trial.question.slots; return s.map(x => x.options.map(String).indexOf(String(x.answer))); }")
