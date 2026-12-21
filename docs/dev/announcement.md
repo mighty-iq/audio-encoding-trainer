@@ -7,12 +7,12 @@ Built by the Chimera community. Earshot is a free trainer for hearing people in 
 **New in 1.2**
 - **Scenes that move**: the room swells, new voices join, someone walks past, the place switches between trials
 - **Surprises, only if you switch them on**: sirens, horns, a door, dishes, cheers, a shout. Off, Soft or Full; Soft never covers the words you need, and Stop works any time
-- **Wild Night**: a weekly night out that throws everything at you, on the same route for everyone that week
+- **Wild Night**: a weekly night out that mixes everything you have met, on the same route for everyone (opens after your first week)
 - **Storm**: everything at once, for when your normal sets feel settled
 - **Pressure runs**: one counted try a day at a surprise set; a miss costs nothing
 - **Composure marks**: how much surprises cost you now against your own start
 - **New Lab checks**: Through (hearing through a sudden sound) and New places (rooms, scenes and crowds you never train on)
-- **More sound**: crowds in five languages, party and bar scenes, music, simulated rooms, shouted call signs, 64 new Conversation exchanges
+- **More sound**: crowds in five languages, party and bar scenes, music, simulated rooms, shouted call signs, 64 new Conversation exchanges (the single offline file leaves some of this out)
 
 Leave surprises off if sudden loud sounds are hard for you. No streaks, and nothing punishes a missed day. Runs in any browser on phone or desktop, works offline, and keeps your data on your device.
 

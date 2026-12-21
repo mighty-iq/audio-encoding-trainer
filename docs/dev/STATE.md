@@ -1,15 +1,18 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-21 21:21 UTC
+Updated: 2026-12-21 21:31 UTC
 
 ## Phase
-1.2.0 release. The owner said yes on 2026-12-21 at 21:19 UTC; this commit goes to `main` as a fast-forward from 94a6df8
-(1.1.0). The next STATE commit on `build` records the Pages deploy and the check of the live site.
+1.2.0 is released. The owner said yes on 2026-12-21 at 21:19 UTC; `main` went from 94a6df8 to fa74bc2 by fast-forward
+(privacy check clean on 230 commits, sw.js current). Pages deploy run #3 succeeded. Checked on the live site at 21:28
+UTC: About says Version 1.2.0, "Start listening" opens the Crowd how-to and plays its example, Home lists Wild Night,
+Storm and Pressure run, and the guide's cover says 1.2.0, 21 December 2026. No work is running; `build` is ahead of
+`main` by notes only (this file, VERIFY, two lines of the announcement).
 
 ## What 1.2.0 is made of
 - App code 695c8ec (version 1.2.0). Release files: earshot.html, 31.40 MB (4f1a739); sw.js, 203 files and 19 lazy
   packs, version 6ac5d6d7aff7 (71313a0); docs/Earshot-Guide.pdf, 53 pages, dated 21 December 2026; the announcement,
-  1,768 characters (docs/dev/announcement.md).
+  1,843 characters (docs/dev/announcement.md).
 - The table of every fixed requirement and owner instruction: docs/dev/VERIFY.md.
 
 ## Last verified (on 695c8ec unless said otherwise)
@@ -24,8 +27,8 @@ None. Briefs are in docs/dev/briefs/v1.2/, progress notes in docs/dev/progress/,
 docs/dev/requests.md. Reviews: docs/dev/reviews/RV12-*.md, FRESH-12.md, FRESH-12b.md.
 
 ## Next three steps
-1. Check the Pages deploy and the live version; send the announcement and the guide to the owner.
-2. Read the owner's playtest, listening or checklist answers when they come (into BRIEF.md word for word).
+1. Read the owner's playtest, listening or checklist answers when they come (into BRIEF.md word for word).
+2. A 1.2.1 if someone's ears or phone find something wrong; surprises are the first thing to listen to.
 3. Plan 1.3 from docs/dev/PLAN-v1.3-backlog.md (C-01 to C-09) when the owner asks.
 
 ## Rules that outlive the release

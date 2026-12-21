@@ -31,7 +31,7 @@ facts = `python3 tools/build-pdf.py --facts --code <commit>` (626/626 against 69
 | Deliverable 1: repository ready for GitHub Pages | index.html at root, relative paths, manifest + sw.js precache (203 files and 19 lazy packs, version 6ac5d6d7aff7, `node tools/build-sw.mjs --check --rev HEAD`; `pwa.py --release` 67/67); first session within the 3.9 MB compressed budget (shell_packs 76/76; 3.84 MB measured at 341615e) | pass |
 | Deliverable 2: one self-contained HTML, offline, from disk, sandboxed preview, phones | earshot.html (31.40 MB, playtest off); it leaves out the web-only sounds (the 1.2 Conversation exchanges, music beds, simulated rooms, party and bar scenes) and says so on About and on each exercise card that lacks them (B-06) | pass |
 | Deliverable 3: PDF guide with references and clickable links | docs/Earshot-Guide.pdf, 53 pages, new chapter 5 "Hold the thread", dated the merge day (21 December 2026), 138 https link targets, no file:// links, UTC dates, metadata the Chimera community, CC BY-SA 4.0 (626/626 against 695c8ec) | pass |
-| Deliverable 4: Discord announcement < 2,000 characters | docs/dev/announcement.md (1,768 characters with the addresses) | pass |
+| Deliverable 4: Discord announcement < 2,000 characters | docs/dev/announcement.md (1,843 characters with the addresses) | pass |
 | Deliverable 5: build log in the project; lessons merged into claude/playbook.md | claude/build-log-earshot-v1.2.md, claude/playbook.md | pass |
 | Code MIT; texts and guide CC BY-SA 4.0; no GPL/AGPL/NC assets; no copied test items or clinical clones; no commercial trainer names | LICENSE, LICENSE-TEXTS.md, licences/; new sounds: event speech and crowds from Kokoro voices (Apache-2.0), music beds CC BY 3.0 / CC BY 4.0 / public domain, simulated rooms made at build time; `node tools/build-licences.mjs --check` clean; RV12-science: the licence ledger covers every source | pass |
 | Data on the device; versioned saves; export and import | store v3 (1.1 saves migrate; two tabs keep both changes: 0 lost in 5,000 modelled runs); three-year peak 2.02 M of 2.2 M characters; exports keep tension taps out unless ticked | pass |
@@ -47,4 +47,4 @@ facts = `python3 tools/build-pdf.py --facts --code <commit>` (626/626 against 69
 | 2026-12-10: keep fetching pages freely; the owner can tap allow | research agents fetched freely; no restriction kept | pass |
 | 2026-12-10: start building | 1.2 built from the recommendations (no board answers) | pass |
 | 2026-12-17: resume | builders resumed from their transcripts; reviews, fix round, re-check, guide and release files done | pass |
-| 2026-12-21: yes to the release | guide dated and rebuilt, `build` merged into `main` by fast-forward (docs/dev/STATE.md) | pass |
+| 2026-12-21: yes to the release | guide dated and rebuilt, `build` merged into `main` by fast-forward; Pages run #3 succeeded and the live About says Version 1.2.0 | pass |
