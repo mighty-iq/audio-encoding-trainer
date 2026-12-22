@@ -174,7 +174,7 @@ html.sheet-open #toasts { top: calc(12px + env(safe-area-inset-top)); bottom: au
 /* two buttons: beside the text where it fits, under it on a phone */
 .banner-two { flex-wrap: wrap; gap: 4px 12px; padding-top: 8px; padding-bottom: 8px; }
 .banner-two .banner-text { flex: 1 1 260px; }
-.banner-acts { display: flex; flex: 0 1 auto; gap: 8px; margin-left: auto; }
+.banner-acts { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
 html.in-trial #banners { display: none; }
 
 .card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-2); padding: 14px 16px; box-shadow: var(--shadow); }
@@ -1440,7 +1440,10 @@ html.in-trial .note-float { display: none; }
       tutorials: T.map(T.any(true, { merge: 'or' })),
       cards: T.map(T.num(0, { min: 0, merge: 'min' }))          // strategy cards already shown: id → first shown
     }) },
-    learner: { v: 1, onSet: function (cur, inc) { return SC_.mergeLearner ? SC_.mergeLearner(cur, inc) : inc; }, desc: T.obj({
+    learner: { v: 1, onSet: function (cur, inc) { return SC_.mergeLearner ? SC_.mergeLearner(cur, inc) : inc; },
+      // two records that went separate ways: each device draws a seed of its own at its first set, and an import that
+      // joined two of them leaves a mark (imp, its time), so that a tab or a backup from before it is told apart
+      apart: function (a, b) { return !!(a && b && a.seed && b.seed && (a.seed !== b.seed || (+a.imp || 0) !== (+b.imp || 0))); }, desc: T.obj({
       dials: T.map(T.obj({ m: T.num(0), s: T.num(1, { min: 0 }), n: T.int(0, { min: 0 }), at: T.num(0, { min: 0 }) },
         { merge: 'newest', by: 'at' })),
       breadth: T.map(T.num(0, { min: 0, max: 1 })),
@@ -1528,7 +1531,8 @@ html.in-trial .note-float { display: none; }
   /** Three-way merge of a record; the result is repaired to the schema again, so caps and finishes that a merge of two
       maps does not apply (map finishes, B-08) hold after it. */
   function mergeRecord(key, base, ours, theirs, ctx) {
-    var out = merge3(descOf(key), base, ours, theirs, ctx);
+    // records that went separate ways have no common past for a three-way merge: the rule for saving joins them (store-import.js)
+    var sch = SCHEMAS[key], out = sch && sch.apart && sch.apart(ours, theirs) ? sch.onSet(theirs, ours) : merge3(descOf(key), base, ours, theirs, ctx);
     if (U.isObj(out)) { out = sanitize(descOf(key), out); out.v = current(key); }
     return out;
   }
@@ -1595,7 +1599,13 @@ html.in-trial .note-float { display: none; }
     if (!U.isObj(a)) return b; if (!U.isObj(b)) return a;
     if (!!a.done !== !!b.done) return a.done ? a : b;
     var da = Array.isArray(a.days) ? a.days.length : 0, db = Array.isArray(b.days) ? b.days.length : 0;
-    return da > db ? a : b;
+    return (da - db || num(b.left) - num(a.left) || dayTime(b.done) - dayTime(a.done)) > 0 ? a : b;    // then fewer reviews left, then mastered earlier
+  }
+  /** Kinds that came in ({kind: day}: live voices, scene changes; none ever leaves) of two sides, each with its earlier day. */
+  function kinds(a, b) {
+    var o = U.isObj(a) ? U.copy(a) : {};
+    if (U.isObj(b)) Object.keys(b).forEach(function (k) { if (!U.badKey(k) && (!has(o, k) || dayTime(b[k]) < dayTime(o[k]))) o[k] = b[k]; });
+    return o;
   }
 
   /** d0 (a day string): the earlier of two days the player began, any non-empty one over none. */
@@ -1701,14 +1711,22 @@ html.in-trial .note-float { display: none; }
   // merges per record instead of replacing the whole object (RV M1): newer `at` per dial and condition, more
   // trials per path and plateau entry, max for bests and voice counts, and the per-exercise lists (recent, edge,
   // breadth) from the side whose dials for that exercise are newer; the 1.1 maps by the rules above.
-  function exOf(key) { return String(key).split(/[.:]/)[0]; }
+  /** 'crowd.tmr', 'crowd:base', 'crowd' and its headphone context 'crowd@hp' → 'crowd'. */
+  function exOf(key) { return String(key).split(/[^A-Za-z]/)[0]; }
   function newestByEx(dials) {
     var o = {};
     Object.keys(dials || {}).forEach(function (k) { var e = exOf(k), at = +((dials[k] || {}).at) || 0; if (!(o[e] >= at)) o[e] = at; });
     return o;
   }
+  /** The record to keep when `inc` is saved over `cur` (a tab's state; for an import the record with more answers over the
+      other: store.js importAll). Where both are equally new, `inc` stays. Records that went separate ways follow
+      store-import.js where the newer write need not be the better one. */
   function mergeLearner(cur, inc) {
     if (!U.isObj(cur) || !U.isObj(inc)) return inc;
+    var out = twoTabs(cur, inc);
+    return SC.apart && SC.SCHEMAS.learner.apart(cur, inc) ? SC.apart(cur, inc, out) : out;
+  }
+  function twoTabs(cur, inc) {
     var out = U.copy(inc);
     function per(field, pick) {
       var a = U.isObj(cur[field]) ? cur[field] : {}, b = U.isObj(inc[field]) ? inc[field] : {}, o = {};
@@ -1721,17 +1739,21 @@ html.in-trial .note-float { display: none; }
     var byAt = function (a, b) { return num(a && a.at) > num(b && b.at) ? a : b; };
     var byN = function (a, b) { return num(a && a.n) > num(b && b.n) ? a : b; };
     var max = function (a, b) { return Math.max(num(a), num(b)); }, theirs = function (a, b) { return b; };
+    // an answer format's `at` is its last step up or down: at the same step the side with more answers in it is further on
+    var byFormat = function (a, b) { var d = num(a.at) - num(b.at); return d > 0 || (!d && num(a.n6) + num(a.nt) + num(a.k) > num(b.n6) + num(b.nt) + num(b.k)) ? a : b; };
+    var laterDay = function (a, b) { return dayTime(a) > dayTime(b) ? a : b; };
     var ca = newestByEx(cur.dials), cb = newestByEx(inc.dials);
-    var byEx = function (a, b, ex) { return (ca[ex] || 0) > (cb[ex] || 0) ? a : b; };
+    var byEx = function (a, b, k) { return (ca[exOf(k)] || 0) > (cb[exOf(k)] || 0) ? a : b; };
     per('dials', byAt); per('cond', byAt); per('path', byN); per('plat', byN);
     per('best', max); per('cast', max);
     per('recent', byEx); per('edge', byEx); per('breadth', byEx);
     out.n = Math.max(num(cur.n), num(inc.n));
     if (!inc.seed && cur.seed) out.seed = cur.seed;
+    var isIn = function (ck, kind) { return [cur, inc].some(function (r) { return U.isObj(r.live) && U.isObj(r.live[ck]) && has(r.live[ck], kind); }); };
     // 1.1 maps (only where either side has them, so a v1 record stays as it was)
-    var V2 = { days: mergeDays, stage: mergeStage, sched: byAt, lvl: mergeLvl, mast: mergeMast, cseen: max, v1days: max, tvoice: theirs, bday: theirs, unlock: theirs,
-      bedx: byAt, fmt: byAt, fa: byAt, ep: byAt, rt: longer, conf: theirs, trace: byAt, items: mergeItems, ev: byAt, scn: byAt, evb: byAt,
-      live: function (a, b) { var o = U.isObj(a) ? U.copy(a) : {}; if (U.isObj(b)) Object.keys(b).forEach(function (k) { if (!U.badKey(k) && !has(o, k)) o[k] = b[k]; }); return o; } };
+    var V2 = { days: mergeDays, stage: mergeStage, sched: byAt, lvl: mergeLvl, mast: mergeMast, cseen: max, v1days: max, tvoice: byEx, bday: laterDay, unlock: function (a, b, k) { return isIn(k, b) ? a : b; },
+      bedx: byAt, fmt: byFormat, fa: byAt, ep: byAt, rt: longer, conf: theirs, trace: byAt, items: mergeItems, ev: byAt, evb: byAt,
+      live: kinds, scn: function (a, b) { var o = U.copy(byAt(a, b)); o.k = kinds(a.k, b.k); return o; } };
     Object.keys(V2).forEach(function (f) { if (U.isObj(cur[f]) || U.isObj(inc[f])) per(f, V2[f]); });
     // confusions in the saving side's order (its most recent last; CONF_KEEP keeps the end), the other side's own first
     if (U.isObj(cur.conf) || U.isObj(inc.conf)) {
@@ -1743,7 +1765,12 @@ html.in-trial .note-float { display: none; }
     if (num(cur.first) > 0 && !(num(inc.first) > 0 && inc.first <= cur.first)) out.first = cur.first;     // the earliest first day
     if (cur.d0 || inc.d0) out.d0 = earlierDay(cur.d0, inc.d0);                                            // D1: the day training began
     if (U.isObj(cur.assign) && cur.assign.schedule && (!U.isObj(inc.assign) || num(cur.assign.at) < num(inc.assign.at))) out.assign = U.copy(cur.assign);   // assigned once (B7)
-    if (!inc.taught && cur.taught) out.taught = U.copy(cur.taught);
+    if (U.isObj(cur.taught) && !(U.isObj(inc.taught) && dayTime(inc.taught.d) >= dayTime(cur.taught.d))) out.taught = U.copy(cur.taught);
+    if (U.isObj(cur.sit) && !(U.isObj(inc.sit) && num(inc.sit.at) >= num(cur.sit.at))) out.sit = U.copy(cur.sit);         // the sitting going on
+    if (num(cur.imp) > num(inc.imp)) out.imp = cur.imp;
+    // a kind that came in has used up its unlock; the union of both sides would bring the deleted key back, and the next
+    // kind would then come in without having to wait for the exercise's level
+    if (U.isObj(out.unlock)) Object.keys(out.unlock).forEach(function (k) { if (isIn(k, out.unlock[k])) delete out.unlock[k]; });
     return out;
   }
 
@@ -1960,6 +1987,138 @@ html.in-trial .note-float { display: none; }
 })(window.ES);
 
 </script>
+<script>/* js/core/store-import.js */
+/* ES.core.storeSchema.apart / seasons — one record from two that went separate ways (1.2.1; RV121b play H1, code I-1 to
+   I-8). Pure. MIT licence.
+   The merge rules (store-schema.js, store-merge.js) are for two tabs, whose records share a past: the newer write of a
+   dial or a stage is the better one, and what adds up (log, training days, marks, heard items …) is joined. A backup may
+   also come from another device or, on an iPhone, from the browser into the new home-screen app. There "newer" can be
+   four answers of a first evening against six weeks of training.
+   Learner: a record's origin is its seed and the mark of the last import that joined two origins (imp). Where they differ
+   (SCHEMAS.learner.apart), mergeLearner (store-merge.js) hands its result to apart(). So an import (store.js) and a tab
+   that still holds the record from before one follow the same rule:
+     - Estimates, conditions and the Trace record: the newer side leads once at least half as many answers stand behind it
+       as behind the other; until then the other one leads. The same over all dials of an exercise for what belongs
+       together: the last answers, false alarms, error profile, talker voices.
+     - What was reached stays reached: every kind of scene change and live voice, the wider breadth, the higher answer
+       step, the higher rung of surprises, the further stage of variety. A stage counts as reached with REACHED answers
+       behind it (another schedule may simply start there). A rung and a stage give way to a step back that came later.
+     - A personal best counts when its side has at least half of the other's answers on that dial.
+     - The seed, and with it what is kept out of training and the schedule drawn from it, goes with the earlier first day,
+       unless that side has less than half of the other's answers.
+   Game: seasons() knows a season by its first moment. Every finished one keeps a card, numbered again by date when two
+   have the same number; the running season (one with a goal, else the one that began first) comes after the cards. */
+(function (ES) {
+  'use strict';
+  var U = ES.core.util, SC = ES.core.storeSchema;
+  var REACHED = 80, STAGES = ['blocked', 'runs', 'random'], NONE = { n: 0, at: 0 };      // 80: two training days (stage.js GATE)
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function num(x) { x = +x; return isFinite(x) ? x : 0; }
+  function obj(x) { return U.isObj(x) ? x : {}; }
+  function day(d) { return num(Date.parse(d)); }
+  function later(a, b) { return day(b) > day(a) ? b : a; }
+  /** 'crowd.tmr', 'crowd:base', 'crowd|focus', 'crowd' and its headphone context → 'crowd'. */
+  function exOf(key) { return String(key).split(/[^A-Za-z]/)[0]; }
+
+  /** Do n answers count beside those of the other side? */
+  function counts(n, other) { return num(n) * 2 >= num(other); }
+  /** Does a lead over b ({n, at})? In a tie b stays (mergeLearner's `inc`). */
+  function leads(a, b) {
+    var d = num(a.at) - num(b.at);
+    return !d ? num(a.n) > num(b.n) : d > 0 ? counts(a.n, b.n) : !counts(b.n, a.n);
+  }
+  function lead(a, b) { return leads(a, b) ? a : b; }
+  function stage(a, b) {
+    var d = STAGES.indexOf(a.s) - STAGES.indexOf(b.s), far = d > 0 ? a : b, low = d > 0 ? b : a;
+    if (!d || num(far.n) < REACHED) return lead(a, b);
+    return num(low.at) > num(far.at) && num(low.back) > num(far.back) ? low : far;
+  }
+  /** Surprises: a side came down when its history holds a higher rung than its own, or it was stopped since. */
+  function rung(a, b) {
+    var d = num(a.r) - num(b.r), high = d > 0 ? a : b, low = d > 0 ? b : a;
+    if (!d) return lead(a, b);
+    var down = num(low.sh) > num(high.at) || (Array.isArray(low.h) ? low.h : []).some(function (e) { return Array.isArray(e) && num(e[2]) > num(low.r); });
+    return down && num(low.at) > num(high.at) ? low : high;
+  }
+  /** Per exercise: answers over all dials and the time of the newest one. */
+  function footing(dials) {
+    var o = {};
+    Object.keys(obj(dials)).forEach(function (k) {
+      var d = obj(dials[k]), e = exOf(k);
+      o[e] = { n: (o[e] || NONE).n + num(d.n), at: Math.max((o[e] || NONE).at, num(d.at)) };
+    });
+    return o;
+  }
+
+  /** Two learner records of different origin; out: their two-tab merge, settled here and returned. */
+  function apart(a, b, out) {
+    var fa = footing(a.dials), fb = footing(b.dials);
+    /** What decide(a's, b's, key) returns, for every key that both sides have; the rest stays as merged. */
+    function settle(field, decide) {
+      var x = obj(a[field]), y = obj(b[field]);
+      Object.keys(x).forEach(function (k) { if (!U.badKey(k) && has(y, k)) out[field][k] = U.copy(decide(x[k], y[k], k)); });
+    }
+    function byEx(x, y, k) { return leads(fa[exOf(k)] || NONE, fb[exOf(k)] || NONE) ? x : y; }
+    ['dials', 'cond', 'trace'].forEach(function (f) { settle(f, lead); });
+    ['recent', 'edge', 'fa', 'ep', 'tvoice'].forEach(function (f) { settle(f, byEx); });
+    settle('stage', stage);
+    settle('ev', rung);
+    settle('bday', later);
+    settle('breadth', function (x, y) { return Math.max(num(x), num(y)); });
+    settle('fmt', function (x, y, k) { return num(x.s) === num(y.s) ? byEx(x, y, k) : num(x.s) > num(y.s) ? x : y; });
+    settle('scn', function (x, y, k) {
+      var o = U.copy(byEx(x, y, k));
+      o.k = out.scn[k].k; o.d = later(x.d, y.d);                  // the kinds of both: joined already, like the live voices
+      return o;
+    });
+    settle('best', function (x, y, k) {
+      var na = obj(obj(a.dials)[k]).n, nb = obj(obj(b.dials)[k]).n;
+      return !counts(na, nb) ? y : !counts(nb, na) ? x : Math.max(num(x), num(y));
+    });
+    var all = function (f) { return Object.keys(f).reduce(function (n, e) { return n + f[e].n; }, 0); }, na = all(fa), nb = all(fb);
+    var early = num(a.first) > 0 && !(num(b.first) > 0 && num(b.first) < num(a.first));
+    var root = early ? (counts(na, nb) ? a : b) : counts(nb, na) ? b : a;
+    out.seed = root.seed;
+    if (U.isObj(root.assign)) out.assign = U.copy(root.assign);
+    if (num(a.imp) || num(b.imp)) out.imp = Math.max(num(a.imp), num(b.imp));
+    return out;
+  }
+
+  /** The seasons of two game records; out: their merge, settled here and returned. */
+  function seasons(a, b, out) {
+    var all = {}, taken = {}, twice = false, cards = {}, top = 0, sides = [a, b];
+    sides.forEach(function (r) {
+      Object.keys(obj(r.seasons)).forEach(function (i) {
+        var c = r.seasons[i], s = U.isObj(c) ? num(c.start) : 0;
+        if (U.badKey(i) || !s) return;
+        if (taken[i] !== undefined && taken[i] !== s) twice = true;
+        taken[i] = s;
+        if (!all[s] || num(c.at) > num(all[s].card.at)) all[s] = { card: c, i: +i };
+      });
+    });
+    Object.keys(all).map(Number).sort(function (x, y) { return x - y; }).forEach(function (s, j) {
+      var i = twice ? j + 1 : all[s].i;
+      all[s].i = i; top = Math.max(top, i);
+      cards[i] = U.copy(all[s].card); cards[i].i = i;
+    });
+    var on = sides.map(function (r) { return r.season; }).filter(function (s) { return U.isObj(s) && num(s.start) > 0 && !all[num(s.start)]; });
+    var s = !on.length ? null : on.length > 1 && num(on[0].start) === num(on[1].start) ? out.season
+      : on.sort(function (x, y) { return !!y.goal - !!x.goal || num(x.start) - num(y.start); })[0];
+    if (s) { s = U.copy(s); if (twice || num(s.i) <= top) s.i = top + 1; }
+    // the offer after a season names its card: by its new number
+    var k = out.keep, side = U.isObj(k) ? sides.filter(function (r) { return obj(r.keep).at === k.at && obj(r.keep).season === k.season; })[0] : null;
+    var c = side && obj(side.seasons)[k.season];
+    if (c && all[num(c.start)]) { out.keep = U.copy(k); out.keep.season = all[num(c.start)].i; }
+    out.seasons = cards; out.season = s;
+    return out;
+  }
+
+  SC.apart = apart;
+  SC.seasons = seasons;
+  SC.IMPORT = { leads: leads, stage: stage, rung: rung, REACHED: REACHED };
+})(window.ES);
+
+</script>
 <script>/* js/core/store.js */
 /* ES.core.store — versioned records on this device only (CONTRACTS §3, §7).
    localStorage keys `earshot.v1.<key>` hold an envelope { rev, at, by, rec }; `rec.v` is the schema version.
@@ -2121,6 +2280,13 @@ html.in-trial .note-float { display: none; }
   }
   function emitStatus() { ES.hooks.emit('store:status', status()); }
   function changed(key, source) { ES.hooks.emit('store:changed', { key: key, source: source }); }
+  /** Another tab's write was taken in while reading or saving, before its storage event came (which then has nothing new
+      to say): announced a moment later, never in the middle of the read or the save (RV121b code N-1). */
+  var untold = {};
+  function took(key) {
+    if (untold[key] || typeof win.setTimeout !== 'function') return;
+    untold[key] = win.setTimeout(function () { delete untold[key]; changed(key, 'remote'); }, 0);
+  }
 
   var newerRecs = {};
   /** What a migration needs besides the record: the learner's v1 → v2 step reads the log (this device's by default). */
@@ -2255,7 +2421,7 @@ html.in-trial .note-float { display: none; }
     if (raw === baseRaw[key]) return;
     if (raw == null) { freshen(key); return; }
     var env = parseEnv(raw);
-    if (env) receive(key, raw, env);
+    if (env && receive(key, raw, env)) took(key);
   }
   /** A deep copy of the record (defaults when missing). */
   function get(key) { refresh(key); return U.copy(entry(key).rec); }
@@ -2279,6 +2445,7 @@ html.in-trial .note-float { display: none; }
           var merged = SC.mergeRecord(key, baseFor(key, theirs), e.rec, trec, { oursNewer: true });
           e = cache[key] = { rev: nextRev(key, e.rev, theirs.rev), at: Date.now(), by: TAB, rec: merged };
           parent = idOf(theirs); remember(key, parent, raw);
+          took(key);
         }
       }
     }
@@ -2304,14 +2471,15 @@ html.in-trial .note-float { display: none; }
   function flushAll() { var ok = true; Object.keys(dirty).forEach(function (k) { ok = flush(k) && ok; }); return ok; }
   function forceFlush() { var h = held; held = 0; flushAll(); held = h; }
 
-  /** Replace a record (repaired to its schema). Returns true when it reached persistent storage. */
-  function set(key, obj) {
+  /** Replace a record (repaired to its schema). Returns true when it reached persistent storage. joined: it holds what
+      this device had already (an import), so the record's own rule for saving is not applied again. */
+  function set(key, obj, joined) {
     if (!U.isObj(obj)) return false;
     var mg = SC.migrate(key, obj, mctx());                    // an older record given whole (tests, tools) is brought up to date
     var rec = mg.failed ? holdOld(key, mg) : SC.sanitizeRecord(key, mg.newer ? obj : mg.rec);
     var e = entry(key), sch = SC.SCHEMAS[key];
     // A record saved from a long-lived copy (the engine's learner) merges per record with what other tabs wrote.
-    if (sch && typeof sch.onSet === 'function' && e.rev > 0) rec = SC.sanitizeRecord(key, sch.onSet(e.rec, rec));
+    if (sch && typeof sch.onSet === 'function' && e.rev > 0 && joined !== true) rec = SC.sanitizeRecord(key, sch.onSet(e.rec, rec));
     if (stuck[key]) rec.v = stuck[key].from;                  // still the old version in memory, never written (L7)
     cache[key] = { rev: nextRev(key, e.rev), at: Date.now(), by: TAB, rec: rec };
     dirty[key] = true;
@@ -2390,7 +2558,8 @@ html.in-trial .note-float { display: none; }
     if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; } }
     return null;
   }
-  /** Merge a backup into this device's record (nothing here is deleted). Accepts an object or JSON text. All or
+  /** Merge a backup into this device's record (nothing here is deleted). Where both have trained the same thing, the
+      side with the better footing leads (store-import.js). Accepts an object or JSON text. All or
       nothing (RV M9): a record from a newer version or with damaged contents (any wrong type or out-of-range value
       inside it) refuses the whole import and changes nothing. → { ok, imported:[keys], saved, error?, damaged?, keys? } */
   function importAll(input) {
@@ -2437,8 +2606,15 @@ html.in-trial .note-float { display: none; }
     if (!plan.length) return fail('not-a-backup');
     var saved = true;
     plan.forEach(function (x) {
-      var merged = SC.mergeRecord(x.key, undefined, entry(x.key).rec, x.rec, { oursNewer: false });
-      if (!set(x.key, merged)) saved = false;
+      var here = entry(x.key).rec, merged;
+      if (x.key === 'learner' && SC.mergeLearner) {
+        // its rule for saving, which also joins two origins (store-import.js). Where both are equally new, the record that
+        // has seen more answers stays, else this device's: an older backup of the same record changes nothing
+        merged = (+x.rec.n || 0) > (+here.n || 0) ? SC.mergeLearner(here, x.rec) : SC.mergeLearner(x.rec, here);
+        if (SC.SCHEMAS.learner.apart(here, x.rec)) merged.imp = Math.max(Date.now(), (+merged.imp || 0) + 1);
+      } else merged = SC.mergeRecord(x.key, undefined, here, x.rec, { oursNewer: false });
+      if (x.key === 'game' && SC.seasons) merged = SC.seasons(here, x.rec, merged);
+      if (!set(x.key, merged, true)) saved = false;
     });
     changed('*', 'import');
     return { ok: true, imported: plan.map(function (x) { return x.key; }), skipped: [], repaired: 0, saved: saved };
@@ -2630,11 +2806,15 @@ html.in-trial .note-float { display: none; }
       }
     }
   }
+  /** The page Earshot as an app keeps `?app` in the address while it is open, so that an address copied from the bar
+      leads back to it (start(), below). */
+  function wantsApp(l) { return /[?&]app(?:[=&]|$)/.test(l.search || ''); }
   function mirror(name) {
     if (!mirrorOk || !win.location) return;
     try {
-      var h = '#' + name;
-      if (win.location.hash === h) return;
+      var l = win.location, h = '#' + name, web = /^https?:$/.test(l.protocol || ''), app = web && wantsApp(l), want = web && name === 'install';
+      if (l.hash === h && app === want) return;
+      if (app !== want) h = l.pathname + (want ? '?app' : '') + h;
       // the entry keeps its state: js/core/backkey.js marks its own entry there
       if (win.history && typeof win.history.replaceState === 'function') win.history.replaceState(win.history.state, '', h);
       else win.location.hash = h;
@@ -2712,9 +2892,12 @@ html.in-trial .note-float { display: none; }
       if (name && (!cur || cur.name !== name) && linkable(name)) go(name, {});
     });
   }
-  /** First screen: a deep link (#settings) when it names a linkable screen, else `fallback`. */
+  /** First screen: a deep link (?app, #settings) when it names a linkable screen, else `fallback`. `?app` leads to the
+      page Earshot as an app. A returning player's browser opens the version it has saved: 1.2.0 does not know #install
+      and writes #home over it, but its Reload keeps a query, so the new version still knows where the link led
+      (RV121b claims M2). */
   function start(fallback) {
-    var name = fromHash();
+    var name = win.location && wantsApp(win.location) ? 'install' : fromHash();
     return go(name && linkable(name) ? name : fallback || 'home', {}, { reset: true });
   }
 
@@ -2848,7 +3031,22 @@ html.in-trial .note-float { display: none; }
   }
   function sheetOpen() { return sheets.length > 0; }
   /** The phone's Back with a sheet open (js/core/backkey.js): the top one closes, unless it has to be answered. */
-  function dismissTop() { var top = sheets[sheets.length - 1]; if (top && top.dismissible) top.close(undefined); return !!top; }
+  function dismissTop() { var top = sheets[sheets.length - 1]; if (top && top.dismissible) top.close(undefined); }
+  /** The next step of a set or a Lab check-in waits while a sheet is open (Pause, Help: its sounds were still loading, or
+      a trial had just ended), so no sound starts underneath (RV121 M2). fn runs once the last sheet has closed and the
+      sheet's own answer is done, if alive() still holds; of several steps that wait, the latest. → true when it waits. */
+  var waiting = null;
+  function afterSheet(fn, alive) {
+    if (!sheetOpen()) return false;
+    waiting = { fn: fn, alive: alive };
+    return true;
+  }
+  ES.hooks.on('sheet', function (s) {
+    if (s.open || !waiting) return;
+    var w = waiting;
+    waiting = null;
+    setTimeout(function () { if (w.alive()) w.fn(); }, 0);
+  });
   function closeAll() { sheets.slice().reverse().forEach(function (s) { s.close(undefined); }); }
 
   /** confirm(text, {title, ok, cancel, danger}) → Promise<boolean>. */
@@ -2957,6 +3155,7 @@ html.in-trial .note-float { display: none; }
   ES.ui.sheetOpen = sheetOpen;
   ES.ui.closeSheets = closeAll;
   ES.ui.backSheet = dismissTop;
+  ES.ui.afterSheet = afterSheet;
   ES.ui.sheetCount = function () { return sheets.length; };
   ES.ui.confirm = confirm;
   ES.ui.toast = toast;
@@ -3342,10 +3541,10 @@ html.in-trial .note-float { display: none; }
   }
 
   /** The pop-up on open. full=true on first launch. Resolves when it closes ('start', or 'move': an iPhone's
-      home-screen app that is still empty, whose player has progress in Safari — js/core/install.js). */
+      home-screen app that is still empty, whose player has progress in Safari or another browser — js/core/install.js). */
   function welcome(full) {
     if (!ES.ui.sheet) return Promise.resolve();
-    var h;
+    var h, cur = ES.core.router && ES.core.router.current ? ES.core.router.current() : null;
     if (full) {
       h = ES.ui.sheet({
         title: 'Welcome to Earshot', cls: 'sheet-chimera sheet-chimera-full', label: 'Welcome',
@@ -3355,8 +3554,9 @@ html.in-trial .note-float { display: none; }
           b.appendChild(U.el('p', null, 'You are invited to join us there:'));
           b.appendChild(U.el('p', { class: 'chimera-big' }, [mark(), linkEl('discord.gg/chmr', { where: 'welcome' })]));
         },
-        actions: [{ label: 'Start listening', kind: 'primary', value: 'start' }].concat(ES.core.install && ES.core.install.freshIos() ?
-          [{ label: 'I have progress in Safari', kind: 'ghost', value: 'move', attrs: { 'data-move-progress': '' } }] : [])
+        // over a page that a link opened it starts nothing, so it does not say so (RV121b claims L7)
+        actions: [{ label: cur && cur.name !== 'home' ? 'Continue' : 'Start listening', kind: 'primary', value: 'start' }].concat(ES.core.install && ES.core.install.freshIos() ?
+          [{ label: 'I have progress in my browser', kind: 'secondary', value: 'move', attrs: { 'data-move-progress': '' } }] : [])
       });
     } else {
       h = ES.ui.sheet({
@@ -3940,10 +4140,14 @@ html.in-trial .note-float { display: none; }
    page around it. Where a browser refuses entries, Back leaves, as before. MIT licence. */
 (function (ES, win) {
   'use strict';
-  var doc = win.document, on = false, started = false, at = 0, credit = false, stepping = false, timer = null, due = null;
+  var doc = win.document, on = false, started = false, at = 0, spot = null, credit = false, stepping = false, timer = null, due = null;
+  // keys that browsers do not take for a tap: Escape, and a modifier on its own (Alt goes down before Alt+Left)
+  var NO_TAP = /^(?:Escape|Alt|AltGraph|Control|Shift|Meta|OS|CapsLock|NumLock|ScrollLock|Fn|FnLock|Hyper|Super|Symbol|SymbolLock|Browser(?:Back|Forward)|GoBack|Dead|Process|Unidentified)$/;
 
   function idx(state) { return state && typeof state.earshot === 'number' ? state.earshot : null; }
   function stamp(n) { try { win.history.replaceState({ earshot: n }, '', win.location.href); } catch (e) { /* refused */ } }
+  /** Where the current entry stands in the tab's history, or null in a browser that does not say. */
+  function place() { try { var c = win.navigation && win.navigation.currentEntry; return c && c.index >= 0 ? c.index : null; } catch (e) { return null; } }
   function screen() { var cur = ES.core.router.current(); return (cur && ES.ui.screens[cur.name]) || {}; }
   /** Steps back there are from here: the screens above Home and the open sheets. The welcome over Home is not one: it
       opens by itself, before any tap, and there Back leaves. */
@@ -3961,19 +4165,28 @@ html.in-trial .note-float { display: none; }
       try { win.history.go(most - at); } catch (e) { settle(); }
     } else if (credit) {
       try { while (at < most) { win.history.pushState({ earshot: at + 1 }, '', win.location.href); at++; } } catch (e) { /* refused, or too often */ }
+      spot = place();
     }
   }
   function settle() {
     var n = null;
     try { n = idx(win.history.state); } catch (e) { n = null; }
     win.clearTimeout(timer);
-    stepping = false;
+    stepping = false; spot = place();
     if (n !== null) at = n;
     soon();
   }
   // several changes in one tap (a sheet closes, another opens, a screen follows) make one step
   function soon() { if (on && !due) due = win.setTimeout(sync, 0); }
-  function tapped(e) { if (e.isTrusted !== false && e.key !== 'Escape') { credit = true; soon(); } }      // what browsers count
+  /** What browsers count as a tap: a key, a mouse button going down, a finger or a pen going up. The browser's own Back
+      by keyboard or mouse is none: entries added for it would make the browser step over all of them (RV121b code M2). */
+  function tapped(e) {
+    if (e.isTrusted === false) return;
+    if (e.type === 'keydown' && (NO_TAP.test(e.key || '') || ((e.altKey || e.metaKey) && /^(?:Arrow(?:Left|Right)|\[|\])$/.test(e.key)))) return;
+    if (/^pointer/.test(e.type) && ((e.type === 'pointerdown') !== (e.pointerType === 'mouse') || e.button > 2)) return;
+    credit = true;
+    soon();
+  }
 
   function step() {
     if (ES.ui.sheetOpen && ES.ui.sheetOpen()) { ES.ui.backSheet(); return; }
@@ -3984,9 +4197,16 @@ html.in-trial .note-float { display: none; }
   function onPop(e) {
     if (!on) return;                                   // the page is loading again (stop)
     var n = idx(e && e.state);
-    if (n === null) { at++; stamp(at); return; }       // a new entry: a followed or typed #link
+    if (n === null) {
+      // a new entry on top: a followed or typed #link; or one below ours, which a version before 1.2.1 left: the new floor
+      var now = place(), below = now !== null && spot !== null && now < spot;
+      at = below ? 0 : at + 1;
+      spot = now;
+      stamp(at);
+      return;
+    }
     var back = n < at && !stepping;
-    at = n; credit = false;
+    at = n; spot = place(); credit = false;
     if (stepping) { stepping = false; win.clearTimeout(timer); }
     if (back) step();                                  // one Back is one step, however many entries the browser skipped
     ES.core.router.mirror();                           // before the browser's hashchange: the address names this screen
@@ -4000,10 +4220,11 @@ html.in-trial .note-float { display: none; }
     try { n = idx(win.history.state); } catch (e) { return; }
     at = n === null ? 0 : n;                           // a reload keeps the entries it had
     if (n === null) stamp(0);
+    spot = place();
     try { win.history.scrollRestoration = 'manual'; } catch (e) { /* the router scrolls to the top of each screen */ }
     on = started = true;
     win.addEventListener('popstate', onPop);
-    ['pointerup', 'click', 'keydown'].forEach(function (t) { doc.addEventListener(t, tapped, true); });
+    ['pointerdown', 'pointerup', 'click', 'keydown'].forEach(function (t) { doc.addEventListener(t, tapped, true); });
     ES.hooks.on('route', soon);
     ES.hooks.on('sheet', soon);
     soon();
@@ -4040,15 +4261,16 @@ html.in-trial .note-float { display: none; }
    (localStorage `earshot.v1.$install`: {v, done, at}) counts sessions as they finish, of any kind, so one that was left
    in the middle does not count; a player from before 1.2.1 starts with what the log holds. `at` is set the moment the
    offer shows, so it never comes a second time; a session that starts takes it away for good. Delete everything deletes
-   this too (everything means everything): a device wiped and opened again is a new player's. Once installed the app asks the browser to keep its storage (no question to the player; Firefox,
-   which would ask, is left out) and saves every sound for use without internet (js/core/pwa.js).
+   this too (everything means everything): a device wiped and opened again is a new player's. Once installed the app asks
+   the browser to keep its storage (no question to the player; Firefox, which would ask, is left out) and saves every
+   sound for use without internet (js/core/pwa.js).
    The pure parts (kind, ios, mayOffer) take plain values and load in Node for unit tests. MIT licence. */
 (function (ES, win) {
   'use strict';
-  var KEY = 'earshot.v1.$install', MIN_SESSIONS = 2;
+  var KEY = 'earshot.v1.$install', MIN_SESSIONS = 2, ADDING_MS = 60000;
   // The released web version: named where this copy cannot be installed. A renamed repository changes it.
   var SITE = 'https://mighty-iq.github.io/audio-encoding-trainer/';
-  var T = { event: null, accepted: false, done: false, noted: false, kept: null, at: 0 };
+  var T = { event: null, accepted: false, done: false, noted: false, tell: false, kept: null, at: 0 };
 
   // ---- what kind of page this is (plain values in, so it can be tested) ----
   function ios(e) { return /\b(?:iPhone|iPad|iPod)\b/.test(e.ua || '') || (/\bMacintosh\b/.test(e.ua || '') && (e.touch | 0) > 1); }   // iPadOS says Macintosh
@@ -4067,8 +4289,10 @@ html.in-trial .note-float { display: none; }
   /** May the one offer come now? e also carries {sessions, offered, updating}. */
   function mayOffer(e) {
     var k = kind(e);
-    return (k === 'prompt' || k === 'ios') && e.sessions >= MIN_SESSIONS && !e.offered && !e.updating;
+    return (k === 'prompt' || k === 'ios' || (k === 'menu' && menuOnly(e))) && e.sessions >= MIN_SESSIONS && !e.offered && !e.updating;
   }
+  /** Firefox on a phone installs from its menu and never says so. (Chrome without its event may have Earshot already.) */
+  function menuOnly(e) { return /\bAndroid\b/.test(e.ua || '') && /\bFirefox\//.test(e.ua || ''); }
 
   function mm(q) { try { return !!(win.matchMedia && win.matchMedia(q).matches); } catch (e) { return false; } }
   /** This page runs as the installed app. (A browser in full screen is not one.) */
@@ -4087,6 +4311,15 @@ html.in-trial .note-float { display: none; }
   function log() { try { var l = ES.core.store.peek('log'); return (l && l.sessions) || []; } catch (e) { return []; } }
   /** Sessions in the record of this device (any that was logged, a set left early or not). */
   function trained() { return log().filter(function (s) { return s && !s.demo; }).length; }
+  /** Anything that a backup would carry over: not only sessions, but also Lab runs, the diary, missions, pressure runs, Wild
+      Nights and a nickname (RV121b play M1). */
+  function carries() {
+    function size(key, field) {
+      try { var v = (ES.core.store.peek(key) || {})[field]; return Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.keys(v).length : v ? 1 : 0; } catch (e) { return 0; }
+    }
+    return trained() > 0 || [['lab', 'runs'], ['diary', 'entries'], ['diary', 'events'], ['missions', 'weeks'], ['pressure', 'runs'], ['wild', 'weeks'], ['profile', 'nickname']]
+      .some(function (p) { return size(p[0], p[1]) > 0; });
+  }
   // ---- the device record: how many sessions finished here, and when the offer showed ----
   function read() { try { var r = JSON.parse(win.localStorage.getItem(KEY) || 'null'); return r && r.v === 1 ? r : null; } catch (e) { return null; } }
   function write(r) { try { win.localStorage.setItem(KEY, JSON.stringify(r)); return !!read(); } catch (e) { return false; } }
@@ -4104,6 +4337,13 @@ html.in-trial .note-float { display: none; }
   // ---- the one offer ----
   function offered() { var r = read(); return !!(r && r.at) || !!T.at; }
   function mark() { T.at = Date.now(); return write({ v: 1, done: finished(), at: T.at }); }                 // no storage: no offer
+  /** The player has met the way in without it: the page is open while the offer waits for its moment, or the browser's
+      own dialog got its answer. That was the one time (RV121b code L1). */
+  function seen(answered) {
+    if (offered() || !(answered || T.noted)) return;
+    mark();
+    ES.core.pwa.note('install', null);
+  }
   function offer() {
     if (T.noted) return;
     var e = env();
@@ -4131,6 +4371,8 @@ html.in-trial .note-float { display: none; }
     try { p = ev.prompt(); } catch (e) { changed(); return Promise.resolve('unavailable'); }
     return Promise.resolve(ev.userChoice || p).then(function (c) {
       T.accepted = !!(c && c.outcome === 'accepted');
+      if (T.accepted) win.setTimeout(function () { if (T.accepted) { T.accepted = false; changed(); } }, ADDING_MS);   // the browser may never report it
+      seen(true);
       changed();
       return T.accepted ? 'accepted' : 'dismissed';
     }, function () { changed(); return 'dismissed'; });
@@ -4146,18 +4388,22 @@ html.in-trial .note-float { display: none; }
     T.done = true; T.event = null;
     ES.core.pwa.note('install', null);
     keep();
-    ES.core.pwa.whenFree(function () {
-      ES.core.pwa.fill('installed');
-      if (ES.ui.toast) ES.ui.toast(phone(env()) ? 'Earshot is installed. Open it from your home screen.' : 'Earshot is installed.');
-    });
+    T.tell = true;
+    ES.core.pwa.whenFree(function () { ES.core.pwa.fill('installed'); tell(); });
     changed();
+  }
+  /** Say it once: right away, or when the session that is under way is over (RV121b code L7, play N1). */
+  function tell() {
+    if (!T.tell || !ES.ui.toast || !ES.core.pwa.between()) return;
+    T.tell = false;
+    ES.ui.toast(phone(env()) ? 'Earshot is installed. Open it from your home screen.' : 'Earshot is installed.');
   }
 
   // ---- words other screens use ----
   /** One line for Settings. */
   function summary() {
     var e = env(), k = kind(e), S = ES.core.pwa.state();
-    var t = k === 'installed' ? 'Installed.' + (S.saved ? ' It opens and plays without internet.' : '')
+    var t = k === 'installed' ? 'Installed.' + (S.saved && S.missing && !S.missing.length ? ' It opens and plays without internet.' : S.saved && S.missing ? ' It opens without internet; ' + (S.lazy - S.missing.length) + ' of ' + S.lazy + ' sound packs are saved.' : '')
       : k === 'inapp' ? 'Open Earshot in your browser first; there it can be installed.'
       : k === 'file' ? (e.test ? 'This test page cannot be installed; the released Earshot can.' : (e.protocol === 'file:' ? 'This file already works without internet; the' : 'The') + ' web version can be installed.')
       : phone(e) ? 'Put it on your home screen: full screen, and without internet.' : 'In its own window, and without internet.';
@@ -4187,6 +4433,13 @@ html.in-trial .note-float { display: none; }
       if (standalone()) keep();
       offer();                                              // an iPhone: with the next screen, not under the welcome (RV121 L3)
     });
+    ES.hooks.on('route', function () { if (T.tell) ES.core.pwa.whenFree(tell); });       // installed during a session: said after it
+    // Delete everything starts a new player: nothing in memory may write the old mark back (RV121b claims M3)
+    ES.hooks.on('store:changed', function (ev) {
+      if (!ev || ev.key !== '*' || ev.source !== 'wipe') return;
+      T.at = 0; T.noted = false;
+      ES.core.pwa.note('install', null);
+    });
     // a session has finished (one that was left without an answer has not): its results screen follows and shows the offer
     ES.hooks.on('session:done', function (ev) {
       if (!ev || ev.demo || ev.empty) return;
@@ -4196,8 +4449,8 @@ html.in-trial .note-float { display: none; }
     });
   }
 
-  ES.core.install = { KEY: KEY, MIN_SESSIONS: MIN_SESSIONS, SITE: SITE, ios: ios, phone: phone, onSite: onSite, kind: kind, mayOffer: mayOffer,
-    env: env, standalone: standalone, finished: finished, trained: trained, freshIos: freshIos, install: install, summary: summary, reportLine: reportLine,
+  ES.core.install = { KEY: KEY, MIN_SESSIONS: MIN_SESSIONS, SITE: SITE, ios: ios, phone: phone, onSite: onSite, kind: kind, mayOffer: mayOffer, menuOnly: menuOnly,
+    env: env, standalone: standalone, finished: finished, trained: trained, carries: carries, freshIos: freshIos, seen: seen, install: install, summary: summary, reportLine: reportLine,
     state: function () { return { event: !!T.event, accepted: T.accepted, done: T.done, kept: T.kept, offered: offered() }; } };
 })(window.ES, window);
 
@@ -4393,10 +4646,11 @@ html.in-trial .note-float { display: none; }
     env = env || {};
     return (env.protocol === 'https:' || env.protocol === 'http:') && !!env.origin && env.origin !== 'null';
   }
+  /** The browser's way to a service worker, or null: a sandboxed frame throws when it is only read (RV121b code M1). */
+  function workers() { try { return (win.navigator && win.navigator.serviceWorker) || null; } catch (e) { return null; } }
   function readEnv() {
-    var loc = win.location || {}, nav = win.navigator || {}, top = false, sw = false;
+    var loc = win.location || {}, nav = win.navigator || {}, top = false, c = workers(), sw = !!c && typeof c.register === 'function';
     try { top = win.top === win.self; } catch (e) { top = false; }
-    try { sw = !!(nav.serviceWorker && typeof nav.serviceWorker.register === 'function'); } catch (e) { sw = false; }   // sandboxed frames throw
     return { protocol: String(loc.protocol || ''), hostname: String(loc.hostname || ''), origin: String(loc.origin || ''),
       top: top, script: SCRIPT, test: !!ES.TEST_BUILD, sw: sw, webdriver: nav.webdriver === true,
       ua: String(nav.userAgent || ''), config: ES.CONFIG || {} };
@@ -4425,9 +4679,10 @@ html.in-trial .note-float { display: none; }
   // screens where something is under way although no session is: a how-to, a Lab check-in, the volume set-up, the
   // surprises briefing, a recording of someone's voice, a diary moment being filled in
   var BUSY = { play: 1, tutorial: 1, probe: 1, volume: 1, surprises: 1, 'voices-own': 1, diary: 1 };
-  // screens that hold nothing unsaved: after a long time away a new version may start there by itself (RV121 M6)
+  // screens that hold nothing unsaved: after a long time away a new version may start there by itself (RV121 M6). Not
+  // the results: they are shown once, with a personal best or an invitation on them (RV121b code L4)
   var CALM = { home: 1, map: 1, venue: 1, cast: 1, progress: 1, season: 1, exercises: 1, about: 1, credits: 1, lab: 1, report: 1, install: 1,
-    weekly: 1, daily: 1, wild: 1, storm: 1, pressure: 1, results: 1 };
+    weekly: 1, daily: 1, wild: 1, storm: 1, pressure: 1 };
   function here() { var cur = ES.core.router && ES.core.router.current ? ES.core.router.current() : null; return cur ? cur.name : ''; }
   function covered() { return !!(ES.ui.sheetOpen && ES.ui.sheetOpen()); }
   /** Something typed on this screen that is not kept yet (a friend's code, a name): RV121 R3. */
@@ -4438,10 +4693,10 @@ html.in-trial .note-float { display: none; }
   }
   function between() {
     if (!free()) return false;
+    // while a session waits, however long: Home offers Resume, and a reload would end one that is older than 12 hours
+    // without a word (RV121b code D-1); the new version then comes with the next launch
     var s = ES.ui.session;
-    // a session left waiting for longer than a reload would keep it no longer holds anything up (RV121 L4)
-    if (s && typeof s.active === 'function' && s.active() && !(typeof s.expired === 'function' && s.expired())) return false;
-    return !BUSY[here()];
+    return !(s && typeof s.active === 'function' && s.active()) && !BUSY[here()];
   }
   var notes = {};                         // id → {spec, once, not, onShow, shown}
   /** A notice for the time between sessions (or null to drop it). spec() → the banner; onShow() may return false to
@@ -4533,8 +4788,9 @@ html.in-trial .note-float { display: none; }
     changed();                                                             // it shows with the next change of screen
   }
   function track(r) {
-    var sw = win.navigator.serviceWorker;
+    var sw = workers();
     S.saved = !!r.active;
+    changed();
     if (r.waiting && sw.controller) offer();
     var seen = null;
     function follow(w) {
@@ -4558,8 +4814,8 @@ html.in-trial .note-float { display: none; }
   /** Ask the worker what it has saved (it answers 'version'). On a first visit it does not control the page yet. */
   function askVersion() {
     if (S.starting) return;                 // the old worker is on its way out: one more message would keep it (RV121 M1)
-    var c = (reg && reg.active) || (win.navigator.serviceWorker && win.navigator.serviceWorker.controller);
-    if (c) post(c, { type: 'version' });
+    var sw = workers(), w = (reg && reg.active) || (sw && sw.controller);
+    if (w) post(w, { type: 'version' });
   }
   /** Look for a new version now (resolves when the browser has checked). */
   function update() {
@@ -4570,8 +4826,8 @@ html.in-trial .note-float { display: none; }
   function register() {
     var env = readEnv(), can = canRegister(env);
     S.reason = can.reason;
-    if (!can.ok) return;
-    var root = env.script.replace(/js\/core\/pwa\.js(?:[?#].*)?$/, ''), sw = win.navigator.serviceWorker;
+    if (!can.ok) { changed(); return; }                                    // the page must not go on saying "is saving itself"
+    var root = env.script.replace(/js\/core\/pwa\.js(?:[?#].*)?$/, ''), sw = workers();
     sw.addEventListener('message', function (ev) {
       var d = ev.data || {};
       if (d.type === 'version') {
@@ -4584,7 +4840,7 @@ html.in-trial .note-float { display: none; }
         }
         changed();
       }
-      if (d.type === 'filled') { filled(d); askVersion(); }
+      if (d.type === 'filled') { if (filled(d)) askVersion(); else changed(); }
     });
     sw.addEventListener('controllerchange', taken);
     sw.register(root + 'sw.js', { scope: root, updateViaCache: 'none' }).then(function (r) {
@@ -4595,7 +4851,7 @@ html.in-trial .note-float { display: none; }
       askVersion();
       if (S.wantFill) whenFree(function () { fill(S.wantFill); });
       else if (trainedBefore() || installedApp()) win.setTimeout(function () { whenFree(function () { fill('visit'); }); }, FILL_DELAY_MS);
-    }, function (e) { S.error = String(e && e.message || e); });
+    }, function (e) { S.error = String(e && e.message || e); changed(); });
     doc.addEventListener('visibilitychange', function () {
       if (doc.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
       if (S.waiting && hiddenAt && Date.now() - hiddenAt >= ES.core.pwa.AWAY_MS && between() && !covered() && CALM[here()] && !typing()) { applyUpdate(); return; }
@@ -4604,10 +4860,10 @@ html.in-trial .note-float { display: none; }
   }
 
   // ---- plan D1: the packs that load on demand, kept by the worker for offline use after the first visit ----
-  function trainedBefore() {
-    try { var lg = ES.core.store && ES.core.store.peek ? ES.core.store.peek('log') : null; return !!(lg && lg.sessions && lg.sessions.length); } catch (e) { return false; }
-  }
+  function trainedBefore() { return !!ES.core.install && ES.core.install.trained() > 0; }
   function installedApp() { return !!(ES.core.install && ES.core.install.standalone()); }
+  /** The rest of the sounds follows on this visit by itself (else after the first session). */
+  function fillsSoon() { return !S.filled && (trainedBefore() || installedApp()); }
   /** Ask the worker to fetch the lazy packs its cache lacks (once per page, outside sets; it answers 'filled'). The
       player's own "Save the rest now" (reason 'asked') asks again after files that could not be had. */
   function fill(reason) {
@@ -4615,7 +4871,7 @@ html.in-trial .note-float { display: none; }
     if (S.filling && Date.now() - movedAt < 3 * STALL_MS) return false;        // under way; one that stands still is asked for again
     if (!reg) { if (S.reason === 'ok' || !S.reason) S.wantFill = reason || 'asked'; return !!S.wantFill; }   // once registered
     S.wantFill = null;
-    var sw = win.navigator.serviceWorker, id = ++S.fillId;
+    var sw = workers(), id = ++S.fillId;
     S.filling = reason || 'asked'; S.paused = false; movedAt = Date.now();
     changed();
     Promise.resolve(reg.active || (sw && sw.ready && sw.ready.then(function (r) { return r.active; }))).then(function (w) {
@@ -4632,17 +4888,20 @@ html.in-trial .note-float { display: none; }
     S.paused = true; S.pauses++;
     return true;
   }
-  /** The worker's answer to the latest fill: done, or paused with files left (asked again once the player is free). */
+  /** The worker's answer to the latest fill: done, or paused with files left (asked again once the player is free).
+      → may the worker be asked something now? Not when a new version waits: Update now in another tab may have stopped
+      this save, and any message would keep the old worker in charge (RV121b code L2). */
   function filled(d) {
-    if (typeof d.id === 'number' && d.id !== S.fillId) return;            // an earlier request's answer
-    S.filling = null;
+    if (typeof d.id === 'number' && d.id !== S.fillId) return true;       // an earlier request's answer
+    S.filling = null; S.paused = false;
     if (d.paused) {
-      S.paused = false; S.wantFill = 'resume';
-      whenFree(function () { if (S.wantFill === 'resume' && fill('resume')) S.resumed++; });
-      return;
+      var going = S.waiting && !S.handed, again = function () { whenFree(function () { if (S.wantFill === 'resume' && fill('resume')) S.resumed++; }); };
+      S.wantFill = 'resume';
+      if (going) win.setTimeout(again, START_MS); else again();
+      return !going;
     }
-    S.paused = false;
     S.filled = { at: Date.now(), ok: (d.ok || []).length, failed: (d.failed || []).length, version: d.version };
+    return true;
   }
   function busyNow() { if (S.filling && !S.paused && !free()) pauseFill(); }
 
@@ -4675,8 +4934,8 @@ html.in-trial .note-float { display: none; }
 
   ES.core.pwa = {
     KEY: KEY, TEXT: TEXT, APPS: APPS, inApp: inApp, canRegister: canRegister, noticeAllowed: noticeAllowed,
-    env: readEnv, start: start, update: update, applyUpdate: applyUpdate, fill: fill, pause: pauseFill, FILL_DELAY_MS: FILL_DELAY_MS, AWAY_MS: AWAY_MS,
-    between: between, note: note, renderNotes: renderNotes, whenFree: whenFree, ask: askVersion, BUSY: BUSY, CALM: CALM,
+    env: readEnv, start: start, update: update, applyUpdate: applyUpdate, fill: fill, fillsSoon: fillsSoon, FILL_DELAY_MS: FILL_DELAY_MS, AWAY_MS: AWAY_MS,
+    between: between, note: note, renderNotes: renderNotes, whenFree: whenFree, ask: askVersion,
     state: function () { var o = {}; Object.keys(S).forEach(function (k) { o[k] = S[k]; }); o.pending = pending.length; return o; }
   };
   if (doc) {
@@ -10494,6 +10753,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
         s.n = num(obj.n) && obj.n >= 0 ? Math.floor(obj.n) : 0;
         if (typeof obj.seed === 'string') s.seed = obj.seed;
         if (num(obj.first) && obj.first > 0) s.first = obj.first;
+        if (num(obj.imp) && obj.imp > 0) s.imp = obj.imp;                  // the last import that joined two records (store-import.js)
         if (typeof obj.d0 === 'string' && obj.d0) s.d0 = obj.d0;           // D1: the day a new 1.1 player began (packs.js)
         if (obj.taught && typeof obj.taught.d === 'string' && typeof obj.taught.ex === 'string') s.taught = { d: obj.taught.d, ex: obj.taught.ex };
         // the sitting going on: its day and last activity (dose.js; a sitting across midnight is one training day)
@@ -24849,17 +25109,8 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     return left >= p.n ? 'New sentences for you: ' + left + ', about ' + Math.floor(left / p.n) + (Math.floor(left / p.n) === 1 ? ' run.' : ' runs.') + ' Each sentence is heard once.'
       : 'You have heard nearly every sentence this check-in has, so some come back; new ones arrive in a later build.';
   }
-  /** RV121 M2: with a sheet open (Pause while the sounds load, or right after an answer) the next step waits for it to
-      close, so no sound is heard under it, nor measured. */
-  function held(fn) {
-    if (!ES.ui.sheetOpen()) return false;
-    var me = cur, off = ES.hooks.on('sheet', function (s) {
-      if (s.open) return;
-      off();
-      setTimeout(function () { if (cur && cur === me && cur.state !== 'done') fn(); }, 0);   // after the sheet's own answer
-    });
-    return true;
-  }
+  /** No sound starts under Pause or Help, nor is one measured there: the next step waits for the sheet to close. */
+  function held(fn) { var me = cur; return ES.ui.afterSheet(fn, function () { return !!cur && cur === me && cur.state !== 'done'; }); }
   /** setTimeout bound to the current run: it does nothing if another run (or no run) is mounted by then. */
   function later(fn, ms) { var me = cur; setTimeout(function () { if (cur && cur === me && cur.state !== 'done') fn(); }, ms); }
   function panel(children) { var u = U(); U().clear(cur.host); var p = u.el('section', { class: 'card lab-panel' }, children); cur.host.appendChild(p); return p; }
@@ -26178,7 +26429,8 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
    - tb [[at, level, done]], tbn      R16: Seek's last Trace boards and their count (marks.js: Trace ceilings).
    - flog [at]                        R16: the firsts found (recap.js), for the season goal "find N firsts".
    Merge (two tabs): starts and dial starts keep the earliest; marks join their pass days and stay confirmed; runs,
-   taps and codes join by time; seasons keep the later chapter; plans and gifts the newer write.
+   taps and codes join by time; seasons keep the later chapter; plans and gifts the newer write; venues keep the first
+   opening and every visit, voices the larger counts, a week's Night Out its first finished card.
    v2 → v3 (ruling R16, the level counts growth): confirmed marks are kept as they are and still count (never taken
    away); passes not yet confirmed are cleared, so every mark confirmed from now on follows the new rules against the
    dial starts already taken (marks.js reads each start's careful value from base).
@@ -26343,6 +26595,38 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     o.tier = Math.max(num(a.tier) ? a.tier : 0, num(b.tier) ? b.tier : 0);
     return o;
   }
+  function at0(x) { return num(x) ? x : 0; }
+  function least(x, y) { return at0(x) && at0(y) ? Math.min(x, y) : at0(x) || at0(y); }        // the earlier of two times, any over none
+  /** A venue: opened when it first opened on either side, every visit of both. A best says nothing without its dial's
+      direction: of two states of one record (they share a visit) the best set last is the better one, else the best of the
+      side with more visits stays. */
+  function mergeVenue(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    var ha = Array.isArray(a.h) ? a.h : [], hb = Array.isArray(b.h) ? b.h : [], seen = {};
+    var one = ha.length === hb.length || ha.some(function (x) { return hb.some(function (y) { return x[0] === y[0]; }); });
+    var o = copy(one ? (at0(b.bestAt) > at0(a.bestAt) ? b : a) : ha.length > hb.length ? a : b);
+    if (least(a.open, b.open)) o.open = least(a.open, b.open);
+    if (ha.length || hb.length) {
+      o.h = ha.concat(hb).filter(function (x) { return Array.isArray(x) && num(x[0]) && !seen[x[0]] && (seen[x[0]] = 1); }).sort(function (x, y) { return x[0] - y[0]; }).slice(-80);   // record.js HIST
+    }
+    return o;
+  }
+  /** A voice of the cast (cast.js {met, n heard, id picked out, at, nKnown}): the larger counts, met when it first was. */
+  function mergeVoice(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    var o = copy(at0(b.id) > at0(a.id) || (at0(b.id) === at0(a.id) && at0(b.n) > at0(a.n)) ? b : a);
+    if (least(a.met, b.met)) o.met = least(a.met, b.met);
+    ['n', 'id', 'at'].forEach(function (k) { if (num(a[k]) || num(b[k])) o[k] = Math.max(at0(a[k]), at0(b[k])); });
+    return o;
+  }
+  /** A week's Night Out (weekly.js): its first finished card stays, else the side with more stops; practice runs of both. */
+  function mergeWeek(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    var na = Object.keys(isObj(a.stops) ? a.stops : {}).length, nb = Object.keys(isObj(b.stops) ? b.stops : {}).length;
+    var o = copy(at0(a.done) && at0(b.done) ? (a.done <= b.done ? a : b) : at0(a.done) ? a : at0(b.done) ? b : na >= nb ? a : b);
+    if (Array.isArray(a.practice) || Array.isArray(b.practice)) o.practice = joinRows(40)(a.practice, b.practice);
+    return o;
+  }
   function mergeSeason(a, b) {
     if (!isObj(a)) return b; if (!isObj(b)) return a;
     if ((a.i | 0) !== (b.i | 0)) return (a.i | 0) > (b.i | 0) ? a : b;
@@ -26427,6 +26711,10 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       2: function (rec) { var r = fromV2(rec); r.v = 3; return r; }, 3: function (rec) { var r = fromV3(rec); r.v = 4; return r; },
       4: function (rec) { var r = fromV4(rec); r.v = 5; return r; }, 5: fromV5 };
     var FN = function (fn, def) { return T.any(def === undefined ? null : def, { merge: 'fn', fn: fn }); };
+    // the entries' own rules; the maps keep what store-merge.js gave them (the cap on weeks)
+    F.venues.of = T.obj({}, { merge: 'fn', fn: mergeVenue });
+    F.cast.of = T.obj({}, { merge: 'fn', fn: mergeVoice });
+    F.weekly.of = T.obj({}, { merge: 'fn', fn: mergeWeek });
     F.start = T.map(FN(mergeStart));
     F.base = T.map(FN(earliest));
     F.marks = T.map(FN(mergeMark));
@@ -26455,7 +26743,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   }
 
   ES.game.migrate = { V: V, blank: blank, ensure: ensure, fromV1: fromV1, fromV2: fromV2, fromV3: fromV3, fromV4: fromV4, fromV5: fromV5, install: install, dayKey: dayKey,
-    rules: { earliest: earliest, start: mergeStart, mark: mergeMark, yard: mergeYard, season: mergeSeason, daily: mergeDaily, set: mergeSet, crew: mergeCrew, rows: joinRows,
+    rules: { venue: mergeVenue, voice: mergeVoice, week: mergeWeek, earliest: earliest, start: mergeStart, mark: mergeMark, yard: mergeYard, season: mergeSeason, daily: mergeDaily, set: mergeSet, crew: mergeCrew, rows: joinRows,
       buf: mergeBuf, tb: mergeTb, times: mergeTimes, comp: mergeComp } };
   install();
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -34373,17 +34661,22 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       var lines = [], sec = Math.round(res.ms / 1000), ok = res.finished, pct = Math.round(res.prog * 100), band = Math.round((res.inBand || 0) * 100);
       // FRESH-B M5: how far along counts only what was traced inside the clear band, and the time spent outside it is said
       var along = pct + ' % of the way along the path', off = band < 60 ? ', but you were inside its clear band only ' + band + ' % of the time' : '';
+      // left before the finger got anywhere: "under 0.1 m from the path" would read as praise (RV121b, fresh player)
+      var s0 = board.start, atStart = !ok && st.trail.every(function (p) { return Math.hypot(p[0] - s0[0], p[1] - s0[1]) * 10 < 0.6; });
+      // every board begins on the path, so without any way along it only the share of the time says "outside" (the band reaches 1.5 m)
+      var stay = 'You did not move along the path' + (band < 50 ? ' and were mostly outside its clear band' : '');
       if (ok) lines.push('You traced the whole path in ' + sec + ' s, on average ' + fmtM(res.err) + ' from it.');
-      else if (res.why === 'time') lines.push('The time ran out. ' + (pct ? 'You traced ' + along + off : 'You did not reach the path’s clear band') + ' (on average ' + fmtM(res.err) + ' from the path).');
-      else lines.push((pct ? 'You traced ' + along + off : 'You stayed outside the path’s clear band') + ', on average ' + fmtM(res.err) + ' from it. Here it is.');
+      else if (atStart) lines.push((res.why === 'time' ? 'The time ran out while you were still' : 'You were still') + ' at the start ring. Here is the path.');
+      else if (res.why === 'time') lines.push('The time ran out. ' + (pct ? 'You traced ' + along + off : stay) + ' (on average ' + fmtM(res.err) + ' from the path).');
+      else lines.push((pct ? 'You traced ' + along + off : stay) + ', on average ' + fmtM(res.err) + ' from it. Here it is.');
       if (cfg.practice) lines.push(ok ? 'That is Trace: the voice was clearest on the line, and you kept to it.' : 'The line starts at the ring. Go slowly, and where the voice fades, sweep a little to each side.');
-      (out.notes || []).forEach(function (n) { var t = noteText(n); if (t) lines.push(t); });
+      (out.notes || []).forEach(function (n) { var t = atStart && n.kind === 'yard' ? '' : noteText(n); if (t) lines.push(t); });
       var mt = out.meter;
       if (mt && !cfg.practice && mt.recentN >= 3) lines.push('Your tracking, last ' + mt.recentN + ' boards: ' + fmtM(mt.recent) + ' (median).');
       u.clear(fb);
       fb.appendChild(u.el('p', { class: 'fb-head ' + (ok ? 'is-right' : 'is-wrong'), 'data-finished': ok ? '1' : '0', 'data-err': String(res.err) },
-        [u.el('strong', null, ok ? 'Finished' : 'Not finished'), ES.ui.glyph(ok ? 'right' : 'wrong'), u.el('span', { class: 'sr-only' }, ok ? ': yes' : ': no'),
-          u.el('span', { class: 'sk-sep', 'aria-hidden': 'true' }, '·'), u.el('span', { class: 'tr-err' }, fmtM(res.err))]));
+        [u.el('strong', null, ok ? 'Finished' : 'Not finished'), ES.ui.glyph(ok ? 'right' : 'wrong'), u.el('span', { class: 'sr-only' }, ok ? ': yes' : ': no')].concat(atStart ? [] : [
+          u.el('span', { class: 'sk-sep', 'aria-hidden': 'true' }, '·'), u.el('span', { class: 'tr-err' }, fmtM(res.err))])));
       fb.appendChild(u.el('p', { class: 'fb-text' }, lines.join(' ')));
       u.clear(actions);
       var alt = cfg.altLabelFor ? cfg.altLabelFor(result) : null;    // practice: "Start the set" beside "Try again"
@@ -37755,9 +38048,11 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     realAvailable = I.realAvailable, exInfo = I.exInfo, labInfo = I.labInfo, focusLevel = I.focusLevel, levelText = I.levelText,
     pbText = I.pbText, fallbackEntry = I.fallbackEntry, needsTutorial = I.needsTutorial;
   function E() { return ES.engine; }
-  /** The engine's learner follows the stored record (other tabs may have trained); call outside sets. */
+  var behind = false;                                             // another tab changed the learner's record during a set
+  /** The engine's learner follows the stored record (other tabs may have trained or imported a backup); call outside sets. */
   function syncLearner() {
     var L = E().learner;
+    behind = false;
     if (L && typeof L.load === 'function') { try { L.load(store().get('learner')); } catch (e) { report('learner load', e); } }
   }
   /** Weekly Night Out and other replays of fixed items never teach the learner (RV M8): learn:false on the session
@@ -37791,8 +38086,6 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   }
 
   function active() { return !!(S && !S.done); }
-  /** Left waiting for longer than a reload would keep it (session-store.js RESUME_MS): RV121 L4. */
-  function expired() { var r = store().peek('session'); return active() && !ES.ui.inSet && !!(r && r.at) && Date.now() - r.at > SS.RESUME_MS; }
   function state() { return S; }
   function currentSet() { return S ? S.sets[S.setIndex] : null; }
 
@@ -38044,6 +38337,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     ES.ui.inSet = false;
     var learns = !set.demo && !noLearn(set);
     if (learns) saveLearner();
+    if (behind) syncLearner();                                    // RV121b code I-3: the next set starts from what the other tab brought
     // set:done first: the game raises 'pb' from its handler; the log then records it (the plateau check reads pb).
     ES.hooks.emit('set:done', { set: entry, index: set.index, session: S.id, results: set.results.slice(), demo: !!set.demo, partial: partial });
     set.pb = !partial && (set.pb || !!entry.pb);
@@ -38186,11 +38480,11 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       if (was && cur && ['play', 'results', 'tutorial'].indexOf(cur.name) >= 0) ES.core.router.go('home', {}, { reset: true });
       return;
     }
-    if (ev && ev.source !== 'local' && (ev.key === 'learner' || ev.key === '*') && !ES.ui.inSet) syncLearner();
+    if (ev && ev.source !== 'local' && (ev.key === 'learner' || ev.key === '*')) { if (ES.ui.inSet) behind = true; else syncLearner(); }
   });
   ES.hooks.on('app:ready', function () { syncLearner(); restore(); });
 
-  ES.ui.session = { supports: { plan: true, make: true, pin: true, learn: true, resume: true, flow: true, mode: true }, active: active, expired: expired, state: state, start: start, pauseEvents: pauseEvents, eventsOff: eventsOff, tense: tense,
+  ES.ui.session = { supports: { plan: true, make: true, pin: true, learn: true, resume: true, flow: true, mode: true }, active: active, state: state, start: start, pauseEvents: pauseEvents, eventsOff: eventsOff, tense: tense,
     beginSet: beginSet, afterTutorial: afterTutorial, currentSet: currentSet, exInfo: exInfo, makeTrial: makeTrial, scorer: scorer,
     plainScorer: plainScorer, record: record, skip: skip, replaceTrial: replaceTrial, levelText: levelText, finishSet: finishSet,
     endSetEarly: endSetEarly, next: next, finish: finish, failKind: failKind, abandon: abandon, resume: resume, restore: restore, persist: persist,
@@ -40119,7 +40413,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     ['pressure', 'Pressure run', 'One counted surprise set a day, at a target you pick', 'game'],
     ['storm', 'Storm', 'Everything at once, when you want it', 'game'],
     // 1.2.1: while this copy can still be installed from here; Settings has it always
-    ['install', 'Install', 'Earshot as an app: its own icon, and no internet needed', 'install'],
+    ['install', 'Earshot as an app', 'Install it: its own icon, and no internet needed', 'install'],
     ['settings', 'Settings', 'Mode, session length, sound, data'],
     ['about', 'About', 'What Earshot is, licences and credits']
   ];
@@ -40260,16 +40554,17 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     return U.svg('svg', { class: 'ico-share', viewBox: '0 0 24 24', role: 'img', 'aria-label': 'a square with an arrow pointing up' }, [
       U.svg('path', { d: 'M12 14V3M8 7l4-4 4 4M8 10H5v11h14V10h-3' })]);
   }
-  /** This copy's own address on the web, else the released one's. */
+  /** The address of this page on the web (this copy's own, else the released one's): ?app leads back here, also through
+      an older version (js/core/router.js). */
   function address() {
     var e = I().env();
-    if (I().onSite(e)) { try { return win.location.origin + win.location.pathname.replace(/index\.html$/, ''); } catch (x) { /* below */ } }
-    return I().SITE;
+    if (I().onSite(e)) { try { return win.location.origin + win.location.pathname.replace(/index\.html$/, '') + '?app'; } catch (x) { /* below */ } }
+    return I().SITE + '?app';
   }
   function addressRow() {
     var a = address();
     return U.el('div', { class: 'row app-address' }, [
-      U.el('a', { href: a, target: '_blank', rel: 'noopener noreferrer', class: 'mono', 'data-app-address': '' }, a.replace(/^https?:\/\//, '').replace(/\/$/, '')),
+      U.el('a', { href: a, target: '_blank', rel: 'noopener noreferrer', class: 'mono', 'data-app-address': '' }, a.replace(/^https?:\/\//, '')),
       ES.ui.button('Copy the address', { small: true, attrs: { 'data-copy-address': '' }, onClick: function () { ES.ui.copyText(a, { title: 'Earshot’s address', toast: 'Address copied' }); } })]);
   }
 
@@ -40290,9 +40585,9 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       return [steps([
         ['Tap ', shareIcon(), ' ', b('Share'), '. If you don’t see it, open the page menu beside the address first.'],
         ['Scroll down and tap ', b('Add to Home Screen'), '. Not in the list? Tap Edit Actions at its end.'],
-        ['Leave ', b('Open as Web App'), ' on and tap ', b('Add'), '.'],
+        ['If you see ', b('Open as Web App'), ', leave it on. Then tap ', b('Add'), '.'],
         'Open Earshot from your home screen once while you are online and give it a minute: it saves itself for use without internet.']),
-        para('If your browser has no Add to Home Screen, open this page in Safari.', 'hint')];
+        para('If your browser has no Add to Home Screen, open this page in Safari:', 'hint'), addressRow()];
     }
     if (k === 'inapp') {
       return [para('You are inside ' + e.app + '. Its browser cannot install apps, and it may lose your progress. Open Earshot in your own browser (menu → Open in browser), then come back to this page there.'), addressRow()];
@@ -40302,8 +40597,9 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
         : (e.protocol === 'file:' ? 'This copy is a single file and already works without internet.' : 'This copy is a single file, opened from the web: downloaded, it works without internet.') +
           ' The web version installs as an app: open its address in your phone’s browser.'), addressRow()];
     }
-    return (ph ? [para(['Open your browser’s menu and choose ', b('Install app'), ' or ', b('Add to Home screen'), '. When the browser offers it by itself, an Install button appears here.'])]
-      : [para('When your browser offers it, an Install button appears here. In Chrome and Edge it is also at the end of the address bar.')])
+    return (ph ? [para(['Open your browser’s menu (the three dots) and choose ', b('Install app'), ', ', b('Install'), ' or ', b('Add to Home screen'), ', whichever it has (in Edge: Add to phone).' +
+        (I().menuOnly(e) ? '' : ' When the browser offers it by itself, an Install button appears here.')])]
+      : [para('When your browser offers it, an Install button appears here; Chrome and Edge also have one at the end of the address bar. A browser that cannot install web apps plays the same Earshot on this page.')])
       .concat([para('Already installed? Open it from your ' + (ph ? 'home screen.' : 'apps.'), 'hint')], ph ? [] : phoneToo());
   }
   function phoneToo() { return [para('To have it on your phone, open this address in the phone’s browser:', 'app-phone'), addressRow()]; }
@@ -40313,13 +40609,14 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     if (!I().ios(e) || (k !== 'ios' && k !== 'installed')) return null;
     var D = ES.ui.settingsData, own = 'Voices you recorded yourself do not move.';
     if (k === 'installed') {
-      return [para('This app keeps its own progress, apart from Safari. To bring over what you did there:'), steps([
-        ['Open Earshot in Safari: ', b('Settings › Your data › Export backup'), '. Save the file or copy the text.'],
+      return [para('This app keeps its own progress, apart from Safari and other browsers. To bring over what you did there:'), steps([
+        ['Open Earshot in the browser you used before (Safari, for most): ', b('Settings › Your data › Export backup'), '. Save the file or copy the text.'],
         ['Come back here and import it.', U.el('span', { class: 'app-act' }, ES.ui.button('Import backup', { small: true, attrs: { 'data-app-import': '' }, onClick: function () { D.importBackup(); } }))]]),
-        para('The backup is added to what is already here. ' + own, 'hint')];
+        para('The backup is added to what is already here. Where you trained the same thing in both, your newer levels count once there is half as much practice behind them; until then the older ones do. ' + own, 'hint')];
     }
-    var safari = !/\b(?:CriOS|FxiOS|EdgiOS|OPiOS|OPT|DuckDuckGo)\b/.test(e.ua || ''), some = I().trained() > 0;
+    var safari = !/\b(?:CriOS|FxiOS|EdgiOS|OPiOS|OPT|DuckDuckGo)\b/.test(e.ua || ''), some = I().carries();
     return [para('On iPhone and iPad the app keeps its own progress, apart from the browser. ' + (some ? 'Yours stays here until you carry it over:' : 'You have none to move yet, so add the app now and train there.')),
+      some && ES.ui.session && ES.ui.session.active() ? para('You have a session open. Finish it first: a backup carries what is done, not a set in the middle.') : null,
       some ? steps([
         ['Export a backup here. Save the file or copy its text.', U.el('span', { class: 'app-act' }, ES.ui.button('Export backup', { small: true, attrs: { 'data-app-export': '' }, onClick: function () { D.exportBackup(); } }))],
         'Add Earshot to your home screen (the steps are below) and open it from there.',
@@ -40340,13 +40637,15 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     if (S.reason && S.reason !== 'ok') return { line: 'This browser window cannot save Earshot for use without internet. Private windows often cannot.' };
     if (S.error || (S.broken && !S.saved)) return { line: 'Earshot could not save itself just now. It tries again on your next visit.' };
     if (!S.saved) return { line: 'Earshot is saving itself on this device. This happens once, in the background.' };
-    var head = 'Earshot opens and plays without internet. ';
+    // "plays" only once every sound is here: a set may need any of the packs (RV121b claims M1)
+    if (left === 0) return { line: 'Earshot opens and plays without internet. Every sound is saved on this device.' };
+    var head = 'Earshot opens without internet. ', until = 'Until all are saved, some sets need a connection.';
     if (left === null) return { line: head };
     var have = (S.lazy - left) + ' of ' + S.lazy;
-    if (left === 0) return { line: head + 'Every sound is saved on this device.' };
-    if (S.filling) return { line: head + 'Saving the sounds that come later: ' + have + ' packs.' };
+    if (S.filling || S.wantFill) return { line: head + 'Saving its sounds: ' + have + ' packs. ' + until };
     var mb = mbLeft(S.missing);
-    return { line: head + 'Sound packs saved: ' + have + '. The rest, ' + mb + ' MB, ' + (S.filled && S.filled.failed ? 'could not be had just now.' : 'follows by itself after a session.'),
+    return { line: head + 'Sound packs saved: ' + have + '. The rest, ' + mb + ' MB, ' + (S.filled && S.filled.failed ? 'could not be had just now. '
+      : P().fillsSoon() ? 'follows by itself in a moment. ' : 'follows by itself after a session. ') + until,
       act: ['Save the rest now', 'data-save-all', function () { P().fill('asked'); }] };
   }
 
@@ -40407,7 +40706,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
   function mount(root) {
     var e = I().env(), k = I().kind(e), web = (I().onSite(e) && k !== 'inapp') || k === 'installed', move = movePart(e, k);
     // an iPhone player with something to move starts with the backup, and the installed app with bringing it in
-    var first = !!move && (k === 'installed' || I().trained() > 0);
+    var first = !!move && (k === 'installed' || I().carries());
     cur = { check: null, poll: null, install: U.el('div', { 'data-app-install': k }), offline: web ? liveSlot('offline') : null, version: web ? liveSlot('version') : null };
     root.appendChild(U.el('div', { class: 'wrap narrow app-page' }, [
       ES.ui.w.header({ back: true, title: 'App', settings: false }),
@@ -40421,6 +40720,7 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       ES.ui.w.footer()
     ]));
     paint();
+    I().seen();                                             // an offer that was waiting for its moment has said it all now
     P().ask();
     cur.off = ES.hooks.on('pwa', paint);
   }
@@ -40588,17 +40888,8 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     cur.onVis = onVis;
     document.addEventListener('visibilitychange', onVis);
 
-    // RV121 M2: with a sheet open (Pause, Help: the sounds were still loading, or a trial had just ended) the next step
-    // waits for it to close, so no sound starts underneath
-    function held(fn) {
-      if (!ES.ui.sheetOpen()) return false;
-      cur.held = fn;
-      return true;
-    }
-    cur.offSheet = ES.hooks.on('sheet', function (s) {
-      if (s.open || !cur || !cur.held) return;
-      setTimeout(function () { var fn = cur && !cur.aborted && cur.held; if (fn) { cur.held = null; fn(); } }, 0);   // after the sheet's own answer
-    });
+    var me = cur;
+    function held(fn) { return ES.ui.afterSheet(fn, function () { return cur === me && !me.aborted; }); }   // no sound under Pause or Help
 
     var packsOk = false;
     if (info.view === 'custom' && typeof info.custom === 'function') {
@@ -40794,7 +41085,6 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
       if (cur.gate) cur.gate.abort();
       if (cur.view && typeof cur.view.abort === 'function') cur.view.abort();
       document.removeEventListener('visibilitychange', cur.onVis);
-      if (cur.offSheet) cur.offSheet();
       // Left mid-set (Back, Help → tutorial): the set waits; invitations may show again and the clock rests.
       var s = ES.ui.session.currentSet();
       if (ES.ui.session.active() && s && !s.finished) { ES.ui.inSet = false; ES.core.clock.pause('away'); }
@@ -41421,6 +41711,11 @@ window.ES = window.ES || {}; ES.packs = ES.packs || {}; ES.packs['words2'] = {"k
     return section('App', [U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Earshot as an app'),
       U.el('span', { class: 'hint', 'data-app-summary': '' }, ES.core.install.summary())]), ES.ui.button('Open', { small: true, go: 'install', attrs: { 'data-open-app': '' } })])], 'app');
   }
+  // the line follows the browser and the worker while Settings is open
+  ES.hooks.on('pwa', function () {
+    var n = document.querySelector('[data-app-summary]'), t = n && ES.core.install.summary();
+    if (n && n.textContent !== t) n.textContent = t;
+  });
   function ownVoices() {
     if (!ES.core.router.has('voices-own')) return [];
     return [U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Voices from your life'),
