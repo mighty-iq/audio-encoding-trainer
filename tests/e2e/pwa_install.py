@@ -264,6 +264,8 @@ def check_kinds(c, browser, base):
         small = page.evaluate("() => Array.from(document.querySelectorAll('.app-page button')).map((b) => [b.textContent, Math.round(b.getBoundingClientRect().height)]).filter((x) => x[1] < 40)")
         c.ok(all(page.locator(f'[{b}]').count() == 1 for b in buttons) and not small, f'{label}: its buttons, 40 px or more', small)
         c.eq(sideways(page), [], f'{label}: nothing sticks out at {size[0]} px')
+        heads = page.locator('.app-page h2').all_inner_texts()
+        c.eq(heads[0], 'Your progress' if ua in (IPHONE, CHROME_IOS) and (n or init) else 'Install', f'{label}: what comes first')
         c.eq(page.locator('.app-page a.chimera-link').count(), 1, f'{label}: the Chimera link is at its foot')
         standalone = bool(init)
         go(page, 'home')
@@ -422,6 +424,11 @@ def check_worker(c, browser, site, server, lazy):
     page.evaluate(away, 100)
     page.wait_for_timeout(600)
     c.eq([P.worker_version(page), page.evaluate('() => ES.core.router.current().name')], [v2, 'diary'], 'nor in the diary, where a moment may be half filled in')
+    go(page, 'daily')
+    page.locator('[data-crew-input]').fill('ESD-half')
+    page.evaluate(away, 100)
+    page.wait_for_timeout(600)
+    c.eq([P.worker_version(page), page.locator('[data-crew-input]').input_value()], [v2, 'ESD-half'], "R3: nor while a friend's code is typed on the daily page")
     go(page, 'home')
     P.through_reload(page, lambda: page.evaluate("(src) => { eval('(' + src + ')')(100); }", away))
     c.eq(P.until(lambda: P.worker_version(page) == v3 and v3, timeout=10), v3, 'back after a long time between sessions: the new version starts')
@@ -564,6 +571,18 @@ def check_back(c, browser, base):
         page.wait_for_timeout(250)
         seen.append(step())
     c.eq(seen, page.evaluate('() => { const S = ES.ui.surpriseScreen.STEPS; return [S[2], S[1], S[0]].concat("settings"); }'), 'the surprises opt-in: Back goes one step back, then to Settings')
+    page.locator('[data-open-surprises]').click()
+    page.wait_for_timeout(150)
+    for _ in range(3):
+        page.locator('[data-surprise-next]').first.click()
+        page.wait_for_timeout(150)
+    page.locator('[data-surprise-finish]').click()
+    page.wait_for_timeout(150)
+    got = [step()]
+    page.evaluate('() => { history.back(); }')
+    page.wait_for_timeout(250)
+    got.append(step())
+    c.eq(got, ['done', 'settings'], 'R4: once the opt-in is done, Back leads to Settings, not through its steps again')
     page.context.close()
     # a link to the install page, as in a post; a reload in the middle
     t = tab(browser, ANDROID, n=0)
@@ -585,7 +604,7 @@ def check_back(c, browser, base):
 class RealBack:
     """The browser's own Back button (it steps over entries a page added without a tap; history.back() does not): a
     persistent context with a two-line extension that presses it, and reads that do not count as a tap."""
-    def __init__(self, pw, n=2):
+    def __init__(self, pw, n=2, worker=False):
         self.dir = pathlib.Path(tempfile.mkdtemp(prefix='earshot-back-'))
         ext = self.dir / 'ext'
         ext.mkdir()
@@ -595,11 +614,14 @@ class RealBack:
                                                          has_touch=True, is_mobile=True, args=['--autoplay-policy=no-user-gesture-required', '--no-first-run',
                                                                                                f'--disable-extensions-except={ext}', f'--load-extension={ext}'])
         self.ctx.add_init_script(H.preset(records(n)))
+        if worker:
+            self.ctx.add_init_script(P.FORCE)
         self.page = self.ctx.pages[0]
         t0 = time.time()
-        while not self.ctx.service_workers and time.time() - t0 < 15:
+        ours = lambda: [w for w in self.ctx.service_workers if w.url.startswith('chrome-extension:')]
+        while not ours() and time.time() - t0 < 15:
             self.page.wait_for_timeout(200)
-        self.sw = self.ctx.service_workers[0]
+        self.sw = ours()[0]
         self.cdp = self.ctx.new_cdp_session(self.page)
 
     def quiet(self, expr):
@@ -617,6 +639,39 @@ class RealBack:
         with contextlib.suppress(Exception):
             self.ctx.close()
         shutil.rmtree(self.dir, ignore_errors=True)
+
+
+def check_backupdate(c, pw, site, server):
+    """RV121 R1: Back in the moment the new version starts (the browser's Back calls a reload in flight off)."""
+    css = site / 'css' / 'screens.css'
+    good = css.read_text()
+    r = RealBack(pw, worker=True)
+    page = r.page
+    try:
+        P.open_app(page, server.base + '/')
+        P.until(lambda: page.evaluate('() => ES.core.pwa.state().saved'), timeout=60)
+        for k, pause in enumerate((0, 60, 200)):
+            page.goto('about:blank')
+            P.open_app(page, server.base + '/')
+            css.write_text(good + f'\n/* RV121 R1 {k} */\n')
+            P.node('tools/build-sw.mjs', '--root', str(site))
+            v = P.version_of(site)
+            page.locator('[data-index-link="install"]').click()
+            page.evaluate('() => { ES.core.pwa.update(); }')
+            P.until(lambda: page.evaluate('() => ES.core.pwa.state().waiting'), timeout=40)
+            page.wait_for_timeout(200)
+
+            def press():
+                page.locator('[data-app-update]').click()
+                if pause:
+                    time.sleep(pause / 1000)
+                r.back(0)
+            took = P.through_reload(page, press, timeout=15)
+            c.ok(took and P.until(lambda: P.worker_version(page) == v, timeout=10), f'R1: Update now, then Back after {pause} ms: the new version starts all the same ({took or 0:.1f} s)', P.worker_version(page))
+    finally:
+        r.close()
+        css.write_text(good)
+        P.node('tools/build-sw.mjs', '--root', str(site))
 
 
 def check_realback(c, pw, base):
@@ -794,7 +849,7 @@ def check_rv121(c, browser, site, server, lazy):
 
     # M6, M7 without a microphone: a recorder that never ends by itself
     fake = """(() => { const track = { stop() {} }; navigator.mediaDevices.getUserMedia = () => Promise.resolve({ getTracks: () => [track] });
-      window.MediaRecorder = function () { this.state = 'inactive'; this.start = () => {}; this.stop = () => { window.__stopped = 1; setTimeout(() => this.onstop && this.onstop(), 50); }; }; })();"""
+      window.MediaRecorder = function () { window.__rec = this; this.state = 'inactive'; this.start = () => {}; this.stop = () => { window.__stopped = 1; setTimeout(() => this.onstop && this.onstop(), 50); }; }; })();"""
     t = tab(browser, ANDROID, n=2, init=(fake,))
     page = t.page
     P.open_app(page, base + '/')
@@ -816,6 +871,19 @@ def check_rv121(c, browser, site, server, lazy):
     page.wait_for_timeout(400)
     c.eq(page.evaluate(WHERE), 'settings', 'M7: Stop and leave: back in Settings')
     c.ok('not kept' in page.inner_text('#toasts'), 'M7: with a word about it', page.inner_text('#toasts'))
+    page.locator('[data-own-voices]').click()
+    page.locator('[data-own-name]').fill('Sam')
+    page.locator('[data-own-consent]').check()
+    page.locator('[data-own-record]').click()
+    page.wait_for_selector('[data-own-stop]', timeout=8000)
+    page.evaluate("() => { const x = ES.ex.voicesOwn; window.__kept = 0; const d = Blob.prototype.arrayBuffer; Blob.prototype.arrayBuffer = function () { window.__read = 1; return d.apply(this, arguments); }; }")
+    page.evaluate('() => { history.back(); }')
+    page.wait_for_timeout(200)
+    page.evaluate('() => { window.__rec.onstop(); }')                     # it ends by itself behind the question
+    page.wait_for_timeout(300)
+    page.locator('.sheet').get_by_text('Stop and leave').click()
+    page.wait_for_timeout(500)
+    c.eq([page.evaluate(WHERE), page.evaluate('() => ES.ex.voicesOwn.list().then((a) => a.length)')], ['settings', 0], 'R2: a recording that ends behind the question is not kept after Stop and leave')
     no_errors(c, t, 'M7')
     page.context.close()
     css.write_text(held_css)
@@ -838,6 +906,7 @@ def main():
                              ('kinds', lambda: check_kinds(c, browser, server.base)), ('move', lambda: check_move(c, browser, server.base)),
                              ('worker', lambda: check_worker(c, browser, site, server, lazy)), ('installed', lambda: check_installed(c, browser, server.base)),
                              ('back', lambda: check_back(c, browser, server.base)), ('realback', lambda: check_realback(c, pw, server.base)),
+                             ('backupdate', lambda: check_backupdate(c, pw, site, server)),
                              ('rv121', lambda: check_rv121(c, browser, site, server, lazy))):
                 if parts and name not in parts:
                     continue

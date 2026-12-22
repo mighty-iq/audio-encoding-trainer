@@ -76,7 +76,7 @@
     return [para('On iPhone and iPad the app keeps its own progress, apart from the browser. ' + (some ? 'Yours stays here until you carry it over:' : 'You have none to move yet, so add the app now and train there.')),
       some ? steps([
         ['Export a backup here. Save the file or copy its text.', U.el('span', { class: 'app-act' }, ES.ui.button('Export backup', { small: true, attrs: { 'data-app-export': '' }, onClick: function () { D.exportBackup(); } }))],
-        'Add Earshot to your home screen and open it from there.',
+        'Add Earshot to your home screen (the steps are below) and open it from there.',
         ['In the app: ', b('Settings › Your data › Import backup'), '. Choose the file or paste the text.']]) : null,
       some ? para(own, 'hint') : null,
       safari ? para('Worth doing: Safari can delete what a website saved after 7 days without a visit. Apps on the home screen are exempt.', 'hint') : null];
@@ -160,15 +160,16 @@
   }
   function mount(root) {
     var e = I().env(), k = I().kind(e), web = (I().onSite(e) && k !== 'inapp') || k === 'installed', move = movePart(e, k);
+    // an iPhone player with something to move starts with the backup, and the installed app with bringing it in
+    var first = !!move && (k === 'installed' || I().trained() > 0);
     cur = { check: null, poll: null, install: U.el('div', { 'data-app-install': k }), offline: web ? liveSlot('offline') : null, version: web ? liveSlot('version') : null };
     root.appendChild(U.el('div', { class: 'wrap narrow app-page' }, [
       ES.ui.w.header({ back: true, title: 'App', settings: false }),
       U.el('h1', { class: 'h-mid' }, 'Earshot as an app'),
       para(I().phone(e) ? 'The same Earshot, opened from your home screen: full screen, and without internet.' : 'The same Earshot in a window of its own, and without internet.', 'lead'),
-      // an iPhone's app that has nothing yet: the way to bring progress over comes first
-      move && k === 'installed' ? section('app-move', 'Your progress', move) : null,
+      first ? section('app-move', 'Your progress', move) : null,
       section('app-install', 'Install', [cur.install]),
-      move && k !== 'installed' ? section('app-move', 'Your progress', move) : null,
+      move && !first ? section('app-move', 'Your progress', move) : null,
       web ? section('app-offline', 'Without internet', cur.offline.el) : null,
       web ? section('app-version', 'New versions', [para('New versions download by themselves and start the next time you open Earshot. They never interrupt a session.')].concat(cur.version.el)) : null,
       ES.ui.w.footer()

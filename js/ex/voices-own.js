@@ -283,8 +283,11 @@
         function over() { if (stop.parentNode) stop.parentNode.removeChild(stop); me.rec = null; }
         h.done.then(function (ab) {
           over();
-          if (me.dead) return null;                         // left while it was recording: nothing is kept
-          return process(ab).then(function (r) { return add(state.name, 'recording', r.pcm); }).then(saved);
+          // it may end by itself (MAX_S) while "Stop the recording?" is open: the answer decides (RV121 R2)
+          return Promise.resolve(me.asking).then(function (leave) {
+            if (leave || me.dead) return null;              // left while it was recording: nothing is kept
+            return process(ab).then(function (r) { return add(state.name, 'recording', r.pcm); }).then(saved);
+          });
         }).then(null, function (e) { over(); if (!me.dead) failed(e); });
       }, function (e) { if (!me.dead) failed(e); });
     }
@@ -431,10 +434,12 @@
   function onBack() {
     if (!cur) return false;
     if (cur.end) { cur.end(); return true; }
-    if (!cur.rec) return false;
+    if (!cur.rec && !cur.asking) return false;
     var me = cur;
-    ES.ui.confirm('What was recorded so far would be lost.', { title: 'Stop the recording?', ok: 'Stop and leave', cancel: 'Go on recording' })
-      .then(function (yes) { if (yes && !me.dead) ES.core.router.back(); });
+    if (!me.asking) {
+      me.asking = ES.ui.confirm('What was recorded so far would be lost.', { title: 'Stop the recording?', ok: 'Stop and leave', cancel: 'Go on recording' })
+        .then(function (yes) { me.asking = null; if (yes && !me.dead) ES.core.router.back(); return yes; });
+    }
     return true;
   }
   if (ES.ui && ES.ui.screens) ES.ui.screens['voices-own'] = { mount: mount, unmount: unmount, onBack: onBack, spareBacks: 2 };

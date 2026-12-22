@@ -13,7 +13,7 @@
    page around it. Where a browser refuses entries, Back leaves, as before. MIT licence. */
 (function (ES, win) {
   'use strict';
-  var doc = win.document, on = false, at = 0, credit = false, stepping = false, timer = null, due = null;
+  var doc = win.document, on = false, started = false, at = 0, credit = false, stepping = false, timer = null, due = null;
 
   function idx(state) { return state && typeof state.earshot === 'number' ? state.earshot : null; }
   function stamp(n) { try { win.history.replaceState({ earshot: n }, '', win.location.href); } catch (e) { /* refused */ } }
@@ -55,6 +55,7 @@
     if (cur && cur.name !== 'home') ES.core.router.back();
   }
   function onPop(e) {
+    if (!on) return;                                   // the page is loading again (stop)
     var n = idx(e && e.state);
     if (n === null) { at++; stamp(at); return; }       // a new entry: a followed or typed #link
     var back = n < at && !stepping;
@@ -66,14 +67,14 @@
   }
 
   function start() {
-    if (on || !doc || !win.history || typeof win.history.pushState !== 'function') return;
+    if (started || !doc || !win.history || typeof win.history.pushState !== 'function') return;
     try { if (win.top !== win.self) return; } catch (e) { return; }
     var n = null;
     try { n = idx(win.history.state); } catch (e) { return; }
     at = n === null ? 0 : n;                           // a reload keeps the entries it had
     if (n === null) stamp(0);
     try { win.history.scrollRestoration = 'manual'; } catch (e) { /* the router scrolls to the top of each screen */ }
-    on = true;
+    on = started = true;
     win.addEventListener('popstate', onPop);
     ['pointerup', 'click', 'keydown'].forEach(function (t) { doc.addEventListener(t, tapped, true); });
     ES.hooks.on('route', soon);
@@ -81,9 +82,18 @@
     soon();
   }
 
-  /** The page is about to load again (js/core/pwa.js): no more steps, they could call the reload off. */
-  function stop() { on = false; win.clearTimeout(due); win.clearTimeout(timer); }
+  /** The page is about to load again (js/core/pwa.js): no more steps, they could call the reload off. resume(): it did
+      not come to that. */
+  function stop() { on = false; stepping = false; win.clearTimeout(due); win.clearTimeout(timer); due = null; }
+  function resume() {
+    if (on || !started) return;
+    var n = null;
+    try { n = idx(win.history.state); } catch (e) { n = null; }
+    if (n !== null) at = n;
+    on = true;
+    soon();
+  }
 
-  ES.core.backkey = { start: start, stop: stop, levels: levels, state: function () { return { on: on, at: at, credit: credit, stepping: stepping }; } };
+  ES.core.backkey = { start: start, stop: stop, resume: resume, levels: levels, state: function () { return { on: on, at: at, credit: credit, stepping: stepping }; } };
   ES.hooks.on('app:ready', start);
 })(window.ES, window);

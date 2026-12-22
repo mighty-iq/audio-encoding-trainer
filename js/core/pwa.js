@@ -122,6 +122,12 @@
     weekly: 1, daily: 1, wild: 1, storm: 1, pressure: 1, results: 1 };
   function here() { var cur = ES.core.router && ES.core.router.current ? ES.core.router.current() : null; return cur ? cur.name : ''; }
   function covered() { return !!(ES.ui.sheetOpen && ES.ui.sheetOpen()); }
+  /** Something typed on this screen that is not kept yet (a friend's code, a name): RV121 R3. */
+  function typing() {
+    return Array.prototype.some.call(doc.querySelectorAll('#app input, #app textarea'), function (n) {
+      return !/^(?:checkbox|radio|range|file|button|hidden)$/.test(n.type) && n.value !== n.defaultValue;
+    });
+  }
   function between() {
     if (!free()) return false;
     var s = ES.ui.session;
@@ -165,11 +171,13 @@
   var reg = null, lastCheck = 0, hiddenAt = 0, movedAt = 0, cover = null, startT = null, reloaded = false;
   /** The worker's state changed: the page "Earshot as an app" and Settings read state() again. */
   function changed() { ES.hooks.emit('pwa', null); }
+  function load() { try { win.location.reload(); } catch (e) { /* nothing else to do */ } }
   function reload() {
     if (reloaded) return;
     reloaded = true;
     if (ES.core.backkey) ES.core.backkey.stop();
-    try { win.location.reload(); } catch (e) { /* nothing else to do */ }
+    win.addEventListener('popstate', load);                                // the phone's Back calls a reload in flight off: again (RV121 R1)
+    load();
   }
   function post(w, msg) { try { w.postMessage(msg); return true; } catch (e) { return false; } }
   /** Update now: the new version takes over and the page reloads into it (see the header). */
@@ -177,11 +185,11 @@
     if (S.starting) return;
     try { if (ES.core.store && ES.core.store.flush) ES.core.store.flush(); } catch (e) { /* best effort */ }
     var w = reg && reg.waiting;
-    if (S.handed || !w) { reload(); return; }
     S.starting = true;
     if (ES.ui.sheet) cover = ES.ui.sheet({ title: TEXT.starting, body: TEXT.startingNote, cls: 'sheet-starting', dismissible: false });
-    if (reg.active) post(reg.active, { type: 'stop' });
     startT = win.setTimeout(notYet, START_MS);
+    if (S.handed || !w) { reload(); return; }
+    if (reg.active) post(reg.active, { type: 'stop' });
     if (!post(w, { type: 'skipWaiting' })) notYet();
     changed();
   }
@@ -196,6 +204,11 @@
   }
   function notYet() {
     uncover();
+    if (reloaded) {                                                        // the reload never came: Update now works again
+      reloaded = false;
+      win.removeEventListener('popstate', load);
+      if (ES.core.backkey) ES.core.backkey.resume();
+    }
     if (ES.ui.toast) ES.ui.toast(TEXT.notYet, { ms: 6000 });
     if (S.wantFill) whenFree(function () { fill(S.wantFill); });
     changed();
@@ -277,7 +290,7 @@
     }, function (e) { S.error = String(e && e.message || e); });
     doc.addEventListener('visibilitychange', function () {
       if (doc.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
-      if (S.waiting && hiddenAt && Date.now() - hiddenAt >= ES.core.pwa.AWAY_MS && between() && !covered() && CALM[here()]) { applyUpdate(); return; }
+      if (S.waiting && hiddenAt && Date.now() - hiddenAt >= ES.core.pwa.AWAY_MS && between() && !covered() && CALM[here()] && !typing()) { applyUpdate(); return; }
       if (reg && !S.starting && !ES.ui.inSet && Date.now() - lastCheck > CHECK_MS) update();
     });
   }

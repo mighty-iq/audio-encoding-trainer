@@ -129,3 +129,58 @@ No real phone was used. The working copy changed during the review (install.js, 
 
 A real Android phone or iPhone, Safari, Firefox, Samsung Internet, a screen reader's speech, Discord's own browser and
 Chrome's tab inside Discord. sw.js in this commit still lists 1.2.0's files and `ES.VERSION` is 1.2.0: release steps.
+
+# Re-check of 492a023
+
+2026-12-22, 13:09 to 13:33 UTC, by the same agent, with its own cases from above (not the new tests, which were not run).
+Lines are those of 492a023. Same limits: Chromium 153 on a computer, no phone. The working copy had further uncommitted
+changes (install screen, pwa_install.py, DECISIONS.md, seen 13:32 UTC); they were not looked at.
+
+| Finding | Status | What was seen |
+|---|---|---|
+| H1 | closed | The browser's own Back, no tap between: App > Settings > Home > leaves; a sheet, a set and a Lab run the same |
+| H2 | closed | A session started in the same moment is not reloaded and its set ends normally; Update now loads once |
+| M1 | closed | Update now during the save: the new version after 1.2 s, no second notice |
+| M2 | closed | No sound under Pause or Help (Echo, Conversation, Repair, Strange; Lab while loading and right after an answer) |
+| M3 | closed | A failed first save says so; a version found on a first visit says "is ready" |
+| M4, M5 | closed | "Installed." while it still saves; the focus stays on the status line, or goes to the heading |
+| M6 | closed | Diary and nickname are left alone; one more field has the same fault: R3 |
+| M7 | closed | Back asks before a recording is dropped and leads from a round to the list; see R2 |
+| L1–L5 | closed | A stopped save goes on by itself; one notice, nothing moves; no second offer after Delete everything; a daily and a weekly night count (sent as events, not played); the old waiting session; the single file |
+| L6 | closed | One step back at a time; see R4 for the end of the opt-in |
+
+## New
+
+### R1 (Medium). Back while "Starting the new version…" is up cancels the update
+- **What a player meets:** Update now, then the phone's Back within about a second: the cover stays for 20 s, then "The new
+  version could not start just now", and Update now does nothing any more until the app is closed. The same can follow
+  the automatic start on any screen above Home (read only).
+- **Why:** the new worker takes over after 0.1 s and `reload()` runs, but the browser's Back calls a reload in flight off;
+  `reloaded` stays true, so no later call reloads. `history.back()` does not do this, so a test needs the real button.
+- **Where:** js/core/pwa.js:168-173, 197.
+- **Fix:** while `S.starting`, call `location.reload()` again on `popstate` (tried: the new version loads after 1.5 s), and
+  clear `reloaded` in `notYet()`.
+
+### R2 (Medium). "Stop and leave" can keep the recording
+- Leave the question open until the recording ends by itself at 20 s: the voice is saved behind it, "Stop and leave" then
+  leaves, and the voice is in the list although the text says it would be lost. js/ex/voices-own.js:281-288, 431-437.
+- **Fix:** drop what is saved while the question is open when the answer is yes, or close the question when it ends.
+
+### R3 (Low). A friend's code typed on the Daily minute page is lost by the automatic start
+- `daily` is in CALM, but the page holds a text field (js/core/pwa.js:121-122, js/game/screen-daily.js:24). The weekly page
+  has one too (read only). Fix: take both out, or never start while a text field holds text that is not saved.
+
+### R4 (Low). After the surprises opt-in is finished, Back walks through its four steps again
+- "Surprises: Soft", then Back: step 4, 3, 2, 1, then Settings; the entries are used up by then, so the next Back closes the
+  app from Settings. js/ui/screens/surprise.js:273. Fix: no step back from the last screen (`flow.i` 4).
+
+## Held up
+
+- Entries: three sets by taps with Pause and Resume in each, results, Home: always as many as steps back (plus three in a
+  set), and one Back on Home leaves. Two Backs 0 to 300 ms apart from screens with spare entries; a sheet that opens after
+  a wait; Pause opened by a hidden tab (five Backs before the app leaves a set); a reload in a set; the main thread busy
+  for 1.6 s during the app's own step back.
+- Held starts: Pause, Help, Back and a note sheet while a set loads, and a note sheet at a trial's end: it goes on once,
+  never twice, never stuck; End set while loading.
+- The cover: with the old worker busy for 32 s (another tab waiting for a file) it goes after 20 s with its message and the
+  app works on. Two tabs: the one in a set is left alone and gets the notice after its session.
