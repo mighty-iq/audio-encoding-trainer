@@ -142,12 +142,13 @@ def check_offer(c, browser, base):
         go(page, s)
     c.eq(note(page).count(), 0, 'after a reload it never comes a second time')
     page.evaluate('() => { ES.core.store.wipe(); }')
+    c.eq(page.evaluate("() => Object.keys(localStorage).filter((k) => k.indexOf('earshot') === 0)"), [], 'Delete everything leaves nothing of it behind')
     for _ in range(2):
         page.evaluate("() => ES.hooks.emit('session:done', { session: {}, demo: false, empty: false })")
     page.evaluate(EVENT)
     for s in ('settings', 'home'):
         go(page, s)
-    c.eq([note(page).count(), page.evaluate('() => ES.core.install.finished()')], [0, 2], 'nor after Delete everything and two more sessions')
+    c.eq([note(page).count(), page.evaluate('() => ES.core.install.finished()')], [0, 2], 'nor after Delete everything and two more sessions in the same visit')
     no_errors(c, t, 'offer')
     page.context.close()
 

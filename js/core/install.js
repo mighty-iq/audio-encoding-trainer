@@ -10,8 +10,8 @@
    uses it. The app offers this once by itself: between sessions, after MIN_SESSIONS finished ones. The device record
    (localStorage `earshot.v1.$install`: {v, done, at}) counts sessions as they finish, of any kind, so one that was left
    in the middle does not count; a player from before 1.2.1 starts with what the log holds. `at` is set the moment the
-   offer shows, and outlives Delete everything, so it never comes a second time. A session that starts takes it away
-   for good. Once installed the app asks the browser to keep its storage (no question to the player; Firefox,
+   offer shows, so it never comes a second time; a session that starts takes it away for good. Delete everything deletes
+   this too (everything means everything): a device wiped and opened again is a new player's. Once installed the app asks the browser to keep its storage (no question to the player; Firefox,
    which would ask, is left out) and saves every sound for use without internet (js/core/pwa.js).
    The pure parts (kind, ios, mayOffer) take plain values and load in Node for unit tests. MIT licence. */
 (function (ES, win) {
@@ -165,8 +165,6 @@
       write({ v: 1, done: (r ? r.done | 0 : 0) + 1, at: (r && r.at) || T.at || 0 });
       offer();
     });
-    // Delete everything starts the count again; the offer that was shown stays shown (every open window writes the same)
-    ES.hooks.on('store:changed', function (ev) { if (ev && ev.source === 'wipe') write({ v: 1, done: 0, at: (read() || {}).at || T.at ? 1 : 0 }); });
   }
 
   ES.core.install = { KEY: KEY, MIN_SESSIONS: MIN_SESSIONS, SITE: SITE, ios: ios, phone: phone, onSite: onSite, kind: kind, mayOffer: mayOffer,
