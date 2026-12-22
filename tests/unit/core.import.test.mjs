@@ -126,8 +126,11 @@ export const tests = {
     assert.deepEqual([L2.dials['crowd.similar'].m, L2.dials['strange.accent'].m, L2.dials['crowd.tmr'].m, L2.breadth.crowd, L2.stage['far|focus'].s], [2.41, 0.54, -6, 0.7, 'random']);
   },
   async 'an older backup of the same record changes nothing that has moved on, and an empty one takes everything'(ES0, assert, env) {
-    const a = await device(env, weeks()), backup = JSON.stringify(a.store.exportAll()), t = T0 + 45 * DAY;
+    const cafe = (n) => ({ cafe: { open: T0, best: n, bestAt: T0 + n * DAY, h: Array.from({ length: n }, (x, i) => [T0 + (i + 1) * DAY, i + 1]) } });
+    const a = await device(env, { ...weeks(), game: { venues: cafe(2) } }), backup = JSON.stringify(a.store.exportAll()), t = T0 + 45 * DAY;
+    a.store.update('game', (g) => { g.venues = cafe(5); });
     a.store.update('learner', (L) => {
+      L.breadth.far = 0.6; L.stage['far|focus'].days = 5;                                                  // a set of Far that was passed over: no answer
       L.dials['crowd.similar'] = dial(2.1, 260, t); L.stage['strange|focus'] = { s: 'random', days: 0, n: 260, at: t };
       L.stage['crowd|focus'].n += 60; L.stage['crowd|focus'].days = 4;                                    // it only counted on
       L.recent.crowd = [0, 1, 1]; L.breadth.crowd = 0.5; L.sit = { d: 'Thu Nov 05 2026', at: t };
@@ -135,6 +138,11 @@ export const tests = {
     const L0 = JSON.stringify(a.store.get('learner'));
     assert.equal(a.store.importAll(backup).ok, true);
     assert.equal(JSON.stringify(a.store.get('learner')), L0);
+    assert.deepEqual(a.store.get('game').venues, cafe(5), 'a venue keeps its best and its visits');
+    const c = await device(env, { game: { venues: { cafe: { open: T0 + 9 * DAY, best: 9, bestAt: T0 + 60 * DAY, h: [[T0 + 60 * DAY, 9]] } } } });
+    assert.equal(c.store.importAll(JSON.stringify(a.store.exportAll())).ok, true);
+    const v = c.store.get('game').venues.cafe;
+    assert.deepEqual([v.open, v.best, v.h.length, v.h[5][1]], [T0, 5, 6, 9], 'two devices: the first opening, the best of the many visits, and every visit');
     const b = await device(env, {});
     assert.equal(b.store.importAll(backup).ok, true);
     assert.deepEqual(m(b.store.peek('learner').dials), m(weeks().learner.dials));
@@ -160,6 +168,13 @@ export const tests = {
     assert.deepEqual(await join({ seasons: {}, season: run(1, 0, { id: 'g' }) }, web), [['1:true:0'], null, 1], 'finished on the other device: not running any more');
     assert.deepEqual(await join({ season: run(1, 10) }, { season: run(1, 3) }), [[], [1, 3], null], 'two running ones: the one that began first');
     assert.deepEqual(await join({ season: run(1, 10, { id: 'g' }) }, { season: run(1, 3) }), [[], [1, 10], null], 'or the one with a goal');
+  },
+  async 'an unlocked kind that came in stays used up: the merge on saving does not bring its key back'(ES0, assert, env) {
+    const a = await device(env, { learner: { ...weeks().learner, unlock: { crowd: 'pace', far: 'voice' } } });
+    const L = a.store.get('learner');
+    L.live.crowd.pace = 'Sun Nov 01 2026'; delete L.unlock.crowd;
+    a.store.set('learner', L);
+    assert.deepEqual(a.store.peek('learner').unlock, { far: 'voice' });
   },
   'who leads: the newer side from half of the other\'s answers on, else the other'(ES, assert) {
     const { leads, stage, rung } = ES.core.storeSchema.IMPORT, x = (n, at) => ({ n, at });

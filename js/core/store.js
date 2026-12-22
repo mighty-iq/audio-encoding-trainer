@@ -485,8 +485,10 @@
     var saved = true;
     plan.forEach(function (x) {
       var here = entry(x.key).rec, merged;
-      if (x.key === 'learner' && SC.mergeLearner) {              // its rule for saving, which also joins two origins (store-import.js)
-        merged = SC.mergeLearner(here, x.rec);
+      if (x.key === 'learner' && SC.mergeLearner) {
+        // its rule for saving, which also joins two origins (store-import.js): this device's record over the backup, so
+        // that an older backup of the same record changes nothing where both are equally new
+        merged = SC.mergeLearner(x.rec, here);
         if (SC.SCHEMAS.learner.apart(here, x.rec)) merged.imp = Math.max(Date.now(), (+merged.imp || 0) + 1);
       } else merged = SC.mergeRecord(x.key, undefined, here, x.rec, { oursNewer: false });
       if (x.key === 'game' && SC.seasons) merged = SC.seasons(here, x.rec, merged);

@@ -186,6 +186,18 @@
     o.tier = Math.max(num(a.tier) ? a.tier : 0, num(b.tier) ? b.tier : 0);
     return o;
   }
+  /** A venue: opened when it first opened on either side, every visit of both, the best of the side with more visits
+      (then the later one): a best says nothing without its dial's direction, and a new one is only noted when better. */
+  function mergeVenue(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    var ha = Array.isArray(a.h) ? a.h : [], hb = Array.isArray(b.h) ? b.h : [], seen = {};
+    var o = copy(ha.length !== hb.length ? (ha.length > hb.length ? a : b) : lastAt(ha) > lastAt(hb) ? a : b);
+    if (num(a.open) && num(b.open)) o.open = Math.min(a.open, b.open); else if (num(a.open) || num(b.open)) o.open = num(a.open) ? a.open : b.open;
+    if (ha.length || hb.length) {
+      o.h = ha.concat(hb).filter(function (x) { return Array.isArray(x) && num(x[0]) && !seen[x[0]] && (seen[x[0]] = 1); }).sort(function (x, y) { return x[0] - y[0]; }).slice(-80);   // record.js HIST
+    }
+    return o;
+  }
   function mergeSeason(a, b) {
     if (!isObj(a)) return b; if (!isObj(b)) return a;
     if ((a.i | 0) !== (b.i | 0)) return (a.i | 0) > (b.i | 0) ? a : b;
@@ -270,6 +282,7 @@
       2: function (rec) { var r = fromV2(rec); r.v = 3; return r; }, 3: function (rec) { var r = fromV3(rec); r.v = 4; return r; },
       4: function (rec) { var r = fromV4(rec); r.v = 5; return r; }, 5: fromV5 };
     var FN = function (fn, def) { return T.any(def === undefined ? null : def, { merge: 'fn', fn: fn }); };
+    F.venues = T.map(T.obj({}, { merge: 'fn', fn: mergeVenue }));
     F.start = T.map(FN(mergeStart));
     F.base = T.map(FN(earliest));
     F.marks = T.map(FN(mergeMark));

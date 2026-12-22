@@ -169,8 +169,9 @@
     Object.keys(dials || {}).forEach(function (k) { var e = exOf(k), at = +((dials[k] || {}).at) || 0; if (!(o[e] >= at)) o[e] = at; });
     return o;
   }
-  /** The record to keep when `inc` is saved over `cur`: a tab's state, or a backup (store.js importAll). Records that
-      went separate ways follow store-import.js where the newer write need not be the better one. */
+  /** The record to keep when `inc` is saved over `cur` (a tab's state; for an import this device's record over the backup:
+      store.js importAll). Where both are equally new, `inc` stays. Records that went separate ways follow
+      store-import.js where the newer write need not be the better one. */
   function mergeLearner(cur, inc) {
     if (!U.isObj(cur) || !U.isObj(inc)) return inc;
     var out = twoTabs(cur, inc);
@@ -216,6 +217,10 @@
     if (U.isObj(cur.assign) && cur.assign.schedule && (!U.isObj(inc.assign) || num(cur.assign.at) < num(inc.assign.at))) out.assign = U.copy(cur.assign);   // assigned once (B7)
     if (U.isObj(cur.taught) && !(U.isObj(inc.taught) && dayTime(inc.taught.d) >= dayTime(cur.taught.d))) out.taught = U.copy(cur.taught);
     if (U.isObj(cur.sit) && !(U.isObj(inc.sit) && num(inc.sit.at) >= num(cur.sit.at))) out.sit = U.copy(cur.sit);         // the sitting going on
+    if (num(cur.imp) > num(inc.imp)) out.imp = cur.imp;
+    // a kind that came in has used up its unlock; the union of both sides would bring the deleted key back, and the next
+    // kind would then come in without having to wait for the exercise's level
+    if (U.isObj(out.unlock)) Object.keys(out.unlock).forEach(function (k) { if (U.isObj(out.live) && U.isObj(out.live[k]) && has(out.live[k], out.unlock[k])) delete out.unlock[k]; });
     return out;
   }
 
