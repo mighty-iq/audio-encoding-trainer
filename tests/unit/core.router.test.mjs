@@ -94,17 +94,30 @@ export const tests = {
     R.start('home');
     assert.equal(R.current().name, 'settings');
   },
-  '?app opens the page Earshot as an app, once: it leaves the address (RV121b claims M2)'(ES, assert, env) {
+  '?app opens the page Earshot as an app and stays in the address only while that page is open (RV121b claims M2, N2)'(ES, assert, env) {
     for (const [search, want] of [['?app', 'install'], ['?app&x=1', 'install'], ['?x=1&app=', 'install'], ['?apple=1', 'home'], ['?map', 'home'], ['', 'home']]) {
-      const { ES: E, win } = env.spawn({ search }), urls = [], was = win.history.replaceState;
-      win.location.pathname = '/site/';
-      win.history.replaceState = (s, t, url) => { urls.push(url); was(s, t, url); };
-      ['home', 'install'].forEach((n) => { E.ui.screens[n] = screen([], n); });
+      const { ES: E, win } = env.spawn({ search }), l = win.location;
+      l.pathname = '/site/'; l.protocol = 'https:';
+      win.history.replaceState = (s, t, url) => {
+        const m = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(url);
+        if (m[1]) { l.pathname = m[1]; l.search = m[2] || ''; }
+        l.hash = m[3] || '';
+      };
+      ['home', 'install', 'settings'].forEach((n) => { E.ui.screens[n] = screen([], n); });
       E.core.router.start('home');
       assert.equal(E.core.router.current().name, want, search);
-      if (want === 'install') assert.equal(urls[0], '/site/', search + ': the query is gone');
-      assert.equal(win.location.hash, '#' + want);
+      if (want === 'home') { assert.equal(l.search, search, search + ' is nobody\'s business here'); continue; }
+      assert.equal(l.hash, '#install');
+      E.core.router.go('settings');
+      assert.deepEqual([l.pathname, l.search, l.hash], ['/site/', '', '#settings'], search + ': gone with the page');
+      E.core.router.go('install');
+      assert.deepEqual([l.search, l.hash], ['?app', '#install'], 'an address copied from the bar leads back to the page');
     }
+    const { ES: F, win: w } = env.spawn({ search: '?app' });                 // from disk: the page opens, the address is left alone
+    ['home', 'install'].forEach((n) => { F.ui.screens[n] = screen([], n); });
+    F.core.router.start('home');
+    F.core.router.go('home');
+    assert.deepEqual([w.location.search, w.location.hash], ['?app', '#home']);
   },
   'a screen that throws on mount does not break navigation'(ES, assert, env) {
     const { ES: E } = env.spawn();

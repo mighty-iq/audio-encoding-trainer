@@ -20,7 +20,7 @@ It runs in the browser, on phones and desktops, offline, and keeps all your data
   to bring your progress along, and lists what is saved for playing offline. Earshot offers it once, after two sessions.
 - New versions start the next time you open Earshot, or when you tap Update now, and never during a session.
 - The phone's Back button goes one screen up instead of closing the app, and pauses a set.
-- A backup imported on a device that you have already used keeps the levels with more practice behind them.
+- After you import a backup on a device that you have already used, a few new answers no longer outweigh weeks of training.
 
 ## What's new in 1.2
 - **Surprises, opt-in**: keep hold of a voice when something loud cuts in, as an ambulance, a car horn, a tray of

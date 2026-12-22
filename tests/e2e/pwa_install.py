@@ -293,10 +293,13 @@ def check_kinds(c, browser, base):
     page.goto(base + '/?app')
     H.wait_ready(page)
     c.eq([page.evaluate('() => [ES.core.router.current().name, location.search, location.hash]'), page.get_by_role('button', name='Continue').count(), page.get_by_role('button', name='Start listening').count()],
-         [['install', '', '#install'], 1, 0], '?app opens the page and leaves the address; the welcome over it says Continue, not Start listening')
+         [['install', '?app', '#install'], 1, 0], '?app opens the page; the welcome over it says Continue, not Start listening')
     page.get_by_role('button', name='Continue').click()
     page.wait_for_timeout(200)
     c.eq(page.evaluate('() => [ES.core.router.current().name, ES.ui.session.active()]'), ['install', False], 'and Continue stays on it')
+    c.eq(page.get_attribute('[data-app-address]', 'href') if page.locator('[data-app-address]').count() else base + '/?app', base + '/?app', 'the address on the page leads back to it')
+    go(page, 'home')
+    c.eq(page.evaluate('() => [location.search, location.hash]'), ['', '#home'], 'and the query goes with the page')
     page.context.close()
     # an open session does not move with a backup, and the page says so (RV121b claims L10)
     t = tab(browser, IPHONE, n=2, size=(390, 844))
@@ -321,7 +324,7 @@ def check_kinds(c, browser, base):
     P.open_app(page, H.file_url('index.html') + '#install')
     text = page.inner_text('.app-page')
     c.ok('already works without internet' in text and 'github.io' in text and 'New versions' not in text, 'file://: names the web address to install from', text[:300])
-    c.eq(page.get_attribute('[data-app-address]', 'href'), page.evaluate('() => ES.core.install.SITE'), 'file://: the link is the released address')
+    c.eq(page.get_attribute('[data-app-address]', 'href'), page.evaluate('() => ES.core.install.SITE') + '?app', 'file://: the link is the released address')
     page.context.close()
     # the phone's status bar takes the colour of the theme on screen
     t = tab(browser, ANDROID, scheme='dark')
@@ -518,7 +521,8 @@ def check_installed(c, browser, base):
     go(t.page, 'settings')
     c.eq(t.page.inner_text('[data-app-summary]'), 'Installed. It opens and plays without internet.', 'and Settings says that it plays without internet')
     t.page.evaluate("() => { const s = ES.core.pwa.state, w = ES.core.pwa.state(); ES.core.pwa.state = () => Object.assign({}, w, { missing: ['audio/x.js'] }); ES.core.router.go('home'); ES.core.router.go('settings'); ES.core.pwa.state = s; }")
-    c.eq(t.page.inner_text('[data-app-summary]'), 'Installed. It opens without internet; its sounds are being saved.', 'but not while a pack is still missing')
+    n = t.page.evaluate('() => ES.core.pwa.state().lazy')
+    c.eq(t.page.inner_text('[data-app-summary]'), f'Installed. It opens without internet; {n - 1} of {n} sound packs are saved.', 'but not while a pack is still missing')
     t.page.context.close()
 
 

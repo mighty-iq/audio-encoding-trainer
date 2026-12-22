@@ -148,7 +148,7 @@
   /** One line for Settings. */
   function summary() {
     var e = env(), k = kind(e), S = ES.core.pwa.state();
-    var t = k === 'installed' ? 'Installed.' + (S.saved && S.missing && !S.missing.length ? ' It opens and plays without internet.' : S.saved && S.missing ? ' It opens without internet; its sounds are being saved.' : '')
+    var t = k === 'installed' ? 'Installed.' + (S.saved && S.missing && !S.missing.length ? ' It opens and plays without internet.' : S.saved && S.missing ? ' It opens without internet; ' + (S.lazy - S.missing.length) + ' of ' + S.lazy + ' sound packs are saved.' : '')
       : k === 'inapp' ? 'Open Earshot in your browser first; there it can be installed.'
       : k === 'file' ? (e.test ? 'This test page cannot be installed; the released Earshot can.' : (e.protocol === 'file:' ? 'This file already works without internet; the' : 'The') + ' web version can be installed.')
       : phone(e) ? 'Put it on your home screen: full screen, and without internet.' : 'In its own window, and without internet.';

@@ -101,7 +101,7 @@ def main():
             took = take_new(u.page)
             c.ok(took and P.until(lambda: u.page.evaluate('() => ES.VERSION') == new, timeout=15), f'its notice brings {new}')
             H.close_sheets(u.page)
-            c.eq(u.page.evaluate('() => [ES.core.router.current().name, location.search]'), ['install', ''], 'and the page the link was for')
+            c.eq(u.page.evaluate('() => [ES.core.router.current().name, location.search]'), ['install', '?app'], 'and the page the link was for')
 
             server.stop()
             server = None

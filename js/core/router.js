@@ -65,11 +65,15 @@
       }
     }
   }
+  /** The page Earshot as an app keeps `?app` in the address while it is open, so that an address copied from the bar
+      leads back to it (start(), below). */
+  function wantsApp(l) { return /[?&]app(?:[=&]|$)/.test(l.search || ''); }
   function mirror(name) {
     if (!mirrorOk || !win.location) return;
     try {
-      var h = '#' + name;
-      if (win.location.hash === h) return;
+      var l = win.location, h = '#' + name, web = /^https?:$/.test(l.protocol || ''), app = web && wantsApp(l), want = web && name === 'install';
+      if (l.hash === h && app === want) return;
+      if (app !== want) h = l.pathname + (want ? '?app' : '') + h;
       // the entry keeps its state: js/core/backkey.js marks its own entry there
       if (win.history && typeof win.history.replaceState === 'function') win.history.replaceState(win.history.state, '', h);
       else win.location.hash = h;
@@ -147,21 +151,12 @@
       if (name && (!cur || cur.name !== name) && linkable(name)) go(name, {});
     });
   }
-  /** `?app` leads to the page Earshot as an app, once (it leaves the address). A returning player's browser opens the
-      version it has saved: 1.2.0 does not know #install and writes #home over it, but its Reload keeps a query, so the
-      new version still knows where the link led (RV121b claims M2). */
-  function fromQuery() {
-    try {
-      var l = win.location;
-      if (!l || !/[?&]app(?:[=&]|$)/.test(l.search || '')) return '';
-      win.history.replaceState(win.history.state, '', l.pathname + l.hash);
-    } catch (e) { /* a page without an address of its own */ }
-    return 'install';
-  }
-
-  /** First screen: a deep link (?app, #settings) when it names a linkable screen, else `fallback`. */
+  /** First screen: a deep link (?app, #settings) when it names a linkable screen, else `fallback`. `?app` leads to the
+      page Earshot as an app. A returning player's browser opens the version it has saved: 1.2.0 does not know #install
+      and writes #home over it, but its Reload keeps a query, so the new version still knows where the link led
+      (RV121b claims M2). */
   function start(fallback) {
-    var name = fromQuery() || fromHash();
+    var name = win.location && wantsApp(win.location) ? 'install' : fromHash();
     return go(name && linkable(name) ? name : fallback || 'home', {}, { reset: true });
   }
 

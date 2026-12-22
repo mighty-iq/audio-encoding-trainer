@@ -14,16 +14,17 @@
     return U.svg('svg', { class: 'ico-share', viewBox: '0 0 24 24', role: 'img', 'aria-label': 'a square with an arrow pointing up' }, [
       U.svg('path', { d: 'M12 14V3M8 7l4-4 4 4M8 10H5v11h14V10h-3' })]);
   }
-  /** This copy's own address on the web, else the released one's. */
+  /** The address of this page on the web (this copy's own, else the released one's): ?app leads back here, also through
+      an older version (js/core/router.js). */
   function address() {
     var e = I().env();
-    if (I().onSite(e)) { try { return win.location.origin + win.location.pathname.replace(/index\.html$/, ''); } catch (x) { /* below */ } }
-    return I().SITE;
+    if (I().onSite(e)) { try { return win.location.origin + win.location.pathname.replace(/index\.html$/, '') + '?app'; } catch (x) { /* below */ } }
+    return I().SITE + '?app';
   }
   function addressRow() {
     var a = address();
     return U.el('div', { class: 'row app-address' }, [
-      U.el('a', { href: a, target: '_blank', rel: 'noopener noreferrer', class: 'mono', 'data-app-address': '' }, a.replace(/^https?:\/\//, '').replace(/\/$/, '')),
+      U.el('a', { href: a, target: '_blank', rel: 'noopener noreferrer', class: 'mono', 'data-app-address': '' }, a.replace(/^https?:\/\//, '')),
       ES.ui.button('Copy the address', { small: true, attrs: { 'data-copy-address': '' }, onClick: function () { ES.ui.copyText(a, { title: 'Earshot’s address', toast: 'Address copied' }); } })]);
   }
 
@@ -44,9 +45,9 @@
       return [steps([
         ['Tap ', shareIcon(), ' ', b('Share'), '. If you don’t see it, open the page menu beside the address first.'],
         ['Scroll down and tap ', b('Add to Home Screen'), '. Not in the list? Tap Edit Actions at its end.'],
-        ['Tap ', b('Add'), '. If you see ', b('Open as Web App'), ', leave it on.'],
+        ['If you see ', b('Open as Web App'), ', leave it on. Then tap ', b('Add'), '.'],
         'Open Earshot from your home screen once while you are online and give it a minute: it saves itself for use without internet.']),
-        para('If your browser has no Add to Home Screen, open this page in Safari.', 'hint')];
+        para('If your browser has no Add to Home Screen, open this page in Safari:', 'hint'), addressRow()];
     }
     if (k === 'inapp') {
       return [para('You are inside ' + e.app + '. Its browser cannot install apps, and it may lose your progress. Open Earshot in your own browser (menu → Open in browser), then come back to this page there.'), addressRow()];
@@ -56,7 +57,7 @@
         : (e.protocol === 'file:' ? 'This copy is a single file and already works without internet.' : 'This copy is a single file, opened from the web: downloaded, it works without internet.') +
           ' The web version installs as an app: open its address in your phone’s browser.'), addressRow()];
     }
-    return (ph ? [para(['Open your browser’s menu (the three dots) and choose ', b('Install app'), ', ', b('Install'), ' or ', b('Add to Home screen'), ', whichever it has.' +
+    return (ph ? [para(['Open your browser’s menu (the three dots) and choose ', b('Install app'), ', ', b('Install'), ' or ', b('Add to Home screen'), ', whichever it has (in Edge: Add to phone).' +
         (I().menuOnly(e) ? '' : ' When the browser offers it by itself, an Install button appears here.')])]
       : [para('When your browser offers it, an Install button appears here; Chrome and Edge also have one at the end of the address bar. A browser that cannot install web apps plays the same Earshot on this page.')])
       .concat([para('Already installed? Open it from your ' + (ph ? 'home screen.' : 'apps.'), 'hint')], ph ? [] : phoneToo());
@@ -71,7 +72,7 @@
       return [para('This app keeps its own progress, apart from Safari and other browsers. To bring over what you did there:'), steps([
         ['Open Earshot in the browser you used before (Safari, for most): ', b('Settings › Your data › Export backup'), '. Save the file or copy the text.'],
         ['Come back here and import it.', U.el('span', { class: 'app-act' }, ES.ui.button('Import backup', { small: true, attrs: { 'data-app-import': '' }, onClick: function () { D.importBackup(); } }))]]),
-        para('The backup is added to what is already here. Where you trained the same thing in both, the levels with more practice behind them stay. ' + own, 'hint')];
+        para('The backup is added to what is already here. Where you trained the same thing in both, your newer levels count once there is enough practice behind them; until then the older ones do. ' + own, 'hint')];
     }
     var safari = !/\b(?:CriOS|FxiOS|EdgiOS|OPiOS|OPT|DuckDuckGo)\b/.test(e.ua || ''), some = I().carries();
     return [para('On iPhone and iPad the app keeps its own progress, apart from the browser. ' + (some ? 'Yours stays here until you carry it over:' : 'You have none to move yet, so add the app now and train there.')),
