@@ -1,4 +1,31 @@
-# Release verification 1.2.0 (every line checked against the built files)
+# Release verification 1.2.1 (on top of 1.2.0, whose table follows unchanged)
+
+Release candidate: version 1.2.1 on `build`, app code at 11b91b9 · checked 2026-12-22 UTC by the lead, from an independent
+review of the change and its re-check (docs/dev/reviews/RV121-install.md: 2 high, 7 medium and 8 low findings, all closed
+or kept on purpose; the re-check's 4 new ones closed too) and the runs named here.
+Unchanged since 1.2.0 (fa74bc2): js/audio, js/engine, data, audio. So the sound, the levels, the items, the fixed sets and
+the measurements are those of the 1.2.0 table below.
+
+| Requirement (standing rules, 21 December 2026) | Where / how verified | Result |
+|---|---|---|
+| A permanent entry in the app | Settings › App › Earshot as an app, for every kind of page (Android, iPhone, installed, computer, another app's browser, file); Home lists Install while Earshot runs in a browser that can install it; pwa_install.py "kinds" | pass |
+| An install button where the browser provides one | the browser's event is kept, its own bar held back, the button opens its dialog once; accepted, dismissed and installed each say so ("install") | pass in Chromium; **a real phone: not checked yet** |
+| The Add to Home Screen steps for iPhone | the steps of Apple's guide (R21), with the share sign and the way to it in newer Safari; none on Android or a computer ("kinds") | pass as text; **a real iPhone: not checked yet** |
+| One offer between sessions after two finished sessions, never during one, never a second time | "offer": none after one session, between sets, or for a session left in the middle; it comes with the second session's results; Not now, a reload, a started session and Delete everything never bring it back; not under the welcome | pass |
+| The installed app works offline | pwa.py: the app and a pack load with the server gone; an installed app saves its sounds unasked; the page counts what is saved and what is left in MB as data/packs.js has it ("worker", "installed") | pass in Chromium; **airplane mode on a phone: not checked yet** |
+| A new version starts at the next launch or on Update now, never during a session | "worker" and "rv121": closed and opened again; back after 30 minutes in the background; Update now, also during a background save and with Back pressed at once; nothing between the sets of a session or on a screen with something typed; the app is covered while the version starts | pass |
+| iPhone players are told about the separate storage, with the backup steps | on the page in Safari (before the install steps when there is progress to move) and in the installed app, whose first welcome leads there; a backup exported in one and imported in the other brings every session ("move") | pass |
+| No store, no APK, no name of the owner | web app only; manifest and page name Earshot and the Chimera community; the only address is the Pages one | pass |
+| Installing on a real phone is on the release checklist | the 1.2.1 checklist page: install, offline, Back, the offer, an iPhone | on the list |
+
+Also new and tested: the phone's Back goes one screen up, closes a sheet, pauses a set or a Lab check-in and leaves from Home
+(with the browser's own Back button, several times in a row without a touch: "realback"); no sound starts under Pause while
+sounds load; lasting storage is asked for once installed; the phone's status bar follows the theme.
+
+Runs: unit 665/665 on 11b91b9 in a clean worktree; browser suites `--all` on f1b0b35 1,961/1,962 checks and 16/16 other owners' suites (4,471 s); the one failure, a record left behind by Delete everything, is fixed in c6a787d (shell_ui, shell_storage and shell_store12 68/68 there); on the release commit 1c30765 `pwa.py` 70/70 and `pwa_install.py` 253/253, and the unit tests accept its sw.js with --release; a player on the released 1.2.0 (fa74bc2) gets this commit through 1.2.0's own Reload notice in 1.7 s with every session kept, and it then opens offline; guide facts 638/638, 53 pages, 140 https links;
+privacy check on every push.
+
+## Release verification 1.2.0 (every line checked against the built files)
 
 Release candidate: version 1.2.0 on `build`, app code at 695c8ec (release files built from it) · checked 2026-12-18 UTC
 by the lead from the independent reviews of 1f874b8 (docs/dev/reviews/RV12-code.md, RV12-claims.md, RV12-science.md,
@@ -10,7 +37,7 @@ unsupported rungs on two seeds; R14 items rows within target; surprise sims with
 scored slots; Conversation surprise responder 0.259 pooled); parity = tests/unit/parity.test.mjs (in unit); guide
 facts = `python3 tools/build-pdf.py --facts --code <commit>` (626/626 against 695c8ec).
 
-## Fixed for every new tool (standing rules)
+### Fixed for every new tool (standing rules)
 | Requirement | Where / how verified | Result |
 |---|---|---|
 | Chimera pop-up on open: full welcome first launch, light one-tap later, clickable https://discord.gg/chmr in a new tab | js/core/chimera.js; first launch's "Start listening" now starts the first set (the × goes Home); RV12-play: full welcome once, light card on 22 later opens; e2e shell | pass |
@@ -38,7 +65,7 @@ facts = `python3 tools/build-pdf.py --facts --code <commit>` (626/626 against 69
 | Privacy: commits noreply + UTC, no session links, pre-push check, nothing about the owner | tools/privacy_check.py on every push; three unpushed histories were rewritten before a push (a brief with a container path, a review with a simulated clock written as UTC, a requests line with a local clock); exports carry no locale or timezone | pass |
 | Visual concept of its own; phone and desktop screenshots looked at | the 1.1 look; event-trial layout suite at 360×640, 390×844, 640×360 and 1366×768, light and dark (shell_evlayout 166/166), screenshots looked at by fixT12 and the re-check | pass |
 
-## Owner's instructions (BRIEF.md)
+### Owner's instructions (BRIEF.md)
 | Instruction | Where / how verified | Result |
 |---|---|---|
 | (1.0, 1.1) every earlier instruction | the 1.1 table (git history of this file) still holds; the 1.1 features are unchanged or extended | pass |

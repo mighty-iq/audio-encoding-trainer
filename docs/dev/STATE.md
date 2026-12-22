@@ -1,42 +1,40 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-22 14:47 UTC
+Updated: 2026-12-22 15:14 UTC
 
 ## Phase
-1.2.1 is built, reviewed and pushed to `build` (c6a787d); release files and the release gate are next. 1.2.0 is live on
-`main` (fa74bc2). Reason for 1.2.1: the standing rules gained one line on 21 December 2026: every tool can be installed on a
-phone, and the app itself offers it. The audit of 1.2.0: manifest, icons, offline worker and whole-version updates met; no
-entry, button, iPhone steps or offer in the app, no word on the iPhone app's own record; and an update could be offered
-between two sets of a running session.
+**1.2.1 is a release candidate on `build`, waiting for the owner's yes.** 1.2.0 is live on `main` (fa74bc2). 1.2.1 exists
+because the standing rules gained one line on 21 December 2026: every tool can be installed on a phone, and the app itself
+offers it. New: Settings > Earshot as an app (js/core/install.js, js/ui/screens/install.js), one offer after two finished
+sessions, notices only between sessions, a safe Update now (js/core/pwa.js, `stop` in sw.js), the phone's Back
+(js/core/backkey.js: one history entry per step back, added only after a tap), no sound under Pause while sounds load.
 
-Done: Settings > Earshot as an app (js/core/install.js, js/ui/screens/install.js), one offer after two finished sessions,
-notices only between sessions, a safe Update now (js/core/pwa.js, sw.js `stop`), the phone's Back (js/core/backkey.js: one
-history entry per step back, added only after a tap), no sound under Pause while sounds load. Review RV121 (2 high, 7
-medium, 8 low) and its re-check (4 new) closed. Guide, README, post (docs/dev/announcement-1.2.1.md), version 1.2.1.
-Still to do: the last browser suites, VERIFY's numbers, guide rebuild, single file, sw.js, checklist page, then the owner's
-yes for `main`.
+Release day (after the yes): if it is not 22 December 2026 (UTC), move the two dates in docs/guide/guide.html, rebuild the
+guide, commit (the guide is not in sw.js, so nothing else changes); `git fetch`; fast-forward `main` to `build` from
+/tmp/wt-push; watch the Pages run; check the live About and #install; send the post.
 
-## What 1.2.0 is made of
-- App code 695c8ec (version 1.2.0). Release files: earshot.html, 31.40 MB (4f1a739); sw.js, 203 files and 19 lazy
-  packs, version 6ac5d6d7aff7 (71313a0); docs/Earshot-Guide.pdf, 53 pages, dated 21 December 2026; the announcement,
-  1,843 characters (docs/dev/announcement.md).
-- The table of every fixed requirement and owner instruction: docs/dev/VERIFY.md.
+## What 1.2.1 is made of
+- App code 11b91b9 (version 1.2.1). Release files: earshot.html, 31.45 MB (93c08d1); sw.js, 206 files and 19 lazy packs,
+  version 2f678b9c01d2 (1c30765); docs/Earshot-Guide.pdf, 53 pages, dated 22 December 2026; the post, 797 characters
+  (docs/dev/announcement-1.2.1.md). js/audio, js/engine, data and audio are those of 1.2.0.
+- The table of every requirement: docs/dev/VERIFY.md (1.2.1 first, 1.2.0 below it).
 
-## Last verified (on 695c8ec unless said otherwise)
-- Unit 659/659 in a clean worktree; browser suites `--all` 1,962/1,962 checks and 15/15 other owners' suites;
-  `pwa.py --release` 67/67; the single file loads from disk at 360×740 and 1280×800 without errors, playtest off.
-- Guide facts 626/626; 138 https links; PDF dates in UTC; no clock time in any figure.
-- Re-check of the fix round (6dc705b): 48 of 49 high and medium findings closed; B-07 partly (half-strength calibration).
-- Nobody has listened to the surprises yet: how they sound, the feel on a real phone and whether it is fun are unchecked.
+## Last verified
+- Unit 665/665 (11b91b9, clean worktree); browser suites `--all` on f1b0b35 1,961/1,962 and 16/16, the one failure fixed
+  in c6a787d; on the release commit 1c30765 pwa.py 70/70, pwa_install.py 253/253 (with the browser's own Back button); a
+  player on 1.2.0 gets 1.2.1 with every session kept; the single file opens from disk at 360×740 and 1280×800.
+- Review RV121 (2 high, 7 medium, 8 low) and its re-check (4 new) closed: docs/dev/reviews/RV121-install.md.
+- Unchecked by any person: installing on a real Android phone and on an iPhone, airplane mode there, Back there; and still
+  from 1.2.0 how the surprises sound.
 
 ## Running subagents
 None. Briefs are in docs/dev/briefs/v1.2/, progress notes in docs/dev/progress/, owner-to-owner requests in
-docs/dev/requests.md. Reviews: docs/dev/reviews/RV12-*.md, FRESH-12.md, FRESH-12b.md.
+docs/dev/requests.md. Reviews: docs/dev/reviews/RV121-install.md, RV12-*.md, FRESH-12.md, FRESH-12b.md.
 
 ## Next three steps
-1. Read the owner's playtest, listening or checklist answers when they come (into BRIEF.md word for word).
-2. A 1.2.1 if someone's ears or phone find something wrong; surprises are the first thing to listen to.
-3. Plan 1.3 from docs/dev/PLAN-v1.3-backlog.md (C-01 to C-09) when the owner asks.
+1. The owner's yes, then the release day steps above.
+2. The owner's phone checks (checklist page) and ears for the surprises; answers go into BRIEF.md word for word.
+3. Plan 1.3 from docs/dev/PLAN-v1.3-backlog.md (C-01 to C-11) when the owner asks.
 
 ## Rules that outlive the release
 - The offline file leaves out the web-only packs (conversation2, music, scenes, rooms2) and says so; size warning 32.0 MB.
@@ -47,8 +45,9 @@ docs/dev/requests.md. Reviews: docs/dev/reviews/RV12-*.md, FRESH-12.md, FRESH-12
 
 ## Open questions
 - D9 melody (lilt) stays behind its gate unless the owner's blind check passes (R11).
-- The owner may rename the repository: the Pages address changes with it, and the guide and announcement need a rebuild.
-- Single file 31.40 MB: watch for a report from a real phone about load time and memory.
+- The owner may rename the repository: the Pages address changes with it, and the guide, the post and SITE in
+  js/core/install.js need a rebuild.
+- Single file 31.45 MB: watch for a report from a real phone about load time and memory.
 - One person's recovery after surprises cannot be read within weeks at 1.2's surprise rates; the verdict needs pooled
   exports, and no viewer for them exists yet (C-05).
 - Known and logged: Edge a little easy (up to +0.03 over its target); Crowd's loudness dial drifts up for simulated
@@ -68,3 +67,6 @@ docs/dev/requests.md. Reviews: docs/dev/reviews/RV12-*.md, FRESH-12.md, FRESH-12
   subsets only (tests/sim/cmudict-subset.dict).
 - Full-strength B-07 calibration: non-learner drift +0.57 steps and one R16 seed failed → half strength until B-09.
 - A recovery verdict for one player from training rows: 0 of 24 simulated players in 10 weeks → counts, pooled verdicts.
+- Back with one history entry added again after every Back → browsers step over entries added without a tap, the second
+  Back closed the app; `history.back()` in a test does not show it → one entry per step, real Back button in the test.
+- Asking the old service worker anything after skipWaiting → it stays in charge (0 of 5 hand-overs in 20 s) → silence.
