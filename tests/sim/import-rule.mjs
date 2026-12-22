@@ -62,17 +62,18 @@ for (const type of TYPES) {
         const [ex, id] = k.split('.'), a = first[k], d = two.ES.engine.dialDef(ex, id);
         if (!a || !d || !S.dials[k]) return;
         const age = (x) => Math.sqrt(x.s * x.s + (d.drift * 4) ** 2 * Math.min(30, Math.max(0, (now - x.at) / DAY)));
-        rows.push({ c, th: SIM.trueTheta(S, ex, ex, d, now), a, b, wa: 1 / age(a) ** 2, wb: 1 / age(b) ** 2 });
+        // numbers only: an object of a device would keep its whole window in memory
+        rows.push({ c, th: SIM.trueTheta(S, ex, ex, d, now), am: a.m, an: a.n, bm: b.m, bn: b.n, wa: 1 / age(a) ** 2, wb: 1 / age(b) ** 2 });
       });
     }
   }
 }
 const RULES = {
-  'the newer one (1.2.0)': (r) => r.b.m,
-  'the first device': (r) => r.a.m,
-  '60 answers or half': (r) => (r.b.n >= 60 || r.b.n * 2 >= r.a.n ? r.b.m : r.a.m),
-  'half (1.2.1)': (r) => (r.b.n * 2 >= r.a.n ? r.b.m : r.a.m),
-  'weighted by certainty': (r) => (r.wa * r.a.m + r.wb * r.b.m) / (r.wa + r.wb)
+  'the newer one (1.2.0)': (r) => r.bm,
+  'the first device': (r) => r.am,
+  '60 answers or half': (r) => (r.bn >= 60 || r.bn * 2 >= r.an ? r.bm : r.am),
+  'half (1.2.1)': (r) => (r.bn * 2 >= r.an ? r.bm : r.am),
+  'weighted by certainty': (r) => (r.wa * r.am + r.wb * r.bm) / (r.wa + r.wb)
 };
 const mean = (f, q) => (q.length ? q.reduce((s, r) => s + Math.abs(f(r) - r.th), 0) / q.length : NaN).toFixed(2).padStart(6);
 console.log(`Mean distance from the true threshold (dial units), ${N * TYPES.length} players, ${W} days on the first device; columns: days on the second`);

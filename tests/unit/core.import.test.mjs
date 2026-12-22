@@ -71,8 +71,12 @@ export const tests = {
     assert.deepEqual([sea.goal, sea.start], ['crowd', T0 + 2 * DAY], 'the season keeps its goal and its first day');
     // the other window answers one more question from the evening's state and saves it: the weeks stay
     state.dials['far.noise'] = dial(-1.5, 9, T0 + 43 * DAY, 2);
+    const heard = [];
+    second.hooks.on('store:changed', (ev) => heard.push(ev.key + ' ' + ev.source));
     second.core.store.set('learner', state);
     check(app.store.peek('learner'), 'after an answer in a window that has not met the import');
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(heard, ['learner local', 'learner remote'], 'its save met the import before the storage event: the window is told all the same');
   },
   async 'the other way round: the evening\'s backup into the six weeks changes no estimate and adds its session'(ES0, assert, env) {
     const old = await device(env, weeks()), app = await device(env, evening()), backup = JSON.stringify(app.store.exportAll());

@@ -158,6 +158,13 @@
   }
   function emitStatus() { ES.hooks.emit('store:status', status()); }
   function changed(key, source) { ES.hooks.emit('store:changed', { key: key, source: source }); }
+  /** Another tab's write was taken in while reading or saving, before its storage event came (which then has nothing new
+      to say): announced a moment later, never in the middle of the read or the save (RV121b code N-1). */
+  var untold = {};
+  function took(key) {
+    if (untold[key] || typeof win.setTimeout !== 'function') return;
+    untold[key] = win.setTimeout(function () { delete untold[key]; changed(key, 'remote'); }, 0);
+  }
 
   var newerRecs = {};
   /** What a migration needs besides the record: the learner's v1 → v2 step reads the log (this device's by default). */
@@ -292,7 +299,7 @@
     if (raw === baseRaw[key]) return;
     if (raw == null) { freshen(key); return; }
     var env = parseEnv(raw);
-    if (env) receive(key, raw, env);
+    if (env && receive(key, raw, env)) took(key);
   }
   /** A deep copy of the record (defaults when missing). */
   function get(key) { refresh(key); return U.copy(entry(key).rec); }
@@ -316,6 +323,7 @@
           var merged = SC.mergeRecord(key, baseFor(key, theirs), e.rec, trec, { oursNewer: true });
           e = cache[key] = { rev: nextRev(key, e.rev, theirs.rev), at: Date.now(), by: TAB, rec: merged };
           parent = idOf(theirs); remember(key, parent, raw);
+          took(key);
         }
       }
     }
