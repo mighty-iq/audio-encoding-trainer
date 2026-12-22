@@ -19,9 +19,11 @@
     realAvailable = I.realAvailable, exInfo = I.exInfo, labInfo = I.labInfo, focusLevel = I.focusLevel, levelText = I.levelText,
     pbText = I.pbText, fallbackEntry = I.fallbackEntry, needsTutorial = I.needsTutorial;
   function E() { return ES.engine; }
-  /** The engine's learner follows the stored record (other tabs may have trained); call outside sets. */
+  var behind = false;                                             // another tab changed the learner's record during a set
+  /** The engine's learner follows the stored record (other tabs may have trained or imported a backup); call outside sets. */
   function syncLearner() {
     var L = E().learner;
+    behind = false;
     if (L && typeof L.load === 'function') { try { L.load(store().get('learner')); } catch (e) { report('learner load', e); } }
   }
   /** Weekly Night Out and other replays of fixed items never teach the learner (RV M8): learn:false on the session
@@ -55,8 +57,6 @@
   }
 
   function active() { return !!(S && !S.done); }
-  /** Left waiting for longer than a reload would keep it (session-store.js RESUME_MS): RV121 L4. */
-  function expired() { var r = store().peek('session'); return active() && !ES.ui.inSet && !!(r && r.at) && Date.now() - r.at > SS.RESUME_MS; }
   function state() { return S; }
   function currentSet() { return S ? S.sets[S.setIndex] : null; }
 
@@ -308,6 +308,7 @@
     ES.ui.inSet = false;
     var learns = !set.demo && !noLearn(set);
     if (learns) saveLearner();
+    if (behind) syncLearner();                                    // RV121b code I-3: the next set starts from what the other tab brought
     // set:done first: the game raises 'pb' from its handler; the log then records it (the plateau check reads pb).
     ES.hooks.emit('set:done', { set: entry, index: set.index, session: S.id, results: set.results.slice(), demo: !!set.demo, partial: partial });
     set.pb = !partial && (set.pb || !!entry.pb);
@@ -450,11 +451,11 @@
       if (was && cur && ['play', 'results', 'tutorial'].indexOf(cur.name) >= 0) ES.core.router.go('home', {}, { reset: true });
       return;
     }
-    if (ev && ev.source !== 'local' && (ev.key === 'learner' || ev.key === '*') && !ES.ui.inSet) syncLearner();
+    if (ev && ev.source !== 'local' && (ev.key === 'learner' || ev.key === '*')) { if (ES.ui.inSet) behind = true; else syncLearner(); }
   });
   ES.hooks.on('app:ready', function () { syncLearner(); restore(); });
 
-  ES.ui.session = { supports: { plan: true, make: true, pin: true, learn: true, resume: true, flow: true, mode: true }, active: active, expired: expired, state: state, start: start, pauseEvents: pauseEvents, eventsOff: eventsOff, tense: tense,
+  ES.ui.session = { supports: { plan: true, make: true, pin: true, learn: true, resume: true, flow: true, mode: true }, active: active, state: state, start: start, pauseEvents: pauseEvents, eventsOff: eventsOff, tense: tense,
     beginSet: beginSet, afterTutorial: afterTutorial, currentSet: currentSet, exInfo: exInfo, makeTrial: makeTrial, scorer: scorer,
     plainScorer: plainScorer, record: record, skip: skip, replaceTrial: replaceTrial, levelText: levelText, finishSet: finishSet,
     endSetEarly: endSetEarly, next: next, finish: finish, failKind: failKind, abandon: abandon, resume: resume, restore: restore, persist: persist,

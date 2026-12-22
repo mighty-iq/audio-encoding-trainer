@@ -8,7 +8,7 @@
   away    a long time away: the results stay, a session that waited for more than 12 hours stays (L4); 30 minutes; the
           notice at 200 % zoom (play L2);
   move    the iPhone move: a diary is something to move (play M1), training in the app before the import costs nothing
-          (play H1), the welcome's two ways weigh the same, "is being added" does not stay for ever (play L4).
+          (play H1), a window in a set takes nothing of the import back (code I-3), the welcome's two ways weigh the same, "is being added" does not stay for ever (play L4).
   tools/with-browser.sh python3 tests/e2e/pwa_rv121b.py [--held] [part ...]"""
 import contextlib
 import json
@@ -71,6 +71,15 @@ def check_offer(c, browser, base):
     page.evaluate("() => window.dispatchEvent(new Event('appinstalled'))")
     page.wait_for_timeout(300)
     c.eq(page.inner_text('#toasts').strip(), '', 'L7: installed meanwhile: no note about it between two sets')
+    page.evaluate('() => { ES.ui.session.next(); }')
+    I.play_set(page, 2)
+    c.eq(page.inner_text('#toasts').strip(), '', 'L7: nor on the results of the last set')
+    page.evaluate('() => { ES.ui.session.next(); }')
+    c.ok(P.until(lambda: 'Earshot is installed' in page.inner_text('#toasts'), timeout=5), 'play N1: but when the session is over', page.inner_text('#toasts'))
+    page.evaluate("() => { document.getElementById('toasts').textContent = ''; }")
+    I.go(page, 'home')
+    page.wait_for_timeout(300)
+    c.eq(page.inner_text('#toasts').strip(), '', 'play N1: once')
     page.context.close()
 
     for answer in ('dismissed', 'accepted'):
@@ -177,13 +186,16 @@ def check_away(c, browser, server, publish):
     page.evaluate("() => { ES.ui.session.start({ sets: [1, 2].map(() => ({ exId: 'crowd', trials: 2, packs: 'first', listen: false })) }); }")
     I.play_set(page, 2)
     page.evaluate("() => { ES.core.router.go('home', {}, { reset: true }); }")
-    c.eq([I.note(page, 'update').count(), page.evaluate('() => ES.ui.session.expired()')], [0, False], 'L4: a session that waits holds the notice back')
+    c.eq(I.note(page, 'update').count(), 0, 'L4: a session that waits holds the notice back')
     page.evaluate("() => { ES.core.store.update('session', (r) => { r.at -= 13 * 3600000; }); }")
     I.go(page, 'progress')
     I.go(page, 'home')
-    c.eq([page.evaluate('() => [ES.ui.session.expired(), ES.ui.session.active()]'), I.note(page, 'update').count(), page.locator('[data-resume-session]').count()], [[True, True], 1, 1],
-         'L4: after thirteen hours the notice comes, and Resume is still there')
-    c.eq(stays(), [1, 'home', False], 'L4: but nothing starts by itself while the session can still go on')
+    c.eq([page.evaluate('() => ES.ui.session.active()'), I.note(page, 'update').count(), page.locator('[data-resume-session]').count()], [True, 0, 1],
+         'code D-1: also after thirteen hours: Resume is there, and no notice that would end the session')
+    c.eq(stays(), [1, 'home', False], 'L4: and nothing starts by itself while the session can still go on')
+    page.evaluate('() => { ES.ui.session.abandon(); }')
+    I.go(page, 'progress')
+    c.eq(I.note(page, 'update').count(), 1, 'code D-1: once no session waits, the notice comes')
     page.set_viewport_size({'width': 180, 'height': 370})                 # a 360 px phone at 200 %
     I.go(page, 'about')
     edges = page.evaluate("() => Array.from(document.querySelectorAll('[data-banner=\"update\"] button')).map((b) => Math.round(b.getBoundingClientRect().right))")
@@ -218,7 +230,7 @@ def check_move(c, browser, base):
     t = H.Tab(ctx.new_page())
     page = t.page
     P.open_app(page, base + '/#install')
-    c.ok('the levels with more practice behind them stay' in page.inner_text('.app-page'), 'play H1: the page says what happens where both have trained')
+    c.ok('your newer levels count once there is half as much practice behind them' in page.inner_text('.app-page'), 'play H1: the page says what happens where both have trained')
     page.locator('[data-app-import]').click()
     page.locator('.sheet textarea').fill(json.dumps({'format': 'earshot-backup', 'records': weeks}))
     page.locator('[data-import-run]').click()
@@ -231,6 +243,27 @@ def check_move(c, browser, base):
     got = page.evaluate("() => { const L = ES.core.store.peek('learner'); return [L.dials['far.noise'].m, L.stage['crowd|focus'].s, L.dials['crowd.similar'].n >= 220]; }")
     c.eq(got, [2.8, 'random', True], 'play H1: and the next session goes on from there')
     c.ok(not t.errors, 'play H1: no page errors', [e['text'][:160] for e in t.errors][:3])
+    ctx.close()
+
+    # two windows on one record: one is in a set while the other imports the weeks
+    ctx = browser.new_context(viewport={'width': 412, 'height': 915}, user_agent=I.ANDROID, has_touch=True, is_mobile=True)
+    ctx.add_init_script("if (!localStorage.getItem('t.seen')) { " + H.preset(app) + " localStorage.setItem('t.seen', '1'); }")
+    one, two = H.Tab(ctx.new_page()), H.Tab(ctx.new_page())
+    P.open_app(one.page, base + '/')
+    P.open_app(two.page, base + '/')
+    one.page.bring_to_front()
+    one.page.evaluate("() => { ES.ui.session.start({ sets: [1, 2].map(() => ({ exId: 'crowd', trials: 3, packs: 'first', listen: false })) }); }")
+    H.wait_state(one.page, 'answer', 30000)
+    H.answer_current(one.page, True)
+    H.wait_state(one.page, 'feedback', 8000)
+    ok = two.page.evaluate("(b) => ES.core.store.importAll(b).ok", json.dumps({'format': 'earshot-backup', 'records': weeks}))
+    one.page.evaluate("() => { const b = document.querySelector('[data-next]:not([disabled])'); if (b) b.click(); }")
+    I.play_set(one.page, 2)
+    state = "(p) => { const L = p === 'store' ? ES.core.store.peek('learner') : ES.engine.learner.state; return [L.seed, L.dials['far.noise'].m, L.stage['crowd|focus'].s, L.dials['crowd.similar'].n >= 220]; }"
+    want = ['pold', 2.8, 'random', True]
+    c.eq([ok, two.page.evaluate(state, 'store'), one.page.evaluate(state, 'store')], [True, want, want], 'code I-3: answers in the other window take nothing of the import back')
+    c.eq(one.page.evaluate(state, 'engine'), want, 'code I-3: and its next set starts from the imported record')
+    c.ok(not one.errors and not two.errors, 'code I-3: no page errors', [e['text'][:160] for e in one.errors + two.errors][:3])
     ctx.close()
 
     t = I.tab(browser, I.IPHONE, n=0, seen=False, size=(390, 844), init=(I.STANDALONE_IOS,))

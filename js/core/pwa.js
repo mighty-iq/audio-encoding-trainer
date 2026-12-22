@@ -132,10 +132,10 @@
   }
   function between() {
     if (!free()) return false;
+    // while a session waits, however long: Home offers Resume, and a reload would end one that is older than 12 hours
+    // without a word (RV121b code D-1); the new version then comes with the next launch
     var s = ES.ui.session;
-    // a session left waiting for longer than a reload would keep it no longer holds anything up (RV121 L4)
-    if (s && typeof s.active === 'function' && s.active() && !(typeof s.expired === 'function' && s.expired())) return false;
-    return !BUSY[here()];
+    return !(s && typeof s.active === 'function' && s.active()) && !BUSY[here()];
   }
   var notes = {};                         // id → {spec, once, not, onShow, shown}
   /** A notice for the time between sessions (or null to drop it). spec() → the banner; onShow() may return false to
@@ -293,9 +293,7 @@
     }, function (e) { S.error = String(e && e.message || e); changed(); });
     doc.addEventListener('visibilitychange', function () {
       if (doc.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
-      // by itself only when no session waits at all: one left for longer than 12 hours is lost with a reload, and until
-      // then this page can still go on with it (the notice leaves that to the player)
-      if (S.waiting && hiddenAt && Date.now() - hiddenAt >= ES.core.pwa.AWAY_MS && between() && !ES.ui.session.active() && !covered() && CALM[here()] && !typing()) { applyUpdate(); return; }
+      if (S.waiting && hiddenAt && Date.now() - hiddenAt >= ES.core.pwa.AWAY_MS && between() && !covered() && CALM[here()] && !typing()) { applyUpdate(); return; }
       if (reg && !S.starting && !ES.ui.inSet && Date.now() - lastCheck > CHECK_MS) update();
     });
   }

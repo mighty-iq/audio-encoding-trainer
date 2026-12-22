@@ -1,96 +1,129 @@
-/* ES.core.storeSchema.fairImport — which side leads where a backup and this device's record both have something (1.2.1;
-   RV121b play H1). Pure. MIT licence.
-   The merge rules (store-schema.js, store-merge.js) are for two tabs, whose records share a past: there the newer write
-   of a dial or a stage is the better one. A backup may come from another device or, on an iPhone, from the browser into
-   the new home-screen app, and there "newer" can be four answers of a first evening against six weeks of training. So
-   the backup is prepared before the merge. Per dial, condition, events ladder and Trace record:
-     - the newer side leads when it rests on ENOUGH trials of its own, or on at least half as many as the other;
-     - otherwise the other side leads.
-   Per exercise the same rule over all its dials decides about what belongs together: the last answers, the breadth of
-   voices, answer formats, false alarms, error profile, scene changes. A stage of variety follows the newer side when that
-   has at least half of the other's trials (a step back stays one); otherwise the further stage stays reached. A season
-   with a goal stays with its goal and its first day.
-   How a choice is written down: where the backup leads, its entry gets a time just after this device's; where this
-   device leads, the entry leaves the copy of the backup. The merge, and every later save (which merges by the newer
-   time again), then keep it. What simply adds up (log, days, marks, heard items …) stays with the merge rules. */
+/* ES.core.storeSchema.apart / seasons — one record from two that went separate ways (1.2.1; RV121b play H1, code I-1 to
+   I-8). Pure. MIT licence.
+   The merge rules (store-schema.js, store-merge.js) are for two tabs, whose records share a past: the newer write of a
+   dial or a stage is the better one, and what adds up (log, training days, marks, heard items …) is joined. A backup may
+   also come from another device or, on an iPhone, from the browser into the new home-screen app. There "newer" can be
+   four answers of a first evening against six weeks of training.
+   Learner: a record's origin is its seed and the mark of the last import that joined two origins (imp). Where they differ
+   (SCHEMAS.learner.apart), mergeLearner (store-merge.js) hands its result to apart(). So an import (store.js) and a tab
+   that still holds the record from before one follow the same rule:
+     - Estimates, conditions and the Trace record: the newer side leads once at least half as many answers stand behind it
+       as behind the other; until then the other one leads. The same over all dials of an exercise for what belongs
+       together: the last answers, false alarms, error profile, talker voices.
+     - What was reached stays reached: every kind of scene change and live voice, the wider breadth, the higher answer
+       step, the higher rung of surprises, the further stage of variety. A stage counts as reached with REACHED answers
+       behind it (another schedule may simply start there). A rung and a stage give way to a step back that came later.
+     - A personal best counts when its side has at least half of the other's answers on that dial.
+     - The seed, and with it what is kept out of training and the schedule drawn from it, goes with the earlier first day,
+       unless that side has less than half of the other's answers.
+   Game: seasons() knows a season by its first moment. Every finished one keeps a card, numbered again by date when two
+   have the same number; the running season (one with a goal, else the one that began first) comes after the cards. */
 (function (ES) {
   'use strict';
   var U = ES.core.util, SC = ES.core.storeSchema;
-  var ENOUGH = { dial: 60, ex: 120, events: 40, boards: 12 };
-  var STAGES = ['blocked', 'runs', 'random'];
+  var REACHED = 80, STAGES = ['blocked', 'runs', 'random'], NONE = { n: 0, at: 0 };      // 80: two training days (stage.js GATE)
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function num(x) { x = +x; return isFinite(x) ? x : 0; }
+  function obj(x) { return U.isObj(x) ? x : {}; }
+  function day(d) { return num(Date.parse(d)); }
+  function later(a, b) { return day(b) > day(a) ? b : a; }
   /** 'crowd.tmr', 'crowd:base', 'crowd|focus', 'crowd' and its headphone context → 'crowd'. */
   function exOf(key) { return String(key).split(/[^A-Za-z]/)[0]; }
 
-  /** 'ours' or 'backup': who leads with {n, at} on each side. */
-  function lead(ours, backup, enough) {
-    var no = num(ours.n), nb = num(backup.n), newer = num(ours.at) > num(backup.at);     // is this device's the newer one?
-    var n = newer ? no : nb, other = newer ? nb : no;
-    return (n >= enough || n * 2 >= other) === newer ? 'ours' : 'backup';
+  /** Do n answers count beside those of the other side? */
+  function counts(n, other) { return num(n) * 2 >= num(other); }
+  /** Does a lead over b ({n, at})? */
+  function leads(a, b) {
+    var d = num(a.at) - num(b.at);
+    return !d ? num(a.n) >= num(b.n) : d > 0 ? counts(a.n, b.n) : !counts(b.n, a.n);
   }
-  function stageLead(ours, backup) {
-    var no = num(ours.n), nb = num(backup.n), newer = num(ours.at) > num(backup.at), n = newer ? no : nb, other = newer ? nb : no;
-    if (n * 2 >= other) return newer ? 'ours' : 'backup';
-    var so = STAGES.indexOf(ours.s), sb = STAGES.indexOf(backup.s);
-    if (so !== sb) return so > sb ? 'ours' : 'backup';
-    return num(ours.days) !== num(backup.days) ? (num(ours.days) > num(backup.days) ? 'ours' : 'backup') : no > nb ? 'ours' : 'backup';
+  function lead(a, b) { return leads(a, b) ? a : b; }
+  function stage(a, b) {
+    var d = STAGES.indexOf(a.s) - STAGES.indexOf(b.s), far = d > 0 ? a : b, low = d > 0 ? b : a;
+    if (!d || num(far.n) < REACHED) return lead(a, b);
+    return num(low.at) > num(far.at) && num(low.back) > num(far.back) ? low : far;
   }
-
-  /** Per exercise: trials over all dials and the time of the newest one. */
+  /** Surprises: a side came down when its history holds a higher rung than its own, or it was stopped since. */
+  function rung(a, b) {
+    var d = num(a.r) - num(b.r), high = d > 0 ? a : b, low = d > 0 ? b : a;
+    if (!d) return lead(a, b);
+    var down = num(low.sh) > num(high.at) || (Array.isArray(low.h) ? low.h : []).some(function (e) { return Array.isArray(e) && num(e[2]) > num(low.r); });
+    return down && num(low.at) > num(high.at) ? low : high;
+  }
+  /** Per exercise: answers over all dials and the time of the newest one. */
   function footing(dials) {
     var o = {};
-    Object.keys(U.isObj(dials) ? dials : {}).forEach(function (k) {
-      var d = dials[k], e = exOf(k);
-      if (!U.isObj(d)) return;
-      o[e] = o[e] || { n: 0, at: 0 };
-      o[e].n += num(d.n);
-      o[e].at = Math.max(o[e].at, num(d.at));
+    Object.keys(obj(dials)).forEach(function (k) {
+      var d = obj(dials[k]), e = exOf(k);
+      o[e] = { n: (o[e] || NONE).n + num(d.n), at: Math.max((o[e] || NONE).at, num(d.at)) };
     });
     return o;
   }
 
-  function learner(ours, backup) {
-    var out = U.copy(backup), fo = footing(ours.dials), fb = footing(backup.dials);
-    /** Settle every key that both sides have: decide(ours, backup, key) → 'ours' | 'backup'. */
+  /** Two learner records of different origin; out: their two-tab merge, settled here and returned. */
+  function apart(a, b, out) {
+    var fa = footing(a.dials), fb = footing(b.dials);
+    /** What decide(a's, b's, key) returns, for every key that both sides have; the rest stays as merged. */
     function settle(field, decide) {
-      var a = ours[field], b = out[field];
-      if (!U.isObj(a) || !U.isObj(b)) return;
-      Object.keys(b).forEach(function (k) {
-        if (U.badKey(k) || !has(a, k)) return;
-        if (decide(a[k], b[k], k) === 'ours') { delete b[k]; return; }
-        if (U.isObj(a[k]) && U.isObj(b[k]) && num(b[k].at) <= num(a[k].at)) b[k].at = num(a[k].at) + 1;
+      var x = obj(a[field]), y = obj(b[field]);
+      Object.keys(x).forEach(function (k) { if (!U.badKey(k) && has(y, k)) out[field][k] = U.copy(decide(x[k], y[k], k)); });
+    }
+    function byEx(x, y, k) { return leads(fa[exOf(k)] || NONE, fb[exOf(k)] || NONE) ? x : y; }
+    ['dials', 'cond', 'trace'].forEach(function (f) { settle(f, lead); });
+    ['recent', 'edge', 'fa', 'ep', 'tvoice'].forEach(function (f) { settle(f, byEx); });
+    settle('stage', stage);
+    settle('ev', rung);
+    settle('bday', later);
+    settle('breadth', function (x, y) { return Math.max(num(x), num(y)); });
+    settle('fmt', function (x, y, k) { return num(x.s) === num(y.s) ? byEx(x, y, k) : num(x.s) > num(y.s) ? x : y; });
+    settle('scn', function (x, y, k) {
+      var o = U.copy(byEx(x, y, k));
+      o.k = out.scn[k].k; o.d = later(x.d, y.d);                  // the kinds of both: joined already, like the live voices
+      return o;
+    });
+    settle('best', function (x, y, k) {
+      var na = obj(obj(a.dials)[k]).n, nb = obj(obj(b.dials)[k]).n;
+      return !counts(na, nb) ? y : !counts(nb, na) ? x : Math.max(num(x), num(y));
+    });
+    var all = function (f) { return Object.keys(f).reduce(function (n, e) { return n + f[e].n; }, 0); }, na = all(fa), nb = all(fb);
+    var early = num(a.first) > 0 && !(num(b.first) > 0 && num(b.first) < num(a.first));
+    var root = early ? (counts(na, nb) ? a : b) : counts(nb, na) ? b : a;
+    out.seed = root.seed;
+    if (U.isObj(root.assign)) out.assign = U.copy(root.assign);
+    if (num(a.imp) || num(b.imp)) out.imp = Math.max(num(a.imp), num(b.imp));
+    return out;
+  }
+
+  /** The seasons of two game records; out: their merge, settled here and returned. */
+  function seasons(a, b, out) {
+    var all = {}, taken = {}, twice = false, cards = {}, top = 0, sides = [a, b];
+    sides.forEach(function (r) {
+      Object.keys(obj(r.seasons)).forEach(function (i) {
+        var c = r.seasons[i], s = U.isObj(c) ? num(c.start) : 0;
+        if (U.badKey(i) || !s) return;
+        if (taken[i] !== undefined && taken[i] !== s) twice = true;
+        taken[i] = s;
+        if (!all[s] || num(c.at) > num(all[s].card.at)) all[s] = { card: c, i: +i };
       });
-    }
-    function byTrials(enough) { return function (a, b) { return U.isObj(a) && U.isObj(b) ? lead(a, b, enough) : 'backup'; }; }
-    function byExercise(a, b, k) {
-      var e = exOf(k), o = fo[e], t = fb[e];
-      return !t ? (o ? 'ours' : 'backup') : !o ? 'backup' : lead(o, t, ENOUGH.ex);
-    }
-    settle('dials', byTrials(ENOUGH.dial));
-    settle('cond', byTrials(ENOUGH.dial));
-    settle('ev', byTrials(ENOUGH.events));
-    settle('trace', byTrials(ENOUGH.boards));
-    settle('stage', function (a, b) { return U.isObj(a) && U.isObj(b) ? stageLead(a, b) : 'backup'; });
-    ['recent', 'edge', 'breadth', 'bday', 'tvoice', 'unlock', 'fmt', 'fa', 'ep', 'scn'].forEach(function (f) { settle(f, byExercise); });
+    });
+    Object.keys(all).map(Number).sort(function (x, y) { return x - y; }).forEach(function (s, j) {
+      var i = twice ? j + 1 : all[s].i;
+      all[s].i = i; top = Math.max(top, i);
+      cards[i] = U.copy(all[s].card); cards[i].i = i;
+    });
+    var on = sides.map(function (r) { return r.season; }).filter(function (s) { return U.isObj(s) && num(s.start) > 0 && !all[num(s.start)]; });
+    var s = !on.length ? null : on.length > 1 && num(on[0].start) === num(on[1].start) ? out.season
+      : on.sort(function (x, y) { return !!y.goal - !!x.goal || num(x.start) - num(y.start); })[0];
+    if (s) { s = U.copy(s); if (twice || num(s.i) <= top) s.i = top + 1; }
+    // the offer after a season names its card: by its new number
+    var k = out.keep, side = U.isObj(k) ? sides.filter(function (r) { return obj(r.keep).at === k.at && obj(r.keep).season === k.season; })[0] : null;
+    var c = side && obj(side.seasons)[k.season];
+    if (c && all[num(c.start)]) { out.keep = U.copy(k); out.keep.season = all[num(c.start)].i; }
+    out.seasons = cards; out.season = s;
     return out;
   }
 
-  function game(ours, backup) {
-    var a = ours.season, b = backup.season;
-    if (!U.isObj(a) || !U.isObj(b) || num(a.i) !== num(b.i)) return backup;                // the later season wins, as ever
-    var mine = !!a.goal !== !!b.goal ? !!a.goal : num(a.start) > 0 && (num(a.start) <= num(b.start) || !(num(b.start) > 0));
-    var out = U.copy(backup);
-    out.season.at = mine ? Math.min(num(b.at), num(a.at) - 1) : Math.max(num(b.at), num(a.at) + 1);
-    return out;
-  }
-
-  /** The backup's record of `key`, prepared for the merge into `ours` (a copy when anything changes). */
-  function fairImport(key, ours, backup) {
-    if (!U.isObj(ours) || !U.isObj(backup)) return backup;
-    return key === 'learner' ? learner(ours, backup) : key === 'game' ? game(ours, backup) : backup;
-  }
-
-  SC.fairImport = fairImport;
-  SC.IMPORT = { ENOUGH: ENOUGH, lead: lead, stageLead: stageLead };
+  SC.apart = apart;
+  SC.seasons = seasons;
+  SC.IMPORT = { leads: leads, stage: stage, rung: rung, REACHED: REACHED };
 })(window.ES);

@@ -322,7 +322,10 @@
       tutorials: T.map(T.any(true, { merge: 'or' })),
       cards: T.map(T.num(0, { min: 0, merge: 'min' }))          // strategy cards already shown: id → first shown
     }) },
-    learner: { v: 1, onSet: function (cur, inc) { return SC_.mergeLearner ? SC_.mergeLearner(cur, inc) : inc; }, desc: T.obj({
+    learner: { v: 1, onSet: function (cur, inc) { return SC_.mergeLearner ? SC_.mergeLearner(cur, inc) : inc; },
+      // two records that went separate ways: each device draws a seed of its own at its first set, and an import that
+      // joined two of them leaves a mark (imp, its time), so that a tab or a backup from before it is told apart
+      apart: function (a, b) { return !!(a && b && a.seed && b.seed && (a.seed !== b.seed || (+a.imp || 0) !== (+b.imp || 0))); }, desc: T.obj({
       dials: T.map(T.obj({ m: T.num(0), s: T.num(1, { min: 0 }), n: T.int(0, { min: 0 }), at: T.num(0, { min: 0 }) },
         { merge: 'newest', by: 'at' })),
       breadth: T.map(T.num(0, { min: 0, max: 1 })),
@@ -410,7 +413,8 @@
   /** Three-way merge of a record; the result is repaired to the schema again, so caps and finishes that a merge of two
       maps does not apply (map finishes, B-08) hold after it. */
   function mergeRecord(key, base, ours, theirs, ctx) {
-    var out = merge3(descOf(key), base, ours, theirs, ctx);
+    // records that went separate ways have no common past for a three-way merge: the rule for saving joins them (store-import.js)
+    var sch = SCHEMAS[key], out = sch && sch.apart && sch.apart(ours, theirs) ? sch.onSet(theirs, ours) : merge3(descOf(key), base, ours, theirs, ctx);
     if (U.isObj(out)) { out = sanitize(descOf(key), out); out.v = current(key); }
     return out;
   }

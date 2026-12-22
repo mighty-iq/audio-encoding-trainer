@@ -11,15 +11,16 @@
    (localStorage `earshot.v1.$install`: {v, done, at}) counts sessions as they finish, of any kind, so one that was left
    in the middle does not count; a player from before 1.2.1 starts with what the log holds. `at` is set the moment the
    offer shows, so it never comes a second time; a session that starts takes it away for good. Delete everything deletes
-   this too (everything means everything): a device wiped and opened again is a new player's. Once installed the app asks the browser to keep its storage (no question to the player; Firefox,
-   which would ask, is left out) and saves every sound for use without internet (js/core/pwa.js).
+   this too (everything means everything): a device wiped and opened again is a new player's. Once installed the app asks
+   the browser to keep its storage (no question to the player; Firefox, which would ask, is left out) and saves every
+   sound for use without internet (js/core/pwa.js).
    The pure parts (kind, ios, mayOffer) take plain values and load in Node for unit tests. MIT licence. */
 (function (ES, win) {
   'use strict';
   var KEY = 'earshot.v1.$install', MIN_SESSIONS = 2, ADDING_MS = 60000;
   // The released web version: named where this copy cannot be installed. A renamed repository changes it.
   var SITE = 'https://mighty-iq.github.io/audio-encoding-trainer/';
-  var T = { event: null, accepted: false, done: false, noted: false, kept: null, at: 0 };
+  var T = { event: null, accepted: false, done: false, noted: false, tell: false, kept: null, at: 0 };
 
   // ---- what kind of page this is (plain values in, so it can be tested) ----
   function ios(e) { return /\b(?:iPhone|iPad|iPod)\b/.test(e.ua || '') || (/\bMacintosh\b/.test(e.ua || '') && (e.touch | 0) > 1); }   // iPadOS says Macintosh
@@ -137,11 +138,15 @@
     T.done = true; T.event = null;
     ES.core.pwa.note('install', null);
     keep();
-    ES.core.pwa.whenFree(function () {
-      ES.core.pwa.fill('installed');
-      if (ES.ui.toast && ES.core.pwa.between()) ES.ui.toast(phone(env()) ? 'Earshot is installed. Open it from your home screen.' : 'Earshot is installed.');   // not in a session (RV121b code L7)
-    });
+    T.tell = true;
+    ES.core.pwa.whenFree(function () { ES.core.pwa.fill('installed'); tell(); });
     changed();
+  }
+  /** Say it once: right away, or when the session that is under way is over (RV121b code L7, play N1). */
+  function tell() {
+    if (!T.tell || !ES.ui.toast || !ES.core.pwa.between()) return;
+    T.tell = false;
+    ES.ui.toast(phone(env()) ? 'Earshot is installed. Open it from your home screen.' : 'Earshot is installed.');
   }
 
   // ---- words other screens use ----
@@ -178,6 +183,7 @@
       if (standalone()) keep();
       offer();                                              // an iPhone: with the next screen, not under the welcome (RV121 L3)
     });
+    ES.hooks.on('route', function () { if (T.tell) ES.core.pwa.whenFree(tell); });       // installed during a session: said after it
     // Delete everything starts a new player: nothing in memory may write the old mark back (RV121b claims M3)
     ES.hooks.on('store:changed', function (ev) {
       if (!ev || ev.key !== '*' || ev.source !== 'wipe') return;

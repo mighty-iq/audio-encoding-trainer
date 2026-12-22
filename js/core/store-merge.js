@@ -50,7 +50,13 @@
     if (!U.isObj(a)) return b; if (!U.isObj(b)) return a;
     if (!!a.done !== !!b.done) return a.done ? a : b;
     var da = Array.isArray(a.days) ? a.days.length : 0, db = Array.isArray(b.days) ? b.days.length : 0;
-    return da > db ? a : b;
+    return (da - db || num(b.left) - num(a.left) || dayTime(b.done) - dayTime(a.done)) > 0 ? a : b;    // then fewer reviews left, then mastered earlier
+  }
+  /** Kinds that came in ({kind: day}: live voices, scene changes; none ever leaves) of two sides, each with its earlier day. */
+  function kinds(a, b) {
+    var o = U.isObj(a) ? U.copy(a) : {};
+    if (U.isObj(b)) Object.keys(b).forEach(function (k) { if (!U.badKey(k) && (!has(o, k) || dayTime(b[k]) < dayTime(o[k]))) o[k] = b[k]; });
+    return o;
   }
 
   /** d0 (a day string): the earlier of two days the player began, any non-empty one over none. */
@@ -156,14 +162,21 @@
   // merges per record instead of replacing the whole object (RV M1): newer `at` per dial and condition, more
   // trials per path and plateau entry, max for bests and voice counts, and the per-exercise lists (recent, edge,
   // breadth) from the side whose dials for that exercise are newer; the 1.1 maps by the rules above.
-  function exOf(key) { return String(key).split(/[.:]/)[0]; }
+  /** 'crowd.tmr', 'crowd:base', 'crowd' and its headphone context 'crowd@hp' → 'crowd'. */
+  function exOf(key) { return String(key).split(/[^A-Za-z]/)[0]; }
   function newestByEx(dials) {
     var o = {};
     Object.keys(dials || {}).forEach(function (k) { var e = exOf(k), at = +((dials[k] || {}).at) || 0; if (!(o[e] >= at)) o[e] = at; });
     return o;
   }
+  /** The record to keep when `inc` is saved over `cur`: a tab's state, or a backup (store.js importAll). Records that
+      went separate ways follow store-import.js where the newer write need not be the better one. */
   function mergeLearner(cur, inc) {
     if (!U.isObj(cur) || !U.isObj(inc)) return inc;
+    var out = twoTabs(cur, inc);
+    return SC.apart && SC.SCHEMAS.learner.apart(cur, inc) ? SC.apart(cur, inc, out) : out;
+  }
+  function twoTabs(cur, inc) {
     var out = U.copy(inc);
     function per(field, pick) {
       var a = U.isObj(cur[field]) ? cur[field] : {}, b = U.isObj(inc[field]) ? inc[field] : {}, o = {};
@@ -176,17 +189,20 @@
     var byAt = function (a, b) { return num(a && a.at) > num(b && b.at) ? a : b; };
     var byN = function (a, b) { return num(a && a.n) > num(b && b.n) ? a : b; };
     var max = function (a, b) { return Math.max(num(a), num(b)); }, theirs = function (a, b) { return b; };
+    // an answer format's `at` is its last step up or down: at the same step the side with more answers in it is further on
+    var byFormat = function (a, b) { var d = num(a.at) - num(b.at); return d > 0 || (!d && num(a.n6) + num(a.nt) + num(a.k) > num(b.n6) + num(b.nt) + num(b.k)) ? a : b; };
+    var laterDay = function (a, b) { return dayTime(a) > dayTime(b) ? a : b; };
     var ca = newestByEx(cur.dials), cb = newestByEx(inc.dials);
-    var byEx = function (a, b, ex) { return (ca[ex] || 0) > (cb[ex] || 0) ? a : b; };
+    var byEx = function (a, b, k) { return (ca[exOf(k)] || 0) > (cb[exOf(k)] || 0) ? a : b; };
     per('dials', byAt); per('cond', byAt); per('path', byN); per('plat', byN);
     per('best', max); per('cast', max);
     per('recent', byEx); per('edge', byEx); per('breadth', byEx);
     out.n = Math.max(num(cur.n), num(inc.n));
     if (!inc.seed && cur.seed) out.seed = cur.seed;
     // 1.1 maps (only where either side has them, so a v1 record stays as it was)
-    var V2 = { days: mergeDays, stage: mergeStage, sched: byAt, lvl: mergeLvl, mast: mergeMast, cseen: max, v1days: max, tvoice: theirs, bday: theirs, unlock: theirs,
-      bedx: byAt, fmt: byAt, fa: byAt, ep: byAt, rt: longer, conf: theirs, trace: byAt, items: mergeItems, ev: byAt, scn: byAt, evb: byAt,
-      live: function (a, b) { var o = U.isObj(a) ? U.copy(a) : {}; if (U.isObj(b)) Object.keys(b).forEach(function (k) { if (!U.badKey(k) && !has(o, k)) o[k] = b[k]; }); return o; } };
+    var V2 = { days: mergeDays, stage: mergeStage, sched: byAt, lvl: mergeLvl, mast: mergeMast, cseen: max, v1days: max, tvoice: byEx, bday: laterDay, unlock: theirs,
+      bedx: byAt, fmt: byFormat, fa: byAt, ep: byAt, rt: longer, conf: theirs, trace: byAt, items: mergeItems, ev: byAt, evb: byAt,
+      live: kinds, scn: function (a, b) { var o = U.copy(byAt(a, b)); o.k = kinds(a.k, b.k); return o; } };
     Object.keys(V2).forEach(function (f) { if (U.isObj(cur[f]) || U.isObj(inc[f])) per(f, V2[f]); });
     // confusions in the saving side's order (its most recent last; CONF_KEEP keeps the end), the other side's own first
     if (U.isObj(cur.conf) || U.isObj(inc.conf)) {
@@ -198,7 +214,8 @@
     if (num(cur.first) > 0 && !(num(inc.first) > 0 && inc.first <= cur.first)) out.first = cur.first;     // the earliest first day
     if (cur.d0 || inc.d0) out.d0 = earlierDay(cur.d0, inc.d0);                                            // D1: the day training began
     if (U.isObj(cur.assign) && cur.assign.schedule && (!U.isObj(inc.assign) || num(cur.assign.at) < num(inc.assign.at))) out.assign = U.copy(cur.assign);   // assigned once (B7)
-    if (!inc.taught && cur.taught) out.taught = U.copy(cur.taught);
+    if (U.isObj(cur.taught) && !(U.isObj(inc.taught) && dayTime(inc.taught.d) >= dayTime(cur.taught.d))) out.taught = U.copy(cur.taught);
+    if (U.isObj(cur.sit) && !(U.isObj(inc.sit) && num(inc.sit.at) >= num(cur.sit.at))) out.sit = U.copy(cur.sit);         // the sitting going on
     return out;
   }
 

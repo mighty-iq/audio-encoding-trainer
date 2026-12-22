@@ -1,6 +1,6 @@
-// A backup meets a record with a life of its own (js/core/store-import.js; RV121b play H1): six weeks in the browser and
-// a first evening in the new home-screen app, either way round; two devices in turn; an older backup of the same device.
-// Invented players. MIT licence.
+// A backup meets a record with a life of its own (js/core/store-import.js; RV121b play H1, code I-1 to I-8): six weeks in
+// the browser and a first evening in the new home-screen app, either way round; two devices in turn; an older backup of
+// the same record; a window that still holds the record from before the import; seasons. Invented players. MIT licence.
 export const scripts = ['js/core/ns.js', 'js/core/util.js', 'js/core/rng.js', 'js/core/store-schema.js', 'js/core/store-merge.js', 'js/core/store-import.js', 'js/core/store.js', 'js/game/migrate.js'];
 const DAY = 86400000, T0 = 1790000000000;
 const dial = (m, n, at, s = 0.7) => ({ m, s, n, at });
@@ -13,7 +13,9 @@ function weeks() {
     learner: { dials: { 'crowd.tmr': dial(-4.74, 411, at), 'crowd.similar': dial(2.41, 220, at), 'far.noise': dial(2.8, 216, at), 'strange.accent': dial(0.54, 58, at), 'echo.snr': dial(2.89, 114, at) },
       cond: { 'crowd:base': { n: 300, acc: 0.79, at }, 'far:base': { n: 200, acc: 0.8, at } },
       stage: { 'crowd|focus': { s: 'random', days: 3, n: 764, at: T0 + 20 * DAY }, 'far|focus': { s: 'random', days: 4, n: 540, at: T0 + 18 * DAY }, 'strange|focus': { s: 'runs', days: 3, n: 200, at: T0 + 9 * DAY } },
-      recent: { crowd: [1, 1, 0, 1], far: [1, 0, 1] }, edge: { crowd: [1, 0, 1] }, breadth: { crowd: 0.7, far: 0.5 },
+      recent: { crowd: [1, 1, 0, 1], far: [1, 0, 1] }, edge: { crowd: [1, 0, 1] }, breadth: { crowd: 0.7, far: 0.5 }, bday: { crowd: 'Fri Oct 30 2026' }, live: { crowd: { voice: 'Tue Oct 06 2026' } }, n: 3600, first: T0,
+      assign: { schedule: 'serial-first', amount: 80, at: T0 }, sit: { d: 'Sat Oct 31 2026', at },
+      scn: { crowd: { at, d: 'Fri Oct 30 2026', k: { swell: 'Tue Oct 06 2026', join: 'Thu Oct 08 2026' }, sw: { l: 2 } } },
       fmt: { crowd: { s: 2, d: '', k: 4, n6: 30, nt: 12, at } }, ep: { crowd: { n: 40, at, voice: 3 } }, trace: { seek: { v: 1, at, n: 40, ceil: 2 } },
       ev: { crowd: { r: 3, n: 80, at } }, days: { crowd: [['Sat Oct 31 2026', 48, 0, 'edge']] }, best: { 'crowd.similar': 1.2 }, seed: 'pold' },
     log: { sessions: [session('w1', 1), session('w2', 40)] },
@@ -27,7 +29,8 @@ function evening() {
     learner: { dials: { 'crowd.similar': dial(3.4, 32, at, 1.1), 'far.noise': dial(-1.39, 8, at, 2), 'strange.accent': dial(5.7, 4, at, 2.4) },
       cond: { 'crowd:base': { n: 38, acc: 0.9, at } },
       stage: { 'crowd|focus': { s: 'blocked', days: 0, n: 38, at }, 'far|focus': { s: 'blocked', days: 0, n: 12, at }, 'strange|focus': { s: 'blocked', days: 0, n: 8, at }, 'strange|talker': { s: 'blocked', days: 0, n: 8, at } },
-      recent: { crowd: [1, 1, 1], far: [0, 0] }, edge: { crowd: [1] }, breadth: { crowd: 0.2, far: 0.2 },
+      recent: { crowd: [1, 1, 1], far: [0, 0] }, edge: { crowd: [1] }, breadth: { crowd: 0.2, far: 0.2 }, n: 100, first: at,
+      assign: { schedule: 'blocked-first', amount: 40, at }, sit: { d: 'Mon Nov 02 2026', at }, scn: { crowd: { at, d: '', k: {}, sw: { l: 0 } } },
       fmt: { crowd: { s: 0, d: '', k: 0, n6: 3, nt: 0, at } }, ep: { crowd: { n: 3, at, voice: 1 } }, trace: { seek: { v: 1, at, n: 2, ceil: 9 } },
       ev: {}, days: { crowd: [['Mon Nov 02 2026', 38, 0, 'edge']] }, best: { 'crowd.similar': 0.4 }, seed: 'pnew' },
     log: { sessions: [session('a1', 42)] },
@@ -41,12 +44,16 @@ async function device(env, records) {
   return { ES, st, store: ES.core.store };
 }
 const m = (dials) => Object.fromEntries(Object.keys(dials).map((k) => [k, dials[k].m]));
+/** The records of a device as text: keys in one order, without the mark an import leaves. */
+const text = (d) => JSON.stringify([d.store.peek('learner'), d.store.peek('game')], (k, v) => (k === 'imp' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
 
 export const tests = {
   async 'six weeks in the browser, one evening in the app, then the import: the weeks lead, the evening is kept'(ES0, assert, env) {
     const old = await device(env, weeks()), app = await device(env, evening());
-    const rep = app.store.importAll(JSON.stringify(old.store.exportAll()));
-    assert.equal(rep.ok, true);
+    const second = env.spawn({ storage: app.st }).ES;                       // another window of the app, in a set
+    await second.core.store.init();
+    const state = second.core.store.get('learner');
+    assert.equal(app.store.importAll(JSON.stringify(old.store.exportAll())).ok, true);
     const check = (L, when) => {
       assert.deepEqual(m(L.dials), { 'crowd.tmr': -4.74, 'crowd.similar': 2.41, 'far.noise': 2.8, 'strange.accent': 0.54, 'echo.snr': 2.89 }, 'the estimates of the weeks, ' + when);
       assert.deepEqual([L.stage['crowd|focus'].s, L.stage['far|focus'].s, L.stage['strange|focus'].s], ['random', 'random', 'runs'], 'the stages that were reached, ' + when);
@@ -54,61 +61,116 @@ export const tests = {
       assert.equal(L.cond['crowd:base'].n, 300);
       assert.deepEqual([L.recent.crowd, L.edge.crowd, L.breadth.crowd], [[1, 1, 0, 1], [1, 0, 1], 0.7]);
       assert.deepEqual([L.fmt.crowd.s, L.ep.crowd.n, L.trace.seek.ceil, L.ev.crowd.r], [2, 40, 2, 3]);
+      assert.deepEqual([L.seed, L.assign.schedule, L.first, L.best['crowd.similar']], ['pold', 'serial-first', T0, 1.2], 'what is held out, the schedule, the first day, the best, ' + when);
     };
     check(app.store.peek('learner'), 'after the import');
+    assert.equal(app.store.peek('learner').sit.d, 'Mon Nov 02 2026', 'the last sitting is the newer one');
     assert.deepEqual(app.store.peek('log').sessions.map((s) => s.id), ['w1', 'w2', 'a1'], 'every session of both');
     assert.deepEqual(app.store.peek('learner').days.crowd.map((d) => d[0]), ['Sat Oct 31 2026', 'Mon Nov 02 2026'], 'the training days of both');
     const sea = app.store.peek('game').season;
     assert.deepEqual([sea.goal, sea.start], ['crowd', T0 + 2 * DAY], 'the season keeps its goal and its first day');
-    // a second window of the app still holds the evening in memory and saves it: the weeks stay
-    app.store.set('learner', Object.assign({}, app.store.get('learner'), { dials: evening().learner.dials, stage: evening().learner.stage }));
-    check(app.store.peek('learner'), 'after a later save from the evening');
+    // the other window answers one more question from the evening's state and saves it: the weeks stay
+    state.dials['far.noise'] = dial(-1.5, 9, T0 + 43 * DAY, 2);
+    second.core.store.set('learner', state);
+    check(app.store.peek('learner'), 'after an answer in a window that has not met the import');
   },
   async 'the other way round: the evening\'s backup into the six weeks changes no estimate and adds its session'(ES0, assert, env) {
-    const old = await device(env, weeks()), app = await device(env, evening());
-    assert.equal(old.store.importAll(JSON.stringify(app.store.exportAll())).ok, true);
+    const old = await device(env, weeks()), app = await device(env, evening()), backup = JSON.stringify(app.store.exportAll());
+    assert.equal(old.store.importAll(backup).ok, true);
     const L = old.store.peek('learner'), W = weeks().learner;
     assert.deepEqual(m(L.dials), m(W.dials));
     assert.deepEqual([L.stage['crowd|focus'].s, L.stage['far|focus'].s, L.stage['strange|focus'].s], ['random', 'random', 'runs']);
-    assert.deepEqual([L.recent.crowd, L.breadth.crowd, L.fmt.crowd.s, L.trace.seek.ceil], [W.recent.crowd, 0.7, 2, 2]);
+    assert.deepEqual([L.recent.crowd, L.breadth.crowd, L.fmt.crowd.s, L.trace.seek.ceil, L.seed], [W.recent.crowd, 0.7, 2, 2, 'pold']);
     assert.deepEqual(old.store.peek('log').sessions.map((s) => s.id), ['w1', 'w2', 'a1']);
     assert.deepEqual([old.store.peek('game').season.goal, old.store.peek('game').season.start], ['crowd', T0 + 2 * DAY]);
+    const once = text(old);
+    old.store.importAll(backup);
+    assert.equal(text(old), once, 'the same backup again changes nothing');
   },
-  async 'two devices in turn: the newer one leads once it rests on trials enough, also with a step back in variety'(ES0, assert, env) {
-    const old = await device(env, weeks()), now = evening();
-    now.learner.dials['crowd.similar'] = dial(1.6, 90, T0 + 60 * DAY);
-    now.learner.dials['crowd.tmr'] = dial(-6, 250, T0 + 60 * DAY);
-    now.learner.stage['crowd|focus'] = { s: 'runs', days: 1, n: 420, back: 1, at: T0 + 55 * DAY };
+  async 'two devices in turn: the newer one leads from half of the other\'s answers on; what was reached stays'(ES0, assert, env) {
+    const old = await device(env, weeks()), now = evening(), t = T0 + 60 * DAY;
+    Object.assign(now.learner.dials, { 'crowd.similar': dial(1.6, 109, t), 'crowd.tmr': dial(-6, 250, t), 'far.noise': dial(1, 150, t) });
+    now.learner.stage['crowd|focus'] = { s: 'runs', days: 1, n: 500, back: 1, at: t };                    // a step back from random
+    now.learner.stage['far|focus'] = { s: 'runs', days: 1, n: 300, back: 0, at: t };                      // on its way up
+    now.learner.stage['echo|focus'] = { s: 'runs', days: 0, n: 30, back: 0, at: t };                      // where this schedule starts
+    now.learner.dials['echo.snr'] = dial(5, 30, t);
+    now.learner.best = { 'crowd.similar': 9, 'crowd.tmr': 1.5 };
+    now.learner.fmt.crowd = { s: 1, d: '', k: 2, n6: 9, nt: 0, at: t };
+    now.learner.scn.crowd = { at: t, d: 'Fri Nov 20 2026', k: { join: 'Thu Nov 19 2026', retro: 'Fri Nov 20 2026' }, sw: { l: 1 } };
+    old.store.update('learner', (L) => { L.stage['echo|focus'] = { s: 'blocked', days: 0, n: 216, at: T0 + 30 * DAY }; L.best['crowd.tmr'] = 1.1; });
     const phone = await device(env, now);
     assert.equal(phone.store.importAll(JSON.stringify(old.store.exportAll())).ok, true);
     const L = phone.store.peek('learner');
-    assert.deepEqual([L.dials['crowd.similar'].m, L.dials['crowd.tmr'].m], [1.6, -6], 'its own estimates');
-    assert.equal(L.stage['crowd|focus'].s, 'runs', 'with at least half of the trials a step back stays one');
-    assert.deepEqual([L.recent.crowd, L.breadth.crowd], [[1, 1, 1], 0.2], 'and what goes with them');
-    assert.equal(L.dials['far.noise'].m, 2.8, 'but Far, with eight trials, follows the weeks');
+    assert.deepEqual([L.dials['crowd.similar'].m, L.dials['crowd.tmr'].m, L.dials['far.noise'].m, L.dials['echo.snr'].m], [2.41, -6, 1, 2.89], '109 of 220 answers do not lead, 250 of 411 do');
+    assert.deepEqual(['crowd', 'far', 'echo'].map((e) => L.stage[e + '|focus'].s), ['runs', 'random', 'blocked'], 'a step back stays, a stage below the one reached does not count, nor does a start');
+    assert.deepEqual(L.recent.crowd, [1, 1, 1], 'the last answers go with the exercise: 359 of 631');
+    assert.deepEqual([L.breadth.crowd, L.fmt.crowd.s], [0.7, 2], 'breadth and answer step stay reached');
+    assert.deepEqual([L.scn.crowd.k, L.scn.crowd.sw.l, L.scn.crowd.d], [{ join: 'Thu Oct 08 2026', retro: 'Fri Nov 20 2026', swell: 'Tue Oct 06 2026' }, 1, 'Fri Nov 20 2026'], 'every kind of change of both');
+    assert.deepEqual([L.best['crowd.similar'], L.best['crowd.tmr']], [1.2, 1.5], 'a best from too few answers does not count');
+    assert.equal(old.store.importAll(JSON.stringify((await device(env, now)).store.exportAll())).ok, true);
+    assert.equal(text(old), text(phone), 'the same from the other side');
+    // the phone was there first, so its seed stays: a window of it that has not met the import is told apart all the same
+    now.learner.first = T0 - 9 * DAY;
+    const first = await device(env, now), second = env.spawn({ storage: first.st }).ES;
+    await second.core.store.init();
+    const state = second.core.store.get('learner');
+    first.store.importAll(JSON.stringify((await device(env, weeks())).store.exportAll()));
+    assert.equal(first.store.peek('learner').seed, 'pnew');
+    state.dials['strange.accent'] = dial(5.9, 5, t + 60000, 2.4);
+    second.core.store.set('learner', state);
+    const L2 = first.store.peek('learner');
+    assert.deepEqual([L2.dials['crowd.similar'].m, L2.dials['strange.accent'].m, L2.dials['crowd.tmr'].m, L2.breadth.crowd, L2.stage['far|focus'].s], [2.41, 0.54, -6, 0.7, 'random']);
   },
-  async 'an older backup of the same device changes nothing that has moved on, and an empty record takes everything'(ES0, assert, env) {
-    const a = await device(env, weeks()), backup = JSON.stringify(a.store.exportAll());
-    a.store.update('learner', (L) => { L.dials['crowd.similar'] = dial(2.1, 260, T0 + 45 * DAY); L.stage['strange|focus'] = { s: 'random', days: 0, n: 260, at: T0 + 45 * DAY }; });
+  async 'an older backup of the same record changes nothing that has moved on, and an empty one takes everything'(ES0, assert, env) {
+    const a = await device(env, weeks()), backup = JSON.stringify(a.store.exportAll()), t = T0 + 45 * DAY;
+    a.store.update('learner', (L) => {
+      L.dials['crowd.similar'] = dial(2.1, 260, t); L.stage['strange|focus'] = { s: 'random', days: 0, n: 260, at: t };
+      L.stage['crowd|focus'].n += 60; L.stage['crowd|focus'].days = 4;                                    // it only counted on
+      L.recent.crowd = [0, 1, 1]; L.breadth.crowd = 0.5; L.sit = { d: 'Thu Nov 05 2026', at: t };
+    });
+    const L0 = JSON.stringify(a.store.get('learner'));
     assert.equal(a.store.importAll(backup).ok, true);
-    assert.equal(a.store.peek('learner').dials['crowd.similar'].m, 2.1);
-    assert.equal(a.store.peek('learner').stage['strange|focus'].s, 'random');
+    assert.equal(JSON.stringify(a.store.get('learner')), L0);
     const b = await device(env, {});
     assert.equal(b.store.importAll(backup).ok, true);
     assert.deepEqual(m(b.store.peek('learner').dials), m(weeks().learner.dials));
   },
-  'who leads: the newer side with trials enough or half of the other\'s, else the other; the further stage'(ES, assert) {
-    const { lead, stageLead, ENOUGH } = ES.core.storeSchema.IMPORT, x = (n, at) => ({ n, at });
-    assert.equal(lead(x(32, 2), x(220, 1), ENOUGH.dial), 'backup');
-    assert.equal(lead(x(60, 2), x(220, 1), ENOUGH.dial), 'ours');
-    assert.equal(lead(x(10, 2), x(20, 1), ENOUGH.dial), 'ours');
-    assert.equal(lead(x(220, 1), x(32, 2), ENOUGH.dial), 'ours');
-    assert.equal(lead(x(220, 1), x(60, 2), ENOUGH.dial), 'backup');
-    assert.equal(lead(x(5, 1), x(5, 1), ENOUGH.dial), 'backup', 'the same record twice');
-    const s = (st, n, at, days = 0) => ({ s: st, n, at, days });
-    assert.equal(stageLead(s('blocked', 38, 2), s('random', 764, 1)), 'backup');
-    assert.equal(stageLead(s('runs', 400, 2), s('random', 764, 1)), 'ours');
-    assert.equal(stageLead(s('random', 764, 1), s('blocked', 38, 2)), 'ours');
-    assert.equal(stageLead(s('runs', 30, 2, 1), s('runs', 200, 1, 3)), 'backup', 'the same stage: more days on it');
+  async 'seasons: every finished one keeps its card, the running one comes after them'(ES0, assert, env) {
+    const card = (i, d) => ({ i, start: T0 + d * DAY, end: T0 + (d + 42) * DAY, at: T0 + (d + 42) * DAY, marks: d, goal: null });
+    const run = (i, d, goal) => ({ i, start: T0 + d * DAY, at: T0 + d * DAY, goal: goal || null });
+    const join = async (here, backup) => {
+      const a = await device(env, { game: here }), b = await device(env, { game: backup });
+      a.store.importAll(JSON.stringify(b.store.exportAll()));
+      const once = JSON.stringify(a.store.peek('game'));
+      a.store.importAll(JSON.stringify(b.store.exportAll()));
+      assert.equal(JSON.stringify(a.store.peek('game')), once, 'a second time changes nothing');
+      const g = a.store.peek('game');
+      return [Object.keys(g.seasons).map((i) => i + ':' + (g.seasons[i].i === +i) + ':' + (g.seasons[i].start - T0) / DAY), g.season && [g.season.i, (g.season.start - T0) / DAY], g.keep && g.keep.season];
+    };
+    const web = { seasons: { 1: card(1, 0) }, season: null, keep: { at: T0 + 43 * DAY, offered: true, season: 1 } }, app = { seasons: {}, season: run(1, 43) };
+    assert.deepEqual(await join(app, web), [['1:true:0'], [2, 43], 1]);
+    assert.deepEqual(await join(web, app), [['1:true:0'], [2, 43], 1]);
+    const app2 = { seasons: { 1: card(1, 43) }, season: run(2, 86), keep: { at: T0 + 85 * DAY, offered: true, season: 1 } };
+    assert.deepEqual(await join(app2, web), [['1:true:0', '2:true:43'], [3, 86], 2], 'two first seasons: numbered by date');
+    assert.deepEqual(await join(web, app2), [['1:true:0', '2:true:43'], [3, 86], 2]);
+    assert.deepEqual(await join({ seasons: {}, season: run(1, 0, { id: 'g' }) }, web), [['1:true:0'], null, 1], 'finished on the other device: not running any more');
+    assert.deepEqual(await join({ season: run(1, 10) }, { season: run(1, 3) }), [[], [1, 3], null], 'two running ones: the one that began first');
+    assert.deepEqual(await join({ season: run(1, 10, { id: 'g' }) }, { season: run(1, 3) }), [[], [1, 10], null], 'or the one with a goal');
+  },
+  'who leads: the newer side from half of the other\'s answers on, else the other'(ES, assert) {
+    const { leads, stage, rung } = ES.core.storeSchema.IMPORT, x = (n, at) => ({ n, at });
+    assert.deepEqual([leads(x(109, 2), x(220, 1)), leads(x(110, 2), x(220, 1)), leads(x(220, 1), x(109, 2)), leads(x(220, 1), x(110, 2))], [false, true, true, false]);
+    assert.deepEqual([leads(x(5, 1), x(5, 1)), leads(x(5, 1), x(6, 1)), leads(x(6, 1), x(5, 1))], [true, false, true], 'at one moment: the one with more answers');
+    const s = (st, n, at, back = 0) => ({ s: st, n, at, back }), pick = (a, b) => [stage(a, b).s, stage(b, a).s];
+    assert.deepEqual(pick(s('blocked', 38, 2), s('random', 764, 1)), ['random', 'random']);
+    assert.deepEqual(pick(s('runs', 400, 2), s('random', 764, 1)), ['random', 'random'], 'on its way up');
+    assert.deepEqual(pick(s('runs', 400, 2, 1), s('random', 764, 1)), ['runs', 'runs'], 'a step back that came later');
+    assert.deepEqual(pick(s('runs', 400, 1, 1), s('random', 764, 2)), ['random', 'random'], 'and up again since');
+    assert.deepEqual(pick(s('runs', 36, 2), s('blocked', 216, 1)), ['blocked', 'blocked'], 'where another schedule starts');
+    const e = (r, at, h = [], sh = 0) => ({ r, n: 5, at, h: h.map((x) => [1, 0.8, x]), sh }), high = (a, b) => [rung(a, b).r, rung(b, a).r];
+    assert.deepEqual(high(e(3, 1, [1, 2, 3]), e(1, 2, [1, 1])), [3, 3], 'surprises: the rung that was reached');
+    assert.deepEqual(high(e(3, 1, [1, 2, 3]), e(1, 2, [1, 2, 1])), [1, 1], 'a step down that came later stays');
+    assert.deepEqual(high(e(3, 1, [1, 2, 3]), e(1, 5, [], 4)), [1, 1], 'also after a stop');
+    assert.deepEqual(high(e(3, 9, [1, 2, 3]), e(1, 5, [2], 4)), [3, 3], 'but not one from before');
   }
 };

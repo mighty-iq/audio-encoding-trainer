@@ -341,14 +341,15 @@
   function flushAll() { var ok = true; Object.keys(dirty).forEach(function (k) { ok = flush(k) && ok; }); return ok; }
   function forceFlush() { var h = held; held = 0; flushAll(); held = h; }
 
-  /** Replace a record (repaired to its schema). Returns true when it reached persistent storage. */
-  function set(key, obj) {
+  /** Replace a record (repaired to its schema). Returns true when it reached persistent storage. joined: it holds what
+      this device had already (an import), so the record's own rule for saving is not applied again. */
+  function set(key, obj, joined) {
     if (!U.isObj(obj)) return false;
     var mg = SC.migrate(key, obj, mctx());                    // an older record given whole (tests, tools) is brought up to date
     var rec = mg.failed ? holdOld(key, mg) : SC.sanitizeRecord(key, mg.newer ? obj : mg.rec);
     var e = entry(key), sch = SC.SCHEMAS[key];
     // A record saved from a long-lived copy (the engine's learner) merges per record with what other tabs wrote.
-    if (sch && typeof sch.onSet === 'function' && e.rev > 0) rec = SC.sanitizeRecord(key, sch.onSet(e.rec, rec));
+    if (sch && typeof sch.onSet === 'function' && e.rev > 0 && joined !== true) rec = SC.sanitizeRecord(key, sch.onSet(e.rec, rec));
     if (stuck[key]) rec.v = stuck[key].from;                  // still the old version in memory, never written (L7)
     cache[key] = { rev: nextRev(key, e.rev), at: Date.now(), by: TAB, rec: rec };
     dirty[key] = true;
@@ -427,8 +428,8 @@
     if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; } }
     return null;
   }
-  /** Merge a backup into this device's record (nothing here is deleted). Where both have an estimate, a stage or a
-      season, the side with the better footing leads (store-import.js). Accepts an object or JSON text. All or
+  /** Merge a backup into this device's record (nothing here is deleted). Where both have trained the same thing, the
+      side with the better footing leads (store-import.js). Accepts an object or JSON text. All or
       nothing (RV M9): a record from a newer version or with damaged contents (any wrong type or out-of-range value
       inside it) refuses the whole import and changes nothing. → { ok, imported:[keys], saved, error?, damaged?, keys? } */
   function importAll(input) {
@@ -475,9 +476,13 @@
     if (!plan.length) return fail('not-a-backup');
     var saved = true;
     plan.forEach(function (x) {
-      var here = entry(x.key).rec, theirs = SC.fairImport ? SC.fairImport(x.key, here, x.rec) : x.rec;
-      var merged = SC.mergeRecord(x.key, undefined, here, theirs, { oursNewer: false });
-      if (!set(x.key, merged)) saved = false;
+      var here = entry(x.key).rec, merged;
+      if (x.key === 'learner' && SC.mergeLearner) {              // its rule for saving, which also joins two origins (store-import.js)
+        merged = SC.mergeLearner(here, x.rec);
+        if (SC.SCHEMAS.learner.apart(here, x.rec)) merged.imp = Math.max(Date.now(), (+merged.imp || 0) + 1);
+      } else merged = SC.mergeRecord(x.key, undefined, here, x.rec, { oursNewer: false });
+      if (x.key === 'game' && SC.seasons) merged = SC.seasons(here, x.rec, merged);
+      if (!set(x.key, merged, true)) saved = false;
     });
     changed('*', 'import');
     return { ok: true, imported: plan.map(function (x) { return x.key; }), skipped: [], repaired: 0, saved: saved };

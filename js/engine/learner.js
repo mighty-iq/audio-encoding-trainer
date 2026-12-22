@@ -196,6 +196,7 @@
         s.n = num(obj.n) && obj.n >= 0 ? Math.floor(obj.n) : 0;
         if (typeof obj.seed === 'string') s.seed = obj.seed;
         if (num(obj.first) && obj.first > 0) s.first = obj.first;
+        if (num(obj.imp) && obj.imp > 0) s.imp = obj.imp;                  // the last import that joined two records (store-import.js)
         if (typeof obj.d0 === 'string' && obj.d0) s.d0 = obj.d0;           // D1: the day a new 1.1 player began (packs.js)
         if (obj.taught && typeof obj.taught.d === 'string' && typeof obj.taught.ex === 'string') s.taught = { d: obj.taught.d, ex: obj.taught.ex };
         // the sitting going on: its day and last activity (dose.js; a sitting across midnight is one training day)

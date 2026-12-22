@@ -72,7 +72,7 @@
       return [para('This app keeps its own progress, apart from Safari and other browsers. To bring over what you did there:'), steps([
         ['Open Earshot in the browser you used before (Safari, for most): ', b('Settings › Your data › Export backup'), '. Save the file or copy the text.'],
         ['Come back here and import it.', U.el('span', { class: 'app-act' }, ES.ui.button('Import backup', { small: true, attrs: { 'data-app-import': '' }, onClick: function () { D.importBackup(); } }))]]),
-        para('The backup is added to what is already here. Where you trained the same thing in both, your newer levels count once there is enough practice behind them; until then the older ones do. ' + own, 'hint')];
+        para('The backup is added to what is already here. Where you trained the same thing in both, your newer levels count once there is half as much practice behind them; until then the older ones do. ' + own, 'hint')];
     }
     var safari = !/\b(?:CriOS|FxiOS|EdgiOS|OPiOS|OPT|DuckDuckGo)\b/.test(e.ua || ''), some = I().carries();
     return [para('On iPhone and iPad the app keeps its own progress, apart from the browser. ' + (some ? 'Yours stays here until you carry it over:' : 'You have none to move yet, so add the app now and train there.')),
