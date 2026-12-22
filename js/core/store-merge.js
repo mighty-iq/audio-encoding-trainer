@@ -169,8 +169,8 @@
     Object.keys(dials || {}).forEach(function (k) { var e = exOf(k), at = +((dials[k] || {}).at) || 0; if (!(o[e] >= at)) o[e] = at; });
     return o;
   }
-  /** The record to keep when `inc` is saved over `cur` (a tab's state; for an import this device's record over the backup:
-      store.js importAll). Where both are equally new, `inc` stays. Records that went separate ways follow
+  /** The record to keep when `inc` is saved over `cur` (a tab's state; for an import the record with more answers over the
+      other: store.js importAll). Where both are equally new, `inc` stays. Records that went separate ways follow
       store-import.js where the newer write need not be the better one. */
   function mergeLearner(cur, inc) {
     if (!U.isObj(cur) || !U.isObj(inc)) return inc;
@@ -200,8 +200,9 @@
     per('recent', byEx); per('edge', byEx); per('breadth', byEx);
     out.n = Math.max(num(cur.n), num(inc.n));
     if (!inc.seed && cur.seed) out.seed = cur.seed;
+    var isIn = function (ck, kind) { return [cur, inc].some(function (r) { return U.isObj(r.live) && U.isObj(r.live[ck]) && has(r.live[ck], kind); }); };
     // 1.1 maps (only where either side has them, so a v1 record stays as it was)
-    var V2 = { days: mergeDays, stage: mergeStage, sched: byAt, lvl: mergeLvl, mast: mergeMast, cseen: max, v1days: max, tvoice: byEx, bday: laterDay, unlock: theirs,
+    var V2 = { days: mergeDays, stage: mergeStage, sched: byAt, lvl: mergeLvl, mast: mergeMast, cseen: max, v1days: max, tvoice: byEx, bday: laterDay, unlock: function (a, b, k) { return isIn(k, b) ? a : b; },
       bedx: byAt, fmt: byFormat, fa: byAt, ep: byAt, rt: longer, conf: theirs, trace: byAt, items: mergeItems, ev: byAt, evb: byAt,
       live: kinds, scn: function (a, b) { var o = U.copy(byAt(a, b)); o.k = kinds(a.k, b.k); return o; } };
     Object.keys(V2).forEach(function (f) { if (U.isObj(cur[f]) || U.isObj(inc[f])) per(f, V2[f]); });
@@ -220,7 +221,7 @@
     if (num(cur.imp) > num(inc.imp)) out.imp = cur.imp;
     // a kind that came in has used up its unlock; the union of both sides would bring the deleted key back, and the next
     // kind would then come in without having to wait for the exercise's level
-    if (U.isObj(out.unlock)) Object.keys(out.unlock).forEach(function (k) { if (U.isObj(out.live) && U.isObj(out.live[k]) && has(out.live[k], out.unlock[k])) delete out.unlock[k]; });
+    if (U.isObj(out.unlock)) Object.keys(out.unlock).forEach(function (k) { if (isIn(k, out.unlock[k])) delete out.unlock[k]; });
     return out;
   }
 

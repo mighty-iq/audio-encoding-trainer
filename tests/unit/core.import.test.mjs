@@ -138,6 +138,12 @@ export const tests = {
     const L0 = JSON.stringify(a.store.get('learner'));
     assert.equal(a.store.importAll(backup).ok, true);
     assert.equal(JSON.stringify(a.store.get('learner')), L0);
+    // and the newer state into the older one brings everything, also what has no time of its own
+    a.store.update('learner', (L) => { L.n += 40; L.conf = { mila: ['mina', 'lila'] }; });
+    const o = await device(env, {});
+    o.store.importAll(backup); o.store.update('learner', (L) => { L.conf = { mila: ['mina'] }; });
+    assert.equal(o.store.importAll(JSON.stringify(a.store.exportAll())).ok, true);
+    assert.deepEqual([o.store.get('learner').conf, o.store.get('learner').breadth.far], [{ mila: ['mina', 'lila'] }, 0.6]);
     assert.deepEqual(a.store.get('game').venues, cafe(5), 'a venue keeps its best and its visits');
     const c = await device(env, { game: { venues: { cafe: { open: T0 + 9 * DAY, best: 9, bestAt: T0 + 60 * DAY, h: [[T0 + 60 * DAY, 9]] } } } });
     assert.equal(c.store.importAll(JSON.stringify(a.store.exportAll())).ok, true);
@@ -169,17 +175,44 @@ export const tests = {
     assert.deepEqual(await join({ season: run(1, 10) }, { season: run(1, 3) }), [[], [1, 3], null], 'two running ones: the one that began first');
     assert.deepEqual(await join({ season: run(1, 10, { id: 'g' }) }, { season: run(1, 3) }), [[], [1, 10], null], 'or the one with a goal');
   },
+  async 'an older backup takes nothing of the game back: venues, known voices, the week\'s Night Out'(ES0, assert, env) {
+    const day = (d) => T0 + d * DAY, marks = (n) => Object.fromEntries(Array.from({ length: n }, (x, i) => [i, { marks: '1101', at: day(i) }]));
+    const older = { cast: { ana: { met: day(1), n: 9, id: 4, at: day(3) } }, weekly: { w1: { v: 1, stops: marks(2), done: 0, practice: [], at: day(1) } } };
+    const now = { cast: { ana: { met: day(1), n: 30, id: 14, at: day(9), nKnown: 21 }, ben: { met: day(8), n: 2, id: 1, at: day(8) } },
+      weekly: { w1: { v: 1, stops: marks(4), done: day(6), practice: [{ k: 1, marks: '1111', at: day(7) }], at: day(1) } } };
+    const a = await device(env, { game: older }), backup = JSON.stringify(a.store.exportAll());
+    a.store.set('game', Object.assign(a.store.get('game'), now));
+    a.store.importAll(backup);
+    assert.deepEqual([a.store.get('game').cast, a.store.get('game').weekly], [now.cast, now.weekly]);
+    // another device's first evening into it, and the other way round
+    const b = await device(env, { game: { cast: { ana: { met: day(40), n: 3, id: 2, at: day(40) } }, weekly: { w1: { v: 1, stops: marks(1), done: 0, practice: [], at: day(40) } } } });
+    const other = JSON.stringify(b.store.exportAll());
+    b.store.importAll(JSON.stringify(a.store.exportAll())); a.store.importAll(other);
+    for (const d of [a, b]) {
+      const g = d.store.get('game');
+      assert.deepEqual([g.cast.ana.met, g.cast.ana.n, g.cast.ana.id, g.cast.ana.nKnown, g.weekly.w1.done], [day(1), 30, 14, 21, day(6)]);
+    }
+    // two windows of one record, one visit each at the same moment of the merge: the best that was set stays (late review L-a)
+    const { venue } = a.ES.game.migrate.rules, h = [[day(1), 4], [day(2), 3]];
+    const x = { open: day(1), best: 0, bestAt: day(3), h: h.concat([[day(3), 0]]) }, y = { open: day(1), best: 3, bestAt: day(2), h: h.concat([[day(4), 3]]) };
+    [venue(x, y), venue(y, x)].forEach((v) => assert.deepEqual([v.best, v.bestAt, v.h.length], [0, day(3), 4]));
+  },
   async 'an unlocked kind that came in stays used up: the merge on saving does not bring its key back'(ES0, assert, env) {
     const a = await device(env, { learner: { ...weeks().learner, unlock: { crowd: 'pace', far: 'voice' } } });
     const L = a.store.get('learner');
     L.live.crowd.pace = 'Sun Nov 01 2026'; delete L.unlock.crowd;
     a.store.set('learner', L);
     assert.deepEqual(a.store.peek('learner').unlock, { far: 'voice' });
+    // the next one, unlocked meanwhile on another state of the record, is not lost with it
+    const older = a.store.get('learner'), newer = a.store.get('learner');
+    older.unlock.crowd = 'pace'; delete older.live.crowd.pace; newer.unlock.crowd = 'swell';
+    const { mergeLearner } = a.ES.core.storeSchema;
+    assert.deepEqual([mergeLearner(older, newer).unlock.crowd, mergeLearner(newer, older).unlock.crowd], ['swell', 'swell']);
   },
   'who leads: the newer side from half of the other\'s answers on, else the other'(ES, assert) {
     const { leads, stage, rung } = ES.core.storeSchema.IMPORT, x = (n, at) => ({ n, at });
     assert.deepEqual([leads(x(109, 2), x(220, 1)), leads(x(110, 2), x(220, 1)), leads(x(220, 1), x(109, 2)), leads(x(220, 1), x(110, 2))], [false, true, true, false]);
-    assert.deepEqual([leads(x(5, 1), x(5, 1)), leads(x(5, 1), x(6, 1)), leads(x(6, 1), x(5, 1))], [true, false, true], 'at one moment: the one with more answers');
+    assert.deepEqual([leads(x(5, 1), x(5, 1)), leads(x(5, 1), x(6, 1)), leads(x(6, 1), x(5, 1))], [false, false, true], 'at one moment: the one with more answers, in a tie the second');
     const s = (st, n, at, back = 0) => ({ s: st, n, at, back }), pick = (a, b) => [stage(a, b).s, stage(b, a).s];
     assert.deepEqual(pick(s('blocked', 38, 2), s('random', 764, 1)), ['random', 'random']);
     assert.deepEqual(pick(s('runs', 400, 2), s('random', 764, 1)), ['random', 'random'], 'on its way up');

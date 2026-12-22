@@ -21,7 +21,8 @@
    - tb [[at, level, done]], tbn      R16: Seek's last Trace boards and their count (marks.js: Trace ceilings).
    - flog [at]                        R16: the firsts found (recap.js), for the season goal "find N firsts".
    Merge (two tabs): starts and dial starts keep the earliest; marks join their pass days and stay confirmed; runs,
-   taps and codes join by time; seasons keep the later chapter; plans and gifts the newer write.
+   taps and codes join by time; seasons keep the later chapter; plans and gifts the newer write; venues keep the first
+   opening and every visit, voices the larger counts, a week's Night Out its first finished card.
    v2 → v3 (ruling R16, the level counts growth): confirmed marks are kept as they are and still count (never taken
    away); passes not yet confirmed are cleared, so every mark confirmed from now on follows the new rules against the
    dial starts already taken (marks.js reads each start's careful value from base).
@@ -186,16 +187,36 @@
     o.tier = Math.max(num(a.tier) ? a.tier : 0, num(b.tier) ? b.tier : 0);
     return o;
   }
-  /** A venue: opened when it first opened on either side, every visit of both, the best of the side with more visits
-      (then the later one): a best says nothing without its dial's direction, and a new one is only noted when better. */
+  function at0(x) { return num(x) ? x : 0; }
+  function least(x, y) { return at0(x) && at0(y) ? Math.min(x, y) : at0(x) || at0(y); }        // the earlier of two times, any over none
+  /** A venue: opened when it first opened on either side, every visit of both. A best says nothing without its dial's
+      direction: of two states of one record (they share a visit) the best set last is the better one, else the best of the
+      side with more visits stays. */
   function mergeVenue(a, b) {
     if (!isObj(a)) return b; if (!isObj(b)) return a;
     var ha = Array.isArray(a.h) ? a.h : [], hb = Array.isArray(b.h) ? b.h : [], seen = {};
-    var o = copy(ha.length !== hb.length ? (ha.length > hb.length ? a : b) : lastAt(ha) > lastAt(hb) ? a : b);
-    if (num(a.open) && num(b.open)) o.open = Math.min(a.open, b.open); else if (num(a.open) || num(b.open)) o.open = num(a.open) ? a.open : b.open;
+    var one = ha.length === hb.length || ha.some(function (x) { return hb.some(function (y) { return x[0] === y[0]; }); });
+    var o = copy(one ? (at0(b.bestAt) > at0(a.bestAt) ? b : a) : ha.length > hb.length ? a : b);
+    if (least(a.open, b.open)) o.open = least(a.open, b.open);
     if (ha.length || hb.length) {
       o.h = ha.concat(hb).filter(function (x) { return Array.isArray(x) && num(x[0]) && !seen[x[0]] && (seen[x[0]] = 1); }).sort(function (x, y) { return x[0] - y[0]; }).slice(-80);   // record.js HIST
     }
+    return o;
+  }
+  /** A voice of the cast (cast.js {met, n heard, id picked out, at, nKnown}): the larger counts, met when it first was. */
+  function mergeVoice(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    var o = copy(at0(b.id) > at0(a.id) || (at0(b.id) === at0(a.id) && at0(b.n) > at0(a.n)) ? b : a);
+    if (least(a.met, b.met)) o.met = least(a.met, b.met);
+    ['n', 'id', 'at'].forEach(function (k) { if (num(a[k]) || num(b[k])) o[k] = Math.max(at0(a[k]), at0(b[k])); });
+    return o;
+  }
+  /** A week's Night Out (weekly.js): its first finished card stays, else the side with more stops; practice runs of both. */
+  function mergeWeek(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    var na = Object.keys(isObj(a.stops) ? a.stops : {}).length, nb = Object.keys(isObj(b.stops) ? b.stops : {}).length;
+    var o = copy(at0(a.done) && at0(b.done) ? (a.done <= b.done ? a : b) : at0(a.done) ? a : at0(b.done) ? b : na >= nb ? a : b);
+    if (Array.isArray(a.practice) || Array.isArray(b.practice)) o.practice = joinRows(40)(a.practice, b.practice);
     return o;
   }
   function mergeSeason(a, b) {
@@ -282,7 +303,10 @@
       2: function (rec) { var r = fromV2(rec); r.v = 3; return r; }, 3: function (rec) { var r = fromV3(rec); r.v = 4; return r; },
       4: function (rec) { var r = fromV4(rec); r.v = 5; return r; }, 5: fromV5 };
     var FN = function (fn, def) { return T.any(def === undefined ? null : def, { merge: 'fn', fn: fn }); };
-    F.venues = T.map(T.obj({}, { merge: 'fn', fn: mergeVenue }));
+    // the entries' own rules; the maps keep what store-merge.js gave them (the cap on weeks)
+    F.venues.of = T.obj({}, { merge: 'fn', fn: mergeVenue });
+    F.cast.of = T.obj({}, { merge: 'fn', fn: mergeVoice });
+    F.weekly.of = T.obj({}, { merge: 'fn', fn: mergeWeek });
     F.start = T.map(FN(mergeStart));
     F.base = T.map(FN(earliest));
     F.marks = T.map(FN(mergeMark));
@@ -311,7 +335,7 @@
   }
 
   ES.game.migrate = { V: V, blank: blank, ensure: ensure, fromV1: fromV1, fromV2: fromV2, fromV3: fromV3, fromV4: fromV4, fromV5: fromV5, install: install, dayKey: dayKey,
-    rules: { earliest: earliest, start: mergeStart, mark: mergeMark, yard: mergeYard, season: mergeSeason, daily: mergeDaily, set: mergeSet, crew: mergeCrew, rows: joinRows,
+    rules: { venue: mergeVenue, voice: mergeVoice, week: mergeWeek, earliest: earliest, start: mergeStart, mark: mergeMark, yard: mergeYard, season: mergeSeason, daily: mergeDaily, set: mergeSet, crew: mergeCrew, rows: joinRows,
       buf: mergeBuf, tb: mergeTb, times: mergeTimes, comp: mergeComp } };
   install();
 })(typeof window !== 'undefined' ? window : globalThis);

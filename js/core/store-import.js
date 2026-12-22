@@ -32,10 +32,10 @@
 
   /** Do n answers count beside those of the other side? */
   function counts(n, other) { return num(n) * 2 >= num(other); }
-  /** Does a lead over b ({n, at})? */
+  /** Does a lead over b ({n, at})? In a tie b stays (mergeLearner's `inc`). */
   function leads(a, b) {
     var d = num(a.at) - num(b.at);
-    return !d ? num(a.n) >= num(b.n) : d > 0 ? counts(a.n, b.n) : !counts(b.n, a.n);
+    return !d ? num(a.n) > num(b.n) : d > 0 ? counts(a.n, b.n) : !counts(b.n, a.n);
   }
   function lead(a, b) { return leads(a, b) ? a : b; }
   function stage(a, b) {
