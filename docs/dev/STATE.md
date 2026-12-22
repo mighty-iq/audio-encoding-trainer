@@ -1,13 +1,20 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-21 21:31 UTC
+Updated: 2026-12-22 11:53 UTC
 
 ## Phase
-1.2.0 is released. The owner said yes on 2026-12-21 at 21:19 UTC; `main` went from 94a6df8 to fa74bc2 by fast-forward
-(privacy check clean on 230 commits, sw.js current). Pages deploy run #3 succeeded. Checked on the live site at 21:28
-UTC: About says Version 1.2.0, "Start listening" opens the Crowd how-to and plays its example, Home lists Wild Night,
-Storm and Pressure run, and the guide's cover says 1.2.0, 21 December 2026. No work is running; `build` is ahead of
-`main` by notes only (this file, VERIFY, two lines of the announcement).
+1.2.1 in progress on `build` (1.2.0 is live on `main`, fa74bc2). Reason: the standing rules gained one line on 21 December
+2026: every tool can be installed on a phone, and the app itself offers it. The audit of 1.2.0 against it:
+met: manifest, icons, offline worker, whole-version updates. Missing: an entry in the app, the install button, the iPhone
+steps, the one offer after two sessions, the note that an iPhone's home-screen app starts with its own empty record.
+Broken: an update could be offered on the results between two sets of a running session.
+
+Built and tested (this commit): js/core/pwa.js (notices only between sessions, Update now, what is saved),
+js/core/install.js, js/ui/screens/install.js, js/core/backkey.js, sw.js (the packs not saved yet), ui.js, router.js,
+chimera.js, app.js, settings.js, home.js, playtest.js; tests/unit/install.test.mjs, tests/e2e/pwa.py 69/69,
+tests/e2e/pwa_install.py; research note docs/research/v1.2/R21-install-on-phone.md; six lines in DECISIONS.
+Still to do: guide, README, version 1.2.1, all suites in a clean worktree, single file, sw.js, VERIFY, announcement
+text, release checklist page with installing on a real phone, then the release gate (the owner's yes).
 
 ## What 1.2.0 is made of
 - App code 695c8ec (version 1.2.0). Release files: earshot.html, 31.40 MB (4f1a739); sw.js, 203 files and 19 lazy

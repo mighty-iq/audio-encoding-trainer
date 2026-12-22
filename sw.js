@@ -11,7 +11,8 @@
      bytes are copied too (never fetched here, so a first visit downloads only what its first session needs). The
      installed worker then waits.
    - message {type:'skipWaiting'}: the player tapped Reload on "A new version of Earshot is ready".
-     {type:'version'}: answers {type:'version', version, cache, files, lazy, lazyCached} (for tests and support).
+     {type:'version'}: answers {type:'version', version, cache, files, lazy, lazyCached, missing: the LAZY files not
+     saved yet} (the page "Earshot as an app", tests and support).
      {type:'fill', id}: fetch the LAZY files this cache lacks, two at a time, so everything works offline after the
      first visit (js/core/pwa.js sends it after a session or on a later visit, never during a set); answers
      {type:'filled', version, id, ok, failed, paused}. {type:'pause'}: a set started (RV11-code L1): the files in flight
@@ -369,10 +370,11 @@ function fill() {
     function (e) { filling = null; return { ok: ok, failed: failed.concat([String(e && e.message || e)]), paused: waiting > 0 }; });
   return filling;
 }
-function lazyCached() {
+/** The LAZY files this version's cache lacks. */
+function missing() {
   return caches.open(CACHE).then(function (cache) {
-    return Promise.all(LAZY.map(function (f) { return cache.match(new URL(f[0], BASE).href).then(function (r) { return r ? 1 : 0; }); }));
-  }).then(function (a) { return a.reduce(function (x, y) { return x + y; }, 0); }, function () { return 0; });
+    return Promise.all(LAZY.map(function (f) { return cache.match(new URL(f[0], BASE).href).then(function (r) { return r ? null : f[0]; }); }));
+  }).then(function (a) { return a.filter(Boolean); }, function () { return LAZY.map(function (f) { return f[0]; }); });
 }
 
 self.addEventListener('install', function (ev) { ev.waitUntil(precache()); });
@@ -388,8 +390,8 @@ self.addEventListener('message', function (ev) {
   var d = ev.data || {}, src = ev.source;
   if (d.type === 'skipWaiting') self.skipWaiting();
   else if (d.type === 'version' && src) {
-    ev.waitUntil(lazyCached().then(function (n) {
-      src.postMessage({ type: 'version', version: VERSION, cache: CACHE, files: FILES.length, lazy: LAZY.length, lazyCached: n });
+    ev.waitUntil(missing().then(function (left) {
+      src.postMessage({ type: 'version', version: VERSION, cache: CACHE, files: FILES.length, lazy: LAZY.length, lazyCached: LAZY.length - left.length, missing: left });
     }));
   } else if (d.type === 'pause') {
     paused = true;                                   // a set started: finish the files in flight, take no new one

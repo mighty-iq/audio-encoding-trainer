@@ -54,6 +54,10 @@ html.sheet-open #toasts { top: calc(12px + env(safe-area-inset-top)); bottom: au
   border-bottom: 1px solid var(--rule); background: var(--warn-wash); color: var(--ink); font-size: var(--fs-1); }
 .banner-info { background: var(--blue-wash); }
 .banner .btn { flex: none; }
+/* two buttons: beside the text where it fits, under it on a phone */
+.banner-two { flex-wrap: wrap; gap: 4px 12px; padding-top: 8px; padding-bottom: 8px; }
+.banner-two .banner-text { flex: 1 1 260px; }
+.banner-acts { display: flex; flex: 0 1 auto; gap: 8px; margin-left: auto; }
 html.in-trial #banners { display: none; }
 
 .card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-2); padding: 14px 16px; box-shadow: var(--shadow); }

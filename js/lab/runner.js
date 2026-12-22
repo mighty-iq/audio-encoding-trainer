@@ -469,5 +469,7 @@
     sound: function (spec, seed, st, text, then) { sound(spec, seed, st, text, then); }, loop: function () { loop(); }, report: report, stopVis: stopVis };
   RN.state = function () { return cur ? { state: cur.state, probe: cur.def && cur.def.id, trial: cur.trial, voids: cur.voids || 0, noSound: cur.noSound || 0,
     heardPauses: cur.heardPauses || 0, answered: cur.run ? cur.run.i : 0 } : null; };
-  ES.ui.screens.probe = { mount: mount, unmount: unmount, deepLink: false };
+  // the phone's Back pauses a running check-in (its sheet offers to end it); before and after one it leads to the Lab
+  ES.ui.screens.probe = { mount: mount, unmount: unmount, deepLink: false,
+    onBack: function () { if (!cur || cur.state === 'intro' || cur.state === 'done') return false; openPause(); return true; } };
 })(typeof window !== 'undefined' ? window : globalThis);

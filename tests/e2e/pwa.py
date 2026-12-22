@@ -8,8 +8,9 @@ A copy of the site (the files of the precache list, with sw.js regenerated for t
      a set that starts during the fill pauses it (no lazy pack requested while the set plays) and it resumes after
      the set (RV11-code L1);
   2. Chromium parses the manifest without errors, and its icons load with the sizes it states;
-  3. an update (a changed file, sw.js rewritten for it) installs and waits; its banner never shows during a set,
-     shows after it, and Reload brings in the new version and deletes the old cache; the lazy packs come along;
+  3. an update (a changed file, sw.js rewritten for it) installs and waits; its notice never shows during a set,
+     shows after it, and Update now brings in the new version and deletes the old cache; the lazy packs come along
+     (the notice between the sets of a session, Later and the next launch: pwa_install.py);
   4. a version whose file has other bytes than sw.js lists never installs, and the running version stays;
   5. file:// and the single file (over http and file://) never register a worker, even when forced;
   6. the in-app notice: shown for an in-app user agent, Dismiss is remembered after a reload; never for the
@@ -245,18 +246,18 @@ def check_update(c, page, site, v1):
     c.ok(st, 'the new version installs and waits', sw_state(page))
     page.evaluate("() => { ES.hooks.emit('route', { name: 'play' }); }")
     time.sleep(1.5)
-    c.eq(banner(page, 'update').count(), 0, 'no update banner during a set')
-    c.eq(page.evaluate('() => ES.core.pwa.state().pending'), 1, 'the banner waits for the set to end')
+    c.eq(banner(page, 'update').count(), 0, 'no update notice during a set')
     page.evaluate("() => { ES.ui.inSet = false; ES.hooks.emit('set:done', {}); }")
-    c.ok(until(lambda: banner(page, 'update').count() == 1, timeout=6), 'after the set the update banner shows')
+    c.ok(until(lambda: banner(page, 'update').count() == 1, timeout=6), 'after it the update notice shows')
     text = banner(page, 'update').inner_text() if banner(page, 'update').count() else ''
-    c.ok('A new version of Earshot is ready.' in text and 'Reload' in text, 'banner text and its Reload button', text)
+    c.ok('A new version of Earshot is ready. It starts the next time you open Earshot.' in text and 'Update now' in text and 'Later' in text,
+         'its text, Update now and Later', text)
     H.shot(page, 'pwa/update-banner')
     with page.expect_navigation(timeout=15000):
-        banner(page, 'update').locator('button').click()
+        banner(page, 'update').locator('[data-update-now]').click()
     H.wait_ready(page)
     H.close_sheets(page)
-    c.eq(until(lambda: worker_version(page) == v2 and v2, timeout=10), v2, 'Reload brings in the new version')
+    c.eq(until(lambda: worker_version(page) == v2 and v2, timeout=10), v2, 'Update now brings in the new version')
     cs = until(lambda: (lambda x: list(x) == ['earshot@/#' + v2] and x)(caches_now(page)), timeout=10)
     c.ok(cs, 'the old version\'s cache is deleted', list(caches_now(page)))
     got = page.evaluate("async () => { const r = await caches.match(new URL('css/screens.css', location.href).href); return r ? await r.text() : ''; }")
@@ -312,6 +313,7 @@ def check_never_registers(c, browser, site_url, label, reason):
     c.ok(got in reason, f'{label}: pwa.js says why ({got})', got)
     if site_url.startswith('http'):
         c.eq(page.evaluate('async () => (await navigator.serviceWorker.getRegistrations()).length'), 0, f'{label}: no registrations')
+    c.eq(page.evaluate('() => ES.core.install.kind(ES.core.install.env())'), 'file', f'{label}: the install page names the web address instead')
     c.eq(page.locator('link[rel="manifest"]').count(), 0 if 'single' in label else 1, f'{label}: manifest link ' + ('absent' if 'single' in label else 'present'))
     errs = [e for e in tab.errors if 'pwa' in (e['where'] + e['text'])]
     c.ok(not errs, f'{label}: no errors from pwa.js', errs[:2])

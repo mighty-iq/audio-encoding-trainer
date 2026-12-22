@@ -311,5 +311,6 @@
     document.documentElement.classList.remove('in-trial');
   }
 
-  if (!ES.ui.screens.play) ES.ui.screens.play = { mount: mount, unmount: unmount, deepLink: false };
+  // the phone's Back pauses a set, as the Pause button does; the sheet offers End set (js/core/backkey.js)
+  if (!ES.ui.screens.play) ES.ui.screens.play = { mount: mount, unmount: unmount, deepLink: false, onBack: function () { if (!cur) return false; openPause(); return true; } };
 })(window.ES, window);

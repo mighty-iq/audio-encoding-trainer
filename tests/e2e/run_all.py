@@ -32,7 +32,7 @@ STANDALONE = [
     ['ex_conv.py'],
     ['lab_e2e.py'],
     ['game_all.py', '--held'],
-    ['pwa.py', '--held'],
+    ['pwa.py', '--held'], ['pwa_install.py', '--held'],
 ]
 
 

@@ -5,13 +5,18 @@
    single-file build inlines every script, so it never registers there), and not in a test build. Automated
    browsers (navigator.webdriver) skip it unless ES_CONFIG.pwa === true, so other browser tests keep pages without a
    worker; ES_CONFIG.pwa === false turns it off. The worker registers after the page's load event.
-   Updates are taken as whole versions: when a new worker is installed and waiting, a banner says "A new version
-   of Earshot is ready." with Reload. It never appears during a set (ES.ui.inSet), a trial screen or a playing
-   stimulus; it waits and shows after. Reload asks the waiting worker to take over (skipWaiting), then reloads.
+   Updates are taken as whole versions: when a new worker is installed and waiting, a notice says that the new version
+   starts the next time Earshot opens, with Update now and Later. Update now asks the waiting worker to take over
+   (skipWaiting), then reloads. The next start is the browser's own doing once every page of the old version is closed;
+   on a phone, opening an app often only brings it back from the background, so coming back after AWAY_MS with a new
+   version waiting starts it too, between sessions and with nothing open.
+   Notices that belong between sessions (1.2.1: the update, and js/core/install.js's one install offer) go through
+   note(id, …): they show only while between() holds (no session under way or waiting, so not on the results between
+   its sets either; no how-to, Lab check-in or volume set-up open; nothing playing) and are taken away when it ends.
    1.1 plan D1: the worker installs with the files index.html loads (the packs staged 'first' among them); the packs
    that load on demand are fetched by the worker for offline use after the first visit: a {type:'fill'} message after
    a session ends, or FILL_DELAY_MS into a later visit of a player who has trained before, never during a set (the
-   worker answers {type:'filled'}; state().filled). RV11-code L1: a fill still running when a set (a trial screen, a
+   worker answers {type:'filled'}; state().filled). An installed app fills at once, trained or not. RV11-code L1: a fill still running when a set (a trial screen, a
    Lab run, quiet mode) starts is paused ({type:'pause'}: the files in flight finish, no new one starts) and asked
    again once the player is free; state() reports paused, pauses and resumed.
    In-app browsers (Discord, Instagram, Facebook/Messenger, TikTok, Snapchat, LINE, X/Twitter; known by their user
@@ -26,8 +31,9 @@
   try { SCRIPT = String((doc && doc.currentScript && doc.currentScript.src) || ''); } catch (e) { SCRIPT = ''; }
   var KEY = 'earshot.v1.$inapp';
   var CHECK_MS = 30 * 60 * 1000;        // look for a new version at most this often when the app comes back to view
+  var AWAY_MS = 30 * 60 * 1000;         // back after this long in the background: as good as opened again
   var TEXT = {
-    update: 'A new version of Earshot is ready.', reload: 'Reload',
+    update: 'A new version of Earshot is ready. It starts the next time you open Earshot.', now: 'Update now', later: 'Later',
     inapp: 'You opened Earshot inside an app. To keep your progress, open it in your browser (menu → Open in browser).',
     dismiss: 'Dismiss'
   };
@@ -99,17 +105,54 @@
   function whenFree(fn) { pending.push(fn); flush(); }
   function soon() { if (pending.length) win.setTimeout(flush, 0); }
 
+  // ---- notices that belong between sessions ----
+  // screens where something is under way although no session is: a how-to, a Lab check-in, the volume set-up, the
+  // surprises briefing, a recording of someone's voice
+  var BUSY = { play: 1, tutorial: 1, probe: 1, volume: 1, surprises: 1, 'voices-own': 1 };
+  function between() {
+    if (!free()) return false;
+    var s = ES.ui.session, cur = ES.core.router && ES.core.router.current ? ES.core.router.current() : null;
+    if (s && typeof s.active === 'function' && s.active()) return false;
+    return !(cur && BUSY[cur.name]);
+  }
+  var notes = {};                         // id → {spec, once, not, onShow, shown}
+  /** A notice for the time between sessions (or null to drop it). spec() → the banner; onShow() may return false to
+      call it off; once: taken away by a session, it does not come back; not: a screen it has no place on. It shows at
+      the next renderNotes(). */
+  function note(id, n) {
+    if (!n) { if (notes[id] && notes[id].shown && ES.ui.banner) ES.ui.banner(id, null); delete notes[id]; return; }
+    notes[id] = n;
+  }
+  function renderNotes() {
+    if (!ES.ui.banner) return;
+    var free1 = between(), cur = ES.core.router && ES.core.router.current ? ES.core.router.current() : null;
+    Object.keys(notes).forEach(function (id) {
+      var n = notes[id], ok = free1 && !(n.not && cur && cur.name === n.not);
+      if (ok && !n.shown) {
+        if (n.onShow && n.onShow() === false) { delete notes[id]; return; }
+        n.shown = true;
+        ES.ui.banner(id, n.spec());
+      } else if (!ok && n.shown) {
+        n.shown = false;
+        ES.ui.banner(id, null);
+        if (n.once) delete notes[id];
+      }
+    });
+  }
+
   // ---- the service worker ----
-  var S = { started: false, reason: null, registered: false, waiting: false, offered: false, version: null, error: null, notice: null, app: null,
-    lazy: null, lazyCached: null, filling: null, filled: null, wantFill: null, paused: false, pauses: 0, resumed: 0, fillId: 0 };
+  var S = { started: false, reason: null, registered: false, saved: false, loading: false, broken: false, waiting: false, version: null, error: null, notice: null, app: null,
+    lazy: null, lazyCached: null, missing: null, filling: null, filled: null, wantFill: null, paused: false, pauses: 0, resumed: 0, fillId: 0 };
   var FILL_DELAY_MS = 15000;
-  var reg = null, lastCheck = 0, reloading = false, reloaded = false;
+  var reg = null, lastCheck = 0, hiddenAt = 0, reloading = false, reloaded = false;
+  /** The worker's state changed: the page "Earshot as an app" and Settings read state() again. */
+  function changed() { ES.hooks.emit('pwa', null); }
   function reload() {
     if (reloaded) return;
     reloaded = true;
     try { win.location.reload(); } catch (e) { /* nothing else to do */ }
   }
-  /** Reload: the waiting worker takes over, then the page reloads into the new version. */
+  /** Update now: the waiting worker takes over, then the page reloads into the new version. */
   function applyUpdate() {
     if (reloading) return;
     reloading = true;
@@ -121,24 +164,38 @@
     win.setTimeout(reload, 5000);       // it never took over: a plain reload still gets one whole version
   }
   function offer() {
+    S.loading = false;
+    if (S.waiting) return;
     S.waiting = true;
-    if (S.offered) return;
-    S.offered = true;
-    whenFree(function () {
-      if (ES.ui.banner) ES.ui.banner('update', { kind: 'info', text: TEXT.update, action: { label: TEXT.reload, onClick: applyUpdate } });
-    });
+    note('update', { not: 'install', spec: function () {                    // the page "Earshot as an app" has its own button
+      return { kind: 'info', text: TEXT.update, actions: [
+        { label: TEXT.now, kind: 'primary', onClick: applyUpdate, attrs: { 'data-update-now': '' } },
+        { label: TEXT.later, onClick: function () { note('update', null); }, attrs: { 'data-update-later': '' } }] };
+    } });
+    renderNotes();
+    changed();
   }
   function track(r) {
     var sw = win.navigator.serviceWorker;
+    S.saved = !!r.active;
     if (r.waiting && sw.controller) offer();
-    r.addEventListener('updatefound', function () {
-      var w = r.installing;
-      if (!w) return;
-      w.addEventListener('statechange', function () { if (w.state === 'installed' && sw.controller) offer(); });
-    });
+    var seen = null;
+    function follow(w) {
+      if (!w || w === seen) return;
+      var whole = false;                                                   // every file arrived
+      seen = w; S.loading = true; S.broken = false; changed();
+      w.addEventListener('statechange', function () {
+        if (w.state === 'installed') { whole = true; if (sw.controller) offer(); }   // a new version is ready while this one runs
+        else if (w.state === 'activated') { S.loading = false; S.saved = true; askVersion(); changed(); }   // saved for the first time
+        else if (w.state === 'redundant' && w === seen) { S.loading = false; S.broken = !whole; changed(); }
+      });
+    }
+    follow(r.installing);                                                  // a first visit: it may be installing already
+    r.addEventListener('updatefound', function () { follow(r.installing); });
   }
+  /** Ask the worker what it has saved (it answers 'version'). On a first visit it does not control the page yet. */
   function askVersion() {
-    var c = win.navigator.serviceWorker && win.navigator.serviceWorker.controller;
+    var c = (reg && reg.active) || (win.navigator.serviceWorker && win.navigator.serviceWorker.controller);
     if (c) { try { c.postMessage({ type: 'version' }); } catch (e) { /* ignore */ } }
   }
   /** Look for a new version now (resolves when the browser has checked). */
@@ -154,8 +211,12 @@
     var root = env.script.replace(/js\/core\/pwa\.js(?:[?#].*)?$/, ''), sw = win.navigator.serviceWorker;
     sw.addEventListener('message', function (ev) {
       var d = ev.data || {};
-      if (d.type === 'version') { S.version = d.version; if (typeof d.lazy === 'number') { S.lazy = d.lazy; S.lazyCached = d.lazyCached; } }
-      if (d.type === 'filled') filled(d);
+      if (d.type === 'version') {
+        S.version = d.version;
+        if (typeof d.lazy === 'number') { S.lazy = d.lazy; S.lazyCached = d.lazyCached; S.missing = d.missing || null; }
+        changed();
+      }
+      if (d.type === 'filled') { filled(d); askVersion(); }
     });
     sw.register(root + 'sw.js', { scope: root, updateViaCache: 'none' }).then(function (r) {
       reg = r;
@@ -164,10 +225,12 @@
       track(r);
       askVersion();
       if (S.wantFill) whenFree(function () { fill(S.wantFill); });
-      else if (trainedBefore()) win.setTimeout(function () { whenFree(function () { fill('visit'); }); }, FILL_DELAY_MS);
+      else if (trainedBefore() || installedApp()) win.setTimeout(function () { whenFree(function () { fill('visit'); }); }, FILL_DELAY_MS);
     }, function (e) { S.error = String(e && e.message || e); });
     doc.addEventListener('visibilitychange', function () {
-      if (doc.visibilityState === 'visible' && reg && !reloading && !ES.ui.inSet && Date.now() - lastCheck > CHECK_MS) update();
+      if (doc.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
+      if (S.waiting && hiddenAt && Date.now() - hiddenAt >= ES.core.pwa.AWAY_MS && between() && !ES.ui.sheetOpen()) { applyUpdate(); return; }
+      if (reg && !reloading && !ES.ui.inSet && Date.now() - lastCheck > CHECK_MS) update();
     });
   }
 
@@ -175,13 +238,16 @@
   function trainedBefore() {
     try { var lg = ES.core.store && ES.core.store.peek ? ES.core.store.peek('log') : null; return !!(lg && lg.sessions && lg.sessions.length); } catch (e) { return false; }
   }
-  /** Ask the worker to fetch the lazy packs its cache lacks (once per page, outside sets; it answers 'filled'). */
+  function installedApp() { return !!(ES.core.install && ES.core.install.standalone()); }
+  /** Ask the worker to fetch the lazy packs its cache lacks (once per page, outside sets; it answers 'filled'). The
+      player's own "Save the rest now" (reason 'asked') asks again after files that could not be had. */
   function fill(reason) {
-    if (S.filling || S.filled || ES.ui.inSet) return false;
+    if (S.filling || ES.ui.inSet || (S.filled && !(reason === 'asked' && S.filled.failed))) return false;
     if (!reg) { if (S.reason === 'ok' || !S.reason) S.wantFill = reason || 'asked'; return !!S.wantFill; }   // once registered
     S.wantFill = null;
     var sw = win.navigator.serviceWorker, id = ++S.fillId;
     S.filling = reason || 'asked'; S.paused = false;
+    changed();
     Promise.resolve(reg.active || (sw && sw.ready && sw.ready.then(function (r) { return r.active; }))).then(function (w) {
       if (!w) { if (S.fillId === id) S.filling = null; return; }
       try { w.postMessage({ type: 'fill', id: id }); } catch (e) { if (S.fillId === id) S.filling = null; }
@@ -239,11 +305,12 @@
 
   ES.core.pwa = {
     KEY: KEY, TEXT: TEXT, APPS: APPS, inApp: inApp, canRegister: canRegister, noticeAllowed: noticeAllowed,
-    env: readEnv, start: start, update: update, applyUpdate: applyUpdate, fill: fill, pause: pauseFill, FILL_DELAY_MS: FILL_DELAY_MS,
+    env: readEnv, start: start, update: update, applyUpdate: applyUpdate, fill: fill, pause: pauseFill, FILL_DELAY_MS: FILL_DELAY_MS, AWAY_MS: AWAY_MS,
+    between: between, note: note, renderNotes: renderNotes, whenFree: whenFree, ask: askVersion, BUSY: BUSY,
     state: function () { var o = {}; Object.keys(S).forEach(function (k) { o[k] = S[k]; }); o.pending = pending.length; return o; }
   };
   if (doc) {
-    ['app:ready', 'set:done', 'session:done', 'route', 'lab:run'].forEach(function (h) { ES.hooks.on(h, soon); });
+    ['app:ready', 'set:done', 'session:done', 'route', 'lab:run'].forEach(function (h) { ES.hooks.on(h, soon); ES.hooks.on(h, renderNotes); });
     // L1: a set, a trial screen or a Lab run begins (play and the Lab's run mount through the router; trials report)
     ['route', 'lab:run', 'trial:done'].forEach(function (h) { ES.hooks.on(h, busyNow); });
     ES.hooks.on('app:ready', start);

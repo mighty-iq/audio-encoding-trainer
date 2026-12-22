@@ -17,6 +17,8 @@
     ['wild', 'Wild Night', 'Everything you have met, mixed all night; the same stops for everyone this week', 'game'],
     ['pressure', 'Pressure run', 'One counted surprise set a day, at a target you pick', 'game'],
     ['storm', 'Storm', 'Everything at once, when you want it', 'game'],
+    // 1.2.1: while this copy can still be installed from here; Settings has it always
+    ['install', 'Install', 'Earshot as an app: its own icon, and no internet needed', 'install'],
     ['settings', 'Settings', 'Mode, session length, sound, data'],
     ['about', 'About', 'What Earshot is, licences and credits']
   ];
@@ -97,6 +99,13 @@
     var G = ES.game, note = it[3] === 'game' && G && G.home && typeof G.home.indexNote === 'function' ? G.home.indexNote(it[0]) : '';
     return note || it[2].replace('{n}', exCount());
   }
+  /** A game page once the game has registered it; Install while this is the web version in a browser. */
+  function listed(it) {
+    if (it[3] === 'game') return !!ES.ui.screens[it[0]];
+    if (it[3] !== 'install') return true;
+    var I = ES.core.install;
+    try { return !!I && !!ES.ui.screens.install && ['prompt', 'ios', 'menu'].indexOf(I.kind(I.env())) >= 0; } catch (e) { return false; }
+  }
   function mount(root) {
     var w = W();
     var today = w.sessionsToday();
@@ -118,7 +127,7 @@
           { id: 'c', role: 'masker', az: 140, dist: 2.6 }, { id: 'd', role: 'masker', az: 95, dist: 3.6 }] }))
       ]),
       U.el('div', { class: 'home-cards' }, [todayCard(), w.weekCard()].concat(moduleCards(), [venueTeaser()])),
-      U.el('nav', { class: 'index', 'aria-label': 'Sections' }, U.el('ul', null, INDEX.filter(function (it) { return it[3] !== 'game' || !!ES.ui.screens[it[0]]; }).map(function (it) {
+      U.el('nav', { class: 'index', 'aria-label': 'Sections' }, U.el('ul', null, INDEX.filter(listed).map(function (it) {
         var later = !ES.ui.screens[it[0]] && ES.ui.placeholders[it[0]];
         return U.el('li', null, U.el('a', { href: '#' + it[0], class: 'index-row', 'data-index-link': it[0] }, [
           U.el('span', { class: 'index-name' }, it[1]), U.el('span', { class: 'index-desc', 'data-index-desc': it[0] }, rowDesc(it)),

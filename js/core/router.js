@@ -70,7 +70,8 @@
     try {
       var h = '#' + name;
       if (win.location.hash === h) return;
-      if (win.history && typeof win.history.replaceState === 'function') win.history.replaceState(null, '', h);
+      // the entry keeps its state: js/core/backkey.js marks its own entry there
+      if (win.history && typeof win.history.replaceState === 'function') win.history.replaceState(win.history.state, '', h);
       else win.location.hash = h;
     } catch (e) { mirrorOk = false; }
   }
@@ -152,6 +153,9 @@
     return go(name && linkable(name) ? name : fallback || 'home', {}, { reset: true });
   }
 
+  /** Write the current screen's name into the address again (js/core/backkey.js, after a step through the history). */
+  function remirror() { var c = current(); if (c) mirror(c.name); }
+
   ES.core.router = { go: go, back: back, current: current, depth: depth, on: on, refresh: refresh, attach: attach,
-    start: start, has: has, linkable: linkable };
+    start: start, has: has, linkable: linkable, mirror: remirror };
 })(window.ES, window);

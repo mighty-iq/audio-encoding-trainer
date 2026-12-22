@@ -180,6 +180,7 @@
       ' · HRTF ' + (nat && nat.hrtfOk === true ? 'ok' : nat && nat.hrtfOk === false ? 'failed (head model used)' : 'not probed'));
     var snd = soundsLine();
     if (snd) L.push(snd);
+    if (ES.core.install) L.push(ES.core.install.reportLine());
     var fr = (rec.frames || []).slice(-6);
     L.push('Frames (' + fr.length + '): ' + (fr.map(function (f) {
       return f.where + ' mean ' + f.mean + ' p95 ' + f.p95 + ' max ' + f.max + ' >20ms ' + f.over20 + '/' + f.n;

@@ -2,16 +2,20 @@
    is not being saved (blocked storage, a full disk, a newer version's record). */
 (function (ES, win) {
   'use strict';
-  var doc = win.document, refreshT = null;
+  var doc = win.document, refreshT = null, darkQ = null;
+  try { darkQ = win.matchMedia('(prefers-color-scheme: dark)'); } catch (e) { darkQ = null; }
 
   function applyTheme() {
-    var t = 'system';
+    var t = 'system', dark;
     try { t = (ES.core.store.peek('profile').settings || {}).theme || 'system'; } catch (e) { t = 'system'; }
     if (t === 'light' || t === 'dark') doc.documentElement.setAttribute('data-theme', t);
     else doc.documentElement.removeAttribute('data-theme');
     var meta = doc.querySelector('meta[name="theme-color"]:not([media])');
-    if (meta) meta.setAttribute('content', t === 'dark' ? '#111317' : '#FAFAF7');
+    // the bar around the page (the phone's status bar in the installed app) follows the theme on screen
+    dark = t === 'dark' || (t !== 'light' && !!darkQ && darkQ.matches);
+    if (meta) meta.setAttribute('content', dark ? '#111317' : '#FAFAF7');
   }
+  if (darkQ && typeof darkQ.addEventListener === 'function') darkQ.addEventListener('change', function () { if (ES.app && ES.app.booted) applyTheme(); });
   var MIGRATE = 'Part of your progress could not be updated by this version. It is kept as it was and not saved here; export a backup in Settings.';
   function storageBanner(st) {
     st = st || ES.core.store.status();
@@ -70,6 +74,7 @@
       ES.core.chimera.welcome(full).then(function (v) {
         if (full) ES.core.store.update('profile', function (r) { r.welcomeSeen = Date.now(); });
         if (full && v === 'start') firstStart();
+        if (full && v === 'move') ES.core.router.go('install');
       });
       ES.hooks.emit('app:ready', { mode: ES.core.store.status().mode });
     }).catch(function (e) {

@@ -167,6 +167,7 @@
 .row-toggle { cursor: pointer; }
 .row-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; }
 .row-buttons { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0; }
+.row-buttons:empty { display: none; }
 .modes { display: grid; gap: 8px; margin: 4px 0 6px; }
 .mode { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--rule); border-radius: var(--r-2); background: var(--surface); cursor: pointer; }
 .mode input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--ink); }
@@ -263,6 +264,14 @@
 .about h2 { margin-top: 18px; }
 .steps { padding-left: 22px; }
 .steps li { margin: 4px 0; }
+/* Earshot as an app */
+.app-steps { margin: 6px 0 10px; }
+.app-steps li { margin: 8px 0; padding-left: 2px; }
+.app-act { display: block; margin-top: 8px; }
+.app-address { padding: 4px 0 8px; }
+.app-address .mono { font-size: var(--fs-1); overflow-wrap: anywhere; }
+.app-phone { margin-top: 16px; }
+.ico-share { width: 20px; height: 20px; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .volume .btn { margin: 8px 0; }
 .tips { padding-left: 18px; }
 .tips li { margin: 4px 0; }

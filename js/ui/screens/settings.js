@@ -1,5 +1,5 @@
 /* Screen 'settings' — mode (with when each is right), session length, answering by tapping (1.1 M4), sound (volume setup, headphones),
-   theme, nickname, playtest, and the data section (js/ui/screens/settings-data.js). */
+   theme, nickname, Earshot as an app (js/ui/screens/install.js), playtest, and the data section (js/ui/screens/settings-data.js). */
 (function (ES, win) {
   'use strict';
   var U = ES.core.util;
@@ -137,6 +137,12 @@
     return section('Surprises', [U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Surprises and scene changes'),
       U.el('span', { class: 'hint', 'data-surprise-summary': '' }, text)]), ES.ui.button('Open', { small: true, go: 'surprises', attrs: { 'data-open-surprises': '' } })])], 'surprises');
   }
+  /** 1.2.1: the permanent way to installing Earshot on the phone (and to its saved sounds and new versions). */
+  function appRow() {
+    if (!ES.core.install || !ES.core.router.has('install')) return null;
+    return section('App', [U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Earshot as an app'),
+      U.el('span', { class: 'hint', 'data-app-summary': '' }, ES.core.install.summary())]), ES.ui.button('Open', { small: true, go: 'install', attrs: { 'data-open-app': '' } })])], 'app');
+  }
   function ownVoices() {
     if (!ES.core.router.has('voices-own')) return [];
     return [U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Voices from your life'),
@@ -173,6 +179,7 @@
           seg('Theme', [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], s.theme || 'system', function (v) { setSetting('theme', v); applyTheme(); })]),
         U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Nickname'), U.el('span', { class: 'hint' }, 'Shown on result cards you share and kept in backups; pool files include it only if you tick it.')]), nick])
       ], 'display'),
+      appRow(),
       section('Playtest', [
         toggle('Playtest mode', ES.TEST_BUILD ? 'On in this test build: ratings after each set, a Note button on every screen.' : 'Ratings after each set and a Note button on every screen.',
           pt.enabled(), function (on) { setSetting('playtest', on); if (on) pt.mountFloating(); else if (!ES.TEST_BUILD) pt.unmountFloating(); }, { disabled: ES.TEST_BUILD, key: 'playtest' }),

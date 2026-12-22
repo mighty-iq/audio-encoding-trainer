@@ -30,7 +30,8 @@
     ]);
   }
 
-  /** The pop-up on open. full=true on first launch. Resolves when it closes. */
+  /** The pop-up on open. full=true on first launch. Resolves when it closes ('start', or 'move': an iPhone's
+      home-screen app that is still empty, whose player has progress in Safari — js/core/install.js). */
   function welcome(full) {
     if (!ES.ui.sheet) return Promise.resolve();
     var h;
@@ -43,7 +44,8 @@
           b.appendChild(U.el('p', null, 'You are invited to join us there:'));
           b.appendChild(U.el('p', { class: 'chimera-big' }, [mark(), linkEl('discord.gg/chmr', { where: 'welcome' })]));
         },
-        actions: [{ label: 'Start listening', kind: 'primary', value: 'start' }]
+        actions: [{ label: 'Start listening', kind: 'primary', value: 'start' }].concat(ES.core.install && ES.core.install.freshIos() ?
+          [{ label: 'I have progress in Safari', kind: 'ghost', value: 'move', attrs: { 'data-move-progress': '' } }] : [])
       });
     } else {
       h = ES.ui.sheet({

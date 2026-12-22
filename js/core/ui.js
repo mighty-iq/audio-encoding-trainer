@@ -97,6 +97,7 @@
         if (i >= 0) sheets.splice(i, 1);
         if (layer.parentNode) layer.parentNode.removeChild(layer);
         if (!sheets.length) setInert(false);
+        ES.hooks.emit('sheet', { open: sheets.length });
         if (typeof opts.onClose === 'function') { try { opts.onClose(value); } catch (e) { /* ignore */ } }
         var target = sheets.length ? sheets[sheets.length - 1].el : prevFocus;
         if (target && doc().contains(target)) U.focus(target);
@@ -105,12 +106,15 @@
     };
     sheets.push(handle);
     setInert(true);
+    ES.hooks.emit('sheet', { open: sheets.length });
     doc().body.appendChild(layer);
     var first = opts.focus === 'panel' ? null : panel.querySelector('[data-autofocus]') || (acts && acts.querySelector('.btn-primary')) || panel.querySelector(FOCUSABLE);
     U.focus(first || panel);
     return handle;
   }
   function sheetOpen() { return sheets.length > 0; }
+  /** The phone's Back with a sheet open (js/core/backkey.js): the top one closes, unless it has to be answered. */
+  function dismissTop() { var top = sheets[sheets.length - 1]; if (top && top.dismissible) top.close(undefined); return !!top; }
   function closeAll() { sheets.slice().reverse().forEach(function (s) { s.close(undefined); }); }
 
   /** confirm(text, {title, ok, cancel, danger}) → Promise<boolean>. */
@@ -151,16 +155,19 @@
     if (!quiet && queued.length) { var q = queued; queued = []; q.forEach(function (x) { toast(x[0], x[1]); }); }
   }
 
-  /** Lasting banners above every screen except trials: banner(id, {text, kind, action:{label, go|onClick}}) or banner(id, null). */
+  /** Lasting banners above every screen except trials: banner(id, {text, kind, action:{label, go|onClick}}) or banner(id, null).
+      actions: [{label, kind, go|onClick, attrs}, …] gives it two buttons (1.2.1), under the text on a phone. */
   function banner(id, spec) {
     var box = doc().getElementById('banners');
     if (!box) return;
     var old = box.querySelector('[data-banner="' + id + '"]');
     if (old) old.parentNode.removeChild(old);
     if (!spec) return;
-    var act = spec.action ? button(spec.action.label, { kind: 'ghost', small: true, go: spec.action.go, onClick: spec.action.onClick }) : null;
-    box.appendChild(U.el('div', { class: ['banner', 'banner-' + (spec.kind || 'info')], 'data-banner': id, role: 'status' },
-      [U.el('span', { class: 'banner-text' }, spec.text), act]));
+    var acts = (spec.actions || (spec.action ? [spec.action] : [])).map(function (a) {
+      return button(a.label, { kind: a.kind || 'ghost', small: true, go: a.go, onClick: a.onClick, attrs: a.attrs });
+    });
+    box.appendChild(U.el('div', { class: ['banner', 'banner-' + (spec.kind || 'info'), acts.length > 1 && 'banner-two'], 'data-banner': id, role: 'status' },
+      [U.el('span', { class: 'banner-text' }, spec.text), acts.length > 1 ? U.el('span', { class: 'banner-acts' }, acts) : acts[0] || null]));
   }
 
   /** Copy text: clipboard API → execCommand → a copy box the player can select. → Promise<'clipboard'|'exec'|'box'> */
@@ -211,6 +218,7 @@
   ES.ui.sheet = sheet;
   ES.ui.sheetOpen = sheetOpen;
   ES.ui.closeSheets = closeAll;
+  ES.ui.backSheet = dismissTop;
   ES.ui.confirm = confirm;
   ES.ui.toast = toast;
   ES.ui.quiet = setQuiet;

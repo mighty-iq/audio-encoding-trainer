@@ -42,7 +42,8 @@
     });
   }
 
-  // Hooks: trial:done, set:done, session:done, pb, milestone, plateau, export, store:changed, store:status, route.
+  // Hooks: trial:done, set:done, session:done, pb, milestone, plateau, export, store:changed, store:status, route;
+  // sheet ({open}: how many are open), pwa (the worker's or the installed app's state changed: 1.2.1).
   var subs = {};
   ES.hooks.on = function (name, fn) {
     if (typeof fn !== 'function') return function () {};
