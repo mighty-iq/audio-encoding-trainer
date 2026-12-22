@@ -1,29 +1,36 @@
 # Release verification 1.2.1 (on top of 1.2.0, whose table follows unchanged)
 
-Release candidate: version 1.2.1 on `build`, app code at 11b91b9 · checked 2026-12-22 UTC by the lead, from an independent
-review of the change and its re-check (docs/dev/reviews/RV121-install.md: 2 high, 7 medium and 8 low findings, all closed
-or kept on purpose; the re-check's 4 new ones closed too) and the runs named here.
-Unchanged since 1.2.0 (fa74bc2): js/audio, js/engine, data, audio. So the sound, the levels, the items, the fixed sets and
-the measurements are those of the 1.2.0 table below.
+Release candidate: version 1.2.1 on `build`, app code at f309c03 · checked 2026-12-22 UTC by the lead, from two review rounds
+of the change and their re-checks (docs/dev/reviews/RV121-install.md; RV121b.md, with separate reviewers for code, texts and
+play on another model than the builder's, three fresh players, and a fourth reviewer for what changed last) and the runs named below. Every finding is closed, or kept
+on purpose with its reason in the review files and DECISIONS.
+Unchanged since 1.2.0 (fa74bc2): js/audio, data, audio; js/engine but for one line that keeps a new field of the learner's
+record. So the sound, the levels, the items, the fixed sets and the measurements are those of the 1.2.0 table below.
 
 | Requirement (standing rules, 21 December 2026) | Where / how verified | Result |
 |---|---|---|
-| A permanent entry in the app | Settings › App › Earshot as an app, for every kind of page (Android, iPhone, installed, computer, another app's browser, file); Home lists Install while Earshot runs in a browser that can install it; pwa_install.py "kinds" | pass |
+| A permanent entry in the app | Settings › App › Earshot as an app, for every kind of page (Android, iPhone, installed, computer, another app's browser, file or preview); Home lists it while Earshot runs in a browser that can install it; pwa_install.py "kinds", shell_srcdoc | pass |
 | An install button where the browser provides one | the browser's event is kept, its own bar held back, the button opens its dialog once; accepted, dismissed and installed each say so ("install") | pass in Chromium; **a real phone: not checked yet** |
 | The Add to Home Screen steps for iPhone | the steps of Apple's guide (R21), with the share sign and the way to it in newer Safari; none on Android or a computer ("kinds") | pass as text; **a real iPhone: not checked yet** |
-| One offer between sessions after two finished sessions, never during one, never a second time | "offer": none after one session, between sets, or for a session left in the middle; it comes with the second session's results; Not now, a reload, a started session and Delete everything never bring it back; not under the welcome | pass |
-| The installed app works offline | pwa.py: the app and a pack load with the server gone; an installed app saves its sounds unasked; the page counts what is saved and what is left in MB as data/packs.js has it ("worker", "installed") | pass in Chromium; **airplane mode on a phone: not checked yet** |
-| A new version starts at the next launch or on Update now, never during a session | "worker" and "rv121": closed and opened again; back after 30 minutes in the background; Update now, also during a background save and with Back pressed at once; nothing between the sets of a session or on a screen with something typed; the app is covered while the version starts | pass |
-| iPhone players are told about the separate storage, with the backup steps | on the page in Safari (before the install steps when there is progress to move) and in the installed app, whose first welcome leads there; a backup exported in one and imported in the other brings every session ("move") | pass |
+| One offer between sessions after two finished sessions, never during one, never a second time | "offer" (pwa_install.py, pwa_rv121b.py): none after one session, between sets, or for a session left in the middle; it comes with the second session's results, also in Firefox on Android; Not now, a reload, a started session, the browser's own dialog and the open page each use it up; Delete everything starts a new player, whose first two sessions earn it again | pass |
+| The installed app works offline | pwa.py: the app and a pack load with the server gone; an installed app saves its sounds unasked; the page counts what is saved and what is left in MB, and says "plays without internet" only when the last pack is in ("worker", "installed") | pass in Chromium; **airplane mode on a phone: not checked yet** |
+| A new version starts at the next launch or on Update now, never during a session | "worker", "rv121", pwa_rv121b "tabs" and "away": closed and opened again; by itself after 30 minutes in the background only where nothing is on screen that would be lost; Update now, also while another window saves sounds; no notice while a session waits; a player on the released 1.2.0 gets this version through its own Reload (pwa_upgrade.py, from git) | pass |
+| iPhone players are told about the separate storage, with the backup steps | on the page in the browser (before the install steps when there is anything to move) and in the installed app, whose first welcome leads there; a backup brought in after the first evenings keeps the weeks' levels ("move", tests/unit/core.import.test.mjs, simulated weeks by the reviewers) | pass |
 | No store, no APK, no name of the owner | web app only; manifest and page name Earshot and the Chimera community; the only address is the Pages one | pass |
 | Installing on a real phone is on the release checklist | the 1.2.1 checklist page: install, offline, Back, the offer, an iPhone | on the list |
 
 Also new and tested: the phone's Back goes one screen up, closes a sheet, pauses a set or a Lab check-in and leaves from Home
-(with the browser's own Back button, several times in a row without a touch: "realback"); no sound starts under Pause while
-sounds load; lasting storage is asked for once installed; the phone's status bar follows the theme.
+(with the browser's own Back button, several times in a row without a touch, and after a modifier key on a computer: "realback",
+"keys"); no sound starts under Pause while sounds load; lasting storage is asked for once installed; the phone's status bar
+follows the theme; an import from another device or browser has a rule of its own (js/core/store-import.js, DECISIONS).
 
-Runs: unit 665/665 on 11b91b9 in a clean worktree; browser suites `--all` on f1b0b35 1,961/1,962 checks and 16/16 other owners' suites (4,471 s); the one failure, a record left behind by Delete everything, is fixed in c6a787d (shell_ui, shell_storage and shell_store12 68/68 there); on the release commit 1c30765 `pwa.py` 70/70 and `pwa_install.py` 253/253, and the unit tests accept its sw.js with --release; a player on the released 1.2.0 (fa74bc2) gets this commit through 1.2.0's own Reload notice in 1.7 s with every session kept, and it then opens offline; guide facts 638/638, 53 pages, 140 https links;
-privacy check on every push.
+Runs: unit 674/674 with the release checks (`--release`) on the release commit f309c03 in a clean worktree. Browser, on f309c03: the
+four app suites `pwa.py` 70/70, `pwa_install.py` 275/275, `pwa_upgrade.py` 10/10, `pwa_rv121b.py` 39/39, the game suites, and
+eight shell suites 373/373 (one of their checks runs over http since 182eea4: on file:// Chromium now and then loses storage
+across a reload). Every browser suite on 123c384, whose app code differs from the release only in the merge rules of the late
+review: 1,962/1,963 checks and 17/18 other owners' suites (4,688 s); the two that failed are that storage check and the
+render-time budgets, which pass alone on the machine (`audio_render.py --quick` 113/113; C-10). Guide facts 644/644, 53 pages,
+140 https links. Privacy check on every push.
 
 ## Release verification 1.2.0 (every line checked against the built files)
 
