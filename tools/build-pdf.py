@@ -104,6 +104,7 @@ FACTS = [
     ('install: a session left in the middle does not move', 'js/ui/screens/install.js', r"a backup carries what is done, not a set in the middle"),
     ('install: the page says when every sound is saved', 'js/ui/screens/install.js', r"Every sound is saved on this device\."),
     ('install: the link opens the page also through an older version', 'js/core/router.js', r"\[\?&\]app\(\?:\[=&\]\|\$\)"),
+    ('data: where both sides trained the same thing, the levels with more practice behind them stay', 'js/core/store-import.js', r"n >= enough \|\| n \* 2 >= other"),
     ('data: Settings names the section Your data', 'js/ui/screens/settings-data.js', r"'Your data'"),
     ('install: Safari can delete what a website saved after 7 days without a visit', 'docs/research/v1.2/R21-install-on-phone.md', r"goes after 7 days without the player using the site"),
     ('install: an installed app saves its sounds unasked', 'js/core/pwa.js', r"trainedBefore\(\) \|\| installedApp\(\)"),

@@ -46,7 +46,7 @@
         },
         // over a page that a link opened it starts nothing, so it does not say so (RV121b claims L7)
         actions: [{ label: cur && cur.name !== 'home' ? 'Continue' : 'Start listening', kind: 'primary', value: 'start' }].concat(ES.core.install && ES.core.install.freshIos() ?
-          [{ label: 'I have progress in my browser', kind: 'ghost', value: 'move', attrs: { 'data-move-progress': '' } }] : [])
+          [{ label: 'I have progress in my browser', kind: 'secondary', value: 'move', attrs: { 'data-move-progress': '' } }] : [])
       });
     } else {
       h = ES.ui.sheet({

@@ -16,7 +16,7 @@
    The pure parts (kind, ios, mayOffer) take plain values and load in Node for unit tests. MIT licence. */
 (function (ES, win) {
   'use strict';
-  var KEY = 'earshot.v1.$install', MIN_SESSIONS = 2;
+  var KEY = 'earshot.v1.$install', MIN_SESSIONS = 2, ADDING_MS = 60000;
   // The released web version: named where this copy cannot be installed. A renamed repository changes it.
   var SITE = 'https://mighty-iq.github.io/audio-encoding-trainer/';
   var T = { event: null, accepted: false, done: false, noted: false, kept: null, at: 0 };
@@ -60,6 +60,15 @@
   function log() { try { var l = ES.core.store.peek('log'); return (l && l.sessions) || []; } catch (e) { return []; } }
   /** Sessions in the record of this device (any that was logged, a set left early or not). */
   function trained() { return log().filter(function (s) { return s && !s.demo; }).length; }
+  /** Anything that a backup would carry over: not only sessions, but also Lab runs, the diary, missions, pressure runs, Wild
+      Nights and a nickname (RV121b play M1). */
+  function carries() {
+    function size(key, field) {
+      try { var v = (ES.core.store.peek(key) || {})[field]; return Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.keys(v).length : v ? 1 : 0; } catch (e) { return 0; }
+    }
+    return trained() > 0 || [['lab', 'runs'], ['diary', 'entries'], ['diary', 'events'], ['missions', 'weeks'], ['pressure', 'runs'], ['wild', 'weeks'], ['profile', 'nickname']]
+      .some(function (p) { return size(p[0], p[1]) > 0; });
+  }
   // ---- the device record: how many sessions finished here, and when the offer showed ----
   function read() { try { var r = JSON.parse(win.localStorage.getItem(KEY) || 'null'); return r && r.v === 1 ? r : null; } catch (e) { return null; } }
   function write(r) { try { win.localStorage.setItem(KEY, JSON.stringify(r)); return !!read(); } catch (e) { return false; } }
@@ -111,6 +120,7 @@
     try { p = ev.prompt(); } catch (e) { changed(); return Promise.resolve('unavailable'); }
     return Promise.resolve(ev.userChoice || p).then(function (c) {
       T.accepted = !!(c && c.outcome === 'accepted');
+      if (T.accepted) win.setTimeout(function () { if (T.accepted) { T.accepted = false; changed(); } }, ADDING_MS);   // the browser may never report it
       seen(true);
       changed();
       return T.accepted ? 'accepted' : 'dismissed';
@@ -184,6 +194,6 @@
   }
 
   ES.core.install = { KEY: KEY, MIN_SESSIONS: MIN_SESSIONS, SITE: SITE, ios: ios, phone: phone, onSite: onSite, kind: kind, mayOffer: mayOffer, menuOnly: menuOnly,
-    env: env, standalone: standalone, finished: finished, trained: trained, freshIos: freshIos, seen: seen, install: install, summary: summary, reportLine: reportLine,
+    env: env, standalone: standalone, finished: finished, trained: trained, carries: carries, freshIos: freshIos, seen: seen, install: install, summary: summary, reportLine: reportLine,
     state: function () { return { event: !!T.event, accepted: T.accepted, done: T.done, kept: T.kept, offered: offered() }; } };
 })(window.ES, window);

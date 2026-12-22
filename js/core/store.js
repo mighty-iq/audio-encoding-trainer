@@ -427,7 +427,8 @@
     if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; } }
     return null;
   }
-  /** Merge a backup into this device's record (nothing here is deleted). Accepts an object or JSON text. All or
+  /** Merge a backup into this device's record (nothing here is deleted). Where both have an estimate, a stage or a
+      season, the side with the better footing leads (store-import.js). Accepts an object or JSON text. All or
       nothing (RV M9): a record from a newer version or with damaged contents (any wrong type or out-of-range value
       inside it) refuses the whole import and changes nothing. → { ok, imported:[keys], saved, error?, damaged?, keys? } */
   function importAll(input) {
@@ -474,7 +475,8 @@
     if (!plan.length) return fail('not-a-backup');
     var saved = true;
     plan.forEach(function (x) {
-      var merged = SC.mergeRecord(x.key, undefined, entry(x.key).rec, x.rec, { oursNewer: false });
+      var here = entry(x.key).rec, theirs = SC.fairImport ? SC.fairImport(x.key, here, x.rec) : x.rec;
+      var merged = SC.mergeRecord(x.key, undefined, here, theirs, { oursNewer: false });
       if (!set(x.key, merged)) saved = false;
     });
     changed('*', 'import');

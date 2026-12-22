@@ -71,9 +71,9 @@
       return [para('This app keeps its own progress, apart from Safari and other browsers. To bring over what you did there:'), steps([
         ['Open Earshot in the browser you used before (Safari, for most): ', b('Settings › Your data › Export backup'), '. Save the file or copy the text.'],
         ['Come back here and import it.', U.el('span', { class: 'app-act' }, ES.ui.button('Import backup', { small: true, attrs: { 'data-app-import': '' }, onClick: function () { D.importBackup(); } }))]]),
-        para('The backup is added to what is already here. ' + own, 'hint')];
+        para('The backup is added to what is already here. Where you trained the same thing in both, the levels with more practice behind them stay. ' + own, 'hint')];
     }
-    var safari = !/\b(?:CriOS|FxiOS|EdgiOS|OPiOS|OPT|DuckDuckGo)\b/.test(e.ua || ''), some = I().trained() > 0;
+    var safari = !/\b(?:CriOS|FxiOS|EdgiOS|OPiOS|OPT|DuckDuckGo)\b/.test(e.ua || ''), some = I().carries();
     return [para('On iPhone and iPad the app keeps its own progress, apart from the browser. ' + (some ? 'Yours stays here until you carry it over:' : 'You have none to move yet, so add the app now and train there.')),
       some && ES.ui.session && ES.ui.session.active() ? para('You have a session open. Finish it first: a backup carries what is done, not a set in the middle.') : null,
       some ? steps([
@@ -165,7 +165,7 @@
   function mount(root) {
     var e = I().env(), k = I().kind(e), web = (I().onSite(e) && k !== 'inapp') || k === 'installed', move = movePart(e, k);
     // an iPhone player with something to move starts with the backup, and the installed app with bringing it in
-    var first = !!move && (k === 'installed' || I().trained() > 0);
+    var first = !!move && (k === 'installed' || I().carries());
     cur = { check: null, poll: null, install: U.el('div', { 'data-app-install': k }), offline: web ? liveSlot('offline') : null, version: web ? liveSlot('version') : null };
     root.appendChild(U.el('div', { class: 'wrap narrow app-page' }, [
       ES.ui.w.header({ back: true, title: 'App', settings: false }),

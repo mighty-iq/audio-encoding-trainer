@@ -5,9 +5,13 @@
           the page was open (L1); no note about the installation between two sets (L7);
   old     a history entry that a version before 1.2.1 left below the app's first one (L3);
   tabs    Update now while another tab saves the sounds (L2);
-  away    a long time away: the results stay, a session that waited for more than 12 hours stays (L4); 30 minutes.
+  away    a long time away: the results stay, a session that waited for more than 12 hours stays (L4); 30 minutes; the
+          notice at 200 % zoom (play L2);
+  move    the iPhone move: a diary is something to move (play M1), training in the app before the import costs nothing
+          (play H1), the welcome's two ways weigh the same, "is being added" does not stay for ever (play L4).
   tools/with-browser.sh python3 tests/e2e/pwa_rv121b.py [--held] [part ...]"""
 import contextlib
+import json
 import pathlib
 import shutil
 import sys
@@ -180,6 +184,74 @@ def check_away(c, browser, server, publish):
     c.eq([page.evaluate('() => [ES.ui.session.expired(), ES.ui.session.active()]'), I.note(page, 'update').count(), page.locator('[data-resume-session]').count()], [[True, True], 1, 1],
          'L4: after thirteen hours the notice comes, and Resume is still there')
     c.eq(stays(), [1, 'home', False], 'L4: but nothing starts by itself while the session can still go on')
+    page.set_viewport_size({'width': 180, 'height': 370})                 # a 360 px phone at 200 %
+    I.go(page, 'about')
+    edges = page.evaluate("() => Array.from(document.querySelectorAll('[data-banner=\"update\"] button')).map((b) => Math.round(b.getBoundingClientRect().right))")
+    c.ok(len(edges) == 2 and max(edges) <= 180 and page.evaluate('() => document.scrollingElement.scrollWidth') <= 180, 'play L2: the notice fits at 200 %', [edges, page.evaluate('() => document.scrollingElement.scrollWidth')])
+    page.context.close()
+
+
+def check_move(c, browser, base):
+    t = I.tab(browser, I.IPHONE, n=0, size=(390, 844))
+    page = t.page
+    P.open_app(page, base + '/#install')
+    c.ok('You have none to move yet' in page.inner_text('.app-page') and page.locator('[data-app-export]').count() == 0, 'play M1: nothing done yet: nothing to move')
+    page.evaluate("() => { ES.core.store.update('diary', (d) => { d.entries.push({ week: '2026-W51', at: Date.now(), a: [3, 3, 3, 3, 3] }); }); }")
+    I.go(page, 'home')
+    I.go(page, 'install')
+    c.eq([page.locator('[data-app-export]').count(), page.locator('.app-page h2').first.inner_text()], [1, 'Your progress'], 'play M1: diary answers without a session: the backup comes first')
+    page.context.close()
+
+    now = int(time.time() * 1000)
+    day = 86400000
+    dial = lambda m, n, at: {'m': m, 's': 0.8, 'n': n, 'at': at}
+    sess = lambda i, at: {'id': i, 'start': at, 'end': at + 900000, 'activeMs': 840000, 'mode': 'edge', 'answered': 24, 'sets': [{'ex': 'crowd', 'n': 24, 'correct': 18}]}
+    weeks = {'learner': {'v': 3, 'dials': {'crowd.similar': dial(2.41, 220, now - 2 * day), 'far.noise': dial(2.8, 216, now - 3 * day)}, 'seed': 'pold',
+                         'stage': {'crowd|focus': {'s': 'random', 'since': '', 'd': '', 'dn': 0, 'days': 3, 'n': 764, 'back': 0, 'sw': {'sn': 0, 'ss': 0, 'rn': 0, 'rs': 0}, 'at': now - 20 * day}}},
+             'log': {'v': 3, 'sessions': [sess(f'w{i}', now - (30 - i) * day) for i in range(28)]}}
+    app = {'learner': {'v': 3, 'dials': {'crowd.similar': dial(3.4, 32, now - 3600000), 'far.noise': dial(-1.39, 8, now - 3600000)}, 'seed': 'pnew',
+                       'stage': {'crowd|focus': {'s': 'blocked', 'since': '', 'd': '', 'dn': 38, 'days': 0, 'n': 38, 'back': 0, 'sw': {'sn': 0, 'ss': 0, 'rn': 0, 'rs': 0}, 'at': now - 3600000}}},
+           'log': {'v': 3, 'sessions': [sess('a1', now - 3600000)]}, 'profile': {'v': 1, 'welcomeSeen': now - 7200000, 'tutorials': {'crowd': True}}}
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, user_agent=I.IPHONE, has_touch=True, is_mobile=True)
+    ctx.add_init_script(H.preset(app))
+    ctx.add_init_script(I.STANDALONE_IOS)
+    t = H.Tab(ctx.new_page())
+    page = t.page
+    P.open_app(page, base + '/#install')
+    c.ok('the levels with more practice behind them stay' in page.inner_text('.app-page'), 'play H1: the page says what happens where both have trained')
+    page.locator('[data-app-import]').click()
+    page.locator('.sheet textarea').fill(json.dumps({'format': 'earshot-backup', 'records': weeks}))
+    page.locator('[data-import-run]').click()
+    page.wait_for_timeout(400)
+    got = page.evaluate("() => { const L = ES.core.store.peek('learner'); return [L.dials['crowd.similar'].m, L.dials['far.noise'].m, L.stage['crowd|focus'].s, ES.core.store.peek('log').sessions.length]; }")
+    c.eq(got, [2.41, 2.8, 'random', 29], 'play H1: one evening in the app, then the import: the weeks lead, and every session is there')
+    page.keyboard.press('Escape')
+    page.evaluate(I.two_sets())
+    I.play_set(page, 2)
+    got = page.evaluate("() => { const L = ES.core.store.peek('learner'); return [L.dials['far.noise'].m, L.stage['crowd|focus'].s, L.dials['crowd.similar'].n >= 220]; }")
+    c.eq(got, [2.8, 'random', True], 'play H1: and the next session goes on from there')
+    c.ok(not t.errors, 'play H1: no page errors', [e['text'][:160] for e in t.errors][:3])
+    ctx.close()
+
+    t = I.tab(browser, I.IPHONE, n=0, seen=False, size=(390, 844), init=(I.STANDALONE_IOS,))
+    page = t.page
+    page.goto(base + '/')
+    H.wait_ready(page)
+    c.eq(page.locator('.sheet-chimera-full .sheet-actions .btn').evaluate_all("(a) => a.map((b) => [b.textContent, b.className.match(/btn-(primary|secondary|ghost)/)[1]])"),
+         [['Start listening', 'primary'], ['I have progress in my browser', 'secondary']], 'the welcome of the new iPhone app: both ways are buttons one can see')
+    page.context.close()
+
+    t = I.tab(browser, I.ANDROID, n=0)
+    page = t.page
+    page.clock.install()
+    P.open_app(page, base + '/#install')
+    page.evaluate(I.EVENT)
+    page.locator('[data-install]').click()
+    page.evaluate("() => window.__choose('accepted')")
+    page.clock.run_for(300)
+    first = 'is being added' in page.inner_text('.app-page')
+    page.clock.run_for(61000)
+    c.eq([first, 'is being added' in page.inner_text('.app-page'), 'browser’s menu' in page.inner_text('.app-page')], [True, False, True], 'play L4: "is being added" goes after a minute without word from the browser')
     page.context.close()
 
 
@@ -200,7 +272,7 @@ def main():
             browser, server = H.launch(pw), P.Server(site)
             for name, fn in (('keys', lambda: check_keys(c, pw, server.base)), ('offer', lambda: check_offer(c, browser, server.base)),
                              ('old', lambda: check_old(c, browser, server.base)), ('tabs', lambda: check_tabs(c, browser, site, server, lazy, publish)),
-                             ('away', lambda: check_away(c, browser, server, publish))):
+                             ('away', lambda: check_away(c, browser, server, publish)), ('move', lambda: check_move(c, browser, server.base))):
                 if parts and name not in parts:
                     continue
                 try:
