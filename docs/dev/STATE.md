@@ -1,43 +1,39 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-22 15:19 UTC
+Updated: 2026-12-22 16:48 UTC
 
 ## Phase
-**1.2.1 is a release candidate on `build`, waiting for the owner's yes.** 1.2.0 is live on `main` (fa74bc2). 1.2.1 exists
-because the standing rules gained one line on 21 December 2026: every tool can be installed on a phone, and the app itself
-offers it. New: Settings > Earshot as an app (js/core/install.js, js/ui/screens/install.js), one offer after two finished
+**1.2.1 is being finished on `build`; nothing is live yet.** 1.2.0 is live on `main` (fa74bc2). 1.2.1 exists because the
+standing rules gained a line on 21 December 2026: every tool can be installed on a phone, and the app itself offers it. A
+first release candidate (e677f47) went into a second review round on 22 December, because the rules of that day ask for
+separate reviewers on another model than the builder's. The round found one real loss (an iPhone player's import after a
+first evening in the new app) and a dead link in the post, among others; the fixes are in 80fd5ac to 7377fcb.
+
+New in 1.2.1: Settings > Earshot as an app (js/core/install.js, js/ui/screens/install.js), one offer after two finished
 sessions, notices only between sessions, a safe Update now (js/core/pwa.js, `stop` in sw.js), the phone's Back
-(js/core/backkey.js: one history entry per step back, added only after a tap), no sound under Pause while sounds load.
+(js/core/backkey.js: one history entry per step back, added only after what browsers take for a tap), `?app` as the link
+from outside (js/core/router.js), an import rule of its own (js/core/store-import.js).
+
+## In progress
+- Re-check of the fixes on the frozen commit 7377fcb by the reviewers of the code, the play-through and the texts (Fable,
+  max); they write to the lead's notes folder outside the repository (rv121b/). Unit tests on the same commit.
+- Then: fix what they find; docs/dev/reviews/RV121b.md (drafted, placeholders for the play part); `--all` browser suites on
+  the final code; guide PDF; earshot.html; sw.js; VERIFY.md; push `build`; checklist page; the owner's yes.
 
 Release day (after the yes): if it is not 22 December 2026 (UTC), move the two dates in docs/guide/guide.html, rebuild the
 guide, commit (the guide is not in sw.js, so nothing else changes); `git fetch`; fast-forward `main` to `build` from
-/tmp/wt-push; watch the Pages run; check the live About and #install; send the post.
-
-## What 1.2.1 is made of
-- App code 11b91b9 (version 1.2.1). Release files: earshot.html, 31.45 MB (93c08d1); sw.js, 206 files and 19 lazy packs,
-  version 2f678b9c01d2 (1c30765); docs/Earshot-Guide.pdf, 53 pages, dated 22 December 2026; the post, 797 characters
-  (docs/dev/announcement-1.2.1.md). js/audio, js/engine, data and audio are those of 1.2.0.
-- The table of every requirement: docs/dev/VERIFY.md (1.2.1 first, 1.2.0 below it).
+a clean push worktree; watch the Pages run; check the live About and ?app; send the post.
 
 ## Last verified
-- Unit 665/665 (11b91b9, clean worktree); browser suites `--all` on f1b0b35 1,961/1,962 and 16/16, the one failure fixed
-  in c6a787d; on the release commit 1c30765 pwa.py 70/70, pwa_install.py 253/253 (with the browser's own Back button); a
-  player on 1.2.0 gets 1.2.1 with every session kept; the single file opens from disk at 360×740 and 1280×800.
-- Review RV121 (2 high, 7 medium, 8 low) and its re-check (4 new) closed: docs/dev/reviews/RV121-install.md.
+- 7377fcb: pwa_install 273/273 (before the import rule), pwa_rv121b, pwa_upgrade 10/10 (from the released 1.2.0), pwa.py 70/70,
+  unit tests of the store, the import, the router and the install rules; the new checks fail on e677f47 where they should.
 - Unchecked by any person: installing on a real Android phone and on an iPhone, airplane mode there, Back there; and still
   from 1.2.0 how the surprises sound.
 
-## Running subagents
-Second review round on the frozen commit e677f47, started 2026-12-22 15:20 UTC, because the standing rules of that day ask
-for separate reviewers on another model than the builder's: code, play-through and claims (Fable, effort max), then two
-fresh players (Haiku). They write to the lead's notes folder outside the repository (rv121b/). Then: fix, re-check, one
-review file docs/dev/reviews/RV121b.md with the model that built and the model that found each serious finding, new
-release files, and only then the owner's yes.
-
 ## Next three steps
-1. The owner's yes, then the release day steps above.
-2. The owner's phone checks (checklist page) and ears for the surprises; answers go into BRIEF.md word for word.
-3. Plan 1.3 from docs/dev/PLAN-v1.3-backlog.md (C-01 to C-11) when the owner asks.
+1. The list under "In progress".
+2. The owner's yes, then the release day steps; the owner's phone checks (checklist page) go into BRIEF.md word for word.
+3. Plan 1.3 from docs/dev/PLAN-v1.3-backlog.md (C-01 to C-12) when the owner asks, with the plan check the rules now ask for.
 
 ## Rules that outlive the release
 - The offline file leaves out the web-only packs (conversation2, music, scenes, rooms2) and says so; size warning 32.0 MB.
