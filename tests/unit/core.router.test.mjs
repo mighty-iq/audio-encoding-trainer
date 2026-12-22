@@ -106,5 +106,19 @@ export const tests = {
     assert.ok(E._errors.some((e) => /boom/.test(e.msg)));
     R.back();
     assert.equal(R.current().name, 'home');
+  },
+  'above(): how many times back leads to Home (js/core/backkey.js keeps as many history entries)'(ES, assert) {
+    const R = ES.core.router, mk = () => ({ mount() {}, unmount() {} });
+    ['home', 'settings', 'install', 'lab'].forEach((n) => { ES.ui.screens[n] = ES.ui.screens[n] || mk(); });
+    R.go('home', {}, { reset: true });
+    assert.equal(R.above(), 0);
+    R.go('settings'); assert.equal(R.above(), 1);
+    R.go('install'); assert.equal(R.above(), 2);
+    R.go('home'); assert.equal(R.above(), 0, 'Home by a link, whatever lies under it');
+    R.go('lab'); assert.equal(R.above(), 1, 'back leads to that Home');
+    R.back(); assert.equal(R.current().name, 'home');
+    R.go('install', {}, { reset: true });
+    assert.equal(R.above(), 1, 'opened by a link: back leads Home');
+    R.back(); assert.equal(R.current().name, 'home'); assert.equal(R.above(), 0);
   }
 };

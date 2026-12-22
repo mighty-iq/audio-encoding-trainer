@@ -11,7 +11,11 @@ and the between-sessions notices of js/core/pwa.js, on a copy of the site served
   5. the worker: "saving itself", packs saved and the size of the rest as data/packs.js has it, Save the rest now,
      Check for a new version, an update that waits for the end of the session, Later, Update now;
   6. the installed app asks for lasting storage (never in a browser tab, never in Firefox) and saves its sounds unasked;
-  7. the phone's Back: one screen up, a sheet closes, a set pauses, one Back on Home leaves, #links still open.
+  7. the phone's Back: one screen up, a sheet closes, a set pauses, one Back on Home leaves, #links still open; with
+     the browser's own Back button, which steps over history entries added without a tap, also twice and more in a row;
+  8. what RV121 found: Update now while sounds are being saved, coming back and starting at once, a first save that
+     fails, a new version on a first visit, no sound under Pause while sounds load (sets and the Lab), the keyboard
+     focus, a filled-in diary moment, a recording, a stopped worker, one notice at a time, Delete everything.
 The browser's install event cannot be made to fire under automation, so the test sends one shaped like it.
 Run: tools/with-browser.sh python3 tests/e2e/pwa_install.py --held      Outputs: tests/out/pwa-install/*.png. MIT licence.
 """
@@ -119,9 +123,9 @@ def check_offer(c, browser, base):
     c.eq(note(page).count(), 0, 'no offer on the results of the last set, before the session is finished')
     page.evaluate('() => { ES.ui.session.next(); }')
     page.wait_for_timeout(200)
-    c.eq(page.evaluate('() => [ES.core.router.current().name, ES.ui.session.active(), ES.core.install.sessions()]'), ['results', False, 2], 'the second session is finished')
+    c.eq(page.evaluate('() => [ES.core.router.current().name, ES.ui.session.active(), ES.core.install.finished()]'), ['results', False, 2], 'the second session is finished')
     c.ok(note(page).count() == 1 and OFFER in note(page).inner_text(), 'the offer comes with its results', note(page).all_inner_texts())
-    c.ok(page.evaluate("() => localStorage.getItem('earshot.v1.$install')"), 'and is marked on the device as it shows')
+    c.ok(page.evaluate("() => JSON.parse(localStorage.getItem('earshot.v1.$install')).at > 0"), 'and is marked on the device as it shows')
     boxes = [b.bounding_box() for b in note(page).locator('button').all()]
     c.ok(len(boxes) == 2 and all(b['height'] >= 40 and b['x'] + b['width'] <= 360 for b in boxes), 'Install and Not now: two targets inside 360 px', boxes)
     H.shot(page, 'pwa-install/offer')
@@ -137,6 +141,13 @@ def check_offer(c, browser, base):
     for s in ('settings', 'home', 'progress'):
         go(page, s)
     c.eq(note(page).count(), 0, 'after a reload it never comes a second time')
+    page.evaluate('() => { ES.core.store.wipe(); }')
+    for _ in range(2):
+        page.evaluate("() => ES.hooks.emit('session:done', { session: {}, demo: false, empty: false })")
+    page.evaluate(EVENT)
+    for s in ('settings', 'home'):
+        go(page, s)
+    c.eq([note(page).count(), page.evaluate('() => ES.core.install.finished()')], [0, 2], 'nor after Delete everything and two more sessions')
     no_errors(c, t, 'offer')
     page.context.close()
 
@@ -165,9 +176,24 @@ def check_offer(c, browser, base):
     c.eq([page.evaluate('() => ES.ui.session.active()'), note(page).count()], [False, 0], 'and does not come back after it')
     page.context.close()
 
-    t = tab(browser, IPHONE, n=2, size=(390, 844))
+    t = tab(browser, ANDROID, n=1)                                    # one finished session, and one left after its first set
     page = t.page
     P.open_app(page, base + '/')
+    page.evaluate(EVENT)
+    page.evaluate(two_sets())
+    play_set(page, 2)
+    page.evaluate("() => { ES.core.router.go('home'); }")
+    page.evaluate("() => { const r = JSON.parse(localStorage.getItem('earshot.v1.session')); }")
+    c.eq([page.evaluate('() => ES.core.install.finished()'), note(page).count()], [1, 0], 'a session left in the middle does not count')
+    page.context.close()
+
+    t = tab(browser, IPHONE, n=2, size=(390, 844))
+    page = t.page
+    page.goto(base + '/')
+    H.wait_ready(page)
+    c.eq([page.locator('.sheet-chimera-light').count(), note(page).count(), page.evaluate("() => JSON.parse(localStorage.getItem('earshot.v1.$install')).at")], [1, 0, 0], 'iPhone: nothing comes, and nothing is used up, under the welcome')
+    H.close_sheets(page)
+    go(page, 'progress')
     c.ok(note(page).count() == 1 and 'Show me how' in note(page).inner_text(), 'iPhone: the offer shows the way', note(page).all_inner_texts())
     note(page).get_by_text('Show me how').click()
     page.wait_for_timeout(150)
@@ -203,7 +229,7 @@ def check_install(c, browser, base):
     go(page, 'home')
     c.eq([page.locator('[data-index-link="install"]').count(), note(page).count()], [0, 0], 'Home no longer lists it, and no offer comes')
     go(page, 'settings')
-    c.eq(page.inner_text('[data-app-summary]'), 'Installed. It opens and plays without internet.', 'Settings says it is installed')
+    c.eq(page.inner_text('[data-app-summary]'), 'Installed.', 'Settings says it is installed (nothing is saved here, so it does not claim it)')
     no_errors(c, t, 'install')
     page.context.close()
 
@@ -292,7 +318,7 @@ def check_move(c, browser, base):
     page.locator('[data-import-run]').click()
     c.ok('Imported:' in page.inner_text('[data-import-result]'), 'the pasted backup is taken', page.inner_text('[data-import-result]'))
     H.close_sheets(page)
-    c.eq(page.evaluate('() => ES.core.install.sessions()'), 3, 'the three sessions are in the installed app')
+    c.eq(page.evaluate('() => ES.core.install.trained()'), 3, 'the three sessions are in the installed app')
     page.reload()
     H.wait_ready(page)
     c.eq([page.locator('.sheet-chimera-light').count(), page.locator('[data-move-progress]').count()], [1, 0], 'the next launch is an ordinary one')
@@ -363,13 +389,10 @@ def check_worker(c, browser, site, server, lazy):
     c.ok('A new version is ready.' in page.inner_text('[data-app-summary]'), 'Settings still says that it is ready')
     go(page, 'install')
     c.eq(page.locator('[data-app-update]').count(), 1, 'and the page has Update now')
-    with page.expect_navigation(timeout=15000):
-        page.locator('[data-app-update]').click()
-    H.wait_ready(page)
-    H.close_sheets(page)
-    c.eq(P.until(lambda: P.worker_version(page) == v2 and v2, timeout=10), v2, 'Update now starts the new version')
+    c.ok(P.through_reload(page, lambda: page.locator('[data-app-update]').click()), 'Update now loads the page again')
+    c.eq(P.until(lambda: P.worker_version(page) == v2 and v2, timeout=10), v2, 'and starts the new version')
     c.eq(page.evaluate('() => ES.core.router.current().name'), 'install', 'on the page it was tapped on')
-    c.eq(page.evaluate('() => ES.core.install.sessions()'), 3, 'with the session that was just finished')
+    c.eq(page.evaluate('() => [ES.core.install.trained(), ES.core.install.finished()]'), [3, 3], 'with the session that was just finished')
 
     # a phone that only brings the app back from the background: after a while away the waiting version starts
     def new_version(mark):
@@ -392,10 +415,15 @@ def check_worker(c, browser, site, server, lazy):
     page.wait_for_timeout(600)
     c.eq([P.worker_version(page), page.locator('.sheet').count()], [v2, 1], 'nor does a long one while something is open')
     H.close_sheets(page)
-    with page.expect_navigation(timeout=15000):
-        page.evaluate("(src) => { eval('(' + src + ')')(100); }", away)
-    H.wait_ready(page)
-    H.close_sheets(page)
+    page.evaluate(away, 100)
+    page.wait_for_timeout(600)
+    c.eq(P.worker_version(page), v2, 'nor in Settings, where a name may be half typed')
+    go(page, 'diary')
+    page.evaluate(away, 100)
+    page.wait_for_timeout(600)
+    c.eq([P.worker_version(page), page.evaluate('() => ES.core.router.current().name')], [v2, 'diary'], 'nor in the diary, where a moment may be half filled in')
+    go(page, 'home')
+    P.through_reload(page, lambda: page.evaluate("(src) => { eval('(' + src + ')')(100); }", away))
     c.eq(P.until(lambda: P.worker_version(page) == v3 and v3, timeout=10), v3, 'back after a long time between sessions: the new version starts')
 
     # a version whose bytes are not the listed ones: said, and tried again later
@@ -439,6 +467,8 @@ def check_installed(c, browser, base):
     t = tab(browser, ANDROID, n=0, init=(STANDALONE,), worker=True)
     P.open_app(t.page, base + '/')
     c.ok(P.until(lambda: t.page.evaluate('() => { const s = ES.core.pwa.state(); return s.filling || s.filled; }'), timeout=60), 'the installed app saves its sounds without a session first')
+    go(t.page, 'settings')
+    c.eq(t.page.inner_text('[data-app-summary]'), 'Installed. It opens and plays without internet.', 'and Settings says that it plays without internet')
     t.page.context.close()
 
 
@@ -456,34 +486,48 @@ def leave(page):
         return False
 
 
+WHERE = """() => (window.ES && ES.core && ES.core.router.current() ? ES.core.router.current().name + (ES.ui.sheetOpen() ? '+sheet' : '') : location.href)"""
+
+
+def tap_home_to_app(page):
+    page.locator('[data-index-link="settings"]').click()
+    page.wait_for_timeout(120)
+    page.locator('[data-open-app]').click()
+    page.wait_for_timeout(120)
+
+
 def check_back(c, browser, base):
     for label, url in (('http', base + '/'), ('file', H.file_url('index.html'))):
         t = tab(browser, ANDROID, n=2)
         page = t.page
         page.goto('about:blank')
         P.open_app(page, url)
-        where = lambda: page.evaluate("() => (window.ES && ES.core && ES.core.router.current() ? ES.core.router.current().name + (ES.ui.sheetOpen() ? '+sheet' : '') : location.href)")
+        where = lambda: page.evaluate(WHERE)
 
         def back(want, name):
             page.wait_for_timeout(60)
             page.evaluate('() => { history.back(); }')
             c.eq(P.until(lambda: where() == want and want, timeout=4) or where(), want, f'{label}: {name}')
-        go(page, 'settings')
-        go(page, 'install')
+        at = lambda: page.evaluate('() => { const s = ES.core.backkey.state(); return s.stepping ? -1 : s.at; }')
+        tap_home_to_app(page)
+        c.eq(at(), 2, f'{label}: two screens up from Home, two entries')
         back('settings', 'Back from the install page: Settings')
         back('home', 'Back from Settings: Home')
-        c.eq(page.evaluate('() => ES.core.backkey.state().at'), 0, f'{label}: Home has nothing above the first entry')
-        go(page, 'about')
+        c.eq(at(), 0, f'{label}: Home has nothing above the first entry')
+        page.locator('[data-index-link="about"]').click()
+        page.wait_for_timeout(120)
         page.locator('[data-back]').click()
-        c.ok(P.until(lambda: page.evaluate('() => { const s = ES.core.backkey.state(); return s.at === 0 && !s.stepping; }'), timeout=4), f'{label}: ‹ Back to Home leaves nothing behind')
+        c.eq(P.until(lambda: at() == 0 and 'none', timeout=4), 'none', f'{label}: ‹ Back to Home leaves nothing behind')
         c.eq(where(), 'home', f'{label}: and Home stays')
-        go(page, 'settings')
+        page.locator('[data-index-link="settings"]').click()
         page.locator('[data-import]').click()
         c.eq(where(), 'settings+sheet', f'{label}: a sheet is open')
         back('settings', 'Back closes the sheet and stays on the screen')
         back('home', 'and then goes up')
+        page.locator('.home h1').click()                                 # the session starts from a tap
         page.evaluate(two_sets())
         H.wait_state(page, ['answer', 'listen', 'loading', 'prime', 'cue'], 20000)
+        page.wait_for_timeout(200)
         back('play+sheet', 'Back in a set pauses it')
         c.ok('Paused' in page.inner_text('.sheet'), f'{label}: with the pause sheet')
         back('play', 'Back again goes on with it')
@@ -492,6 +536,7 @@ def check_back(c, browser, base):
         back('play+sheet', 'and a third Back pauses again')
         page.locator('[data-end-set]').click()
         page.wait_for_function("() => ES.core.router.current().name === 'results'", timeout=8000)
+        c.ok(P.until(lambda: at() == page.evaluate('() => ES.core.backkey.levels()'), timeout=4), f'{label}: the results drop the spare entries', at())
         back('home', 'Back from the results between sets: Home, where the session waits')
         c.eq(page.locator('[data-resume-session]').count(), 1, f'{label}: Resume session is there')
         page.evaluate('() => { ES.ui.session.abandon(); }')
@@ -501,6 +546,25 @@ def check_back(c, browser, base):
         c.ok(leave(page), f'{label}: one Back on Home leaves', page.url)
         no_errors(c, t, f'{label}: Back')
         page.context.close()
+    # the surprises opt-in: one step back at a time, out of it from the first
+    t = tab(browser, ANDROID, n=2)
+    page = t.page
+    P.open_app(page, base + '/')
+    page.locator('[data-index-link="settings"]').click()
+    page.locator('[data-open-surprises]').click()
+    page.wait_for_timeout(150)
+    page.locator('[data-surprise-next]').first.click()
+    page.wait_for_timeout(150)
+    page.locator('[data-surprise-next]').first.click()
+    page.wait_for_timeout(150)
+    step = lambda: page.evaluate("() => { const s = ES.ui.surpriseScreen.state(); return s ? s.step : ES.core.router.current().name; }")
+    seen = [step()]
+    for _ in range(3):
+        page.evaluate('() => { history.back(); }')
+        page.wait_for_timeout(250)
+        seen.append(step())
+    c.eq(seen, page.evaluate('() => { const S = ES.ui.surpriseScreen.STEPS; return [S[2], S[1], S[0]].concat("settings"); }'), 'the surprises opt-in: Back goes one step back, then to Settings')
+    page.context.close()
     # a link to the install page, as in a post; a reload in the middle
     t = tab(browser, ANDROID, n=0)
     page = t.page
@@ -509,11 +573,253 @@ def check_back(c, browser, base):
     page.reload()
     H.wait_ready(page)
     H.close_sheets(page)
-    c.eq(page.evaluate('() => [ES.core.router.current().name, ES.core.backkey.state().at]'), ['install', 1], 'a link to the page, reloaded: the page, with one entry above the first')
+    page.locator('.app-page h1').click()
+    page.wait_for_timeout(120)
+    c.eq(page.evaluate('() => [ES.core.router.current().name, ES.core.backkey.state().at]'), ['install', 1], 'a link to the page, reloaded, touched once: the page, with one entry above the first')
     page.evaluate('() => { history.back(); }')
     c.ok(P.until(lambda: page.evaluate("() => ES.core.router.current().name === 'home' && location.hash === '#home'"), timeout=4), 'Back leads to Home', page.url)
     c.ok(leave(page), 'and the next one leaves', page.url)
     page.context.close()
+
+
+class RealBack:
+    """The browser's own Back button (it steps over entries a page added without a tap; history.back() does not): a
+    persistent context with a two-line extension that presses it, and reads that do not count as a tap."""
+    def __init__(self, pw, n=2):
+        self.dir = pathlib.Path(tempfile.mkdtemp(prefix='earshot-back-'))
+        ext = self.dir / 'ext'
+        ext.mkdir()
+        (ext / 'manifest.json').write_text('{"manifest_version":3,"name":"back","version":"1.0","permissions":["tabs"],"background":{"service_worker":"bg.js"}}')
+        (ext / 'bg.js').write_text("self.addEventListener('install', () => self.skipWaiting());")
+        self.ctx = pw.chromium.launch_persistent_context(str(self.dir / 'profile'), channel='chromium', headless=True, viewport={'width': 360, 'height': 740}, user_agent=ANDROID,
+                                                         has_touch=True, is_mobile=True, args=['--autoplay-policy=no-user-gesture-required', '--no-first-run',
+                                                                                               f'--disable-extensions-except={ext}', f'--load-extension={ext}'])
+        self.ctx.add_init_script(H.preset(records(n)))
+        self.page = self.ctx.pages[0]
+        t0 = time.time()
+        while not self.ctx.service_workers and time.time() - t0 < 15:
+            self.page.wait_for_timeout(200)
+        self.sw = self.ctx.service_workers[0]
+        self.cdp = self.ctx.new_cdp_session(self.page)
+
+    def quiet(self, expr):
+        r = self.cdp.send('Runtime.evaluate', {'expression': '(' + expr + ')()', 'returnByValue': True, 'awaitPromise': True, 'userGesture': False})
+        return r['result'].get('value') if 'exceptionDetails' not in r else 'error'
+
+    def back(self, wait=500):
+        """Press Back; 'gone' when the browser has nothing left to go back to (a phone closes the app then)."""
+        r = self.sw.evaluate("""() => chrome.tabs.query({ active: true, lastFocusedWindow: true }).then((t) => new Promise((r) => chrome.tabs.goBack(t[0].id,
+          () => r(chrome.runtime.lastError ? 'gone' : 'ok'))))""")
+        self.page.wait_for_timeout(wait)
+        return r
+
+    def close(self):
+        with contextlib.suppress(Exception):
+            self.ctx.close()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+def check_realback(c, pw, base):
+    r = RealBack(pw)
+    page = r.page
+    try:
+        P.open_app(page, base + '/')                                     # the app is the tab's first page, as when it is installed
+        tap_home_to_app(page)
+        got = []
+        for _ in range(3):
+            pressed = r.back()
+            here = 'gone' if pressed == 'gone' else r.quiet(WHERE)
+            got.append('out' if here in ('gone', 'about:blank') else here)   # the test's tab has an empty page before the app
+        c.eq(got, ['settings', 'home', 'out'], 'the real Back, three times without a touch: Settings, Home, out')
+        P.open_app(page, base + '/')
+        page.locator('[data-index-link="settings"]').click()
+        page.locator('[data-import]').click()
+        page.wait_for_timeout(150)
+        got = [(r.back(), r.quiet(WHERE))[1] for _ in range(2)]
+        c.eq(got, ['settings', 'home'], 'an open sheet, then Back twice: closed, then Home')
+        page.evaluate(two_sets())
+        H.wait_state(page, ['answer', 'listen', 'loading', 'prime', 'cue'], 20000)
+        page.locator('.trial-bar .tb-mid').click()
+        page.wait_for_timeout(200)
+        got = [(r.back(), r.quiet(WHERE))[1] for _ in range(3)]
+        c.eq(got, ['play+sheet', 'play', 'play+sheet'], 'in a set, Back three times: paused, going on, paused')
+        page.locator('[data-resume]').click()
+        page.wait_for_timeout(200)
+        got = [(r.back(), r.quiet(WHERE))[1] for _ in range(2)]
+        c.eq(got, ['play+sheet', 'play'], 'after a touch the same again')
+        page.evaluate('() => { ES.ui.session.abandon(); ES.core.router.go("lab"); }')
+        page.wait_for_timeout(200)
+        page.evaluate("() => { ES.lab.runner.start([{ probe: 'matrix' }], 'extra'); }")
+        page.locator('[data-lab-start]').click()
+        page.wait_for_function("() => { const s = ES.lab.runner.state(); return s && ['loading', 'listen', 'answer', 'cue'].includes(s.state); }", timeout=20000)
+        page.locator('.trial-bar .tb-mid, .trial-bar').first.click(position={'x': 4, 'y': 4})
+        page.wait_for_timeout(200)
+        got = [(r.back(), r.quiet(WHERE))[1] for _ in range(2)]
+        c.eq(got, ['probe+sheet', 'probe'], 'in a Lab check-in, Back twice: paused, going on (the run is not lost)')
+    finally:
+        r.close()
+
+
+def check_rv121(c, browser, site, server, lazy):
+    base, srv = server.base, server.srv
+    held_css = (site / 'css' / 'screens.css').read_text()
+
+    def publish(mark):
+        with open(site / 'css' / 'screens.css', 'a') as f:
+            f.write(f'\n/* {mark} */\n')
+        P.node('tools/build-sw.mjs', '--root', str(site))
+        return P.version_of(site)
+
+    def fresh(n=2, **kw):
+        t = tab(browser, ANDROID, n=n, worker=True, **kw)
+        P.open_app(t.page, base + '/')
+        P.until(lambda: t.page.evaluate('() => ES.core.pwa.state().saved'), timeout=60)
+        return t, t.page
+
+    # M1: Update now while the sounds are being saved in the background
+    t, page = fresh()
+    page.reload()
+    H.wait_ready(page)
+    H.close_sheets(page)
+    srv.hold = {f: 4.0 for f in lazy}
+    page.evaluate("() => ES.core.pwa.fill('test')")
+    page.wait_for_timeout(800)
+    v2 = publish('RV121 M1')
+    page.evaluate('() => { ES.core.pwa.update(); }')
+    c.ok(P.until(lambda: page.evaluate('() => ES.core.pwa.state().waiting'), timeout=40), 'M1: a version waits while sounds are being saved')
+    go(page, 'install')
+    took = P.through_reload(page, lambda: page.locator('[data-app-update]').click(), timeout=30)
+    c.ok(took and took < 15 and P.until(lambda: P.worker_version(page) == v2, timeout=10), f'M1: Update now starts it all the same ({took or 0:.1f} s)', P.worker_version(page))
+    srv.hold = {}
+    # H2: back after a long time, and a tap on Start in the same moment
+    v3 = publish('RV121 H2')
+    page.evaluate('() => { ES.core.pwa.update(); }')
+    P.until(lambda: page.evaluate('() => ES.core.pwa.state().waiting'), timeout=40)
+    go(page, 'home')
+    got = []
+    P.through_reload(page, lambda: got.extend(page.evaluate("""() => { ES.core.pwa.AWAY_MS = 0; const set = (v) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
+          document.dispatchEvent(new Event('visibilitychange')); }; set('hidden'); set('visible');
+          return [ES.ui.sheetOpen(), document.getElementById('app').hasAttribute('inert'), ES.ui.session.active()]; }""")))
+    c.eq(got, [True, True, False], 'H2: coming back starts the new version under a cover, so no session can start into it')
+    c.eq(P.until(lambda: P.worker_version(page) == v3 and v3, timeout=10), v3, 'H2: and it is the new version')
+    # L2: one notice at a time, with a change of screen
+    page.evaluate(EVENT)
+    go(page, 'progress')
+    c.eq(note(page).count(), 1, 'L2: the install offer is on screen')
+    publish('RV121 L2')
+    page.evaluate('() => { ES.core.pwa.update(); }')
+    P.until(lambda: page.evaluate('() => ES.core.pwa.state().waiting'), timeout=40)
+    page.wait_for_timeout(300)
+    go(page, 'map')
+    c.eq([note(page).count(), note(page, 'update').count()], [1, 0], 'L2: an update that arrives waits behind it')
+    note(page).locator('[data-install-offer="later"]').focus()
+    page.keyboard.press('Enter')
+    c.eq([note(page).count(), page.evaluate("() => document.activeElement && document.activeElement.tagName")], [0, 'H1'], 'M5: Not now by keyboard: the focus goes to the heading')
+    c.eq(note(page, 'update').count(), 0, 'L2: nothing moves on this screen')
+    go(page, 'home')
+    c.eq(note(page, 'update').count(), 1, 'L2: the next screen brings it')
+    # L1: the browser stops the worker in the middle of a save
+    page.context.close()
+
+    t, page = fresh()
+    page.reload()
+    H.wait_ready(page)
+    H.close_sheets(page)
+    srv.hold = {f: 3.0 for f in lazy}
+    go(page, 'install')
+    P.until(lambda: page.locator('[data-save-all]').count(), timeout=10)
+    page.locator('[data-save-all]').focus()
+    page.keyboard.press('Enter')
+    c.ok(P.until(lambda: page.evaluate("() => { const a = document.activeElement; return !!a && a.getAttribute('data-app-line') === 'offline'; }"), timeout=5), 'M5: Save the rest now by keyboard: the focus goes to the line that counts',
+         page.evaluate('() => document.activeElement && document.activeElement.outerHTML.slice(0, 120)'))
+    page.wait_for_timeout(500)
+    cdp = page.context.new_cdp_session(page)
+    cdp.send('ServiceWorker.enable')
+    cdp.send('ServiceWorker.stopAllWorkers')
+    srv.hold = {}
+    c.ok(P.until(lambda: 'Every sound is saved' in line(page, 'offline'), timeout=60), 'L1: a save whose worker was stopped is asked for again and completes', line(page, 'offline'))
+    page.locator('[data-app-check]').focus()
+    page.keyboard.press('Enter')
+    c.eq(page.evaluate("() => document.activeElement.getAttribute('data-app-line')"), 'version', 'M5: Check for a new version by keyboard: the focus goes to its line')
+    page.context.close()
+
+    # M3: a first save that fails; a new version on a first visit
+    css = site / 'css' / 'screens.css'
+    good = css.read_text()
+    css.write_text(good + '\n/* other bytes than listed */\n')
+    t = tab(browser, ANDROID, n=0, worker=True)
+    P.open_app(t.page, base + '/#install')
+    c.ok(P.until(lambda: 'could not save itself just now' in line(t.page, 'offline'), timeout=60), 'M3: a first save that fails is said', line(t.page, 'offline'))
+    t.page.context.close()
+    css.write_text(good)
+    t, page = fresh(n=0)
+    go(page, 'install')
+    v = publish('RV121 M3')
+    page.locator('[data-app-check]').click()
+    c.ok(P.until(lambda: 'A new version is ready.' in line(page, 'version'), timeout=40), 'M3: a new version on a first visit: ready, not "the newest"', line(page, 'version'))
+    c.ok(P.through_reload(page, lambda: page.locator('[data-app-update]').click()), 'M3: Update now loads the page again')
+    c.eq(P.until(lambda: P.worker_version(page) == v and v, timeout=10), v, 'M3: and starts it')
+    page.context.close()
+
+    # M2: Pause (by Back) while the sounds load: nothing plays under the sheet, in a set and in the Lab
+    t = tab(browser, ANDROID, n=2)
+    page = t.page
+    P.open_app(page, base + '/')
+    srv.hold = {f: 2.5 for f in lazy}
+    page.evaluate("() => { ES.core.store.update('profile', (p) => { p.tutorials = Object.assign({}, p.tutorials, { echo: true }); }); ES.ui.session.start({ sets: [{ exId: 'echo', trials: 2, packs: 'all' }] }); }")
+    page.wait_for_timeout(400)
+    page.evaluate("() => { ES.ui.screens.play.onBack(); }")
+    page.wait_for_timeout(5000)
+    c.eq([page.locator('.sheet-pause').count(), page.evaluate('() => ES.ui.isQuiet()'), H.trial_state(page)], [1, False, None], 'M2: Pause while the sounds load: no trial starts underneath')
+    page.locator('[data-resume]').click()
+    H.wait_state(page, ['loading', 'prime', 'cue', 'listen', 'answer'], 20000)
+    c.ok(True, 'M2: Resume starts it')
+    page.evaluate('() => { ES.ui.session.abandon(); ES.core.router.go("lab"); }')
+    page.wait_for_timeout(500)                                          # the step down the history first, then the reload
+    page.reload()
+    H.wait_ready(page)
+    H.close_sheets(page)
+    page.evaluate("() => { ES.lab.runner.start([{ probe: 'matrix' }], 'extra'); }")
+    page.locator('[data-lab-start]').click()
+    page.wait_for_timeout(200)
+    page.evaluate("() => { ES.ui.screens.probe.onBack(); }")
+    page.wait_for_timeout(5000)
+    lab = lambda: page.evaluate('() => { const s = ES.lab.runner.state(); return s && s.state; }')
+    c.eq([page.locator('.sheet').count(), lab()], [1, 'packs'], 'M2: the Lab too: the check-in waits')
+    page.locator('[data-lab-resume]').click()
+    c.ok(P.until(lambda: lab() in ('loading', 'listen', 'answer', 'cue'), timeout=20), 'M2: and Resume starts it', lab())
+    srv.hold = {}
+    no_errors(c, t, 'M2')
+    page.context.close()
+
+    # M6, M7 without a microphone: a recorder that never ends by itself
+    fake = """(() => { const track = { stop() {} }; navigator.mediaDevices.getUserMedia = () => Promise.resolve({ getTracks: () => [track] });
+      window.MediaRecorder = function () { this.state = 'inactive'; this.start = () => {}; this.stop = () => { window.__stopped = 1; setTimeout(() => this.onstop && this.onstop(), 50); }; }; })();"""
+    t = tab(browser, ANDROID, n=2, init=(fake,))
+    page = t.page
+    P.open_app(page, base + '/')
+    page.locator('[data-index-link="settings"]').click()
+    page.locator('[data-own-voices]').click()
+    page.locator('[data-own-name]').fill('Sam')
+    page.locator('[data-own-consent]').check()
+    page.locator('[data-own-record]').click()
+    page.wait_for_selector('[data-own-stop]', timeout=8000)
+    page.evaluate('() => { history.back(); }')
+    page.wait_for_timeout(300)
+    c.ok(page.evaluate(WHERE) == 'voices-own+sheet' and 'Stop the recording?' in page.inner_text('.sheet'), 'M7: Back while recording asks first', page.evaluate(WHERE))
+    page.locator('.sheet').get_by_text('Go on recording').click()
+    page.wait_for_timeout(200)
+    c.eq([page.evaluate(WHERE), page.locator('[data-own-stop]').count(), page.evaluate('() => window.__stopped || 0')], ['voices-own', 1, 0], 'M7: and it goes on')
+    page.evaluate('() => { history.back(); }')
+    page.wait_for_timeout(300)
+    page.locator('.sheet').get_by_text('Stop and leave').click()
+    page.wait_for_timeout(400)
+    c.eq(page.evaluate(WHERE), 'settings', 'M7: Stop and leave: back in Settings')
+    c.ok('not kept' in page.inner_text('#toasts'), 'M7: with a word about it', page.inner_text('#toasts'))
+    no_errors(c, t, 'M7')
+    page.context.close()
+    css.write_text(held_css)
+    P.node('tools/build-sw.mjs', '--root', str(site))
 
 
 def main():
@@ -531,7 +837,8 @@ def main():
             for name, fn in (('offer', lambda: check_offer(c, browser, server.base)), ('install', lambda: check_install(c, browser, server.base)),
                              ('kinds', lambda: check_kinds(c, browser, server.base)), ('move', lambda: check_move(c, browser, server.base)),
                              ('worker', lambda: check_worker(c, browser, site, server, lazy)), ('installed', lambda: check_installed(c, browser, server.base)),
-                             ('back', lambda: check_back(c, browser, server.base))):
+                             ('back', lambda: check_back(c, browser, server.base)), ('realback', lambda: check_realback(c, pw, server.base)),
+                             ('rv121', lambda: check_rv121(c, browser, site, server, lazy))):
                 if parts and name not in parts:
                     continue
                 try:

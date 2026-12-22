@@ -112,8 +112,23 @@
     cur.onVis = onVis;
     document.addEventListener('visibilitychange', onVis);
 
+    // RV121 M2: with a sheet open (Pause, Help: the sounds were still loading, or a trial had just ended) the next step
+    // waits for it to close, so no sound starts underneath
+    function held(fn) {
+      if (!ES.ui.sheetOpen()) return false;
+      cur.held = fn;
+      return true;
+    }
+    cur.offSheet = ES.hooks.on('sheet', function (s) {
+      if (s.open || !cur || !cur.held) return;
+      setTimeout(function () { var fn = cur && !cur.aborted && cur.held; if (fn) { cur.held = null; fn(); } }, 0);   // after the sheet's own answer
+    });
+
     var packsOk = false;
-    if (info.view === 'custom' && typeof info.custom === 'function') { withPacks(function () { runCustom(host, set, info); }); return; }
+    if (info.view === 'custom' && typeof info.custom === 'function') {
+      withPacks(function custom() { if (cur && !cur.aborted && !held(custom)) runCustom(host, set, info); });
+      return;
+    }
     loop();
 
     /** The set's sounds, once per mount, before anything plays (plan D1); a failure offers Try again or Skip. */
@@ -133,6 +148,7 @@
       var s = sess.currentSet();
       if (s !== set) return;
       if (!packsOk) { withPacks(loop); return; }
+      if (held(loop)) return;
       if (listenNow(set)) return;                                  // a listen-only block is due (after its trials)
       if (set.results.length >= set.n) { sess.finishSet(); return; }
       cur.view = null; cur.cue = null;                             // the trial before has ended: the next one is on screen
@@ -302,6 +318,7 @@
       if (cur.gate) cur.gate.abort();
       if (cur.view && typeof cur.view.abort === 'function') cur.view.abort();
       document.removeEventListener('visibilitychange', cur.onVis);
+      if (cur.offSheet) cur.offSheet();
       // Left mid-set (Back, Help → tutorial): the set waits; invitations may show again and the clock rests.
       var s = ES.ui.session.currentSet();
       if (ES.ui.session.active() && s && !s.finished) { ES.ui.inSet = false; ES.core.clock.pause('away'); }
@@ -312,5 +329,5 @@
   }
 
   // the phone's Back pauses a set, as the Pause button does; the sheet offers End set (js/core/backkey.js)
-  if (!ES.ui.screens.play) ES.ui.screens.play = { mount: mount, unmount: unmount, deepLink: false, onBack: function () { if (!cur) return false; openPause(); return true; } };
+  if (!ES.ui.screens.play) ES.ui.screens.play = { mount: mount, unmount: unmount, deepLink: false, spareBacks: 3, onBack: function () { if (!cur) return false; openPause(); return true; } };
 })(window.ES, window);

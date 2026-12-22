@@ -1,37 +1,39 @@
-/* ES.core.backkey — the phone's Back (and the browser's) goes one step up inside the app (1.2.1).
+/* ES.core.backkey — the phone's Back (and the browser's) goes one step up inside the app (1.2.1; RV121 H1).
    Screens live in memory (js/core/router.js), so without this Back would close an installed app from any screen. The
-   history holds the entry the page was opened with (index 0) and, while Back has something to do here (a screen other
-   than Home, or an open sheet), an entry above it. Back takes that entry, and then: an open sheet closes; a set or a
-   running Lab check-in opens its pause sheet (screen.onBack); any other screen goes back as its own ‹ Back does. On
-   Home with nothing open there is no entry above, so one Back leaves.
+   history holds the entry the page was opened with (index 0) and one entry above it for every step back there is: each
+   screen between here and Home, and each open sheet. A Back takes the top entry and does its step: an open sheet
+   closes; a set or a running Lab check-in opens its pause sheet (screen.onBack); any other screen goes back as its own
+   ‹ Back does. On Home with nothing open there is nothing above the first entry, so one Back leaves.
+   Browsers step over entries a page adds without a tap, and after a Back an earlier tap no longer counts (Chromium,
+   docs/history_manipulation_intervention.md; one such entry makes them step over all of the page's). So entries are
+   added only after a tap or a key (`credit`), all at once, and a screen where a Back does not lead up (a set: pause,
+   go on, pause …) keeps a few spare ones (screen.spareBacks); the next tap fills them up again.
    Every entry carries its index in history.state ({earshot: n}); an entry without one is a #link somebody followed or
    typed, which the router's hashchange opens. Top-level pages only: in a preview frame the entries would belong to the
-   page around it. Browsers let a page add entries only so often and some previews refuse: then Back leaves, as before.
-   MIT licence. */
+   page around it. Where a browser refuses entries, Back leaves, as before. MIT licence. */
 (function (ES, win) {
   'use strict';
-  var doc = win.document, on = false, at = 0, stepping = false, timer = null, due = null;
+  var doc = win.document, on = false, at = 0, credit = false, stepping = false, timer = null, due = null;
 
   function idx(state) { return state && typeof state.earshot === 'number' ? state.earshot : null; }
   function stamp(n) { try { win.history.replaceState({ earshot: n }, '', win.location.href); } catch (e) { /* refused */ } }
-  function mirror() { if (ES.core.router.mirror) ES.core.router.mirror(); }
-  /** Has Back something to do inside the app? (The welcome over Home is not one: there Back leaves.) */
-  function wants() {
-    var cur = ES.core.router.current();
-    if (cur && cur.name !== 'home') return true;
-    return !!(ES.ui.sheetOpen && ES.ui.sheetOpen()) && !doc.querySelector('.sheet-chimera');
+  function screen() { var cur = ES.core.router.current(); return (cur && ES.ui.screens[cur.name]) || {}; }
+  /** Steps back there are from here: the screens above Home and the open sheets. The welcome over Home is not one: it
+      opens by itself, before any tap, and there Back leaves. */
+  function levels() {
+    var n = ES.core.router.above(), sheets = ES.ui.sheetCount ? ES.ui.sheetCount() : 0;
+    return n + (n === 0 && sheets === 1 && doc.querySelector('.sheet-chimera') ? 0 : sheets);
   }
-  /** One entry above the first while Back has something to do here, none otherwise. */
   function sync() {
     due = null;
     if (!on || stepping) return;
-    var need = wants();
-    if (need && at === 0) {
-      try { win.history.pushState({ earshot: 1 }, '', win.location.href); at = 1; } catch (e) { /* refused: Back leaves */ }
-    } else if (!need && at > 0) {
+    var need = levels(), most = need + (need ? screen().spareBacks | 0 : 0);
+    if (at > most) {
       stepping = true;
       timer = win.setTimeout(settle, 1000);            // a step that never arrives must not swallow a later Back
-      try { win.history.go(-at); } catch (e) { settle(); }
+      try { win.history.go(most - at); } catch (e) { settle(); }
+    } else if (credit) {
+      try { while (at < most) { win.history.pushState({ earshot: at + 1 }, '', win.location.href); at++; } } catch (e) { /* refused, or too often */ }
     }
   }
   function settle() {
@@ -44,21 +46,22 @@
   }
   // several changes in one tap (a sheet closes, another opens, a screen follows) make one step
   function soon() { if (on && !due) due = win.setTimeout(sync, 0); }
+  function tapped(e) { if (e.isTrusted !== false && e.key !== 'Escape') { credit = true; soon(); } }      // what browsers count
 
   function step() {
     if (ES.ui.sheetOpen && ES.ui.sheetOpen()) { ES.ui.backSheet(); return; }
-    var cur = ES.core.router.current(), scr = cur && ES.ui.screens[cur.name];
-    if (scr && typeof scr.onBack === 'function' && scr.onBack()) return;
+    var cur = ES.core.router.current(), scr = screen();
+    if (typeof scr.onBack === 'function' && scr.onBack()) return;
     if (cur && cur.name !== 'home') ES.core.router.back();
   }
   function onPop(e) {
     var n = idx(e && e.state);
     if (n === null) { at++; stamp(at); return; }       // a new entry: a followed or typed #link
     var back = n < at && !stepping;
-    at = n;
+    at = n; credit = false;
     if (stepping) { stepping = false; win.clearTimeout(timer); }
-    if (back) step();
-    mirror();                                          // before the browser's hashchange: the address names this screen
+    if (back) step();                                  // one Back is one step, however many entries the browser skipped
+    ES.core.router.mirror();                           // before the browser's hashchange: the address names this screen
     soon();
   }
 
@@ -72,11 +75,15 @@
     try { win.history.scrollRestoration = 'manual'; } catch (e) { /* the router scrolls to the top of each screen */ }
     on = true;
     win.addEventListener('popstate', onPop);
+    ['pointerup', 'click', 'keydown'].forEach(function (t) { doc.addEventListener(t, tapped, true); });
     ES.hooks.on('route', soon);
     ES.hooks.on('sheet', soon);
     soon();
   }
 
-  ES.core.backkey = { start: start, state: function () { return { on: on, at: at, stepping: stepping }; }, wants: wants };
+  /** The page is about to load again (js/core/pwa.js): no more steps, they could call the reload off. */
+  function stop() { on = false; win.clearTimeout(due); win.clearTimeout(timer); }
+
+  ES.core.backkey = { start: start, stop: stop, levels: levels, state: function () { return { on: on, at: at, credit: credit, stepping: stepping }; } };
   ES.hooks.on('app:ready', start);
 })(window.ES, window);

@@ -52,6 +52,22 @@ UA_CLAUDE = ('Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro Build/AP2A.240805.005;
 INAPP_TEXT = 'You opened Earshot inside an app. To keep your progress, open it in your browser (menu → Open in browser).'
 
 
+def through_reload(page, act, timeout=20.0):
+    """Do act() and wait until the page has loaded again (a new history entry is not a reload). → seconds, or None."""
+    page.evaluate('() => { window.__before = 1; }')
+    t0 = time.time()
+    act()
+    while time.time() - t0 < timeout:
+        try:
+            if page.evaluate("() => !window.__before && !!(window.ES && ES.app && ES.app.booted) && document.documentElement.classList.contains('ready')"):
+                H.close_sheets(page)
+                return time.time() - t0
+        except Exception:  # the old page is going
+            pass
+        time.sleep(0.1)
+    return None
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     extensions_map = dict(http.server.SimpleHTTPRequestHandler.extensions_map, **{
         '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png',
@@ -67,7 +83,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         delay = self.server.hold.get(rel, 0)
         if delay:
             time.sleep(delay)
-        return super().do_GET()
+        try:
+            return super().do_GET()
+        except (BrokenPipeError, ConnectionResetError):  # the page or its worker dropped the request
+            return None
 
 
 class Server:
@@ -253,10 +272,7 @@ def check_update(c, page, site, v1):
     c.ok('A new version of Earshot is ready. It starts the next time you open Earshot.' in text and 'Update now' in text and 'Later' in text,
          'its text, Update now and Later', text)
     H.shot(page, 'pwa/update-banner')
-    with page.expect_navigation(timeout=15000):
-        banner(page, 'update').locator('[data-update-now]').click()
-    H.wait_ready(page)
-    H.close_sheets(page)
+    c.ok(through_reload(page, lambda: banner(page, 'update').locator('[data-update-now]').click()), 'Update now loads the page again')
     c.eq(until(lambda: worker_version(page) == v2 and v2, timeout=10), v2, 'Update now brings in the new version')
     cs = until(lambda: (lambda x: list(x) == ['earshot@/#' + v2] and x)(caches_now(page)), timeout=10)
     c.ok(cs, 'the old version\'s cache is deleted', list(caches_now(page)))

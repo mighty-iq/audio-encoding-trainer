@@ -23,8 +23,8 @@ function load(env) {
 export const tests = {
   // 1.1 test builds say '1.1.0-dev' (lead, 2026-12-03), so their playtest reports are told apart from 1.0.1; the
   // release sets 1.1.0. Saves written by 1.0.0 and 1.0.1 still load (below and core.v2.test.mjs).
-  'the app version is 1.2.0 (test builds: 1.2.0-dev)'(ES, assert) {
-    assert.match(ES.VERSION, /^1\.2\.0(-dev)?$/);
+  'the app version is 1.2.1'(ES, assert) {
+    assert.match(ES.VERSION, /^1\.2\.1(-dev)?$/);
   },
   'the 1.0.0 fixture: profile and game need no step; learner, log and trials step up to the current store'(ES, assert) {
     for (const k of KEYS) {

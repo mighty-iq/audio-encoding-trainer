@@ -16,7 +16,9 @@
      {type:'fill', id}: fetch the LAZY files this cache lacks, two at a time, so everything works offline after the
      first visit (js/core/pwa.js sends it after a session or on a later visit, never during a set); answers
      {type:'filled', version, id, ok, failed, paused}. {type:'pause'}: a set started (RV11-code L1): the files in flight
-     finish, no new one starts, and the run answers paused: true; the next {type:'fill'} carries on.
+     finish, no new one starts, and the run answers paused: true; the next {type:'fill'} carries on. {type:'stop'}:
+     the player asked for a waiting version (RV121 M1): the files in flight are dropped too, because the browser lets
+     the new worker take over only once this one has nothing left to do.
    - activate: delete this scope's older Earshot caches (other apps on the same origin are left alone).
    - fetch: FILES and LAZY files cache-first; a LAZY file not cached yet comes from the network and is kept when its
      bytes match; loading the app's folder or index.html (any query string) gets the cached index.html; everything
@@ -296,11 +298,11 @@ function fromCaches(sources, url, want) {
   }
   return next();
 }
-function fromNetwork(url, want) {
+function fromNetwork(url, want, signal) {
   function get(mode) {
-    return fetch(new Request(url, { cache: mode, credentials: 'same-origin' })).then(function (r) { return checked(url, r, want); });
+    return fetch(new Request(url, { cache: mode, credentials: 'same-origin', signal: signal || null })).then(function (r) { return checked(url, r, want); });
   }
-  return get('no-cache').catch(function () { return null; })
+  return get('no-cache').catch(function (e) { if (signal && signal.aborted) throw e; return null; })
     .then(function (r) { return r || get('reload'); })
     .then(function (r) {
       if (!r) throw new Error('precache: ' + url + ' is missing or its bytes are not this version\'s');
@@ -351,10 +353,10 @@ function precache() {
 /** The LAZY files this version's cache lacks, fetched two at a time; a file that fails is reported, not fatal.
     While `paused` (a set is playing: RV11-code L1) no new file is taken: the files in flight finish, the rest wait,
     and the run ends with paused: true; the page asks again after the set. */
-var filling = null, paused = false;
+var filling = null, paused = false, stopper = null;
 function fill() {
   if (filling) return filling;
-  var ok = [], failed = [], waiting = 0;
+  var ok = [], failed = [], waiting = 0, stop = stopper = new AbortController();
   filling = caches.open(CACHE).then(function (cache) {
     return pool(LAZY, 2, function (f) {
       if (paused) { waiting++; return Promise.resolve(null); }
@@ -362,8 +364,8 @@ function fill() {
       return cache.match(url).then(function (have) {
         if (have) return null;
         if (paused) { waiting++; return null; }
-        return fromNetwork(url, f[1]).then(function (r) { return cache.put(url, r).then(function () { ok.push(f[0]); }); },
-          function () { failed.push(f[0]); });
+        return fromNetwork(url, f[1], stop.signal).then(function (r) { return cache.put(url, r).then(function () { ok.push(f[0]); }); },
+          function () { if (stop.signal.aborted) waiting++; else failed.push(f[0]); });
       });
     });
   }).then(function () { filling = null; return { ok: ok, failed: failed, paused: waiting > 0 }; },
@@ -395,6 +397,9 @@ self.addEventListener('message', function (ev) {
     }));
   } else if (d.type === 'pause') {
     paused = true;                                   // a set started: finish the files in flight, take no new one
+  } else if (d.type === 'stop') {
+    paused = true;
+    if (stopper) stopper.abort();
   } else if (d.type === 'fill') {
     paused = false;                                  // the page is free: a paused run still draining is followed by a new one
     var run = filling ? filling.then(function (r) { return r.paused && !paused ? fill() : r; }) : fill();

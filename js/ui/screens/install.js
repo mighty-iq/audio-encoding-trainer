@@ -31,7 +31,7 @@
   function installPart(e, k) {
     var ph = I().phone(e), st = I().state();
     if (k === 'installed') {
-      return [para(I().standalone() ? 'You are using the installed app. It opens from your ' + (ph ? 'home screen' : 'apps') + ' and works without internet.'
+      return [para(I().standalone() ? 'You are using the installed app.'
         : 'Earshot is installed. Open it from your ' + (ph ? 'home screen' : 'apps') + ': your progress is already there.')];
     }
     if (k === 'prompt') {
@@ -45,7 +45,7 @@
         ['Tap ', shareIcon(), ' ', b('Share'), '. If you don’t see it, open the page menu beside the address first.'],
         ['Scroll down and tap ', b('Add to Home Screen'), '. Not in the list? Tap Edit Actions at its end.'],
         ['Leave ', b('Open as Web App'), ' on and tap ', b('Add'), '.'],
-        'Open Earshot from your home screen once while you are online: it saves itself for use without internet.']),
+        'Open Earshot from your home screen once while you are online and give it a minute: it saves itself for use without internet.']),
         para('If your browser has no Add to Home Screen, open this page in Safari.', 'hint')];
     }
     if (k === 'inapp') {
@@ -53,7 +53,8 @@
     }
     if (k === 'file') {
       return [para(e.test ? 'This is a test page, so it cannot be installed. The released Earshot can: open its address in your phone’s browser.'
-        : 'This copy is a single file and already works without internet. The web version installs as an app: open its address in your phone’s browser.'), addressRow()];
+        : (e.protocol === 'file:' ? 'This copy is a single file and already works without internet.' : 'This copy is a single file, opened from the web: downloaded, it works without internet.') +
+          ' The web version installs as an app: open its address in your phone’s browser.'), addressRow()];
     }
     return (ph ? [para(['Open your browser’s menu and choose ', b('Install app'), ' or ', b('Add to Home screen'), '. When the browser offers it by itself, an Install button appears here.'])]
       : [para('When your browser offers it, an Install button appears here. In Chrome and Edge it is also at the end of the address bar.')])
@@ -71,7 +72,7 @@
         ['Come back here and import it.', U.el('span', { class: 'app-act' }, ES.ui.button('Import backup', { small: true, attrs: { 'data-app-import': '' }, onClick: function () { D.importBackup(); } }))]]),
         para('The backup is added to what is already here. ' + own, 'hint')];
     }
-    var safari = !/\b(?:CriOS|FxiOS|EdgiOS|OPiOS|OPT|DuckDuckGo)\b/.test(e.ua || ''), some = I().sessions() > 0;
+    var safari = !/\b(?:CriOS|FxiOS|EdgiOS|OPiOS|OPT|DuckDuckGo)\b/.test(e.ua || ''), some = I().trained() > 0;
     return [para('On iPhone and iPad the app keeps its own progress, apart from the browser. ' + (some ? 'Yours stays here until you carry it over:' : 'You have none to move yet, so add the app now and train there.')),
       some ? steps([
         ['Export a backup here. Save the file or copy its text.', U.el('span', { class: 'app-act' }, ES.ui.button('Export backup', { small: true, attrs: { 'data-app-export': '' }, onClick: function () { D.exportBackup(); } }))],
@@ -91,7 +92,7 @@
   function offlinePart() {
     var S = P().state(), left = S.missing ? S.missing.length : null;
     if (S.reason && S.reason !== 'ok') return { line: 'This browser window cannot save Earshot for use without internet. Private windows often cannot.' };
-    if (S.error) return { line: 'Earshot could not save itself just now. It tries again on your next visit.' };
+    if (S.error || (S.broken && !S.saved)) return { line: 'Earshot could not save itself just now. It tries again on your next visit.' };
     if (!S.saved) return { line: 'Earshot is saving itself on this device. This happens once, in the background.' };
     var head = 'Earshot opens and plays without internet. ';
     if (left === null) return { line: head };
@@ -126,18 +127,19 @@
   }
 
   /** Redraw one part only when it says something else, so nothing under a finger or a screen reader moves for nothing. */
-  function put(slot, key, kids) {
+  function put(slot, key, kids, line) {
     if (!slot || slot._key === key) return;
     var had = slot.contains(win.document.activeElement) && slot._key !== undefined;
     slot._key = key;
     U.clear(slot);
     kids.filter(Boolean).forEach(function (x) { slot.appendChild(x); });
-    if (had) { var f = slot.querySelector('button,a[href]'); if (f) U.focus(f); else { slot.setAttribute('tabindex', '-1'); U.focus(slot); } }
+    // the keyboard stays where it was: on the button's successor, else on the line that says what happens (RV121 M5)
+    if (had) { var f = slot.querySelector('button,a[href]') || line || slot; if (f === line || f === slot) f.setAttribute('tabindex', '-1'); U.focus(f); }
   }
   function live(slot, part) {
     if (!slot) return;
     if (slot.line.textContent !== part.line) slot.line.textContent = part.line;
-    put(slot.act, part.act ? part.act[0] : '', part.act ? [ES.ui.button(part.act[0], { small: true, attrs: (function () { var o = {}; o[part.act[1]] = ''; return o; })(), onClick: part.act[2] })] : []);
+    put(slot.act, part.act ? part.act[0] : '', part.act ? [ES.ui.button(part.act[0], { small: true, attrs: (function () { var o = {}; o[part.act[1]] = ''; return o; })(), onClick: part.act[2] })] : [], slot.line);
   }
   function paint() {
     if (!cur) return;

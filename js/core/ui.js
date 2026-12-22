@@ -160,9 +160,13 @@
   function banner(id, spec) {
     var box = doc().getElementById('banners');
     if (!box) return;
-    var old = box.querySelector('[data-banner="' + id + '"]');
+    var old = box.querySelector('[data-banner="' + id + '"]'), had = !!old && old.contains(doc().activeElement);
     if (old) old.parentNode.removeChild(old);
-    if (!spec) return;
+    if (!spec) {
+      var h = had && doc().querySelector('#app h1');       // the keyboard goes on from the screen's heading (RV121 M5)
+      if (h) { if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1'); U.focus(h); }
+      return;
+    }
     var acts = (spec.actions || (spec.action ? [spec.action] : [])).map(function (a) {
       return button(a.label, { kind: a.kind || 'ghost', small: true, go: a.go, onClick: a.onClick, attrs: a.attrs });
     });
@@ -219,6 +223,7 @@
   ES.ui.sheetOpen = sheetOpen;
   ES.ui.closeSheets = closeAll;
   ES.ui.backSheet = dismissTop;
+  ES.ui.sheetCount = function () { return sheets.length; };
   ES.ui.confirm = confirm;
   ES.ui.toast = toast;
   ES.ui.quiet = setQuiet;

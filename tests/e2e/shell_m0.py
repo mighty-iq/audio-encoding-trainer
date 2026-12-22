@@ -79,7 +79,7 @@ def errors(c, tab, tag):
 
 def version(h, c):
     # 1.1 test builds say 1.1.0-dev (lead, 2026-12-03) so their playtest reports are told apart from 1.0.1
-    want = '1.2.0'  # the 1.2.0 release (lead, 2026-12-18); test builds of 1.2 said 1.2.0-dev
+    want = '1.2.1'  # 1.2.1 (lead, 2026-12-22): Earshot as an app
     tab, pg = page(h, (390, 844), config={'testBuild': True})
     c.eq(pg.evaluate('ES.VERSION'), want, f'version: ES.VERSION is {want}')
     pg.evaluate("ES.core.router.go('about', {}, { reset: true })")

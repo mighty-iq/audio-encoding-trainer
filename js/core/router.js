@@ -153,9 +153,14 @@
     return go(name && linkable(name) ? name : fallback || 'home', {}, { reset: true });
   }
 
+  /** How many times back leads to Home from here (0 on Home): js/core/backkey.js keeps as many history entries. */
+  function above() {
+    for (var i = stack.length - 1; i >= 0; i--) if (stack[i].name === 'home') return stack.length - 1 - i;
+    return stack.length;                                 // opened by a link: from its first screen, back goes Home
+  }
   /** Write the current screen's name into the address again (js/core/backkey.js, after a step through the history). */
   function remirror() { var c = current(); if (c) mirror(c.name); }
 
   ES.core.router = { go: go, back: back, current: current, depth: depth, on: on, refresh: refresh, attach: attach,
-    start: start, has: has, linkable: linkable, mirror: remirror };
+    start: start, has: has, linkable: linkable, above: above, mirror: remirror };
 })(window.ES, window);

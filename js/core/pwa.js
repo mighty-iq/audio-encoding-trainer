@@ -6,13 +6,18 @@
    browsers (navigator.webdriver) skip it unless ES_CONFIG.pwa === true, so other browser tests keep pages without a
    worker; ES_CONFIG.pwa === false turns it off. The worker registers after the page's load event.
    Updates are taken as whole versions: when a new worker is installed and waiting, a notice says that the new version
-   starts the next time Earshot opens, with Update now and Later. Update now asks the waiting worker to take over
-   (skipWaiting), then reloads. The next start is the browser's own doing once every page of the old version is closed;
-   on a phone, opening an app often only brings it back from the background, so coming back after AWAY_MS with a new
-   version waiting starts it too, between sessions and with nothing open.
+   starts the next time Earshot opens, with Update now and Later. Update now covers the app ("Starting the new
+   version…", so nothing else is started meanwhile: RV121 H2), stops a save under way (it would keep the old worker
+   busy: M1), asks the waiting worker to take over (skipWaiting) and reloads once it has. If it has not after START_MS,
+   the app goes on as it was and says so. The next start is the browser's own doing once every page of the old version
+   is closed; on a phone, opening an app often only brings it back from the background, so coming back after AWAY_MS
+   with a new version ready starts it too, between sessions, with nothing open, on a screen that holds nothing unsaved
+   (CALM). `handed`: the new worker is in charge already and only this page is old (a first visit, or another tab asked
+   for it), so a plain reload brings the new version in.
    Notices that belong between sessions (1.2.1: the update, and js/core/install.js's one install offer) go through
    note(id, …): they show only while between() holds (no session under way or waiting, so not on the results between
-   its sets either; no how-to, Lab check-in or volume set-up open; nothing playing) and are taken away when it ends.
+   its sets either; no how-to, Lab check-in or volume set-up open; nothing playing), one at a time, with a change of
+   screen (so nothing moves under a finger), never under an open sheet, and are taken away when it ends.
    1.1 plan D1: the worker installs with the files index.html loads (the packs staged 'first' among them); the packs
    that load on demand are fetched by the worker for offline use after the first visit: a {type:'fill'} message after
    a session ends, or FILL_DELAY_MS into a later visit of a player who has trained before, never during a set (the
@@ -32,10 +37,13 @@
   var KEY = 'earshot.v1.$inapp';
   var CHECK_MS = 30 * 60 * 1000;        // look for a new version at most this often when the app comes back to view
   var AWAY_MS = 30 * 60 * 1000;         // back after this long in the background: as good as opened again
+  var START_MS = 20 * 1000;             // Update now: how long the new version may take to take over
+  var STALL_MS = 20 * 1000;             // a save whose count stands still this long is asked for again (RV121 L1)
   var TEXT = {
     update: 'A new version of Earshot is ready. It starts the next time you open Earshot.', now: 'Update now', later: 'Later',
     inapp: 'You opened Earshot inside an app. To keep your progress, open it in your browser (menu → Open in browser).',
-    dismiss: 'Dismiss'
+    dismiss: 'Dismiss', starting: 'Starting the new version…', startingNote: 'One moment. Your progress is saved.',
+    notYet: 'The new version could not start just now. It starts the next time you open Earshot.'
   };
   // In-app browsers by user agent token. A generic Android webview ("; wv)") is not one of them on its own.
   var APPS = [
@@ -107,61 +115,90 @@
 
   // ---- notices that belong between sessions ----
   // screens where something is under way although no session is: a how-to, a Lab check-in, the volume set-up, the
-  // surprises briefing, a recording of someone's voice
-  var BUSY = { play: 1, tutorial: 1, probe: 1, volume: 1, surprises: 1, 'voices-own': 1 };
+  // surprises briefing, a recording of someone's voice, a diary moment being filled in
+  var BUSY = { play: 1, tutorial: 1, probe: 1, volume: 1, surprises: 1, 'voices-own': 1, diary: 1 };
+  // screens that hold nothing unsaved: after a long time away a new version may start there by itself (RV121 M6)
+  var CALM = { home: 1, map: 1, venue: 1, cast: 1, progress: 1, season: 1, exercises: 1, about: 1, credits: 1, lab: 1, report: 1, install: 1,
+    weekly: 1, daily: 1, wild: 1, storm: 1, pressure: 1, results: 1 };
+  function here() { var cur = ES.core.router && ES.core.router.current ? ES.core.router.current() : null; return cur ? cur.name : ''; }
+  function covered() { return !!(ES.ui.sheetOpen && ES.ui.sheetOpen()); }
   function between() {
     if (!free()) return false;
-    var s = ES.ui.session, cur = ES.core.router && ES.core.router.current ? ES.core.router.current() : null;
-    if (s && typeof s.active === 'function' && s.active()) return false;
-    return !(cur && BUSY[cur.name]);
+    var s = ES.ui.session;
+    // a session left waiting for longer than a reload would keep it no longer holds anything up (RV121 L4)
+    if (s && typeof s.active === 'function' && s.active() && !(typeof s.expired === 'function' && s.expired())) return false;
+    return !BUSY[here()];
   }
   var notes = {};                         // id → {spec, once, not, onShow, shown}
   /** A notice for the time between sessions (or null to drop it). spec() → the banner; onShow() may return false to
       call it off; once: taken away by a session, it does not come back; not: a screen it has no place on. It shows at
-      the next renderNotes(). */
+      the next renderNotes(), which every change of screen calls; the one on screen keeps its place (RV121 L2). */
   function note(id, n) {
     if (!n) { if (notes[id] && notes[id].shown && ES.ui.banner) ES.ui.banner(id, null); delete notes[id]; return; }
     notes[id] = n;
   }
   function renderNotes() {
     if (!ES.ui.banner) return;
-    var free1 = between(), cur = ES.core.router && ES.core.router.current ? ES.core.router.current() : null;
+    var ok = between(), at = here(), one = false;
     Object.keys(notes).forEach(function (id) {
-      var n = notes[id], ok = free1 && !(n.not && cur && cur.name === n.not);
-      if (ok && !n.shown) {
-        if (n.onShow && n.onShow() === false) { delete notes[id]; return; }
-        n.shown = true;
-        ES.ui.banner(id, n.spec());
-      } else if (!ok && n.shown) {
-        n.shown = false;
-        ES.ui.banner(id, null);
-        if (n.once) delete notes[id];
-      }
+      var n = notes[id];
+      if (!n.shown) return;
+      if (ok && n.not !== at) { one = true; return; }
+      n.shown = false;
+      ES.ui.banner(id, null);
+      if (n.once) delete notes[id];
+    });
+    if (!ok || covered()) return;
+    Object.keys(notes).forEach(function (id) {
+      var n = notes[id];
+      if (one || n.shown || n.not === at) return;
+      if (n.onShow && n.onShow() === false) { delete notes[id]; return; }
+      n.shown = one = true;
+      ES.ui.banner(id, n.spec());
     });
   }
 
   // ---- the service worker ----
-  var S = { started: false, reason: null, registered: false, saved: false, loading: false, broken: false, waiting: false, version: null, error: null, notice: null, app: null,
+  var S = { started: false, reason: null, registered: false, saved: false, loading: false, broken: false, waiting: false, handed: false, starting: false, version: null, error: null, notice: null, app: null,
     lazy: null, lazyCached: null, missing: null, filling: null, filled: null, wantFill: null, paused: false, pauses: 0, resumed: 0, fillId: 0 };
   var FILL_DELAY_MS = 15000;
-  var reg = null, lastCheck = 0, hiddenAt = 0, reloading = false, reloaded = false;
+  var reg = null, lastCheck = 0, hiddenAt = 0, movedAt = 0, cover = null, startT = null, reloaded = false;
   /** The worker's state changed: the page "Earshot as an app" and Settings read state() again. */
   function changed() { ES.hooks.emit('pwa', null); }
   function reload() {
     if (reloaded) return;
     reloaded = true;
+    if (ES.core.backkey) ES.core.backkey.stop();
     try { win.location.reload(); } catch (e) { /* nothing else to do */ }
   }
-  /** Update now: the waiting worker takes over, then the page reloads into the new version. */
+  function post(w, msg) { try { w.postMessage(msg); return true; } catch (e) { return false; } }
+  /** Update now: the new version takes over and the page reloads into it (see the header). */
   function applyUpdate() {
-    if (reloading) return;
-    reloading = true;
+    if (S.starting) return;
     try { if (ES.core.store && ES.core.store.flush) ES.core.store.flush(); } catch (e) { /* best effort */ }
-    var w = reg && reg.waiting, sw = win.navigator.serviceWorker;
-    if (!w || !sw) { reload(); return; }
-    sw.addEventListener('controllerchange', reload);
-    try { w.postMessage({ type: 'skipWaiting' }); } catch (e) { reload(); return; }
-    win.setTimeout(reload, 5000);       // it never took over: a plain reload still gets one whole version
+    var w = reg && reg.waiting;
+    if (S.handed || !w) { reload(); return; }
+    S.starting = true;
+    if (ES.ui.sheet) cover = ES.ui.sheet({ title: TEXT.starting, body: TEXT.startingNote, cls: 'sheet-starting', dismissible: false });
+    if (reg.active) post(reg.active, { type: 'stop' });
+    startT = win.setTimeout(notYet, START_MS);
+    if (!post(w, { type: 'skipWaiting' })) notYet();
+    changed();
+  }
+  function uncover() { S.starting = false; win.clearTimeout(startT); if (cover) { cover.close(); cover = null; } }
+  /** The new worker is in charge (asked for here, or by another tab): this page is the old version now. */
+  function taken() {
+    S.handed = true;
+    var asked = S.starting;
+    if (asked && between()) { reload(); return; }
+    uncover();
+    offer();
+  }
+  function notYet() {
+    uncover();
+    if (ES.ui.toast) ES.ui.toast(TEXT.notYet, { ms: 6000 });
+    if (S.wantFill) whenFree(function () { fill(S.wantFill); });
+    changed();
   }
   function offer() {
     S.loading = false;
@@ -172,8 +209,7 @@
         { label: TEXT.now, kind: 'primary', onClick: applyUpdate, attrs: { 'data-update-now': '' } },
         { label: TEXT.later, onClick: function () { note('update', null); }, attrs: { 'data-update-later': '' } }] };
     } });
-    renderNotes();
-    changed();
+    changed();                                                             // it shows with the next change of screen
   }
   function track(r) {
     var sw = win.navigator.serviceWorker;
@@ -182,11 +218,16 @@
     var seen = null;
     function follow(w) {
       if (!w || w === seen) return;
-      var whole = false;                                                   // every file arrived
+      var whole = false, had = !!r.active;                                 // whole: every file arrived; had: a version was saved before
       seen = w; S.loading = true; S.broken = false; changed();
       w.addEventListener('statechange', function () {
         if (w.state === 'installed') { whole = true; if (sw.controller) offer(); }   // a new version is ready while this one runs
-        else if (w.state === 'activated') { S.loading = false; S.saved = true; askVersion(); changed(); }   // saved for the first time
+        else if (w.state === 'activated') {
+          S.loading = false; S.saved = true;
+          // no page was in its way, so it did not wait: on a first visit only this page is still the old one (RV121 M3)
+          if (had && !S.starting) { S.handed = true; offer(); }
+          askVersion(); changed();
+        }
         else if (w.state === 'redundant' && w === seen) { S.loading = false; S.broken = !whole; changed(); }
       });
     }
@@ -195,8 +236,9 @@
   }
   /** Ask the worker what it has saved (it answers 'version'). On a first visit it does not control the page yet. */
   function askVersion() {
+    if (S.starting) return;                 // the old worker is on its way out: one more message would keep it (RV121 M1)
     var c = (reg && reg.active) || (win.navigator.serviceWorker && win.navigator.serviceWorker.controller);
-    if (c) { try { c.postMessage({ type: 'version' }); } catch (e) { /* ignore */ } }
+    if (c) post(c, { type: 'version' });
   }
   /** Look for a new version now (resolves when the browser has checked). */
   function update() {
@@ -213,11 +255,17 @@
       var d = ev.data || {};
       if (d.type === 'version') {
         S.version = d.version;
-        if (typeof d.lazy === 'number') { S.lazy = d.lazy; S.lazyCached = d.lazyCached; S.missing = d.missing || null; }
+        if (typeof d.lazy === 'number') {
+          if (d.lazyCached !== S.lazyCached) movedAt = Date.now();
+          // the browser may stop a worker in the middle of a save: asked again, it carries on (RV121 L1)
+          else if (S.filling && !S.paused && Date.now() - movedAt > STALL_MS && reg && reg.active) { movedAt = Date.now(); post(reg.active, { type: 'fill', id: S.fillId }); }
+          S.lazy = d.lazy; S.lazyCached = d.lazyCached; S.missing = d.missing || null;
+        }
         changed();
       }
       if (d.type === 'filled') { filled(d); askVersion(); }
     });
+    sw.addEventListener('controllerchange', taken);
     sw.register(root + 'sw.js', { scope: root, updateViaCache: 'none' }).then(function (r) {
       reg = r;
       S.registered = true;
@@ -229,8 +277,8 @@
     }, function (e) { S.error = String(e && e.message || e); });
     doc.addEventListener('visibilitychange', function () {
       if (doc.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
-      if (S.waiting && hiddenAt && Date.now() - hiddenAt >= ES.core.pwa.AWAY_MS && between() && !ES.ui.sheetOpen()) { applyUpdate(); return; }
-      if (reg && !reloading && !ES.ui.inSet && Date.now() - lastCheck > CHECK_MS) update();
+      if (S.waiting && hiddenAt && Date.now() - hiddenAt >= ES.core.pwa.AWAY_MS && between() && !covered() && CALM[here()]) { applyUpdate(); return; }
+      if (reg && !S.starting && !ES.ui.inSet && Date.now() - lastCheck > CHECK_MS) update();
     });
   }
 
@@ -242,11 +290,12 @@
   /** Ask the worker to fetch the lazy packs its cache lacks (once per page, outside sets; it answers 'filled'). The
       player's own "Save the rest now" (reason 'asked') asks again after files that could not be had. */
   function fill(reason) {
-    if (S.filling || ES.ui.inSet || (S.filled && !(reason === 'asked' && S.filled.failed))) return false;
+    if (S.starting || ES.ui.inSet || (S.filled && !(reason === 'asked' && S.filled.failed))) return false;
+    if (S.filling && Date.now() - movedAt < 3 * STALL_MS) return false;        // under way; one that stands still is asked for again
     if (!reg) { if (S.reason === 'ok' || !S.reason) S.wantFill = reason || 'asked'; return !!S.wantFill; }   // once registered
     S.wantFill = null;
     var sw = win.navigator.serviceWorker, id = ++S.fillId;
-    S.filling = reason || 'asked'; S.paused = false;
+    S.filling = reason || 'asked'; S.paused = false; movedAt = Date.now();
     changed();
     Promise.resolve(reg.active || (sw && sw.ready && sw.ready.then(function (r) { return r.active; }))).then(function (w) {
       if (!w) { if (S.fillId === id) S.filling = null; return; }
@@ -306,7 +355,7 @@
   ES.core.pwa = {
     KEY: KEY, TEXT: TEXT, APPS: APPS, inApp: inApp, canRegister: canRegister, noticeAllowed: noticeAllowed,
     env: readEnv, start: start, update: update, applyUpdate: applyUpdate, fill: fill, pause: pauseFill, FILL_DELAY_MS: FILL_DELAY_MS, AWAY_MS: AWAY_MS,
-    between: between, note: note, renderNotes: renderNotes, whenFree: whenFree, ask: askVersion, BUSY: BUSY,
+    between: between, note: note, renderNotes: renderNotes, whenFree: whenFree, ask: askVersion, BUSY: BUSY, CALM: CALM,
     state: function () { var o = {}; Object.keys(S).forEach(function (k) { o[k] = S[k]; }); o.pending = pending.length; return o; }
   };
   if (doc) {

@@ -269,6 +269,8 @@
   }
   function unmount() { SU().stopSample(); root = null; flow = null; }
 
-  if (!ES.ui.screens.surprises) ES.ui.screens.surprises = { mount: mount, unmount: unmount };
+  /** The phone's Back: one step back in the opt-in, out of it from its first step (RV121 L6). */
+  function onBack() { if (!flow || flow.i === 0) return false; go(flow.i - 1); return true; }
+  if (!ES.ui.screens.surprises) ES.ui.screens.surprises = { mount: mount, unmount: unmount, onBack: onBack, spareBacks: 3 };
   ES.ui.surpriseScreen = { STEPS: STEPS, go: go, state: function () { return flow ? { step: STEPS[flow.i], mode: flow.mode, myCall: flow.myCall, played: flow.played } : null; } };
 })(window.ES);

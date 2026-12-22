@@ -55,6 +55,8 @@
   }
 
   function active() { return !!(S && !S.done); }
+  /** Left waiting for longer than a reload would keep it (session-store.js RESUME_MS): RV121 L4. */
+  function expired() { var r = store().peek('session'); return active() && !ES.ui.inSet && !!(r && r.at) && Date.now() - r.at > SS.RESUME_MS; }
   function state() { return S; }
   function currentSet() { return S ? S.sets[S.setIndex] : null; }
 
@@ -452,7 +454,7 @@
   });
   ES.hooks.on('app:ready', function () { syncLearner(); restore(); });
 
-  ES.ui.session = { supports: { plan: true, make: true, pin: true, learn: true, resume: true, flow: true, mode: true }, active: active, state: state, start: start, pauseEvents: pauseEvents, eventsOff: eventsOff, tense: tense,
+  ES.ui.session = { supports: { plan: true, make: true, pin: true, learn: true, resume: true, flow: true, mode: true }, active: active, expired: expired, state: state, start: start, pauseEvents: pauseEvents, eventsOff: eventsOff, tense: tense,
     beginSet: beginSet, afterTutorial: afterTutorial, currentSet: currentSet, exInfo: exInfo, makeTrial: makeTrial, scorer: scorer,
     plainScorer: plainScorer, record: record, skip: skip, replaceTrial: replaceTrial, levelText: levelText, finishSet: finishSet,
     endSetEarly: endSetEarly, next: next, finish: finish, failKind: failKind, abandon: abandon, resume: resume, restore: restore, persist: persist,

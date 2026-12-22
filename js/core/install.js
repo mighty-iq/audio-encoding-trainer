@@ -7,9 +7,11 @@
      inapp       inside another app's browser (Discord, Instagram …): open it in the real browser first
      file        the single file, a preview or a test page: install from the web address
    The browser's install event is kept and its own bar held back, so nothing covers the answer keys; the Install button
-   uses it. The app offers this once by itself: between sessions, after MIN_SESSIONS finished ones, marked on the device
-   (localStorage `earshot.v1.$install`) the moment it shows, so it never comes a second time. A session that starts takes
-   it away for good. Once installed the app asks the browser to keep its storage (no question to the player; Firefox,
+   uses it. The app offers this once by itself: between sessions, after MIN_SESSIONS finished ones. The device record
+   (localStorage `earshot.v1.$install`: {v, done, at}) counts sessions as they finish, of any kind, so one that was left
+   in the middle does not count; a player from before 1.2.1 starts with what the log holds. `at` is set the moment the
+   offer shows, and outlives Delete everything, so it never comes a second time. A session that starts takes it away
+   for good. Once installed the app asks the browser to keep its storage (no question to the player; Firefox,
    which would ask, is left out) and saves every sound for use without internet (js/core/pwa.js).
    The pure parts (kind, ios, mayOffer) take plain values and load in Node for unit tests. MIT licence. */
 (function (ES, win) {
@@ -17,7 +19,7 @@
   var KEY = 'earshot.v1.$install', MIN_SESSIONS = 2;
   // The released web version: named where this copy cannot be installed. A renamed repository changes it.
   var SITE = 'https://mighty-iq.github.io/audio-encoding-trainer/';
-  var T = { event: null, accepted: false, done: false, noted: false, kept: null };
+  var T = { event: null, accepted: false, done: false, noted: false, kept: null, at: 0 };
 
   // ---- what kind of page this is (plain values in, so it can be tested) ----
   function ios(e) { return /\b(?:iPhone|iPad|iPod)\b/.test(e.ua || '') || (/\bMacintosh\b/.test(e.ua || '') && (e.touch | 0) > 1); }   // iPadOS says Macintosh
@@ -54,19 +56,29 @@
     return e;
   }
   function log() { try { var l = ES.core.store.peek('log'); return (l && l.sessions) || []; } catch (e) { return []; } }
-  /** Finished sessions, by the one rule the week card and the game use. */
-  function sessions() { var W = ES.ui.w; return log().filter(function (s) { return s && !s.demo && (!W || !W.counts || W.counts(s)); }).length; }
+  /** Sessions in the record of this device (any that was logged, a set left early or not). */
+  function trained() { return log().filter(function (s) { return s && !s.demo; }).length; }
+  // ---- the device record: how many sessions finished here, and when the offer showed ----
+  function read() { try { var r = JSON.parse(win.localStorage.getItem(KEY) || 'null'); return r && r.v === 1 ? r : null; } catch (e) { return null; } }
+  function write(r) { try { win.localStorage.setItem(KEY, JSON.stringify(r)); return !!read(); } catch (e) { return false; } }
+  /** Finished sessions; the first time, what the log holds without a session that still waits to be resumed. */
+  function finished() {
+    var r = read();
+    if (r) return r.done | 0;
+    var S = ES.ui.session, id = S && S.active && S.active() && S.state() ? S.state().id : null;
+    return log().filter(function (s) { return s && !s.demo && s.id !== id; }).length;
+  }
   /** The home-screen app of an iPhone or iPad before anything was trained in it: progress may be waiting in Safari. */
   function freshIos() { return standalone() && ios(env()) && !log().length; }
   function changed() { ES.hooks.emit('pwa', null); }
 
   // ---- the one offer ----
-  function offered() { try { return !!win.localStorage.getItem(KEY); } catch (e) { return true; } }          // no storage: no offer
-  function mark() { try { win.localStorage.setItem(KEY, JSON.stringify({ v: 1, at: Date.now() })); return offered(); } catch (e) { return false; } }
+  function offered() { var r = read(); return !!(r && r.at) || !!T.at; }
+  function mark() { T.at = Date.now(); return write({ v: 1, done: finished(), at: T.at }); }                 // no storage: no offer
   function offer() {
     if (T.noted) return;
     var e = env();
-    e.sessions = sessions(); e.offered = offered(); e.updating = !!ES.core.pwa.state().waiting;                // one notice at a time
+    e.sessions = finished(); e.offered = offered(); e.updating = !!ES.core.pwa.state().waiting;                // one notice at a time
     if (!mayOffer(e)) return;
     T.noted = true;
     ES.core.pwa.note('install', { once: true, not: 'install',                                                   // the page itself says it all
@@ -116,9 +128,9 @@
   /** One line for Settings. */
   function summary() {
     var e = env(), k = kind(e), S = ES.core.pwa.state();
-    var t = k === 'installed' ? 'Installed. It opens and plays without internet.'
+    var t = k === 'installed' ? 'Installed.' + (S.saved ? ' It opens and plays without internet.' : '')
       : k === 'inapp' ? 'Open Earshot in your browser first; there it can be installed.'
-      : k === 'file' ? (e.test ? 'This test page cannot be installed; the released Earshot can.' : 'This file already works without internet; the web version can be installed.')
+      : k === 'file' ? (e.test ? 'This test page cannot be installed; the released Earshot can.' : (e.protocol === 'file:' ? 'This file already works without internet; the' : 'The') + ' web version can be installed.')
       : phone(e) ? 'Put it on your home screen: full screen, and without internet.' : 'In its own window, and without internet.';
     return t + (S.waiting ? ' A new version is ready.' : '');
   }
@@ -140,11 +152,24 @@
     win.addEventListener('appinstalled', onInstalled);
   }
   if (win.document) {
-    ES.hooks.on('app:ready', function () { if (standalone()) keep(); offer(); ES.core.pwa.renderNotes(); });
-    ES.hooks.on('session:done', offer);                     // its results screen follows at once and shows it
+    ES.hooks.on('app:ready', function () {
+      var r = read();
+      if (r) T.at = +r.at || 0; else write({ v: 1, done: finished(), at: 0 });
+      if (standalone()) keep();
+      offer();                                              // an iPhone: with the next screen, not under the welcome (RV121 L3)
+    });
+    // a session has finished (one that was left without an answer has not): its results screen follows and shows the offer
+    ES.hooks.on('session:done', function (ev) {
+      if (!ev || ev.demo || ev.empty) return;
+      var r = read();
+      write({ v: 1, done: (r ? r.done | 0 : 0) + 1, at: (r && r.at) || T.at || 0 });
+      offer();
+    });
+    // Delete everything starts the count again; the offer that was shown stays shown (every open window writes the same)
+    ES.hooks.on('store:changed', function (ev) { if (ev && ev.source === 'wipe') write({ v: 1, done: 0, at: (read() || {}).at || T.at ? 1 : 0 }); });
   }
 
   ES.core.install = { KEY: KEY, MIN_SESSIONS: MIN_SESSIONS, SITE: SITE, ios: ios, phone: phone, onSite: onSite, kind: kind, mayOffer: mayOffer,
-    env: env, standalone: standalone, sessions: sessions, freshIos: freshIos, install: install, summary: summary, reportLine: reportLine,
+    env: env, standalone: standalone, finished: finished, trained: trained, freshIos: freshIos, install: install, summary: summary, reportLine: reportLine,
     state: function () { return { event: !!T.event, accepted: T.accepted, done: T.done, kept: T.kept, offered: offered() }; } };
 })(window.ES, window);

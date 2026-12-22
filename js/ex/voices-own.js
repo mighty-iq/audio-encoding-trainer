@@ -273,14 +273,20 @@
     });
     function startRec() {
       if (!ready()) return;
+      var me = cur;                                         // the page this recording belongs to (it may be left meanwhile)
       state.busy = true; paint(); say('Starting the microphone…');
       record(function (s) { if (cur && cur.rec) say('Recording… ' + Math.floor(s) + ' s of ' + MAX_S + '. Tap Stop when done.'); }).then(function (h) {
-        cur.rec = h;
+        if (me.dead) { h.done.then(null, function () { /* dropped */ }); h.stop(); return; }
+        me.rec = h;
         var stop = ES.ui.button('Stop', { kind: 'primary', attrs: { 'data-own-stop': '' }, onClick: function () { h.stop(); } });
         recBtn.parentNode.insertBefore(stop, recBtn.nextSibling);
-        h.done.then(function (ab) { if (stop.parentNode) stop.parentNode.removeChild(stop); cur.rec = null; return process(ab); })
-          .then(function (r) { return add(state.name, 'recording', r.pcm); }).then(saved, function (e) { if (stop.parentNode) stop.parentNode.removeChild(stop); cur.rec = null; failed(e); });
-      }, failed);
+        function over() { if (stop.parentNode) stop.parentNode.removeChild(stop); me.rec = null; }
+        h.done.then(function (ab) {
+          over();
+          if (me.dead) return null;                         // left while it was recording: nothing is kept
+          return process(ab).then(function (r) { return add(state.name, 'recording', r.pcm); }).then(saved);
+        }).then(null, function (e) { over(); if (!me.dead) failed(e); });
+      }, function (e) { if (!me.dead) failed(e); });
     }
     function saved(rec) {
       state.busy = false; nameIn.value = ''; state.name = ''; consent.checked = false; state.consent = false; paint();
@@ -390,7 +396,8 @@
         el('div', { class: 'actions' }, [ES.ui.button('Another round', { kind: 'secondary', onClick: function () { p.i = 0; p.ok = 0; p.revs = []; p.dir = 0; p.step = 4; p.seed++; next(); } }),
           ES.ui.button('Done', { kind: 'primary', attrs: { 'data-own-done': '' }, onClick: end })])]));
     }
-    function end() { if (cur && cur.view) { cur.view.abort(); cur.view = null; } root.document.documentElement.classList.remove('in-trial'); onEnd(); }
+    function end() { if (cur) cur.end = null; if (cur && cur.view) { cur.view.abort(); cur.view = null; } root.document.documentElement.classList.remove('in-trial'); onEnd(); }
+    if (cur) cur.end = end;
     next();
   }
   function css() {
@@ -409,14 +416,28 @@
   function unmount() {
     if (!cur) return;
     cur.dead = true;
-    if (cur.rec) { try { cur.rec.stop(); } catch (e) { /* ignore */ } }
+    if (cur.rec) {
+      try { cur.rec.stop(); } catch (e) { /* ignore */ }
+      if (ES.ui.toast) ES.ui.toast('The recording was stopped and not kept.');
+    }
     if (cur.view) cur.view.abort();
     if (cur.player) { try { cur.player.stop(); } catch (e) { /* ignore */ } }
     if (root.document) root.document.documentElement.classList.remove('in-trial');
     cur = null;
   }
 
-  if (ES.ui && ES.ui.screens) ES.ui.screens['voices-own'] = { mount: mount, unmount: unmount };
+  /** The phone's Back (js/core/backkey.js; RV121 M7): out of a practice round to the list; a recording is not dropped
+      without asking. */
+  function onBack() {
+    if (!cur) return false;
+    if (cur.end) { cur.end(); return true; }
+    if (!cur.rec) return false;
+    var me = cur;
+    ES.ui.confirm('What was recorded so far would be lost.', { title: 'Stop the recording?', ok: 'Stop and leave', cancel: 'Go on recording' })
+      .then(function (yes) { if (yes && !me.dead) ES.core.router.back(); });
+    return true;
+  }
+  if (ES.ui && ES.ui.screens) ES.ui.screens['voices-own'] = { mount: mount, unmount: unmount, onBack: onBack, spareBacks: 2 };
   var api = { init: init, list: list, add: add, remove: remove, wipe: wipe, getState: getState, setState: setState, process: process, recordCheck: recordCheck,
     mode: function () { return mode; }, MAX_S: MAX_S };
   try { Object.defineProperty(ES.ex, 'voicesOwn', { value: api, enumerable: false, configurable: true, writable: true }); } catch (e) { ES.ex.voicesOwn = api; }

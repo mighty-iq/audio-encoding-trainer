@@ -74,6 +74,17 @@
     return left >= p.n ? 'New sentences for you: ' + left + ', about ' + Math.floor(left / p.n) + (Math.floor(left / p.n) === 1 ? ' run.' : ' runs.') + ' Each sentence is heard once.'
       : 'You have heard nearly every sentence this check-in has, so some come back; new ones arrive in a later build.';
   }
+  /** RV121 M2: with a sheet open (Pause while the sounds load, or right after an answer) the next step waits for it to
+      close, so no sound is heard under it, nor measured. */
+  function held(fn) {
+    if (!ES.ui.sheetOpen()) return false;
+    var me = cur, off = ES.hooks.on('sheet', function (s) {
+      if (s.open) return;
+      off();
+      setTimeout(function () { if (cur && cur === me && cur.state !== 'done') fn(); }, 0);   // after the sheet's own answer
+    });
+    return true;
+  }
   /** setTimeout bound to the current run: it does nothing if another run (or no run) is mounted by then. */
   function later(fn, ms) { var me = cur; setTimeout(function () { if (cur && cur === me && cur.state !== 'done') fn(); }, ms); }
   function panel(children) { var u = U(); U().clear(cur.host); var p = u.el('section', { class: 'card lab-panel' }, children); cur.host.appendChild(p); return p; }
@@ -117,7 +128,7 @@
     if (def.id !== 'diary' && A && A.ctx && A.ctx.ensure) { try { A.ctx.ensure(); if (A.ctx.unlock) A.ctx.unlock(); } catch (e) { report(e); } }
     if (btn) btn.disabled = true;
     cur.state = 'packs';                                          // 1.1 D1: the first sound waits for the Lab's packs
-    var go = function () { if (cur === me && cur.state === 'packs') start(); };
+    var go = function () { if (cur === me && cur.state === 'packs' && !held(go)) start(); };
     if (RN.parts && RN.parts.sounds) cur.gate = RN.parts.sounds(def, cur.host, go, abort, cur.packs); else go();
   }
   function start() {
@@ -246,7 +257,7 @@
     go();
   }
   function loop() {
-    if (!cur || !cur.run) return;
+    if (!cur || !cur.run || held(loop)) return;
     var t = null;
     try { t = cur.run.next(); } catch (e) { report(e); }
     if (!t) { finish(); return; }
@@ -470,6 +481,6 @@
   RN.state = function () { return cur ? { state: cur.state, probe: cur.def && cur.def.id, trial: cur.trial, voids: cur.voids || 0, noSound: cur.noSound || 0,
     heardPauses: cur.heardPauses || 0, answered: cur.run ? cur.run.i : 0 } : null; };
   // the phone's Back pauses a running check-in (its sheet offers to end it); before and after one it leads to the Lab
-  ES.ui.screens.probe = { mount: mount, unmount: unmount, deepLink: false,
+  ES.ui.screens.probe = { mount: mount, unmount: unmount, deepLink: false, spareBacks: 3,
     onBack: function () { if (!cur || cur.state === 'intro' || cur.state === 'done') return false; openPause(); return true; } };
 })(typeof window !== 'undefined' ? window : globalThis);
