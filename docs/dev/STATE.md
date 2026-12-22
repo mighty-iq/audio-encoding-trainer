@@ -1,6 +1,6 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-22 15:14 UTC
+Updated: 2026-12-22 15:19 UTC
 
 ## Phase
 **1.2.1 is a release candidate on `build`, waiting for the owner's yes.** 1.2.0 is live on `main` (fa74bc2). 1.2.1 exists
@@ -28,8 +28,11 @@ guide, commit (the guide is not in sw.js, so nothing else changes); `git fetch`;
   from 1.2.0 how the surprises sound.
 
 ## Running subagents
-None. Briefs are in docs/dev/briefs/v1.2/, progress notes in docs/dev/progress/, owner-to-owner requests in
-docs/dev/requests.md. Reviews: docs/dev/reviews/RV121-install.md, RV12-*.md, FRESH-12.md, FRESH-12b.md.
+Second review round on the frozen commit e677f47, started 2026-12-22 15:20 UTC, because the standing rules of that day ask
+for separate reviewers on another model than the builder's: code, play-through and claims (Fable, effort max), then two
+fresh players (Haiku). They write to the lead's notes folder outside the repository (rv121b/). Then: fix, re-check, one
+review file docs/dev/reviews/RV121b.md with the model that built and the model that found each serious finding, new
+release files, and only then the owner's yes.
 
 ## Next three steps
 1. The owner's yes, then the release day steps above.

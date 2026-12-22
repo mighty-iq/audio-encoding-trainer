@@ -21,7 +21,8 @@ Branches: work on `build`; `main` only by merge with the owner's yes. GitHub Pag
 - Installable on a phone from the web address, and the app offers it: Settings › Earshot as an app (Install button where
   the browser gives one, iPhone steps, iPhone's separate record with the backup steps), one offer between sessions after
   two finished ones, offline, updates at the next launch or on Update now, never in a session. No store listing or APK
-  without the owner's yes. The released address is a constant in `js/core/install.js` (a renamed repository changes it).
+  without the owner's yes. The released address is a constant in `js/core/install.js` (a renamed repository changes it). Links
+  from outside use `?app` (it survives an older version's Reload; `#install` does not).
 - Privacy: commits as `Claude <noreply@anthropic.com>` with `TZ=UTC`, no session links; pre-push hook
   `tools/githooks/pre-push` runs `tools/privacy_check.py` (enable: `git config core.hooksPath tools/githooks`;
   private values in the git-ignored `.privacy.local`). Repository-relative paths only in committed files.
@@ -50,4 +51,5 @@ Branches: work on `build`; `main` only by merge with the owner's yes. GitHub Pag
   `node tools/make-cmudict-subset.mjs` (`--check`; after any change to data/)
   · service worker precache `node tools/build-sw.mjs --rev HEAD` (commit sw.js; required before pushing `main`)
   · icons `node tools/make-icons.mjs` · PWA browser tests `tools/with-browser.sh python3 tests/e2e/run_all.py --only=pwa`
-  (`pwa.py`, `pwa_install.py [offer install kinds move worker installed back]`).
+  (`pwa.py`, `pwa_install.py [offer install kinds move worker installed back]`, `pwa_upgrade.py [--from=REV]`: a
+  player on the released version, from git, meets this one).
