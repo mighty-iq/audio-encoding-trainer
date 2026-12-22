@@ -31,13 +31,13 @@ BOX = """(sel) => { const n = document.querySelector(sel); if (!n) return null; 
   return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: r.height, w: r.width, vis: cs.visibility !== 'hidden' && cs.display !== 'none' && r.height > 0 }; }"""
 
 
-def page(h, size=(360, 640), settings=None, tutorials=None):
+def page(h, size=(360, 640), settings=None, tutorials=None, url=None):
     prof = {'v': 1, 'welcomeSeen': 1, 'tutorials': DONE if tutorials is None else tutorials}
     if settings:
         prof['settings'] = settings
     tab = new_tab(h.browser, viewport=size, real=True, touch=True, init=preset({'profile': prof}))
     pg = tab.page
-    pg.goto(file_url())
+    pg.goto(url or file_url())
     wait_ready(pg, 30000)
     close_sheets(pg)
     pg.evaluate(SPY)
@@ -379,7 +379,7 @@ def tutorial_plain(h, c):
 
 
 def settings_switch(h, c):
-    tab, pg = page(h)
+    tab, pg = page(h, url=h.base + '/index.html')       # over http: on file:// Chromium now and then loses storage across a reload
     pg.evaluate("() => ES.core.router.go('settings')")
     pg.wait_for_selector('[data-setting="answerTap"]')
     c.ok(not pg.is_checked('[data-setting="answerTap"]'), 'settings: "Answer by tapping" is off by default')
