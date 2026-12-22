@@ -92,7 +92,19 @@ FACTS = [
     ('a cast card turns known after 3 identifications', 'js/game/cast.js', r"KNOWN_AT = 3"),
     ('milestones from at least 6 updates of a dial', 'js/game/milestones.js', r"var MIN_N = 6;"),
     ('own voices: up to 20 s, 16 kHz mono, IndexedDB on the device', 'js/ex/voices-own.js', r"var DB = 'earshot-own', SR = 16000, MAX_S = 20"),
-    ('app version 1.2.0 (waits for the release commit; the build carries 1.2.0-dev)', 'js/core/ns.js', r"ES\.VERSION = '1\.2\.0'"),
+    ('app version 1.2.1', 'js/core/ns.js', r"ES\.VERSION = '1\.2\.1'"),
+    ('install: the way in is Settings > Earshot as an app', 'js/ui/screens/settings.js', r"U\.el\('strong', null, 'Earshot as an app'\)"),
+    ('install: one offer after two finished sessions', 'js/core/install.js', r"MIN_SESSIONS = 2;"),
+    ('install: the offer is marked as it shows, so it never comes again', 'js/core/install.js', r"onShow: function \(\) \{ return !offered\(\) && mark\(\); \}"),
+    ('install: the button says Install Earshot', 'js/ui/screens/install.js', r"ES\.ui\.button\('Install Earshot'"),
+    ('install: Install app or Add to Home screen in the browser menu', 'js/ui/screens/install.js', r"b\('Install app'\), ' or ', b\('Add to Home screen'\)"),
+    ('install: iPhone steps: Share, Add to Home Screen, Open as Web App on, Add', 'js/ui/screens/install.js', r"b\('Share'\)[\s\S]*b\('Add to Home Screen'\)[\s\S]*b\('Open as Web App'\), ' on and tap ', b\('Add'\)"),
+    ('install: on an iPhone the app keeps its own progress; Export on the page, Import in the app', 'js/ui/screens/install.js', r"'Export backup'[\s\S]*Settings › Your data › Import backup"),
+    ('install: voices recorded by the player do not move', 'js/ui/screens/install.js', r"Voices you recorded yourself do not move\."),
+    ('install: Safari can delete what a website saved after 7 days without a visit', 'docs/research/v1.2/R21-install-on-phone.md', r"goes after 7 days without the player using the site"),
+    ('install: an installed app saves its sounds unasked', 'js/core/pwa.js', r"trainedBefore\(\) \|\| installedApp\(\)"),
+    ('updates start the next time Earshot opens or on Update now', 'js/core/pwa.js', r"It starts the next time you open Earshot\.', now: 'Update now'"),
+    ('Back pauses a set', 'js/ui/screens/play.js', r"onBack: function \(\) \{ if \(!cur\) return false; openPause\(\); return true; \}"),
     ('Far rooms: small 5 m to a hall 38 m long; the talker fits the room', 'js/engine/dials.js', r"small 5 m, medium 10 m, large 22 m, hall 38 m long"),
     ('Crowd cue types widen with variety: call sign, voice preview, location; onset jitter', 'js/engine/items/crowd.js', r"cue types \(call sign, voice preview, location\) and onset jitter"),
     ('Echo: two or three questions after a pause', 'js/engine/items/echo.js', r"a pause, then 2–3 questions"),
@@ -129,7 +141,7 @@ FACTS = [
     ('map: where to find each exercise', 'js/game/screen-map.js', r"el\('h2', null, 'Where to find each exercise'\)"),
     ('results: at most two milestones, the rest in Progress', 'js/game/ui.js', r"ms\.slice\(0, 2\)\.forEach[\s\S]*' more milestone'"),
     ('level-up lines only for levels the player was tested at', 'js/game/milestones.js', r"if \(t === null \|\| d\.dir \* \(shown - t\) > 1e-9\) return;"),
-    ('PWA: install, offline, whole-version updates between sets; in-app browsers notice; never in the single file', 'js/core/pwa.js', r"single-file build inlines every script, so it never registers there[\s\S]*Updates are taken as whole versions[\s\S]*It never appears during a set"),
+    ('PWA: install, offline, whole-version updates between sessions; in-app browsers notice; never in the single file', 'js/core/pwa.js', r"single-file build inlines every script, so it never registers there[\s\S]*Updates are taken as whole versions[\s\S]*they show only while between\(\) holds \(no session under way or waiting"),
     ('PWA: in-app browsers Facebook, Instagram, TikTok, Snapchat, LINE, X, Discord; dismissal kept per device', 'js/core/pwa.js', r"\['Facebook',[\s\S]*\['Instagram',[\s\S]*\['TikTok',[\s\S]*\['Snapchat',[\s\S]*\['LINE',[\s\S]*\['X',[\s\S]*\['Discord',"),
     ('PWA: looks for a new version at most every 30 min', 'js/core/pwa.js', r"var CHECK_MS = 30 \* 60 \* 1000;"),
     # shell round 2
@@ -772,7 +784,7 @@ FILL = """(pages) => {
 
 URLS = """([pages, repo, guide]) => {
   for (const el of document.querySelectorAll('[data-url]')) {
-    const k = el.getAttribute('data-url'), u = k === 'pages' ? pages : k === 'guide' ? guide : repo;
+    const k = el.getAttribute('data-url'), u = k === 'pages' ? pages : k === 'install' ? (pages ? pages + '#install' : pages) : k === 'guide' ? guide : repo;
     if (!u) continue;
     const a = document.createElement('a'); a.href = u; a.className = 'ext'; a.textContent = u.replace(/^https:\\/\\//, '');
     el.replaceWith(a);

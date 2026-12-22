@@ -5,11 +5,20 @@ a voice smeared by distance and echo, and a voice that sounds unfamiliar. It als
 It runs in the browser, on phones and desktops, offline, and keeps all your data on your device.
 
 ## Play
-- Online: https://mighty-iq.github.io/audio-encoding-trainer/ (installs to your home screen and opens offline after the first visit).
+- Online: https://mighty-iq.github.io/audio-encoding-trainer/
+- As an app on your phone: open https://mighty-iq.github.io/audio-encoding-trainer/#install there (in the app:
+  Settings › Earshot as an app). It has an Install button on Android and the steps for iPhone, opens full screen and
+  works offline. On iPhone the app keeps its own progress; the page shows how to carry yours over.
 - Offline file: `earshot.html` (one self-contained file; open it in any modern browser, phone or desktop). To fit in
   one file it leaves out the Conversation exchanges added in 1.2, the music beds, the simulated rooms and the party
   and bar scenes (4 MB of sound); the online version has them, and the file says so where they are missing.
 - Headphones help but are not required; only the 3D-direction levels and the Lab's Space check need them.
+
+## What's new in 1.2.1
+- **Earshot as an app**: a page in Settings installs it on your phone or computer, shows the steps for iPhone and how
+  to bring your progress along, and lists what is saved for playing offline. Earshot offers it once, after two sessions.
+- New versions start the next time you open Earshot, or when you tap Update now, and never during a session.
+- The phone's Back button goes one screen up instead of closing the app, and pauses a set.
 
 ## What's new in 1.2
 - **Surprises, opt-in**: keep hold of a voice when something loud cuts in, as an ambulance, a car horn, a tray of

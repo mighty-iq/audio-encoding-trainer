@@ -6,9 +6,9 @@
   var cfg = root.ES_CONFIG && typeof root.ES_CONFIG === 'object' ? root.ES_CONFIG : {};
   var ES = root.ES && typeof root.ES === 'object' ? root.ES : {};
   // 1.1.0 (lead, 2026-12-04); 1.2 test builds say '1.2.0-dev' (shell12, 2026-12-10) so their playtest reports are told
-  // apart from 1.1.0; the release sets 1.2.0 (lead, 2026-12-18). Nothing compares versions: saves carry their own schema versions
+  // apart from 1.1.0; the release sets 1.2.0 (lead, 2026-12-18), then 1.2.1 (2026-12-22). Nothing compares versions: saves carry their own schema versions
   // (js/core/store-schema.js, store v3 in js/core/store-merge.js).
-  ES.VERSION = '1.2.0';
+  ES.VERSION = '1.2.1';
   ['core', 'audio', 'engine', 'ex', 'lab', 'game', 'ui', 'data', 'packs', 'hooks'].forEach(function (k) {
     if (!ES[k] || typeof ES[k] !== 'object') ES[k] = {};
   });

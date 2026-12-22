@@ -18,7 +18,7 @@
 
 <!-- ============================================================ cover -->
 <section class="cover" aria-label="Cover">
-  <div class="top"><span class="kicker">Earshot · player guide</span><span class="kicker">Version 1.2.0 · 21 December 2026</span></div>
+  <div class="top"><span class="kicker">Earshot · player guide</span><span class="kicker">Version 1.2.1 · 22 December 2026</span></div>
   <div class="field">
     <svg viewBox="0 0 300 230" role="img" aria-label="An earshot field: you at the centre, one voice to follow in red, three other voices in blue, range rings at 1, 2, 4 and 8 metres">
       <g fill="none" stroke="#15171B">
@@ -87,7 +87,7 @@
   <div class="figrow" style="gap: 7mm">
     <div class="panel" style="flex: 1 1 0; margin: 0">
       <h3>About this guide</h3>
-      <p class="small">Every research claim here comes from the project's research notes, which record how much of each source we read: the full text, the abstract only, or a report of it in another paper. The references carry the same tags, and where a claim rests on an abstract or a second-hand report the text says so. Every number about the app matches its code (version 1.2.0).</p>
+      <p class="small">Every research claim here comes from the project's research notes, which record how much of each source we read: the full text, the abstract only, or a report of it in another paper. The references carry the same tags, and where a claim rests on an abstract or a second-hand report the text says so. Every number about the app matches its code (version 1.2.1).</p>
       <p class="small">The pictures show the app on a phone with a simulated player: a learner trained through the app’s own engine and game layer in simulation, five and a half weeks of daily play, with surprises switched on at Full for the two pictures of a surprise trial. Their numbers belong to no real person.</p>
     </div>
     <div class="panel" style="flex: 1 1 0; margin: 0">
@@ -186,7 +186,14 @@
   <h2>1. Open it</h2>
   <p>Earshot is a single web page. Open <span data-url="pages">the web version (the project's GitHub Pages site)</span>, or download the file <code>earshot.html</code> and open it from your device's files. Neither needs an account. The downloaded file works without a connection from the start; to fit in one file it leaves out four packs of sound that only the web version has, about 4 MB: the Conversation exchanges added in 1.2, the music beds, the simulated rooms and the party and bar scenes. It says so under About and on the card of each exercise that would use them; everything else is there. The web version loads its sounds in packs as your sessions need them: a first session takes about 3.8 MB, and once you have trained, the rest is fetched in the background, never during a set. If a set needs a pack that has not arrived yet, a <b>Loading sounds</b> card shows its size and a bar; if the download fails, <b>Try again</b> or skip the set. The web version also checks its site now and then for a new version. Neither version sends anything about you: your record stays in the browser you use, on that device.</p>
   <p>What must mean the same for every player, or for one player from week to week, uses only sounds that both versions carry: the daily minute, the weekly night out, yardsticks, the Lab’s check-ins, the conditions your training keeps aside for the Lab (chapter 6) and a season’s places. The web-only sounds are extra variety for training. So a result card, or a backup moved between the file and the web, means the same thing in both.</p>
-  <p>The web version can be installed: use your browser's <b>Install</b> or <b>Add to Home screen</b>, and Earshot opens like an app and works offline after the first visit. A new version arrives whole, offered with a Reload button between sets, never during one. The downloaded file never installs anything; it simply runs from disk. Opened inside another app's built-in browser (Discord, Instagram, Facebook, TikTok, Snapchat, LINE or X), Earshot shows a notice until you dismiss it on that device: such browsers can lose saved progress, so open it in your browser instead.</p>
+  <h3 id="install">On your phone, as an app</h3>
+  <p>The web version installs as an app: it opens full screen from its own icon and plays without internet. The way in is <b>Settings › Earshot as an app</b>, or <span data-url="install">the web version’s install page</span>. Once you have finished two sessions, Earshot also offers it once, between sessions, and never again.</p>
+  <ul class="dash">
+    <li><b>Android.</b> Where the browser allows it (Chrome and Edge do), the page has an <b>Install Earshot</b> button. Otherwise the browser’s menu has <b>Install app</b> or <b>Add to Home screen</b>. Your progress comes along.</li>
+    <li><b>iPhone and iPad.</b> Tap <b>Share</b>; if you don’t see it, open the page menu beside the address first. Scroll to <b>Add to Home Screen</b>, leave <b>Open as Web App</b> on and tap <b>Add</b>. The app keeps its own progress, apart from Safari. To carry yours over, tap <b>Export backup</b> on the same page in Safari, then open the app and choose <b>Settings › Your data › Import backup</b>. Everything moves except voices you recorded yourself. It is worth the two minutes: Safari can delete what a website saved after 7 days without a visit, and apps on the home screen are exempt (<a class="ext" href="https://webkit.org/tracking-prevention/">WebKit, Tracking Prevention</a>).</li>
+  </ul>
+  <p>Open the installed app once while you are online, and it saves itself with all its sounds. New versions download by themselves and start the next time you open Earshot, or when you tap <b>Update now</b>; they never interrupt a session. The phone’s Back button goes one screen up, and during a set it pauses.</p>
+  <p>The downloaded file never installs anything; it simply runs from disk. Opened inside another app's built-in browser (Discord, Instagram, Facebook, TikTok, Snapchat, LINE or X), Earshot shows a notice until you dismiss it: they can lose saved progress, so use your own browser.</p>
   <p>The first time you open it, a short welcome tells you that Earshot was built by the Chimera community on Discord and invites you to join us at <a class="ext" href="https://discord.gg/chmr">discord.gg/chmr</a>; its <b>Start listening</b> button opens your first session straight away. Later launches show a one-tap version.</p>
 
   <h2>2. The first two minutes</h2>
@@ -1163,7 +1170,7 @@
   <div class="figrow" style="margin-top: 22mm">
     <div class="panel" style="flex: 1 1 0; margin: 0"><h4>Play</h4><p class="small"><span data-url="pages">The web version (GitHub Pages)</span>, or the single file <code>earshot.html</code>, offline on any device.</p></div>
     <div class="panel" style="flex: 1 1 0; margin: 0"><h4>Source</h4><p class="small"><span data-url="repo">The Earshot repository on GitHub</span>: code (MIT), texts and this guide (CC BY-SA 4.0), research notes.</p></div>
-    <div class="panel" style="flex: 1 1 0; margin: 0"><h4>This guide</h4><p class="small">Version 1.2.0, 21 December 2026 (UTC), at <span data-url="guide">the Pages site, under docs</span>. Text and figures © 2026 the Chimera community, <a class="ext" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p></div>
+    <div class="panel" style="flex: 1 1 0; margin: 0"><h4>This guide</h4><p class="small">Version 1.2.1, 22 December 2026 (UTC), at <span data-url="guide">the Pages site, under docs</span>. Text and figures © 2026 the Chimera community, <a class="ext" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p></div>
   </div>
 </section>
 
