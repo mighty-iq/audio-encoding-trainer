@@ -1,20 +1,20 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-22 11:53 UTC
+Updated: 2026-12-22 14:47 UTC
 
 ## Phase
-1.2.1 in progress on `build` (1.2.0 is live on `main`, fa74bc2). Reason: the standing rules gained one line on 21 December
-2026: every tool can be installed on a phone, and the app itself offers it. The audit of 1.2.0 against it:
-met: manifest, icons, offline worker, whole-version updates. Missing: an entry in the app, the install button, the iPhone
-steps, the one offer after two sessions, the note that an iPhone's home-screen app starts with its own empty record.
-Broken: an update could be offered on the results between two sets of a running session.
+1.2.1 is built, reviewed and pushed to `build` (c6a787d); release files and the release gate are next. 1.2.0 is live on
+`main` (fa74bc2). Reason for 1.2.1: the standing rules gained one line on 21 December 2026: every tool can be installed on a
+phone, and the app itself offers it. The audit of 1.2.0: manifest, icons, offline worker and whole-version updates met; no
+entry, button, iPhone steps or offer in the app, no word on the iPhone app's own record; and an update could be offered
+between two sets of a running session.
 
-Built and tested (this commit): js/core/pwa.js (notices only between sessions, Update now, what is saved),
-js/core/install.js, js/ui/screens/install.js, js/core/backkey.js, sw.js (the packs not saved yet), ui.js, router.js,
-chimera.js, app.js, settings.js, home.js, playtest.js; tests/unit/install.test.mjs, tests/e2e/pwa.py 69/69,
-tests/e2e/pwa_install.py; research note docs/research/v1.2/R21-install-on-phone.md; six lines in DECISIONS.
-Still to do: guide, README, version 1.2.1, all suites in a clean worktree, single file, sw.js, VERIFY, announcement
-text, release checklist page with installing on a real phone, then the release gate (the owner's yes).
+Done: Settings > Earshot as an app (js/core/install.js, js/ui/screens/install.js), one offer after two finished sessions,
+notices only between sessions, a safe Update now (js/core/pwa.js, sw.js `stop`), the phone's Back (js/core/backkey.js: one
+history entry per step back, added only after a tap), no sound under Pause while sounds load. Review RV121 (2 high, 7
+medium, 8 low) and its re-check (4 new) closed. Guide, README, post (docs/dev/announcement-1.2.1.md), version 1.2.1.
+Still to do: the last browser suites, VERIFY's numbers, guide rebuild, single file, sw.js, checklist page, then the owner's
+yes for `main`.
 
 ## What 1.2.0 is made of
 - App code 695c8ec (version 1.2.0). Release files: earshot.html, 31.40 MB (4f1a739); sw.js, 203 files and 19 lazy
