@@ -112,17 +112,8 @@
     cur.onVis = onVis;
     document.addEventListener('visibilitychange', onVis);
 
-    // RV121 M2: with a sheet open (Pause, Help: the sounds were still loading, or a trial had just ended) the next step
-    // waits for it to close, so no sound starts underneath
-    function held(fn) {
-      if (!ES.ui.sheetOpen()) return false;
-      cur.held = fn;
-      return true;
-    }
-    cur.offSheet = ES.hooks.on('sheet', function (s) {
-      if (s.open || !cur || !cur.held) return;
-      setTimeout(function () { var fn = cur && !cur.aborted && cur.held; if (fn) { cur.held = null; fn(); } }, 0);   // after the sheet's own answer
-    });
+    var me = cur;
+    function held(fn) { return ES.ui.afterSheet(fn, function () { return cur === me && !me.aborted; }); }   // no sound under Pause or Help
 
     var packsOk = false;
     if (info.view === 'custom' && typeof info.custom === 'function') {
@@ -318,7 +309,6 @@
       if (cur.gate) cur.gate.abort();
       if (cur.view && typeof cur.view.abort === 'function') cur.view.abort();
       document.removeEventListener('visibilitychange', cur.onVis);
-      if (cur.offSheet) cur.offSheet();
       // Left mid-set (Back, Help → tutorial): the set waits; invitations may show again and the clock rests.
       var s = ES.ui.session.currentSet();
       if (ES.ui.session.active() && s && !s.finished) { ES.ui.inSet = false; ES.core.clock.pause('away'); }

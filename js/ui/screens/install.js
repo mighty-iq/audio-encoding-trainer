@@ -44,7 +44,7 @@
       return [steps([
         ['Tap ', shareIcon(), ' ', b('Share'), '. If you don’t see it, open the page menu beside the address first.'],
         ['Scroll down and tap ', b('Add to Home Screen'), '. Not in the list? Tap Edit Actions at its end.'],
-        ['Leave ', b('Open as Web App'), ' on and tap ', b('Add'), '.'],
+        ['Tap ', b('Add'), '. If you see ', b('Open as Web App'), ', leave it on.'],
         'Open Earshot from your home screen once while you are online and give it a minute: it saves itself for use without internet.']),
         para('If your browser has no Add to Home Screen, open this page in Safari.', 'hint')];
     }
@@ -56,8 +56,9 @@
         : (e.protocol === 'file:' ? 'This copy is a single file and already works without internet.' : 'This copy is a single file, opened from the web: downloaded, it works without internet.') +
           ' The web version installs as an app: open its address in your phone’s browser.'), addressRow()];
     }
-    return (ph ? [para(['Open your browser’s menu and choose ', b('Install app'), ' or ', b('Add to Home screen'), '. When the browser offers it by itself, an Install button appears here.'])]
-      : [para('When your browser offers it, an Install button appears here. In Chrome and Edge it is also at the end of the address bar.')])
+    return (ph ? [para(['Open your browser’s menu (the three dots) and choose ', b('Install app'), ', ', b('Install'), ' or ', b('Add to Home screen'), ', whichever it has.' +
+        (I().menuOnly(e) ? '' : ' When the browser offers it by itself, an Install button appears here.')])]
+      : [para('When your browser offers it, an Install button appears here; Chrome and Edge also have one at the end of the address bar. A browser that cannot install web apps plays the same Earshot on this page.')])
       .concat([para('Already installed? Open it from your ' + (ph ? 'home screen.' : 'apps.'), 'hint')], ph ? [] : phoneToo());
   }
   function phoneToo() { return [para('To have it on your phone, open this address in the phone’s browser:', 'app-phone'), addressRow()]; }
@@ -67,13 +68,14 @@
     if (!I().ios(e) || (k !== 'ios' && k !== 'installed')) return null;
     var D = ES.ui.settingsData, own = 'Voices you recorded yourself do not move.';
     if (k === 'installed') {
-      return [para('This app keeps its own progress, apart from Safari. To bring over what you did there:'), steps([
-        ['Open Earshot in Safari: ', b('Settings › Your data › Export backup'), '. Save the file or copy the text.'],
+      return [para('This app keeps its own progress, apart from Safari and other browsers. To bring over what you did there:'), steps([
+        ['Open Earshot in the browser you used before (Safari, for most): ', b('Settings › Your data › Export backup'), '. Save the file or copy the text.'],
         ['Come back here and import it.', U.el('span', { class: 'app-act' }, ES.ui.button('Import backup', { small: true, attrs: { 'data-app-import': '' }, onClick: function () { D.importBackup(); } }))]]),
         para('The backup is added to what is already here. ' + own, 'hint')];
     }
     var safari = !/\b(?:CriOS|FxiOS|EdgiOS|OPiOS|OPT|DuckDuckGo)\b/.test(e.ua || ''), some = I().trained() > 0;
     return [para('On iPhone and iPad the app keeps its own progress, apart from the browser. ' + (some ? 'Yours stays here until you carry it over:' : 'You have none to move yet, so add the app now and train there.')),
+      some && ES.ui.session && ES.ui.session.active() ? para('You have a session open. Finish it first: a backup carries what is done, not a set in the middle.') : null,
       some ? steps([
         ['Export a backup here. Save the file or copy its text.', U.el('span', { class: 'app-act' }, ES.ui.button('Export backup', { small: true, attrs: { 'data-app-export': '' }, onClick: function () { D.exportBackup(); } }))],
         'Add Earshot to your home screen (the steps are below) and open it from there.',
@@ -94,13 +96,15 @@
     if (S.reason && S.reason !== 'ok') return { line: 'This browser window cannot save Earshot for use without internet. Private windows often cannot.' };
     if (S.error || (S.broken && !S.saved)) return { line: 'Earshot could not save itself just now. It tries again on your next visit.' };
     if (!S.saved) return { line: 'Earshot is saving itself on this device. This happens once, in the background.' };
-    var head = 'Earshot opens and plays without internet. ';
+    // "plays" only once every sound is here: a set may need any of the packs (RV121b claims M1)
+    if (left === 0) return { line: 'Earshot opens and plays without internet. Every sound is saved on this device.' };
+    var head = 'Earshot opens without internet. ', until = 'Until all are saved, some sets need a connection.';
     if (left === null) return { line: head };
     var have = (S.lazy - left) + ' of ' + S.lazy;
-    if (left === 0) return { line: head + 'Every sound is saved on this device.' };
-    if (S.filling) return { line: head + 'Saving the sounds that come later: ' + have + ' packs.' };
+    if (S.filling || S.wantFill) return { line: head + 'Saving its sounds: ' + have + ' packs. ' + until };
     var mb = mbLeft(S.missing);
-    return { line: head + 'Sound packs saved: ' + have + '. The rest, ' + mb + ' MB, ' + (S.filled && S.filled.failed ? 'could not be had just now.' : 'follows by itself after a session.'),
+    return { line: head + 'Sound packs saved: ' + have + '. The rest, ' + mb + ' MB, ' + (S.filled && S.filled.failed ? 'could not be had just now. '
+      : P().fillsSoon() ? 'follows by itself in a moment. ' : 'follows by itself after a session. ') + until,
       act: ['Save the rest now', 'data-save-all', function () { P().fill('asked'); }] };
   }
 
@@ -175,6 +179,7 @@
       ES.ui.w.footer()
     ]));
     paint();
+    I().seen();                                             // an offer that was waiting for its moment has said it all now
     P().ask();
     cur.off = ES.hooks.on('pwa', paint);
   }

@@ -38,8 +38,10 @@
   /** May the one offer come now? e also carries {sessions, offered, updating}. */
   function mayOffer(e) {
     var k = kind(e);
-    return (k === 'prompt' || k === 'ios') && e.sessions >= MIN_SESSIONS && !e.offered && !e.updating;
+    return (k === 'prompt' || k === 'ios' || (k === 'menu' && menuOnly(e))) && e.sessions >= MIN_SESSIONS && !e.offered && !e.updating;
   }
+  /** Firefox on a phone installs from its menu and never says so. (Chrome without its event may have Earshot already.) */
+  function menuOnly(e) { return /\bAndroid\b/.test(e.ua || '') && /\bFirefox\//.test(e.ua || ''); }
 
   function mm(q) { try { return !!(win.matchMedia && win.matchMedia(q).matches); } catch (e) { return false; } }
   /** This page runs as the installed app. (A browser in full screen is not one.) */
@@ -75,6 +77,13 @@
   // ---- the one offer ----
   function offered() { var r = read(); return !!(r && r.at) || !!T.at; }
   function mark() { T.at = Date.now(); return write({ v: 1, done: finished(), at: T.at }); }                 // no storage: no offer
+  /** The player has met the way in without it: the page is open while the offer waits for its moment, or the browser's
+      own dialog got its answer. That was the one time (RV121b code L1). */
+  function seen(answered) {
+    if (offered() || !(answered || T.noted)) return;
+    mark();
+    ES.core.pwa.note('install', null);
+  }
   function offer() {
     if (T.noted) return;
     var e = env();
@@ -102,6 +111,7 @@
     try { p = ev.prompt(); } catch (e) { changed(); return Promise.resolve('unavailable'); }
     return Promise.resolve(ev.userChoice || p).then(function (c) {
       T.accepted = !!(c && c.outcome === 'accepted');
+      seen(true);
       changed();
       return T.accepted ? 'accepted' : 'dismissed';
     }, function () { changed(); return 'dismissed'; });
@@ -119,7 +129,7 @@
     keep();
     ES.core.pwa.whenFree(function () {
       ES.core.pwa.fill('installed');
-      if (ES.ui.toast) ES.ui.toast(phone(env()) ? 'Earshot is installed. Open it from your home screen.' : 'Earshot is installed.');
+      if (ES.ui.toast && ES.core.pwa.between()) ES.ui.toast(phone(env()) ? 'Earshot is installed. Open it from your home screen.' : 'Earshot is installed.');   // not in a session (RV121b code L7)
     });
     changed();
   }
@@ -128,7 +138,7 @@
   /** One line for Settings. */
   function summary() {
     var e = env(), k = kind(e), S = ES.core.pwa.state();
-    var t = k === 'installed' ? 'Installed.' + (S.saved ? ' It opens and plays without internet.' : '')
+    var t = k === 'installed' ? 'Installed.' + (S.saved && S.missing && !S.missing.length ? ' It opens and plays without internet.' : S.saved && S.missing ? ' It opens without internet; its sounds are being saved.' : '')
       : k === 'inapp' ? 'Open Earshot in your browser first; there it can be installed.'
       : k === 'file' ? (e.test ? 'This test page cannot be installed; the released Earshot can.' : (e.protocol === 'file:' ? 'This file already works without internet; the' : 'The') + ' web version can be installed.')
       : phone(e) ? 'Put it on your home screen: full screen, and without internet.' : 'In its own window, and without internet.';
@@ -158,6 +168,12 @@
       if (standalone()) keep();
       offer();                                              // an iPhone: with the next screen, not under the welcome (RV121 L3)
     });
+    // Delete everything starts a new player: nothing in memory may write the old mark back (RV121b claims M3)
+    ES.hooks.on('store:changed', function (ev) {
+      if (!ev || ev.key !== '*' || ev.source !== 'wipe') return;
+      T.at = 0; T.noted = false;
+      ES.core.pwa.note('install', null);
+    });
     // a session has finished (one that was left without an answer has not): its results screen follows and shows the offer
     ES.hooks.on('session:done', function (ev) {
       if (!ev || ev.demo || ev.empty) return;
@@ -167,7 +183,7 @@
     });
   }
 
-  ES.core.install = { KEY: KEY, MIN_SESSIONS: MIN_SESSIONS, SITE: SITE, ios: ios, phone: phone, onSite: onSite, kind: kind, mayOffer: mayOffer,
-    env: env, standalone: standalone, finished: finished, trained: trained, freshIos: freshIos, install: install, summary: summary, reportLine: reportLine,
+  ES.core.install = { KEY: KEY, MIN_SESSIONS: MIN_SESSIONS, SITE: SITE, ios: ios, phone: phone, onSite: onSite, kind: kind, mayOffer: mayOffer, menuOnly: menuOnly,
+    env: env, standalone: standalone, finished: finished, trained: trained, freshIos: freshIos, seen: seen, install: install, summary: summary, reportLine: reportLine,
     state: function () { return { event: !!T.event, accepted: T.accepted, done: T.done, kept: T.kept, offered: offered() }; } };
 })(window.ES, window);

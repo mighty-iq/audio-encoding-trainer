@@ -94,6 +94,18 @@ export const tests = {
     R.start('home');
     assert.equal(R.current().name, 'settings');
   },
+  '?app opens the page Earshot as an app, once: it leaves the address (RV121b claims M2)'(ES, assert, env) {
+    for (const [search, want] of [['?app', 'install'], ['?app&x=1', 'install'], ['?x=1&app=', 'install'], ['?apple=1', 'home'], ['?map', 'home'], ['', 'home']]) {
+      const { ES: E, win } = env.spawn({ search }), urls = [], was = win.history.replaceState;
+      win.location.pathname = '/site/';
+      win.history.replaceState = (s, t, url) => { urls.push(url); was(s, t, url); };
+      ['home', 'install'].forEach((n) => { E.ui.screens[n] = screen([], n); });
+      E.core.router.start('home');
+      assert.equal(E.core.router.current().name, want, search);
+      if (want === 'install') assert.equal(urls[0], '/site/', search + ': the query is gone');
+      assert.equal(win.location.hash, '#' + want);
+    }
+  },
   'a screen that throws on mount does not break navigation'(ES, assert, env) {
     const { ES: E } = env.spawn();
     const R = E.core.router;

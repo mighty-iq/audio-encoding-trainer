@@ -85,10 +85,11 @@
     env = env || {};
     return (env.protocol === 'https:' || env.protocol === 'http:') && !!env.origin && env.origin !== 'null';
   }
+  /** The browser's way to a service worker, or null: a sandboxed frame throws when it is only read (RV121b code M1). */
+  function workers() { try { return (win.navigator && win.navigator.serviceWorker) || null; } catch (e) { return null; } }
   function readEnv() {
-    var loc = win.location || {}, nav = win.navigator || {}, top = false, sw = false;
+    var loc = win.location || {}, nav = win.navigator || {}, top = false, c = workers(), sw = !!c && typeof c.register === 'function';
     try { top = win.top === win.self; } catch (e) { top = false; }
-    try { sw = !!(nav.serviceWorker && typeof nav.serviceWorker.register === 'function'); } catch (e) { sw = false; }   // sandboxed frames throw
     return { protocol: String(loc.protocol || ''), hostname: String(loc.hostname || ''), origin: String(loc.origin || ''),
       top: top, script: SCRIPT, test: !!ES.TEST_BUILD, sw: sw, webdriver: nav.webdriver === true,
       ua: String(nav.userAgent || ''), config: ES.CONFIG || {} };
@@ -117,9 +118,10 @@
   // screens where something is under way although no session is: a how-to, a Lab check-in, the volume set-up, the
   // surprises briefing, a recording of someone's voice, a diary moment being filled in
   var BUSY = { play: 1, tutorial: 1, probe: 1, volume: 1, surprises: 1, 'voices-own': 1, diary: 1 };
-  // screens that hold nothing unsaved: after a long time away a new version may start there by itself (RV121 M6)
+  // screens that hold nothing unsaved: after a long time away a new version may start there by itself (RV121 M6). Not
+  // the results: they are shown once, with a personal best or an invitation on them (RV121b code L4)
   var CALM = { home: 1, map: 1, venue: 1, cast: 1, progress: 1, season: 1, exercises: 1, about: 1, credits: 1, lab: 1, report: 1, install: 1,
-    weekly: 1, daily: 1, wild: 1, storm: 1, pressure: 1, results: 1 };
+    weekly: 1, daily: 1, wild: 1, storm: 1, pressure: 1 };
   function here() { var cur = ES.core.router && ES.core.router.current ? ES.core.router.current() : null; return cur ? cur.name : ''; }
   function covered() { return !!(ES.ui.sheetOpen && ES.ui.sheetOpen()); }
   /** Something typed on this screen that is not kept yet (a friend's code, a name): RV121 R3. */
@@ -225,8 +227,9 @@
     changed();                                                             // it shows with the next change of screen
   }
   function track(r) {
-    var sw = win.navigator.serviceWorker;
+    var sw = workers();
     S.saved = !!r.active;
+    changed();
     if (r.waiting && sw.controller) offer();
     var seen = null;
     function follow(w) {
@@ -250,8 +253,8 @@
   /** Ask the worker what it has saved (it answers 'version'). On a first visit it does not control the page yet. */
   function askVersion() {
     if (S.starting) return;                 // the old worker is on its way out: one more message would keep it (RV121 M1)
-    var c = (reg && reg.active) || (win.navigator.serviceWorker && win.navigator.serviceWorker.controller);
-    if (c) post(c, { type: 'version' });
+    var sw = workers(), w = (reg && reg.active) || (sw && sw.controller);
+    if (w) post(w, { type: 'version' });
   }
   /** Look for a new version now (resolves when the browser has checked). */
   function update() {
@@ -262,8 +265,8 @@
   function register() {
     var env = readEnv(), can = canRegister(env);
     S.reason = can.reason;
-    if (!can.ok) return;
-    var root = env.script.replace(/js\/core\/pwa\.js(?:[?#].*)?$/, ''), sw = win.navigator.serviceWorker;
+    if (!can.ok) { changed(); return; }                                    // the page must not go on saying "is saving itself"
+    var root = env.script.replace(/js\/core\/pwa\.js(?:[?#].*)?$/, ''), sw = workers();
     sw.addEventListener('message', function (ev) {
       var d = ev.data || {};
       if (d.type === 'version') {
@@ -276,7 +279,7 @@
         }
         changed();
       }
-      if (d.type === 'filled') { filled(d); askVersion(); }
+      if (d.type === 'filled') { if (filled(d)) askVersion(); else changed(); }
     });
     sw.addEventListener('controllerchange', taken);
     sw.register(root + 'sw.js', { scope: root, updateViaCache: 'none' }).then(function (r) {
@@ -287,19 +290,21 @@
       askVersion();
       if (S.wantFill) whenFree(function () { fill(S.wantFill); });
       else if (trainedBefore() || installedApp()) win.setTimeout(function () { whenFree(function () { fill('visit'); }); }, FILL_DELAY_MS);
-    }, function (e) { S.error = String(e && e.message || e); });
+    }, function (e) { S.error = String(e && e.message || e); changed(); });
     doc.addEventListener('visibilitychange', function () {
       if (doc.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
-      if (S.waiting && hiddenAt && Date.now() - hiddenAt >= ES.core.pwa.AWAY_MS && between() && !covered() && CALM[here()] && !typing()) { applyUpdate(); return; }
+      // by itself only when no session waits at all: one left for longer than 12 hours is lost with a reload, and until
+      // then this page can still go on with it (the notice leaves that to the player)
+      if (S.waiting && hiddenAt && Date.now() - hiddenAt >= ES.core.pwa.AWAY_MS && between() && !ES.ui.session.active() && !covered() && CALM[here()] && !typing()) { applyUpdate(); return; }
       if (reg && !S.starting && !ES.ui.inSet && Date.now() - lastCheck > CHECK_MS) update();
     });
   }
 
   // ---- plan D1: the packs that load on demand, kept by the worker for offline use after the first visit ----
-  function trainedBefore() {
-    try { var lg = ES.core.store && ES.core.store.peek ? ES.core.store.peek('log') : null; return !!(lg && lg.sessions && lg.sessions.length); } catch (e) { return false; }
-  }
+  function trainedBefore() { return !!ES.core.install && ES.core.install.trained() > 0; }
   function installedApp() { return !!(ES.core.install && ES.core.install.standalone()); }
+  /** The rest of the sounds follows on this visit by itself (else after the first session). */
+  function fillsSoon() { return !S.filled && (trainedBefore() || installedApp()); }
   /** Ask the worker to fetch the lazy packs its cache lacks (once per page, outside sets; it answers 'filled'). The
       player's own "Save the rest now" (reason 'asked') asks again after files that could not be had. */
   function fill(reason) {
@@ -307,7 +312,7 @@
     if (S.filling && Date.now() - movedAt < 3 * STALL_MS) return false;        // under way; one that stands still is asked for again
     if (!reg) { if (S.reason === 'ok' || !S.reason) S.wantFill = reason || 'asked'; return !!S.wantFill; }   // once registered
     S.wantFill = null;
-    var sw = win.navigator.serviceWorker, id = ++S.fillId;
+    var sw = workers(), id = ++S.fillId;
     S.filling = reason || 'asked'; S.paused = false; movedAt = Date.now();
     changed();
     Promise.resolve(reg.active || (sw && sw.ready && sw.ready.then(function (r) { return r.active; }))).then(function (w) {
@@ -324,17 +329,20 @@
     S.paused = true; S.pauses++;
     return true;
   }
-  /** The worker's answer to the latest fill: done, or paused with files left (asked again once the player is free). */
+  /** The worker's answer to the latest fill: done, or paused with files left (asked again once the player is free).
+      → may the worker be asked something now? Not when a new version waits: Update now in another tab may have stopped
+      this save, and any message would keep the old worker in charge (RV121b code L2). */
   function filled(d) {
-    if (typeof d.id === 'number' && d.id !== S.fillId) return;            // an earlier request's answer
-    S.filling = null;
+    if (typeof d.id === 'number' && d.id !== S.fillId) return true;       // an earlier request's answer
+    S.filling = null; S.paused = false;
     if (d.paused) {
-      S.paused = false; S.wantFill = 'resume';
-      whenFree(function () { if (S.wantFill === 'resume' && fill('resume')) S.resumed++; });
-      return;
+      var going = S.waiting && !S.handed, again = function () { whenFree(function () { if (S.wantFill === 'resume' && fill('resume')) S.resumed++; }); };
+      S.wantFill = 'resume';
+      if (going) win.setTimeout(again, START_MS); else again();
+      return !going;
     }
-    S.paused = false;
     S.filled = { at: Date.now(), ok: (d.ok || []).length, failed: (d.failed || []).length, version: d.version };
+    return true;
   }
   function busyNow() { if (S.filling && !S.paused && !free()) pauseFill(); }
 
@@ -367,8 +375,8 @@
 
   ES.core.pwa = {
     KEY: KEY, TEXT: TEXT, APPS: APPS, inApp: inApp, canRegister: canRegister, noticeAllowed: noticeAllowed,
-    env: readEnv, start: start, update: update, applyUpdate: applyUpdate, fill: fill, pause: pauseFill, FILL_DELAY_MS: FILL_DELAY_MS, AWAY_MS: AWAY_MS,
-    between: between, note: note, renderNotes: renderNotes, whenFree: whenFree, ask: askVersion, BUSY: BUSY, CALM: CALM,
+    env: readEnv, start: start, update: update, applyUpdate: applyUpdate, fill: fill, fillsSoon: fillsSoon, FILL_DELAY_MS: FILL_DELAY_MS, AWAY_MS: AWAY_MS,
+    between: between, note: note, renderNotes: renderNotes, whenFree: whenFree, ask: askVersion,
     state: function () { var o = {}; Object.keys(S).forEach(function (k) { o[k] = S[k]; }); o.pending = pending.length; return o; }
   };
   if (doc) {

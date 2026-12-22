@@ -143,6 +143,11 @@
     return section('App', [U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Earshot as an app'),
       U.el('span', { class: 'hint', 'data-app-summary': '' }, ES.core.install.summary())]), ES.ui.button('Open', { small: true, go: 'install', attrs: { 'data-open-app': '' } })])], 'app');
   }
+  // the line follows the browser and the worker while Settings is open
+  ES.hooks.on('pwa', function () {
+    var n = document.querySelector('[data-app-summary]'), t = n && ES.core.install.summary();
+    if (n && n.textContent !== t) n.textContent = t;
+  });
   function ownVoices() {
     if (!ES.core.router.has('voices-own')) return [];
     return [U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Voices from your life'),

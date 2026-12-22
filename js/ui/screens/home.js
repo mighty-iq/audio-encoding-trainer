@@ -18,7 +18,7 @@
     ['pressure', 'Pressure run', 'One counted surprise set a day, at a target you pick', 'game'],
     ['storm', 'Storm', 'Everything at once, when you want it', 'game'],
     // 1.2.1: while this copy can still be installed from here; Settings has it always
-    ['install', 'Install', 'Earshot as an app: its own icon, and no internet needed', 'install'],
+    ['install', 'Earshot as an app', 'Install it: its own icon, and no internet needed', 'install'],
     ['settings', 'Settings', 'Mode, session length, sound, data'],
     ['about', 'About', 'What Earshot is, licences and credits']
   ];

@@ -317,17 +317,22 @@
       var lines = [], sec = Math.round(res.ms / 1000), ok = res.finished, pct = Math.round(res.prog * 100), band = Math.round((res.inBand || 0) * 100);
       // FRESH-B M5: how far along counts only what was traced inside the clear band, and the time spent outside it is said
       var along = pct + ' % of the way along the path', off = band < 60 ? ', but you were inside its clear band only ' + band + ' % of the time' : '';
+      // left before the finger got anywhere: "under 0.1 m from the path" would read as praise (RV121b, fresh player)
+      var s0 = board.start, atStart = !ok && st.trail.every(function (p) { return Math.hypot(p[0] - s0[0], p[1] - s0[1]) * 10 < 0.6; });
+      // every board begins on the path, so without any way along it only the share of the time says "outside" (the band reaches 1.5 m)
+      var stay = 'You did not move along the path' + (band < 50 ? ' and were mostly outside its clear band' : '');
       if (ok) lines.push('You traced the whole path in ' + sec + ' s, on average ' + fmtM(res.err) + ' from it.');
-      else if (res.why === 'time') lines.push('The time ran out. ' + (pct ? 'You traced ' + along + off : 'You did not reach the path’s clear band') + ' (on average ' + fmtM(res.err) + ' from the path).');
-      else lines.push((pct ? 'You traced ' + along + off : 'You stayed outside the path’s clear band') + ', on average ' + fmtM(res.err) + ' from it. Here it is.');
+      else if (atStart) lines.push((res.why === 'time' ? 'The time ran out while you were still' : 'You were still') + ' at the start ring. Here is the path.');
+      else if (res.why === 'time') lines.push('The time ran out. ' + (pct ? 'You traced ' + along + off : stay) + ' (on average ' + fmtM(res.err) + ' from the path).');
+      else lines.push((pct ? 'You traced ' + along + off : stay) + ', on average ' + fmtM(res.err) + ' from it. Here it is.');
       if (cfg.practice) lines.push(ok ? 'That is Trace: the voice was clearest on the line, and you kept to it.' : 'The line starts at the ring. Go slowly, and where the voice fades, sweep a little to each side.');
-      (out.notes || []).forEach(function (n) { var t = noteText(n); if (t) lines.push(t); });
+      (out.notes || []).forEach(function (n) { var t = atStart && n.kind === 'yard' ? '' : noteText(n); if (t) lines.push(t); });
       var mt = out.meter;
       if (mt && !cfg.practice && mt.recentN >= 3) lines.push('Your tracking, last ' + mt.recentN + ' boards: ' + fmtM(mt.recent) + ' (median).');
       u.clear(fb);
       fb.appendChild(u.el('p', { class: 'fb-head ' + (ok ? 'is-right' : 'is-wrong'), 'data-finished': ok ? '1' : '0', 'data-err': String(res.err) },
-        [u.el('strong', null, ok ? 'Finished' : 'Not finished'), ES.ui.glyph(ok ? 'right' : 'wrong'), u.el('span', { class: 'sr-only' }, ok ? ': yes' : ': no'),
-          u.el('span', { class: 'sk-sep', 'aria-hidden': 'true' }, '·'), u.el('span', { class: 'tr-err' }, fmtM(res.err))]));
+        [u.el('strong', null, ok ? 'Finished' : 'Not finished'), ES.ui.glyph(ok ? 'right' : 'wrong'), u.el('span', { class: 'sr-only' }, ok ? ': yes' : ': no')].concat(atStart ? [] : [
+          u.el('span', { class: 'sk-sep', 'aria-hidden': 'true' }, '·'), u.el('span', { class: 'tr-err' }, fmtM(res.err))])));
       fb.appendChild(u.el('p', { class: 'fb-text' }, lines.join(' ')));
       u.clear(actions);
       var alt = cfg.altLabelFor ? cfg.altLabelFor(result) : null;    // practice: "Start the set" beside "Try again"

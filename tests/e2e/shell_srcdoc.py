@@ -58,6 +58,10 @@ def run(h):
     fr.locator('[data-copy-backup]').click()
     frame.wait_for_function("() => document.querySelector('.copybox') || [...document.querySelectorAll('.toast')].some(t => /copied/i.test(t.textContent))", timeout=5000)
     c.ok(True, 'srcdoc: Copy the text either copies or opens the copy box')
+    # RV121b code M1: a sandboxed frame throws when a page only reads navigator.serviceWorker
+    frame.evaluate("() => { ES.core.router.go('home', {}, { reset: true }); ES.core.router.go('install'); }")
+    text = frame.evaluate("() => (document.querySelector('.app-page') || document.getElementById('app')).innerText")
+    c.ok('test page' in text and 'could not open' not in text, 'srcdoc: the page Earshot as an app opens there too', text[:200])
     close = frame.locator('.sheet:has(.copybox) .sheet-actions .btn-primary')
     if close.count():
         close.click()

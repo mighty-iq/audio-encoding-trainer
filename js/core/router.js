@@ -147,9 +147,21 @@
       if (name && (!cur || cur.name !== name) && linkable(name)) go(name, {});
     });
   }
-  /** First screen: a deep link (#settings) when it names a linkable screen, else `fallback`. */
+  /** `?app` leads to the page Earshot as an app, once (it leaves the address). A returning player's browser opens the
+      version it has saved: 1.2.0 does not know #install and writes #home over it, but its Reload keeps a query, so the
+      new version still knows where the link led (RV121b claims M2). */
+  function fromQuery() {
+    try {
+      var l = win.location;
+      if (!l || !/[?&]app(?:[=&]|$)/.test(l.search || '')) return '';
+      win.history.replaceState(win.history.state, '', l.pathname + l.hash);
+    } catch (e) { /* a page without an address of its own */ }
+    return 'install';
+  }
+
+  /** First screen: a deep link (?app, #settings) when it names a linkable screen, else `fallback`. */
   function start(fallback) {
-    var name = fromHash();
+    var name = fromQuery() || fromHash();
     return go(name && linkable(name) ? name : fallback || 'home', {}, { reset: true });
   }
 

@@ -114,7 +114,22 @@
   }
   function sheetOpen() { return sheets.length > 0; }
   /** The phone's Back with a sheet open (js/core/backkey.js): the top one closes, unless it has to be answered. */
-  function dismissTop() { var top = sheets[sheets.length - 1]; if (top && top.dismissible) top.close(undefined); return !!top; }
+  function dismissTop() { var top = sheets[sheets.length - 1]; if (top && top.dismissible) top.close(undefined); }
+  /** The next step of a set or a Lab check-in waits while a sheet is open (Pause, Help: its sounds were still loading, or
+      a trial had just ended), so no sound starts underneath (RV121 M2). fn runs once the last sheet has closed and the
+      sheet's own answer is done, if alive() still holds; of several steps that wait, the latest. → true when it waits. */
+  var waiting = null;
+  function afterSheet(fn, alive) {
+    if (!sheetOpen()) return false;
+    waiting = { fn: fn, alive: alive };
+    return true;
+  }
+  ES.hooks.on('sheet', function (s) {
+    if (s.open || !waiting) return;
+    var w = waiting;
+    waiting = null;
+    setTimeout(function () { if (w.alive()) w.fn(); }, 0);
+  });
   function closeAll() { sheets.slice().reverse().forEach(function (s) { s.close(undefined); }); }
 
   /** confirm(text, {title, ok, cancel, danger}) → Promise<boolean>. */
@@ -223,6 +238,7 @@
   ES.ui.sheetOpen = sheetOpen;
   ES.ui.closeSheets = closeAll;
   ES.ui.backSheet = dismissTop;
+  ES.ui.afterSheet = afterSheet;
   ES.ui.sheetCount = function () { return sheets.length; };
   ES.ui.confirm = confirm;
   ES.ui.toast = toast;

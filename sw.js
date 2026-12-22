@@ -10,7 +10,7 @@
      browser tries again later and the running version keeps working. LAZY files an older cache holds with the right
      bytes are copied too (never fetched here, so a first visit downloads only what its first session needs). The
      installed worker then waits.
-   - message {type:'skipWaiting'}: the player tapped Reload on "A new version of Earshot is ready".
+   - message {type:'skipWaiting'}: the player tapped Update now, or came back after a long time away.
      {type:'version'}: answers {type:'version', version, cache, files, lazy, lazyCached, missing: the LAZY files not
      saved yet} (the page "Earshot as an app", tests and support).
      {type:'fill', id}: fetch the LAZY files this cache lacks, two at a time, so everything works offline after the

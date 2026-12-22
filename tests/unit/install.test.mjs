@@ -8,7 +8,9 @@ const UA = {
   iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1',
   chromeIos: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/127.0.6533.107 Mobile/15E148 Safari/604.1',
   mac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
-  windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+  windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  firefox: 'Mozilla/5.0 (Android 14; Mobile; rv:131.0) Gecko/131.0 Firefox/131.0',
+  firefoxPc: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:131.0) Gecko/20100101 Firefox/131.0'
 };
 const WEB = { protocol: 'https:', hostname: 'example.github.io', origin: 'https://example.github.io', top: true,
   script: 'https://example.github.io/app/js/core/pwa.js', test: false, ua: UA.android, touch: 5, app: null, standalone: false, event: false, done: false };
@@ -51,7 +53,9 @@ export const tests = {
     assert.equal(may({ sessions: 40 }), true, 'a player from before 1.2.1 gets it too');
     assert.equal(may({ offered: true }), false, 'never a second time');
     assert.equal(may({ updating: true }), false);
-    assert.equal(may({ event: false }), false, 'no button to give: the menu way is on the page only');
+    assert.equal(may({ event: false }), false, 'Chrome without its event may have Earshot installed already');
+    assert.equal(may({ event: false, ua: UA.firefox }), true, 'Firefox on a phone installs from its menu and never says so');
+    assert.equal(may({ event: false, ua: UA.firefoxPc, touch: 0 }), false, 'on a computer it does not');
     assert.equal(may({ event: false, ua: UA.iphone }), true, 'iPhone: the steps');
     assert.equal(may({ standalone: true }), false);
     assert.equal(may({ app: 'Instagram' }), false);

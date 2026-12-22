@@ -31,10 +31,10 @@
   }
 
   /** The pop-up on open. full=true on first launch. Resolves when it closes ('start', or 'move': an iPhone's
-      home-screen app that is still empty, whose player has progress in Safari — js/core/install.js). */
+      home-screen app that is still empty, whose player has progress in Safari or another browser — js/core/install.js). */
   function welcome(full) {
     if (!ES.ui.sheet) return Promise.resolve();
-    var h;
+    var h, cur = ES.core.router && ES.core.router.current ? ES.core.router.current() : null;
     if (full) {
       h = ES.ui.sheet({
         title: 'Welcome to Earshot', cls: 'sheet-chimera sheet-chimera-full', label: 'Welcome',
@@ -44,8 +44,9 @@
           b.appendChild(U.el('p', null, 'You are invited to join us there:'));
           b.appendChild(U.el('p', { class: 'chimera-big' }, [mark(), linkEl('discord.gg/chmr', { where: 'welcome' })]));
         },
-        actions: [{ label: 'Start listening', kind: 'primary', value: 'start' }].concat(ES.core.install && ES.core.install.freshIos() ?
-          [{ label: 'I have progress in Safari', kind: 'ghost', value: 'move', attrs: { 'data-move-progress': '' } }] : [])
+        // over a page that a link opened it starts nothing, so it does not say so (RV121b claims L7)
+        actions: [{ label: cur && cur.name !== 'home' ? 'Continue' : 'Start listening', kind: 'primary', value: 'start' }].concat(ES.core.install && ES.core.install.freshIos() ?
+          [{ label: 'I have progress in my browser', kind: 'ghost', value: 'move', attrs: { 'data-move-progress': '' } }] : [])
       });
     } else {
       h = ES.ui.sheet({

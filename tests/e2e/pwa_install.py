@@ -143,14 +143,24 @@ def check_offer(c, browser, base):
     c.eq(note(page).count(), 0, 'after a reload it never comes a second time')
     page.evaluate('() => { ES.core.store.wipe(); }')
     c.eq(page.evaluate("() => Object.keys(localStorage).filter((k) => k.indexOf('earshot') === 0)"), [], 'Delete everything leaves nothing of it behind')
-    for _ in range(2):
-        page.evaluate("() => ES.hooks.emit('session:done', { session: {}, demo: false, empty: false })")
-    page.evaluate(EVENT)
-    for s in ('settings', 'home'):
-        go(page, s)
-    c.eq([note(page).count(), page.evaluate('() => ES.core.install.finished()')], [0, 2], 'nor after Delete everything and two more sessions in the same visit')
+    done = "() => ES.hooks.emit('session:done', { session: {}, demo: false, empty: false })"
+    page.evaluate(done)
+    go(page, 'settings')
+    c.eq([page.evaluate("() => JSON.parse(localStorage.getItem('earshot.v1.$install'))"), note(page).count()], [{'v': 1, 'done': 1, 'at': 0}, 0],
+         'nor does anything in memory write the old mark back (RV121b claims M3)')
+    page.evaluate(done)
+    go(page, 'home')
+    c.eq(note(page).count(), 1, 'a wiped device is a new player: after two sessions it is offered once')
     no_errors(c, t, 'offer')
     page.context.close()
+
+    for ua, want, label in ((FIREFOX, 1, 'Firefox on Android, which installs from its menu and never says so: the offer shows the way'),
+                            (ANDROID, 0, 'Chrome that has not offered it (Earshot may be installed already): no offer')):
+        t = tab(browser, ua, n=2)
+        P.open_app(t.page, base + '/')
+        go(t.page, 'progress')
+        c.ok(note(t.page).count() == want and (not want or 'Show me how' in note(t.page).inner_text()), label, note(t.page).all_inner_texts())
+        t.page.context.close()
 
     t = tab(browser, ANDROID, n=2)                                    # a player from before 1.2.1
     page = t.page
@@ -184,7 +194,6 @@ def check_offer(c, browser, base):
     page.evaluate(two_sets())
     play_set(page, 2)
     page.evaluate("() => { ES.core.router.go('home'); }")
-    page.evaluate("() => { const r = JSON.parse(localStorage.getItem('earshot.v1.session')); }")
     c.eq([page.evaluate('() => ES.core.install.finished()'), note(page).count()], [1, 0], 'a session left in the middle does not count')
     page.context.close()
 
@@ -216,7 +225,7 @@ def check_install(c, browser, base):
     c.eq(page.evaluate('() => window.__asked'), 1, "Install opens the browser's dialog")
     page.evaluate("() => window.__choose('dismissed')")
     page.wait_for_timeout(150)
-    c.eq([page.locator('[data-install]').count(), page.locator('[data-app-install]').get_attribute('data-app-install') is not None], [0, True], 'dismissed: the event is spent, the page goes back to the menu way')
+    c.eq([page.locator('[data-install]').count(), page.locator('[data-app-install]').count(), page.evaluate('() => ES.core.install.kind(ES.core.install.env())')], [0, 1, 'menu'], 'dismissed: the event is spent, the page goes back to the menu way')
     c.ok('browser’s menu' in page.inner_text('.app-page'), 'and says it', page.inner_text('.app-page')[:200])
     page.evaluate(EVENT)
     page.locator('[data-install]').click()
@@ -246,7 +255,8 @@ def check_kinds(c, browser, base):
     ios_steps = ['Add to Home Screen', 'Open as Web App', 'Edit Actions']
     cases = [
         # label, user agent, sessions, size, init, must say, must not say, buttons
-        ('Android, no offer yet', ANDROID, 3, (320, 640), (), ['browser’s menu', 'Install app', 'Without internet', 'New versions'], ['iPhone', 'Safari'], []),
+        ('Android, no offer yet', ANDROID, 3, (320, 640), (), ['browser’s menu (the three dots)', 'Install app', 'an Install button appears here', 'Without internet', 'New versions'], ['iPhone', 'Safari'], []),
+        ('Firefox on Android', FIREFOX, 1, (360, 740), (), ['browser’s menu (the three dots)', 'Add to Home screen'], ['an Install button appears here', 'Safari'], []),
         ('iPhone in Safari, with progress', IPHONE, 3, (320, 640), (), ios_steps + ['keeps its own progress, apart from the browser', 'after 7 days without a visit', 'Import backup'], ['Install Earshot'], ['data-app-export']),
         ('iPhone in Safari, nothing yet', IPHONE, 0, (390, 844), (), ios_steps + ['You have none to move yet', 'after 7 days without a visit'], ['Export a backup here'], []),
         ('iPhone in Chrome', CHROME_IOS, 1, (390, 844), (), ios_steps + ['keeps its own progress'], ['after 7 days'], ['data-app-export']),
@@ -277,6 +287,35 @@ def check_kinds(c, browser, base):
         c.eq(page.evaluate('() => ES.core.router.current().name'), 'install', f'{label}: and it opens the page')
         no_errors(c, t, label)
         page.context.close()
+    # the link of the post: ?app, which an older version keeps through its Reload (RV121b claims M2; pwa_upgrade.py)
+    t = tab(browser, ANDROID, n=0, seen=False)
+    page = t.page
+    page.goto(base + '/?app')
+    H.wait_ready(page)
+    c.eq([page.evaluate('() => [ES.core.router.current().name, location.search, location.hash]'), page.get_by_role('button', name='Continue').count(), page.get_by_role('button', name='Start listening').count()],
+         [['install', '', '#install'], 1, 0], '?app opens the page and leaves the address; the welcome over it says Continue, not Start listening')
+    page.get_by_role('button', name='Continue').click()
+    page.wait_for_timeout(200)
+    c.eq(page.evaluate('() => [ES.core.router.current().name, ES.ui.session.active()]'), ['install', False], 'and Continue stays on it')
+    page.context.close()
+    # an open session does not move with a backup, and the page says so (RV121b claims L10)
+    t = tab(browser, IPHONE, n=2, size=(390, 844))
+    page = t.page
+    P.open_app(page, base + '/')
+    go(page, 'install')
+    c.ok('You have a session open' not in page.inner_text('.app-page'), 'iPhone: nothing about an open session while there is none')
+    page.evaluate(two_sets())
+    page.wait_for_function("() => ES.core.router.current().name === 'play'", timeout=8000)
+    go(page, 'home')
+    go(page, 'install')
+    c.ok('You have a session open. Finish it first' in page.inner_text('.app-page'), 'iPhone: with a session open the page says to finish it before the backup')
+    page.context.close()
+    # a browser that refuses the worker: the open page does not go on saying that Earshot is saving itself (RV121b claims L1)
+    t = tab(browser, ANDROID, n=1, worker=True, init=("navigator.serviceWorker.register = () => Promise.reject(new Error('refused'));",))
+    page = t.page
+    P.open_app(page, base + '/#install')
+    c.ok(P.until(lambda: 'could not save itself just now' in line(page, 'offline'), timeout=6), 'a refused worker: the page says so while it is open', line(page, 'offline'))
+    page.context.close()
     t = tab(browser, ANDROID)
     page = t.page
     P.open_app(page, H.file_url('index.html') + '#install')
@@ -305,7 +344,7 @@ def check_move(c, browser, base):
     page.locator('[data-app-export]').click()
     page.locator('[data-show-backup]').click()
     text = page.locator('.sheet textarea').input_value()
-    c.eq(len(json.loads(text)['records']['log']['sessions']) if 'records' in json.loads(text) else page.evaluate('() => 3'), 3, 'iPhone: Export backup on the page gives the whole record')
+    c.eq(len(json.loads(text)['records']['log']['sessions']), 3, 'iPhone: Export backup on the page gives the whole record')
     page.context.close()
     t = tab(browser, IPHONE, n=0, seen=False, size=(390, 844), init=(STANDALONE_IOS,))
     page = t.page
@@ -346,17 +385,18 @@ def check_worker(c, browser, site, server, lazy):
     P.open_app(page, base + '/#install')
     c.ok(P.until(lambda: 'is saving itself' in line(page, 'offline'), timeout=6), 'first visit: the page says that Earshot is saving itself', line(page, 'offline'))
     server.srv.hold = {}
-    c.ok(P.until(lambda: 'opens and plays without internet' in line(page, 'offline'), timeout=60), 'then that it plays without internet', line(page, 'offline'))
+    c.ok(P.until(lambda: 'Earshot opens without internet.' in line(page, 'offline'), timeout=60) and 'plays without' not in line(page, 'offline'),
+         'then that it opens without internet, and not yet that it plays (RV121b claims M1)', line(page, 'offline'))
     sizes = page.evaluate('() => { const o = {}; Object.keys(ES.data.packs).forEach((n) => { o[ES.data.packs[n].file] = ES.data.packs[n].fileBytes; }); return o; }')
     mb = max(1, int(sum(sizes[f] for f in lazy) / 1e6 + 0.5))
-    want = f'Sound packs saved: 0 of {len(lazy)}. The rest, {mb} MB, follows by itself after a session.'
+    want = f'Sound packs saved: 0 of {len(lazy)}. The rest, {mb} MB, follows by itself in a moment. Until all are saved, some sets need a connection.'
     c.ok(P.until(lambda: want in line(page, 'offline'), timeout=8), 'the packs saved and the size of the rest, as data/packs.js has them', [want, line(page, 'offline')])
     H.shot(page, 'pwa-install/offline')
     server.srv.hold = {f: 0.6 for f in lazy}
     page.locator('[data-save-all]').click()
-    c.ok(P.until(lambda: re.search(r'Saving the sounds that come later: \d+ of %d packs' % len(lazy), line(page, 'offline')), timeout=6), 'Save the rest now: the page counts along', line(page, 'offline'))
+    c.ok(P.until(lambda: re.search(r'Saving its sounds: \d+ of %d packs' % len(lazy), line(page, 'offline')), timeout=6), 'Save the rest now: the page counts along', line(page, 'offline'))
     c.eq(page.locator('[data-save-all]').count(), 0, 'and the button is gone while it saves')
-    c.ok(P.until(lambda: 'Every sound is saved on this device.' in line(page, 'offline'), timeout=90), 'until every sound is saved', line(page, 'offline'))
+    c.ok(P.until(lambda: 'opens and plays without internet. Every sound is saved on this device.' in line(page, 'offline'), timeout=90), 'until every sound is saved, and only then it says that it plays', line(page, 'offline'))
     server.srv.hold = {}
     c.eq(line(page, 'version'), 'You have version ' + page.evaluate('() => ES.VERSION') + '.', 'the version is named')
     page.locator('[data-app-check]').click()
@@ -383,7 +423,6 @@ def check_worker(c, browser, site, server, lazy):
     page.evaluate('() => { ES.ui.session.next(); }')
     page.wait_for_timeout(200)
     c.ok(note(page, 'update').count() == 1 and UPDATE in note(page, 'update').inner_text(), 'after the session the notice comes', note(page, 'update').all_inner_texts())
-    c.eq(note(page).count(), 0, 'and no install offer beside it')
     H.shot(page, 'pwa-install/update')
     note(page, 'update').get_by_text('Later').click()
     go(page, 'home')
@@ -475,8 +514,11 @@ def check_installed(c, browser, base):
     t = tab(browser, ANDROID, n=0, init=(STANDALONE,), worker=True)
     P.open_app(t.page, base + '/')
     c.ok(P.until(lambda: t.page.evaluate('() => { const s = ES.core.pwa.state(); return s.filling || s.filled; }'), timeout=60), 'the installed app saves its sounds without a session first')
+    c.ok(P.until(lambda: t.page.evaluate('() => { const s = ES.core.pwa.state(); return !!s.missing && !s.missing.length; }'), timeout=90), 'all of them')
     go(t.page, 'settings')
     c.eq(t.page.inner_text('[data-app-summary]'), 'Installed. It opens and plays without internet.', 'and Settings says that it plays without internet')
+    t.page.evaluate("() => { const s = ES.core.pwa.state, w = ES.core.pwa.state(); ES.core.pwa.state = () => Object.assign({}, w, { missing: ['audio/x.js'] }); ES.core.router.go('home'); ES.core.router.go('settings'); ES.core.pwa.state = s; }")
+    c.eq(t.page.inner_text('[data-app-summary]'), 'Installed. It opens without internet; its sounds are being saved.', 'but not while a pack is still missing')
     t.page.context.close()
 
 
@@ -848,9 +890,16 @@ def check_rv121(c, browser, site, server, lazy):
     no_errors(c, t, 'M2')
     page.context.close()
 
-    # M6, M7 without a microphone: a recorder that never ends by itself
+    # M6, M7, R2 without a microphone: a recorder that never ends by itself and hands over three seconds of sound
     fake = """(() => { const track = { stop() {} }; navigator.mediaDevices.getUserMedia = () => Promise.resolve({ getTracks: () => [track] });
-      window.MediaRecorder = function () { window.__rec = this; this.state = 'inactive'; this.start = () => {}; this.stop = () => { window.__stopped = 1; setTimeout(() => this.onstop && this.onstop(), 50); }; }; })();"""
+      const wav = (sec) => { const sr = 16000, n = sr * sec, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+        str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+        v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+        for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(9000 * Math.sin(i * 0.19) * (0.6 + 0.4 * Math.sin(i * 0.0007))), true);
+        return new Blob([buf], { type: 'audio/wav' }); };
+      window.MediaRecorder = function () { this.state = 'inactive'; this.mimeType = 'audio/wav'; this.start = () => {};
+        const end = () => { if (this.ondataavailable) this.ondataavailable({ data: wav(3) }); if (this.onstop) this.onstop(); };
+        this.stop = () => { window.__stopped = 1; setTimeout(end, 50); }; window.__endByItself = end; }; })();"""
     t = tab(browser, ANDROID, n=2, init=(fake,))
     page = t.page
     P.open_app(page, base + '/')
@@ -872,19 +921,22 @@ def check_rv121(c, browser, site, server, lazy):
     page.wait_for_timeout(400)
     c.eq(page.evaluate(WHERE), 'settings', 'M7: Stop and leave: back in Settings')
     c.ok('not kept' in page.inner_text('#toasts'), 'M7: with a word about it', page.inner_text('#toasts'))
-    page.locator('[data-own-voices]').click()
-    page.locator('[data-own-name]').fill('Sam')
-    page.locator('[data-own-consent]').check()
-    page.locator('[data-own-record]').click()
-    page.wait_for_selector('[data-own-stop]', timeout=8000)
-    page.evaluate("() => { const x = ES.ex.voicesOwn; window.__kept = 0; const d = Blob.prototype.arrayBuffer; Blob.prototype.arrayBuffer = function () { window.__read = 1; return d.apply(this, arguments); }; }")
-    page.evaluate('() => { history.back(); }')
-    page.wait_for_timeout(200)
-    page.evaluate('() => { window.__rec.onstop(); }')                     # it ends by itself behind the question
-    page.wait_for_timeout(300)
-    page.locator('.sheet').get_by_text('Stop and leave').click()
-    page.wait_for_timeout(500)
-    c.eq([page.evaluate(WHERE), page.evaluate('() => ES.ex.voicesOwn.list().then((a) => a.length)')], ['settings', 0], 'R2: a recording that ends behind the question is not kept after Stop and leave')
+    voices = lambda: page.evaluate('() => ES.ex.voicesOwn.list().then((a) => a.length)')
+    for answer, want in (('Stop and leave', 0), ('Go on recording', 1)):
+        page.locator('[data-own-voices]').click()
+        page.locator('[data-own-name]').fill('Sam')
+        page.locator('[data-own-consent]').check()
+        page.locator('[data-own-record]').click()
+        page.wait_for_selector('[data-own-stop]', timeout=8000)
+        page.evaluate('() => { history.back(); }')
+        page.wait_for_timeout(200)
+        page.evaluate('() => { window.__endByItself(); }')                # three seconds of sound, behind the question
+        page.wait_for_timeout(1200)
+        before = voices()
+        page.locator('.sheet').get_by_text(answer).click()
+        P.until(lambda: voices() == want, timeout=6)
+        page.wait_for_timeout(500)
+        c.eq([before, voices()], [0, want], f'R2: a recording that ends behind the question: nothing kept before the answer, {want} after "{answer}"')
     no_errors(c, t, 'M7')
     page.context.close()
     css.write_text(held_css)
