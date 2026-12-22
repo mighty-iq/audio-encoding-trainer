@@ -94,7 +94,7 @@ FACTS = [
     ('own voices: up to 20 s, 16 kHz mono, IndexedDB on the device', 'js/ex/voices-own.js', r"var DB = 'earshot-own', SR = 16000, MAX_S = 20"),
     ('app version 1.2.1', 'js/core/ns.js', r"ES\.VERSION = '1\.2\.1'"),
     ('install: the way in is Settings > Earshot as an app', 'js/ui/screens/settings.js', r"U\.el\('strong', null, 'Earshot as an app'\)"),
-    ('install: one offer after two finished sessions', 'js/core/install.js', r"MIN_SESSIONS = 2;"),
+    ('install: one offer after two finished sessions', 'js/core/install.js', r"MIN_SESSIONS = 2[,;]"),
     ('install: the offer is marked as it shows, so it never comes again', 'js/core/install.js', r"onShow: function \(\) \{ return !offered\(\) && mark\(\); \}"),
     ('install: the button says Install Earshot', 'js/ui/screens/install.js', r"ES\.ui\.button\('Install Earshot'"),
     ('install: the three dots; Install app, Install or Add to Home screen in the browser menu', 'js/ui/screens/install.js', r"menu \(the three dots\) and choose ', b\('Install app'\), ', ', b\('Install'\), ' or ', b\('Add to Home screen'\)"),
