@@ -6,9 +6,10 @@ It runs in the browser, on phones and desktops, offline, and keeps all your data
 
 ## Play
 - Online: https://mighty-iq.github.io/audio-encoding-trainer/
-- As an app on your phone: open https://mighty-iq.github.io/audio-encoding-trainer/#install there (in the app:
-  Settings › Earshot as an app). It has an Install button on Android and the steps for iPhone, opens full screen and
-  works offline. On iPhone the app keeps its own progress; the page shows how to carry yours over.
+- As an app on your phone: open https://mighty-iq.github.io/audio-encoding-trainer/?app there (in the app: Settings ›
+  Earshot as an app). The page has an Install Earshot button on Android and the steps for iPhone; the app opens full
+  screen and works offline. On iPhone it keeps its own progress, and the page shows how to carry yours over. If you
+  played before, your browser may open an older version first: tap Reload when it says that a new one is ready.
 - Offline file: `earshot.html` (one self-contained file; open it in any modern browser, phone or desktop). To fit in
   one file it leaves out the Conversation exchanges added in 1.2, the music beds, the simulated rooms and the party
   and bar scenes (4 MB of sound); the online version has them, and the file says so where they are missing.

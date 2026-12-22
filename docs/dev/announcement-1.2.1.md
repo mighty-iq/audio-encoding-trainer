@@ -4,11 +4,14 @@
 
 Built by the Chimera community. Earshot is a free trainer for hearing people in loud rooms, at a distance and in unfamiliar voices. It now installs on your phone: its own icon, full screen, and it plays without internet.
 
-- **Android**: open https://mighty-iq.github.io/audio-encoding-trainer/#install and tap Install
-- **iPhone**: the same page shows the steps and how to bring your progress along (the app keeps its own, apart from Safari)
-- New versions start the next time you open Earshot, never in the middle of a session
-- The phone's Back button goes one screen up, and pauses a set
+Open this on your phone: https://mighty-iq.github.io/audio-encoding-trainer/?app
 
-Already training? Your progress stays where it is. The page is always there under Settings › Earshot as an app.
+- **Android**: tap Install Earshot. No button yet? The page says where your browser's menu has it
+- **iPhone**: the page shows the steps, and how to bring your progress along (the app keeps its own, apart from Safari)
+- **Already training?** Earshot first says that a new version is ready. Tap Reload and the page opens. Your progress stays
+
+New versions now start when you open Earshot, never in the middle of a session. The phone's Back button goes one screen up, and pauses a set.
+
+You find the page any time under Settings › Earshot as an app.
 
 Come and train with us: https://discord.gg/chmr

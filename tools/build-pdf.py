@@ -97,10 +97,14 @@ FACTS = [
     ('install: one offer after two finished sessions', 'js/core/install.js', r"MIN_SESSIONS = 2;"),
     ('install: the offer is marked as it shows, so it never comes again', 'js/core/install.js', r"onShow: function \(\) \{ return !offered\(\) && mark\(\); \}"),
     ('install: the button says Install Earshot', 'js/ui/screens/install.js', r"ES\.ui\.button\('Install Earshot'"),
-    ('install: Install app or Add to Home screen in the browser menu', 'js/ui/screens/install.js', r"b\('Install app'\), ' or ', b\('Add to Home screen'\)"),
-    ('install: iPhone steps: Share, Add to Home Screen, Open as Web App on, Add', 'js/ui/screens/install.js', r"b\('Share'\)[\s\S]*b\('Add to Home Screen'\)[\s\S]*b\('Open as Web App'\), ' on and tap ', b\('Add'\)"),
+    ('install: the three dots; Install app, Install or Add to Home screen in the browser menu', 'js/ui/screens/install.js', r"menu \(the three dots\) and choose ', b\('Install app'\), ', ', b\('Install'\), ' or ', b\('Add to Home screen'\)"),
+    ('install: iPhone steps: Share, Add to Home Screen, Open as Web App on, Add', 'js/ui/screens/install.js', r"b\('Share'\)[\s\S]*b\('Add to Home Screen'\)[\s\S]*b\('Add'\), '\. If you see ', b\('Open as Web App'\), ', leave it on\.'"),
     ('install: on an iPhone the app keeps its own progress; Export on the page, Import in the app', 'js/ui/screens/install.js', r"'Export backup'[\s\S]*Settings › Your data › Import backup"),
     ('install: voices recorded by the player do not move', 'js/ui/screens/install.js', r"Voices you recorded yourself do not move\."),
+    ('install: a session left in the middle does not move', 'js/ui/screens/install.js', r"a backup carries what is done, not a set in the middle"),
+    ('install: the page says when every sound is saved', 'js/ui/screens/install.js', r"Every sound is saved on this device\."),
+    ('install: the link opens the page also through an older version', 'js/core/router.js', r"\[\?&\]app\(\?:\[=&\]\|\$\)"),
+    ('data: Settings names the section Your data', 'js/ui/screens/settings-data.js', r"'Your data'"),
     ('install: Safari can delete what a website saved after 7 days without a visit', 'docs/research/v1.2/R21-install-on-phone.md', r"goes after 7 days without the player using the site"),
     ('install: an installed app saves its sounds unasked', 'js/core/pwa.js', r"trainedBefore\(\) \|\| installedApp\(\)"),
     ('updates start the next time Earshot opens or on Update now', 'js/core/pwa.js', r"It starts the next time you open Earshot\.', now: 'Update now'"),
@@ -710,7 +714,7 @@ FACTS = [
     ('credits: the restaurant scene for the Story probe only (both Story check-ins use it)', 'js/lab/probes-12.js', r"a Story passage in the restaurant bed with three or four"),
     # ---- 1.2 after fixT12's second pass (626e812; guide12)
     ('first launch: the welcome\'s Start listening opens the first session (no stop on Home)', 'js/app.js', r"if \(full && v === 'start'\) firstStart\(\);"),
-    ('welcome: one button, Start listening', 'js/core/chimera.js', r"actions: \[\{ label: 'Start listening', kind: 'primary', value: 'start' \}\]"),
+    ('welcome: on Home the button is Start listening', 'js/core/chimera.js', r"cur\.name !== 'home' \? 'Continue' : 'Start listening', kind: 'primary', value: 'start'"),
     ('Crowd\'s example labels only the other (blue) voice\'s words; other examples label each kind of mistake', 'js/ex/crowd.js', r"notes: \{ masker: 'blue voice', neighbour: '', number: '', random: '' \}"),
     ('opt-in: the plan, pitch and tone, then the words', 'js/ui/surprise.js', r"\['The plan', 'Find the voice again by its pitch and tone, then the words\.'\]"),
     ('opt-in: the last step\'s button says Turn on (Done when Off)', 'js/ui/screens/surprise.js', r"ES\.ui\.button\(flow\.mode === 'off' \? 'Done' : 'Turn on'"),
@@ -784,7 +788,7 @@ FILL = """(pages) => {
 
 URLS = """([pages, repo, guide]) => {
   for (const el of document.querySelectorAll('[data-url]')) {
-    const k = el.getAttribute('data-url'), u = k === 'pages' ? pages : k === 'install' ? (pages ? pages + '#install' : pages) : k === 'guide' ? guide : repo;
+    const k = el.getAttribute('data-url'), u = k === 'pages' ? pages : k === 'install' ? (pages ? pages + '?app' : pages) : k === 'guide' ? guide : repo;
     if (!u) continue;
     const a = document.createElement('a'); a.href = u; a.className = 'ext'; a.textContent = u.replace(/^https:\\/\\//, '');
     el.replaceWith(a);
