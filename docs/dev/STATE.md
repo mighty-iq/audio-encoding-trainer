@@ -1,29 +1,25 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-22 21:07 UTC
+Updated: 2026-12-30 22:50 UTC
 
 ## Phase
-**Release candidate 1.2.1 is on `build` (app code and release files at f309c03) and waits for the owner's yes. Nothing of
-it is live.** 1.2.0 is live on `main` (fa74bc2). 1.2.1 exists because the standing rules gained a line on 21 December 2026:
-every tool can be installed on a phone, and the app itself offers it. The rules of 22 December asked for separate reviewers
-on another model; their round (docs/dev/reviews/RV121b.md) led to a rule of its own for imports and many smaller fixes, and
-every reviewer of the last looks would release it.
+**1.3, phase 1 (research and plan).** Two aims lead it: progress that comes faster where it is slow today, and a mix of
+exercises that the player chooses. Then the backlog (docs/dev/PLAN-v1.3-backlog.md) and what the ideas round brings.
+The rules of 24 December 2026 (reviews per step, fixes that must not create new problems, docs/dev/USAGE.md) hold for all
+of 1.3; nothing of the older way is mixed in.
 
-New in 1.2.1: Settings > Earshot as an app (js/core/install.js, js/ui/screens/install.js), one offer after two finished
-sessions, notices only between sessions and none while one waits, a safe Update now (js/core/pwa.js, `stop` in sw.js), the
-phone's Back (js/core/backkey.js: one history entry per step back, added only after what browsers take for a tap), `?app` as
-the link from outside (js/core/router.js), records that went separate ways (js/core/store-import.js: an import, and a tab
-that has not met one yet; the mark `imp` in the learner's record).
+**1.2.1 is finished on `build` (app code and release files at f309c03) and is not live.** 1.2.0 is live on `main` (fa74bc2).
+Unless it is released on its own first, 1.2.1 ships inside 1.3. What it holds: Settings > Earshot as an app
+(js/core/install.js, js/ui/screens/install.js), one offer after two finished sessions, a safe Update now (js/core/pwa.js,
+`stop` in sw.js), the phone's Back (js/core/backkey.js), `?app` (js/core/router.js), records that went separate ways
+(js/core/store-import.js, the mark `imp`). Release day steps for it alone: move the two dates in docs/guide/guide.html and
+rebuild the guide; fast-forward `main`; check the live About (1.2.1) and `?app`; the post docs/dev/announcement-1.2.1.md.
 
 ## In progress
-- Nothing. After the yes, the release day steps:
-  1. If it is not 22 December 2026 (UTC): move the two dates in docs/guide/guide.html, rebuild the guide, commit (the guide
-     is not in sw.js, so nothing else changes).
-  2. `git fetch`; fast-forward `main` to `build` from a clean push worktree; watch the Pages run (Actions list on the
-     website, or the live About with WebFetch).
-  3. Check the live About (Version 1.2.1) and `?app`; send the post (docs/dev/announcement-1.2.1.md) with the picture.
-  4. The checklist page (link in BRIEF.md) is for right after the release: installing works only on the live site. Copy the
-     owner's answers into BRIEF.md word for word.
+- Research round of 1.3, four agents, notes outside the repository first:
+  A speed study on the real engine (docs/research/v1.3/R22-speed.md, tests/sim/speed.mjs); B research on pace, dose and
+  choice (docs/research/v1.3/R23-pace-dose-choice.md); C ideas for progress; D ideas for the mix and what is missing.
+- After them: docs/dev/PLAN-v1.3.md, the plan check, the plan message, then the build without a stop.
 
 ## Last verified
 - f309c03 (release commit, clean worktree): unit 674/674 with --release; pwa.py 70/70, pwa_install 275/275, pwa_upgrade 10/10,
@@ -35,9 +31,9 @@ that has not met one yet; the mark `imp` in the learner's record).
   from 1.2.0 how the surprises sound.
 
 ## Next three steps
-1. The owner's yes, then the release day steps; the owner's phone checks go into BRIEF.md.
-2. Plan 1.3 from docs/dev/PLAN-v1.3-backlog.md (C-01 to C-17) when the owner asks, with the plan check the rules now ask for.
-3. Tell Machi's maintainer chat (the owner knows): Machi 2.0.1 closes on the second Back in a row.
+1. Read the four notes, decide the scope, write docs/dev/PLAN-v1.3.md with acceptance checks and DECISIONS lines.
+2. Plan check by a reviewer who did not write it; fix; send the plan message; go on without waiting.
+3. Contracts for the builders (engine, screens, game), checked before the first builder starts.
 
 ## Rules that outlive the release
 - The offline file leaves out the web-only packs (conversation2, music, scenes, rooms2) and says so; size warning 32.0 MB.
