@@ -110,6 +110,14 @@ def longterm_suite(c, browser, base):
         open_screen(p, base, 'progress')
         nch = p.locator('.g-chart').count()
         c.ok(nch >= 4, 'long-term %s: progress charts (%d)' % (tag, nch))
+        # C-18 (1.3): an estimate beyond the hardest step stays inside its chart (it ran over the title and the card above)
+        out = p.evaluate('''() => [...document.querySelectorAll('.g-chart')].filter(f => {
+          const g = [...f.querySelectorAll('.gc-grid')].map(l => +l.getAttribute('y1')), lo = Math.min(...g) - 0.5, hi = Math.max(...g) + 0.5;
+          const ys = [...f.querySelectorAll('.gc-line, .gc-band')].flatMap(l => l.getAttribute('points').trim().split(/\\s+/).map(q => +q.split(',')[1]))
+            .concat([...f.querySelectorAll('.gc-dot')].map(d => +d.getAttribute('cy')));
+          return ys.some(y => y < lo || y > hi);
+        }).map(f => f.getAttribute('data-chart'))''')
+        c.eq(out, [], 'long-term %s: every line and band stays inside its chart' % tag)
         c.ok(p.locator('[data-milestones] li').count() >= 1, 'long-term %s: milestones listed' % tag)
         overflow = p.evaluate("() => document.documentElement.scrollWidth - innerWidth")
         c.ok(overflow <= 1, 'long-term %s: no horizontal scroll on progress (%s px)' % (tag, overflow))

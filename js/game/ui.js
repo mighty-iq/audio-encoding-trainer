@@ -30,7 +30,8 @@
     if (hi - lo < unitStep) { hi = lo + unitStep; }
     if (d.kind === 'ord') { lo = Math.max(lo, dir > 0 ? d.min : -d.max); hi = Math.min(hi, dir > 0 ? d.max : -d.min); if (hi <= lo) hi = lo + 1; }
     function X(t) { return r2(L + (t - t0) / Math.max(1, t1 - t0) * pw); }
-    function Y(v) { return r2(T + (hi - v) / (hi - lo) * ph); }
+    // C-18: an ordinal dial's estimate can lie beyond its hardest step; the line then runs along the edge of the chart
+    function Y(v) { return r2(T + (hi - Math.max(lo, Math.min(hi, v))) / (hi - lo) * ph); }
     var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', tabindex: '0', 'aria-label': (o.title || d.label) + ': ' + pts.length + ' points, latest ' + label(pts[pts.length - 1].y) + '. Arrow keys step through them.' });
     var step = unitStep, nTicks = Math.round((hi - lo) / step);
     while (nTicks > 5) { step *= 2; nTicks = Math.round((hi - lo) / step); }
