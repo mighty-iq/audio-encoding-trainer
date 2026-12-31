@@ -98,6 +98,23 @@
     if (P && typeof P.today === 'function') { try { var t = P.today(exId); if (t) return t; } catch (e) { report('today', e); } }
     return { ex: exId, scored: 0, heard: 0, amount: null, reached: false, none: true };
   }
+  /** What the planner is asked with, for Home's preview and for Start alike (contracts 1.3, K5): the one place that builds
+      these options, so the plan Home shows is the plan Start plays. The learner is first brought in step with the store
+      (another tab may have trained). o: {mode (one session in that mode), only: [exId] (Storm's own list), now}.
+      Never an rng: the planner draws from the player's seed and the training day. */
+  function planOptions(o) {
+    o = o || {};
+    var P = ES.core.store.peek, S = ES.ui.session, en = E();
+    if (S && typeof S.syncLearner === 'function' && !ES.ui.inSet) S.syncLearner();
+    var st = P('profile').settings || {}, mode = typeof o.mode === 'string' && o.mode ? o.mode : st.mode || 'edge', now = o.now || Date.now();
+    var avail = (en.exercises || Object.keys(en.items || {})).filter(runnable), M = en.planner && en.planner.MINUTES;
+    if (Array.isArray(o.only) && o.only.length) { var own = avail.filter(function (x) { return o.only.indexOf(x) >= 0; }); if (own.length) avail = own; }
+    var out = { mode: mode, minutes: st.sessionMin || (M ? M.def : 20), now: now, log: P('log'), available: avail, lab: labInfo(), headphones: !!st.headphones,
+      mix: en.mix ? en.mix.of(st) : null, skip: S && typeof S.skipped === 'function' ? S.skipped(now) : [] };
+    // Free mode trains one exercise: the picked one (Settings, RV C06), else the first with the trial view
+    if (mode === 'free') out.exId = st.free && st.free.exId && avail.indexOf(st.free.exId) >= 0 ? st.free.exId : avail.filter(function (x) { return exInfo(x).view !== 'custom'; })[0];
+    return out;
+  }
   function needsTutorial(exId) {
     var info = exInfo(exId), steps = info.tutorial && info.tutorial.steps;
     if (!steps || !steps.length) return false;
@@ -133,6 +150,12 @@
   function recOf(trial, result, focusLevel) {
     var rec = { correct: !!result.correct, prop: +result.prop || 0, intrusions: result.intrusions | 0, focus: trial.setting && trial.setting.focus || '', level: focusLevel(trial),
       slots: (trial.question && trial.question.slots && trial.question.slots.length) || 1 };
+    // 1.3 (K15), for what the set held and its staircase: the trial's whole setting, whether it was an easy one on purpose
+    // (a warm-up or an easy trial between hard ones), the dial pushed beside the first
+    var st = trial.setting || {};
+    if (st.dials && typeof st.dials === 'object') { rec.dials = {}; Object.keys(st.dials).forEach(function (k) { if (typeof st.dials[k] === 'number' && isFinite(st.dials[k])) rec.dials[k] = st.dials[k]; }); }
+    if (st.warmup || st.anchor) rec.easy = true;
+    if (typeof st.second === 'string' && st.second) rec.second = st.second;
     if (result.aside) rec.aside = true;
     if (result.isCatch) rec.notThere = true;
     if (result.again) rec.again = true;
@@ -150,5 +173,5 @@
 
   ES.ui.sessionInfo = { NAMES: NAMES, pathPlace: pathPlace, flowOk: flowOk, engineReady: engineReady, runnable: runnable, audioData: audioData,
     realAvailable: realAvailable, exInfo: exInfo, labInfo: labInfo, focusLevel: focusLevel, levelText: levelText, pbText: pbText,
-    fallbackEntry: fallbackEntry, planCopy: planCopy, rowOf: rowOf, today: today, needsTutorial: needsTutorial, m4Out: m4Out, recOf: recOf };
+    fallbackEntry: fallbackEntry, planCopy: planCopy, planOptions: planOptions, rowOf: rowOf, today: today, needsTutorial: needsTutorial, m4Out: m4Out, recOf: recOf };
 })(window.ES, window);
