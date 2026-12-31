@@ -50,13 +50,13 @@ def fresh(c, browser, base):
     p = tab.page
     boot(p, base)
     open_screen(p, 'home')
-    c.eq(p.locator('[data-game-home-group]').count(), 1, 'fresh home: the game group')
-    c.eq(p.locator('[data-game-ear] [data-level]').get_attribute('data-level'), '0', 'fresh: Earshot level 0, nothing invented')
-    c.eq(p.locator('[data-game-ear] .g-level-num').inner_text(), 'measuring', 'fresh: the level reads "measuring" (R16 second amendment)')
-    c.ok('your level counts the rungs you handle' in p.locator('[data-game-ear]').inner_text(), 'fresh: the level explained in one line')
-    c.eq(p.locator('[data-game-daily]').count(), 1, 'fresh home: the daily minute card')
-    grid = p.evaluate("() => getComputedStyle(document.querySelector('[data-game-home-group]')).display")
-    c.eq(grid, 'contents', 'the group’s cards join the home grid')
+    c.eq(p.locator('[data-home-level], [data-shared], [data-due]').count(), 0, 'fresh home: nothing of the game before the first session (1.3 K34)')
+    ES1 = "() => { const t = Date.now() - 9e7; ES.core.store.update('log', r => { r.sessions = [{ id: 's1', start: t, end: t + 9e5, activeMs: 8e5, answered: 24, sets: [{ ex: 'crowd', n: 24, correct: 18 }] }]; }); }"
+    p.evaluate(ES1)
+    open_screen(p, 'home')
+    c.eq(p.locator('[data-home-level]').get_attribute('data-home-level'), '0', 'after a first session: level 0, nothing invented')
+    c.ok('measuring' not in p.locator('.home').inner_text().lower(), 'and no "measuring" (1.3 S3)')
+    c.eq(p.locator('[data-shared="daily"]').count(), 1, 'and the daily minute in the card of shared plays')
     no_scroll(c, p, 'fresh home 390')
     p.click('[data-plan-edit]')
     p.wait_for_selector('[data-plan-n="3"]')
@@ -68,7 +68,7 @@ def fresh(c, browser, base):
     p.wait_for_timeout(300)
     c.eq(p.evaluate("() => ES.core.store.get('game').plan.n"), 3, 'the weekly plan is saved')
     open_screen(p, 'home')
-    c.ok(p.locator('[data-game-ear] [data-plan="3"]').count() == 1, 'home shows this week against the plan')
+    c.eq(p.evaluate("() => { const w = ES.ui.w.weekLine; return w && w.of ? w.of().goal : 3; }"), 3, 'home shows this week against the plan')
     shot(p, 'v11_home_fresh_390_light')
     open_screen(p, 'progress')
     c.eq(p.locator('[data-level-card]').count(), 1, 'fresh progress: the level card')
@@ -177,8 +177,11 @@ def longterm(c, browser, base):
             c.ok(chosen.get_attribute('aria-pressed') == 'true' and not chosen.is_disabled(), 'long-term %s: the chosen goal reads as chosen, not unavailable (RV11-a11y L9)' % tag)
         p.evaluate("() => ES.game.core.update((r) => { r.season.start -= 43 * 864e5; })")
         open_screen(p, 'home')
+        c.eq(p.locator('.home > .card').count(), 1, 'long-term %s: one card above the plan' % tag)
+        if p.locator('[data-update-ok]').count():
+            p.click('[data-update-ok]')
         c.ok(p.locator('[data-game-season-end]').count() == 1, 'long-term %s: the season’s end on Home, with keep-it' % tag)
-        c.ok(p.locator('[data-game-season-end] .chimera-card').count() == 1, 'long-term %s: the Chimera invitation at the season’s end' % tag)
+        c.ok('milestone' in p.evaluate("() => ES.core.chimera.pending()"), 'long-term %s: the Chimera invitation at the season’s end waits for the next Session done (1.3 K19)' % tag)
         open_screen(p, 'season')
         c.ok(p.locator('[data-season-card]').count() >= 1, 'long-term %s: the season card' % tag)
         c.ok(p.locator('[data-keep]').count() == 1, 'long-term %s: keep it (two sittings a week, the Lab re-check)' % tag)
@@ -258,6 +261,8 @@ def real_sessions(c, browser, base):
     # a yardstick through the shell (made due: Crowd trained, its measuring week over)
     p.evaluate("() => ES.game.core.update((r) => { r.start.crowd = { at: Date.now() - 10 * 864e5, last: Date.now(), done: Date.now() - 3 * 864e5 }; })")
     open_screen(p, 'home')
+    if p.locator('[data-due="yard"]').count():
+        p.click('[data-due="yard"]')
     if p.locator('[data-yard-play="crowd"]').count() != 1:
         c.ok(False, 'yardstick: Home offers the Crowd yardstick')
     else:

@@ -69,7 +69,7 @@ def fresh_suite(c, browser, base):
     c.eq(p.locator('.g-chart').count(), 0, 'fresh progress: no chart')
     shot(p, 'progress_fresh_390_light')
     open_screen(p, base, 'home')
-    c.eq(p.locator('[data-game-home]').count(), 1, 'home shows the game card')
+    c.eq(p.locator('[data-shared]').count(), 0, 'home of a new player: the plan and the list only (1.3 K34)')
     shot(p, 'home_fresh_390_light')
     mine, other = game_errors(tab)
     c.ok(not mine, 'fresh: no errors from js/game', mine)
@@ -173,7 +173,7 @@ def longterm_suite(c, browser, base):
             c.ok(len(lines) == 7 and sum(1 for x in lines if x.startswith('Milestone:')) == 2 and 'And 2 more milestones in Progress.' in lines,
                  'news block: at most two milestones, then a count (P2)', lines)
             open_screen(p, base, 'home')
-            c.eq(p.locator('[data-game-home]').count(), 1, 'home shows the game card (long-term)')
+            c.eq(p.locator('[data-shared]').count(), 3, 'home shows the shared plays (long-term)')
             shot(p, 'home_long_' + tag)
         mine, other = game_errors(tab)
         c.ok(not mine, 'long-term %s: no errors from js/game' % tag, mine)
