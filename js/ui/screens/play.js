@@ -178,6 +178,8 @@
             try { if (typeof v.dropEvents === 'function') v.dropEvents(); } catch (e) { reportErr(e); }
           } });
         },
+        // 1.3 K20: after a right answer the next trial is drawn and its sound made while the player reads "Right"
+        onWait: function () { var t = null; try { t = sess.drawAhead(); } catch (e) { reportErr(e); } if (t && ES.ui.trialView.early) ES.ui.trialView.early(t); },
         onTense: function (v, t) { sess.tense(t, v); } });
       cur.view = view;
       view.done.then(function (out) {

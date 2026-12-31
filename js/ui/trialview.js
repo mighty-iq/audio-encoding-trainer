@@ -1,7 +1,8 @@
 /* ES.ui.trialView.run(host, cfg) — one closed-set trial (PLAN §6 trial anatomy):
    field picture → the sound, rendered first and played once → answer panel → feedback (✓/✕ with words, which
    voice a wrong pick came from) → replays (target alone, then the mix) → Next. A right answer moves on by
-   itself after cfg.autoMs; a wrong one waits for Next. Nothing on screen changes while sound plays: the status
+   itself RIGHT_MS after it (after a replay that played by itself, 1.3 plan P5a), a touch or a key holds it; a wrong
+   one waits for Next. Nothing on screen changes while sound plays: the status
    line is set before playback, toasts wait (ES.ui.quiet) and store writes wait (store.hold).
    1.0.1, plan A2 core (M0.4): hear first, then choose. The answer options stay out of sight, their space kept,
    until the trial's sound has ended (and for Echo's question.delayMs after it); replays never hide them again.
@@ -14,11 +15,14 @@
            autoMs, nextLabel, nextLabelFor?(result), answerNote ('' for none), foilWords?, autoReplays?(result)→[idx], cue?,
            replaysIfRight? (false: no replay keys after a fully right answer),
            between?(result, trial)→element|null (1.2: shown at the end of the feedback, between trials),
-           onTense?(value 1–3, trial) (1.2 C3: the one-tap tension label after an event trial) }
+           onTense?(value 1–3, trial) (1.2 C3: the one-tap tension label after an event trial),
+           onWait?() (1.3 K20: the wait after a right answer has begun; the shell draws the next trial meanwhile) }
    → { done: Promise<{result, response, trial}|{skipped}|{aborted}>, pause(), resume(), abort(), state() }
    Optional exercise hooks (requests from exA; all guarded): ES.ex[id].prepare(trial) → trial at the start;
    trial.prime = {text, ms} shows the words for ≥ 1 s before playback (static during it); ES.ex[id].review(trial,
    result) → {text, words, auto:[replay index]} replaces the generic lines and plays those replays in order.
+   early(trial) (1.3 K20): prepares a trial that run() will get next and starts its sound's render, so the next voice
+   does not wait for it. Nothing plays and nothing shows.
    Sound helpers (render with the trial's seed, play once, time-outs): js/ui/trialaudio.js.
    1.1 M4 (CONTRACTS-v1.1 §8): the answer area is ES.ui.answerBox — typed lines (question.mode 'type'), "Tap instead",
    "Not there" and "I didn't catch it" (the same mix with the voice louder plays once, state 'again', then the answer
@@ -31,7 +35,11 @@
   // Words first, then the same mix: a written word came about 1 s before each degraded word in Sohoglu & Davis
   // (2016), and text any time before word onset helped equally (Sohoglu et al. 2014; docs/research R2 §3.3).
   var WORDS_LEAD_MS = 1000;
+  // After a fully right answer the next trial comes after this long (plan P5a: a third of a session went to feedback and
+  // replays, R22 §2.3). Before 1.3: 2 to 5 s, by the words on screen.
+  var RIGHT_MS = 900, STAY_HINTS = 3, stayHints = 0;
   var isDemo = TA.isDemo, replaySpec = TA.replaySpec;
+  var ahead = typeof WeakMap === 'function' ? new WeakMap() : null;       // trial → {trial, buf}: drawn during the wait
 
   function hold() { if (ES.core.store && ES.core.store.hold) ES.core.store.hold(); }
   function release() { if (ES.core.store && ES.core.store.release) ES.core.store.release(); }
@@ -40,9 +48,22 @@
     if (ES._keepError) ES._keepError({ at: Date.now(), kind: 'trial', msg: String(e && e.message || e), stack: String(e && e.stack || '').slice(0, 800) });
   }
 
-  function run(host, cfg) {
-    var trial = cfg.trial, X = trial && ES.ex[trial.ex];
+  function prepared(trial) {
+    var X = trial && ES.ex[trial.ex];
     if (X && typeof X.prepare === 'function') { try { trial = X.prepare(trial) || trial; } catch (e) { report(e); } }
+    return trial;
+  }
+  function early(trial) {
+    if (!trial || !ahead || ahead.has(trial)) return;
+    var t = prepared(trial), p = null;
+    try { p = TA.render(t, null); } catch (e) { return; }
+    p.then(null, function () { /* run() renders it again and says what went wrong */ });
+    ahead.set(trial, { trial: t, buf: p });
+  }
+
+  function run(host, cfg) {
+    var pre = ahead && cfg.trial ? ahead.get(cfg.trial) : null, trial = pre ? pre.trial : prepared(cfg.trial), X = trial && ES.ex[trial.ex];
+    if (pre) ahead.delete(cfg.trial);
     var mode = cfg.mode || 'set', q = trial.question || { slots: [] }, words = Object.assign({}, FOIL_WORDS, cfg.foilWords || {});
     var primed = false, primeT = null, holdT = null, needsHold = false, needsReveal = false, listenPauses = 0, replayTok = 0, voided = false;
     // Echo: question.delayMs keeps the options out of sight for a delay after the sound too (seeing them would cue
@@ -84,7 +105,11 @@
     function get(which) {
       if (which != null && !isDemo(trial) && replaySpec(trial, which) === trial.audio) which = null;  // replaying the stimulus itself
       var k = which == null ? 'main' : 'r' + which;
-      if (!cache[k]) cache[k] = TA.withTimeout(TA.render(trial, which), TA.renderMs());
+      if (!cache[k]) {
+        var first = which == null && pre ? pre.buf.then(null, function () { return TA.render(trial, null); }) : TA.render(trial, which);
+        if (which == null) pre = null;                          // once: a pause or a dropped surprise renders it again
+        cache[k] = TA.withTimeout(first, TA.renderMs());
+      }
       return cache[k];
     }
     function playBuf(buf, onEnd) {
@@ -320,20 +345,24 @@
       // FRESH-12 L6: an event trial's timeline and tip are its lesson, so after one the set waits for Next
       var evHold = body.classList.contains('has-ev');
       playSeq(auto, ww >= 0 ? null : rv && rv.words ? 'Again, with the words…' : 'Listen again…', function () {
-        if (ok && mode === 'set' && cfg.autoNext !== false && !waitForMe() && !evHold) { autoT = setTimeout(next, cfg.autoMs || readMs()); holdOnTouch(); }
+        if (ok && mode === 'set' && cfg.autoNext !== false && !waitForMe() && !evHold) {
+          autoT = setTimeout(next, cfg.autoMs || (result.aside && result.aside.say ? readMs() : RIGHT_MS)); holdOnTouch();
+          if (!cfg.autoMs && stayHints < STAY_HINTS) { stayHints++; status.textContent = fine() ? 'Next one in a moment. A click or a key keeps this one.' : 'Next one in a moment. A tap keeps this one.'; }
+          if (typeof cfg.onWait === 'function') setTimeout(function () { if (!aborted && state === 'feedback') { try { cfg.onWait(); } catch (e) { report(e); } } }, 0);
+        }
         else if (nextBtn) U.focus(nextBtn);
       });
     }
-    /** fix3-ui (FRESH-A L9, RV11-a11y M5): after a right answer the set moves on once the feedback could be read (about
-        1.2 s plus 0.22 s a word, 2–5 s); a tap or key on the trial holds it until Next; Settings › "Wait for me after
-        each answer" turns the moving on off. */
+    /** A right answer whose feedback says something to read (an answer set aside as too fast) stays as long as its words
+        take: about 1.2 s plus 0.22 s a word, 2–5 s (fix3-ui: FRESH-A L9, RV11-a11y M5). A tap or key on the trial holds
+        it until Next; Settings › "Wait for me after each answer" turns the moving on off. */
     function readMs() { var w = String(fb.textContent || '').split(/\s+/).filter(Boolean).length; return Math.max(2000, Math.min(5000, 1200 + 220 * w)); }
     function waitForMe() { try { var p = ES.core.store.peek('profile'); return !!(p && p.settings && p.settings.waitNext); } catch (e) { return false; } }
     function holdOnTouch() {
       function hold(e) {
         win.document.removeEventListener('pointerdown', hold, true); win.document.removeEventListener('keydown', hold, true);
         if (!autoT || (e && e.target && e.target.closest && e.target.closest('[data-next]'))) return;
-        cancelAuto(); status.textContent = 'Waiting for you: tap Next.';
+        cancelAuto(); status.textContent = fine() ? 'It waits for you now. Next or Enter goes on.' : 'It waits for you now. Tap Next to go on.';
         if (nextBtn) U.focus(nextBtn);
       }
       win.document.addEventListener('pointerdown', hold, true); win.document.addEventListener('keydown', hold, true);
@@ -509,6 +538,6 @@
     tinyRO.observe(el);
   }
 
-  ES.ui.trialView = { run: run, renderAudio: TA.render, FOIL_WORDS: FOIL_WORDS, WORDS_LEAD_MS: WORDS_LEAD_MS,
+  ES.ui.trialView = { run: run, early: early, RIGHT_MS: RIGHT_MS, renderAudio: TA.render, FOIL_WORDS: FOIL_WORDS, WORDS_LEAD_MS: WORDS_LEAD_MS,
     supports: { delay: true, prime: true, review: true, afterSound: true, withWords: true, type: true, notThere: true, again: true, aside: true } };
 })(window.ES, window);

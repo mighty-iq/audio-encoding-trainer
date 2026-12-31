@@ -190,6 +190,14 @@
     }
     return finishTrial(t, seed, set);
   }
+  /** 1.3 K20: the next trial, drawn during the wait after a right answer. It stays pending, so leaving charges nothing.
+      Null where the set is over, a listen-only block comes first, or the set does not run through the engine's flow. */
+  function drawAhead() {
+    var set = currentSet(), F = E().flow;
+    if (!set || set.finished || set.demo || !set.sc || set.sc.pending || typeof set.plan.make === 'function' || set.results.length >= set.n) return null;
+    if (typeof F.listenDue === 'function' ? F.listenDue(set.sc) : set.lastOut && set.lastOut.listen) return null;
+    return makeTrial();
+  }
   function finishTrial(t, seed, set) {
     if (t.seed == null) t.seed = seed;
     if (!t.ex) t.ex = set.exId;
@@ -416,6 +424,9 @@
       if (V && typeof V.stop === 'function') { try { V.stop(sc); } catch (e) { report('events.stop', e); } }
       else { sc.set.ev.at = {}; sc.set.ev.stopped = true; }
     }
+    // a trial drawn during the wait may already hold a surprise: another one comes in its place (K20)
+    var nx = sc && sc.pending, shown = ES.ui.trialView && ES.ui.trialView.current && ES.ui.trialView.current.trial;
+    if (nx && nx !== shown && nx.meta && nx.meta.ev && typeof E().flow.skip === 'function') { try { E().flow.skip(sc, { free: true, bad: [] }); } catch (e) { report('flow.skip', e); } }
     if (set) set.evStopped = true;
     if (!S.evOff) { S.evOff = true; persist(); }
   }
@@ -474,7 +485,7 @@
   ES.hooks.on('app:ready', function () { syncLearner(); restore(); });
 
   ES.ui.session = { supports: { plan: true, make: true, pin: true, learn: true, resume: true, flow: true, mode: true }, active: active, state: state, start: start, pauseEvents: pauseEvents, eventsOff: eventsOff, tense: tense,
-    beginSet: beginSet, afterTutorial: afterTutorial, currentSet: currentSet, exInfo: exInfo, makeTrial: makeTrial, scorer: scorer,
+    beginSet: beginSet, afterTutorial: afterTutorial, currentSet: currentSet, exInfo: exInfo, makeTrial: makeTrial, drawAhead: drawAhead, scorer: scorer,
     plainScorer: plainScorer, record: record, skipTrial: skip, skip: skip13, skipped: skipped, replaceTrial: replaceTrial, levelText: levelText, finishSet: finishSet,
     endSetEarly: endSetEarly, next: next, finish: finish, failKind: failKind, abandon: abandon, resume: resume, restore: restore, persist: persist,
     runnable: runnable, engineReady: engineReady, needsTutorial: needsTutorial, realAvailable: realAvailable, syncLearner: syncLearner,
