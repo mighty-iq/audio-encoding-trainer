@@ -79,7 +79,7 @@ def holds(h, c):
     c.eq(pg.evaluate("() => document.querySelector('.trial-body').getAttribute('data-state')"), 'feedback', '"Wait for me" waits after a right answer too')
     # a surprise drawn ahead does not play once the surprises are stopped
     r = pg.evaluate("""() => { const S = ES.ui.session, set = S.currentSet(); ES.core.store.update('profile', p => { p.settings.waitNext = false; });
-      if (!set.sc.pending) S.drawAhead(); const p = set.sc.pending; if (!p) return 'none'; p.meta.ev = { list: [{ kind: 'x' }] }; const was = p.seed;
+      if (set.sc.pending) ES.engine.flow.skip(set.sc, { free: true, bad: [] }); S.drawAhead(); const p = set.sc.pending; if (!p) return 'none'; p.meta.ev = { list: [{ kind: 'x' }] }; const was = p.seed;
       S.pauseEvents(); const q = set.sc.pending; return !q || q.seed !== was ? 'dropped, ' + set.sc.replaced : 'kept'; }""")
     c.eq(r, 'dropped, 0', 'Stop drops a trial drawn ahead with a surprise, at no charge')
     c.eq([e['text'] for e in tab.errors], [], 'no page errors')

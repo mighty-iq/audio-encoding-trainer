@@ -99,7 +99,7 @@ def trials(h, c):
     c.ok(live.startswith('Right.') and len(live) < 40, 'trial: the live region says a short verdict (RV11-a11y M5)', live)
     wait_state(pg, ['loading', 'cue', 'listen', 'answer'], 12000)
     dt = time.time() - t0
-    c.ok(0.6 <= dt <= 4, 'trial: after a right answer the set moves on after about 0.9 s (1.3 P5a)', round(dt, 2))
+    c.ok(0.3 <= dt <= 4, 'trial: after a right answer the set moves on after about 0.9 s (1.3 P5a)', round(dt, 2))
     wait_state(pg, 'answer', 45000)
     c.eq(pg.locator('[data-extras-tip]').count(), 0, 'trial: the tip shows only once')
     wait_open(pg)

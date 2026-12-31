@@ -178,6 +178,8 @@
       t = set.plan.make(i, { mode: S.mode, set: set.plan, index: i, results: set.results.slice(), headphones: !!settings().headphones });
       if (!t) return null;
     } else if (set.sc) {
+      if (set.ahead && !noLearn(set) && ES.ui.surprise && !ES.ui.surprise.on()) calmAhead(set);     // switched off in Settings meanwhile
+      set.ahead = null;
       var drawn = !set.sc.pending;
       t = set.sc.pending || E().flow.next(set.sc);    // an aborted trial stays pending, so it is shown again, not re-drawn
       if (!t) return null;
@@ -201,11 +203,19 @@
   }
   /** 1.3 K20: the next trial, drawn during the wait after a right answer. It stays pending, so leaving charges nothing.
       Null where the set is over, a listen-only block comes first, or the set does not run through the engine's flow. */
+  /** A trial drawn ahead with a surprise, after the surprises were stopped or switched off: another one comes in its place at
+      no charge; in a fixed set, whose sounds are the same for everyone, it stays and loses the surprise. */
+  function calmAhead(set) {
+    var sc = set && set.sc, t = sc && sc.pending;
+    if (!t || set.ahead !== t || !t.meta || !t.meta.ev) return;
+    set.ahead = null;
+    try { if (noLearn(set)) ES.ui.trialView.stripEvents(t); else E().flow.skip(sc, { free: true, bad: [] }); } catch (e) { report('flow.skip', e); }
+  }
   function drawAhead() {
     var set = currentSet(), F = E().flow;
     if (!set || set.finished || set.demo || !set.sc || set.sc.pending || typeof set.plan.make === 'function' || set.results.length >= set.n) return null;
     if (typeof F.listenDue === 'function' ? F.listenDue(set.sc) : set.lastOut && set.lastOut.listen) return null;
-    return makeTrial();
+    return (set.ahead = makeTrial());
   }
   function finishTrial(t, seed, set) {
     if (t.seed == null) t.seed = seed;
@@ -434,8 +444,7 @@
       else { sc.set.ev.at = {}; sc.set.ev.stopped = true; }
     }
     // a trial drawn during the wait may already hold a surprise: another one comes in its place (K20)
-    var nx = sc && sc.pending, shown = ES.ui.trialView && ES.ui.trialView.current && ES.ui.trialView.current.trial;
-    if (nx && nx !== shown && nx.meta && nx.meta.ev && typeof E().flow.skip === 'function') { try { E().flow.skip(sc, { free: true, bad: [] }); } catch (e) { report('flow.skip', e); } }
+    calmAhead(set);
     if (set) set.evStopped = true;
     if (!S.evOff) { S.evOff = true; persist(); }
   }

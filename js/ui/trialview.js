@@ -61,6 +61,16 @@
     ahead.set(trial, { trial: t, buf: p });
   }
 
+  /** Take the surprises (and the talkers' reaction) out of every sound of a trial; a sound made ahead is made again. */
+  function stripEvents(trial) {
+    var specs = [trial.audio, trial.question && trial.question.again && trial.question.again.audio];
+    Object.keys(trial.coping || {}).forEach(function (k) { specs.push(trial.coping[k] && trial.coping[k].audio); });
+    ((trial.feedback && trial.feedback.replays) || []).forEach(function (r) { specs.push(r && r.audio); });
+    specs.forEach(function (a) { if (a && typeof a === 'object') { delete a.events; delete a.react; } });
+    if (ahead) ahead.delete(trial);
+    try { Object.defineProperty(trial, '_evDropped', { value: true, configurable: true, writable: true, enumerable: false }); } catch (e) { /* frozen */ }
+  }
+
   function run(host, cfg) {
     var pre = ahead && cfg.trial ? ahead.get(cfg.trial) : null, trial = pre ? pre.trial : prepared(cfg.trial), X = trial && ES.ex[trial.ex];
     if (pre) ahead.delete(cfg.trial);
@@ -504,12 +514,8 @@
           feedback replays) loses its events and the talkers' reaction, the render cache is dropped so the resume renders
           it again, and the feedback draws no timeline for a sound that did not play (trial._evDropped). */
       dropEvents: function () {
-        var specs = [trial.audio, trial.question && trial.question.again && trial.question.again.audio];
-        Object.keys(trial.coping || {}).forEach(function (k) { specs.push(trial.coping[k] && trial.coping[k].audio); });
-        ((trial.feedback && trial.feedback.replays) || []).forEach(function (r) { specs.push(r && r.audio); });
-        specs.forEach(function (a) { if (a && typeof a === 'object') { delete a.events; delete a.react; } });
-        cache = {};
-        try { Object.defineProperty(trial, '_evDropped', { value: true, configurable: true, writable: true, enumerable: false }); } catch (e) { /* frozen */ }
+        stripEvents(trial);
+        cache = {}; pre = null;
         return true;
       },
       /** When the answers opened (ms since the epoch; 0 before): the start of the response time (M4, plan A7). */
@@ -541,6 +547,6 @@
     tinyRO.observe(el);
   }
 
-  ES.ui.trialView = { run: run, early: early, RIGHT_MS: RIGHT_MS, renderAudio: TA.render, FOIL_WORDS: FOIL_WORDS, WORDS_LEAD_MS: WORDS_LEAD_MS,
+  ES.ui.trialView = { run: run, early: early, stripEvents: stripEvents, RIGHT_MS: RIGHT_MS, renderAudio: TA.render, FOIL_WORDS: FOIL_WORDS, WORDS_LEAD_MS: WORDS_LEAD_MS,
     supports: { delay: true, prime: true, review: true, afterSound: true, withWords: true, type: true, notThere: true, again: true, aside: true } };
 })(window.ES, window);

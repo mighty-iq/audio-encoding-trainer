@@ -132,7 +132,7 @@ def longterm(c, browser, base):
         lv = p.evaluate("() => ES.game.marks.level(ES.core.store.get('game'), Date.now() + 864e5)")
         c.ok(lv['level'] >= 1 and not lv['measuring'], 'long-term %s: rungs shown count (%s)' % (tag, {k: lv[k] for k in ('level', 'measuring')}))
         shown = p.evaluate("() => [...document.querySelectorAll('[data-ladder]')].reduce((a, e) => a + +e.dataset.shown, 0)")
-        c.eq(shown, lv['byFamily'].get('crowd', 0), 'long-term %s: the steps drawn for Crowd are the rungs the level counts there' % tag)
+        c.eq(shown, p.evaluate("() => ES.game.marks.tally(ES.core.store.get('game')).filter(x => x.kind === 'rung' && x.ex === 'crowd').length"), 'long-term %s: the steps drawn for Crowd are the rungs the level counts there' % tag)
         p.click('[data-level-rule] summary')
         p.wait_for_timeout(120)
         card = p.locator('[data-level-card]').inner_text()
