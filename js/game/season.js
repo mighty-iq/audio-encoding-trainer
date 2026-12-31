@@ -134,9 +134,9 @@
     if (!c) return '';
     var fam = Object.keys(c.families).map(function (ex) { return exName(ex) + ' ' + c.families[ex]; }).join(', ');
     return ['Earshot · Season ' + c.i + (opts.nickname ? ' · ' + opts.nickname : ''),
-      pl(c.marks, 'rung') + ' handled · Earshot level ' + c.level0 + ' → ' + c.level1,
+      pl(c.marks, 'new rung') + ' · Earshot level ' + c.level0 + ' → ' + c.level1,
       fam ? 'Rungs by exercise: ' + fam : null,
-      (c.voices ? pl(c.voices, 'new voice') + ' · ' : '') + (c.venues.length ? pl(c.venues.length, 'venue') + ' opened · ' : '') + (c.sittings !== null ? pl(c.sittings, 'sitting') : ''),
+      (c.voices ? pl(c.voices, 'new voice') + ' · ' : '') + (c.venues.length ? pl(c.venues.length, 'venue') + ' opened · ' : '') + (c.sittings !== null ? pl(c.sittings, 'session') : ''),
       c.goal ? 'Goal: ' + c.goal.text + ' (' + c.goal.have + ' of ' + c.goal.need + ')' : null,
       'Built by the Chimera community: ' + LINK].filter(Boolean).join('\n');
   }
@@ -154,8 +154,8 @@
   }
 
   var WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
-  /** "two sittings a week", from P.keepPerWeek (every number in a text matches the code). */
-  function keepWords() { var n = P.keepPerWeek; return (WORDS[n] || String(n)) + ' sitting' + (n === 1 ? '' : 's') + ' a week'; }
+  /** "two sessions a week", from P.keepPerWeek (every number in a text matches the code). */
+  function keepWords() { var n = P.keepPerWeek; return (WORDS[n] || String(n)) + ' session' + (n === 1 ? '' : 's') + ' a week'; }
 
   /* ---- 1.2: the season's event pool (R19 §8.5: a seasonal refresh of the event pool; novelty decays, R8 §5.1, and
      dishabituation wears off, R19 §2.2). Each season features POOL.kinds surprise kinds and POOL.places kinds of place

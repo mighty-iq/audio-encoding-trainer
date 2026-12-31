@@ -59,7 +59,7 @@
     kids.push(G.ui.sessionNotice('start a pressure run'));
     kids.push(el('h1', { class: 'h-mid' }, 'Pressure run'));
     // RV12-claims C12-09, FRESH-12 L15: a trial that cannot hold one at your level goes without (the summary counts them)
-    kids.push(el('p', { class: 'g-sub' }, 'One counted surprise set a day, at a target you pick: after the first two trials nearly every trial has a surprise. Pass it and it counts as a composure mark. Miss it and nothing is lost: try again tomorrow.'));
+    kids.push(el('p', { class: 'g-sub' }, 'One counted surprise set a day, at a target you pick: after the first two answers nearly every sound brings a surprise. Pass it and it counts as a composure mark. Miss it and nothing is lost: try again tomorrow.'));
     if (params && params.after) kids.push(verdict(st.last));
     if (!st.on || !st.ready) kids.push(closed(st));
     else {

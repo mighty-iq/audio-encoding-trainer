@@ -194,9 +194,9 @@
   }
   /** What the earshot number means, in words. */
   function meaning(cond, e) {
-    if (!e || e.status === 'none') return 'Not measured yet: play a set here and your number appears.';
+    if (!e || e.status === 'none') return 'No number yet: play a set here and it appears.';
     if (e.status === 'below') return 'Not within reach yet: even the easiest level here is still too hard. Your sessions start easier and build toward it.';
-    var d = K().dialDef(cond.ex, cond.dial), x = e.x, so = e.capped ? ' That is the hardest you have heard so far; it can grow as harder trials come.' : '';
+    var d = K().dialDef(cond.ex, cond.dial), x = e.x, so = e.capped ? ' That is the hardest you have heard so far; it can grow as harder ones come.' : '';
     // Crowd's top is 0 dB: the voices equally loud (one other voice) or about level (two or three; plan A1, R4)
     var tail = cond.ex === 'crowd' && cond.dial === 'tmr' ? ': ' + plainLevel(cond.ex, cond.dial, x, cond.pin) : '';
     if (e.status === 'beyond') return 'Even the hardest level here (' + K().levelText(cond.ex, d, x) + tail + ') goes right more than 7 times in 10.';
