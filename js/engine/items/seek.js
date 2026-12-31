@@ -333,9 +333,9 @@
     if (r.wk && typeof r.wk === 'object' && typeof r.wk.k === 'string' && num(r.wk.s) && r.wk.s >= 0) o.wk = { k: r.wk.k.slice(0, 10), s: Math.floor(r.wk.s) };
     o.ease = Math.min(o.ease, R.ease); o.miss = Math.min(o.miss, R.catchAfter - 1); o.fin = Math.min(o.fin, o.n);
     if (Array.isArray(r.h)) o.h = r.h.filter(function (x) { return Array.isArray(x) && x.length >= 5 && x.slice(0, 5).every(num); })
-      .map(function (x) { return x.slice(0, 7).map(function (v) { return num(v) ? v : 0; }); }).slice(-TR.HIST);
+      .map(function (x) { return x.slice(0, 7).map(function (v) { return num(v) ? v : 0; }); }).filter(function (x) { return x[4] || x[1] >= 5; }).slice(-TR.HIST);     // C-12: not the ones given up at the start
     if (Array.isArray(r.y)) o.y = r.y.filter(function (x) { return Array.isArray(x) && x.length >= 2 && num(x[0]) && num(x[1]); })
-      .map(function (x) { return x.slice(0, 3).map(function (v) { return num(v) ? v : 0; }); }).slice(-TR.YHIST);
+      .map(function (x) { return x.slice(0, 3).map(function (v) { return num(v) ? v : 0; }); }).filter(function (x) { return x[2] || x[1] >= 5; }).slice(-TR.YHIST);
     var w = r.weeks;
     if (w && typeof w === 'object') o.weeks = { on: w.on === true, goal: TR.GOALS.indexOf(w.goal) >= 0 ? w.goal : 60, since: typeof w.since === 'string' ? w.since.slice(0, 10) : '' };
     return o;
@@ -343,13 +343,21 @@
   function load(lr) { var t = lr && lr.state && lr.state.trace; return clean(t && t.seek) || fresh(); }
   function save(lr, st) { if (!lr || !lr.state) return; lr.state.trace = lr.state.trace && typeof lr.state.trace === 'object' ? lr.state.trace : {}; lr.state.trace.seek = st; }
   function isYard(n) { var Y = TR.YARD; return n === Y.first || (n > Y.first && (n - Y.first) % Y.every === 0); }
+  // given up with less than LEFT m of the line traced and never LEFT m away from it (the view's own rule for "still at the start ring");
+  // boards stored before 1.3 kept no path: there an unfinished one with an error under 0.05 m (contracts K26)
+  var LEFT = 0.6;
+  function notWalked(res) { return !res.finished && (typeof res.prog === 'number' ? res.prog * (res.len || 0) < LEFT && !((num(res.worst) ? res.worst : res.err) >= LEFT) : res.err < 0.05); }
   /** The record after a board: {st, notes:[{kind, …}]} (kinds: low, down, floor, corner, hold, catch, stall, yard). */
   function after(st0, board, res, now) {
     var st = clean(JSON.parse(JSON.stringify(st0 || fresh()))) || fresh(), R = TR.R, notes = [];
     st.at = now || st.at;
     if (board.practice) { if (res.finished) st.prac++; return { st: st, notes: notes }; }
     st.n++; st.ms += Math.max(0, res.ms || 0);
-    st.h.push([now || 0, Math.round(res.err * 100), board.ceil, board.corners, res.finished ? 1 : 0, board.yard ? 1 : 0, board.cue === 'muffle' ? 1 : 0]);
+    // 1.3 C-12: a board given up before the finger left the start is a miss without a tracking error to keep (about 0 m, which
+    // flattered the meter and could fake a gain between yardsticks): it enters neither the history nor the yardsticks
+    if (notWalked(res)) {
+      if (board.yard) return { st: st, notes: notes };
+    } else st.h.push([now || 0, Math.round(res.err * 100), board.ceil, board.corners, res.finished ? 1 : 0, board.yard ? 1 : 0, board.cue === 'muffle' ? 1 : 0]);
     if (st.h.length > TR.HIST) st.h.splice(0, st.h.length - TR.HIST);
     if (board.yard) {
       st.y.push([now || 0, Math.round(res.err * 100), res.finished ? 1 : 0]);

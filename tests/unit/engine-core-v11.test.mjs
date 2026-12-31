@@ -109,9 +109,12 @@ export const tests = [
   { name: 'B3: a level passed on two days and still passed after a night is mastered, then reviewed on the next 4 training days', fn(ES, assert) {
     const E = ES.engine, S = E.stage, { lr, box } = learnerAt(E, T0);
     const sc = { set: { sched: { ck: 'crowd' } } }, s = { focus: 'similar', dials: { similar: 3 } };
+    // (1.3: only a level that was itself trained at the limit is one to keep: level 2 on the first day, then 3)
+    S.after({ lr, set: sc.set, ex: 'crowd', learn: true }, { setting: { cond: S.condOf('crowd', 'similar', 2), focus: 'similar', dials: { similar: 2 } }, meta: {} }, { prop: 1 });
     for (let d = 0; d < 3; d++) { box.t = T0 + d * DAY; S.after({ lr, set: sc.set, ex: 'crowd', learn: true }, { setting: Object.assign({ cond: S.condOf('crowd', 'similar', 3) }, s), meta: {} }, { prop: 1 }); }
     const m = lr.state.mast['crowd|similar:2'];
     assert.ok(m && m.done === S.dayKey(T0 + 2 * DAY) && m.left === 4, JSON.stringify(m));
+    assert.equal(lr.state.mast['crowd|similar:1'], undefined, 'a level never trained is not reviewed');
     const seen = [];
     for (let d = 3; d < 9; d++) { box.t = T0 + d * DAY; seen.push(S.due(lr, 'crowd').some((x) => x.dial === 'similar' && x.level === 2)); }
     assert.deepEqual(seen, [true, true, true, true, false, false]);

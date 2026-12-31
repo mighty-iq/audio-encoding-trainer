@@ -393,9 +393,9 @@
   /* ---- store v4 (Earshot 1.3; CONTRACTS-v1.3 §4). Versions: profile 3, learner 4, log 4, trials 4, game 7 (set by
      js/game/migrate.js). Nothing is dropped: the learner, the log and the trial rows only change version, the profile's
      session length becomes real minutes (a "15-minute" session of 1.2 took about 19: R22), so a stored length gets the
-     label of what it always was. The step runs when a record or a backup of an older version is read, so an import of an
+     label of what it always was (30 becomes 25: three exercises of 40 answers, the most a session holds, take about 24). The step runs when a record or a backup of an older version is read, so an import of an
      older backup is converted too, and only once. A 1.2 tab that meets these records goes read-only. */
-  var MINUTES = { 10: 15, 15: 20, 20: 25, 30: 40 }, LENGTHS = [10, 15, 20, 25, 40];
+  var MINUTES = { 10: 15, 15: 20, 20: 25, 30: 25 }, LENGTHS = [10, 15, 20, 25];
   function realMinutes(m) {
     m = num(m);
     if (!(m > 0)) return 20;

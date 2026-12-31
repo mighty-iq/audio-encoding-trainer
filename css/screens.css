@@ -390,6 +390,8 @@
 .fc-ex { padding: 0 7px; border: 1px solid var(--rule); border-radius: 5px; background: var(--surface); color: var(--ink-2); font-size: 12px; line-height: 18px; }
 .fc-ex.is-more { border-color: var(--ink-2); color: var(--ink); font-weight: 700; }
 .fc-list + .hint { margin: 0; }
+/* fix4-ui (FRESH-C 14): the header with Back stays at the top of the list */
+.exercises > .page-head { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: 0 -4px; padding-left: 4px; padding-right: 4px; }
 .exercises .page-foot { margin-top: 16px; }
 .ex-list { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--rule); }
 .ex-row { padding: 8px 0 7px; border-bottom: 1px solid var(--rule); }

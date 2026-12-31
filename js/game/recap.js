@@ -8,7 +8,7 @@
      1.0 player's history counts.
    - Masteries and encores: a venue whose careful earshot stands at the top of its scale is mastered; an encore of it opens
      (closer voices, a harsher room) with its own mastery; the venue keeps everything it had. They are rungs of the level and
-     follow its rule (1.3, marks.js): one pass on the P.zw side of the exercise's recent answers, no week and no second day.
+     follow its rule (1.3, marks.js): one pass on the careful side of the exercise's recent answers, no week and no second day.
      One a line of venues and day, unless the set was played there: one estimate moves a whole line at once (RV11-play P3).
    Record: game.variety[week] = {v, r, n, c, t}; game.firsts['ex.dial'] = dir·level; game.marks['v:…'|'e:…']. */
 (function (root) {
@@ -110,13 +110,13 @@
       r.firsts[key] = u;
       var b = obj(r.base)[o.ck + '.' + x.focus];
       if (o.measuring || !b || u < d.dir * b.m + MK().step(d) - 1e-9) return;
-      if (!cand || u - prev > cand.jump) cand = { ex: ex, dial: x.focus, level: x.level, jump: u - prev };
+      if (!cand || u - prev > cand.jump) cand = { ex: ex, dial: x.focus, level: x.level, dials: x.dials || null, jump: u - prev };
     });
     if (cand && !firstsSaid[o.sid]) {
       firstsSaid[o.sid] = 1;
       // the firsts log feeds the season goal "find N firsts" (season.js; R16 second amendment: practice and variety goals)
       r.flog = (Array.isArray(r.flog) ? r.flog : []).concat([typeof o.now === 'number' ? o.now : Date.now()]).slice(-200);
-      var V = ES.game.venues, pl = ES.game.words.plain(cand.ex, cand.dial, cand.level) || K().levelText(cand.ex, cand.dial, cand.level);
+      var V = ES.game.venues, pl = ES.game.words.plain(cand.ex, cand.dial, cand.level, cand.dials) || K().levelText(cand.ex, cand.dial, cand.level);
       out.push({ ex: cand.ex, dial: cand.dial, level: cand.level, text: 'A first: right with ' + pl + ' (' + V.exName(cand.ex) + '), harder than any right answer before.' });
     }
     return out;
@@ -141,7 +141,7 @@
   /** Masteries and encores that a set of o.ex has shown (inside a store update, read through the window: core.useWindow).
       o = {ex, now, venue: the venue the set was played at}. */
   function venueMarks(r, o) {
-    var out = [], z = (o.p || MK().P).zw;
+    var out = [], z = MK().zOf(r, o.ex, o.now, o.p);
     r.marks = r.marks || {};
     ES.game.data.VENUES.forEach(function (v) {
       if (v.head.ex !== o.ex || !obj(obj(r.venues)[v.id]).open) return;

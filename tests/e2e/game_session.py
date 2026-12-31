@@ -28,7 +28,7 @@ def run(c, browser, base, n=8):
     during = []
     for i in range(n):
         wait_state(p, 'answer', 30000)
-        during.append(p.evaluate("() => document.querySelectorAll('[data-game-news], [data-game-home], .chimera-card').length"))
+        during.append(p.evaluate("() => document.querySelectorAll('[data-game-news], [data-home-shared], .chimera-card').length"))
         answer_current(p, i % 4 != 3)
         wait_state(p, 'feedback', 10000)
         p.click('[data-next]')
@@ -49,8 +49,8 @@ def run(c, browser, base, n=8):
     p.click('[data-end-session]') if p.locator('[data-end-session]').count() else None
     p.wait_for_timeout(300)
     p.evaluate("() => ES.core.router.go('home', {}, { reset: true })")
-    p.wait_for_selector('[data-game-home]', timeout=5000)
-    c.ok(True, 'home shows the game card after a session')
+    p.wait_for_selector('[data-home-shared]', timeout=5000)
+    c.eq(p.locator('[data-home-level]').count(), 1, 'home shows the level and the shared plays after a session')
     p.evaluate("() => ES.core.router.go('map')")
     p.wait_for_selector('[data-screen="map"]')
     cafe = p.locator('.gm-node[data-venue="cafe"] .gm-val').text_content()

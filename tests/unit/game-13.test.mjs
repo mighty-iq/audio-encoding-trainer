@@ -63,6 +63,16 @@ export const tests = {
     assert.equal(MK.level(b, T0).level, 2);
     assert.ok(MK.confirmed(b).every((m) => typeof m.name === 'string'));
   },
+  'S3: a rung asks for 99.5 % certainty in an exercise\u2019s first two weeks and for 99.9 % after them; what was shown stays'(ES, assert) {
+    const MK = ES.game.marks, r = ES.game.migrate.blank(), z = 2.8;                       // a reading 2.8 SDs past the rung at 15 dB
+    r.gbuf.far = [[1, 'far', { noise: 0 }, 'noise', [], {}, 0.25, 1, 2]]; r.west.far = { at: 2, d: { 'far.noise': { m: 15 - z, s: 1, n: 60 } } };
+    r.start.far = { at: T0, last: T0 };
+    const late = copy(r), got = MK.check(r, 'far', 'far', T0 + 13 * DAY).map((m) => m.id);
+    assert.ok(got.includes('r:far.noise@15')); assert.equal(MK.level(r, T0 + 60 * DAY).level, got.length);
+    assert.ok(!MK.check(late, 'far', 'far', T0 + 14 * DAY).map((m) => m.id).includes('r:far.noise@15'));
+    late.west.far.d['far.noise'].m = 15 - 3.1; assert.ok(MK.check(late, 'far', 'far', T0 + 15 * DAY).map((m) => m.id).includes('r:far.noise@15'));
+    assert.deepEqual([MK.boundPct(MK.P.zw), MK.boundPct(MK.P.zLate)], [99.5, 99.9]); assert.ok(/99\.5 % certainty, or 99\.9 % once .* 2 weeks/.test(MK.ruleText()), MK.ruleText());
+  },
   'S7: ladders name each rung with the time it was shown, where the reading stands, and the next one; the bar runs from the rung before'(ES, assert) {
     const MK = ES.game.marks, r = ES.game.migrate.blank(), l0 = lad(ES, 'far', 'noise');
     assert.equal(MK.next('far', { rec: r }), null, 'an exercise not trained has no next rung');
@@ -70,13 +80,14 @@ export const tests = {
     const n0 = MK.next('far', { rec: r });
     assert.equal(n0.id, lad(ES, 'far', 'dist').rungs[0].id, 'trained, nothing read yet: the first rung of the main dial'); assert.equal(n0.frac, 0);
     r.gbuf.far = [[1, 'far', { noise: 0 }, 'noise', [], {}, 0.25, 1, 2]];
-    r.west.far = { at: 2, d: { 'far.noise': { m: 16.5 - MK.P.zw * 1, s: 1, n: 60 } } };
+    r.west.far = { at: 2, d: { 'far.noise': { m: 16.5 - MK.P.zLate, s: 1, n: 60 } } };
     r.marks['r:far.noise@18'] = rung('far', 'noise', 18, 7);
     const l = MK.ladders('far', r).find((x) => x.dial === 'noise');
     assert.equal(l.now, 16.5); assert.equal(l.n, 60); assert.equal(l.next.at, 15);
     assert.deepEqual(l.rungs.filter((x) => x.shown).map((x) => x.at), l0.rungs.map((x) => x.at).filter((x) => x >= 18)); assert.ok(l.rungs.filter((x) => x.shown).every((x) => x.shown === 7));
-    const n = MK.next('far', { rec: r });
-    assert.equal(n.id, 'far.noise@15'); assert.equal(n.frac, 0.5, 'half way from 18 dB to 15 dB'); assert.equal(n.words, 'Speech 15 dB above the noise');
+    const aim0 = ES.engine.planner.aim; ES.engine.planner.aim = null;
+    let n; try { n = MK.next('far', { rec: r }); } finally { ES.engine.planner.aim = aim0; }
+    assert.equal(n.id, 'far.noise@15'); assert.equal(n.frac, 0.5, 'half way from 18 dB to 15 dB'); assert.equal(n.words, 'Speech only 15 dB above the noise');
     assert.deepEqual([n.aim.ok, n.aim.why, n.aim.set], [false, 'engine', null], 'without the planner\u2019s Aim the rung says why');
     assert.ok(MK.whyText('engine') && MK.whyText('hard').includes('55 %') && MK.whyText(null) === '');
   },
@@ -84,7 +95,7 @@ export const tests = {
     const MK = ES.game.marks, r = ES.game.migrate.blank(), E = ES.engine, K = ES.game.core, rec0 = K.rec, P0 = E.planner.aim, X0 = E.mix;
     [['far', 'noise', 16.5], ['crowd', 'tmr', 6.3], ['echo', 'snr', 11]].forEach(([ex, dial, careful]) => {
       r.start[ex] = { at: 1, last: 1 }; r.gbuf[ex] = [[1, ex, { [dial]: -9 }, dial, [], {}, 0.25, 1, 2]];
-      r.west[ex] = { at: 2, d: { [ex + '.' + dial]: { m: careful - MK.P.zw, s: 1, n: 60 } } };
+      r.west[ex] = { at: 2, d: { [ex + '.' + dial]: { m: careful - MK.P.zLate, s: 1, n: 60 } } };
     });
     r.marks['r:far.noise@18'] = rung('far', 'noise', 18, 7); r.marks['r:crowd.tmr@7.5'] = rung('crowd', 'tmr', 7.5, 7); r.marks['r:echo.snr@15'] = rung('echo', 'snr', 15, 7);
     const asked = [];
@@ -102,7 +113,7 @@ export const tests = {
   },
 
   'S4: after an aimed set the result says how far the rung is, from the same reading as every rung'(ES, assert) {
-    const MK = ES.game.marks, r = ES.game.migrate.blank(), W = (careful) => { r.west.far = { at: 2, d: { 'far.noise': { m: careful - MK.P.zw, s: 1, n: 60 } } }; };
+    const MK = ES.game.marks, r = ES.game.migrate.blank(), W = (careful) => { r.west.far = { at: 2, d: { 'far.noise': { m: careful - MK.P.zLate, s: 1, n: 60 } } }; };
     r.start.far = { at: 1, last: 1 }; r.gbuf.far = [[1, 'far', { noise: 0 }, 'noise', [], {}, 0.25, 1, 2]]; r.marks['r:far.noise@18'] = rung('far', 'noise', 18, 7);
     W(13.5);
     assert.deepEqual(MK.toRung('far', 'noise', 9, r), { shown: false, steps: 3, frac: 0.5, text: 'Not shown yet. Your recent answers are about 50 % of the way there from your last rung, which is 3 rungs back.' });
@@ -126,16 +137,16 @@ export const tests = {
     // a level between two rungs counts for the easier one (Crowd plays half decibels)
     const c = (level, ok) => ({ focus: 'tmr', level, correct: !!ok, prop: ok ? 1 : 0, dials: { tmr: level, talkers: 0 } });
     const hc = H('crowd', [c(3, 1), c(2.5, 1), c(2, 1), c(1.5, 0), c(1, 0)], { ex: 'crowd', focus: 'tmr' });
-    assert.equal(hc.level, 3); assert.equal(hc.text, 'the two voices 3 dB apart');
+    assert.equal(hc.level, 3); assert.equal(hc.text, 'a voice only 3 dB louder or quieter than the other');
   },
   'S1: a set without such a step says where it ended; more variety, an aim and a second dial are named; fixed sets have no held line'(ES, assert) {
     const H = ES.game.held, x = (level, ok, o) => Object.assign({ focus: 'snr', level, correct: !!ok, prop: ok ? 1 : 0, dials: { snr: level, details: 0 } }, o || {});
     const f = H('echo', [x(12, 1), x(10, 0), x(8, 0), x(9, 1)], { ex: 'echo', focus: 'snr' });
-    assert.equal(f.kind, 'found'); assert.equal(f.level, 9); assert.ok(f.line.startsWith('Where this set ended: speech 9 dB above the noise'), f.line);
+    assert.equal(f.kind, 'found'); assert.equal(f.level, 9); assert.ok(f.line.startsWith('Where this set ended: speech only 9 dB above the noise'), f.line);
     const w = H('echo', [x(10, 1), x(10, 1), x(10, 1)], { ex: 'echo', focus: 'snr', push: 'variety' });
     assert.equal(w.kind, 'wide'); assert.ok(/^More variety in this set\. Held: /.test(w.line), w.line);
     const a = H('echo', [x(15, 1, { easy: true }), x(5, 1), x(5, 0), x(5, 1)], { ex: 'echo', focus: 'snr', aim: { dial: 'snr', at: 5 } });
-    assert.equal(a.kind, 'aim'); assert.equal(a.level, 5); assert.equal(a.line, 'Aimed at: speech 5 dB above the noise. 2 of 3 right.');
+    assert.equal(a.kind, 'aim'); assert.equal(a.level, 5); assert.equal(a.line, 'Aimed at: speech only 5 dB above the noise. 2 of 3 right.');
     // a dial that stands still while another moves: the staircase is the one that moves, the other is named (P2, held steps)
     const c = (tmr, ok) => ({ focus: 'similar', level: 2, correct: !!ok, prop: ok ? 1 : 0, dials: { tmr, talkers: 0, similar: 2 } });
     const s = H('crowd', [c(6, 1), c(3, 1), c(3, 1), c(3, 1), c(0, 0)], { ex: 'crowd', focus: 'similar', pushed: [['similar', 5], ['tmr', 4]] });
@@ -170,7 +181,7 @@ export const tests = {
       K.rec = () => r;
       assert.equal(G.shown('far'), null);
       r.marks['r:far.noise@9'] = rung('far', 'noise', 9, 5);
-      assert.equal(G.shown('far'), 'with speech 9 dB above the noise');
+      assert.equal(G.shown('far'), 'with speech only 9 dB above the noise');
       r.marks['r:far.dist@5'] = rung('far', 'dist', 5, 6);
       assert.equal(G.shown('far'), 'at least ' + K.levelText('far', 'dist', 5) + ' away');
       r.marks['t:seek@-3'] = { kind: 'trace', ex: 'seek', ceil: -3, c: 5 };

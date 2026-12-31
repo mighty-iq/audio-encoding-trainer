@@ -445,13 +445,50 @@
     if (!st.items[ex] && make) st.items[ex] = { n: 0, k: {}, at: 0 };
     return st.items[ex] || null;
   }
-  /** Record that the player heard `key` in exercise ex (the oldest entries go beyond FRESH.cap). */
-  function noteItem(lr, ex, key, t) {
+  /* ---- 1.3 P8: when an item that memory could answer counts again (CONTRACTS-v1.1 R14 (c) as amended by CONTRACTS-v1.3 K22) ----
+     For Conversation's talks and Strange voices' recorded sentences the record also keeps the training day of the last
+     hearing, d {hash: days since 1970 of the local date}, and how many hearings counted, c {hash: n}. An item counts on its
+     first hearing and again WAIT.days after the last one (28: an assumption, R25; the trial row's `ret` lets pooled files
+     check it), then after twice that, doubling with every return; a hearing that does not count starts the wait again.
+     Conversation also needs WAIT.share of its talks heard since (conversation-pick.js). Hearings of before 1.3 have no
+     day: it is read from their place in the count and the exercise's day tally, and they count as one hearing. */
+  var WAIT = { days: 28, share: 2 / 3, ex: { conversation: 1, strange: 1 } };
+  function dayNum(key) { var x = new Date(key); return isFinite(x.getTime()) ? Math.round(Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / 864e5) : null; }
+  function today(lr, now) { var D = ES.engine.dose, t = typeof now === 'number' ? now : lr.clock(); return dayNum(D && D.dayOf ? D.dayOf(lr, t) : t); }
+  function dayOfK(lr, ex, r, k) {
+    var rows = ((lr.state.days || {})[ex]) || [], u = ((ES.engine.dose || {}).UNIT || {})[ex] || 1, top = r.n || 0, d = null;
+    for (var i = rows.length - 1; i >= 0; i--) { d = dayNum(rows[i][0]); top -= (rows[i][1] || 0) / u + (rows[i][2] || 0); if (k > top + 1e-9) return d; }
+    return d !== null ? d : dayNum(r.at || lr.clock());
+  }
+  /** What the record says of an item (a list of its hashes): {k: place of the last hearing, d: its day, c: hearings that
+      counted}, or null when it was never heard. */
+  function itemSeen(lr, ex, hashes) {
+    var r = lr ? itemRec(lr, ex, false) : null, o = null;
+    if (!r || !r.k) return null;
+    hashes.forEach(function (h) {
+      var k = r.k[h]; if (typeof k !== 'number') return;
+      var d = r.d && typeof r.d[h] === 'number' ? r.d[h] : dayOfK(lr, ex, r, k), c = r.c && typeof r.c[h] === 'number' ? r.c[h] : r.d && typeof r.d[h] === 'number' ? 0 : 1;
+      o = o || { k: 0, d: -Infinity, c: 0 };
+      o.k = Math.max(o.k, k); o.d = Math.max(o.d, d); o.c = Math.max(o.c, c);
+    });
+    return o;
+  }
+  /** The day (number) from which a heard item may count again. */
+  function dueDay(seen) { return seen.d + WAIT.days * Math.pow(2, Math.min(12, Math.max(1, seen.c) - 1)); }
+  /** Record that the player heard `key` in exercise ex (the oldest entries go beyond FRESH.cap). how.dated: an item memory
+      could answer (WAIT): keep its day; how.counted: this hearing's answer could move a threshold. */
+  function noteItem(lr, ex, key, t, how) {
     if (!key || !FRESH.ex[ex] || !lr || !lr.state) return;
     var r = itemRec(lr, ex, true);
+    var was = r.k[itemHash(key)] !== undefined;
     r.n = (r.n || 0) + 1; r.k[itemHash(key)] = r.n; r.at = t || (typeof lr.clock === 'function' ? lr.clock() : Date.now());
+    if (how && how.dated && WAIT.ex[ex]) {
+      var hk = itemHash(key); r.d = r.d || {}; r.c = r.c || {};
+      if (was && r.d[hk] === undefined && r.c[hk] === undefined) r.c[hk] = 1;                       // heard before 1.3
+      r.d[hk] = today(lr, t); if (how.counted) r.c[hk] = (r.c[hk] || 0) + 1;
+    }
     var ks = Object.keys(r.k);
-    if (ks.length > FRESH.cap) { ks.sort(function (a, b) { return r.k[a] - r.k[b]; }); ks.slice(0, ks.length - FRESH.cap).forEach(function (h) { delete r.k[h]; }); }
+    if (ks.length > FRESH.cap) { ks.sort(function (a, b) { return r.k[a] - r.k[b]; }); ks.slice(0, ks.length - FRESH.cap).forEach(function (h) { delete r.k[h]; if (r.d) delete r.d[h]; if (r.c) delete r.c[h]; }); }
   }
   /** The items to prefer now: those never heard, else the least recently heard quarter (at least one); the list as
       given without a player's record. keyOf(item) → its text. */
@@ -483,6 +520,6 @@
     norm: norm, slug: slug, uniq: uniq, homophones: homophones, HOMO: HOMO, isNum: isNum, slot: slot, using: using, itemRng: itemRng, current: function () { return CUR; }, answerDist: answerDist, memo: memo, remember: remember,
     recentOf: recentOf, breadthOf: breadthOf, sequence: sequence, seedOf: seedOf, withWords: withWords, replayOf: replayOf, WITH_WORDS: WITH_WORDS,
     narrow: narrow, liveFor: liveFor, applyLive: applyLive, liveCopy: liveCopy, liveSetting: liveSetting, yardstick: yardstick, leadIn: leadIn, clipWords: clipWords, wordSpan: wordSpan, annotate: annotate,
-    FRESH: FRESH, itemHash: itemHash, itemKeyOf: itemKeyOf, noteItem: noteItem, freshItems: freshItems };
+    FRESH: FRESH, WAIT: WAIT, itemSeen: itemSeen, dueDay: dueDay, dayNum: dayNum, today: today, itemHash: itemHash, itemKeyOf: itemKeyOf, noteItem: noteItem, freshItems: freshItems };
   ES.engine.items.annotate = annotate;
 })(typeof window !== 'undefined' ? window : globalThis);

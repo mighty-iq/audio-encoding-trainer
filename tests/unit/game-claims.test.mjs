@@ -73,9 +73,9 @@ export const tests = {
   'levels in plain words for cards and stops (RV-play P10)'(ES, assert) {
     const P = ES.game.venues.plainLevel;
     // Crowd (1.1 plan A1, R4): the engine's phrase with the setting's dials; never below 0 dB in play
-    assert.equal(P('crowd', 'tmr', 2), 'the voice you follow about 2 dB louder than the others');
-    assert.equal(P('crowd', 'tmr', 2, { talkers: 0 }), 'the two voices 2 dB apart, either one louder');
-    assert.equal(P('crowd', 'tmr', 0, { talkers: 1 }), 'the voices about level');
+    assert.equal(P('crowd', 'tmr', 2), 'a voice 2 dB louder or quieter than the other');
+    assert.equal(P('crowd', 'tmr', 2, { talkers: 0 }), 'a voice 2 dB louder or quieter than the other');
+    assert.equal(P('crowd', 'tmr', 0, { talkers: 1 }), 'a voice about as loud as the others');
     assert.equal(P('far', 'noise', -2), 'noise 2 dB above the speech');
     assert.ok(/^the voice \d+(\.\d)? m away$/.test(P('far', 'dist', 4)), P('far', 'dist', 4));
     const rows = ES.game.milestones.all();                         // every rung of every ladder (1.3: a ladder is made from its dial)

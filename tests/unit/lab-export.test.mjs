@@ -163,6 +163,14 @@ export const tests = {
       assert.ok(!o.text.includes('home'));
     });
   },
+  'pooled trial rows, 1.3: the days since a returning talk was last heard keep their column, rows without it read null'(ES, assert) {
+    const X = ES.lab.exporter, E = ES.engine = ES.engine || {}, F0 = E.features;
+    E.features = { ROW_V3: ['t', 'ex', 'focus'], ROW_V4: ['t', 'ex', 'focus', 'ret'] };
+    const o = X.trainingRows([[T0 + DAY, 'conversation', 'snr', 31], [T0 + 2 * DAY, 'crowd', 'tmr']], T0);
+    E.features = F0;
+    assert.deepEqual(o.cols, ['day', 'ex', 'focus', 'ret']);
+    assert.deepEqual(o.rows, [[1, 'conversation', 'snr', 31], [2, 'crowd', 'tmr', null]]);
+  },
   'display values match the units of each probe'(ES, assert) {
     const X = ES.lab.exporter;
     const plain = (s) => s.replace(/\u00a0/g, ' ');   // dB comes from ES.core.util.fmtDb (no-break space since RV P13)
