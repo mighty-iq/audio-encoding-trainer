@@ -24,11 +24,11 @@ below names what it changes. The plan is docs/dev/PLAN-v1.3.md; its item names (
 ## 1. Owners
 | Builder | Files | Plan items |
 |---|---|---|
-| engine13 | js/engine/{controller,learner,stage,scene,dials,flow,answers,events,plateau,path,typed,score}.js, js/engine/items/*.js, tests/sim/** (but not planner parts), their unit tests | P1, P2, P3, P4, P7 (plan and guard), P8, C-07, C-08, the generators' part of N1, C-12 (js/engine/items/seek.js) |
-| planner13 | js/engine/{planner,dose}.js, new js/engine/mix.js, new js/engine/callback.js, their unit tests, tests/sim/mix.mjs | P5b, P5c, P6, X1, X2, X3 and X4 (logic), X6 (engine side), S4 as a set, N1 (choice of questions) |
-| game13 | js/game/** but the screens named under ui13b, their unit tests, tests/unit/game-simlib.mjs | S1 and S2 (values), S3, S4 (rule and offer), S5 (values), S8, C-12 (marks), C-15, X6 (season goal, surprises of a family), counts of N1 |
-| ui13a | js/ui/screens/{home,exercises,settings,settings-free}.js, new js/ui/mix.js, js/game/ui-home.js, js/ui/today.js, css | X1 to X5, S6, P7 (switch), C-17, C-20 |
-| ui13b | js/ui/{trialview,session,session-info,widgets}.js, js/ui/screens/{results,play}.js, new js/ui/settrace.js, new js/ui/callback.js, js/game/{screen-progress,ui,style}.js, js/ui/packgate.js, js/core/install.js, js/ui/screens/install.js | P5a, S1, S2, S4, S5, S7, N1 (screen), C-13, C-14 |
+| engine13 | js/engine/{controller,learner,stage,scene,dials,flow,answers,events,plateau,path,typed,score}.js, js/engine/items/*.js, tests/sim/** (but not planner parts), their unit tests | P1, P2, P3, P4, P7 (plan and guard), P8, C-07, C-08, C-12 (js/engine/items/seek.js) |
+| planner13 | js/engine/{planner,dose}.js, new js/engine/mix.js, their unit tests, tests/sim/mix.mjs | P5b, P5c, P6, X1, X2, X3 and X4 (logic), X6 (engine side), S4 as a set |
+| game13 | js/game/** but the screens named under ui13b, their unit tests, tests/unit/game-simlib.mjs | S1 (values), S3, S4 (rule and offer), S5 (values), S8, C-12 (marks), C-15, X6 (season goal, surprises of a family), S9 (its facts) |
+| ui13a | js/ui/screens/{home,exercises,settings,settings-free}.js, new js/ui/mix.js, js/game/ui-home.js, js/ui/today.js, css | X1 to X5, S6, S9 (card), P7 (switch), P5c (labels), C-17, C-20 |
+| ui13b | js/ui/{trialview,session,session-info,widgets}.js, js/ui/screens/{results,play}.js, new js/ui/settrace.js, js/game/{screen-progress,ui,style}.js, js/ui/packgate.js, js/core/install.js, js/ui/screens/install.js | P5a, S1, S2, S4, S5, S7, U4, C-13, C-14 |
 | lead | js/core/store-*.js, js/lab/export.js, index.html and the build tools, docs | X7, merging, release |
 
 engine13, planner13 and game13 start first. ui13a starts when planner13 has delivered section 2.1 and 2.2, ui13b when game13 has
@@ -58,19 +58,21 @@ that is on is not listed. No record means everything on.
   effective}`. **What it returns is what `session()` returns next** for the same record, log, mix, mode, length and skip, on the same
   training day. So the draw's seed comes from the player's seed, the training day, the number of sessions with an answer that day, the mix
   key, the mode, the length and the skips, and no longer from the session's id. A caller's `rng` still wins (simulations).
-- `planner.forecast(opts, k)`: k future sittings (default 4) as `[{exercises: [exIds]}]` and `share: {exId: count}`, from dry runs on a copy, one
-  sitting a day, every planned amount taken as done.
-- **More:** an exercise that is More leads (role 'edge', first set of the block) every second sitting; with two of them they take turns, so
-  each leads every fourth. Which one leads is read from the log (the session entry's `lead`), not drawn. For the other places it weighs
-  double. A dose lever and Focus's exercise take the lead first; the More exercise then leads the next sitting.
+- `planner.forecast(opts, k)`: k future sessions (default 4) as `[{exercises: [exIds]}]` and `share: {exId: count}`, from dry runs on a copy, one
+  session a day, every planned amount taken as done.
+- **More:** an exercise that is More leads (role 'edge', first set of the block) every second session; with two of
+  them one leads two sessions in three, in turn. Which one leads is read from the log (the session entry's `lead`), not drawn. For the other places it weighs
+  double. A dose lever and Focus's exercise take the lead first; the More exercise then leads the next session.
 - **Off** is left out of `session`, `tonight`, `forecast`, `overnight`, `freshEars`, a new player's first exercises and the plateau's levers.
 - **Due (P6):** an exercise that is on, was trained before and has had no training day for 14 days takes the first free place after the
-  lead. `freshEars` returns a More exercise if one was trained before, else the one that is on, was trained before and has waited longest.
-- **Amounts (P5b):** 40 scored items for every exercise's day, the day's main one as decided in PLAN P5; accent work as today. `assign`
+  lead; one due exercise a session, the one that has waited longest. `freshEars` returns a More exercise if one was trained before, else the one that is on, was trained before and has waited longest.
+- **Amounts and minutes (P5b, P5c):** 40 scored items for every exercise's day, the main one's too; accent work as today. `secPerTrial` becomes
+  the real seconds of R22 with the 0.9 s pause (Crowd 10.4, Far 13.3, Strange 11.8, Repair 9.0, Echo 11.2, Conversation 22.9, Voices 7.6, Seek 40).
+  The default length is 20; stored lengths become 10→15, 15→20, 20→25, 30→40 once (`settings.lenV = 2`), choices 10, 15, 20, 25, 40. `assign`
   keeps its schedule arm; the amount arm is no longer read (the field stays in old records and in the export).
 - `planner.aim({learner, exId, dial, at, headphones, now, log})`: `{ok, why, set}`; the set is `{exId, trials: 16 (Echo and Conversation 10, Seek its Trace
-  board count), kind: 'aim', aim: {dial, at}, role: 'other'}`. Not ok when the engine expects less than 55 % right there with the other dials
-  at comfort, when the dial's steps are fine confusable ones still in their first stage, when that exercise had an aimed set today, or
+  board count), kind: 'aim', aim: {dial, at}, role: 'other'}`. `at` may lie several rungs ahead. Not ok when the engine expects less than 55 % right there with the other
+  dials at comfort, when the dial's steps are fine confusable ones still in their first stage, when that exercise had an aimed set today, or
   when the setting is not delivered by this build.
 
 ### 2.3 The set runner (engine13)
@@ -79,31 +81,42 @@ that is on is not listed. No record means everything on.
 - A decision that pushes two dials names the second: `dec.second = <dialId>`, `trial.setting.second`, and the trial's level line names both.
 - `flow.end(sc)` adds to the set's record: `push: [[dialId, trials], …]` (the dials its edge trials pushed, most first), `wide: true` when the
   set widened variety, `aim: {dial, at}`, `pace: 'hard'` when it was played hard, `eased: true` when the guard played it Normal.
-- `E.pace = {HARD: {target: 0.65, floor: 0.60, gap: [5, 6]}, guard(lr, ex)}`: 'normal' when the last 20 edge answers hold fewer than 55 % right.
-- `spec.meta.spare` (Echo, Conversation): one detail of the message that this trial does not ask: `{q, answer, options, cue, clips}` where `cue` singles
-  the message out in words ("Avery's message", "the two at the bar about the train") and `q`, `options` follow the generator's own rules for
-  options (R17: at least three that fit; none said by mistake as the answer). Absent when none qualifies.
-- Heard before (P8): the learner's `items[ex]` gets the training day an item was last heard; `memoryPossible` is false again after 21 days
-  and 60 other items of that exercise.
+- `E.pace = {HARD: {target: 0.65, floor: 0.60, gap: [5, 6]}, guard(lr, ex)}`: 'normal' when the last 30 edge answers hold fewer than half right.
+- Heard before (P8): the learner's `items[ex]` gets, for each item, the training day it was last heard and how often it was. In Conversation
+  `memoryPossible` is false again after 28 days (then 56, doubling with every return) once two thirds of the talks this build carries were heard
+  since; Strange's recorded sentences follow the days alone. Items that count are drawn first. `E.items.fresh(ex, now)`: how many items count
+  today; at 0 the planner gives the exercise's place away unless it is More.
+- An aimed set has one warm-up, counts for the day's amount and as a stage's answers but never moves a stage or breadth, and its answers go
+  into the learner and into the game's window like any other.
+- The guard, Hard and Aim never apply to fixed sets, Path, the Lab or venues' bests.
 
 ### 2.4 The game's values (game13)
 - `ES.game.held(exId, results, entry)`: `{dial, text, level, kind: 'held' | 'found' | 'wide' | 'aim', steps: [{i, level, text, r: 'right' | 'part' | 'miss', easy: bool}], last:
   {level, text} | null, second: <dialId> | null}` or null. Pure; the dial is the one the set pushed most.
-- `ES.game.reading(exId)`: `{dial, now, from, to, text, range}` in real units: mean ± 1.65 SD of the estimate of the exercise's headline dial, never beyond
-  what was played; null without answers.
+- `ES.game.shown(exId)`: the rungs shown of the exercise's main dial as one line in everyday words ("at least 8 m away"), or null (S2).
 - `ES.game.marks.ladders(exId)`: `[{dial, label, now, rungs: [{id, at, name, value, shown: <ms> | 0}]}]`; `ES.game.marks.next(exId)`: `{id, dial, at, name, frac, aim: {ok, why}}` or
   null; `ES.game.marks.nearest(k)`: the k nearest next rungs of the exercises that are on.
 - `ES.game.marks.level(rec)`: `{level, band, byFamily, marks}`; `measuring` is always false (kept for old callers) and no text uses it.
 - `ES.game.contrast(exId)`: `{first: {dials, text}, now: {dials, text}}` or null (S5).
-- `ES.game.callback.note({asked, kept, at})` and `.sum()`: `{asked, kept, last: [[ms, kept, asked]]}`.
+- `ES.game.marks.rule`: one pass on the 99.5 % side (`z = 2.58`), no week, finer ladders; the first firm reading of each dial is kept (`first`) for S5.
+- `ES.game.update13()`: `{was, now}` for the card of S9, once, for records with a level or six finished sessions.
 - News after a set (`results:news`) comes ready to show, at most three lines, the most telling first: a new rung, a venue that opened, a new voice.
   Nothing repeats what S1 already says.
 
-### 2.5 Callback (planner13: js/engine/callback.js)
-- `callback.add(store, trial, result)`: keeps a trial's `meta.spare` with the replay it needs (at most 6 kept, in memory only, never saved).
-- `callback.pick(store, now, rng)`: up to three questions, at least 90 seconds old, at most one per message, the oldest first; null when fewer
-  than two qualify.
-- `callback.score(q, picked)`.
+### 2.5 Who decides when two rules meet
+From the top; the first that applies wins.
+
+| Case | Rule |
+|---|---|
+| A fixed set (weekly night out, daily minute, Wild Night, yardstick, Lab) | plays as it is; mix, Challenge and Aim have no say |
+| An exercise this device or build cannot run | is treated as absent; if fewer than two of those that are on can run, the session plays those and says so |
+| Off | never planned; Focus or Path set on it asks to turn it on first; opted-in Seek weeks pause |
+| "Not tonight" | that day only; never written into the mix; the last exercise of the plan cannot be skipped |
+| A new player's first two sessions | the introduction order without the ones that are off; More starts with session 3 |
+| Focus | its exercise leads; More leads the next session |
+| A plateau's dose or rest lever | leads next; a rest is never put on a More exercise, another lever is chosen |
+| More | leads as in 2.2 |
+| Due, then the weighted draw | fill the other places |
 
 ### 2.6 Screens (ui13a, ui13b)
 - **Home (ui13a), top to bottom:** header; "Tonight" with one chip per planned exercise and "about N min"; Start; "Play one exercise" and "My mix";
@@ -115,13 +128,25 @@ that is on is not listed. No record means everything on.
   rungs and "Play a set". The rows replace today's long cards; what an exercise trains and bets on is one tap away in "How it works".
 - **Results (ui13b):** the exercise and set number; the held line and its staircase (js/ui/settrace.js, `ES.ui.setTrace(held)`, an SVG with a text
   alternative); the score in small type; the news; one card at most of {plateau, tip, surprises}; the day's amount in one line; Next.
-- **Session done (ui13b):** one line per exercise with what was held; new rungs; "Three from earlier" when there is one; the first reading in session 1;
-  what comes next time in one line; the invitation. The question of X5 after the first session (ui13a gives `ES.ui.mix.ask()`).
+- **Session done (ui13b):** one line per exercise with what was held (in session 1 the rung lines of S2); new rungs; one button. An
+  invitation only at a high point. The Lab's check-in, the week and the day's amounts are on Home and Progress.
 - **Progress (ui13b):** level line; a row of exercise chips; for the chosen exercise its ladders, "Aim at it", "Hear the difference", and "Over time" folded
-  (today's charts); then "More": milestones, yardsticks, composure, weekly nights, each folded.
+  (today's charts); then "Everything else": milestones, yardsticks, composure, weekly nights, each folded.
 - **After an answer (ui13b, P5a):** fully right: next after `RIGHT_MS = 900`, counted from the end of an automatic replay if there is one; a touch or a
   key holds; the held state says how to go on. Everything else as today.
 - Nothing moves or flashes while a sound plays. Everything works by keyboard, with a screen reader, at 200 % text and at 320 px.
+
+### 2.7 Words
+| Players read | Never on a screen |
+|---|---|
+| session, set, trial's own noun (call, sentence, message, board) | sitting, block, trial, item, slot |
+| mix; Off, On, More | weight, lead, due |
+| rung, level, "shown", "held in this set" | bound, reading, mark, estimate, threshold, window |
+| Challenge: Normal, Hard | pace, target, edge trial, floor, guard |
+| Aim | step up, pinned, fixed setting |
+| morning check | overnight, fresh ears |
+| how loud, how far, how many voices, with the unit behind it ("as loud as the others, 0 dB") | dial, breadth, stage, SNR, TMR, RT60 |
+| Edge (the name of the mode, explained where it is chosen) | edge as a common noun |
 
 ## 3. What must not change
 - The weekly night out, the daily minute, Wild Night, yardsticks, Path steps and the Lab: same items, same order, same results for the same seed as
