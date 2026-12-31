@@ -147,7 +147,13 @@
       if (!r || typeof r !== 'object' || !num(r.n)) return null;
       var k = {}, src = r.k && typeof r.k === 'object' ? r.k : {};
       Object.keys(src).forEach(function (h) { if (/^[0-9a-z]{1,12}$/.test(h) && num(src[h]) && src[h] >= 0) k[h] = Math.floor(src[h]); });
-      return { n: Math.floor(nn(r.n)), k: k, at: nn(r.at) };
+      var o = { n: Math.floor(nn(r.n)), k: k, at: nn(r.at) };
+      // 1.3 P8: the day of each item's last hearing and how many hearings counted (Conversation, Strange voices)
+      ['d', 'c'].forEach(function (f) {
+        if (!r[f] || typeof r[f] !== 'object') return;
+        var m = o[f] = {}; Object.keys(r[f]).forEach(function (h) { if (/^[0-9a-z]{1,12}$/.test(h) && num(r[f][h]) && r[f][h] >= 0) m[h] = Math.floor(r[f][h]); });
+      });
+      return o;
     },
     // D8 Seek Trace: the ratchet's record per game (state.trace.seek), cleaned by its owner (items/seek.js trace.clean;
     // null for anything that is not a v1 record). Before that file has loaded, a v1 record is kept as stored, so a

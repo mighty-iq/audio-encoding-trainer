@@ -261,26 +261,42 @@
     var sp = speakers(e, s, c);
     return e.turns.slice(s || 0, e.turns.length - (c || 0)).map(function (t) { return VOICE[sp.indexOf(t.role)] + ': ' + t.text; }).join(' ');
   }
-  function heard(ctx, e) {
-    var lr = ctx && ctx.learner && ctx.learner.state ? ctx.learner : null, Cm = C(), rec = lr && lr.state.items && lr.state.items[EX];
-    if (!rec || !rec.k || typeof Cm.itemHash !== 'function') return false;
-    if (rec.k[Cm.itemHash(itemKey(e))] !== undefined) return true;
-    return e.vers.some(function (v) { return rec.k[Cm.itemHash(norm(transcript(e, v.s, v.c)))] !== undefined; });
+  function hashes(e) { return e.hs || (e.hs = [C().itemHash(itemKey(e))].concat(e.vers.map(function (v) { return C().itemHash(norm(transcript(e, v.s, v.c))); }))); }
+  function seenOf(ctx, e) { var lr = ctx && ctx.learner && ctx.learner.state ? ctx.learner : null; return lr ? C().itemSeen(lr, EX, hashes(e)) : null; }
+  function heard(ctx, e) { return !!seenOf(ctx, e); }
+  /* 1.3 P8: does a talk count today? {id: {ok, ret: days since it was last heard or null, k, c, due: the day it may count
+     again, since: enough others heard since}} over the scored talks this build carries. An unheard one counts; a heard one
+     when its wait is over (items/common.js WAIT) and WAIT.share of the talks were heard after it. */
+  function memory(ctx, now) {
+    var Cm = C(), list = content().list, lr = ctx && ctx.learner && ctx.learner.state ? ctx.learner : null, out = {}, ks = [];
+    var need = Math.ceil(Cm.WAIT.share * list.length - 1e-9), day = lr ? Cm.today(lr, now) : 0;
+    list.forEach(function (e) { var s = lr ? Cm.itemSeen(lr, EX, hashes(e)) : null; out[e.id] = s ? { k: s.k, c: s.c, ret: Math.max(0, day - s.d), due: Cm.dueDay(s) } : { ok: true, ret: null, c: 0, k: 0 }; if (s) ks.push(s.k); });
+    ks.sort(function (a, b) { return b - a; });
+    list.forEach(function (e) { var x = out[e.id]; if (x.ok) return; var after = 0; while (after < ks.length && ks[after] > x.k) after++; x.since = after >= need; x.ok = x.since && day >= x.due; });
+    return out;
   }
 
 
-  /** 1.3 P8: how many scored exchanges count today (this player has not heard them), in the packs a set would play with
-      (opts.packs 'present': only exchanges whose every turn is in now; else every pack this build carries, because the
-      shell loads them before the set). */
+  /** 1.3 P8: how many scored talks count today, in the packs a set would play with (opts.packs 'present': only talks whose
+      every turn is in now; else every pack this build carries, because the shell loads them before the set). */
   function freshCount(now, opts) {
-    var ctx = { learner: E.lrOf(opts.learner) };
-    return playable(opts.packs).filter(function (e) { return !heard(ctx, e); }).length;
+    var m = memory({ learner: E.lrOf(opts.learner) }, now);
+    return playable(opts.packs).filter(function (e) { return m[e.id].ok; }).length;
   }
   function playable(packs) {
     var k = content(), ok = packs === 'present' && I.data && I.data.packTest ? I.data.packTest() : null;
     return !ok ? k.list : k.list.filter(function (e) { return e.turns.every(function (t) { return ok((k.man[t.clip] || {}).pack || ''); }); });
   }
-  function freshFrom(now, opts) { return freshCount(now, opts) >= (opts.n || 5) ? now : null; }
+  /** When at least opts.n (5) talks count: now, the start of a later day, or null when that hangs on talks still to be heard. */
+  function freshFrom(now, opts) {
+    var n = opts.n || 5, m = memory({ learner: E.lrOf(opts.learner) }, now), have = 0, later = [];
+    playable(opts.packs).forEach(function (e) { var x = m[e.id]; if (x.ok) have++; else if (x.since) later.push(x.due); });
+    if (have >= n) return now;
+    later.sort(function (a, b) { return a - b; });
+    if (have + later.length < n) return null;
+    var d = new Date(later[n - have - 1] * 864e5);
+    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime();
+  }
 
   /* ---- which exchange, question and version (A3 least-heard-first; R13 item memory) ---- */
   var GOLD = 0.6180339887498949, ORD = {}, ORD_N = 0, NEAR = 6;
@@ -328,11 +344,15 @@
     }
     // least-heard-first inside a set (a yardstick's trials share no set and carry no count, so they draw at random)
     if (lr && lr.state.cond && !setting.listen && !setting.yardstick && !ctx.yardstick) {
+      // 1.3 P8: talks never heard first, then those that count again, the longest heard first; the rest only when nothing in the class counts
+      var mem = memory(ctx), left = list.filter(function (e) { return used.indexOf(e.id) < 0 && mem[e.id] && mem[e.id].ok; }), unheard = left.filter(function (e) { return mem[e.id].ret === null; });
+      var tier = unheard.length ? unheard : left.sort(function (a, b) { return mem[a.id].k - mem[b.id].k; }).slice(0, NEAR), only = {};
+      tier.forEach(function (e) { only[e.id] = 1; });
       var seedKey = String(ctx.playerSeed || lr.state.seed || 'p'), n = ((lr.state.cond[EX + ':' + cls]) || {}).n || 0, L = list.length;
       for (var j = 0; j < 2 * L; j++) {
         var pos = n + j, p = Math.floor(pos / L), id = passOrder(seedKey, cls, list, p)[pos % L];
-        if (used.indexOf(id) >= 0) continue;              // already played (or failed) in this set
-        var it = itemAt(k.byId[id], seedKey, p);
+        if (used.indexOf(id) >= 0 || (tier.length && !only[id])) continue;              // already played (or failed) in this set
+        var it = itemAt(k.byId[id], seedKey, Math.max(p, (mem[id] || {}).c || 0));        // a return asks another question
         it.cursor = { pass: p, pos: pos };
         return it;
       }
@@ -369,21 +389,20 @@
     if (force.example) c.mix = true;
     return c;
   }
-  /** R14 c: when this player has heard every exchange of the class the dials name, the nearest class that still has
-      an unheard one (the same number of talkers first, then the closest similarity, the easier side on a tie), so
-      first hearings keep coming; unchanged without a player, for listen-only, yardstick and tutorial trials, and once
-      every exchange has been heard. */
+  /** R14 c: when no talk of the class the dials name counts for this player today, the nearest class that has one (the
+      same number of talkers first, then the closest similarity, the easier side on a tie), so talks that count keep
+      coming; unchanged without a player, for listen-only, yardstick and tutorial trials, and when none counts. */
   function steer(k, cf, setting, ctx, relaxed) {
     var lr = ctx.learner && ctx.learner.state ? ctx.learner : null;
     if (!lr || ctx.tutorial || setting.listen || setting.yardstick || ctx.yardstick) return cf;
-    var open = function (cls) { return (k.byClass[cls] || []).some(function (e) { return !heard(ctx, e); }); };
+    var mem = memory(ctx), open = function (cls) { return (k.byClass[cls] || []).some(function (e) { return mem[e.id] && mem[e.id].ok; }); };
     if (open(cf.cls)) return cf;
     var n0 = cf.talkers ? 3 : 2, cand = [];
     [n0, n0 === 2 ? 3 : 2].forEach(function (n, side) {
       CLASSES[n].forEach(function (cls, j) { cand.push({ cls: cls, talkers: n === 3 ? 1 : 0, similar: j, d: side * 10 + Math.abs(j - cf.similar) + (j > cf.similar ? 0.5 : 0) }); });
     });
     cand.sort(function (a, b) { return a.d - b.d; });
-    for (var i = 0; i < cand.length; i++) if (cand[i].cls !== cf.cls && open(cand[i].cls)) { relaxed.push('unheard exchanges in another class'); return cand[i]; }
+    for (var i = 0; i < cand.length; i++) if (cand[i].cls !== cf.cls && open(cand[i].cls)) { relaxed.push('talks that count in another class'); return cand[i]; }
     return cf;
   }
   function classFor(k, tk, sim, relaxed) {
@@ -424,5 +443,5 @@
 
   I.convPick = { content: content, speakers: speakers, asked: asked, balance: balance, solve: solve, wrongOf: wrongOf, kindsOf: kindsOf,
     passOrder: passOrder, itemAt: itemAt, versionAt: versionAt, choose: choose, classFor: classFor, steer: steer, gistSlot: gistSlot, whoSlot: whoSlot,
-    heard: heard, freshCount: freshCount, freshFrom: freshFrom, playable: playable, itemKey: itemKey, transcript: transcript, CLASSES: CLASSES, VOICE: VOICE, VERSIONS: VERSIONS, MIN_TURNS: MIN_TURNS, FEATS: FEATS };
+    heard: heard, memory: memory, seenOf: seenOf, freshCount: freshCount, freshFrom: freshFrom, playable: playable, itemKey: itemKey, transcript: transcript, CLASSES: CLASSES, VOICE: VOICE, VERSIONS: VERSIONS, MIN_TURNS: MIN_TURNS, FEATS: FEATS };
 })(typeof window !== 'undefined' ? window : globalThis);

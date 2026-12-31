@@ -167,8 +167,8 @@
     var text = P().transcript(e, sk, ct);
     // R14 c: a player who heard this exchange before may answer from memory (returns ask another question, R13, but the
     // words of the exchange were heard, and shown after a miss): its trials train and are logged, and the learner, the
-    // plateau check, marks and the level leave them out
-    var memo2 = !ctx.tutorial && (P().heard(ctx, e) || !!(pick.cursor && pick.cursor.pass >= 1));
+    // plateau check, marks and the level leave them out, until its wait is over (1.3 P8: conversation-pick.js memory)
+    var seen = ctx.tutorial || !ctx.learner ? null : P().memory(ctx)[e.id], memo2 = !!seen && !seen.ok, ret = seen ? seen.ret : null;
     // the field: the talkers numbered in the order they speak (where they stand with headphones; otherwise drawn
     // together, all from one place), the party around them
     var vs = [];
@@ -186,7 +186,7 @@
         (hp ? '' : ', all from the same place') + '; the questions come after it' },
       meta: { items: [e.id].concat(qs.map(function (x) { return x.id; })), voices: [e.voices[q.role]].concat(sp.filter(function (r) { return r !== q.role; }).map(function (r) { return e.voices[r]; })),
         roles: e.voices.slice(), family: null, probe: false, ctxKey: EX, cond: cf.cls, offsetDb: 0, text: text, exchange: e.id, question: q.id,
-        itemKey: P().itemKey(e), memoryPossible: memo2,
+        itemKey: P().itemKey(e), memoryPossible: memo2, ret: ret,
         questions: qs.map(function (x) { return x.id; }), topic: e.topic, talkers: e.talkers, skip: sk, cut: ct, version: pick.key || 'full', speakers: sp, answerRole: q.role, answerVoice: vOf(q.role) + 1,
         answerTurn: q.turn, turns: parts.map(function (p, i) { var t = played[i]; return { role: t.role, v: vOf(t.role), clip: t.clip, at: p.at, from: r3(p.at + t.on), to: r3(p.at + t.off) }; }),
         gaps: gaps, overlap: { lo: o.lo, hi: o.hi }, spatial: hp, az: az, relaxed: relaxed, limited: limited, f0gap: e.f0gap, levelRank: 1, leadIn: lead,
