@@ -59,7 +59,7 @@ export const tests = {
     });
     const eq = all.find((m) => m.id === 'crowd.tmr@0');
     assert.equal(eq.name, 'Equal footing');
-    assert.equal(eq.text, 'You follow one voice with the two voices equally loud, about 7 times in 10.', '1.1: one other voice at the start, either one louder');
+    assert.equal(eq.text, 'You follow a voice as loud as the other, about 7 times in 10.', '1.1: one other voice at the start, either one louder');
     assert.ok(!all.some((m) => m.ex === 'crowd' && m.dial === 'tmr' && m.at < 0), '1.1 (R4): no milestone below 0 dB');
     assert.equal(ES.game.milestones.check().length, 0, 'nothing on a fresh profile');
   },

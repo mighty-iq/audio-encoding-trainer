@@ -19,7 +19,7 @@ export function player(ES, o) {
   MK.check = (r, ex, ...a) => {
     G.milestones.laddersOf(ex).forEach((l) => {
       const d = E.dialDef(ex, l.dial), key = ex + '.' + l.dial;
-      ZW.forEach((z) => { const v = MK.reading(r, ex, d, Object.assign({}, MK.P, { zw: z })); if (v && v.heard !== null) { const b = best[z] = best[z] || {}; if (b[key] === undefined || d.dir * (v.value - b[key]) > 0) b[key] = v.value; } });
+      ZW.forEach((z) => { const v = MK.reading(r, ex, d, Object.assign({}, MK.P, { zw: z, zLate: 0 })); if (v && v.heard !== null) { const b = best[z] = best[z] || {}; if (b[key] === undefined || d.dir * (v.value - b[key]) > 0) b[key] = v.value; } });
       MK.contexts(ex).forEach((ck) => { const w = ((r.west[ex] || {}).d || {})[ck + '.' + l.dial]; if (w) FIRST.forEach((n) => { const f = firsts[n] = firsts[n] || {}; if (w.n >= n && !f[ck + '.' + l.dial]) f[ck + '.' + l.dial] = { m: w.m, s: w.s, at: K.now() }; }); });
     });
     return check0(r, ex, ...a);

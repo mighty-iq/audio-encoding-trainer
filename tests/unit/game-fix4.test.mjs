@@ -48,7 +48,7 @@ export const tests = {
     const h = N.high({ marks: [mk('far.dist@4'), mk('far.dist@5')], level: { from: 3, to: 5 } });
     assert.deepEqual(h, { title: 'New rung: Across the room', text: 'You catch the words with the voice 6 m away, about 7 times in 10. Earshot level 5.' });
     assert.equal(N.rungLine([mk('far.dist@4'), mk('far.dist@5')], { from: 3, to: 5 }), '2 new rungs, up to: “Across the room” (6 m away). Level 3 → 5.');
-    assert.equal(N.rungLine([mk('far.noise@9')], { from: 5, to: 6 }), 'New rung: speech 9 dB above the noise. Level 5 → 6.');
+    assert.equal(N.rungLine([mk('far.noise@9')], { from: 5, to: 6 }), 'New rung: speech only 9 dB above the noise. Level 5 → 6.');
     assert.equal(N.high({ marks: [mk('far.noise@9')], level: { from: 5, to: 6 } }), null, 'a rung without a name of its own is no high point');
   },
   async 'C10: the season share text uses rungs and singulars'(ES0, assert, env) {
