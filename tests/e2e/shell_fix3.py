@@ -51,21 +51,18 @@ def right_keys(pg):
 
 
 def home_and_exercises(h, c):
+    """FRESH-B L14, FRESH-A M5: one exercise by name is one tap from Home, then in reach (1.3: My mix's short rows)."""
     tab, pg = page(h, seen=None)
+    pg.evaluate("""() => { const t = Date.now() - 9e7; ES.core.store.update('log', r => { r.sessions = [{ id: 's1', start: t, end: t + 9e5, activeMs: 8e5, answered: 24, sets: [{ ex: 'crowd', n: 24, correct: 18 }] }]; });
+      ES.core.store.update('profile', r => { r.cards = Object.assign({}, r.cards, { 'mix.asked': 1 }); }); ES.core.router.go('home', {}, { reset: true }); }""")
     b = pg.evaluate("() => { const e = document.querySelector('[data-one-exercise]'); if (!e) return null; const r = e.getBoundingClientRect(); return { bottom: r.bottom, h: r.height, ih: innerHeight }; }")
-    c.ok(b and b['bottom'] <= b['ih'] and b['h'] >= 44, 'home: "Play one exercise" is a 44 px button above the fold at 390×844', b)
+    c.ok(b and b['bottom'] <= b['ih'] and b['h'] >= 44, 'home: "My mix, or play one exercise" is a 44 px button above the fold at 390×844', b)
     shot(pg, 'home-390')
     pg.click('[data-one-exercise]')
-    pg.wait_for_selector('.ex-jump', timeout=5000)
-    chips = pg.locator('[data-ex-jump]').evaluate_all('(l) => l.map(e => ({ id: e.getAttribute("data-ex-jump"), h: e.getBoundingClientRect().height, top: e.getBoundingClientRect().top }))')
-    ids = [x['id'] for x in chips]
-    c.ok(all(e in ids for e in ALL) and all(x['h'] >= 44 for x in chips) and max(x['top'] for x in chips) < 844,
-         'exercises: a 44 px chip per exercise, all in the first screen', chips)
-    pg.click('[data-ex-jump="conversation"]')
-    pg.wait_for_timeout(250)
-    r = pg.evaluate("() => { const r = document.querySelector('[data-ex-row=\"conversation\"]').getBoundingClientRect(); return { top: r.top, ih: innerHeight }; }")
-    c.ok(0 <= r['top'] < r['ih'] / 2, 'exercises: the Conversation chip brings its card to the top', r)
-    c.ok('Your mode stays' not in pg.inner_text('.exercises'), 'exercises: no "mode" a new player has not met (FRESH-A L11)')
+    pg.wait_for_selector('[data-ex-row]', timeout=5000)
+    rows = pg.locator('[data-ex-row]').evaluate_all('(l) => l.map(e => ({ id: e.getAttribute("data-ex-row"), h: e.getBoundingClientRect().height, bottom: e.getBoundingClientRect().bottom }))')
+    c.ok(all(e in [x['id'] for x in rows] for e in ALL) and rows[-1]['bottom'] < 2 * 844, 'My mix: every exercise within two screens', rows)
+    c.ok('Your mode stays' not in pg.inner_text('.exercises'), 'My mix: no "mode" a new player has not met (FRESH-A L11)')
     errors(c, tab, 'home')
     pg.context.close()
 
