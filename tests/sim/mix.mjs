@@ -24,7 +24,7 @@ export function world({ real = false } = {}) {
   if (!real) E.exercises.forEach((ex) => { if (E.items[ex]) E.items[ex].ready = () => true; });
   ES.asBuilt = E.dialMeta.crowd.secPerTrial > 7;
   if (!ES.asBuilt) Object.keys(R22).forEach((ex) => { E.dialMeta[ex].secPerTrial = R22[ex]; });
-  ES.counts = typeof E.items.fresh === 'function';
+  ES.counts = real && typeof E.items.fresh === 'function';                  // the fixture has no talks to count
   return ES;
 }
 /** Conversation's talks as the contracts word them: count(day) = how many count, play(k, day) = hear k of those. */
@@ -50,6 +50,15 @@ function put(ES, lr, st, n, now, r) {
   return e;
 }
 const planned = (p) => ({ plan: 1, lead: p.lead, mix: p.mix, minutes: p.minutes });     // what the shell copies into the session's entry (K4)
+/** Plays a plan (its first `trials` trials, all by default) from `now`: the tallies and the session's entry in the log. → its end */
+export function playPlan(ES, lr, log, plan, now, r = ES.core.rng('play:' + now), trials = Infinity) {
+  const s = Object.assign({ id: 's' + now, start: now, sets: [] }, planned(plan));
+  let left = trials;
+  for (const st of plan.sets) { if (left <= 0) break; const n = Math.min(st.trials, left); left -= n; s.sets.push(put(ES, lr, st, n, now, r)); now += n * 9000 + 15000; }
+  s.end = now; s.answered = s.sets.reduce((a, x) => a + x.n, 0);
+  if (s.answered) log.sessions.push(s);
+  return now;
+}
 
 // ---- checks 9 to 11: players who play what is planned
 const WEEKDAYS = { 1: [0], 2: [1, 5], 3: [0, 2, 4], 4: [0, 1, 3, 5], 5: [0, 1, 2, 3, 4], 7: [0, 1, 2, 3, 4, 5, 6] };
@@ -61,7 +70,7 @@ export function rhythm(ES, o) {
     const seed = (o.seed || 'mix') + ':' + p, r = ES.core.rng(seed), lr = E.learner.create(null, () => now), log = { sessions: [] }, res = { sess: [], days: {}, talks: 0, asked: 0 };
     lr.state.seed = seed;
     const stock = o.talks && !ES.counts ? talks(o.talks) : null;
-    if (!ES.counts) { if (stock) E.items.fresh = (ex, t) => (ex === 'conversation' ? stock.count(idx(t)) : Infinity); else delete E.items.fresh; }
+    if (!ES.counts) stub(E, stock ? (t) => stock.count(idx(t)) : null);
     const S = o.flow ? makeLearner(ES, p, r.fork('who')) : null;
     for (let day = 0; day < o.weeks * 7; day++) {
       if (S) newDay(S, 'd' + day, DAY0 + day * DAY);
@@ -81,8 +90,14 @@ export function rhythm(ES, o) {
     }
     out.push(res);
   }
-  if (!ES.counts) delete E.items.fresh;
+  if (!ES.counts) stub(E, null);
   return out;
+}
+/** Conversation's count as the engine will give it (E.items.fresh, freshFrom), from count(time); null takes both away. */
+function stub(E, count) {
+  if (!count) { delete E.items.fresh; delete E.items.freshFrom; return; }
+  E.items.fresh = (ex, t) => (ex === 'conversation' ? count(t) : Infinity);
+  E.items.freshFrom = (ex, t, o) => { for (let d = 0; d <= 120; d++) if (E.items.fresh(ex, t + d * DAY) >= ((o && o.n) || 5)) return t + d * DAY; return null; };
 }
 /** One planned set through the real flow, answered by a listener of learners.mjs (synthetic specs, as play.mjs). */
 function flowSet(ES, lr, S, st, seed, tick, headphones, mode) {
@@ -119,26 +134,22 @@ export function measure(ES, R, o, from = 14) {
 // ---- check 12: random players
 /** A random history played on `lr` and `log`; returns the time after it. */
 function history(ES, r, lr, log, clock, o) {
-  const E = ES.engine, D = E.dose, X = E.exercises, n = r.int(0, o.sessions);
+  const E = ES.engine, X = E.exercises, n = r.int(0, o.sessions);
   let last = null;
   for (let i = 0; i < n; i++) {
     const u = r.next(), gap = u < 0.2 ? 0 : u < 0.55 ? 1 : u < 0.75 ? 2 : u < 0.85 ? 3 : u < 0.95 ? r.int(4, 13) : r.int(14, 40), late = r.next() < 0.25;
     const base = new Date(clock.t); base.setHours(0, 0, 0, 0); base.setDate(base.getDate() + gap);
     // same day: some minutes to some hours later; else at any hour, one in four just before midnight
     clock.t = gap === 0 && last ? clock.t + (r.next() < 0.5 ? r.int(1, 44) * 60000 : r.int(46, 300) * 60000) : base.getTime() + (late ? 23 * HOUR + r.int(20, 59) * 60000 : r.int(6 * 60, 23 * 60) * 60000);
-    const mix = r.next() < 0.7 ? o.mix : randomMix(ES, r), kind = r.next(), s = { id: 'h' + i, start: clock.t, sets: [] };
+    const mix = r.next() < 0.7 ? o.mix : randomMix(ES, r), kind = r.next(), s = { id: 'h' + i, start: clock.t, sets: [] };       // some sessions had another mix
     if (r.next() < 0.12) { const ex = r.pick(X); lr.state.plat[ex] = r.next() < 0.5 ? { rest: 3, n: 1 } : { doseN: 5, n: 1 }; }
     if (kind < 0.8) {
       const keep = lr.toJSON(), plan = E.planner.session({ learner: lr, log, now: clock.t, mode: r.pick(['edge', 'edge', 'edge', 'path', 'variety', 'focus', 'storm']), minutes: r.pick(E.planner.MINUTES.choices), mix, lab: o.lab, headphones: o.hp });
       if (r.next() < 0.05) { lr.load(keep); continue; }                    // opened and left without an answer: the shell reads the stored record again
-      Object.assign(s, planned(plan));
-      const stop = r.next() < 0.3 ? r.int(1, 60) : Infinity; let left = stop;
-      for (const st of plan.sets) {
-        if (left <= 0) break;
-        const m = Math.min(st.trials, left); left -= st.trials;
-        s.sets.push(put(ES, lr, st, m, clock.t, r)); clock.t += m * 9000 + 15000;
-      }
-    } else if (kind < 0.92) { const ex = r.pick(X); s.sets.push(put(ES, lr, { exId: ex, trials: 20 }, r.int(1, 20), clock.t, r)); clock.t += 200000; }     // "Play a set"
+      clock.t = playPlan(ES, lr, log, plan, clock.t, r, r.next() < 0.3 ? r.int(1, 60) : Infinity); last = clock.t;      // three in ten broken off
+      continue;
+    }
+    if (kind < 0.92) { const ex = r.pick(X); s.sets.push(put(ES, lr, { exId: ex, trials: 20 }, r.int(1, 20), clock.t, r)); clock.t += 200000; }     // "Play a set"
     else { s.sets.push({ ex: r.pick(X), n: 6, learn: false }); clock.t += 60000; s.kind = 'daily'; }                                                    // the same for everyone
     s.end = last = clock.t; s.answered = s.sets.reduce((a, x) => a + x.n, 0);
     if (s.answered) log.sessions.push(s);
@@ -154,15 +165,15 @@ export function randomMix(ES, r) {
 }
 const bare = (p) => JSON.stringify(Object.assign({}, p, { sets: p.sets.map((s) => Object.assign({}, s, { answer: undefined })) }));
 /** n random players: how many plans differ or left a trace, and which rules a plan broke. → {players, bad: {name: count}, first: {name: text}, seen: {…}} */
-export function same(ES, n, seed = 'same', o = {}) {
+export function same(ES, n, seed = 'same', o = {}) {      // o: {sessions: the longest history}
   const E = ES.engine, P = E.planner, X = E.exercises, out = { players: n, bad: {}, first: {}, seen: { sets: 0, off: 0, skip: 0, midnight: 0, again: 0, empty: 0, laterSameDay: 0, more: 0, dose: 0, stock: 0 } };
-  const real = E.items.fresh, note = (k, i, x) => { out.bad[k] = (out.bad[k] || 0) + 1; if (!out.first[k]) out.first[k] = 'player ' + i + ': ' + String(x).slice(0, 400); };
+  const real = [E.items.fresh, E.items.freshFrom], note = (k, i, x) => { out.bad[k] = (out.bad[k] || 0) + 1; if (!out.first[k]) out.first[k] = 'player ' + i + ': ' + String(x).slice(0, 400); };
   try {
     for (let i = 0; i < n; i++) {
       const r = ES.core.rng(seed + ':' + i), clock = { t: Date.UTC(2026, r.int(0, 11), r.int(1, 28), 12) }, lr = E.learner.create(null, () => clock.t), log = { sessions: [] };
       if (r.next() < 0.9) lr.state.seed = seed + i;
       const base = r.next() < 0.5 ? Infinity : r.int(-20, 60), since = clock.t;    // talks that count: by the day, more of them as time goes by
-      if (!ES.counts || o.stub) E.items.fresh = (ex, t) => (ex === 'conversation' && base < Infinity ? Math.max(0, base + Math.floor((new Date(new Date(t).toDateString()) - since) / DAY / 4)) : Infinity);
+      stub(E, (t) => (base < Infinity ? Math.max(0, base + Math.floor((new Date(new Date(t).toDateString()) - since) / DAY / 4)) : Infinity));
       const mix = randomMix(ES, r), lab = r.next() < 0.5 ? { weakest: r.pick(Object.keys(E.controller.PROBE_MAP)) } : null, hp = r.next() < 0.4;
       history(ES, r, lr, log, clock, { sessions: o.sessions || 14, mix, lab, hp });
       // the moment: soon after the last answer (a sitting that may have passed midnight), later that day, or days after
@@ -196,7 +207,7 @@ export function same(ES, n, seed = 'same', o = {}) {
       if (JSON.stringify(now) !== JSON.stringify(w)) note('wrote more than it owes', i, JSON.stringify(now.plat) + ' against ' + JSON.stringify(w.plat));
       rules(ES, out, i, a, opts, note);
     }
-  } finally { if (real) E.items.fresh = real; else delete E.items.fresh; }
+  } finally { stub(E, null); if (real[0]) { E.items.fresh = real[0]; E.items.freshFrom = real[1]; } }
   return out;
 }
 /** What every plan must hold. */

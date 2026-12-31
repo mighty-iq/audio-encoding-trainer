@@ -45,7 +45,8 @@
   var FIRST = 'crowd';                                  // the exercise that opens a new player's first session
   var DAY = 86400000;
   /** Session lengths in real minutes (K11): the one place the default and the choices are read from. 20 minutes hold what
-      1.2's "15" held (R22 §2.3: at 15 real minutes players would get on more slowly than in 1.2). */
+      1.2's "15" held (R22 §2.3: at 15 real minutes players would get on more slowly than in 1.2); lengths stored by 1.2
+      are converted by the store's step to 1.3 (js/core/store-merge.js realMinutes). */
   var MINUTES = { def: 20, choices: [10, 15, 20, 25, 40] };
   var P = {
     AWAY: 2,             // days without a session before the gentle opening set (1.0)
@@ -58,6 +59,7 @@
     OVER: 1.1,           // a session may run a tenth over its length to keep amounts whole (1.1)
     LONE: 1.25,          // the only exercise of a session a quarter (as 1.2's dose lever; Seek's amount takes 12 minutes)
     PAST: 1.25,          // whole sets may pass the day's amount by a quarter (Crowd's two sets of 24 for 40)
+    LONG: 1.2,           // a set cut to the amount is at most a fifth longer than the exercise's own (Seek: 7 for 6)
     SLACK: 3,            // items a day may be short of its amount and count as full
     CHECK: 6,            // trials of an overnight check whose exercise is not trained tonight
     LISTEN_SEC: 4.5,     // seconds a listen-only item takes (1.1)
@@ -177,13 +179,13 @@
   function isMore(c, ex) { return c.more.indexOf(ex) >= 0; }
   function resting(c, ex) { return plat(c, ex).rest > 0 && !isMore(c, ex); }
   /** Items of an exercise that count today (P8: E.items.fresh, in the pack phase the set will play in: K43); Infinity where
-      the engine keeps no count. ahead: days from now; c.spent: what a forecast has used up already. */
-  function stock(c, ex, ahead) {
-    var f = E.items.fresh, n = null, k = ex + (ahead || 0);
-    if (typeof f !== 'function') return Infinity;
-    if (c.stocks[k] !== undefined) return c.stocks[k];
-    try { n = f(ex, c.at + (ahead || 0) * DAY, { packs: c.phase === 'first' ? 'first' : 'all', learner: c.lr }); } catch (e) { n = null; }
-    return (c.stocks[k] = typeof n === 'number' && n >= 0 ? Math.max(0, n - ((c.spent || {})[ex] || 0)) : Infinity);
+      nothing runs out. c.spent: what a forecast has used up already. */
+  function stock(c, ex) {
+    if (c.stocks[ex] === undefined) {
+      var n = typeof E.items.fresh === 'function' ? E.items.fresh(ex, c.at, { packs: c.phase || 'all', learner: c.lr }) : Infinity;
+      c.stocks[ex] = Math.max(0, n - ((c.spent || {})[ex] || 0));
+    }
+    return c.stocks[ex];
   }
   /** Has the exercise something to play that teaches? Conversation needs five talks that count, under More too (K2); the
       others give their place away only when nothing counts and they are not More. */
@@ -194,13 +196,13 @@
   function listens(c, ex) { return E.dose.listenPlan(ex, c.lr); }
   function setSec(ex, trials, listen) { var m = E.dialMeta[ex] || {}; return trials * (m.secPerTrial || 9) + (listen ? trials * P.LISTEN_SEC : 0); }
   /** Trials of each set still to play today: whole sets, or, where those would pass what is left of the day's amount by
-      more than a quarter, that amount in sets of one length (Seek: 7 and 7 boards for 40 items, not three sets of 6; a
-      day broken off is finished, not doubled). A set that holds only items that count is as long as they allow (K2: 14
+      more than a quarter, just that amount in sets of one length (Seek: 7 and 7 boards for 40 items, not three sets of 6;
+      a day broken off is finished, not doubled). A set that holds only items that count is as long as they allow (K2: 14
       talks make 7 and 7). */
   function setsOf(c, ex) {
     var st = E.dialMeta[ex].setTrials || 20, unit = E.dose.UNIT[ex] || 1, td = dayRow(c, ex), need = Math.max(1, Math.ceil((c.again ? td.amount.scored : td.left.scored) / unit));
     var n = Math.ceil(need / st), all = n * st, out = [], i;
-    if (all > need * P.PAST) { n = Math.max(1, Math.round(need / st)); all = Math.max(need, Math.ceil(st / 2)); }
+    if (all > need * P.PAST) { n = Math.ceil(need / (st * P.LONG)); all = Math.max(need, Math.ceil(st / 2)); }
     if (P.COUNTED[ex] && stock(c, ex) < all) { all = stock(c, ex); n = Math.max(1, Math.ceil(all / st)); }
     for (i = 0; i < n; i++) out.push(Math.floor(all / n) + (i < all % n ? 1 : 0));
     return out;
@@ -421,13 +423,11 @@
     return result(c, sets, { exercises: [{ ex: ex, role: 'other', trials: n * st, scored: E.dose.amountOf(ex).scored, total: E.dose.amountOf(ex).total }], seconds: Math.round(n * setSec(ex, st)) });
   }
   /* K2: an exercise that gives its place away because too few of its items count says so, and in how many days it is back
-     (days: null when time alone does not bring enough back within four months; the count only grows while nothing is heard). */
+     (E.items.freshFrom; days: null when that cannot be told). */
   function noStock(c) {
     c.on.forEach(function (ex) {
       if (can(c, ex)) return;
-      var need = P.COUNTED[ex] || 1, enough = function (d) { return stock(c, ex, d) >= need; }, lo = 0, hi = 120, mid;
-      while (enough(hi) && hi - lo > 1) { mid = Math.floor((lo + hi) / 2); if (enough(mid)) hi = mid; else lo = mid; }
-      var d = enough(hi) ? hi : null;
+      var t = typeof E.items.freshFrom === 'function' ? E.items.freshFrom(ex, c.at, { packs: c.phase || 'all', learner: c.lr, n: P.COUNTED[ex] || 1 }) : null, d = t === null ? null : Math.max(1, between(dayKey(t), c.day));
       c.notes.push({ kind: 'stock', ex: ex, days: d, text: NAMES[ex] + ' has no new ' + (((X().NOUN || {})[ex] || [])[1] || 'trials') + ' left for now, so its place goes to another exercise' +
         (d === null ? '.' : '. It is back in ' + d + (d === 1 ? ' day.' : ' days.')) });
     });
@@ -539,13 +539,6 @@
     return { ok: true, why: null, p: p, set: { exId: ex, trials: n, kind: 'aim', aim: { dial: d.id, at: at }, role: 'other', interlude: null, packs: c.phase || 'all' } };
   }
 
-  /** P5c, K11: a session length stored by 1.2 or older as the choice of 1.3 that holds the same (10 → 15, 15 → 20, 20 → 25,
-      30 → 40): 1.2 counted too few seconds, so its minutes took about a quarter longer. Anything else times 1.25 to the
-      nearest choice, the longer one on a tie; not a number: the default. For the profile's step to 1.3, once. */
-  function lengthFrom12(min) {
-    if (typeof min !== 'number' || !isFinite(min) || min <= 0) return MINUTES.def;
-    return MINUTES.choices.reduce(function (a, x) { return Math.abs(x - min * 1.25) <= Math.abs(a - min * 1.25) ? x : a; });
-  }
   /** Today's amount for an exercise (plan B1): {ex, scored, heard, amount:{scored,total}, reached, left, role}. */
   function today(exId, opts) { return E.dose ? E.dose.today(exId, opts || {}) : null; }
 
@@ -580,6 +573,6 @@
     return result(c, sets);
   }
 
-  E.planner = { session: session, tonight: tonight, forecast: forecast, aim: aim, lengthFrom12: lengthFrom12, MINUTES: MINUTES, P: P, AIM: AIM, overnight: overnight, freshEars: freshEars,
+  E.planner = { session: session, tonight: tonight, forecast: forecast, aim: aim, MINUTES: MINUTES, P: P, AIM: AIM, overnight: overnight, freshEars: freshEars,
     weights: weights, WEIGHTS: W, answered: answered, played: played, dayOfSession: dayOfSession, today: today };
 })(typeof window !== 'undefined' ? window : globalThis);
