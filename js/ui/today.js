@@ -1,8 +1,7 @@
-/* ES.ui.today — today's amount per exercise (plan B1), for the Results screens and Home. A sitting trains a few
-   exercises, each to an amount for the day (ES.engine.planner.today / ES.engine.dose: the exercise at its edge 60,
-   the others 40, accent work 80 of which 40 answered and the rest heard in listen-only blocks; B7 may raise an arm's
-   amount). The card shows how far each exercise is and marks "Today's amount reached"; it never counts minutes, and
-   nothing rewards play past the amount (hours played did not predict gains: Reynard 2022, R8). Static: no motion. */
+/* ES.ui.today — today's amount per exercise (plan B1), for the Results screens and Home. A session trains a few
+   exercises, each to an amount for the day (ES.engine.planner.today / ES.engine.dose: 40 answers since 1.3; accent work
+   as many again to hear in listen-only blocks). Results shows one line (line()); card() lists several. Neither counts
+   minutes, and nothing rewards play past the amount (hours played did not predict gains: Reynard 2022, R8). Static. */
 (function (ES, win) {
   'use strict';
   var U = ES.core.util;

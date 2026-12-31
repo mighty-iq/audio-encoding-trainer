@@ -185,6 +185,8 @@ def longterm(c, browser, base):
         checks(c, p, 'home ' + tag)
         shot(p, 'v12_home_' + tag)
         open_screen(p, 'progress')
+        p.evaluate("() => document.querySelectorAll('details.g-fold').forEach(d => { d.open = true; })")
+        p.wait_for_timeout(120)
         c.eq(p.locator('[data-progress-comp]').count(), 1, '%s: Progress has a Composure section' % tag)
         c.eq(p.locator('[data-comp-ev="%d"]' % summ['ev']).count(), 1, '%s: with surprises weathered' % tag)
         c.eq(p.locator('[data-comp-marks]').count(), 1, '%s: and composure marks (%s)' % (tag, len(summ['marks'])))

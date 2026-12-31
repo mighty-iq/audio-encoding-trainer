@@ -69,9 +69,10 @@ def crowd_results(h, c):
           if (document.querySelector('[data-headline]') || (t && t.getAttribute('data-index') !== b)) return true;
           const n = document.querySelector('[data-next]:not([disabled])'); if (n) n.click(); return false; }""", arg=before, timeout=20000, polling=400)
     pg.wait_for_selector('[data-headline]', timeout=20000)
-    facts = norm(pg.evaluate("() => [...document.querySelectorAll('.facts')].map(n => n.textContent).join(' | ')"))
+    facts = norm(pg.evaluate("() => document.querySelector('.results h1').textContent + ' | ' + document.querySelector('.set-trace svg').getAttribute('aria-label')"))
     # fix3-ui (RV11-play P13): the line names what the set played (never below 0 dB in 1.1), not the 1.0 estimate
-    c.ok('Played:' in facts and ' dB' in facts and not re.search(r'[\u2212-]\s?[0-9.]+ dB', facts), 'C: Results after a Crowd set names the level played, no level below 0 dB', facts)
+    c.ok('Held in this set' in facts or 'Where this set ended' in facts, 'C: Results after a Crowd set opens with the level it held or ended at', facts)
+    c.ok(not re.search(r'[\u2212-]\s?[0-9.]+ dB', facts), 'C: Results after a Crowd set names no level below 0 dB', facts)
     OUT.joinpath('fix2').mkdir(parents=True, exist_ok=True)
     pg.screenshot(path=str(OUT / 'fix2' / 'results-crowd-390.png'))
     errors(c, tab, 'results')

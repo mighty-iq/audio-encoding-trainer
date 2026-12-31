@@ -72,7 +72,7 @@ def fresh(c, browser, base):
     shot(p, 'v11_home_fresh_390_light')
     open_screen(p, 'progress')
     c.eq(p.locator('[data-level-card]').count(), 1, 'fresh progress: the level card')
-    c.eq(p.locator('[data-meter]').count(), 0, 'fresh progress: no meter before any set')
+    c.eq(p.locator('[data-ladder]').count(), 0, 'fresh progress: no ladder before any set')
     open_screen(p, 'daily')
     c.ok(p.locator('[data-daily-play]').count() == 1, 'daily: a play button')
     c.eq(p.locator('[data-daily-card]').count(), 0, 'daily: no card before a run')
@@ -125,16 +125,18 @@ def longterm(c, browser, base):
         p.evaluate(FEED, int(time.time() * 1000) + 864e5 - 600000)
         p.evaluate(SETTLE.replace('now = Date.now()', 'now = Date.now() + 864e5'))
         open_screen(p, 'progress')
-        n_m = p.locator('[data-meter]').count()
-        c.ok(n_m >= 4, 'long-term %s: skill meters (%d)' % (tag, n_m))
-        # R16 second amendment: meters and rungs read the window of trials played in 1.1: Crowd has 80, the others none
-        c.ok(p.locator('[data-meter="crowd"] .g-bar').count() == 1, 'long-term %s: Crowd’s bar toward its next rung' % tag)
-        c.ok(p.locator('[data-meter-wait="n"]').count() >= 1, 'long-term %s: meters without recent trials say when they fill' % tag)
+        n_m = p.locator('[data-progress-chip]').count()
+        c.ok(n_m >= 4, 'long-term %s: a chip for every exercise played (%d)' % (tag, n_m))
+        p.click('[data-progress-chip="crowd"]')
+        c.ok(p.locator('[data-ladder^="crowd."]').count() >= 3, 'long-term %s: Crowd’s ladders' % tag)
         lv = p.evaluate("() => ES.game.marks.level(ES.core.store.get('game'), Date.now() + 864e5)")
-        c.ok(lv['level'] >= 1 and not lv['measuring'], 'long-term %s: rungs handled on two days count (%s)' % (tag, {k: lv[k] for k in ('level', 'measuring')}))
-        c.eq(p.locator('[data-marks] li').count(), min(8, lv['level']), 'long-term %s: the rungs handled are listed' % tag)
+        c.ok(lv['level'] >= 1 and not lv['measuring'], 'long-term %s: rungs shown count (%s)' % (tag, {k: lv[k] for k in ('level', 'measuring')}))
+        shown = p.evaluate("() => [...document.querySelectorAll('[data-ladder]')].reduce((a, e) => a + +e.dataset.shown, 0)")
+        c.eq(shown, lv['byFamily'].get('crowd', 0), 'long-term %s: the steps drawn for Crowd are the rungs the level counts there' % tag)
+        p.click('[data-level-rule] summary')
+        p.wait_for_timeout(120)
         card = p.locator('[data-level-card]').inner_text()
-        c.ok('rungs you handle' in card and 'improv' not in card.lower(), 'long-term %s: the level card describes, it claims no improvement' % tag)
+        c.ok('rungs so far' in card and 'certainty' in card and 'improv' not in card.lower(), 'long-term %s: the level card describes, it claims no improvement' % tag)
         c.ok(p.locator('[data-start-marks], [data-ach]').count() == 0, 'long-term %s: no start or achievement lists' % tag)
         no_scroll(c, p, 'long-term progress ' + tag)
         no_chain_words(c, p, 'long-term progress ' + tag)
@@ -187,11 +189,10 @@ def longterm(c, browser, base):
         no_scroll(c, p, 'long-term season ' + tag)
         shot(p, 'v11_season_long_' + tag)
         # the news block with marks, the level and the "how sure" tap
-        p.evaluate("""() => { const n = { measuring: null, started: null, marks: [{ name: 'Crowd · Tuning in', text: 'You follow a voice about 7 times in 10 with the two voices 3 dB apart, either one louder.' }],
-          level: { from: 4, to: 5, band: 1 }, yard: null, daily: null, firsts: [{ text: 'A first: right with the voice 11 m away (Far), harder than any right answer before.' }],
-          returns: [], opened: [], milestones: [], venueBest: [], lines: [], weekly: null, sure: { ex: 'crowd', n: 20, right: 15, prop: 0.75 } };
-          const b = ES.game.ui.newsBlock(n); document.querySelector('[data-screen]').prepend(b); }""")
-        c.ok(p.locator('[data-game-news] li.k-mark').count() == 1 and p.locator('[data-game-news] li.k-level').count() == 1, 'long-term %s: news names the mark and the level' % tag)
+        p.evaluate("""() => { const n = { marks: [{ kind: 'rung', ex: 'crowd', dial: 'tmr', name: 'Tuning in', words: 'The two voices 3 dB apart', own: true, text: 'You follow one voice with the two voices 3 dB apart, either one louder.' }],
+          level: { from: 4, to: 5, band: 1 }, firsts: [{ text: 'A first: right with the voice 11 m away (Far), harder than any right answer before.' }] };
+          const b = ES.game.ui.newsBlock(ES.game.news.lines(n, true)), s = document.querySelector('[data-screen]'); s.prepend(ES.game.ui.sureTap({ ex: 'crowd', n: 20, right: 15, prop: 0.75 })); s.prepend(b); }""")
+        c.ok('Level 4 → 5' in p.locator('[data-game-news] li.k-rung').inner_text(), 'long-term %s: news names the rung and the level in one line' % tag)
         p.locator('[data-sure-guess="0.75"]').click()
         c.ok('You felt fairly sure and got 75 % right' in p.locator('[data-sure]').inner_text(), 'long-term %s: the tap answers with the result' % tag)
         c.eq(len(p.evaluate("() => ES.core.store.get('game').sure")), 1, 'long-term %s: the tap is recorded' % tag)

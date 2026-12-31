@@ -211,7 +211,7 @@ def trial_screen(h, c):
          'A2: "Listen…" is not announced while the sound plays', live_listen)
     wait_state(pg, 'answer', 15000)
     c.ok('Answer now' in pg.inner_text('.trial-live'), 'A2: the live region says when to answer')
-    c.ok(pg.evaluate("(document.querySelector('.trial h1.sr-only') || {}).textContent || ''").endswith('trial 1 of 6'), 'A4: an sr-only heading names the trial')
+    c.ok(pg.evaluate("(document.querySelector('.trial h1.sr-only') || {}).textContent || ''").endswith('round 1 of 6'), 'A4: an sr-only heading names the trial')
     val = pg.evaluate("""() => { const v = document.querySelector('.tb-val'), bar = document.querySelector('.trial-bar').getBoundingClientRect(), r = v && v.getBoundingClientRect();
       return v ? { text: v.textContent, cut: v.scrollWidth > v.clientWidth + 1, inside: r.right <= bar.right && r.left >= bar.left } : null; }""")
     c.ok(val and val['text'] and not val['cut'] and val['inside'], 'C6: the dial value is shown whole in the bar at 360 px', val)
@@ -220,13 +220,13 @@ def trial_screen(h, c):
     c.ok(len(pg.inner_text('.trial-live')) > 3, 'A2: the verdict and feedback go to the live region')
     pg.click('[data-pause]')
     pg.wait_for_selector('.sheet-pause', timeout=5000)
-    c.ok('Trial 1 of 6' in pg.inner_text('.sheet-pause'), 'P14: pausing in trial 1\'s feedback says trial 1', pg.inner_text('.sheet-pause'))
+    c.ok('Round 1 of 6' in pg.inner_text('.sheet-pause'), 'P14: pausing in trial 1\'s feedback says trial 1', pg.inner_text('.sheet-pause'))
     pg.click('[data-end-set]')
     pg.wait_for_selector('.results', timeout=8000)
-    pg.evaluate("""() => { const inv = document.querySelector('.invites'); ES.core.chimera.invite('pb', { title: 'New personal best', detail: 'a' });
+    pg.evaluate("""() => { const inv = document.querySelector('.results').appendChild(document.createElement('div')); ES.core.chimera.invite('pb', { title: 'New personal best', detail: 'a' });
       ES.core.chimera.invite('milestone', { title: 'Milestone reached', detail: 'b' }); ES.core.chimera.takeInto(inv);
       ES.core.chimera.invite('milestone', { el: inv, title: 'Another', detail: 'c' }); }""")
-    c.eq(pg.locator('.results .chimera-card').count(), 1, 'P9: one invitation card per results screen, the others merged into it')
+    c.eq(pg.locator('.results .chimera-card').count(), 1, 'P9: one invitation card per screen, the others merged into it')
     errors(c, tab, 'trial screen')
     pg.context.close()
 
