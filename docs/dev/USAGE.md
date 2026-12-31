@@ -8,3 +8,5 @@ same version did not have. Tokens as the harness reports them when the agent sto
 |---|---|---|---|---|---|---|---|---|
 | 2026-12-30 | 1.3 ideas D: the mix, what is missing | Fable | high | 286k | planner, Home, Exercises, Settings | – | – | – |
 | 2026-12-30 | 1.3 ideas C: how progress should feel | Fable | high | 283k | first session, simulated days 3 to 60, Results, Home, Progress | 4 faults seen on the way | 0 | – |
+| 2026-12-30 | 1.3 research B: pace, dose, choice (searches only; a first try was stopped at a page approval, tokens unknown) | Opus | high | 231k | R23, planner exposure | – | – | – |
+| 2026-12-30 | 1.3 papers: self-controlled practice, adaptive or self-chosen, chosen difficulty (R24) | Opus | high | 122k | 3 papers, 2 in full | – | – | – |
