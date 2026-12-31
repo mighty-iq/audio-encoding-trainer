@@ -521,7 +521,10 @@
       // threshold still follows across runs at different steps (lead request 2026-12-03: Crowd's tmr never learned in
       // a blocked set that held another dial)
       var prim = trial.meta && trial.meta.decision && trial.meta.decision.primary;
-      var plan = prim && prim !== fid && dials[prim] !== undefined && act.some(function (d) { return d.id === prim; }) ? heldPlan(ex, ck, dials, prim, fid, act) : [[fid, 1]];
+      // 1.3 P2: with a second dial past comfort (decision.second) that dial brought the plan to the target: it learns fully
+      var sec = trial.meta && trial.meta.decision && trial.meta.decision.second;
+      var plan = sec && sec !== fid && dials[sec] !== undefined && act.some(function (d) { return d.id === sec; }) ? [[sec, 1]].concat(atEnd(ex, ck, dials, fid) ? [] : [[fid, HELD_W]])
+        : prim && prim !== fid && dials[prim] !== undefined && act.some(function (d) { return d.id === prim; }) ? heldPlan(ex, ck, dials, prim, fid, act) : [[fid, 1]];
       plan.forEach(function (step, si) {
       if (si > 0) {
         posts = act.map(function (d) { return post(ex, d, ck); });
@@ -580,6 +583,11 @@
       var pp = post(ex, dp, ck), ph = post(ex, dh, ck), lim = E.limits && E.limits.hardAt ? E.limits.hardAt(ex, prim, dials) : null;
       if (lim !== null && Math.abs(dials[prim] - lim) < 1e-9 && dp.dir * (pp.m - lim) >= 0) return [[fid, 1]];
       return [[prim, 1], [fid, HELD_W]];
+    }
+    // 1.3 P2: a dial at its hardest delivered step with its estimate already past it: a trial cannot tell how far past
+    function atEnd(ex, ck, dials, id) {
+      var d = dialDef(ex, id), lim = E.limits && E.limits.hardAt ? E.limits.hardAt(ex, id, dials) : null, end = lim !== null ? lim : d.dir > 0 ? d.max : d.min;
+      return Math.abs(dials[id] - end) < 1e-9 && d.dir * (post(ex, d, ck).m - end) >= 0;
     }
     // Variety (breadth) widens when accuracy over the last 20 edge trials ≥ 0.75 (the player is ahead of the edge
     // target 0.72), narrows below 0.55 (PLAN §7). Anchors and warm-ups are left out: they are easy by design.

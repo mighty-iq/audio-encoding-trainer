@@ -13,7 +13,8 @@
    options are played only where the easiest plan with them clears the floor (answers.setFormat, room() below).
    1.3 (docs/dev/CONTRACTS-v1.3.md 2.3): a set may carry `hard` (Challenge: Hard, CHALLENGE below), `aim` (every scored
    trial at one chosen step of one dial, the other dials at comfort, no easy trials) and `warm` (how many warm-ups its
-   length allows; flow.js). */
+   length allows; flow.js). Where the pushed dial is at its hardest delivered step and the plan is still easy, a second dial
+   goes past comfort (P2, pushSecond: out.second names it, and the learner lets it learn). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -567,6 +568,7 @@
         if (out.p < fl) { dials[d.id] = easiest(d); out.p = pAt(lr, ex, ck, act, dials, zs); out.floor = true; }
       }
     }
+    if (out.saturated && !out.capped && out.p > target + M().second.over) pushSecond(lr, ex, ck, act, d, dials, pins, set, out, target, fl, zs);
     // difficulty or variety, never both: a set that widened keeps each edge level at most where it started
     if (set.capLevels) {
       if (!set.caps) set.caps = {};
@@ -577,6 +579,41 @@
     if (swc > 0) out.sw = Math.round(swc * 1000) / 1000;
     out.dials = dials;
     return out;
+  }
+  /* 1.3 P2: the second dial. Of the other free dials the easiest one for this player goes up, step by step, while the plan
+     stays near the target; where its steps leave the plan easy, the dial that comes nearer is taken instead. Two dials at
+     once at most. It keeps to the early cap (first two days), to the dial's delivered
+     end, to the level a widening set started with, and never takes a step that is a confusable condition while the
+     exercise is in its first stage (K9). E.model.second holds the numbers. */
+  function pushSecond(lr, ex, ck, act, d, dials, pins, set, out, target, fl, zs) {
+    var S = E.stage, K = M().second, low = Math.max(fl, target - K.over);
+    if (!K.on) return;
+    var list = act.filter(function (x) { return x !== d && x.id !== out.primary && pins[x.id] === undefined && !S.isLive(x) && !x.family; })
+      .map(function (x) { return { x: x, c: comp(lr, ex, x, dials[x.id], ck, zs) }; }).sort(function (a, b) { return b.c - a.c; });
+    var best = null, p0 = out.p;
+    for (var i = 0; i < list.length && !(best && best.p <= target + K.over); i++) {
+      var x = list[i].x, start = dials[x.id], cap = earlyCap(lr, ex, x), wide = set.capLevels && set.caps ? set.caps[x.id] : undefined, p = p0;
+      while (p > target + K.over) {
+        var old = dials[x.id], nx = x.kind === 'ord' ? old + 1 : lr.snap(x, old + x.dir * x.step * 2);
+        if (x.dir * (nx - old) <= 1e-9 || x.dir * (nx - hardOf(ex, x, dials)) > 1e-9 || (cap !== null && x.dir * (nx - cap) > 1e-9) || (wide !== undefined && x.dir * (nx - wide) > 1e-9)) break;
+        if (set.sched.stage === 'blocked' && S.kindOfDial(ex, x.id, nx) === 'confusable') break;
+        dials[x.id] = nx;
+        var p2 = pAt(lr, ex, ck, act, dials, zs);
+        if (p2 < low || (K.careful && pCareful(lr, ex, ck, act, dials, zs, K.careful) < K.sure)) { dials[x.id] = old; break; }
+        p = p2;
+      }
+      if (dials[x.id] !== start && (!best || p < best.p - 1e-9)) best = { id: x.id, at: dials[x.id], p: p };
+      dials[x.id] = start;
+    }
+    if (!best) return;
+    dials[best.id] = best.at; out.second = best.id; out.p = best.p;
+    if (set.capLevels) { set.caps = set.caps || {}; if (set.caps[best.id] === undefined) set.caps[best.id] = best.at; }
+  }
+  /** The accuracy of a setting for a player k SDs weaker than the estimates on every dial. */
+  function pCareful(lr, ex, ck, act, dials, zs, k) {
+    var dl = dlv(ex, dials), F = 1, g = gOf(lr, ex, dl);
+    act.forEach(function (d) { var p = PC ? PC.get(d) : lr.post(ex, d, ck); F *= lr.compP(d, dl[d.id], { m: p.m - d.dir * k * p.s, s: 0 }, zs, 0); });
+    return g + (1 - g - M().lapse) * F;
   }
   /* 1.2 B5 (events.js): a trial planned with a sudden event is planned easier by the event's expected cost, so that the
      accuracy expected with the event stays at the target and above the floor (a surprise set is never a wall); A2–A5

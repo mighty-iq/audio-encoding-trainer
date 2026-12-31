@@ -320,13 +320,18 @@
   }
 
   // ---- B3: levels left behind, mastered across days, then reviewed
-  // An ordinal level counts as passed on a day when an edge trial was planned beyond it; mastered when passed on two
+  // An ordinal level that was trained at the limit counts as passed on a day when an edge trial was planned beyond it; mastered when passed on two
   // days and passed again on a later day (it held after a night); then reviewed on the next 4 training days.
   function passLevel(lr, ex, ck, s, today) {
     var d = dialOf(ex, s.focus), lv = Math.round(s.dials[s.focus]), m = lr.state.mast = lr.state.mast || {};
+    // 1.3: a review keeps what training taught, so only a level this player once trained at the limit has a record; with a
+    // start near the player (P3) the levels below it were never trained and their reviews were easy answers without use
+    // (4 to 8 % of a strong player's answers, tests/sim/checks13.mjs check 5)
+    if (lv > d.min || !isLive(d)) m[ck + '|' + s.focus + ':' + lv] = m[ck + '|' + s.focus + ':' + lv] || { days: [], done: '', left: 0, ld: '' };
     // a live kind's step 0 moves nothing: nothing to master or review there (RV11-play P2)
     for (var L = isLive(d) ? d.min + 1 : d.min; L < lv; L++) {
-      var k = ck + '|' + s.focus + ':' + L, r = m[k] || (m[k] = { days: [], done: '', left: 0, ld: '' });
+      var r = m[ck + '|' + s.focus + ':' + L];
+      if (!r) continue;
       if (r.done || r.days[r.days.length - 1] === today) continue;
       if (r.days.length >= 2) { r.done = today; r.left = GATE.reviewDays; r.ld = ''; } else r.days.push(today);
     }
