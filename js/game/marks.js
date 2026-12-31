@@ -346,7 +346,7 @@
       return { ok: !!a.ok, why: a.ok ? null : a.why || 'engine', set: a.ok ? a.set || null : null };
     } catch (e) { return { ok: false, why: 'engine', set: null }; }
   }
-  /** The nearest next rung of an exercise: {id, ex, dial, at, name, words, text, frac, aim: {ok, why}} or null (not trained yet, or
+  /** The nearest next rung of an exercise: {id, ex, dial, at, name, words, text, frac, aim: {ok, why, set}} or null (not trained yet, or
       every rung shown). frac: how far the careful reading stands on the way from the rung before to this one, 0 to 1; it never
       goes back while the rung is the next one (mbest; RV11-play P17). o = {rec, now, aim: false (leave the planner out)}. */
   function next(ex, o) {
@@ -362,7 +362,7 @@
     var b = obj(r.mbest)[ex];
     best.frac = best.frac || 0;
     if (b && b.key === best.id && b.frac > best.frac + 1e-9) { best.frac = b.frac; best.held = true; }
-    if (o.aim !== false) { var a = aimAt(ex, best.dial, best.at, o.now); best.aim = { ok: a.ok, why: a.why }; }
+    if (o.aim !== false) best.aim = aimAt(ex, best.dial, best.at, o.now);
     return best;
   }
   /** How far the reading stands between the rung before a ladder's next one (or one step easier) and that rung; null unread. */

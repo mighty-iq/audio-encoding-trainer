@@ -77,7 +77,7 @@ export const tests = {
     assert.deepEqual(l.rungs.filter((x) => x.shown).map((x) => x.at), l0.rungs.map((x) => x.at).filter((x) => x >= 18)); assert.ok(l.rungs.filter((x) => x.shown).every((x) => x.shown === 7));
     const n = MK.next('far', { rec: r });
     assert.equal(n.id, 'far.noise@15'); assert.equal(n.frac, 0.5, 'half way from 18 dB to 15 dB'); assert.equal(n.words, 'Speech 15 dB above the noise');
-    assert.deepEqual([n.aim.ok, n.aim.why], [false, 'engine'], 'without the planner\u2019s Aim the rung says why');
+    assert.deepEqual([n.aim.ok, n.aim.why, n.aim.set], [false, 'engine', null], 'without the planner\u2019s Aim the rung says why');
     assert.ok(MK.whyText('engine') && MK.whyText('hard').includes('55 %') && MK.whyText(null) === '');
   },
   'S4: the nearest rungs come from the exercises that are on; the planner says whether a rung can be aimed at'(ES, assert) {
