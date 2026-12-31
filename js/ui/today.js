@@ -68,10 +68,16 @@
       units.length ? U.el('p', { class: 'hint t-units' }, cap(units.join('; ')) + '.') : null
     ]);
   }
-  /** "Today's amount reached for Far." on the screen of the set in which it happened. */
-  function reachedLine(exId) {
-    return U.el('p', { class: 'lead today-reached', 'data-reached-now': exId }, [ES.ui.glyph('right'), ' Today’s amount reached for ' + name(exId) + '.']);
+  /** 1.3 (S1, K35): an exercise's day in one line for Results: "Crowd today: 24 of 40 answers." → element or null. o.now: this
+      set filled it, said once with a tick. */
+  function line(exId, o) {
+    var r = rows([exId])[0];
+    if (!r) return null;
+    var word = r.ex === 'seek' ? '' : ' answers', full = r.name + ' has its full day';
+    var heard = r.heardNeed > 0 ? ' and ' + Math.min(r.heard, r.heardNeed) + ' of ' + r.heardNeed + ' sentences to hear' : '';
+    var text = r.reached ? full + (r.scored > r.need ? ': ' + r.need + word + ', and ' + (r.scored - r.need) + ' more.' : '.')
+      : r.name + ' today: ' + Math.min(r.scored, r.need) + ' of ' + r.need + word + heard + '.';
+    return U.el('p', { class: 'day-line' + (r.reached ? ' is-full' : ''), 'data-day-line': exId, 'data-reached': r.reached ? '1' : '0', 'data-reached-now': o && o.now ? exId : null }, [r.reached ? ES.ui.glyph('right') : null, r.reached ? ' ' : null, text]);
   }
-
-  ES.ui.today = { rows: rows, card: card, reachedLine: reachedLine, trainedToday: trainedToday };
+  ES.ui.today = { rows: rows, card: card, line: line, trainedToday: trainedToday };
 })(window.ES, window);

@@ -231,19 +231,21 @@
   function tallyOf(index) { var k = setKey(index); return tally[k] = tally[k] || { n: 0, found: 0, named: 0, both: 0, tb: 0, tf: 0, te: [], ty: null }; }
   var MARKS = [0, -3, -6, -9, -12, -15, -18];
   if (ES.hooks && typeof ES.hooks.on === 'function') {
+    // 1.3: lines for the three the screen has room for, the Trace's tally first (K8)
     ES.hooks.on('results:news', function (p) {
-      var t = p && p.exId === 'seek' && !p.done ? tally[setKey(p.index)] : null, el = p && p.el, u = U();
-      if (!t || !el) return;
+      var t = p && p.exId === 'seek' && !p.done && Array.isArray(p.lines) ? tally[setKey(p.index)] : null, own = [];
+      if (!t) return;
       if (t.tb && TR()) {
         var st = traceState(), err = t.te.length ? t.te.reduce(function (a, x) { return a + x; }, 0) / t.te.length : null;
-        el.appendChild(u.el('p', { class: 'hint', 'data-seek-trace-tally': '' }, 'Trace: finished ' + t.tf + ' of ' + t.tb + (t.tb === 1 ? ' board' : ' boards') +
-          (err !== null ? ' · on average ' + fmtM(Math.round(err * 100) / 100) + ' from the path' : '') + ' · next: ' + voice(st.ceil) + ' on the path.'));
-        if (t.stall) el.appendChild(u.el('p', { class: 'hint', 'data-seek-stall': '' }, 'Your lowest level has held for ' + t.stall.boards + ' boards, so the next ' + t.stall.ease + ' boards ' +
-          (t.stall.how === 'corner' ? 'have one corner fewer' : 'widen the band where the voice clears') + ' at this level. Then the boards are as before.'));
-        if (st.weeks.on) el.appendChild(u.el('p', { class: 'hint', 'data-seek-weeks': '' }, weekLine(st)));
+        own.push({ kind: 'seek', attrs: { 'data-seek-trace-tally': '' }, text: 'Trace: ' + t.tf + ' of ' + t.tb + (t.tb === 1 ? ' board' : ' boards') + ' finished' +
+          (err !== null ? ', on average ' + fmtM(Math.round(err * 100) / 100) + ' from the path' : '') + '. Next: ' + voice(st.ceil) + ' on the path.' });
+        if (t.stall) own.push({ kind: 'seek', attrs: { 'data-seek-stall': '' }, text: 'Your lowest level has held for ' + t.stall.boards + ' boards, so the next ' + t.stall.ease + ' boards ' +
+          (t.stall.how === 'corner' ? 'have one corner fewer' : 'widen the band where the voice clears') + ' at this level. Then the boards are as before.' });
       }
-      if (t.n) el.appendChild(u.el('p', { class: 'hint', 'data-seek-tally': '' }, (t.tb ? 'Search: ' : 'A scene counts when both are right. ') + 'Found the spot in ' + t.found + ' of ' + t.n +
-        ' · named the word in ' + t.named + ' of ' + t.n + ' · both in ' + t.both + '.'));
+      if (t.n) own.push({ kind: 'seek', attrs: { 'data-seek-tally': '' }, text: (t.tb ? 'Search: ' : 'A scene counts when both are right. ') + 'Found the spot in ' + t.found + ' of ' + t.n +
+        ', named the word in ' + t.named + ' of ' + t.n + ', both in ' + t.both + '.' });
+      p.lines.unshift.apply(p.lines, own);
+      if (t.tb && TR() && st.weeks.on) p.lines.push({ kind: 'seek', attrs: { 'data-seek-weeks': '' }, text: weekLine(st) });
     });
     // between sets: Seek time for Seek weeks, the record's copy in the log entry (kept when the learner is reloaded),
     // and a milestone when the set reached a new round level (shown with the Chimera invitation on Results)

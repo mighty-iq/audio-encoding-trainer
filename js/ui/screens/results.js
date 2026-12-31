@@ -1,35 +1,23 @@
-/* Screen 'results' — between sets: the set summary, today's amount per exercise (plan B1: "Today's amount reached",
-   never minutes), plateau news (one card a session, B4), Chimera invitations, playtest ratings; and, with
-   params.done, the session summary. Invitations only appear here, never in a set. The 1.0 exposure interludes are
-   retired (1.1: listen-only blocks run inside the sets); the `results:interlude` slot stays for modules. */
+/* Screen 'results' — between sets, and with params.done after the last one (1.3 plan S1, S2, U5; CONTRACTS-v1.3 §2.6).
+   Between sets, from the top: what the set held in everyday words and its staircase (ES.game.held, ES.ui.setTrace), the
+   score in small type, the news (at most three lines), one card at most (a plateau, what surprises did, a tip, or "how
+   sure"), today's amount for this exercise in one line, and the button that names what comes next. A set with fixed
+   settings (weekly, daily minute, yardstick, Wild Night, a pressure run) and one without a level open with their score.
+   Session done: one line an exercise with what it held (on a first evening: what was shown), the new rungs, one button;
+   the invitation to Chimera shows here only, at a high point, once a day (K19). Minutes are for playtest reports only.
+   Hook results:news {el, lines, set, exId, index, entry}: listeners add their lines to `lines` ({kind, text, attrs?});
+   `results:interlude` stays for modules. */
 (function (ES, win) {
   'use strict';
   var U = ES.core.util;
 
-  /** RV11-play P13: the level line names what the set played (each trained dial's level on its last trial, the dials
-      trained most first), not the learner's end estimate, which can name a step the set never played. */
-  function levelLine(set, entry) {
-    if (set.demo) {
-      var last = set.results[set.results.length - 1];
-      return last && last.level != null ? 'Ended at: ' + ES.ui.demo.levelText(last.level) : '';
-    }
-    var defs = (ES.engine.dials || {})[set.exId] || [], n = {}, lastOf = {}, parts = [];
-    set.results.forEach(function (r) { if (!r || r.aside || !r.focus || r.level == null || typeof r.level !== 'number') return; n[r.focus] = (n[r.focus] || 0) + 1; lastOf[r.focus] = r.level; });
-    Object.keys(n).filter(function (k) { return defs.some(function (d) { return d && d.id === k; }); }).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 3)
-      .forEach(function (k) { var t = ES.ui.w.dialText(set.exId, k, lastOf[k]); if (t) parts.push(t); });
-    if (!parts.length) {   // no trial named a dial (custom views): the set's end, as before
-      var end = entry && entry.end || {};
-      Object.keys(end).slice(0, 3).forEach(function (k) { var t = defs.some(function (d) { return d && d.id === k; }) ? ES.ui.w.dialText(set.exId, k, end[k]) : ''; if (t) parts.push(t); });
-    }
-    return parts.length ? 'Played: ' + parts.join(' · ') : '';
-  }
   /** RV11-play P14: minutes are for playtest reports only (plan B1 counts trials, never minutes). */
   function minutes() { return !!(ES.core.playtest && ES.core.playtest.enabled && ES.core.playtest.enabled()); }
   /** One tip between sets (plan A7; flow.end's tip {kind, title, text, n, of}) when one kind of miss led the set; never
       beside a plateau card, which already says what changes. */
   function tipCard(set) {
     var tip = set.entry && set.entry.tip;
-    if (!tip || !tip.text || set.plateau || set.partial) return null;
+    if (!tip || !tip.text || set.partial) return null;
     return U.el('section', { class: 'card tip-card', 'data-tip': tip.kind || '' }, [
       U.el('p', { class: 'eyebrow mono' }, 'A tip from this set'),
       tip.title ? U.el('h2', { class: 'h-small' }, tip.title) : null,
@@ -87,38 +75,37 @@
     });
     return any ? t : null;
   }
-  function surpriseCard(S, set, entry) {
-    var SU = ES.ui.surprise;
-    if (!SU || set.demo || S.demo) return null;
-    var ev = entry && entry.ev && typeof entry.ev === 'object' ? entry.ev : null, nx = S.sets[set.index + 1] || null;
-    // RV12-recheck N1 (fixT12): the next set's plan does not exist yet, so the stop is offered only in a session whose
-    // sets have held a surprise plan (never in Path or Free, the daily minute, weekly sets or yardsticks)
-    var planned = (S.sets || []).some(function (x) { return !!(x && x.sc && x.sc.set && x.sc.set.ev); });
-    var stop = nx && planned ? SU.stopControl(nx.exId) : null, had = !!(ev && ev.n > 0);
-    if (!had && !stop) return null;
-    var lines = [];
-    if (had) {
-      var t = tally(set) || ev.tags || {}, parts = [];
-      if (frac(t.during)) parts.push('during them ' + frac(t.during));
-      if (frac(t.after)) parts.push('just after them ' + frac(t.after));
-      // RV12-claims C12-24: trials, not surprises (the news line counts the surprises themselves)
-      lines.push(U.el('p', { 'data-surprise-sum': '' }, 'Trials with a surprise: ' + ev.n + '.' + (parts.length ? ' Words right: ' + parts.join(' · ') + '.' : '') +
-        (t.half ? ' A word caught after Say that again or Lean in counts half.' : '')));
-      if (ev.moved && ev.moved.dir) lines.push(U.el('p', { class: 'hint', 'data-surprise-moved': '' }, ev.moved.dir > 0 ? 'They were a step stronger this set: you held the voice through the last ones.'
-        : 'They were a step gentler this set: ' + (WHY[ev.moved.why] || 'the last ones were hard') + '.'));
-    }
-    if (set.evStopped) lines.push(U.el('p', { class: 'hint' }, 'You stopped the surprises: the rest of this session has none.'));
+  /** Can the next set bring surprises, and is there a stop for them? RV12-recheck N1 (fixT12): its plan does not exist yet,
+      so the stop is offered only in a session whose sets have held a surprise plan (never in Path or Free, the daily
+      minute, weekly sets or yardsticks). */
+  function stopFor(S, set) {
+    var SU = ES.ui.surprise, nx = S.sets[set.index + 1] || null;
+    if (!SU || set.demo || S.demo || !nx) return null;
+    return (S.sets || []).some(function (x) { return !!(x && x.sc && x.sc.set && x.sc.set.ev); }) ? SU.stopControl(nx.exId) : null;
+  }
+  function surpriseCard(set, entry, stop) {
+    var ev = entry && entry.ev && typeof entry.ev === 'object' ? entry.ev : null;
+    if (!ES.ui.surprise || set.demo || !(ev && ev.n > 0)) return null;
+    var lines = [], t = tally(set) || ev.tags || {}, parts = [], w = nouns(set.exId);
+    if (frac(t.during)) parts.push('during them ' + frac(t.during));
+    if (frac(t.after)) parts.push('just after them ' + frac(t.after));
+    // RV12-claims C12-24: the calls or sentences with one, not the surprises (the news line counts the surprises themselves)
+    lines.push(U.el('p', { 'data-surprise-sum': '' }, ev.n + ' ' + w[ev.n === 1 ? 0 : 1] + ' had a surprise.' + (parts.length ? ' Words right: ' + parts.join(', ') + '.' : '') +
+      (t.half ? ' A word caught after Say that again or Lean in counts half.' : '')));
+    if (ev.moved && ev.moved.dir) lines.push(U.el('p', { class: 'hint', 'data-surprise-moved': '' }, ev.moved.dir > 0 ? 'They were a step stronger this set: you held the voice through the last ones.'
+      : 'They were a step gentler this set: ' + (WHY[ev.moved.why] || 'the last ones were hard') + '.'));
     return U.el('section', { class: 'card surprise-res', 'data-surprise-res': '', 'aria-label': 'Surprises' }, lines.concat([
       U.el('div', { class: 'row-buttons' }, [
         ES.ui.breathe ? ES.ui.button('Breathing reset', { small: true, attrs: { 'data-breathe': '' }, onClick: function () { ES.ui.breathe.open(); } }) : null,
         stop
       ])]));
   }
+  /** One way on: the primary button names what comes next. */
   function actionsFor(S, set) {
-    var last = set.index + 1 >= S.sets.length;
-    return U.el('div', { class: 'actions' }, [
-      last ? null : ES.ui.button('End session', { kind: 'secondary', attrs: { 'data-end-session': '' }, onClick: function () { ES.ui.session.finish(); } }),
-      ES.ui.button(last ? 'Finish session' : 'Next set', { kind: 'primary', attrs: { 'data-next-set': '' }, onClick: function () { ES.ui.sound.unlock(); ES.ui.session.next(); } })
+    var nx = S.sets[set.index + 1], name = nx ? nx.plan && nx.plan.title || ES.ui.session.exInfo(nx.exId).name : '';
+    return U.el('div', { class: 'actions res-actions' }, [
+      nx ? ES.ui.button('End session', { kind: 'secondary', attrs: { 'data-end-session': '' }, onClick: function () { ES.ui.session.finish(); } }) : null,
+      ES.ui.button(nx ? 'Next: ' + name : 'Finish session', { kind: 'primary', attrs: { 'data-next-set': '' }, onClick: function () { ES.ui.sound.unlock(); ES.ui.session.next(); } })
     ]);
   }
   /** A set passed over before its first answer: why, and what comes next; the session goes on. */
@@ -128,7 +115,7 @@
       U.el('p', { class: 'eyebrow mono' }, 'Set ' + (set.index + 1) + ' of ' + S.sets.length + ' · ' + info.name),
       U.el('h1', { class: 'h-big', 'data-autofocus': '' }, 'Set passed over'),
       U.el('p', { class: 'lead', 'data-skip-reason': '' }, SKIPPED[set.skipped] || SKIPPED.ended),
-      nx ? U.el('p', { class: 'hint' }, 'Next: ' + ES.ui.session.exInfo(nx.exId).name + '.') : U.el('p', { class: 'hint' }, 'That was the last set of this session.'),
+      nx ? null : U.el('p', { class: 'hint' }, 'That was the last set of this session.'),
       actionsFor(S, set)
     ]));
   }
@@ -153,81 +140,163 @@
       } }) : null
     ]);
   }
-  /** The exercises of this session's plan (the planner's 'plan' note, else the session's sets). */
-  function planned(S) {
-    var note = (S.notes || []).filter(function (n) { return n && n.kind === 'plan' && Array.isArray(n.exercises); })[0];
-    return note ? note.exercises.map(function (x) { return x.ex; }) : S.sets.map(function (x) { return x.exId; });
+  function nouns(ex) { var N = ES.engine && ES.engine.mix && ES.engine.mix.NOUN; return N && N[ex] || ['trial', 'trials']; }
+  function G() { return ES.game || {}; }
+  /** What the set held (ES.game.held), or null: a fixed set, a demo, a set without a level. */
+  function heldOf(set, entry) {
+    if (set.demo || typeof G().held !== 'function') return null;
+    try { return G().held(set.exId, set.results, entry || {}); } catch (e) { report('held', e); return null; }
   }
-  function notesOf(S) { return (S.notes || []).filter(function (n) { return n && n.kind !== 'plan' && n.text; }); }
+  function report(where, e) { if (win.console) console.error('[results ' + where + ']', e); if (ES._keepError) ES._keepError({ at: Date.now(), kind: 'results', msg: where + ': ' + String(e && e.message || e), stack: String(e && e.stack || '').slice(0, 800) }); }
+  var HEAD = { held: 'Held in this set', found: 'Where this set ended', wide: 'More variety, held at', aim: 'You aimed at' };
+  /** The first line of the screen: the step in large type, its unit with it; what stood beside it and last time's step. */
+  function heldHead(h) {
+    var lab = h.kind === 'wide' && !/Held:/.test(h.line) ? 'More variety, ending at' : HEAD[h.kind], t = h.text.charAt(0).toUpperCase() + h.text.slice(1);
+    return [U.el('h1', { class: 'held-head', 'data-autofocus': '', 'data-headline': 'held', 'data-held': h.kind }, [U.el('span', { class: 'held-lab' }, lab), U.el('span', { class: 'sr-only' }, ': '), U.el('span', { class: 'held-val' }, t)]),
+      h.secondText ? U.el('p', { class: 'held-more', 'data-held-second': h.second }, (/^(with|over|against|from) /.test(h.secondText) ? '' : 'with ') + h.secondText) : null,
+      h.last ? U.el('p', { class: 'hint', 'data-held-last': '' }, h.last.level === h.level ? 'The same as last time.' : 'Last time: ' + h.last.text + '.') : null];
+  }
+  /** The set's score in one small line, with what was set aside. */
+  function scoreText(set, T) {
+    var w = nouns(set.exId), n = function (k) { return k + ' ' + w[k === 1 ? 0 : 1]; };
+    // answers that count several to a trial are counted one by one, so a set at the edge does not read as half wrong (RV P5)
+    return T.multi ? T.answersRight + ' of ' + T.answers + ' answers right; ' + T.right + ' of ' + n(T.trials) + ' fully right.' : T.right + ' of ' + n(T.trials) + ' right.';
+  }
+  function asideText(T) { return (T.aside === 1 ? '1 answer came' : T.aside + ' answers came') + ' faster than your own quickest ones, so ' + (T.aside === 1 ? 'it was' : 'they were') + ' set aside, not scored.'; }
+  /** An aimed set: whether its rung counts now, and how far it still is. */
+  function aimLine(set, h) {
+    var a = set.entry && set.entry.aim, MK = G().marks;
+    if (!a || !h || !MK || typeof MK.ladders !== 'function') return null;
+    try {
+      var l = MK.ladders(set.exId).filter(function (x) { return x.dial === a.dial; })[0], rg = l && l.rungs.filter(function (x) { return Math.abs(x.at - a.at) < 1e-9; })[0];
+      if (!rg) return null;
+      return U.el('p', { class: 'hint', 'data-aim-line': rg.shown ? 'shown' : 'open' }, h.right + ' of ' + h.n + ' right. ' + (rg.shown ? 'This rung is yours.'
+        : 'Not a rung yet' + (l.nowText ? ': your answers show ' + l.nowText + ' for sure so far.' : ': it needs a few more answers like these.')));
+    } catch (e) { report('aim', e); return null; }
+  }
+  /** Challenge (P7): a set that Hard was asked for and that played Normal says so. */
+  function challengeLine(entry) {
+    if (!entry || !entry.eased) return null;
+    return U.el('p', { class: 'hint', 'data-eased': '' }, 'This set played on Normal, because fewer than half of your last answers at your limit were right. Hard comes back by itself.');
+  }
+  /** The one card this screen has room for: a plateau, else what surprises did, else a tip, else "how sure". */
+  function oneCard(set, entry, stop, sure) {
+    if (set.plateau) return plateauCard(set);
+    return surpriseCard(set, entry, stop) || tipCard(set) || (sure && G().ui && G().ui.sureTap ? U.el('section', { class: 'card sure-card', 'data-sure-card': '' }, G().ui.sureTap(sure)) : null);
+  }
+  /** The news: the lines of the game and of the exercise, three at most. */
+  var NEWS_MAX = 3;
+  function newsOf(S, set) {
+    var el = U.el('section', { class: 'news', 'data-slot': 'news' }), p = { el: el, lines: [], sure: null, set: set.plan, exId: set.exId, index: set.index, entry: set.entry || null };
+    ES.hooks.emit('results:news', p);
+    var lines = p.lines.filter(function (x) { return x && x.text; }).slice(0, NEWS_MAX);
+    if (lines.length && G().ui && typeof G().ui.newsBlock === 'function') el.insertBefore(G().ui.newsBlock(lines), el.firstChild);
+    return { el: el, sure: p.sure };
+  }
   function setSummary(root, S, set) {
     if (set.skipped) { skippedSummary(root, S, set); return; }
-    var info = ES.ui.session.exInfo(set.exId), entry = S.log.sets[S.log.sets.length - 1] || {};
-    var T = ES.ui.w.tally(set.results);
-    // multi-answer sets count their answers, so a set at the edge does not read as half wrong (RV P5)
-    var head = T.multi ? [U.el('span', { class: 'mono' }, String(T.answersRight)), ' of ', U.el('span', { class: 'mono' }, String(T.answers)), ' answers right']
-      : [U.el('span', { class: 'mono' }, String(T.right)), ' of ', U.el('span', { class: 'mono' }, String(T.trials)), ' right'];
-    var interlude = U.el('section', { class: 'interlude', 'data-slot': 'interlude' });
-    var news = U.el('section', { class: 'news', 'data-slot': 'news' });
-    var invites = U.el('div', { class: 'invites' });
+    var info = ES.ui.session.exInfo(set.exId), entry = S.log.sets[S.log.sets.length - 1] || {}, h = heldOf(set, set.entry || entry), T = ES.ui.w.tally(set.results);
+    var fixed = ES.ui.session.noLearn(set), interlude = U.el('section', { class: 'interlude', 'data-slot': 'interlude' });
+    // a fixed set opens with its score, as before: its settings are the same for everyone
+    var head = h ? heldHead(h) : [U.el('h1', { class: 'h-big', 'data-autofocus': '', 'data-headline': T.multi ? 'answers' : 'trials' }, T.multi
+      ? [U.el('span', { class: 'mono' }, String(T.answersRight)), ' of ', U.el('span', { class: 'mono' }, String(T.answers)), ' answers right']
+      : [U.el('span', { class: 'mono' }, String(T.right)), ' of ', U.el('span', { class: 'mono' }, String(T.trials)), ' right'])];
+    var news = newsOf(S, set), stop = stopFor(S, set), card = oneCard(set, set.entry || entry, stop, news.sure), w = nouns(set.exId);
     var wrap = U.el('div', { class: 'wrap results' }, [
-      U.el('p', { class: 'eyebrow mono' }, 'Set ' + (set.index + 1) + ' of ' + S.sets.length + ' · ' + info.name),
-      U.el('h1', { class: 'h-big', 'data-autofocus': '', 'data-headline': T.multi ? 'answers' : 'trials' }, head),
-      T.multi ? U.el('p', { class: 'hint', 'data-trials-line': '' }, (T.right + ' of ' + T.trials + ' trials fully right' + (T.partial ? ', ' + T.partial + ' partly right' : '') + '.').replace(/ of 1 trials /, ' of 1 trial ')) : null,
-      ES.ui.w.glyphRow(set.results),
-      T.aside ? U.el('p', { class: 'hint', 'data-aside-line': '' }, (T.aside === 1 ? '1 answer came' : T.aside + ' answers came') + ' faster than your own quickest answers, so ' + (T.aside === 1 ? 'it was' : 'they were') + ' set aside, not scored.') : null,
-      levelLine(set, entry) || minutes() ? U.el('p', { class: 'facts mono' }, [minutes() ? 'Active ' + U.fmtClock(set.activeMs || 0) : '', minutes() && levelLine(set, entry) ? ' · ' : '', levelLine(set, entry)]) : null,
-      set.demo ? U.el('p', { class: 'hint' }, 'A demo set: tone trials stand in until the voice exercises are installed. Nothing here counts toward your levels.') : null,
+      U.el('p', { class: 'eyebrow mono' }, 'Set ' + (set.index + 1) + ' of ' + S.sets.length + ' · ' + (set.plan.title || info.name) + (entry.challenge === 'hard' ? ' · Hard' : ''))].concat(head, [
+      h && ES.ui.setTrace ? ES.ui.setTrace(h, set.exId) : ES.ui.w.glyphRow(set.results),
+      h ? U.el('p', { class: 'score-line', 'data-score': '' }, scoreText(set, T)) : T.multi ? U.el('p', { class: 'hint', 'data-trials-line': '' }, T.right + ' of ' + T.trials + ' ' + w[T.trials === 1 ? 0 : 1] + ' fully right' + (T.partial ? ', ' + T.partial + ' partly right' : '') + '.') : null,
+      aimLine(set, h),
+      T.aside ? U.el('p', { class: 'hint', 'data-aside-line': '' }, asideText(T)) : null,
+      minutes() ? U.el('p', { class: 'facts mono' }, 'Active ' + U.fmtClock(set.activeMs || 0)) : null,
+      set.demo ? U.el('p', { class: 'hint' }, 'A demo set: tones stand in until the voices are installed. Nothing here counts toward your levels.') : null,
       set.endReason && ENDED[set.endReason] ? U.el('p', { class: 'lead', 'data-end-reason': set.endReason }, ENDED[set.endReason]) : null,
-      set.partial ? U.el('p', { class: 'hint', 'data-partial': '' }, 'Ended early, so this set is logged as partial: it sets no personal best and does not count as a completed set.') : null,
-      set.reached ? ES.ui.today.reachedLine(set.exId) : null,
-      set.index === 0 && notesOf(S).length ? U.el('div', { class: 'plan-notes' }, notesOf(S).map(function (n) { return U.el('p', { class: 'hint' }, n.text); })) : null,
+      set.partial ? U.el('p', { class: 'hint', 'data-partial': '' }, 'You ended it before halfway, so it sets no personal best and does not count as a full set.') : null,
+      challengeLine(entry),
+      set.evStopped ? U.el('p', { class: 'hint', 'data-ev-stopped': '' }, 'You stopped the surprises: the rest of this session has none.') : null,
       pathCard(set),
-      // RV11-play P20: a fixed set (daily minute, weekly, yardstick: learn false) never counts toward today's amount
-      set.demo || !ES.ui.today || ES.ui.session.noLearn(set) ? null : ES.ui.today.card(planned(S), { lead: set.index === 0 ? undefined : false }),
+      news.el,
       interlude,
-      set.plateau ? plateauCard(set) : null,
-      tipCard(set),
-      surpriseCard(S, set, entry),
-      news,
-      invites
-    ]);
-    ES.hooks.emit('results:news', { el: news, set: set.plan, exId: set.exId, index: set.index, entry: set.entry || null });
+      card,
+      stop && !(card && card.contains(stop)) ? U.el('div', { class: 'row-buttons stop-row' }, stop) : null,
+      // RV11-play P20: a fixed set (daily minute, weekly, yardstick: learn false) never counts toward today's amount
+      set.demo || !ES.ui.today || fixed ? null : ES.ui.today.line(set.exId, { now: !!set.reached })
+    ]));
     ES.hooks.emit('results:interlude', { el: interlude, set: set.plan, exId: set.exId, index: set.index });
     if (ES.core.playtest.enabled()) wrap.appendChild(ES.core.playtest.ratingEl(set.exId, { set: set.index }));
     wrap.appendChild(actionsFor(S, set));
     root.appendChild(wrap);
-    ES.core.chimera.takeInto(invites);
     if (ES.core.playtest.enabled()) setTimeout(function () { ES.core.playtest.sampleFrames('results', 1000); }, 300);
     // plan D1: the next set's sounds load now, between sets (no stimulus plays here), so its start rarely waits
     var nx = S.sets[set.index + 1];
     if (nx && !S.demo && ES.ui.packGate) ES.ui.packGate.prefetch(nx).catch(function () { /* the set's own gate retries */ });
   }
+
+  // ---- the end of the session
+  /** Is this the player's first session (S2: the evening ends on what was shown)? */
+  function firstEver(S) {
+    var ss = (ES.core.store.peek('log').sessions || []).filter(function (x) { return x && !x.demo && (x.answered | 0) > 0; });
+    return !S.demo && ss.length <= 1 && ss.every(function (x) { return x.id === S.id; });
+  }
+  /** One line an exercise, in the order they were played: what it held (the hardest of its sets on their main dial, a held
+      step before one where a set merely ended); on a first evening the rungs shown (ES.game.shown). */
+  function exerciseLines(S) {
+    var order = [], by = {}, first = firstEver(S);
+    S.sets.forEach(function (s) { if (!s.finished) return; if (!by[s.exId]) { by[s.exId] = []; order.push(s.exId); } by[s.exId].push(s); });
+    return order.map(function (ex) {
+      var name = by[ex].length === 1 && by[ex][0].plan.title || ES.ui.session.exInfo(ex).name, sets = by[ex].filter(function (s) { return !s.skipped; }), t = '';
+      if (!sets.length) return { ex: ex, name: name, text: 'passed over' };
+      if (first && typeof G().shown === 'function') { try { t = G().shown(ex) || ''; } catch (e) { report('shown', e); } }
+      if (t) return { ex: ex, name: name, text: t };
+      var best = null, D = ES.engine && ES.engine.dialDef;
+      sets.forEach(function (s) {
+        var h = heldOf(s, s.entry);
+        if (!h) return;
+        var d = D ? D(ex, h.dial) : null, dir = d ? d.dir : -1, sure = h.kind !== 'found';
+        if (!best || (sure && !best.sure) || (sure === best.sure && h.dial === best.h.dial && dir * (h.level - best.h.level) > 0)) best = { h: h, sure: sure };
+      });
+      if (best) return { ex: ex, name: name, text: best.h.text };
+      var all = [].concat.apply([], sets.map(function (s) { return s.results; })), T = ES.ui.w.tally(all);
+      return { ex: ex, name: name, text: T.multi ? T.answersRight + ' of ' + T.answers + ' answers right' : T.right + ' of ' + T.trials + ' right' };
+    });
+  }
+  var RUNGS_MAX = 4;
+  /** The session's new rungs and the level (ES.game.news.session), or null. */
+  function rungsBlock(S) {
+    var N = G().news, o = null;
+    try { o = N && typeof N.session === 'function' ? N.session(S.id) : null; } catch (e) { report('session news', e); }
+    if (!o || !o.rungs.length) return null;
+    var lv = o.level && o.level.to !== o.level.from ? 'Level ' + o.level.from + ' → ' + o.level.to : '', n = o.count || o.rungs.length;
+    return U.el('section', { class: 'card done-rungs', 'data-session-rungs': String(n) }, [
+      U.el('h2', { class: 'h-small' }, [n === 1 ? 'A new rung' : n + ' new rungs', lv ? U.el('span', { class: 'mono done-level', 'data-session-level': '' }, lv) : null]),
+      U.el('ul', null, o.rungs.slice(0, RUNGS_MAX).map(function (r) { return U.el('li', null, [ES.ui.glyph('right'), U.el('span', null, String(r.text || r.words).replace(/\.$/, '') + '.')]); })),
+      o.rungs.length > RUNGS_MAX ? U.el('p', { class: 'hint' }, 'The rest are on the Progress page.') : null]);
+  }
+  /** K19: at a high point the invitation to Chimera shows here, at most once a day. */
+  function invite(el) {
+    var I = G().news && G().news.invite;
+    try { if (I && !I.due()) return; } catch (e) { report('invite', e); }
+    ES.core.chimera.takeInto(el);
+    if (I && el.childNodes.length) { try { I.note(); } catch (e) { report('invite', e); } }
+  }
   function sessionDone(root, S) {
-    var total = U.sum(S.sets.map(function (s) { return s.activeMs || 0; }));
-    var invites = U.el('div', { class: 'invites' });
-    var news = U.el('section', { class: 'news', 'data-slot': 'news' }), after = U.el('section', { class: 'after', 'data-slot': 'done' });
+    var total = U.sum(S.sets.map(function (s) { return s.activeMs || 0; })), invites = U.el('div', { class: 'invites' }), news = U.el('section', { class: 'news', 'data-slot': 'news' });
     var today = ES.ui.w.sessionsToday(), played = S.sets.some(function (s) { return s.results.length > 0; });
     root.appendChild(U.el('div', { class: 'wrap results results-done' }, [
       U.el('p', { class: 'eyebrow mono' }, 'Tonight' + (S.demo ? ' · demo' : '')),
       U.el('h1', { class: 'h-big', 'data-autofocus': '' }, 'Session done.'),
       played ? null : U.el('p', { class: 'lead', 'data-empty-session': '' }, 'Nothing was answered in this session, so it is not logged and does not count.'),
-      U.el('ul', { class: 'set-list' }, S.sets.filter(function (s) { return s.finished; }).map(function (s) {
-        var T = ES.ui.w.tally(s.results), score = T.multi ? T.answersRight + '/' + T.answers + ' answers' : T.right + '/' + T.trials + ' right';
-        return U.el('li', null, [U.el('span', null, ES.ui.session.exInfo(s.exId).name),
-          U.el('span', { class: 'mono' }, s.skipped ? 'passed over' : score + (minutes() ? ' · ' + U.fmtClock(s.activeMs || 0) : ''))]);
-      })),
+      played ? U.el('h2', { class: 'h-small done-title' }, S.sets.every(function (x) { return ES.ui.session.noLearn(x); }) ? 'Your result' : 'Your hardest steps tonight') : null,
+      played ? U.el('ul', { class: 'set-list done-list' }, exerciseLines(S).map(function (x) { return U.el('li', { 'data-done-ex': x.ex }, [U.el('span', { class: 'done-ex' }, x.name), U.el('span', { class: 'done-held' }, x.text)]); })) : null,
+      played ? rungsBlock(S) : null,
       minutes() ? U.el('p', { class: 'facts mono' }, 'Active time ' + U.fmtClock(total)) : null,
-      S.demo || S.sets.every(function (x) { return ES.ui.session.noLearn(x); }) ? null : ES.ui.today.card(planned(S), { lead: false }),
-      ES.ui.w.weekCard(),
       today >= 3 ? U.el('p', { class: 'hint sleep-note' }, 'That is ' + today + ' sessions today. Sleep helps practice settle, so tomorrow is a good time for the next session.') : null,
       news,
-      after,
       invites,
       U.el('div', { class: 'actions' }, [ES.ui.button('Back to Tonight', { kind: 'primary', attrs: { 'data-home': '' }, onClick: function () { ES.core.router.go('home', {}, { reset: true }); } })])
     ]));
-    ES.hooks.emit('results:news', { el: news, session: U.copy(S.log), done: true });
-    ES.hooks.emit('results:done', { el: after, session: U.copy(S.log) });     // e.g. the Lab's check-in after training
-    ES.core.chimera.takeInto(invites);
+    ES.hooks.emit('results:news', { el: news, lines: [], session: U.copy(S.log), done: true });
+    invite(invites);
   }
   function mount(root, params) {
     var S = ES.ui.session.state();
