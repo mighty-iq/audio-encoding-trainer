@@ -1,6 +1,6 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-31 12:11 UTC
+Updated: 2026-12-31 20:58 UTC
 
 ## Phase
 **1.3, phase 2 (build).** Plan and contracts are checked and corrected. Two aims lead it: progress that comes faster where it is slow today, and a mix of
@@ -16,9 +16,11 @@ Unless it is released on its own first, 1.2.1 ships inside 1.3. What it holds: S
 rebuild the guide; fast-forward `main`; check the live About (1.2.1) and `?app`; the post docs/dev/announcement-1.2.1.md.
 
 ## In progress
-- M2, M3, M4 in parallel, one worktree each in /tmp: engine13 (`w13-engine13`), planner13 (`w13-planner13`), game13 (`w13-game13`). Their notes
-  are outside the repository. The lead does store v4 (CONTRACTS-v1.3 section 4) on `build`, then merges it into the three branches.
-- Local branches only: after a lost container the builders' work is gone unless it was merged, so merge often.
+- Five builders, one worktree each: /tmp/w13-engine13, w13-planner13, w13-game13, w13-ui13a, w13-ui13b (branches of the same names). All interfaces
+  are merged; `build` holds every committed step up to 2026-12-31 20:58 UTC. Notes outside the repository. engine13 still builds P2, P7 (rest), P8, C-07, C-08, C-12.
+- Done on `build`: store v4, X7 (pooled export), C-10, C-18, the log's share of the storage budget (680 K). Lead's own next: the column `ret` in the pooled
+  export once P8 is in; guide facts that changed (planner, dose, Seek 40 s, Conversation 22.9 s).
+- Local branches only: after a lost container the builders' work is gone unless it was merged, so merge and push often.
 
 ## Last verified
 - f309c03 (release commit, clean worktree): unit 674/674 with --release; pwa.py 70/70, pwa_install 275/275, pwa_upgrade 10/10,
@@ -30,9 +32,9 @@ rebuild the guide; fast-forward `main`; check the live About (1.2.1) and `?app`;
   from 1.2.0 how the surprises sound.
 
 ## Next three steps
-1. Store v4 with the saves of 1.2.0 and 1.2.1; merge into the builders' branches.
-2. Merge the three interfaces, start ui13a and ui13b; checks 1 to 12 on the merged tree.
-3. The first playable test build with playtest mode.
+1. Merge the five branches when their builders hand back; checks 1 to 17 on the merged tree; the full unit suite and every browser suite.
+2. 1.3.0-dev: the first playable test build with playtest mode, sent with one line on what to try.
+3. M7: reviews on one frozen commit (engine and scoring by two models, claims, code, play-through, fresh players), one round of fixes, a check.
 
 ## Rules that outlive the release
 - The offline file leaves out the web-only packs (conversation2, music, scenes, rooms2) and says so; size warning 32.0 MB.

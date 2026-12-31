@@ -1,13 +1,15 @@
-/* ES.game home cards (DOM) — the game's part of Home ("Tonight"), returned by ES.game.homeCard() as one element whose
-   cards join the shell's grid (display: contents), so the shell's single slot holds several (CONTRACTS §11):
-   - Your ear: the Earshot level with its ± band (C1), the season and its goal (C4), this week's plan with cumulative
-     counts only (C5), last week's variety (C7);
-   - the daily minute (C8) and, after a run, its ghost race (C6);
-   - when they apply: a welcome-back gift (C5), a yardstick due (C2), a finished season with keep-it (C4, B8), a Lab
-     re-check (B8), and the 1.0 card (fresh ears or the overnight check, and the Weekly Night Out);
-   - 1.2: Wild Night once it is open (E1; with the way to Storm, E2), and Composure for players with surprises on or
-     surprises weathered (C4: surprises weathered, composure marks; C5: today's pressure run).
-   Writes to the store only on a tap, or to close a season that has ended (never while a set runs). */
+/* ES.game.home — the game's part of Home (1.3: plan S6, S9, C-19, C-20; CONTRACTS-v1.3 §2.6 with K7, K13, K19, K34, K42).
+   js/ui/screens/home.js decides the order and how many of them show; this file says what there is, in data and elements:
+   - level(r, now) → element: the level in one line, the nearest next rung with how far the reading stands, "Aim at it".
+     No ±, no season and no rule here: Progress explains (S7).
+   - shared(now) → [{id, title, text, go}]: what is the same for everyone, the daily minute, the weekly night out and Wild
+     Night, each with its result so far or when it opens.
+   - due(r, now) → [{id, title, text, go | open}]: what waits, the most fleeting first: a welcome-back gift (C5), a yardstick
+     (C2), an open pressure run (C5). open() shows the card with its button in a sheet, so nothing starts without a pause.
+   - offer(r, now) → element or null: a season that ended, once, with the way to keep what was built (C4, B8).
+   - planSheet(): sessions a week (C5). indexNote(id): why a game page in Home's list is not open yet.
+   Writes to the store only on a tap, or to close a season that has ended (never while a set runs). An invitation to
+   Chimera is raised here at a season's end and shows on the next Session done (K19). */
 (function (ES, win) {
   'use strict';
   var G = ES.game;
@@ -17,60 +19,82 @@
   function running() { return G.ui && G.ui.sessionRunning && G.ui.sessionRunning(); }
   function link(go, label, params) { return el('a', { href: '#' + go, class: 'g-link', 'data-go': go, 'data-params': params ? JSON.stringify(params) : null }, label); }
   function card(attr, kids) { var a = { class: 'card g-home' }; a[attr] = ''; return el('section', a, kids); }
+  function noun(ex, n) { return G.words && G.words.noun ? G.words.noun(ex, n) : n === 1 ? 'round' : 'rounds'; }
 
-  /** The level in words: "12 ± 2", or "measuring" until a first exercise's week is over (R16, second amendment). */
-  function levelText(lv) { return lv.measuring ? 'measuring' : lv.level + (lv.band ? ' ± ' + lv.band : ''); }
-  function earCard(r, now) {
-    var lv = G.marks.level(r, now), se = G.season.current(r, now), st = G.rhythm.status(r, now), kids = [];
-    kids.push(el('p', { class: 'eyebrow mono' }, 'Your ear'));
-    kids.push(el('p', { class: 'g-level', 'data-level': lv.level, 'data-level-measuring': lv.measuring ? '' : null }, [el('span', { class: 'g-level-lab' }, lv.measuring ? 'Earshot level' : 'Your level'),
-      el('span', { class: 'g-level-num' }, levelText(lv))]));
-    if (lv.measuring) kids.push(el('p', { class: 'hint' }, 'Measuring' + (lv.until ? ' until ' + G.record.dateWords(lv.until) : ' your first week') + '. Then your level counts the rungs you handle: steps on each exercise’s ladders, venues mastered and Trace ceilings, each seen on two training days.'));
-    else if (!lv.level) kids.push(el('p', { class: 'hint' }, 'Your level counts the rungs you handle now: steps on each exercise’s ladders, venues mastered and Trace ceilings, each seen on two training days. A rung, once counted, stays counted.'));
-    else if (lv.band > 1) kids.push(el('p', { class: 'hint', 'data-band': lv.band }, 'The ± is wider after time away from some exercises: we are less sure of today’s ear. The number never drops; a sitting narrows the band again.'));
-    if (se && !se.ended) kids.push(el('p', { class: 'hint', 'data-season': se.i }, 'Season ' + se.i + ' · ' + U().plural(se.daysLeft, 'day') + ' left · ' +
-      (se.progress ? 'goal ' + se.progress.have + ' of ' + se.progress.need + (se.progress.done ? ' (reached)' : '') : 'no goal picked yet')));
-    // the shell's week card counts this week's sessions; the plan line shows once the player has set a plan (C5)
-    if (st.set) kids.push(el('p', { class: 'hint', 'data-plan': st.n }, 'Your plan: ' + st.done + ' of ' + st.n + ' sittings this week' +
-      (st.metWeeks ? ' · weeks with your plan met, in all: ' + st.metWeeks : '')));
-    var rc = G.recap.recap(r, G.rhythm.weekKey(now - 7 * G.marks.DAY));
-    if (rc && rc.text) kids.push(el('p', { class: 'hint', 'data-recap': '' }, 'Last week you heard ' + rc.text + '.'));
-    kids.push(el('div', { class: 'g-row' }, [link('progress', 'Your rungs and meters'), ES.ui.button(st.set ? 'Weekly plan' : 'Set a weekly plan', { small: true, attrs: { 'data-plan-edit': '' }, onClick: planSheet }),
-      link('season', se ? 'Season ' + se.i : 'Seasons')]));
-    return card('data-game-ear', kids);
+  // ---- the level and the nearest rung (S3, S4)
+  /** The nearest rung that can be aimed at now, else the nearest one. */
+  function nearest() {
+    var list = G.marks.nearest(8);
+    return list.filter(function (n) { return n.aim && n.aim.ok; })[0] || list[0] || null;
   }
-  /** Sittings a week, 1–7 (C5). */
-  function planSheet() {
-    var st = G.rhythm.status(), pick = st.n;
-    ES.ui.sheet({ title: 'Your weekly plan', body: function (b) {
-      b.appendChild(el('p', { class: 'hint' }, 'How many sittings a week suit you? Any days count, and a missed week costs nothing: coming back after one brings a small gift.'));
-      // toggle buttons (aria-pressed), each a Tab stop picked with Enter or Space: the Settings pattern (RV A6; RV11-a11y L7)
-      var row = el('div', { class: 'g-row g-plan-pick', role: 'group', 'aria-label': 'Sittings a week' });
-      [1, 2, 3, 4, 5, 6, 7].forEach(function (n) {
-        var bt = el('button', { type: 'button', class: 'btn btn-secondary btn-small' + (n === pick ? ' is-on' : ''), 'aria-pressed': n === pick ? 'true' : 'false', 'data-plan-n': n }, String(n));
-        bt.addEventListener('click', function () { pick = n; Array.prototype.forEach.call(row.children, function (c) { var on = +c.getAttribute('data-plan-n') === n; c.classList.toggle('is-on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); }); });
-        row.appendChild(bt);
-      });
-      b.appendChild(row);
-    }, actions: [{ label: 'Cancel' }, { label: 'Save', kind: 'primary', attrs: { 'data-plan-save': '' }, onClick: function () {
-      K().update(function (r) { G.rhythm.setPlan(r, pick, K().now()); });
-      ES.ui.toast('Weekly plan: ' + pick + ' sitting' + (pick === 1 ? '' : 's'));
-      refreshHome();
-    } }] });
+  function level(r, now) {
+    var lv = G.marks.level(r, now), n = nearest();
+    return el('section', { class: 'card home-level', 'data-home-level': String(lv.level), 'aria-label': 'Your level' }, [
+      el('a', { href: '#progress', class: 'lv-line', 'data-go': 'progress' }, [el('span', { class: 'lv-name' }, 'Level'), el('span', { class: 'lv-num mono' }, String(lv.level)),
+        el('span', { class: 'hint' }, lv.level ? 'one for each rung you have shown' : 'your first rung counts here'), el('span', { class: 'index-arrow', 'aria-hidden': 'true' }, '›')]),
+      n ? el('div', { class: 'lv-next', 'data-next-rung': n.id }, [
+        el('div', { class: 'lv-text' }, [el('p', null, [el('span', { class: 'lv-lab' }, 'Next rung · ' + ES.ui.sessionInfo.exInfo(n.ex).name), el('strong', null, up(n.words))]),
+          el('span', { class: 't-bar', 'aria-hidden': 'true' }, el('i', { style: 'width:' + Math.round(n.frac * 100) + '%' }))]),
+        n.aim && n.aim.ok ? ES.ui.button('Aim at it', { small: true, disabled: running(), attrs: { 'data-aim': n.id, 'aria-label': 'Aim at it: a set of ' + ES.ui.sessionInfo.exInfo(n.ex).name + ', ' + n.words },
+          onClick: function () { ES.ui.exercises.aim(n.ex, n.dial, n.at); } }) : null]) : null]);
   }
-  function refreshHome() { try { var R = ES.core.router; if (R && R.current && R.current() && R.current().name === 'home') R.go('home', {}, { replace: true }); } catch (e) { /* stays */ } }
+  function up(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
 
-  function dailyCard(r, now) {
-    var D = G.daily, day = D.dayKey(now), av = D.available(day);
-    if (!av.ok) return null;
-    var res = D.result(day, r), rt = D.route(day), kids = [el('p', { class: 'eyebrow mono' }, 'Daily minute · ' + D.dayLabel(day))];
-    if (res.played) {
-      kids.push(el('p', null, [G.ui.marks(res.marks), ' ', el('span', { class: 'g-mono' }, res.right + '/' + res.n)]));
-      var gh = D.ghost(r, day), race = gh ? D.race(res.marks, gh) : null;
-      if (race) kids.push(el('p', { class: 'hint', 'data-ghost': race.kind }, race.text));
-    } else kids.push(el('p', { class: 'hint' }, rt.exName + ' at the ' + rt.name.toLowerCase() + ': ' + rt.ramp.length + ' trials from easy to hard, the same for everyone today. About a minute.'));
-    kids.push(el('a', { href: '#daily', class: 'btn btn-secondary btn-small', 'data-go': 'daily' }, res.played ? 'Your card and the race' : 'Play today’s minute'));
-    return card('data-game-daily', kids);
+  // ---- the same for everyone (C8, E1)
+  function shared(now) {
+    var out = [];
+    [dailyRow, weeklyRow, wildRow].forEach(function (fn) { try { var x = fn(now); if (x) out.push(x); } catch (e) { if (win.console) console.error('[game home]', e); } });
+    return out;
+  }
+  function dailyRow(now) {
+    var D = G.daily, day = D.dayKey(now);
+    if (!D.available(day).ok) return null;
+    var res = D.result(day, K().rec()), rt = D.route(day);
+    return { id: 'daily', go: 'daily', title: 'Daily minute', done: !!res.played,
+      text: res.played ? res.right + ' of ' + res.n + ' right today' : rt.exName + ', ' + rt.ramp.length + ' ' + noun(rt.ex, rt.ramp.length) };
+  }
+  function weeklyRow(now) {
+    var W = G.weekly, res = W.result(W.weekKey(now), K().rec()), played = res.stops.filter(function (s) { return s.marks; }).length;
+    return { id: 'weekly', go: 'weekly', title: 'Weekly night out', done: res.complete,
+      text: res.complete ? res.right + ' of ' + res.n + ' right this week' : played ? played + ' of ' + res.stops.length + ' stops played' : res.stops.length + ' stops, any day this week' };
+  }
+  function wildRow(now) {
+    var W = G.wild, op = W ? W.open(K().rec(), now) : null;
+    if (!op || op.why === 'engine') return null;
+    if (!op.ok) return { id: 'wild', go: 'wild', title: 'Wild Night', later: true, text: op.until ? 'opens in ' + U().plural(Math.max(1, Math.ceil((op.until - now) / 864e5)), 'day') : 'opens after your first week' };
+    var wk = W.weekKey(now), rt = W.route(wk), res = rt.ok ? W.result(wk) : null;
+    if (!res) return null;
+    var played = res.stops.filter(function (x) { return x.marks && !x.partial; }).length;
+    return { id: 'wild', go: 'wild', title: 'Wild Night', done: !!res.complete,
+      text: res.complete ? res.right + ' of ' + res.n + ' right this week' : played ? played + ' of ' + rt.stops.length + ' stops played' : 'everything you have met, mixed' };
+  }
+
+  // ---- what waits
+  /** A card with its button in a sheet; the button's own action closes it first (a session starts on the page below). */
+  function inSheet(title, make) {
+    return function () {
+      var c = make(), h = null;
+      if (!c) return;
+      c.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('[data-yard-play],[data-go]') : null; if (t && h) h.close('go'); }, true);
+      h = ES.ui.sheet({ title: title, cls: 'sheet-due', body: function (b) { b.appendChild(c); }, onClose: function (v) { if (v !== 'go') refreshHome(); } });
+    };
+  }
+  function due(r, now) {
+    var out = [];
+    function add(fn) { try { var x = fn(); if (x) out.push(x); } catch (e) { if (win.console) console.error('[game home]', e); } }
+    add(function () {
+      var g = G.rhythm.giftDue(r, now);
+      return g && { id: 'gift', title: 'A gift for you', text: g.room ? 'a real room to hear' : 'a new voice for your cast', open: inSheet('Welcome back', function () { return giftCard(K().rec(), K().now()); }) };
+    });
+    add(function () {
+      var y = G.yardstick.due(r, now)[0];
+      return y && { id: 'yard', title: 'Yardstick', text: y.name + ', about two minutes', open: inSheet('Yardstick', function () { return yardCard(K().rec(), K().now()); }) };
+    });
+    add(function () {
+      var st = G.pressure ? G.pressure.status(now) : null;
+      return st && st.on && st.ready && st.open && { id: 'pressure', title: 'Pressure run', text: 'today’s run is open', go: 'pressure' };
+    });
+    return out;
   }
   function giftCard(r, now) {
     var gift = G.rhythm.giftDue(r, now);
@@ -134,84 +158,53 @@
     var due = G.yardstick.due(r, now)[0];
     if (!due) return null;
     return card('data-game-yard', [el('p', { class: 'eyebrow mono' }, 'Yardstick · ' + due.name),
-      el('p', { class: 'hint' }, due.first ? 'A short set at a fixed setting (about two minutes). In two weeks the same setting returns with new items, and Progress sets the two results side by side.'
+      el('p', { class: 'hint' }, due.first ? 'A short set at a fixed setting (about two minutes). In two weeks the same setting returns with new sounds, and Progress sets the two results side by side.'
         // RV11b-C11: after two runs at 85 % or more the setting moves one step harder (yardstick.js), and the card says so
         : typeof due.lastTier === 'number' && typeof due.tier === 'number' && due.tier > due.lastTier
-          ? 'One step harder than last time, after two runs at ' + Math.round(G.yardstick.P.upP * 100) + ' % or more, with new items (about two minutes): this run is the first at the new setting, and later ones sit beside it.'
-          : 'The same fixed setting as last time, with new items (about two minutes): its result sits beside the earlier ones, apart from the sets that follow your edge.'),
+          ? 'One step harder than last time, after two runs at ' + Math.round(G.yardstick.P.upP * 100) + ' % or more, with new sounds (about two minutes): this run is the first at the new setting, and later ones sit beside it.'
+          : 'The same fixed setting as last time, with new sounds (about two minutes): its result sits beside the earlier ones.'),
       ES.ui.button('Play the yardstick', { small: true, disabled: running(), attrs: { 'data-yard-play': due.ex }, onClick: function () { G.ui.startPlan(G.yardstick.plan(due.ex)); } })]);
   }
-  function seasonEndCard(r, now) {
+  /** A season that has ended, once: its result and one way to keep it. */
+  function offer(r, now) {
     var se = G.season.current(r, now), c = null;
     if (se && se.ended && !running()) K().update(function (g) { c = G.season.close(g, now); });
     var keep = (K().rec() || {}).keep, fresh = keep && keep.offered && !keep.seen && now - (keep.at || 0) < 14 * G.marks.DAY;
     var last = c || (fresh && (K().rec().seasons || {})[keep.season]);
     if (!last) return null;
-    var st = G.rhythm.status(K().rec(), now);
-    var box = card('data-game-season-end', [el('p', { class: 'eyebrow mono' }, 'Season ' + last.i + ' complete'),
-      el('p', null, last.marks + (last.marks === 1 ? ' rung' : ' rungs') + ' handled · Earshot level ' + last.level0 + ' → ' + last.level1 + '. Everything you built carries over.'),
-      el('p', { class: 'hint' }, 'Keep it: in the placebo-controlled game studies we know of, the gains were gone one to two months after play stopped. Our bet for keeping what you built: ' + G.season.keepWords() + '.'),
-      el('div', { class: 'g-row' }, [link('season', 'Your season card', { i: last.i }),
-        st.n !== G.season.P.keepPerWeek ? ES.ui.button('Plan ' + G.season.keepWords(), { small: true, attrs: { 'data-keep-plan': '' }, onClick: function (e, b) {
-          K().update(function (g) { G.rhythm.setPlan(g, G.season.P.keepPerWeek, K().now()); if (g.keep) g.keep.seen = K().now(); });
-          b.disabled = true; ES.ui.toast('Weekly plan: ' + G.season.keepWords());
-        } }) : null])]);
-    // the Chimera invitation at a season's end (never during a set: Home shows no set)
-    if (c) { ES.core.chimera.invite('milestone', { title: 'Season ' + c.i + ' complete', detail: c.marks + (c.marks === 1 ? ' rung' : ' rungs') + ' handled, Earshot level ' + c.level0 + ' → ' + c.level1 }); ES.core.chimera.takeInto(box); }
+    if (c) ES.core.chimera.invite('milestone', { title: 'Season ' + c.i + ' complete', detail: U().plural(c.marks, 'rung') + ', level ' + c.level0 + ' → ' + c.level1 });
+    var st = G.rhythm.status(K().rec(), now), box;
+    function seen() { K().update(function (g) { if (g.keep) g.keep.seen = K().now(); }); }
+    box = card('data-game-season-end', [el('h2', { class: 'h-small' }, 'Season ' + last.i + ' complete'),
+      el('p', null, U().plural(last.marks, 'new rung') + ', level ' + last.level0 + ' → ' + last.level1 + '. Everything you built carries over.'),
+      el('p', { class: 'hint' }, 'In the placebo-controlled game studies we know of, the gains were gone one to two months after play stopped. Our bet for keeping yours: ' + G.season.keepWords() + '.'),
+      el('div', { class: 'g-row' }, [st.n !== G.season.P.keepPerWeek ? ES.ui.button('Plan ' + G.season.keepWords(), { small: true, attrs: { 'data-keep-plan': '' }, onClick: function () {
+        K().update(function (g) { G.rhythm.setPlan(g, G.season.P.keepPerWeek, K().now()); });
+        seen(); ES.ui.toast('Weekly plan: ' + G.season.keepWords()); refreshHome();
+      } }) : null, link('season', 'Your season card', { i: last.i }), ES.ui.button('OK', { small: true, kind: 'ghost', attrs: { 'data-season-ok': '' }, onClick: function () { seen(); refreshHome(); } })])]);
     return box;
   }
-  function recheckCard(r, now) {
-    var rc = G.season.recheck(r, now);
-    if (!rc) return null;
-    return card('data-game-recheck', [el('p', { class: 'eyebrow mono' }, 'Lab re-check'),
-      el('p', null, 'It has been ' + U().plural(rc.weeks, 'week') + ' since your last sitting. A Lab check-in now shows what stayed with you: in the placebo-controlled game studies we know of, the gains were gone one to two months after play stopped.'),
-      link('lab', 'Open the Lab')]);
-  }
 
-  /** 1.2 E1: Wild Night, once a first exercise's measuring week is over; the way to Storm (E2) when it changes anything. */
-  function wildCard(r, now) {
-    var W = G.wild;
-    if (!W || !W.open(r, now).ok) return null;
-    var wk = W.weekKey(now), res = W.result(wk), rt = W.route(wk);
-    if (!rt.ok) return null;
-    var played = res.stops.filter(function (x) { return x.marks && !x.partial; }).length;
-    var kids = [el('p', { class: 'eyebrow mono' }, 'Wild Night · ' + W.weekLabel(wk)),
-      el('p', { class: 'hint' }, res.complete ? 'Your card for this week: ' + res.right + ' of ' + res.n + ' right' + (res.events ? ', ' + G.composure.weatheredText(res.events) : '') + '.'
-        : played ? played + ' of ' + rt.stops.length + ' stops played. The rest wait for you all week.'
-        : 'Everything you have met, mixed all night: ' + rt.stops.map(function (x) { return x.label.charAt(0).toLowerCase() + x.label.slice(1); }).join(', ') + '. The same stops for everyone this week.'),
-      el('div', { class: 'g-row' }, [el('a', { href: '#wild', class: 'btn btn-secondary btn-small', 'data-go': 'wild' }, res.complete ? 'Your card' : 'Tonight’s Wild Night')].concat(
-        G.storm && G.storm.ready().some(function (x) { return x.ready; }) ? [link('storm', G.storm.isOn() ? 'Storm (your mode)' : 'Storm mode')] : []))];
-    return card('data-game-wild', kids);
+  /** Sessions a week, 1–7 (C5). */
+  function planSheet() {
+    var st = G.rhythm.status(), pick = st.n;
+    ES.ui.sheet({ title: 'Your weekly plan', body: function (b) {
+      b.appendChild(el('p', { class: 'hint' }, 'How many sessions a week suit you? Any days count, and a missed week costs nothing: coming back after one brings a small gift.'));
+      // toggle buttons (aria-pressed), each a Tab stop picked with Enter or Space: the Settings pattern (RV A6; RV11-a11y L7)
+      var row = el('div', { class: 'g-row g-plan-pick', role: 'group', 'aria-label': 'Sessions a week' });
+      [1, 2, 3, 4, 5, 6, 7].forEach(function (n) {
+        var bt = el('button', { type: 'button', class: 'btn btn-secondary btn-small' + (n === pick ? ' is-on' : ''), 'aria-pressed': n === pick ? 'true' : 'false', 'data-plan-n': n }, String(n));
+        bt.addEventListener('click', function () { pick = n; Array.prototype.forEach.call(row.children, function (c) { var on = +c.getAttribute('data-plan-n') === n; c.classList.toggle('is-on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); }); });
+        row.appendChild(bt);
+      });
+      b.appendChild(row);
+    }, actions: [{ label: 'Cancel' }, { label: 'Save', kind: 'primary', attrs: { 'data-plan-save': '' }, onClick: function () {
+      K().update(function (r) { G.rhythm.setPlan(r, pick, K().now()); });
+      ES.ui.toast('Weekly plan: ' + pick + ' session' + (pick === 1 ? '' : 's'));
+      refreshHome();
+    } }] });
   }
-  /** 1.2 C4/C5: Composure, for players with surprises on or surprises weathered: totals only, today's pressure run. */
-  function compCard(r, now) {
-    var CP = G.composure, PR = G.pressure;
-    if (!CP || !PR) return null;
-    var st = PR.status(now), sm = CP.summary(r, PR.rec());
-    if (!st.on && !sm.ev) return null;
-    var kids = [el('p', { class: 'eyebrow mono' }, 'Composure'),
-      el('p', { 'data-comp-totals': '' }, [el('span', { class: 'g-mono' }, String(sm.ev)), ' ' + (sm.ev === 1 ? 'surprise' : 'surprises') + ' weathered · ',
-        el('span', { class: 'g-mono' }, String(sm.marks.length)), ' composure mark' + (sm.marks.length === 1 ? '' : 's')])];
-    // FRESH-12 L17: "normal" said in words (the words without a surprise in the same sets)
-    if (sm.through.n) kids.push(el('p', { class: 'hint' }, 'In all, words through surprises: ' + Math.floor(sm.through.c) + ' of ' + sm.through.n + (sm.normal.n ? ' (without surprises: ' + Math.round(sm.normal.right / sm.normal.n * 100) + ' %)' : '') + '.'));
-    if (st.on && st.ready) kids.push(el('p', { class: 'hint', 'data-pressure-home': st.open ? 'open' : 'done' }, st.open ? 'Today’s pressure run is open: one counted run at a target you pick.'
-      : 'Today’s pressure run: ' + (st.today ? (st.today.hit ? 'passed' : 'missed, and nothing is lost') : 'done') + '. The next opens tomorrow.'));
-    else if (st.on) kids.push(el('p', { class: 'hint' }, 'Pressure runs open once surprises open for a kind of place.'));
-    kids.push(el('div', { class: 'g-row' }, [st.on && st.ready ? el('a', { href: '#pressure', class: 'btn btn-secondary btn-small', 'data-go': 'pressure' }, st.open ? 'Pressure run' : 'Your runs') : null,
-      link('progress', 'Composure in Progress')]));
-    return card('data-game-comp', kids);
-  }
-
-  /** The game's Home cards as one element (display: contents), or null. */
-  function homeCard() {
-    var r = K().rec(), now = K().now(), kids = [];
-    [seasonEndCard, giftCard, recheckCard, earCard, yardCard, dailyCard, compCard, wildCard].forEach(function (fn) {
-      try { var x = fn(r, now); if (x) kids.push(x); r = K().rec(); } catch (e) { if (win.console) console.error('[game home]', e); }
-    });
-    try { var old = G.ui.homeCard(); if (old) kids.push(old); } catch (e) { if (win.console) console.error('[game home]', e); }
-    if (!kids.length) return null;
-    return el('div', { class: 'g-home-group', 'data-game-home-group': '' }, kids);
-  }
+  function refreshHome() { try { var R = ES.core.router; if (R && R.current && R.current() && R.current().name === 'home') R.go('home', {}, { replace: true }); } catch (e) { /* stays */ } }
 
   // B8: a Lab run after a due re-check closes it
   if (ES.hooks && ES.hooks.on) ES.hooks.on('lab:run', function (p) {
@@ -242,6 +235,5 @@
     return '';
   }
 
-  G.home = { homeCard: homeCard, earCard: earCard, dailyCard: dailyCard, giftCard: giftCard, yardCard: yardCard, wildCard: wildCard, compCard: compCard, planSheet: planSheet, playClip: playClip, levelText: levelText, indexNote: indexNote };
-  G.homeCard = homeCard;
+  G.home = { level: level, nearest: nearest, shared: shared, due: due, offer: offer, giftCard: giftCard, yardCard: yardCard, planSheet: planSheet, playClip: playClip, indexNote: indexNote };
 })(window.ES, window);

@@ -1,4 +1,5 @@
 // Shared helpers for the audio unit tests (not a test file itself). MIT licence.
+import { deflateSync } from 'node:zlib';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -89,4 +90,21 @@ export function detectWords(y, approx) {
     res.push([(lo + p) * F / SR, (lo + q + 1) * F / SR]);
   }
   return res;
+}
+
+// ---- How fast is this machine? (C-10) The render budgets are milliseconds on "a desktop CPU"; a slower host must not fail
+// them and a faster one must not hide a slow-down. A fixed piece of work is timed beside every measurement: packing 256 KB
+// with zlib, native code, so that neither the app's code nor the state of the JIT compiler changes its speed (a loop in
+// JavaScript took 2.7 or 3.5 ms by what had run before it). REF_MS is its time on the machine the budgets were set on.
+// Times are process CPU time, which other programs inflate little.
+export const REF_MS = 3.65;
+export const cpuMs = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+const refBytes = Buffer.alloc(1 << 18);
+for (let i = 0, v = 7; i < refBytes.length; i++) { v = (v * 48271) % 2147483647; refBytes[i] = 64 + (v % 23) * ((i >> 9) % 3); }
+export const refWork = () => deflateSync(refBytes, { level: 6 }).length;
+/** How many times slower than the reference machine this one is right now (fastest of n runs). */
+export function slowness(n = 15) {
+  let m = Infinity;
+  for (let i = 0; i < n; i++) { const c = cpuMs(); refWork(); m = Math.min(m, cpuMs() - c); }
+  return m / REF_MS;
 }
