@@ -62,6 +62,15 @@ export const tests = {
     assert.equal(may({ test: true }), false);
     assert.equal(may({ script: '' }), false);
   },
+  'C-14: Safari on a Mac (17 on) can put Earshot in the Dock, where it keeps a record of its own, as on an iPhone': (ES, assert) => {
+    const I = ES.core.install, old = UA.mac.replace('Version/17.4', 'Version/16.6'), chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
+    for (const [ua, touch, mac, own] of [[UA.mac, 0, true, true], [UA.mac.replace('17.4', '26.1'), 0, true, true], [UA.mac, 5, false, true], [UA.iphone, 5, false, true], [old, 0, false, false], [chrome, 0, false, false]]) {
+      assert.equal(I.macSafari({ ua, touch }), mac, ua + ' ' + touch); assert.equal(I.ownRecord({ ua, touch }), own, ua + ' ' + touch);
+    }
+    const may = (ua) => I.mayOffer(Object.assign({}, WEB, { ua, touch: 0, event: false, sessions: 2, offered: false, updating: false }));
+    assert.equal(I.kind(Object.assign({}, WEB, { ua: UA.mac, touch: 0 })), 'menu');
+    assert.equal(may(UA.mac), true, 'the steps, as on an iPhone'); assert.equal(may(old), false); assert.equal(may(chrome), false);
+  },
   'the released address is https, a folder, and the only one named; the mark lives beside the other device notes': (ES, assert) => {
     assert.match(ES.core.install.SITE, /^https:\/\/[a-z0-9.-]+\/[a-z0-9-]+\/$/);
     assert.equal(ES.core.install.KEY, 'earshot.v1.$install');
