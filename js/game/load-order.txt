@@ -1,5 +1,6 @@
 # Load order of the game layer (tools/build-index.mjs reads this). Pure files first: they load in Node.
 data.js
+words.js
 migrate.js
 core.js
 venues.js
@@ -14,6 +15,8 @@ season.js
 rhythm.js
 recap.js
 returns.js
+held.js
+news.js
 record.js
 # 1.2: composure (C4), pressure runs (C5), Wild Night (E1), Storm (E2)
 composure.js

@@ -172,11 +172,7 @@
 
   // ---- words for a condition, generated from the dial definitions so every number matches the code
   function lvl(ex, id, i) { var d = K().dialDef(ex, id); return d && d.levels ? d.levels[Math.max(d.min, Math.min(d.max, Math.round(i)))] : ''; }
-  function speechVsNoise(db) {
-    if (db > 0) return 'speech ' + K().num(db, 1) + ' dB above the noise';
-    if (db < 0) return 'noise ' + K().num(-db, 1) + ' dB above the speech';
-    return 'speech as loud as the noise';
-  }
+  function speechVsNoise(db) { return ES.game.words.speechVsNoise(db); }
   function describe(cond, opts) {
     opts = opts || {};
     var p = cond.pin || {}, ex = cond.ex, hp = opts.headphones !== undefined ? opts.headphones : K().headphones(), parts = [];
@@ -207,40 +203,9 @@
     if (cond.ex === 'far' && cond.dial === 'dist') return 'You catch the words from up to ' + K().levelText('far', d, x) + ' away here, about 7 times in 10.' + so;
     return 'You get about 7 in 10 right with ' + plainLevel(cond.ex, cond.dial, x, cond.pin) + '.' + so;
   }
-  /** A level in plain words, for cards and stops ("a robot voice with 6 bands", "the two voices 3 dB apart, either one
-      louder"). dials: the other dials of the setting (a venue's pins), where they change what the level means. */
-  function plainLevel(ex, dial, x, dials) {
-    var d = K().dialDef(ex, dial);
-    if (!d || typeof x !== 'number') return '';
-    var t = K().levelText(ex, d, x), i = d.kind === 'ord' ? Math.max(d.min, Math.min(d.max, Math.floor(x + 1e-9))) : null, v = i !== null && d.values ? d.values[i] : x;
-    var key = ex + '.' + dial;
-    // Crowd (1.1 plan A1, R4): one other voice = the size of the level difference, either voice the louder one; two or
-    // three others sit about ±4 dB around the level. The engine's phrase says it with the setting's dials.
-    if (key === 'crowd.tmr' && typeof E().dialPhrase === 'function') return E().dialPhrase(ex, dial, Math.round(x * 2) / 2, dials || null);
-    if (key === 'far.dist') return 'the voice ' + t + ' away';
-    if (key === 'far.rt60') return t + ' of echo';
-    if (key === 'far.noise' || key === 'echo.snr' || key === 'voices.snr') return speechVsNoise(x);
-    if (key === 'strange.accent' || key === 'strange.whisper') {
-      var snr = key === 'strange.accent' ? v && v.snr : v, who = key === 'strange.accent' ? K().phrase(t) : 'a whisper';
-      return who + (snr === null || snr === undefined ? ' in quiet' : ', speech ' + (snr > 0 ? K().num(snr, 1) + ' dB above' : snr < 0 ? K().num(-snr, 1) + ' dB below' : 'as loud as') + ' the babble');
-    }
-    if (key === 'strange.fast') return 'speech at ' + t + ' speed';
-    if (key === 'strange.phone') return K().phrase(t);
-    if (key === 'strange.muffled') return 'speech muffled to ' + t;
-    if (key === 'strange.vocoded') return 'a robot voice with ' + t;
-    if (key === 'repair.gap') return t + ' of a word lost';
-    if (key === 'repair.gate') return t.replace(' kept', '') + ' of the sentence kept';
-    if (key === 'repair.fill') return t + ' in the gaps';
-    if (key === 'echo.rate') return t === 'normal' ? 'normal speed' : t + ' speed';
-    if (key === 'echo.delay') return t + ' before the questions';
-    if (key === 'seek.snr') return 'a voice at ' + t + ' up close';
-    if (key === 'seek.size') return 'a ' + t + ' target';
-    if (key === 'seek.gap') return 'a call every ' + t;
-    if (key === 'voices.cast') return t + ' to choose from';
-    // Conversation (D7): the engine's own phrases ("speech 6 dB over the party", "quick replies")
-    if (ex === 'conversation' && typeof E().dialPhrase === 'function') { var cp = E().dialPhrase(ex, dial, i !== null ? i : Math.round(x * 2) / 2); if (cp) return cp; }
-    return t;
-  }
+  /** A level in plain words, for cards and stops (words.js). dials: the other dials of the setting (a venue's pins), where
+      they change what the level means. */
+  function plainLevel(ex, dial, x, dials) { return ES.game.words.plain(ex, dial, x, dials); }
 
   // ---- venue sets
   function supports() {

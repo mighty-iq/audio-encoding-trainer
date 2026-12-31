@@ -7,7 +7,7 @@
      and kept; after two runs at ≥ UP_P right the next run moves one tier up (its first run is its new baseline).
    - Trials: fresh items from the engine's generators with setting.yardstick (no live movement, not even the always-on
      floor: js/engine/items/common.js) and learn:false (no threshold moves; the adaptive track stays apart).
-   - Due: the first when the exercise's measuring week is over, then DUE_DAYS after the last run, for exercises trained
+   - Due: the first when the exercise's first week is over, then DUE_DAYS after the last run, for exercises trained
      in the last EVERY days. The home card offers a due yardstick; the planner may also include one (requests.md).
    - Marks of earlier builds ('y:', a careful gain over a tier's first run) stay in the record and count toward nothing.
    Record: game.yard[ex] = {tier, at, runs:[{at, day, tier, k, n}]}. */
@@ -33,8 +33,6 @@
   function K() { return ES.game.core; }
   function E() { return ES.engine || {}; }
   function MK() { return ES.game.marks; }
-  // the two passes of a yardstick mark are two runs, about two weeks apart: a longer window than the adaptive marks'
-  function YP() { var o = {}, b = MK().P; Object.keys(b).forEach(function (k) { o[k] = b[k]; }); o.windowDays = 45; return o; }
   function obj(x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; }
   function exName(ex) { return ES.game.venues ? ES.game.venues.exName(ex) : ex; }
   // exercises whose generator this build can run (Conversation needs its exchanges: ready())
@@ -74,7 +72,7 @@
     var st = obj(r.start), out = [];
     exercises().forEach(function (ex) {
       var s = st[ex];
-      if (!s || typeof s.at !== 'number' || MK().measuring(r, ex, now).on) return;
+      if (!s || typeof s.at !== 'number' || MK().firstWeek(r, ex, now).on) return;
       if (!(s.last >= now - P.every * DAY)) return;                         // trained in the last two weeks
       var y = yrec(r, ex), lr = lastRun(y);
       if (lr && now - lr.at < P.dueDays * DAY) return;

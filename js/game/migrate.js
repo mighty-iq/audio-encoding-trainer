@@ -36,14 +36,19 @@
    v5 → v6 (Earshot 1.2): nothing changes in what was there; new fields comp (C4 composure: events weathered, words
    through surprises, the frozen baseline and windows, composure marks; composure.js) and storm (E2: the mode Storm
    replaced; storm.js). Two tabs: comp keeps the side with more words through surprises (then the newer), with the
-   larger count of events weathered and every confirmed mark of both sides (a mark is never lost); storm the newer. */
+   larger count of events weathered and every confirmed mark of both sides (a mark is never lost); storm the newer.
+   v6 → v7 (Earshot 1.3, S3): nothing that was there changes. New fields: first (each dial's first firm reading, S5: an old
+   record's dial starts), up13 (S9: what the level read before the update, and the finished sessions), inv (K19). The rungs that the
+   stored window already shows under the new rule are counted at once (marks.absorb), so a first set after the update does
+   not hand out a pile of rungs. A mark of 1.2.1 counts with every easier rung of the finer ladder (marks.tally): the level
+   rises or stays. Two tabs: the earlier first reading; the side of up13 that had the higher level. */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
   ES.game = ES.game || {};
-  var V = 6;
+  var V = 7;
   var FIELDS_V1 = ['venues', 'cast', 'badges', 'pbs', 'weekly'];
-  var MAPS_V2 = ['start', 'base', 'marks', 'yard', 'seasons', 'daily', 'firsts', 'variety', 'last', 'gifts', 'mbest', 'gbuf', 'west'];
+  var MAPS_V2 = ['start', 'base', 'marks', 'yard', 'seasons', 'daily', 'firsts', 'variety', 'last', 'gifts', 'mbest', 'gbuf', 'west', 'first'];
   var LISTS = ['sure', 'tb', 'flog'];
 
   function isObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
@@ -136,6 +141,29 @@
     r.v = V;
     return r;
   }
+  /** Sessions of a log with at least one complete training set (rhythm.sitting's rule). */
+  function finished(log) {
+    var FIXED = { weekly: 1, daily: 1, yardstick: 1, wild: 1 };
+    return (isObj(log) && Array.isArray(log.sessions) ? log.sessions : []).filter(function (s) {
+      return isObj(s) && !s.demo && num(s.start) && !FIXED[s.kind] && (Array.isArray(s.sets) ? s.sets : []).some(function (t) {
+        return isObj(t) && t.n >= 1 && !t.partial && t.learn !== false && !FIXED[t.kind];
+      });
+    }).length;
+  }
+  /** v6 → v7 (1.3): the first firm readings from the dial starts, what the level read, the rungs the window shows now. */
+  function fromV6(rec, log) {
+    var r = isObj(rec) ? copy(rec) : {}, MK = ES.game.marks, was = 0;
+    ensure(r);
+    Object.keys(r.marks).forEach(function (id) { if (!isObj(r.marks[id])) delete r.marks[id]; else if (MK && MK.counted(r.marks[id])) was++; });
+    Object.keys(r.base).forEach(function (key) {
+      var b = r.base[key];
+      if (isObj(b) && num(b.m) && num(b.s) && !isObj(r.first[key])) r.first[key] = { m: b.m, s: b.s, n: num(b.n) ? b.n : 0, at: num(b.at) ? b.at : 0 };
+    });
+    if (!isObj(r.up13)) r.up13 = { at: Date.now(), was: was, n: finished(log) };
+    try { if (MK && MK.absorb) MK.absorb(r); } catch (e) { /* no engine here: the first set counts them */ }
+    r.v = V;
+    return r;
+  }
 
   // ---- merge rules (two-way: the three-way merge calls them when both sides changed a value)
   function earliest(a, b) {
@@ -150,9 +178,12 @@
   }
   function mergeMark(a, b) {
     if (!isObj(a)) return b; if (!isObj(b)) return a;
-    var days = {};
-    (Array.isArray(a.p) ? a.p : []).concat(Array.isArray(b.p) ? b.p : []).forEach(function (d) { if (typeof d === 'string') days[d] = 1; });
-    var o = { p: Object.keys(days).sort().slice(-6), n: Math.max(num(a.n) ? a.n : 0, num(b.n) ? b.n : 0) };
+    var days = {}, o = {};
+    if (Array.isArray(a.p) || Array.isArray(b.p)) {                       // passes on days: the rule before 1.3
+      (Array.isArray(a.p) ? a.p : []).concat(Array.isArray(b.p) ? b.p : []).forEach(function (d) { if (typeof d === 'string') days[d] = 1; });
+      o.p = Object.keys(days).sort().slice(-6);
+    }
+    if (num(a.n) || num(b.n)) o.n = Math.max(num(a.n) ? a.n : 0, num(b.n) ? b.n : 0);
     var c = [a.c, b.c].filter(num);
     if (c.length) o.c = Math.min.apply(null, c);
     var at = [a.at, b.at].filter(num);
@@ -286,6 +317,14 @@
     if (bs) o.blockSaid = bs;
     return o;
   }
+  /** 1.3 S9: what the level read before the update: the side that had the higher one, of the earlier update. */
+  function mergeUp(a, b) {
+    if (!isObj(a)) return b; if (!isObj(b)) return a;
+    var o = copy(at0(b.was) > at0(a.was) || (at0(b.was) === at0(a.was) && at0(b.n) > at0(a.n)) ? b : a);
+    if (least(a.at, b.at)) o.at = least(a.at, b.at);
+    o.n = Math.max(at0(a.n), at0(b.n));
+    return o;
+  }
   function mergeCrew(a, b) {
     if (!isObj(a)) return b; if (!isObj(b)) return a;
     var o = copy(num(a.at) && num(b.at) && b.at > a.at ? b : a);
@@ -301,7 +340,8 @@
     SC.SCHEMAS.game.v = V;
     SC.MIGRATIONS.game = { 1: function (rec, ctx) { var r = fromV1(rec, ctx && typeof ctx.log === 'function' ? ctx.log() : null); r.v = 2; return r; },
       2: function (rec) { var r = fromV2(rec); r.v = 3; return r; }, 3: function (rec) { var r = fromV3(rec); r.v = 4; return r; },
-      4: function (rec) { var r = fromV4(rec); r.v = 5; return r; }, 5: fromV5 };
+      4: function (rec) { var r = fromV4(rec); r.v = 5; return r; }, 5: function (rec) { var r = fromV5(rec); r.v = 6; return r; },
+      6: function (rec, ctx) { return fromV6(rec, ctx && typeof ctx.log === 'function' ? ctx.log() : null); } };
     var FN = function (fn, def) { return T.any(def === undefined ? null : def, { merge: 'fn', fn: fn }); };
     // the entries' own rules; the maps keep what store-merge.js gave them (the cap on weeks)
     F.venues.of = T.obj({}, { merge: 'fn', fn: mergeVenue });
@@ -331,11 +371,14 @@
     F.flog = FN(mergeTimes, []);
     F.comp = FN(mergeComp);                                              // 1.2 C4
     F.storm = T.any(null, { merge: 'newest', by: 'at' });                // 1.2 E2
+    F.first = T.map(FN(earliest));                                       // 1.3 S5
+    F.up13 = FN(mergeUp);                                                // 1.3 S9
+    F.inv = T.num(0, { merge: 'max' });                                  // 1.3 K19: when the last invitation showed
     return true;
   }
 
-  ES.game.migrate = { V: V, blank: blank, ensure: ensure, fromV1: fromV1, fromV2: fromV2, fromV3: fromV3, fromV4: fromV4, fromV5: fromV5, install: install, dayKey: dayKey,
+  ES.game.migrate = { V: V, blank: blank, ensure: ensure, fromV1: fromV1, fromV2: fromV2, fromV3: fromV3, fromV4: fromV4, fromV5: fromV5, fromV6: fromV6, finished: finished, install: install, dayKey: dayKey,
     rules: { venue: mergeVenue, voice: mergeVoice, week: mergeWeek, earliest: earliest, start: mergeStart, mark: mergeMark, yard: mergeYard, season: mergeSeason, daily: mergeDaily, set: mergeSet, crew: mergeCrew, rows: joinRows,
-      buf: mergeBuf, tb: mergeTb, times: mergeTimes, comp: mergeComp } };
+      buf: mergeBuf, tb: mergeTb, times: mergeTimes, comp: mergeComp, up: mergeUp } };
   install();
 })(typeof window !== 'undefined' ? window : globalThis);

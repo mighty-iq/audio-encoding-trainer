@@ -3,13 +3,13 @@
      noise, named conditions) and recalled before the next block ("Last week: 5 rooms, 9 voices, 4 kinds of noise").
      Recalling past variety reversed satiation (Galak, Redden & Kruger 2009, R8 §5.2). Counts only, never a chain.
    - Surprise firsts: the first right answer at a level of a dial harder than every right answer before, at least one
-     mark step beyond the dial's start, after the exercise's measuring week, at most one a session; informational,
+     mark step beyond the dial's start, after the exercise's first week, at most one a session; informational,
      never a prize to chase, never random (Deci 1999, R8 §8.9). Earlier right answers come from the trial log, so a
      1.0 player's history counts.
-   - Encore marks: a venue whose careful earshot reaches the top of its scale on two days is mastered (a mark); an
-     encore of it opens (closer voices, a harsher room) with its own mastery mark; the venue keeps everything it had.
-     Ruling R16 (second amendment): masteries and encores are rungs of the level, read through the window of the
-     exercise's recent trials (record.js), so they describe what the player handles now.
+   - Masteries and encores: a venue whose careful earshot stands at the top of its scale is mastered; an encore of it opens
+     (closer voices, a harsher room) with its own mastery; the venue keeps everything it had. They are rungs of the level and
+     follow its rule (1.3, marks.js): one pass on the P.zw side of the exercise's recent answers, no week and no second day.
+     One a line of venues and day, unless the set was played there: one estimate moves a whole line at once (RV11-play P3).
    Record: game.variety[week] = {v, r, n, c, t}; game.firsts['ex.dial'] = dir·level; game.marks['v:…'|'e:…']. */
 (function (root) {
   'use strict';
@@ -116,7 +116,7 @@
       firstsSaid[o.sid] = 1;
       // the firsts log feeds the season goal "find N firsts" (season.js; R16 second amendment: practice and variety goals)
       r.flog = (Array.isArray(r.flog) ? r.flog : []).concat([typeof o.now === 'number' ? o.now : Date.now()]).slice(-200);
-      var V = ES.game.venues, pl = V.plainLevel(cand.ex, cand.dial, cand.level) || K().levelText(cand.ex, cand.dial, cand.level);
+      var V = ES.game.venues, pl = ES.game.words.plain(cand.ex, cand.dial, cand.level) || K().levelText(cand.ex, cand.dial, cand.level);
       out.push({ ex: cand.ex, dial: cand.dial, level: cand.level, text: 'A first: right with ' + pl + ' (' + V.exName(cand.ex) + '), harder than any right answer before.' });
     }
     return out;
@@ -130,34 +130,28 @@
     return { ex: V.head.ex, pin: pin, dial: V.head.dial, label: 'Encore: ' + e.label, encore: true };
   }
   function mastered(cond, z) { var e = ES.game.venues.condEarshot(cond, typeof z === 'number' ? { z: z } : undefined); return !!e && e.status === 'beyond' && !e.capped; }
-  /** Has a venue or encore mark of this line been passed today (RV11-play P3: one estimate must not confirm a whole
-      line at once)? */
-  function linePassedToday(r, line, today) {
-    var ms = obj(r.marks);
+  /** Was a venue of this line, or an encore there, mastered today? */
+  function lineToday(r, line, now) {
+    var ms = obj(r.marks), today = MK().dayKey(now);
     return Object.keys(ms).some(function (id) {
-      var m = ms[id], V = m && (m.kind === 'venue' || m.kind === 'encore') ? ES.game.data.venue(m.venue) : null;
-      return !!V && V.line === line && Array.isArray(m.p) && m.p.indexOf(today) >= 0;
+      var m = ms[id], V = m && typeof m.c === 'number' && (m.kind === 'venue' || m.kind === 'encore') ? ES.game.data.venue(m.venue) : null;
+      return !!V && V.line === line && MK().dayKey(m.c) === today;
     });
   }
+  /** Masteries and encores that a set of o.ex has shown (inside a store update, read through the window: core.useWindow).
+      o = {ex, now, venue: the venue the set was played at}. */
   function venueMarks(r, o) {
-    var out = [], today = typeof o.day === 'string' && o.day ? o.day : MK().dayKey(o.now), Vs = ES.game.venues;   // 1.2 B-15: the sitting day
+    var out = [], z = (o.p || MK().P).zw;
     r.marks = r.marks || {};
     ES.game.data.VENUES.forEach(function (v) {
       if (v.head.ex !== o.ex || !obj(obj(r.venues)[v.id]).open) return;
+      var had = obj(r.marks['v:' + v.id]).c;                              // an encore needs its venue mastered in an earlier set
       [['v:' + v.id, 'venue', v.head], ['e:' + v.id, 'encore', encoreCond(v.id)]].forEach(function (x) {
         var id = x[0], cond = x[2];
-        if (!cond || (x[1] === 'encore' && !(r.marks['v:' + v.id] && r.marks['v:' + v.id].c))) return;
-        var m = r.marks[id], pp = o.p || MK().P, ok = !(m && m.c) && mastered(cond, pp.zw);
-        if ((m && m.c) || (!m && !ok)) return;
-        // a pass after a set played at this venue, or else one pass a day per line of venues (RV11-play P3)
-        if (ok && o.venue !== v.id && linePassedToday(r, v.line, today)) return;
-        var e = Vs.condEarshot(cond), d = K().dialDef(cond.ex, cond.dial), n = 0;
-        // a rung of the level (R16, second amendment), read through the window like the dial rungs (e.n: the window's
-        // trials of the head dial); new trials counted on the learner's own record of the dial; held in the measuring
-        // week (C3)
-        MK().contexts(cond.ex).forEach(function (ck) { var x0 = d ? K().est(cond.ex, d, ck, true) : null; if (x0 && !x0.prior) n += x0.n || 0; });
-        if (!m) m = r.marks[id] = { kind: x[1], venue: v.id, ex: v.head.ex, p: [], n: 0, at: o.now };
-        if (MK().passAs(m, ok, n, today, o.now, !!o.measuring, pp, e.n || 0)) out.push(MK().describe(id, m));
+        if (!cond || obj(r.marks[id]).c || (x[1] === 'encore' && !had) || !mastered(cond, z)) return;
+        if (o.venue !== v.id && lineToday(r, v.line, o.now)) return;
+        r.marks[id] = { kind: x[1], venue: v.id, ex: v.head.ex, at: o.now, c: o.now };
+        out.push(MK().describe(id, r.marks[id]));
       });
     });
     return out;
@@ -165,7 +159,7 @@
   function describeMark(id, m) {
     var V = ES.game.data.venue(m.venue), name = V ? V.name : m.venue, e = ENCORE[m.venue];
     if (m.kind === 'encore') return { id: id, kind: 'encore', ex: m.ex, at: m.c || 0, name: name + ' · encore', text: 'Encore mastered at the ' + name.toLowerCase() + ', with ' + (e ? e.label : 'a harder twist') + '.' };
-    return { id: id, kind: 'venue', ex: m.ex, at: m.c || 0, name: name + ' · mastered', text: 'The ' + name.toLowerCase() + ' at the top of its scale on two days.' + (e ? ' Its encore opens: ' + e.label + '.' : '') };
+    return { id: id, kind: 'venue', ex: m.ex, at: m.c || 0, name: name + ' · mastered', text: 'You reached the hardest level the ' + name.toLowerCase() + ' plays.' + (e ? ' Its encore opens: ' + e.label + '.' : '') };
   }
 
   /** After a set (inside a store update): flush the variety tally; firsts and venue marks for learning sets. */

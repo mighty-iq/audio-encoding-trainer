@@ -124,11 +124,26 @@
     tCache.key = key; tCache.map = map;
     return map;
   }
+  // The levels of the set that has just ended (record.js, while it settles the set): the shell writes the trial log after
+  // that, and a rung, a venue or a best reads what the player has heard, that set included (1.3: a first set can show a rung).
+  var heardNow = null;
+  /** results: the set's answers ([{focus, level, aside}]) of exercise ex, or null to forget them again. */
+  function useHeard(ex, results) {
+    heardNow = null;
+    if (!ex || !Array.isArray(results)) return;
+    heardNow = {};
+    results.forEach(function (x) {
+      var d = x && !x.aside && x.focus ? dialDef(ex, x.focus) : null, k = ex + '.' + (x && x.focus);
+      if (d && typeof x.level === 'number' && isFinite(x.level) && (heardNow[k] === undefined || d.dir * (x.level - heardNow[k]) > 0)) heardNow[k] = x.level;
+    });
+  }
   /** Hardest level of dial `id` the player has been tested at (dial units), or null. */
   function testedMax(ex, id) {
-    if (testedFn) { var v = testedFn(ex, id); return typeof v === 'number' && isFinite(v) ? v : null; }
-    var m = testedIndex()[ex + '.' + id];
-    return typeof m === 'number' ? m : null;
+    var v = testedFn ? testedFn(ex, id) : testedIndex()[ex + '.' + id], h = heardNow ? heardNow[ex + '.' + id] : undefined;
+    if (typeof v !== 'number' || !isFinite(v)) v = null;
+    if (h === undefined) return v;
+    var d = dialDef(ex, id);
+    return v === null || (d && d.dir * (h - v) > 0) ? h : v;
   }
   /** {m, s, n, careful, tested, value, capped} or null: value = the easier of the careful estimate and the hardest
       tested level. Both Crowd contexts share the tested levels (the ring buffer keeps no context). */
@@ -285,6 +300,6 @@
 
   ES.game.core = { learner: learner, setLearner: setLearner, settings: settings, headphones: headphones, dialDef: dialDef,
     ctxKey: ctxKey, model: model, est: est, predict: predict, comfortLevel: comfortLevel, levelText: levelText, fmtDb: fmtDb,
-    claim: claim, testedMax: testedMax, setTested: setTested, useWindow: useWindow, Z: Z, phrase: phrase, clipPacksOf: clipPacksOf, withPacks: withPacks, fixedPacks: fixedPacks, fixedScope: fixedScope, everyBuild: everyBuild,
+    claim: claim, testedMax: testedMax, setTested: setTested, useHeard: useHeard, useWindow: useWindow, Z: Z, phrase: phrase, clipPacksOf: clipPacksOf, withPacks: withPacks, fixedPacks: fixedPacks, fixedScope: fixedScope, everyBuild: everyBuild,
     fmtM: fmtM, num: num, harder: harder, ability: ability, rec: rec, update: update, setRec: setRec, now: now, sitDay: sitDay, MINUS: MINUS };
 })(typeof window !== 'undefined' ? window : globalThis);
