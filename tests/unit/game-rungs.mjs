@@ -3,7 +3,8 @@
 // and players who do not; first rungs and levels; venues open by day 60 and why the others stay shut; how often "Hear the
 // difference" is offered; bests; what the results line can say. Players, truths and sessions: tests/sim/speed.mjs (o.onDay).
 // Usage: node tests/unit/game-rungs.mjs [--kinds weak,average,…] [--learn still,steady] [--aim 0,1] [--players 8] [--from 0]
-//        [--days 180] [--seed rungs] [--out file.jsonl]      one JSON line a player, then the table; --table file.jsonl: the table alone
+//        [--days 180] [--seed rungs] [--out file.jsonl]      one JSON line a player (those the file holds already are not run
+//        again), then the table; --table file.jsonl: the table alone
 import fs from 'node:fs';
 import { load, simPlayer, KINDS } from '../sim/speed.mjs';
 
@@ -12,7 +13,7 @@ export const CHECK = [1, 8, 14, 30, 60, 120, 180], ZW = [2.33, 2.58, 2.81, 3.09]
 const r2 = (x) => Math.round(x * 100) / 100;
 
 export function player(ES, o) {
-  const G = ES.game, E = ES.engine, MK = G.marks, K = G.core, check0 = MK.check, note0 = G.held.note, out = { kind: o.kind, li: o.li, learn: o.learn, aim: o.aim ? 1 : 0, lv: {}, bad: {}, z: {}, venues: {}, shut: {}, offer: {}, held: {}, pb: 0, sess: 0, first: null };
+  const G = ES.game, E = ES.engine, MK = G.marks, K = G.core, check0 = MK.check, note0 = G.held.note, out = { kind: o.kind, li: o.li, learn: o.learn, aim: o.aim ? 1 : 0, lv: {}, bad: {}, z: {}, venues: {}, shut: {}, tops: {}, offer: {}, held: {}, pb: 0, sess: 0, first: null };
   const best = {}, firsts = {};
   // every careful reading of the run, for other bounds than the shipped one: the furthest each dial got
   MK.check = (r, ex, ...a) => {
@@ -33,7 +34,7 @@ export function player(ES, o) {
     const tops = {}; t.forEach((m) => { if (m.kind !== 'rung') return; const d = E.dialDef(m.ex, m.dial), k = m.ex + '.' + m.dial; if (tops[k] === undefined || d.dir * (m.at - tops[k]) > 0) tops[k] = m.at; });
     Object.keys(tops).forEach((k) => { const [ex, dial] = k.split('.'), b = beyond(E.dialDef(ex, dial), k, tops[k], x.trueBest(ex, dial, x.t)); if (b[0]) bad.push([k + '@' + tops[k], ...b]); });
     t.filter((m) => m.kind === 'venue' || m.kind === 'encore').forEach((m) => { const g = x.miss({ kind: m.kind, venue: m.venue }, x.t); if (g > 1e-9) bad.push([m.id, 1, r2(g)]); });
-    out.bad[day] = bad;
+    out.bad[day] = bad; out.tops[day] = tops;
     out.z[day] = {}; ZW.forEach((z) => { let n = 0, w = 0; Object.keys(best[z] || {}).forEach((k) => { const [ex, dial] = k.split('.'), b = beyond(E.dialDef(ex, dial), k, best[z][k], x.trueBest(ex, dial, x.t)); if (b[0]) { n += b[0]; w = Math.max(w, b[1]); } }); out.z[day][z] = [n, w]; });
     const st = G.venues.state({ rec: r }); out.venues[day] = st.filter((s) => s.open).map((s) => s.id);
     out.shut[day] = st.filter((s) => s.next).map((s) => [s.id, s.from.earshot.status, s.from.earshot.x, s.at, s.earshot.status, s.earshot.u0 === undefined ? null : r2(s.earshot.u0)]);
@@ -76,8 +77,9 @@ function E8(h) { const by = {}; Object.entries(h).forEach(([k, c]) => { const [e
 if (process.argv[1] && process.argv[1].endsWith('game-rungs.mjs')) {
   const read = (f) => fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((x) => JSON.parse(x));
   if (opt('table')) { console.log(table(read(opt('table')))); process.exit(0); }
-  const ES = await load(), f = opt('out'), P = [], days = +opt('days', 180), from = +opt('from', 0), n = +opt('players', 8);
+  const ES = await load(), f = opt('out'), P = f && fs.existsSync(f) ? read(f) : [], days = +opt('days', 180), from = +opt('from', 0), n = +opt('players', 8);
   for (let li = from; li < from + n; li++) for (const kind of opt('kinds', Object.keys(KINDS).join()).split(',')) for (const learn of opt('learn', 'still,steady').split(',')) for (const aim of opt('aim', '0,1').split(',')) {
+    if (P.some((q) => q.kind === kind && q.li === li && q.learn === learn && q.aim === +aim)) continue;
     const t0 = Date.now(), p = player(ES, { kind, li, learn, aim: +aim, days, seed: opt('seed', 'rungs') });
     P.push(p); if (f) fs.appendFileSync(f, JSON.stringify(p) + '\n');
     console.error(kind, li, learn, aim, 'level', JSON.stringify(p.lv), 'bad', JSON.stringify(p.bad[days] || []), Math.round((Date.now() - t0) / 1000) + ' s');
