@@ -95,7 +95,7 @@
   SC.MIGRATIONS.trials = { 1: function (rec) { var M = engineMigrate(); return M ? M.trials(rec) : rec; } };
   /* One storage budget for every record together (RV11-code M1): BUDGET_CHARS characters of JSON, under the 2.5 M a
      browser may allow per site. Shares (largest first; store v3, B-08, for three years of daily play): trial rows
-     600 K, the log 580 K, the Lab's runs 300 K, the game record (its window of recent trials included) and the learner
+     600 K, the log 680 K (1.3: a day holds more sets), the Lab's runs 300 K, the game record (its window of recent trials included) and the learner
      (their own caps keep each near 150–250 K), a test build's playtest lists (150 K: store-schema.js), pressure runs
      30 K, Wild Nights about 22 K, the session in progress and the small records. tests/unit/core.budget.test.mjs plays
      three simulated years of daily sessions against a 2.5 M-character quota. */
@@ -241,7 +241,7 @@
      summary per set, except each exercise's newest KEEP_SETS sets, which stay whole wherever they are (the plateau check
      reads its window's averages, foci and warm-ups; a rarely played exercise's window reaches far back). The log is
      capped by size too (LOG_MAX_CHARS, the oldest summaries going first), so a year of daily sessions fits its share. */
-  var KEEP_FULL = 60, KEEP_SETS = 16, LOG_MAX_CHARS = 580000;
+  var KEEP_FULL = 60, KEEP_SETS = 16, LOG_MAX_CHARS = 680000;
   function compactSet(t) {
     var e = { ex: t.ex, n: t.n, correct: t.correct };
     if (t.focus) e.focus = t.focus;
