@@ -259,7 +259,7 @@ def real_sessions(c, browser, base):
         p.wait_for_function("() => ES.core.router.current().name === 'daily'", timeout=10000)
         c.eq(p.locator('[data-daily-card]').count(), 1, 'daily: the card after the session')
     # a yardstick through the shell (made due: Crowd trained, its measuring week over)
-    p.evaluate("() => ES.game.core.update((r) => { r.start.crowd = { at: Date.now() - 10 * 864e5, last: Date.now(), done: Date.now() - 3 * 864e5 }; })")
+    p.evaluate("() => ES.game.core.update((r) => { r.start.crowd = { at: Date.now() - 10 * 864e5, last: Date.now(), done: Date.now() - 3 * 864e5 }; const t = Date.now() - 9e7; ES.core.store.update('log', l => { l.sessions = [{ id: 's1', start: t, end: t + 9e5, activeMs: 8e5, answered: 24, sets: [{ ex: 'crowd', n: 24, correct: 18 }] }].concat(l.sessions || []); }); })")
     open_screen(p, 'home')
     if p.locator('[data-due="yard"]').count():
         p.click('[data-due="yard"]')
