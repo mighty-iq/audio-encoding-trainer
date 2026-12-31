@@ -110,13 +110,13 @@
       r.firsts[key] = u;
       var b = obj(r.base)[o.ck + '.' + x.focus];
       if (o.measuring || !b || u < d.dir * b.m + MK().step(d) - 1e-9) return;
-      if (!cand || u - prev > cand.jump) cand = { ex: ex, dial: x.focus, level: x.level, jump: u - prev };
+      if (!cand || u - prev > cand.jump) cand = { ex: ex, dial: x.focus, level: x.level, dials: x.dials || null, jump: u - prev };
     });
     if (cand && !firstsSaid[o.sid]) {
       firstsSaid[o.sid] = 1;
       // the firsts log feeds the season goal "find N firsts" (season.js; R16 second amendment: practice and variety goals)
       r.flog = (Array.isArray(r.flog) ? r.flog : []).concat([typeof o.now === 'number' ? o.now : Date.now()]).slice(-200);
-      var V = ES.game.venues, pl = ES.game.words.plain(cand.ex, cand.dial, cand.level) || K().levelText(cand.ex, cand.dial, cand.level);
+      var V = ES.game.venues, pl = ES.game.words.plain(cand.ex, cand.dial, cand.level, cand.dials) || K().levelText(cand.ex, cand.dial, cand.level);
       out.push({ ex: cand.ex, dial: cand.dial, level: cand.level, text: 'A first: right with ' + pl + ' (' + V.exName(cand.ex) + '), harder than any right answer before.' });
     }
     return out;

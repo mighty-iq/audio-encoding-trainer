@@ -198,7 +198,7 @@ export const tests = {
     assert.ok(!got.some((id) => /^ty:/.test(id)), 'yardstick boards are shown, not counted: ' + got.join());
     assert.equal(r.tb.length, 6); assert.equal(r.tbn, 6);
     const d = MK.describe('t:seek@3', r.marks['t:seek@3']);
-    assert.equal(d.text, 'You finish Trace boards with the voice 3 dB above the crowd on the path.');
+    assert.equal(d.text, 'You finish Trace boards with the voice only 3 dB above the crowd on the path.');
     assert.equal(MK.level(r, t + DAY).level, 2, 'Trace ceilings are rungs of the level (R16, second amendment)');
     // a fixed window of the last boards: a lucky board among many misses makes no ceiling
     const r2 = ES.game.migrate.blank(); r2.start.seek = r.start.seek;
