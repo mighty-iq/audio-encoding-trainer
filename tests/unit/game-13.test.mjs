@@ -27,7 +27,7 @@ export const tests = {
   // ---- ladders and words
   'S3, K14: a ladder has a rung at every step the app plays; every rung of 1.2.1 is one of them; none lies past what is played'(ES, assert) {
     const M = ES.game.milestones, all = M.all(), ids = new Set(all.map((r) => r.id)), L = ES.engine.limits;
-    assert.equal(all.length, 191, 'rungs in this build');
+    assert.equal(all.length, 193, 'rungs with the fixture data (191 with the shipped sounds: no single words for Voices)');
     assert.equal(ids.size, all.length);
     // the rungs of 1.2.1 (its ladders, js/game/milestones.js at 72c75dc) that this build can deliver
     const was = { 'crowd.tmr': [9, 6, 3, 0], 'crowd.similar': [1, 2, 3], 'far.dist': [2, 3, 5, 7, 9], 'far.noise': [15, 9, 6, 3], 'echo.snr': [15, 10, 5, 0, -5], 'conversation.snr': [15, 10, 5], 'seek.snr': [9, 6, 3, 0], 'voices.cast': [1, 2, 3, 4] };
@@ -114,12 +114,12 @@ export const tests = {
     assert.equal(h.n, 10); assert.equal(h.right, 7);
     // a level between two rungs counts for the easier one (Crowd plays half decibels)
     const c = (level, ok) => ({ focus: 'tmr', level, correct: !!ok, prop: ok ? 1 : 0, dials: { tmr: level, talkers: 0 } });
-    const hc = H('crowd', [c(4, 1), c(3.5, 1), c(3, 1), c(2.5, 0), c(2, 0)], { ex: 'crowd', focus: 'tmr' });
+    const hc = H('crowd', [c(3, 1), c(2.5, 1), c(2, 1), c(1.5, 0), c(1, 0)], { ex: 'crowd', focus: 'tmr' });
     assert.equal(hc.level, 3); assert.equal(hc.text, 'the two voices 3 dB apart');
   },
   'S1: a set without such a step says where it ended; more variety, an aim and a second dial are named; fixed sets have no held line'(ES, assert) {
     const H = ES.game.held, x = (level, ok, o) => Object.assign({ focus: 'snr', level, correct: !!ok, prop: ok ? 1 : 0, dials: { snr: level, details: 0 } }, o || {});
-    const f = H('echo', [x(12, 1), x(10, 1), x(8, 0), x(9, 1)], { ex: 'echo', focus: 'snr' });
+    const f = H('echo', [x(12, 1), x(10, 0), x(8, 0), x(9, 1)], { ex: 'echo', focus: 'snr' });
     assert.equal(f.kind, 'found'); assert.equal(f.level, 9); assert.ok(f.line.startsWith('Where this set ended: speech 9 dB above the noise'), f.line);
     const w = H('echo', [x(10, 1), x(10, 1), x(10, 1)], { ex: 'echo', focus: 'snr', push: 'variety' });
     assert.equal(w.kind, 'wide'); assert.ok(/^More variety in this set\. Held: /.test(w.line), w.line);

@@ -157,7 +157,7 @@
     return out;
   }
   function describeMark(id, m) {
-    var V = ES.game.data.venue(m.venue), name = V ? V.name : m.venue, e = ENCORE[m.venue];
+    var V = ES.game.data.venue(m.venue), name = V ? V.name : String(m.venue || 'Venue'), e = ENCORE[m.venue];
     if (m.kind === 'encore') return { id: id, kind: 'encore', ex: m.ex, at: m.c || 0, name: name + ' · encore', text: 'Encore mastered at the ' + name.toLowerCase() + ', with ' + (e ? e.label : 'a harder twist') + '.' };
     return { id: id, kind: 'venue', ex: m.ex, at: m.c || 0, name: name + ' · mastered', text: 'You reached the hardest level the ' + name.toLowerCase() + ' plays.' + (e ? ' Its encore opens: ' + e.label + '.' : '') };
   }
