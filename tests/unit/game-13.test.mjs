@@ -101,6 +101,17 @@ export const tests = {
     } finally { K.rec = rec0; if (P0) E.planner.aim = P0; else delete E.planner.aim; if (X0) E.mix = X0; else delete E.mix; }
   },
 
+  'S4: after an aimed set the result says how far the rung is, from the same reading as every rung'(ES, assert) {
+    const MK = ES.game.marks, r = ES.game.migrate.blank(), W = (careful) => { r.west.far = { at: 2, d: { 'far.noise': { m: careful - MK.P.zw, s: 1, n: 60 } } }; };
+    r.start.far = { at: 1, last: 1 }; r.gbuf.far = [[1, 'far', { noise: 0 }, 'noise', [], {}, 0.25, 1, 2]]; r.marks['r:far.noise@18'] = rung('far', 'noise', 18, 7);
+    W(13.5);
+    assert.deepEqual(MK.toRung('far', 'noise', 9, r), { shown: false, steps: 3, frac: 0.5, text: 'Not shown yet. Your recent answers are about 50 % of the way there from your last rung, which is 3 rungs back.' });
+    W(20); assert.ok(/still at the start of the way from your last rung/.test(MK.toRung('far', 'noise', 15, r).text));
+    assert.equal(MK.toRung('far', 'noise', 21, r).shown, true); assert.equal(MK.toRung('far', 'noise', 8.5, r), null, 'no rung');
+    const K = ES.game.core, rec0 = K.rec; K.rec = () => r;
+    try { assert.ok(/^Not shown yet/.test(ES.game.held('far', [{ focus: 'noise', level: 9, correct: true, prop: 1 }], { ex: 'far', aim: { dial: 'noise', at: 9 } }).after)); } finally { K.rec = rec0; }
+  },
+
   // ---- S1: what a set held
   'S1: held is the hardest step with three answers of which two in three were right; warm-ups and easy ones do not count'(ES, assert) {
     const H = ES.game.held, x = (level, ok, o) => Object.assign({ focus: 'dist', level, correct: ok === 1, prop: ok, slots: 2, dials: { dist: level, rt60: 2, noise: 15 } }, o || {});
