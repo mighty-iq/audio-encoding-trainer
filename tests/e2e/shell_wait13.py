@@ -1,8 +1,8 @@
 """1.3 P5a and K20: after a fully right answer the next voice starts by itself (RIGHT_MS), its sound drawn and made during
 the wait; a touch or a key holds the screen and says how to go on; "Wait for me" waits; a miss waits. Check 15: the time from
-the answer to the next sound at 4x CPU throttling, per exercise, for trials without a new condition and without a prime:
+the answer (or the end of a replay that plays by itself) to the next sound at 4x CPU throttling, per exercise, for trials without a new condition and without a prime:
 within 1.3 s (Crowd, Far, Strange voices, Repair, Voices), 2.0 s (Echo, Conversation).
-`--quick` leaves the slow half out."""
+`--quick` leaves the slow half out, `--ex=far,strange` times only those."""
 import json
 import statistics
 from harness import Checks, new_tab, file_url, wait_ready, close_sheets, wait_state, answer_current
@@ -12,18 +12,20 @@ LIMIT = {'echo': 2.0, 'conversation': 2.0}
 START = """([ex, n]) => { ES.core.store.update('profile', r => { r.tutorials = r.tutorials || {}; ES.engine.exercises.forEach(x => { r.tutorials[x] = 1; }); r.settings = r.settings || {}; });
   ES.engine.planner.session = () => ({ sets: [{ exId: ex, trials: n }] }); ES.ui.session.start(); }"""
 # answers by itself, always right, 500 ms after the keys open; notes when each trial's feedback came and when its sound began
-PLAYER = """() => { const log = window.__w = []; let last = null, at = 0;
+PLAYER = """() => { const log = window.__w = []; let last = null, at = 0, own = false;
   setInterval(() => { const b = document.querySelector('.trial-body'), go = document.querySelector('[data-intro-start]'), v = ES.ui.trialView.current;
     if (go) { go.click(); return; }
     const li = document.querySelector('[data-listen-next]:not([disabled])'); if (li) li.click();
     if (!b) return; const s = b.getAttribute('data-state');
     if (s === 'answer' && v && v.answerAt() && Date.now() - v.answerAt() > 500) { v.trial.question.slots.forEach((sl, i) => { const k = sl.options.map(String).indexOf(String(sl.answer)); const el = document.querySelector('.answer-slot[data-slot="' + i + '"] .key[data-opt="' + k + '"]'); if (el && !el.disabled) el.click(); }); }
   }, 20);
+  // an automatic replay (the words of an unusual voice): the wait counts from its end
+  new MutationObserver((ms) => { if (at && ms.some(m => m.attributeName === 'data-playing' && !m.target.hasAttribute('data-playing'))) { at = performance.now(); own = true; } }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-playing'] });
   new MutationObserver(() => { const b = document.querySelector('.trial-body'), s = b && b.getAttribute('data-state'), v = ES.ui.trialView.current; if (!s || s === last) return; last = s;
     const t = performance.now(), tr = v && v.trial;
-    if (s === 'feedback') at = t;
+    if (s === 'feedback') { at = t; own = false; }
     if (s === 'loading') window.__fresh = !!document.querySelector('.trial-cond.is-new') || !!(tr && tr.prime);
-    if (s === 'listen' && at) { const cue = document.querySelector('.trial-cond'); log.push({ ms: Math.round(t - at), isNew: !!(cue && cue.classList.contains('is-new')), prime: !!(tr && tr.prime), ev: !!(tr && tr.meta && tr.meta.ev) }); at = 0; }
+    if (s === 'listen' && at) { const cue = document.querySelector('.trial-cond'); log.push({ ms: Math.round(t - at), replay: own, isNew: !!(cue && cue.classList.contains('is-new')), prime: !!(tr && tr.prime), ev: !!(tr && tr.meta && tr.meta.ev) }); at = 0; }
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state'] }); }"""
 
 
@@ -89,7 +91,8 @@ def timing(h, c):
     cdp = pg.context.new_cdp_session(pg)
     pg.evaluate(PLAYER)
     out = {}
-    for ex in NAMES:
+    pick = [a.split('=', 1)[1].split(',') for a in h.args if a.startswith('--ex=')]
+    for ex in (pick[0] if pick else NAMES):
         n = 10 if ex in LIMIT else 14
         pg.evaluate('() => { window.__w.length = 0; }')
         pg.evaluate(START, [ex, n])

@@ -96,7 +96,7 @@
         var k = kind(r); return U.el('li', { class: 'is-' + k }, ES.ui.glyph(k));
       }));
     // FRESH-A L5: labelled, so a lone ✕ reads as a missed trial, not a close button
-    return U.el('div', { class: 'glyph-wrap' }, [U.el('span', { class: 'glyph-lab', 'aria-hidden': 'true' }, results.length === 1 ? 'Your trial:' : 'Your trials:'), ol]);
+    return U.el('div', { class: 'glyph-wrap' }, [U.el('span', { class: 'glyph-lab', 'aria-hidden': 'true' }, results.length === 1 ? 'Your answer:' : 'Your answers:'), ol]);
   }
   function mark() {
     return U.svg('svg', { class: 'wordmark-mark', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, [

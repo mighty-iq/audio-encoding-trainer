@@ -120,7 +120,7 @@
       { kind: 'practice', tries: 2, force: { dials: Object.assign({ snr: 16 }, easy), items: { role: 1 }, answerAt: [2] },
         text: 'Your turn. Listen to the end, then answer both questions.' },
       { kind: 'caption', minMs: 3000, then: 'tap',
-        text: 'From here the party, the turns and the voices adapt to you, always near your edge. After a miss you hear the conversation again with its words.' }
+        text: 'From here the party, the turns and the voices adapt to you, always near your limit. After a miss you hear the conversation again with its words.' }
     ];
   }
   M.tutorial = {};

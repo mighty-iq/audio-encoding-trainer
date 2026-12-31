@@ -34,13 +34,13 @@
   function exampleRow(rs) { var plain = rs.filter(function (x) { return x.heardNeed <= 0; }); return plain.filter(function (x) { return x.unit === 1; })[0] || plain[0] || null; }
   function explain(rs) {
     var r = exampleRow(rs);
-    if (!r) return 'Trials done today, of the amount that makes a full day for each exercise.';
+    if (!r) return 'Answers given today, of the amount that makes a full day for each exercise.';
     var n = Math.min(r.scored, r.need), head = '“' + n + ' of ' + r.need + '”: ';
     if (r.unit > 1) {
       var tr = Math.round(n / r.unit);
-      return head + U.plural(tr, r.name + ' trial') + ' done today, ' + (tr === 1 ? 'counted' : 'each counted') + ' as ' + r.unit + ', of the ' + r.need + ' that make a full day of ' + r.name + '.';
+      return head + tr + ' ' + ES.ui.sessionInfo.noun(r.ex, tr) + ' in ' + r.name + ' today, ' + (tr === 1 ? 'counted' : 'each counted') + ' as ' + r.unit + ', of the ' + r.need + ' that make a full day of ' + r.name + '.';
     }
-    return head + U.plural(n, 'trial') + ' done today, of the ' + r.need + ' that make a full day of ' + r.name + '.';
+    return head + n + ' ' + ES.ui.sessionInfo.noun(r.ex, n) + ' answered today, of the ' + r.need + ' that make a full day of ' + r.name + '.';
   }
   /** The card, or null when no listed exercise has an amount. opts: {title, lead}. */
   function card(exIds, opts) {
@@ -48,7 +48,7 @@
     var rs = rows(exIds);
     if (!rs.length) return null;
     var ex0 = exampleRow(rs);                                // its example already says how its trials count
-    var units = rs.filter(function (r) { return r.unit > 1 && r !== ex0; }).map(function (r) { return 'a' + (r.ex === 'echo' ? 'n ' : ' ') + r.name + ' trial counts as ' + r.unit; });
+    var units = rs.filter(function (r) { return r.unit > 1 && r !== ex0; }).map(function (r) { return 'a' + (r.ex === 'echo' ? 'n ' : ' ') + r.name + ' ' + ES.ui.sessionInfo.noun(r.ex, 1) + ' counts as ' + r.unit; });
     var maxEx = E().dose && E().dose.DOSE ? E().dose.DOSE.maxEx : 3;
     return U.el('section', { class: 'card today', 'data-today': '', 'aria-label': 'Today’s amount' }, [
       U.el('h2', { class: 'h-small' }, opts.title || 'Today'),

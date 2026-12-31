@@ -143,6 +143,8 @@
     if (ss.some(function (s) { return s.start >= since && has(s); })) return false;
     return !(S && (S.sets || []).some(function (x) { return x.exId === exId && (x.results.length || x.introShown) && x !== S.sets[S.setIndex]; }));
   }
+  /** What one answer of an exercise is called on every screen (contracts 2.7: "call", "sentences"): noun(ex, n). */
+  function noun(ex, n) { var N = E().mix && E().mix.NOUN, w = N && N[ex] || ['round', 'rounds']; return w[n === 1 ? 0 : 1]; }
   /** A planner set without its functions (make), as plain JSON for the stored session. */
   function planCopy(p) {
     var o = {};
@@ -196,5 +198,5 @@
 
   ES.ui.sessionInfo = { NAMES: NAMES, pathPlace: pathPlace, flowOk: flowOk, engineReady: engineReady, runnable: runnable, audioData: audioData,
     realAvailable: realAvailable, exInfo: exInfo, labInfo: labInfo, focusLevel: focusLevel, levelText: levelText, pbText: pbText,
-    fallbackEntry: fallbackEntry, planCopy: planCopy, RULES: RULES, ruleDue: ruleDue, planOptions: planOptions, rowOf: rowOf, today: today, needsTutorial: needsTutorial, m4Out: m4Out, recOf: recOf };
+    fallbackEntry: fallbackEntry, planCopy: planCopy, RULES: RULES, noun: noun, ruleDue: ruleDue, planOptions: planOptions, rowOf: rowOf, today: today, needsTutorial: needsTutorial, m4Out: m4Out, recOf: recOf };
 })(window.ES, window);

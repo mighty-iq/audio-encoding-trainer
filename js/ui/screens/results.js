@@ -41,16 +41,16 @@
   var SKIPPED = {
     ended: 'You ended it before the first answer, so nothing was counted.',
     sounds: 'Its sounds could not be loaded or prepared (a connection, or this device), so it was passed over. Nothing was counted.',
-    voided: 'Its trials were interrupted too often, so it was passed over. Nothing was counted against you.',
+    voided: 'It was interrupted too often, so it was passed over. Nothing was counted against you.',
     // fix4-ui (RV11b-code H2b): a trial the app could not make is the app's fault, not the connection's
-    error: 'Earshot could not make its trials (an error in the app, not your connection or device), so it was passed over. Nothing was counted.',
+    error: 'Earshot could not make its sounds (an error in the app, not your connection or device), so it was passed over. Nothing was counted.',
     material: 'This version of Earshot has no sounds for this set yet (not your connection or device), so it was passed over. Nothing was counted.'
   };
   var ENDED = {
     sounds: 'The set ended here because its sounds could not be loaded or prepared (a connection, or this device).',
-    voided: 'The set ended here because its trials were interrupted too often; nothing was counted against you.',
-    error: 'The set ended here because Earshot could not make its next trials (an error in the app, not your connection or device).',
-    material: 'The set ended here because this version of Earshot has no sounds for its next trials (not your connection or device).'
+    voided: 'The set ended here because it was interrupted too often; nothing was counted against you.',
+    error: 'The set ended here because Earshot could not make its next sounds (an error in the app, not your connection or device).',
+    material: 'The set ended here because this version of Earshot has no more sounds for it (not your connection or device).'
   };
   /** 1.2 (B7, B9, C3; between sets only): after a set with surprises, what they did to the words (the set record's ev:
       words during them, in the seconds after, away from them, scored apart), why the surprises moved a step at this
@@ -128,19 +128,19 @@
     var back = moves.filter(function (m) { return m.back; }).length, lines = [];
     if (up) lines.push(up === 1 ? 'You moved on a step.' : 'You moved on ' + up + ' steps.');
     if (back) lines.push('The path went back a step to firm it up. No penalty: you move on again from there.');
-    if (!up && !back) lines.push('A step moves on after 5 fully right trials in a row, or 8 in 10 over the last 15.');
+    if (!up && !back) lines.push('A step moves on after 5 fully right answers in a row, or 8 in 10 over the last 15.');
     var edge = (ES.core.store.peek('profile').settings || {}).mode !== 'edge';
     return U.el('section', { class: 'card path-card', 'data-path': place.last ? 'complete' : 'step' }, [
       U.el('p', { class: 'eyebrow mono' }, place.text),
       U.el('p', null, lines.join(' ')),
-      place.last ? U.el('p', { 'data-path-complete': '' }, 'This is the last step of the ' + name + ' path: the path is complete. From here, Edge mode keeps every dial at your own edge.') : null,
+      place.last ? U.el('p', { 'data-path-complete': '' }, 'This is the last step of the ' + name + ' path: the path is complete. From here, Edge mode keeps every part of it near your own limit.') : null,
       place.last && edge ? ES.ui.button('Switch to Edge', { small: true, attrs: { 'data-path-edge': '' }, onClick: function (e, b) {
         ES.core.store.update('profile', function (r) { r.settings = r.settings || {}; r.settings.mode = 'edge'; });
         b.disabled = true; ES.ui.toast('Edge mode from the next session');
       } }) : null
     ]);
   }
-  function nouns(ex) { var N = ES.engine && ES.engine.mix && ES.engine.mix.NOUN; return N && N[ex] || ['trial', 'trials']; }
+  function nouns(ex) { return [ES.ui.sessionInfo.noun(ex, 1), ES.ui.sessionInfo.noun(ex, 2)]; }
   function G() { return ES.game || {}; }
   /** What the set held (ES.game.held), or null: a fixed set, a demo, a set without a level. */
   function heldOf(set, entry) {

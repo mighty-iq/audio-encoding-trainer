@@ -329,7 +329,7 @@
       var st = traceState(), w = st.weeks, S = ES.ui.session, busy = !!(ES.ui.inSet || (S && S.active && S.active()));
       u.clear(box);
       box.appendChild(u.el('h3', { class: 'help-h' }, 'Seek weeks (optional)'));
-      box.appendChild(u.el('p', null, 'For players who want to test this bet at a dose nearer the study’s: pick a weekly amount and play Seek sittings of mostly tracing whenever you like. Weekly totals only: a short week loses nothing.'));
+      box.appendChild(u.el('p', null, 'For players who want to test this bet at a dose nearer the study’s: pick a weekly amount and play long Seek sessions, mostly tracing, whenever you like. Weekly totals only: a short week loses nothing.'));
       if (!w.on) { box.appendChild(ES.ui.button('Start Seek weeks', { kind: 'secondary', attrs: { 'data-seek-weeks': 'on' }, onClick: function () { setWeeks(function (x) { x.on = true; x.since = U().dayKey(Date.now()); }); draw(); } })); return; }
       box.appendChild(u.el('p', { class: 'mono', 'data-seek-weeks-line': '' }, weekLine(st)));
       box.appendChild(u.el('div', { class: 'row-buttons', role: 'group', 'aria-label': 'Seek a week' }, [[60, '1 h a week'], [120, '2 h a week'], [210, '3.5 h a week (the study’s goal)']].map(function (g) {
@@ -337,13 +337,14 @@
           onClick: function () { setWeeks(function (x) { x.goal = g[0]; }); draw(); } });
       })));
       var n = SITTING[w.goal] || 6;
-      if (busy) box.appendChild(u.el('p', { class: 'hint' }, 'Start a Seek sitting from Exercises when no session is running.'));
-      else box.appendChild(ES.ui.button('Start a Seek sitting (about ' + sittingMin(n) + ' minutes)', { kind: 'primary', attrs: { 'data-seek-sitting': '' }, onClick: function () { sitting(n); } }));
+      if (busy) box.appendChild(u.el('p', { class: 'hint' }, 'Start a long Seek session from here when no session is running.'));
+      else box.appendChild(ES.ui.button('Start a long Seek session (about ' + sittingMin(n) + ' minutes)', { kind: 'primary', attrs: { 'data-seek-sitting': '' }, onClick: function () { sitting(n); } }));
       box.appendChild(ES.ui.button('Stop Seek weeks', { small: true, kind: 'ghost', attrs: { 'data-seek-weeks': 'off' }, onClick: function () { setWeeks(function (x) { x.on = false; }); draw(); } }));
     }
     draw();
     el.appendChild(box);
   }
+  function off() { var X = E().mix; try { return !!X && X.state(X.of((ES.core.store.peek('profile') || {}).settings || {}), 'seek') === 'off'; } catch (e) { return false; } }
   function sitting(n) {
     var S = ES.ui.session;
     if (!S || typeof S.start !== 'function') return false;
@@ -352,17 +353,18 @@
     try { if (ES.ui.sound && ES.ui.sound.unlock) ES.ui.sound.unlock(); } catch (e) { /* sound unlocks on the next tap */ }
     var sets = [];
     for (var i = 0; i < n; i++) sets.push({ exId: 'seek', trials: (E().dialMeta.seek || {}).setTrials || 6, kind: 'normal', role: 'edge', board: 'mix', sitting: true });
-    S.start({ sets: sets, kind: 'seek-sitting', title: 'Seek sitting' });
+    S.start({ sets: sets, kind: 'seek-sitting', title: 'Long Seek session' });
     return true;
   }
-  /** A Home card while Seek weeks are on (null otherwise): this week's Seek and a button for a sitting. */
+  /** A Home card while Seek weeks are on and Seek is not Off in the mix (null otherwise: the weeks rest while it is off,
+      contracts 2.5): this week's Seek and a button for a long session. */
   M.homeCard = function () {
     if (!TR() || !TV()) return null;
     var st = traceState(), u = U();
-    if (!st.weeks.on) return null;
+    if (!st.weeks.on || off()) return null;
     var n = SITTING[st.weeks.goal] || 6;
     return u.el('div', { class: 'card home-card', 'data-seek-weeks-card': '' }, [u.el('h2', { class: 'h-small' }, 'Seek weeks'), u.el('p', null, weekLine(st).replace(/^Seek weeks: /, '')),
-      ES.ui.button('Start a Seek sitting', { kind: 'primary', small: true, onClick: function () { sitting(n); } })]);
+      ES.ui.button('Start a long Seek session', { kind: 'primary', small: true, onClick: function () { sitting(n); } })]);
   };
   /** Seek's skill meter (plan D8): tracking error in m, lower is better; yardstick boards apart from the ratchet. */
   M.meter = function () { var T = TR(); return T ? Object.assign({ name: 'Tracking error', unit: 'm', lowerBetter: true }, T.meter(traceState())) : null; };

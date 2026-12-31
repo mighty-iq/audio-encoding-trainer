@@ -271,7 +271,7 @@
       { kind: 'practice', force: { task: 'who', dials: { cast: 0, similar: 0, snr: 30, length: 0 }, answerAt: [1] },
         text: 'Now one of them talks. Who is it? Go by pitch, pace and voice quality.' },
       { kind: 'caption', minMs: 3500, then: 'tap',
-        text: 'From here the cast grows to ' + castWord() + ' voices, the voices get more alike' + (lengthVaries() ? ', the clips shorter' : '') + ' and the room noisier, always near your edge. Later you find a voice you know in a crowd. Help shows how to add voices from your own life.' }
+        text: 'From here the cast grows to ' + castWord() + ' voices, the voices get more alike' + (lengthVaries() ? ', the clips shorter' : '') + ' and the room noisier, always near your limit. Later you find a voice you know in a crowd. Help shows how to add voices from your own life.' }
     ];
   }
   M.tutorial = {};

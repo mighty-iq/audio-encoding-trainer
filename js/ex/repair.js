@@ -233,7 +233,7 @@
         text: 'More of the word is lost now: ' + lv('gap', 2, '60 %') + '.' },
       weakClueStep(),
       { kind: 'caption', minMs: 3000, then: 'tap',
-        text: 'From here the gaps and the clues adapt to your answers, always near your edge. After each answer you can hear it whole.' }
+        text: 'From here the gaps and the clues adapt to your answers, always near your limit. After each answer you can hear it whole.' }
     ];
   }
   /** While the build has only call-sign phrases ("Tyler, drum, eight."), the tutorial talks about phrases and gaps. */
@@ -251,7 +251,7 @@
       { kind: 'practice', force: { dials: { gap: 3, context: 0, gate: 0, fill: 1 }, answerAt: [0] },
         text: 'Now ' + lv('gap', 3, '75 %') + ' is lost, under softer noise.' },
       { kind: 'caption', minMs: 3500, then: 'tap',
-        text: 'From here the gaps adapt to your answers, always near your edge. After each answer you can hear it whole.' + (laterSentences() ? ' From your next day of training, whole sentences take the place of these phrases.' : '') }
+        text: 'From here the gaps adapt to your answers, always near your limit. After each answer you can hear it whole.' + (laterSentences() ? ' From your next day of training, whole sentences take the place of these phrases.' : '') }
     ];
   }
   M.tutorial = {};

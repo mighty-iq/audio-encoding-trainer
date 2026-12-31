@@ -11,6 +11,7 @@
   function U() { return ES.core.util; }
   function el(t, a, c) { return U().el(t, a, c); }
   function cap(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function low(t) { t = String(t || ''); return /^[A-Z][a-z]/.test(t) || /^A /.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; }
   function report(where, e) { if (win.console) console.error('[progress ' + where + ']', e); if (ES._keepError) ES._keepError({ at: Date.now(), kind: 'progress', msg: where + ': ' + String(e && e.message || e), stack: String(e && e.stack || '').slice(0, 800) }); }
   function name(ex) { return G.venues.exName(ex); }
 
@@ -70,7 +71,7 @@
     G.ui.startPlan({ sets: [a.set] });
   }
   function aimButton(ex, l, rg, label) {
-    return ES.ui.button(label, { small: true, attrs: { 'data-aim': ex + '.' + l.dial + '@' + rg.at, 'aria-label': 'Aim at ' + rg.words + ' in ' + name(ex) }, onClick: function () { aim(ex, l, rg.at); } });
+    return ES.ui.button(label, { small: true, attrs: { 'data-aim': ex + '.' + l.dial + '@' + rg.at, 'aria-label': 'Aim at ' + low(rg.words) + ' in ' + name(ex) }, onClick: function () { aim(ex, l, rg.at); } });
   }
   function ladderRow(ex, l) {
     var t = top(l), n = shownN(l), nx = l.next, a = nx ? canAim(ex, l, nx.at) : null;
@@ -79,7 +80,7 @@
         el('span', { class: 'g-vname' }, l.label), el('span', { class: 'g-ladder-n' }, n + ' of ' + l.rungs.length), steps(l)]),
       el('div', { class: 'g-ladder-say' }, [
         el('p', null, [t ? el('span', { class: 'g-ladder-got' }, cap(G.words.atLeast(ex, l.dial, t.at))) : null,
-          nx ? el('span', { class: 'g-ladder-next' }, 'Next: ' + nx.words) : el('span', { class: 'g-ladder-next' }, 'Every rung shown')]),
+          nx ? el('span', { class: 'g-ladder-next' }, 'Next: ' + low(nx.words)) : el('span', { class: 'g-ladder-next' }, 'Every rung shown')]),
         a && a.ok ? aimButton(ex, l, nx, 'Aim at it') : null])]);
   }
   /** Every rung of a ladder: when it was shown, or Aim where a set can be aimed at it, and why not where it cannot. */
@@ -88,7 +89,7 @@
       var why = {}, list = el('ul', { class: 'g-also', 'data-rungs': ex + '.' + l.dial }), any = false;
       l.rungs.forEach(function (rg) {
         var a = rg.shown ? null : canAim(ex, l, rg.at), btn = null;
-        if (a && a.ok) { any = true; btn = ES.ui.button('Aim', { small: true, attrs: { 'data-aim': ex + '.' + l.dial + '@' + rg.at, 'aria-label': 'Aim at ' + rg.words }, onClick: function () { h.close('aim'); aim(ex, l, rg.at); } }); }
+        if (a && a.ok) { any = true; btn = ES.ui.button('Aim', { small: true, attrs: { 'data-aim': ex + '.' + l.dial + '@' + rg.at, 'aria-label': 'Aim at ' + low(rg.words) }, onClick: function () { h.close('aim'); aim(ex, l, rg.at); } }); }
         else if (a) why[a.why] = 1;
         list.appendChild(el('li', { class: rg.shown ? 'is-shown' : '' }, [el('span', { class: 'g-vname' }, cap(rg.words)), btn || el('span', { class: 'g-vval' }, rg.shown ? '✓ ' + G.ui.dateText(rg.shown) : a.why === 'hard' ? 'later' : '')]));
       });
@@ -135,7 +136,7 @@
       }).catch(function (e) { report('difference sound', e); if (my === tok) { lock(false); status.textContent = 'This sound could not be loaded. Check the connection, then try again.'; } });
     }
     btns = [['first', 'First'], ['now', 'Now']].map(function (x) {
-      return ES.ui.button([el('span', { class: 'g-diff-lab' }, x[1]), el('span', { class: 'g-diff-val' }, c[x[0]].text)], { attrs: { 'data-difference': x[0], 'aria-label': 'Play ' + x[1].toLowerCase() + ': ' + c[x[0]].text }, onClick: function () { play(x[0]); } });
+      return ES.ui.button([el('span', { class: 'g-diff-lab' }, x[1]), el('span', { class: 'g-diff-val' }, cap(c[x[0]].text))], { attrs: { 'data-difference': x[0], 'aria-label': 'Play ' + x[1].toLowerCase() + ': ' + c[x[0]].text }, onClick: function () { play(x[0]); } });
     });
     return el('section', { class: 'card g-diff', 'data-difference-card': ex }, [el('h3', { class: 'h-small' }, 'Hear the difference'), el('div', { class: 'g-diff-row' }, btns), status]);
   }

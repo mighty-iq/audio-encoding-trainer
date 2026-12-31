@@ -86,7 +86,7 @@
         var e = edge(mod.id, d.id), n = notes[d.id], o = n && typeof n === 'object' ? n : { text: n };
         dl.appendChild(u.el('dt', null, [u.el('span', null, o.label || d.label), d.requires === 'headphones' ? u.el('span', { class: 'help-tag' }, ' · headphones') : null]));
         dl.appendChild(u.el('dd', null, [o.text ? o.text + ' ' : '', u.el('span', { class: 'mono help-range' }, o.range ? nb2(o.range) : range(d, mod.id)),
-          e ? u.el('span', { class: 'help-edge' }, [' · your edge now: ', u.el('span', { class: 'mono' }, e)]) : null]));
+          e ? u.el('span', { class: 'help-edge' }, [' · your level now: ', u.el('span', { class: 'mono' }, e)]) : null]));
       });
       el.appendChild(dl);
     }
@@ -100,7 +100,7 @@
     return el;
   }
   /** The Help sheet. opts.actions (optional) replaces the single "Got it" button, e.g. Play's
-      [{label:'Replay the tutorial', value:'tutorial'}, {label:'Back to the trial', kind:'primary', value:'resume'}];
+      [{label:'Replay the tutorial', value:'tutorial'}, {label:'Back to the set', kind:'primary', value:'resume'}];
       the returned handle's closed promise resolves with the chosen value. */
   function openHelp(mod, opts) {
     if (!ES.ui || typeof ES.ui.sheet !== 'function') return null;

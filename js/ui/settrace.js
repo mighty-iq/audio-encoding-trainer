@@ -16,7 +16,7 @@
     var d = ES.engine && ES.engine.dialDef ? ES.engine.dialDef(ex, dial) : null;
     return d ? d.dir : 1;
   }
-  function nouns(ex) { var N = ES.engine && ES.engine.mix && ES.engine.mix.NOUN; return N && N[ex] || ['trial', 'trials']; }
+  function nouns(ex) { return [ES.ui.sessionInfo.noun(ex, 1), ES.ui.sessionInfo.noun(ex, 2)]; }
   function count(n, w) { return n + ' ' + w[n === 1 ? 0 : 1]; }
   /** The picture in words. */
   function words(ex, h, lo, hi) {

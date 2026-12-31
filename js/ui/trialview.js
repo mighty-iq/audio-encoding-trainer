@@ -16,7 +16,7 @@
            replaysIfRight? (false: no replay keys after a fully right answer),
            between?(result, trial)→element|null (1.2: shown at the end of the feedback, between trials),
            onTense?(value 1–3, trial) (1.2 C3: the one-tap tension label after an event trial),
-           onWait?() (1.3 K20: the wait after a right answer has begun; the shell draws the next trial meanwhile) }
+           onWait?() (1.3 K20: after a right answer that goes on by itself; the shell draws the next trial meanwhile) }
    → { done: Promise<{result, response, trial}|{skipped}|{aborted}>, pause(), resume(), abort(), state() }
    Optional exercise hooks (requests from exA; all guarded): ES.ex[id].prepare(trial) → trial at the start;
    trial.prime = {text, ms} shows the words for ≥ 1 s before playback (static during it); ES.ex[id].review(trial,
@@ -231,9 +231,9 @@
       report(err);
       if (aborted) return;
       setState('error', 'This sound could not be prepared.');
-      live.textContent = 'This sound could not be prepared. Use the button Skip this trial.';
+      live.textContent = 'This sound could not be prepared. Use the button Skip this one.';
       U.clear(actions);
-      actions.appendChild(ES.ui.button('Skip this trial', { kind: 'primary', attrs: { 'data-skip': '' }, onClick: function () { finish({ skipped: true, error: String(err && err.message || err) }); } }));
+      actions.appendChild(ES.ui.button('Skip this one', { kind: 'primary', attrs: { 'data-skip': '' }, onClick: function () { finish({ skipped: true, error: String(err && err.message || err) }); } }));
     }
     function onAnswer(response, later) {
       resp = response;
@@ -344,11 +344,14 @@
       if (ww >= 0 && auto.indexOf(ww) < 0) auto.unshift(ww);     // the exercise's own order stays when it lists it
       // FRESH-12 L6: an event trial's timeline and tip are its lesson, so after one the set waits for Next
       var evHold = body.classList.contains('has-ev');
+      // K20: the next trial is drawn and rendered now, beside a replay that plays by itself (as the listen-only blocks do)
+      if (ok && mode === 'set' && cfg.autoNext !== false && !waitForMe() && !evHold && typeof cfg.onWait === 'function') {
+        setTimeout(function () { if (!aborted && state === 'feedback') { try { cfg.onWait(); } catch (e) { report(e); } } }, auto.length ? 500 : 0);
+      }
       playSeq(auto, ww >= 0 ? null : rv && rv.words ? 'Again, with the words…' : 'Listen again…', function () {
         if (ok && mode === 'set' && cfg.autoNext !== false && !waitForMe() && !evHold) {
           autoT = setTimeout(next, cfg.autoMs || (result.aside && result.aside.say ? readMs() : RIGHT_MS)); holdOnTouch();
           if (!cfg.autoMs && stayHints < STAY_HINTS) { stayHints++; status.textContent = fine() ? 'Next one in a moment. A click or a key keeps this one.' : 'Next one in a moment. A tap keeps this one.'; }
-          if (typeof cfg.onWait === 'function') setTimeout(function () { if (!aborted && state === 'feedback') { try { cfg.onWait(); } catch (e) { report(e); } } }, 0);
         }
         else if (nextBtn) U.focus(nextBtn);
       });
