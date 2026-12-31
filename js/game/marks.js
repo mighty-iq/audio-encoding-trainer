@@ -510,7 +510,7 @@
   };
 
   ES.game.marks = { P: P, DAY: DAY, TRACE: TRACE, families: families, step: step, stepWords: stepWords, firstWeek: firstWeek, anyWeekOver: anyWeekOver, noteSet: noteSet, noteFirst: noteFirst,
-    check: check, traceMeter: traceMeter, counts: counts, counted: counted, countTop: countTop, describe: describe, tally: tally, confirmed: confirmed, level: level, levelAt: levelAt, absorb: absorb,
+    check: check, traceMeter: traceMeter, counts: counts, counted: counted, countTop: countTop, describe: describe, tally: tally, tops: tops, confirmed: confirmed, level: level, levelAt: levelAt, absorb: absorb,
     ladders: ladders, next: next, nearest: nearest, aimAt: aimAt, whyText: whyText, toRung: toRung, noteMeter: noteMeter, exercisesOn: exercisesOn, meters: meters, bests: bests, dayKey: dayKey, contexts: contexts,
     windowMap: windowMap, throughWindow: throughWindow, reading: reading, boundPct: boundPct, ruleText: ruleText, oldMarks: oldMarks,
     measuring: firstWeek };                                              // the old name of firstWeek (tests/sim/speed.mjs --variants)

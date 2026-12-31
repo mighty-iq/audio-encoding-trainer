@@ -256,6 +256,25 @@ export const tests = {
     } finally { if (X0) E.mix = X0; else delete E.mix; }
   },
 
+  'S8: a venue says its whole rule and what is left of it; a player who has shown every part of its setting can open it'(ES, assert) {
+    const V = ES.game.venues, K = ES.game.core, r = ES.game.migrate.blank(), lr = ES.engine.learner.create();
+    ['cafe', 'restaurant', 'bar'].forEach((id) => { r.venues[id] = { open: 1 }; });
+    const set = (id, m, s) => { lr.state.dials['crowd.' + id] = { m, s, n: 60, at: Date.now() }; };
+    K.setLearner(lr); K.setTested((ex, id) => ({ tmr: 0, talkers: 2, similar: 3 })[id]);
+    try {
+      set('tmr', -3, 1); set('talkers', 2, 0.35); set('similar', 3, 0.35);             // the hardest steps played, the bar at its top, three others still "below"
+      const party = () => V.state({ rec: r }).find((s) => s.id === 'party'), p = party();
+      assert.equal(V.earshot('bar').status, 'beyond'); assert.equal(p.earshot.status, 'below'); assert.ok(!p.open && p.next);
+      assert.deepEqual(p.has, { from: true, own: false });
+      const n = V.next({ rec: r }).text;
+      assert.ok(/^Your earshot at the bar is there\. What is left: about 7 in 10 right at the house party’s easiest level: 3 other voices · same sex\.$/.test(n), n);
+      assert.ok(/reaches \+3 dB or better and the house party itself is within reach: .*3 other voices · same sex.*shown as a rung/.test(p.rule), p.rule);
+      r.marks['r:crowd.talkers@2'] = rung('crowd', 'talkers', 2, 5); assert.ok(!party().open, 'one part of two');
+      r.marks['r:crowd.similar@1'] = rung('crowd', 'similar', 1, 5); assert.ok(party().open && party().newly, 'each part shown');
+      set('tmr', 9, 1); assert.ok(!party().open, 'the bar’s own number is still asked for');
+    } finally { K.setTested(null); K.setLearner(null); }
+  },
+
   // ---- records from before (check 13)
   async 'check 13: records of 1.2.1 come to 1.3 with every field and no lower level; the rungs the window shows count at once'(ES0, assert, env) {
     for (const p of SAVE.players) {

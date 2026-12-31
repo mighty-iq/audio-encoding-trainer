@@ -119,19 +119,32 @@
   function venueName(v) { v = venueOf(v); return v ? v.name.toLowerCase() : ''; }
   function atText(v, at) { var vv = venueOf(v); return K().levelText(vv.head.ex, vv.head.dial, at); }
   function inReach(e) { return !!e && (e.status === 'in' || e.status === 'beyond'); }
-  /** "Opens when your earshot at the café reaches 0 dB or better and the restaurant itself is within reach." */
+  /** Has the player shown every part of the venue's setting as a rung (marks.tally)? With that, the venue counts as within
+      reach (1.3 S8): the estimate of a dial whose hardest step goes right hardly moves on, so a player at the end of a
+      line's dials could wait for good although each part was shown. */
+  function partsShown(v, rec, tops) {
+    var pins = pinsFor(v.head, K().ctxKey(v.head.ex));
+    return Object.keys(pins).every(function (id) {
+      var d = K().dialDef(v.head.ex, id), t = tops[v.head.ex + '.' + id], easy = d.dir > 0 ? d.min : d.max;
+      return d.dir * (pins[id] - easy) <= 1e-9 || (t !== undefined && d.dir * (t - pins[id]) >= -1e-9);
+    });
+  }
+  /** The whole rule (1.3 S8): "Opens when your earshot at the café reaches +4 dB or better and the restaurant itself is
+      within reach: about 7 in 10 right at its easiest level (1 other voice · same sex), or each part of it shown as a rung." */
   function ruleText(v) {
     v = venueOf(v);
     if (!v || !v.opens) return 'Open from the start.';
     var from = D().venue(v.opens.from);
     return 'Opens when your earshot at the ' + venueName(from) + ' reaches ' + atText(from, v.opens.at) + ' or better and the ' +
-      venueName(v) + ' itself is within reach.';
+      venueName(v) + ' itself is within reach: about 7 in 10 right at its easiest level (' + describe(v.head) + '), or each part of that shown as a rung.';
   }
 
-  /** All venues with their state: {id, name, line, step, open, openedAt, earshot, best, next, rule}. */
+  /** All venues with their state: {id, name, line, step, open, openedAt, earshot, best, next, rule}; for the next ones of a line
+      also from, at, atText and has: {from, own}: which half of the rule is met. */
   function state(opts) {
     opts = opts || {};
-    var rec = opts.rec || K().rec(), stored = rec.venues || {}, out = [], byId = {};
+    var rec = opts.rec || K().rec(), stored = rec.venues || {}, out = [], byId = {}, tops = ES.game.marks ? ES.game.marks.tops(ES.game.marks.tally(rec)) : {};
+    function within(s) { return inReach(s.earshot) || (s.earshot.status !== 'none' && partsShown(s.venue, rec, tops)); }
     D().VENUES.forEach(function (v) {
       var e = earshot(v, opts), sv = stored[v.id] || {};
       var s = { id: v.id, name: v.name, line: v.line, step: v.step, venue: v, earshot: e, openedAt: sv.open || 0, best: sv.best, bestAt: sv.bestAt || 0,
@@ -143,7 +156,7 @@
       var v = s.venue;
       if (s.open || !v.opens) return;
       var from = byId[v.opens.from];
-      if (from && from.open && reaches(from.venue, from.earshot, v.opens.at) && inReach(s.earshot)) { s.open = true; s.newly = true; }
+      if (from && from.open && reaches(from.venue, from.earshot, v.opens.at) && within(s)) { s.open = true; s.newly = true; }
     });
     out.forEach(function (s) {
       var v = s.venue;
@@ -152,6 +165,7 @@
         s.from = byId[v.opens.from];
         s.at = v.opens.at;
         s.atText = atText(s.from.venue, v.opens.at);
+        s.has = { from: reaches(s.from.venue, s.from.earshot, v.opens.at), own: within(s) };
       }
     });
     return out;
@@ -167,7 +181,9 @@
     var order = { crowd: 0, far: 1, phone: 2 };
     cand.sort(function (a, b) { return order[a.line] - order[b.line] || a.step - b.step; });
     var c = cand[0], fe = c.from.earshot, now = fe && fe.status === 'below' ? ' (not within reach yet)' : fe && fe.status !== 'none' ? ' (now ' + fe.text + ')' : '';
-    return { id: c.id, name: c.name, text: 'Opens when your earshot at the ' + venueName(c.from.venue) + ' reaches ' + c.atText + ' or better' + now + '.' };
+    var own = 'about 7 in 10 right at the ' + venueName(c.venue) + '’s easiest level: ' + describe(c.venue.head);
+    if (c.has.from) return { id: c.id, name: c.name, text: 'Your earshot at the ' + venueName(c.from.venue) + ' is there. What is left: ' + own + '.' };
+    return { id: c.id, name: c.name, text: 'Opens when your earshot at the ' + venueName(c.from.venue) + ' reaches ' + c.atText + ' or better' + now + (c.has.own ? '' : ', with ' + own) + '.' };
   }
 
   // ---- words for a condition, generated from the dial definitions so every number matches the code
@@ -194,7 +210,7 @@
   }
   /** What the earshot number means, in words. */
   function meaning(cond, e) {
-    if (!e || e.status === 'none') return 'No number yet: play a set here and it appears.';
+    if (!e || e.status === 'none') return 'Not measured yet: play a set here and your number appears.';
     if (e.status === 'below') return 'Not within reach yet: even the easiest level here is still too hard. Your sessions start easier and build toward it.';
     var d = K().dialDef(cond.ex, cond.dial), x = e.x, so = e.capped ? ' That is the hardest you have heard so far; it can grow as harder ones come.' : '';
     // Crowd's top is 0 dB: the voices equally loud (one other voice) or about level (two or three; plan A1, R4)
