@@ -368,6 +368,9 @@
         sc.aside = (sc.aside || 0) + 1; res.aside = true;
         var say = !sc.fastSaid; sc.fastSaid = true;
         if (E.items.beds) E.items.beds.note(lr, spec.audio, 1 + (res.correct ? 0 : 1));
+        // 1.3: it was heard, so it counts for the day's amount: a day planned at exactly its 40 items would often end at 37 to 39 and
+        // open no stage (measured by the planner's builder: 38 % of such days); accuracy and the learner still leave it out
+        if (E.dose && E.SCHEDULE !== '1.0' && !sc.check) E.dose.note(lr, ex, 's', 1, sc.day);
         set.i++; sc.i++; sc.k = 0; sc.dec = null; sc.pending = null;
         sc.results.push({ prop: res.prop, correct: res.correct, aside: true, rt: rt, foils: [], anchor: !!spec.setting.anchor, warmup: !!spec.setting.warmup, focus: spec.setting.focus, p: spec.meta.decision.p, dials: spec.setting.dials });
         return { result: res, update: null, path: null, done: sc.i >= sc.n, aside: { why: 'fast', rt: rt, threshold: thr, say: say }, listen: sc.listenPlan ? listenDue(sc) : false };
