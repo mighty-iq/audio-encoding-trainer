@@ -98,10 +98,11 @@ def run(h):
     pg.click('[data-pause]')
     pg.click('[data-end-set]')
     pg.wait_for_selector('.results', timeout=8000)
-    c.eq(pg.locator('.chimera-card[data-invite="pb"]').count(), 1, 'the invitation shows between sets')
-    c.ok('discord.gg/chmr' in pg.inner_text('.chimera-card'), 'the invitation carries the link')
+    c.eq(pg.locator('.chimera-card').count(), 0, 'no invitation between sets (1.3 K19)')
     pg.click('[data-end-session]')
     pg.wait_for_selector('.results-done')
+    c.eq(pg.locator('.chimera-card[data-invite="pb"]').count(), 1, 'the invitation shows when the session is done')
+    c.ok('discord.gg/chmr' in pg.inner_text('.chimera-card'), 'the invitation carries the link')
 
     # Volume reference.
     pg.evaluate("ES.core.router.go('volume', {}, { reset: true })")

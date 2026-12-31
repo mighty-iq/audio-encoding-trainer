@@ -2,9 +2,9 @@
 app over HTTP (like Pages):
   - Home: "Play one exercise" above the fold; Exercises: a chip per exercise that brings its card into view;
   - trials: a picked key is filled and the status line echoes the picks; the extra keys' tip shows once; the hidden
-    heading names the condition; a right answer moves on after time to read, a tap holds it, Settings' "Wait for me
+    heading names the condition; a right answer moves on after 0.9 s (1.3 P5a), a tap holds it, Settings' "Wait for me
     after each answer" stops it;
-  - Results: a labelled row of trial marks, "Played:" levels, no minutes outside playtest builds; Today explains its
+  - Results: the staircase says what a mark is, no minutes outside playtest builds; the day's amount in one line, its
     counts; no toast from Home stays into a set;
   - Credits: the Apache License 2.0, SCOWL and WordNet notices travel with the app;
   - Seek: the tutorial's marked example plays and offers Continue; the practice board is not "trial 1" in the bar,
@@ -102,7 +102,7 @@ def trials(h, c):
     c.ok(live.startswith('Right.') and len(live) < 40, 'trial: the live region says a short verdict (RV11-a11y M5)', live)
     wait_state(pg, ['loading', 'cue', 'listen', 'answer'], 12000)
     dt = time.time() - t0
-    c.ok(2.0 <= dt <= 6.5, 'trial: after a right answer the set moves on after time to read (2–5 s)', round(dt, 2))
+    c.ok(0.6 <= dt <= 4, 'trial: after a right answer the set moves on after about 0.9 s (1.3 P5a)', round(dt, 2))
     wait_state(pg, 'answer', 45000)
     c.eq(pg.locator('[data-extras-tip]').count(), 0, 'trial: the tip shows only once')
     wait_open(pg)
@@ -120,11 +120,11 @@ def trials(h, c):
         pg.locator('.answer-slot[data-slot="%d"] .key[data-opt="%d"]' % (si, k)).click()
     wait_state(pg, 'feedback', 8000)
     pg.wait_for_selector('[data-headline]', timeout=20000)
-    res = pg.evaluate("""() => ({ lab: (document.querySelector('.glyph-lab') || {}).textContent || '', facts: [...document.querySelectorAll('.facts')].map(e => e.textContent).join(' | '),
-      text: document.querySelector('.results').innerText, explain: (document.querySelector('[data-today-explain]') || {}).textContent || '' })""")
-    c.ok(res['lab'].startswith('Your trial'), 'results: the row of marks is labelled (FRESH-A L5)', res['lab'])
-    c.ok(res['facts'].startswith('Played:') and not re.search(r'\bActive\b', res['text']), 'results: "Played:" levels and no minutes outside playtest builds (RV11-play P13, P14)', res['facts'])
-    c.ok(re.search(r'“\d+ of \d+”: .*full day of Far', res['explain']), 'results: the Today card explains its counts (FRESH-B L13)', res['explain'])
+    res = pg.evaluate("""() => ({ lab: (document.querySelector('.set-trace figcaption') || {}).textContent || '', facts: [...document.querySelectorAll('.facts')].map(e => e.textContent).join(' | '),
+      text: document.querySelector('.results').innerText, explain: (document.querySelector('[data-day-line]') || {}).textContent || '' })""")
+    c.ok(res['lab'].startswith('Each mark is one sentence'), 'results: the marks are explained (FRESH-A L5)', res['lab'])
+    c.ok(not re.search(r'\bActive\b', res['text']), 'results: no minutes outside playtest builds (RV11-play P13, P14)', res['facts'])
+    c.ok(re.search(r'^Far (today: \d+ of \d+ answers|has its full day)', res['explain']), 'results: the day in one line, with its unit (FRESH-B L13)', res['explain'])
     shot(pg, 'results-390')
     errors(c, tab, 'trials')
     pg.context.close()
