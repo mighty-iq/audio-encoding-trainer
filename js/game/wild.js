@@ -5,7 +5,7 @@
      each player hears the change kinds and surprise kinds they have met, at their own difficulty eased to about 80 %
      predicted correct; surprises only for players who switched them on (the others get the same night without them).
      Its sets are learn:false: the night never moves a dial, a stage or the level.
-   - It opens once a first exercise's measuring week is over (variety costs novices most: R9 §3.4, R20 §5.2).
+   - It opens once a first exercise's first week is over (variety costs novices most: R9 §3.4, R20 §5.2).
    - The first complete run of a week is its card; later runs are practice and keep the card as it was. The card and
      its text show ✓/✕ per trial, the surprises weathered, the night's code (the same for everyone that week), the
      nickname only if the player typed one, no device facts, and the Chimera link.
@@ -36,14 +36,14 @@
   }
   function entry(r, wk) { var w = (r && r.weeks) || {}; return w[wk] && typeof w[wk] === 'object' ? w[wk] : null; }
 
-  /** Is the night open for this player? {ok, why} — after a first exercise's measuring week (marks.level). Test builds
+  /** Is the night open for this player? {ok, why, until} — once a first exercise's first week is over (marks.anyWeekOver). Test builds
       (ES.TEST_BUILD) open it from the first launch, as they open surprises, so a tester reaches it at once (FRESH-12 M9). */
   function open(r, now) {
     var MK = ES.game.marks;
     if (!E().wild || typeof E().wild.plan !== 'function') return { ok: false, why: 'engine' };
     if (ES.TEST_BUILD) return { ok: true, test: true };
-    try { var lv = MK.level(r || K().rec(), num(now) ? now : K().now()); if (lv.measuring) return { ok: false, why: 'first week', until: lv.until || null }; } catch (e) { return { ok: false, why: 'level' }; }
-    return { ok: true };
+    var w = MK.anyWeekOver(r || K().rec(), num(now) ? now : K().now());
+    return w.over ? { ok: true } : { ok: false, why: 'first week', until: w.until };
   }
   /** The engine's plan for the week (memoised per week and learner state is not possible: it reads what the player
       met), or null when the engine cannot make it. */
@@ -83,6 +83,8 @@
     var p = { kind: 'wild', title: 'Wild Night', week: wk, practice: done, learn: false, code: cd, sets: sets, done: { name: 'wild', params: { week: wk, after: true } } };
     return K().withPacks ? K().withPacks(p) : p;
   }
+  /** How many weeks have a card (their first complete night). */
+  function cards(r) { var w = (r || rec()).weeks || {}; return Object.keys(w).filter(function (k) { return w[k] && w[k].done; }).length; }
   function marksOf(results) { return (results || []).map(function (x) { return x && x.correct ? '1' : '0'; }).join(''); }
   /** Store one finished stop (the store's `wild` record). o = {week, stop, ex, label, code, results, events, c, tn, now,
       partial}. Returns {practice, complete}. A partial stop is kept for the night (its trials were played) but a stop
@@ -134,6 +136,6 @@
   }
   function weeks(r) { return Object.keys(((r || rec()).weeks) || {}).filter(validWeek).sort().reverse(); }
 
-  ES.game.wild = { VERSION: VERSION, LINK: LINK, rec: rec, update: update, open: open, enginePlan: enginePlan, code: code, route: route, plan: plan, marksOf: marksOf,
+  ES.game.wild = { cards: cards, VERSION: VERSION, LINK: LINK, rec: rec, update: update, open: open, enginePlan: enginePlan, code: code, route: route, plan: plan, marksOf: marksOf,
     recordStop: recordStop, result: result, shareText: shareText, glyphs: glyphs, weeks: weeks, weekKey: weekKey, weekLabel: weekLabel, validWeek: validWeek };
 })(typeof window !== 'undefined' ? window : globalThis);

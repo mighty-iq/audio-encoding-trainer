@@ -24,11 +24,17 @@ export const tests = {
     assert.equal(S.crowd.crowd.tmr[0].s, 1.5);
     assert.equal(S.crowd.crowd.talkers.length, 1);
     assert.equal(S.far, undefined, 'weekly and fallback entries hold trial levels, not estimates');
-    assert.equal(ES.game.milestones.bestOf('crowd', 'tmr', S.crowd.crowd.tmr), -2);
+    // C-15: a best needs answers behind it (marks.P.startN on the dial): two sets of a first evening make none
+    const best = (n) => ES.game.milestones.bestOf('crowd', 'tmr', ES.game.milestones.series({ sessions: [1, 2, 3].map((i) => ({ id: 's' + i, start: t0 + i * DAY, end: t0 + i * DAY + 1,
+      sets: [{ ex: 'crowd', n, foci: { tmr: n }, focus: 'tmr', end: { tmr: [-6, 2, 1][i - 1] }, sd: { tmr: 1 }, ctxKey: 'crowd' }] })) }).crowd.crowd.tmr);
+    assert.equal(best(10), null, 'thirty answers: no best yet');
+    assert.equal(ES.game.marks.P.startN, 50);
+    assert.equal(best(20), 1, 'sixty answers on the third day: that one, not the reading after the first set');
+    assert.equal(best(50), -6, 'fifty answers on the first day count');
     const sum = { sessions: [{ id: 'x', start: t0, end: t0 + 1, sets: [{ ex: 'far', end: { ex: 'far', dials: [{ id: 'dist', m: 4.2, s: 0.5, n: 9 }, { id: 'rt60', m: 3, s: 1, n: 0 }] } }] }] };
-    assert.deepEqual(ES.game.milestones.series(sum).far.far, { dist: [{ t: t0 + 1, y: 4.2, s: 0.5 }] }, 'summary-shaped entries too');
+    assert.deepEqual(ES.game.milestones.series(sum).far.far, { dist: [{ t: t0 + 1, y: 4.2, s: 0.5, n: 9 }] }, 'summary-shaped entries too');
   },
-  async 'set:done → one invitation at most (a rung handled, else a milestone); the game never raises pb for a venue (1.1 C3)'(ES0, assert, env) {
+  async 'set:done → one invitation at most, at a high point (1.3 K19); the game never raises pb for a venue (1.1 C3)'(ES0, assert, env) {
     const ES = await spawnGame(env), got = [], t0 = Date.now() - 20 * DAY;
     ['milestone', 'pb'].forEach((k) => ES.hooks.on(k, (p) => got.push([k, p])));
     // a 1.0 player: the measuring week is long over (migrate.js marks the start v1); R16 (second amendment): the rungs
@@ -43,8 +49,8 @@ export const tests = {
     ES.game.record.onSet({ set: Object.assign({}, entry), index: 1, session: 's', results: [], demo: false });
     const inv = got.filter((g) => g[0] === 'milestone');
     assert.equal(inv.length, 1, JSON.stringify(got));
-    // R16 second amendment: a rung handled (a fact), never a claim of growth, reaches the invitation
-    assert.ok(/^You handled: /.test(inv[0][1].title) && !/grow|improv/i.test(inv[0][1].title + inv[0][1].text), JSON.stringify(inv[0][1]));
+    // a rung with a name of its own (a fact), never a claim of growth, reaches the invitation
+    assert.ok(/^New rung: Picking a voice out$/.test(inv[0][1].title) && !/grow|improv/i.test(inv[0][1].title + inv[0][1].text), JSON.stringify(inv[0][1]));
     assert.equal(got.filter((g) => g[0] === 'pb').length, 0, 'bests reach the invitation through the shell’s pb hook (entry.pb), never from the game');
   },
   'no streak, lives or absence-warning wording in any player-facing string'(ES, assert) {

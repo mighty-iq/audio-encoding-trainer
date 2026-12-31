@@ -42,11 +42,14 @@ export const tests = {
     assert.equal(MK.oldMarks(r), 2, 'two marks of earlier rules (a start mark is not one)');
     assert.equal(MK.level(r, t).level, 1, 'only the rung counts');
   },
-  async 'C9: the rung invitation keeps "(and N more)" inside one sentence'(ES0, assert, env) {
-    const ES = await spawnGame(env), f = ES.game.record.inviteText;
-    assert.equal(f({ text: 'Far at 6 m, about 7 times in 10.' }, 2, { to: 5 }), 'Far at 6 m, about 7 times in 10 (and 2 more). Earshot level 5.');
-    assert.equal(f({ text: 'You finished a board with the voice at −3 dB on the path' }, 0, { to: 5 }), 'You finished a board with the voice at −3 dB on the path. Earshot level 5.');
-    assert.equal(f({ text: 'One rung.' }, 0, null), 'One rung.');
+  async 'C9: the invitation and the rung line are whole sentences with one full stop each'(ES0, assert, env) {
+    // 1.3: the invitation tells one high point (K19), the rungs of a set stand in one line of the news (K15)
+    const ES = await spawnGame(env), N = ES.game.news, mk = (id) => ES.game.marks.describe('r:' + id, { kind: 'rung', ex: id.split('.')[0], dial: id.split(/[.@]/)[1], rung: id, c: 1 });
+    const h = N.high({ marks: [mk('far.dist@4'), mk('far.dist@5')], level: { from: 3, to: 5 } });
+    assert.deepEqual(h, { title: 'New rung: Across the room', text: 'You catch the words with the voice 6 m away, about 7 times in 10. Earshot level 5.' });
+    assert.equal(N.rungLine([mk('far.dist@4'), mk('far.dist@5')], { from: 3, to: 5 }), '2 new rungs, up to: “Across the room” (6 m away). Level 3 → 5.');
+    assert.equal(N.rungLine([mk('far.noise@9')], { from: 5, to: 6 }), 'New rung: speech 9 dB above the noise. Level 5 → 6.');
+    assert.equal(N.high({ marks: [mk('far.noise@9')], level: { from: 5, to: 6 } }), null, 'a rung without a name of its own is no high point');
   },
   async 'C10: the season share text uses rungs and singulars'(ES0, assert, env) {
     const ES = await spawnGame(env), S = ES.game.season;

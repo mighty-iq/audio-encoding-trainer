@@ -1,4 +1,4 @@
-// Game layer: cast cards, milestones, level-ups, returns and the set:done settlement (js/game/cast.js, milestones.js,
+// Game layer: cast cards, milestones, returns and the set:done settlement (js/game/cast.js, milestones.js,
 // returns.js, record.js), with real engine flow sets answered by a scripted player.
 import { spawnGame, trainDial, logTrials } from './game-env.mjs';
 export { setup } from './game-env.mjs';
@@ -59,35 +59,21 @@ export const tests = {
     });
     const eq = all.find((m) => m.id === 'crowd.tmr@0');
     assert.equal(eq.name, 'Equal footing');
-    assert.equal(eq.text, 'You follow a voice about 7 times in 10 with the two voices equally loud.', '1.1: one other voice at the start, either one louder');
+    assert.equal(eq.text, 'You follow one voice with the two voices equally loud, about 7 times in 10.', '1.1: one other voice at the start, either one louder');
     assert.ok(!all.some((m) => m.ex === 'crowd' && m.dial === 'tmr' && m.at < 0), '1.1 (R4): no milestone below 0 dB');
     assert.equal(ES.game.milestones.check().length, 0, 'nothing on a fresh profile');
   },
   async 'milestones need the player’s own data and are not for time spent'(ES0, assert, env) {
-    const ES = await spawnGame(env), M = ES.game.milestones;
-    trainDial(ES, 'crowd', 'tmr', { tmr: -4, talkers: 0, similar: 0 }, Array(5).fill(1));
-    assert.equal(M.check().filter((m) => m.dial === 'tmr').length, 0, 'too few updates');
-    trainDial(ES, 'crowd', 'tmr', { tmr: -4, talkers: 0, similar: 0 }, Array(30).fill(1));
-    const got = M.check().filter((m) => m.dial === 'tmr').map((m) => m.id);
-    assert.ok(got.includes('crowd.tmr@0'), got.join());
-    const m = ES.game.core.est('crowd', 'tmr').m;
-    got.forEach((id) => assert.ok(m <= +id.split('@')[1] + 1e-9, 'reached ' + id + ' at m=' + m));
-  },
-  'level-ups need a whole display step and a tested level; no first-estimate lines'(ES, assert) {
-    const M = ES.game.milestones, K = ES.game.core, lab = (ex, id) => ES.engine.dialDef(ex, id).label;
-    K.setTested((ex, id) => ({ 'crowd.tmr': -6, 'far.dist': 6 })[ex + '.' + id]);
-    try {
-      assert.deepEqual(M.levelUps('crowd', { tmr: { m: 2, n: 9 } }, { tmr: { m: 1.6, n: 12 } }), []);
-      const up = M.levelUps('crowd', { tmr: { m: 2, n: 9 } }, { tmr: { m: 0.4, n: 12 } });
-      assert.equal(up.length, 1);
-      assert.equal(up[0].text, lab('crowd', 'tmr') + ': +2 dB → +0.5 dB');
-      assert.equal(M.levelUps('far', { dist: { m: 4.6, n: 9 } }, { dist: { m: 4.9, n: 12 } }).length, 0, 'same metre level');
-      assert.equal(M.levelUps('far', { dist: { m: 4.6, n: 9 } }, { dist: { m: 5.1, n: 12 } })[0].text, lab('far', 'dist') + ': 4 m → 6 m');
-      assert.deepEqual(M.levelUps('far', null, { dist: { m: 3, n: 5 } }), [], 'first estimates are the facts line’s job');
-      assert.equal(M.levelUps('crowd', { tmr: { m: 0, n: 9 } }, { tmr: { m: 3, n: 12 } }).length, 0, 'no line for a drop');
-      K.setTested((ex, id) => ({ 'far.dist': 4 })[ex + '.' + id]);
-      assert.equal(M.levelUps('far', { dist: { m: 4.6, n: 9 } }, { dist: { m: 5.1, n: 12 } }).length, 0, 'never beyond the farthest distance heard (FRESH-B C3)');
-    } finally { K.setTested(null); }
+    // 1.3 (S3): a dial's milestone is a rung of its ladder, counted by one rule (marks.check, through the window)
+    const ES = await spawnGame(env), M = ES.game.milestones, now = Date.now(), entry = () => ({ ex: 'crowd', n: 5, correct: 5, ctxKey: 'crowd', focus: 'tmr', foci: { tmr: 5 } });
+    trainDial(ES, 'crowd', 'tmr', { tmr: 0, talkers: 0, similar: 0 }, Array(5).fill(1));
+    assert.deepEqual(ES.game.record.settle({ set: entry(), index: 0, results: [] }, { plan: {}, now }).marks, [], 'too few answers');
+    trainDial(ES, 'crowd', 'tmr', { tmr: 0, talkers: 0, similar: 0 }, Array(30).fill(1));
+    const got = ES.game.record.settle({ set: entry(), index: 1, results: [] }, { plan: {}, now: now + 1 }).marks.map((m) => m.id);
+    assert.ok(got.includes('r:crowd.tmr@3'), got.join());
+    const m = ES.core.store.get('game').west.crowd.d['crowd.tmr'].m;
+    got.filter((id) => /^r:/.test(id)).forEach((id) => assert.ok(m <= +id.split('@')[1] + 1e-9, 'reached ' + id + ' at m=' + m));
+    assert.equal(M.check().length, 0, 'no milestone for answers given');
   },
   'returns: fresh ears and overnight checks read as retained skill, never as loss of a streak'(ES, assert) {
     const R = ES.game.returns;
@@ -145,19 +131,15 @@ export const tests = {
     for (let k = 2; k < 6; k++) ES.game.record.settle(runSet(ES, 'crowd', () => true, { tag: k, flow: TMR }), { plan: {} });
     const rec2 = ES.core.store.get('game');
     assert.ok(rec2.venues.restaurant && rec2.venues.restaurant.open, 'a run of right answers opens the restaurant');
-    // 1.1 (C1, C3): a rung of a dial's ladder is a mark confirmed on two days; the first week only measures
-    const passed = Object.keys(rec2.marks).filter((id) => /^r:crowd\./.test(id));
-    assert.ok(passed.length >= 1 && passed.every((id) => !rec2.marks[id].c && rec2.marks[id].p.length === 1), 'one day of passes, nothing confirmed: ' + passed.join() + ' window ' + JSON.stringify(rec2.west) + ' rows ' + (rec2.gbuf.crowd || []).length);
-    assert.equal(Object.keys(rec2.badges).filter((id) => /^crowd\./.test(id)).length, 0, 'no dial milestone from one day');
-    const later = Date.now() + 8 * DAY;
+    // 1.3 (S3): rungs count as soon as the window shows them, on the first day; each one is said once
+    const passed = Object.keys(rec2.marks).filter((id) => /^r:crowd\.tmr/.test(id));
+    assert.ok(passed.length >= 1 && passed.every((id) => rec2.marks[id].c), 'rungs on the first day: ' + passed.join() + ' window ' + JSON.stringify(rec2.west) + ' rows ' + (rec2.gbuf.crowd || []).length);
+    assert.ok(n1.marks.length >= 1 && n1.level && n1.level.from === 0 && n1.level.to === n1.marks.length, 'the first set shows some: ' + JSON.stringify(n1.level));
+    const later = Date.now() + 8 * DAY, lv2 = ES.game.marks.level(rec2, later).level;
     const n6 = ES.game.record.settle(runSet(ES, 'crowd', () => true, { tag: 6, flow: TMR }), { plan: {}, now: later });
     const rec3 = ES.core.store.get('game');
-    // R16 (second amendment): after the measuring week a second day confirms what the week showed, said once; every
-    // rung handled counts
-    assert.ok(n6.started && n6.started.marks >= 1 && /you handled \d+ rungs?/.test(n6.started.text), 'after the measuring week a second day confirms: ' + JSON.stringify(n6.started));
-    assert.deepEqual(n6.marks, [], 'said once, in the started line');
-    assert.ok(Object.keys(rec3.badges).some((id) => /^crowd\./.test(id)), 'a confirmed rung is a milestone too: ' + Object.keys(rec3.badges).join());
-    assert.equal(ES.game.marks.level(rec3, later).level, n6.started.marks, 'the level counts the rungs handled');
+    assert.ok(n6.marks.every((m) => !passed.includes(m.id)), 'said once');
+    assert.equal(ES.game.marks.level(rec3, later).level, lv2 + n6.marks.length, 'the level counts the rungs shown');
     assert.ok(rec3.west && rec3.west.crowd && rec3.gbuf.crowd.length > 0, 'the window of recent trials is kept');
     assert.ok(writes >= 1);
   },

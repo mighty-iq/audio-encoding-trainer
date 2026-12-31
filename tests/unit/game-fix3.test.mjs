@@ -115,14 +115,14 @@ export const tests = {
     assert.ok(!r2.marks['t:seek@0'], 'a remembered board is no Trace pass');
     delete ES.ex.seek;
   },
-  async 'Trace ceilings: every ceiling the last boards show on two days counts; nothing is subtracted for the start (R16, second amendment)'(ES0, assert, env) {
+  async 'Trace ceilings: every ceiling the last boards show counts, at once (1.3 S3); nothing is subtracted for the start (R16, second amendment)'(ES0, assert, env) {
     const ES = await spawnGame(env), MK = ES.game.marks, t = Date.now(), r = ES.game.migrate.blank();
     ES.ex = ES.ex || {}; ES.ex.seek = { meter: () => ({ boards: 10, finished: 6, ceil: 1, low: 3, corners: 2, recent: 1.2, recentN: 5, yard: [], yardN: 0 }) };
     r.start.seek = { at: t - 30 * DAY, v1: true, done: 1, last: t };
     const two = (lv) => [{ focus: 'ceil', level: lv, correct: true }, { focus: 'ceil', level: lv, correct: true }];
-    assert.deepEqual(MK.check(r, 'seek', 'seek', t, null, { results: two(0) }), [], 'one day');
-    const got = MK.check(r, 'seek', 'seek', t + DAY, null, { results: two(0) }).map((m) => m.id).sort();
+    const got = MK.check(r, 'seek', 'seek', t, null, { results: two(0) }).map((m) => m.id).sort();
     assert.deepEqual(got, ['t:seek@0', 't:seek@3', 't:seek@6'], JSON.stringify(got));
+    assert.deepEqual(MK.check(r, 'seek', 'seek', t + DAY, null, { results: two(0) }), [], 'each is said once');
     assert.equal(MK.level(r, t + DAY).level, 3);
     delete ES.ex.seek;
   },
@@ -138,7 +138,7 @@ export const tests = {
     const g2 = R.nextRoom(r);
     assert.ok(g2 && g2.id !== g.room.id, 'the next return brings another room');
   },
-  async 'RV11-play P17 + P19: the bar holds its furthest point toward the same rung; the measuring line is said once'(ES0, assert, env) {
+  async 'RV11-play P17: the bar holds its furthest point toward the same rung; no set speaks of measuring (1.3 S3)'(ES0, assert, env) {
     const ES = await spawnGame(env), MK = ES.game.marks, E = ES.engine, t = Date.now(), r = ES.game.migrate.blank();
     r.start.far = { at: t - 20 * DAY, v1: true, done: 1, last: t };
     const d = E.dialDef('far', 'dist'), rg = ES.game.milestones.all().filter((x) => x.ex === 'far' && x.dial === 'dist')[0];
@@ -156,7 +156,7 @@ export const tests = {
     const ES2 = await spawnGame(env), entry = () => ({ ex: 'crowd', n: 20, correct: 16, ctxKey: 'crowd', focus: 'tmr', foci: { tmr: 20 } });
     const n1 = ES2.game.record.settle({ set: entry(), index: 0, results: [] }, { plan: {}, now: t });
     const n2 = ES2.game.record.settle({ set: entry(), index: 1, results: [] }, { plan: {}, now: t + 3600e3 });
-    assert.ok(n1.measuring && !n2.measuring, 'said at the first set only');
+    assert.ok(!/measur/i.test(JSON.stringify([n1, n2])), 'the first week holds back nothing a player reads about');
   },
   async 'R16 second amendment: the window recovers a known threshold under the engine’s own psychometric; its SD depends on the window, not on time played'(ES0, assert, env) {
     const ES = await spawnGame(env), W = ES.game.window, E = ES.engine, t = Date.UTC(2026, 11, 1, 18);
