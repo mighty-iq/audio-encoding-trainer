@@ -170,7 +170,7 @@
     try {
       var l = MK.ladders(set.exId).filter(function (x) { return x.dial === a.dial; })[0], rg = l && l.rungs.filter(function (x) { return Math.abs(x.at - a.at) < 1e-9; })[0];
       if (!rg) return null;
-      return U.el('p', { class: 'hint', 'data-aim-line': rg.shown ? 'shown' : 'open' }, h.right + ' of ' + h.n + ' right. ' + (rg.shown ? 'This rung is yours.'
+      return U.el('p', { class: 'hint', 'data-aim-line': rg.shown ? 'shown' : 'open' }, (rg.shown ? 'This rung is yours.'
         : 'Not a rung yet' + (l.nowText ? ': your answers show ' + l.nowText + ' for sure so far.' : ': it needs a few more answers like these.')));
     } catch (e) { report('aim', e); return null; }
   }
@@ -235,7 +235,7 @@
   // ---- the end of the session
   /** Is this the player's first session (S2: the evening ends on what was shown)? */
   function firstEver(S) {
-    var ss = (ES.core.store.peek('log').sessions || []).filter(function (x) { return x && !x.demo && (x.answered | 0) > 0; });
+    var ss = (ES.core.store.peek('log').sessions || []).filter(function (x) { return x && !x.demo && (typeof x.answered === 'number' ? x.answered > 0 : (x.sets || []).length > 0); });   // 1.0's sessions carry no count
     return !S.demo && ss.length <= 1 && ss.every(function (x) { return x.id === S.id; });
   }
   /** One line an exercise, in the order they were played: what it held (the hardest of its sets on their main dial, a held
@@ -286,7 +286,7 @@
       U.el('p', { class: 'eyebrow mono' }, 'Tonight' + (S.demo ? ' · demo' : '')),
       U.el('h1', { class: 'h-big', 'data-autofocus': '' }, 'Session done.'),
       played ? null : U.el('p', { class: 'lead', 'data-empty-session': '' }, 'Nothing was answered in this session, so it is not logged and does not count.'),
-      played ? U.el('h2', { class: 'h-small done-title' }, S.sets.every(function (x) { return ES.ui.session.noLearn(x); }) ? 'Your result' : 'Your hardest steps tonight') : null,
+      played ? U.el('h2', { class: 'h-small done-title' }, S.sets.every(function (x) { return ES.ui.session.noLearn(x); }) ? 'Your result' : firstEver(S) ? 'What you showed tonight' : 'Your hardest steps tonight') : null,
       played ? U.el('ul', { class: 'set-list done-list' }, exerciseLines(S).map(function (x) { return U.el('li', { 'data-done-ex': x.ex }, [U.el('span', { class: 'done-ex' }, x.name), U.el('span', { class: 'done-held' }, x.text)]); })) : null,
       played ? rungsBlock(S) : null,
       minutes() ? U.el('p', { class: 'facts mono' }, 'Active time ' + U.fmtClock(total)) : null,
