@@ -11,7 +11,7 @@
      starts 0.5–1.5 s into the target's speech, at the level of the others, saying a line of its own), `walk` (Crowd with
      headphones: another talker's azimuth sweeps at 15–30°/s). Each kind enters like a 1.1 live kind (stage.js): once the
      exercise's level has held for two training days after the first week, one new kind a training day (never in a set
-     where a live kind entered), then blocked → runs (5–8 trials, named) → random, each stage after two training days;
+     where a live kind entered), then blocked → runs (5–8 trials, named) → random, each stage after a training day (1.3 P4);
      a set where a kind enters holds the edge levels (variety or difficulty, never both). Per-kind opt-outs:
      profile.settings.changes (store v3).
    - A3 scene switches (R20 V5; Brungart & Simpson 2007): the `switches` dial, levels 0–4 = the chance 0, 1/8, 1/4, 1/2, 1

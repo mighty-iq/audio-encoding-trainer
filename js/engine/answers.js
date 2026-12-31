@@ -80,7 +80,7 @@
   }
   function eligible(sc) {
     return !!(sc && sc.learn && sc.set && sc.set.sched && !sc.check && (sc.kind === 'normal' || !sc.kind) && !sc.pin && !sc.set.pin &&
-      !(typeof sc.set.focus === 'string' && !sc.set.sched.hp) && ['edge', 'focus', 'variety'].indexOf(sc.mode) >= 0);
+      typeof sc.set.focus !== 'string' && ['edge', 'focus', 'variety'].indexOf(sc.mode) >= 0);
   }
   /** The format of a set: {mode: 'tap'|'type', n: 4|6|null, step, why: 'type-it'|'top'|null}. write: advance the
       ladder and count the set (flow.start); else a preview (planner). */

@@ -42,7 +42,7 @@ export const tests = [
     lr.state.plat.crowd = { listenN: 1 };
     assert.deepEqual(E.dose.listenPlan('crowd', lr), { k: 8 });
   } },
-  { name: 'B2: a new confusable condition starts blocked (one condition a set), moves to runs after two training days of ≥ 40 trials, at a new day only', fn(ES, assert) {
+  { name: 'B2: a new confusable condition starts blocked (one condition a set), moves to runs after a training day of ≥ 40 items (1.3 P4: one, two before), at a new day only', fn(ES, assert) {
     const E = ES.engine, { lr, box } = learnerAt(E, T0);
     const day = (d, sets) => { box.t = T0 + d * DAY; const out = []; for (let i = 0; i < sets; i++) { out.push(play(E, lr, 'crowd', { tag: d + ':' + i })); box.t += 300000; } return out; };
     const d0 = day(0, 2);
@@ -52,9 +52,8 @@ export const tests = [
       assert.equal(ids.size, 1, 'blocked: one condition a set: ' + [...ids].join(','));
       specs.forEach((s) => assert.ok(s.setting.cond && s.setting.cond.label, 'every trial names its condition'));
     });
-    day(1, 2);
     assert.equal(E.stage.record(lr, 'crowd', 'crowd', 'focus').s, 'blocked', 'not before the next day');
-    const d2 = day(2, 2);
+    const d2 = day(1, 2);
     assert.equal(d2[0].rec.stage, 'runs');
     assert.equal(d2[0].rec.push, 'variety', 'the set that moves on does not also raise difficulty');
     assert.ok(d2[0].specs.some((s) => s.meta.decision.capped) || d2[0].specs.every((s) => !s.meta.decision.capped), 'cap flag well formed');
@@ -88,11 +87,12 @@ export const tests = [
     assert.equal(r2.stage, 'runs', 'back to runs: switch cost ' + JSON.stringify(S.switchCost(rec)));
     assert.equal(rec.back, 1);
   } },
-  { name: 'B2: Crowd with headphones holds the spatial dial for whole sets, no scene rotation, while its headphone context is blocked', fn(ES, assert) {
+  { name: 'B2: Crowd\'s headphone context starts with one condition a set whatever the arm; it is no longer held on the spatial dial (1.3 P1c)', fn(ES, assert) {
     const E = ES.engine, { lr } = learnerAt(E, T0, { schedule: 'serial-first', amount: 40 });
-    const { specs, rec } = play(E, lr, 'crowd', { headphones: true });
+    const { specs, rec, sc } = play(E, lr, 'crowd', { headphones: true });
     assert.equal(rec.stage, 'blocked', 'headphone context starts blocked whatever the arm');
-    specs.filter((s) => !s.setting.warmup).forEach((s) => { assert.equal(s.setting.focus, 'space'); assert.equal(s.setting.rotate, false); });
+    assert.equal(sc.set.focus, null, 'no dial is forced');
+    assert.ok(specs.every((s) => s.setting.rotate !== false), 'the scenes rotate');
     assert.ok(play(E, lr, 'crowd', { tag: 'plain' }).specs.every((s) => s.setting.rotate !== false), 'without headphones: rotation as usual');
   } },
   { name: 'B2: no random-stage set after a day taught a new condition; Strange\'s new talkers one per set at first', fn(ES, assert) {

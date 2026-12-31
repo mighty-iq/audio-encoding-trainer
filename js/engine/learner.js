@@ -105,8 +105,10 @@
     stage: function (r) {
       if (!r || typeof r !== 'object' || ['blocked', 'runs', 'random'].indexOf(r.s) < 0) return null;
       var w = r.sw && typeof r.sw === 'object' ? r.sw : {};
-      return { s: r.s, since: str(r.since), d: str(r.d), dn: nn(r.dn), days: nn(r.days), n: nn(r.n), back: nn(r.back), at: nn(r.at),
+      var o = { s: r.s, since: str(r.since), d: str(r.d), days: nn(r.days), n: nn(r.n), back: nn(r.back), at: nn(r.at),
         sw: { sn: nn(w.sn), ss: num(w.ss) ? w.ss : 0, rn: nn(w.rn), rs: num(w.rs) ? w.rs : 0 } };
+      if (num(r.dn)) o.dn = nn(r.dn);                 // the stage's own count of the day's trials until 1.2.1: kept, no longer read (stage.js roll)
+      return o;
     },
     sched: function (r) { return r && typeof r === 'object' ? { push: r.push === 'variety' ? 'variety' : 'difficulty', d: str(r.d), at: nn(r.at) } : null; },
     lvl: function (a) { return Array.isArray(a) ? a.filter(function (r) { return Array.isArray(r) && typeof r[0] === 'string' && num(r[1]); }).slice(-12) : null; },

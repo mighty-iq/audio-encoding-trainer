@@ -202,7 +202,10 @@
     // (crowd 0.45, far 0.23, strange 0.18, repair 0.30, echo 0.05, seek 0.15, voices 0.19) push non-learners'
     // estimates up (B-09) and broke R16's gate on one seed; half of each ships (DECISIONS 2026-12-17 20:39 UTC;
     // tests/sim/run.mjs --calib-why, tests/sim/calib.mjs, tests/sim/drift.mjs; docs/dev/progress/fixP12.md).
-    cal: { crowd: 0.225, far: 0.115, strange: 0.09, repair: 0.15, echo: 0.025, seek: 0.075, voices: 0.095, conversation: 0 } };
+    cal: { crowd: 0.225, far: 0.115, strange: 0.09, repair: 0.15, echo: 0.025, seek: 0.075, voices: 0.095, conversation: 0 },
+    // 1.3 P4 (R22 §5 `fams`): Strange voices rotates at least this many voice families from the start; one more joins only
+    // while the last answers hold. With one the third came on day 31 at three sessions a week, with three on day 12.
+    fams: 3 };
 
   // Margins in dial units for the UI ("the other dials sit this far below your edge"); live dials do not count
   // among the typical dials (they stay at level 0 until their kind enters).

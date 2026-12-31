@@ -3,24 +3,27 @@
    of a live-voice kind, and which dial carries the difficulty) go blocked → runs → random: blocked = one condition
    for the whole set; runs = a condition held for 5–8 trials, each trial labelled with the condition's name (runs of
    3 gave no learning, 5 did, 8 more; a named label restored learning; Kuai 2005, Zhang 2008: R11 §1–2); random =
-   the condition may change every trial (1.0). Each stage starts after ≥ 2 training days (days with ≥ 40 trials) on
-   the one before, only at the first set of a new day (a night between: a random run right after practice erased
-   that day's gain, safe after ≥ 8 h; Zhang 2008), and the runs stage is not judged on its first day (Nahum 2010:
-   R10 §6). Distinct, nameable conditions (talker counts, context levels, rooms, Strange families) end their runs
+   the condition may change every trial (1.0). Each stage starts after a training day on the one before (1.3 P4: one,
+   two in 1.1 to 1.2: a working rule, which cost a week at three sessions a week, R22 §5 `gate1`), only at the first
+   set of a new day (a night between: a random run right after practice erased that day's gain, safe after ≥ 8 h;
+   Zhang 2008), and the runs stage is not judged on its first day (Nahum 2010: R10 §6). A training day is a day whose
+   amount holds 40 items, counted as dose.js counts them (1.3 P1b, K37: Echo and Conversation two an answer, Seek's
+   Trace boards too; until 1.2.1 the stage counted trials, and with 40 items a day Echo and Conversation never left the
+   first stage, R22 §4 `items`). Distinct, nameable conditions (talker counts, context levels, rooms, Strange families) end their runs
    freely. A day that taught a new condition of an exercise plays no random-stage set of it afterwards. Widening
    (runs → random, content variety) happens only when the exercise's level is flat or improving and the switch cost
    is ≤ 0.05; random falls back to runs when the switch cost exceeds 0.10. Difficulty or variety rises, never both
-   in one set: a set that widens holds every edge level at its start value (Raviv 2022; Uchihara 2025). Crowd with
-   headphones holds the spatial dial as the focus for whole sets, without scene rotation, while its headphone
-   context is in the blocked stage (≥ 2 headphone days; Nahum 2010). New target voices in Strange voices come one
-   per set at first (a talker block; Zhang, Cheng & Zhang 2021), mixed within sets after ≥ 2 training days. Live
-   voices (D9): a kind enters once the exercise's level has held for ≥ 2 training days after the first week, or by
+   in one set: a set that widens holds every edge level at its start value (Raviv 2022; Uchihara 2025). Crowd's
+   headphone context starts blocked whatever the arm; its sets no longer train the direction of the voices alone (1.3
+   P1c: 1.1's rule, after Nahum 2010, kept an average player 192 answers from the edge, 24 without it: R22 §4
+   `hpfree`). New target voices in Strange voices come one per set at first (a talker block; Zhang, Cheng & Zhang
+   2021), mixed within sets after a training day. Live voices (D9): a kind enters once the exercise's level has held for ≥ 2 training days after the first week, or by
    the plateau lever; it then has its own stage record. B7: a new confusable condition starts blocked or in runs by
    the player's arm (dose.js).
    B3. A level left behind (an ordinal condition the player's edge has moved past) counts as mastered after it was
    passed on ≥ 2 days and is still passed after a night; it then returns as short review runs in about 12 % of that
    exercise's trials for 4 training days (Wright, Wilson & Sabin 2010: generalisation lagged learning by days).
-   State in the learner record: stage[ck|fam] = {s, since, d, dn, days, n, back, sw, at}, sched[ck] = {push, d, at},
+   State in the learner record: stage[ck|fam] = {s, since, d, days, n, back, sw, at}, sched[ck] = {push, d, at},
    lvl[ck] = [[day, index]], live[ck] = {kind: day entered}, mast[ck|dial:level] = {days, done, left, ld},
    taught = {d, ex}, cseen[condId] = trials. */
 (function (root) {
@@ -28,7 +31,8 @@
   var ES = root.ES = root.ES || {};
   var E = ES.engine = ES.engine || {};
   var STAGES = ['blocked', 'runs', 'random'];
-  var GATE = { days: 2, dayTrials: 40, runMin: 5, runMax: 8, swMax: 0.05, swBack: 0.10, swPrior: 0.03, swN0: 40, swMinN: 8, swBackN: 20,
+  // days: training days a stage needs (1.3 P4: 1; R22 §5); dayItems: the items that make one (P1b: dose.js days)
+  var GATE = { days: 1, dayItems: 40, dayTrials: 40, runMin: 5, runMax: 8, swMax: 0.05, swBack: 0.10, swPrior: 0.03, swN0: 40, swMinN: 8, swBackN: 20,
     flatTol: 0.3, liveDays: 7, reviewShare: 0.12, reviewDays: 4, breadthStep: 0.1 };
 
   // ---- the condition table: how each dial's steps behave when they change between trials
@@ -141,16 +145,17 @@
     if (fam === 'focus' && ck.indexOf('@hp') < 0 && hasHistory(lr, ex)) s = 'runs';
     if ((fam === 'focus' && ck.indexOf('@hp') > 0) || fam === 'talker') s = 'blocked';
     var t = lr.clock();
-    return (st.stage[k] = { s: s, since: dayOf(lr, t), d: '', dn: 0, days: 0, n: 0, back: 0, sw: { sn: 0, ss: 0, rn: 0, rs: 0 }, at: t });
+    return (st.stage[k] = { s: s, since: dayOf(lr, t), d: '', days: 0, n: 0, back: 0, sw: { sn: 0, ss: 0, rn: 0, rs: 0 }, at: t });
   }
-  // Roll the record's day: a finished day with ≥ dayTrials trials counts as a training day in its stage. Days only move
-  // forward: a date that goes back (a time-zone change westward, a clock correction) counts into the record's current
-  // day (RV11-code L3).
-  function roll(rec, today) {
+  // Roll the record's day: the day it was last trained counts as a training day in its stage when the exercise's amount
+  // row of that day holds dayItems items (1.3 K37: E.dose counts them, the stage has no count of its own). Days only move
+  // forward: a date that goes back (a time-zone change westward, a clock correction) stays in the record's current day
+  // (RV11-code L3).
+  function roll(lr, ex, rec, today) {
     if (rec.d === today) return false;
     if (rec.d && dayMs(today) < dayMs(rec.d)) return false;
-    if (rec.d && rec.dn >= GATE.dayTrials) rec.days++;
-    rec.d = today; rec.dn = 0;
+    if (rec.d && E.dose && E.dose.trainingDays(lr, ex, GATE.dayItems).indexOf(rec.d) >= 0) rec.days++;
+    rec.d = today;
     return true;
   }
   function move(rec, s, today, t) { rec.s = s; rec.since = today; rec.days = 0; rec.sw = { sn: 0, ss: 0, rn: 0, rs: 0 }; rec.at = t; }
@@ -193,15 +198,16 @@
     // gates stays for the exercise's first other set (CONTRACTS-v1.3 2.3, K17); its answers count into the day's amount
     if (!v11() || !sc.learn || sc.aim || sc.mode === 'path' || sc.mode === 'free' || !E.dose) return null;
     var lr = sc.lr, ex = sc.ex, ck = lr.ctxKey(ex, sc.headphones), t = lr.clock(), today = sc.day || dayOf(lr, t), st = lr.state, set = sc.set;
-    var rec = record(lr, ex, ck, 'focus'), first = roll(rec, today);
+    // 1.2 E2: a Storm set mixes what is there and never moves the default record's gates, as Variety does; its day is
+    // no training day of a stage and leaves the day's look at the gates to the first set of another mode (RV12-code M4)
+    var variety = sc.mode === 'variety' || sc.mode === 'storm', storm = sc.mode === 'storm' && !!E.wild && E.wild.stormy(lr, ex, ck);
+    var rec = record(lr, ex, ck, 'focus'), first = !storm && roll(lr, ex, rec, today);
     var prev = (st.sched = st.sched || {})[ck] || {}, mayWiden = prev.push !== 'variety' || newer(prev.d, today), rises = [], notes = [];
-    // 1.2 E2: a Storm set mixes what is there and never moves the default record's gates, as Variety does
-    var variety = sc.mode === 'variety' || sc.mode === 'storm';
     if (first && !variety) { var g = gate(lr, ck, rec, today, t, mayWiden); if (g === 'back') notes.push('back'); else if (g) rises.push('stage:' + g); }
     var kinds = {};
     liveKinds(ex).forEach(function (id) {
       if (!liveOn(lr, ck, id)) return;
-      var kr = record(lr, ex, ck, id), kf = roll(kr, today);
+      var kr = record(lr, ex, ck, id), kf = !storm && roll(lr, ex, kr, today);
       if (kf && !variety) { var g2 = gate(lr, ck, kr, today, t, mayWiden && !rises.length); if (g2 && g2 !== 'back') rises.push(id + ':' + g2); }
       kinds[id] = variety ? 'random' : kr.s;
     });
@@ -222,10 +228,9 @@
     if (taught && stage === 'random') stage = 'runs';                 // no random mix after a day taught a condition
     Object.keys(kinds).forEach(function (k) { if (taught && kinds[k] === 'random') kinds[k] = 'runs'; });
     set.sched = { stage: stage, ck: ck, kinds: kinds, push: rises.length ? 'variety' : 'difficulty', rises: rises, notes: notes, entered: entered || null };
-    if (ck.indexOf('@hp') > 0 && rec.s === 'blocked' && !variety && !set.pin && !set.focus) { set.focus = 'space'; set.sched.hp = true; set.rotate = false; }
     if (entered && !set.focus && !set.pin) set.sched.forceKind = entered;   // a kind that enters gets its first set
     if (ex === 'strange') {
-      var tr = record(lr, ex, ck, 'talker'), tf = roll(tr, today);
+      var tr = record(lr, ex, ck, 'talker'), tf = !storm && roll(lr, ex, tr, today);
       if (tf && tr.s === 'blocked' && tr.days >= GATE.days) move(tr, 'random', today, t);
       set.sched.talker = variety ? 'random' : tr.s;
     }
@@ -256,10 +261,10 @@
   }
   function liveOn(lr, ck, id) { return !!(((lr.state.live || {})[ck] || {})[id]); }
   /** 1.2 (scene.js A2/A4): a scene-change or template kind's stage record ('ch:<kind>'), rolled to today and gated at the
-      first set of a training day like a live kind's (blocked → runs → random, each after two training days; back to runs
+      first set of a training day like a live kind's (blocked → runs → random, each after a training day; back to runs
       on a high switch cost). Returns {s, moved, rec}. */
   function kindStage(lr, ex, ck, fam, today, mayWiden) {
-    var rec = record(lr, ex, ck, fam), first = roll(rec, today), g = first ? gate(lr, ck, rec, today, lr.clock(), mayWiden) : null;
+    var rec = record(lr, ex, ck, fam), first = roll(lr, ex, rec, today), g = first ? gate(lr, ck, rec, today, lr.clock(), mayWiden) : null;
     return { s: rec.s, moved: g, rec: rec };
   }
 
@@ -288,9 +293,9 @@
       Object.keys(sched.kinds || {}).forEach(function (k) { recs.push(record(lr, ex, sched.ck, k)); });
       if (ex === 'strange') recs.push(record(lr, ex, sched.ck, 'talker'));
       // 1.2 (RV12-code M4; DECISIONS 2026-12-17 17:37 UTC): a Storm trial trains but never moves the default record, so
-      // it adds nothing to its stages' day and trial counts (the gates read them)
+      // it adds nothing to its stages' days and trials (the gates read them)
       var stormT = !!(spec.meta && spec.meta.storm === true);
-      recs.forEach(function (r) { roll(r, today); if (!stormT) { r.dn++; r.n++; } });
+      if (!stormT) recs.forEach(function (r) { roll(lr, ex, r, today); r.n++; });
       // switch cost: the residual on trials whose condition differs from the previous trial's (a confusable side)
       var rec = cd && sched.kinds && sched.kinds[cd.family] ? record(lr, ex, sched.ck, cd.family) : recs[0];
       var prev = set.prevCond, judged = rec.s !== 'blocked' && !(rec.s === 'runs' && rec.since === today);

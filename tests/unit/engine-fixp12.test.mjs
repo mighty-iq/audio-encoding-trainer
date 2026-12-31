@@ -143,7 +143,7 @@ export const tests = [
     lr3.state.stage['crowd|focus'].s = 'blocked';
     assert.ok(!E.wild.stormy(lr3, 'crowd', 'crowd'), 'still in the first variety stage: no Storm');
   } },
-  { name: 'RV12-code M4 (stage): Storm trials add nothing to the stage records\' day and trial counts; Edge trials do', fn(ES, assert) {
+  { name: 'RV12-code M4 (stage): Storm trials add nothing to the stage records\' days and trials; Edge trials do', fn(ES, assert) {
     const E = ES.engine, clock = { t: T0 + 20 * DAY }, lr = E.learner.create(null, () => clock.t); lr.state.seed = 'm4s';
     lr.state.days = { crowd: [[new Date(clock.t - 9 * DAY).toDateString(), 60, 0, 'edge'], [new Date(clock.t - 8 * DAY).toDateString(), 60, 0, 'edge']] };
     lr.state.stage = { 'crowd|focus': { s: 'runs', since: '', d: new Date(clock.t - 8 * DAY).toDateString(), dn: 10, days: 3, n: 500, back: 0, sw: { sn: 0, ss: 0, rn: 0, rs: 0 }, at: 1 } };
@@ -153,12 +153,13 @@ export const tests = [
     const a = play('storm', 'm4s-storm'), r1 = st();
     assert.ok(a.sc.set.scn && a.sc.set.scn.storm, 'a real Storm set');
     assert.equal(r1.n, 500, 'no trials counted at the stage');
-    assert.equal(r1.dn, 0, 'no trials counted on the day (the day rolled)');
-    assert.equal(r1.days, 3, 'the earlier day with 10 trials did not count as a day (fewer than the gate needs)');
+    // 1.3 K37: the stage reads its days from the day's amount; a Storm set leaves its day, and the day's look at the gates, alone
+    assert.equal(r1.d, new Date(T0 + 12 * DAY).toDateString(), 'the stage\'s last day is the last one with other sets');
+    assert.equal(r1.days, 3, 'no day counted');
     assert.equal(r1.s, 'runs', 'no gate moved');
     const b = play('edge', 'm4s-edge'), r2 = st();
     assert.equal(r2.n, 500 + b.k, 'Edge trials count');
-    assert.equal(r2.dn, b.k);
+    assert.equal(r2.d, new Date(clock.t).toDateString()); assert.equal(r2.days, 4, 'the day of 60 items before it counts now');
   } },
   { name: 'B-07: the plan\'s accuracy is calibrated per exercise (E.model.cal, logits on the hearing term); plans aim harder at the same target; off, plans are the uncalibrated ones; the learner\'s predictions are untouched', fn(ES, assert) {
     const E = ES.engine, md = E.model;

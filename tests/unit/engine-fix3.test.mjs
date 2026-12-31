@@ -84,7 +84,7 @@ export const tests = [
     const rows = lr.state.days.far;
     assert.equal(rows.length, 1, 'one day row: ' + JSON.stringify(rows)); assert.equal(rows[0][0], day1); assert.equal(rows[0][1], total);
     const rec0 = lr.state.stage['far|focus'];
-    assert.equal(rec0.d, day1); assert.equal(rec0.dn, total, 'the stage record counts the whole sitting on its first day');
+    assert.equal(rec0.d, day1); assert.equal(rec0.s, 'blocked');
     // after a 50-minute pause the next set is a new day
     now += 50 * 60000;
     const day2 = new Date(now).toDateString();
@@ -92,7 +92,9 @@ export const tests = [
     let sp2; while ((sp2 = E.flow.next(sc2))) { E.flow.answer(sc2, sp2, { picks: sp2.question.slots.map((s) => s.answer) }); now += 7000; }
     assert.equal(E.flow.end(sc2).day, day2);
     assert.deepEqual(lr.state.days.far.map((r) => r[0]), [day1, day2]);
-    assert.equal(lr.state.stage['far|focus'].days, 1, 'the first day (50 trials ≥ 40) counted once');
+    // 1.3 K37, P4: the stage reads the day's amount, and one training day opens the next stage
+    assert.equal(lr.state.stage['far|focus'].s, 'runs', 'the first day (50 items ≥ 40, both sides of midnight) counted');
+    assert.equal(lr.state.stage['far|focus'].since, day2); assert.equal(lr.state.stage['far|focus'].days, 0, 'once');
   } },
   { name: 'L3: a clock that goes back finds the day\'s row by its day and never counts a day twice', fn(ES, assert) {
     const E = ES.engine;
@@ -106,12 +108,12 @@ export const tests = [
     assert.deepEqual(D.trainingDays(lr, 'far', 40), [d6]);
     assert.ok(D.trainedToday(lr).indexOf('far') >= 0);
     // a stage record never rolls back to an earlier day
-    const rec = { s: 'blocked', d: d7, dn: 45, days: 0 };
+    const rec = { s: 'blocked', d: d7, days: 0, n: 45 };
     const roll = E.stage.record(lr, 'far', 'far', 'focus');
     Object.assign(roll, rec);
     lr.state.sit = null;
     E.stage.after({ lr, set: { sched: { ck: 'far', kinds: {} } }, ex: 'far', learn: true, day: d6 }, { setting: {}, meta: {} }, { prop: 1 });
-    assert.equal(roll.d, d7, 'stays on the 7th'); assert.equal(roll.days, 0, 'no extra training day'); assert.equal(roll.dn, 46);
+    assert.equal(roll.d, d7, 'stays on the 7th'); assert.equal(roll.days, 0, 'no extra training day, though the 6th holds 42 items'); assert.equal(roll.n, 46);
   } },
   { name: 'RV11-play P1: a beginner\'s held steps stay at the prior mean on the first two days; a blocked set steps down after 4 misses in 6', fn(ES, assert) {
     const E = ES.engine;
@@ -129,6 +131,8 @@ export const tests = [
     // later: a held step the player keeps missing comes down
     for (let d = 1; d <= 3; d++) E.dose.note(lr, 'crowd', 's', 40, new Date(local(2026, 0, 5 + d, 18, 0)).toDateString());
     now = local(2026, 0, 9, 18, 0);
+    // (a stage still blocked, its look at the gates done today: since 1.3 one training day opens the next stage)
+    Object.assign(E.stage.record(lr, 'crowd', 'crowd', 'focus'), { s: 'blocked', d: new Date(now).toDateString(), days: 0 });
     const sc2 = E.flow.start('crowd', { learner: lr, mode: 'edge', seed: 'p1:miss', trials: 24, focus: 'similar' });
     let sp2, first = null, wrong = (sl) => sl.options.find((o) => o !== sl.answer);
     while ((sp2 = E.flow.next(sc2))) {

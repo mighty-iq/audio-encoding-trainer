@@ -195,7 +195,7 @@
     var fresh = order.filter(function (f) { return acquired.indexOf(f) < 0; });
     var rec = lr.state.recent[ex] || [], hold = rec.length >= 8 && rec.slice(-10).reduce(function (a, b) { return a + b; }, 0) / Math.min(10, rec.length) >= 0.7;
     var breadth = ctx.breadth !== undefined ? ctx.breadth : (lr.state.breadth[ex] === undefined ? 0.2 : lr.state.breadth[ex]);
-    var nRot = Math.max(1, Math.round(1 + breadth * (order.length - 1)));
+    var nRot = Math.max(1, M().fams || 1, Math.round(1 + breadth * (order.length - 1)));
     var startNew = fresh.length && (!acquired.length || (hold && acquired.length < nRot) || (mode === 'variety' && hold));
     var inBlock = fresh.filter(function (f) { return famStats(lr, ex, f).n > 0; });
     if (startNew || (!acquired.length && inBlock.length)) {
