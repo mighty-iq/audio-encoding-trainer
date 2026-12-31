@@ -203,6 +203,8 @@ async function synthetic() {
   return BUILDS.syn;
 }
 export async function setup() { return null; }
+// identity13.test.mjs (1.3) compares the same outputs with those of 1.2.1
+export { load, outputs, FULL };
 
 export const tests = {
   async 'published data: the offline file is the cut of the web build (left-out packs gone from its packs, manifest and exchanges)'(ES0, assert) {
