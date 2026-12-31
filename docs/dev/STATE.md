@@ -1,12 +1,12 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-30 22:50 UTC
+Updated: 2026-12-31 10:34 UTC
 
 ## Phase
 **1.3, phase 1 (research and plan).** Two aims lead it: progress that comes faster where it is slow today, and a mix of
 exercises that the player chooses. Then the backlog (docs/dev/PLAN-v1.3-backlog.md) and what the ideas round brings.
 The rules of 24 December 2026 (reviews per step, fixes that must not create new problems, docs/dev/USAGE.md) hold for all
-of 1.3; nothing of the older way is mixed in.
+of 1.3; nothing of the older way is mixed in. The rule "Easy to understand" (31 December 2026) is taken in as part U of the plan.
 
 **1.2.1 is finished on `build` (app code and release files at f309c03) and is not live.** 1.2.0 is live on `main` (fa74bc2).
 Unless it is released on its own first, 1.2.1 ships inside 1.3. What it holds: Settings > Earshot as an app
@@ -16,10 +16,11 @@ Unless it is released on its own first, 1.2.1 ships inside 1.3. What it holds: S
 rebuild the guide; fast-forward `main`; check the live About (1.2.1) and `?app`; the post docs/dev/announcement-1.2.1.md.
 
 ## In progress
-- Research round of 1.3, four agents, notes outside the repository first:
-  A speed study on the real engine (docs/research/v1.3/R22-speed.md, tests/sim/speed.mjs); B research on pace, dose and
-  choice (docs/research/v1.3/R23-pace-dose-choice.md); C ideas for progress; D ideas for the mix and what is missing.
-- After them: docs/dev/PLAN-v1.3.md, the plan check, the plan message, then the build without a stop.
+- Done: ideas for progress and for the mix (their decisions are in the plan), R23, R24, R25, the plan draft docs/dev/PLAN-v1.3.md, the
+  contracts draft docs/dev/CONTRACTS-v1.3.md, the fixture tests/unit/identity-1.2.1.json (what is the same for everyone, made
+  from 1.2.1's code), C-18.
+- Running: the speed study (docs/research/v1.3/R22-speed.md, tests/sim/speed.mjs; worktree in /tmp) and the plan check
+  (docs/dev/reviews/RV13-plan.md). Both stopped once at a usage limit and were resumed from where they were.
 
 ## Last verified
 - f309c03 (release commit, clean worktree): unit 674/674 with --release; pwa.py 70/70, pwa_install 275/275, pwa_upgrade 10/10,
@@ -31,9 +32,10 @@ rebuild the guide; fast-forward `main`; check the live About (1.2.1) and `?app`;
   from 1.2.0 how the surprises sound.
 
 ## Next three steps
-1. Read the four notes, decide the scope, write docs/dev/PLAN-v1.3.md with acceptance checks and DECISIONS lines.
-2. Plan check by a reviewer who did not write it; fix; send the plan message; go on without waiting.
-3. Contracts for the builders (engine, screens, game), checked before the first builder starts.
+1. Correct the plan from the check and from R22's last numbers (session minutes, amount 60 or 40, rung bound), log DECISIONS,
+   send the plan message, go on without waiting.
+2. Check of the contracts by a reviewer who did not write them; then engine13, planner13 and game13 in their own worktrees.
+3. The screens (ui13a, ui13b), the first playable test build.
 
 ## Rules that outlive the release
 - The offline file leaves out the web-only packs (conversation2, music, scenes, rooms2) and says so; size warning 32.0 MB.

@@ -110,6 +110,24 @@ Six faults and five levers, each measured alone and together in R22 (sections 4 
   minutes later, then the message again with its words. "Kept 2 of 3 after nine minutes." Its own count, never a level. The bet:
   knowing that a detail may come back changes how it is taken in. Untested for speech heard in noise (R23 has nothing on it).
 
+### U. Easy to understand
+The once-only pass for an existing tool, run on the finished parts P, S, X and N, so that its own steps change no difficulty.
+- **U1 What stays hard, what must be effortless.** Hard, because it is the training: hearing the words through voices, distance, damage and
+  odd speech; choosing whom to follow; keeping the message. Effortless: knowing whom to follow, what is asked, where to tap, what the
+  result says, what comes next. No hint, no slower voice and no fewer answers is added to make a screen easier. A table by
+  exercise goes into the contracts.
+- **U2 One name for each thing.** CLAUDE.md gets a list of the words players read and of the builders' words that never reach a screen
+  (dial, posterior, bound, edge trials, probe, stage). Mix, rung, level, Aim, Pace and tonight's plan are used the same way everywhere.
+- **U3 Play first.** At most 130 words and as few taps as today before the first own answer. The Lab's starting measurement, modes, the mix
+  and Pace come after a first taste of the exercises.
+- **U4 Back after two weeks or more:** an exercise shows its rule again before its first trial.
+- **U5 One way on.** Session done ends on the result and one button. Leaving takes no more taps than staying. Deleting, importing over a record
+  and a check that counts once get one clear pause.
+- **U6 The guide** starts with how to start and ends with what is new; every post says in one line what Earshot is.
+- **U7 The check, twice** (before and after the fixes): a fresh player who starts from the post, and one who reads only the guide and answers ten
+  questions. The Lab's instructions stay word for word. A test shows that the texts and screens of this pass deal the same trials
+  as the commit before it.
+
 ### B. From the backlog
 C-07 and C-08 (surprise trials count as evidence where the words were clear; they no longer lower a held step), C-10 (render times
 judged by a reference loop), C-12 (Trace boards given up at the start), C-13 (a set without internet plays with the packs that
@@ -133,7 +151,8 @@ S3 and S6). C-03 (Crowd's drift for players who do not improve) is measured agai
 | M5 | Screens: P5a, S1, S2, S4 to S7, X1 to X5, N1, C-13, C-14, C-17 | screenshots on phone and desktop; browser suites |
 | M6 | First playable as a private test build with playtest mode | sent with one line on what to try |
 | M7 | Reviews: engine and scoring twice (two models, one frozen commit), claims, play-through, code, fresh players; one round of fixes; a check of the fixes | no serious finding left |
-| M8 | Guide, README, post, picture, release files, checklist page | verification table; release gate |
+| M8 | Part U: check, one round of fixes, a review of the changed texts against the code, check again | words and taps before and after in the table; same trials as the commit before |
+| M9 | Guide, README, post, picture, release files, checklist page | verification table; release gate |
 
 ## 6. Acceptance checks
 Simulated with tests/sim/speed.mjs: five strengths of player, 16 each, the same players and answers as 1.2.1 (R22). "3 a week" is three
@@ -155,6 +174,7 @@ Simulated with tests/sim/speed.mjs: five strengths of player, 16 each, the same 
 | 12 | Home's plan equals the plan played, and asking for it changes nothing (1,000 random players) | – | always |
 | 13 | A save from 1.2.1: no field lost, no level number lower, both directions of import and two tabs | – | holds |
 | 14 | On a 384 × 676 screen: Home, Progress (px) | 2,460 to 3,136; 6,500 to 10,800 | ≤ 1,500; ≤ 1,800 |
+| 16 | Words and taps before the first own answer | about 130 words | ≤ 130 words, no more taps |
 | 15 | After a right answer the next sound starts within 1.3 s at 4× CPU throttling | 2 to 5 s | holds |
 
 A check that fails is reported with its number. It is not lowered without a line in DECISIONS.md.
