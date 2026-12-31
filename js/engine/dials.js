@@ -205,7 +205,14 @@
     cal: { crowd: 0.225, far: 0.115, strange: 0.09, repair: 0.15, echo: 0.025, seek: 0.075, voices: 0.095, conversation: 0 },
     // 1.3 P4 (R22 §5 `fams`): Strange voices rotates at least this many voice families from the start; one more joins only
     // while the last answers hold. With one the third came on day 31 at three sessions a week, with three on day 12.
-    fams: 3 };
+    fams: 3,
+    // 1.3 P3 (R22 §5 `share`): a dial never met starts at k of the player's standing on the dials already met (minN answers
+    // or more), in prior SDs, each weighted by how much its estimate has narrowed, one dial's say cut at clip SDs, and all of
+    // it shrunk by one average dial. k 0 = every dial starts at the average player, as until 1.2.1.
+    share: { k: 0.7, minN: 8, clip: 2.5 },
+    // 1.3 P3 (R22 §5 `first`): while every answer at the limit of an exercise has been right, each answer first widens its
+    // estimates to at least this many prior SDs, so that the climb does not slow down before the first miss. 0 = off.
+    wide: 0.7 };
 
   // Margins in dial units for the UI ("the other dials sit this far below your edge"); live dials do not count
   // among the typical dials (they stay at level 0 until their kind enters).

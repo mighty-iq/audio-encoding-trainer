@@ -5,7 +5,9 @@
    The posterior is stored as a Gaussian {m, s}; each trial multiplies it on an 81-point grid by the trial's
    per-slot likelihood (proportion correct, slots discounted for correlation), then moment-matches. A random-walk
    drift per trial and per day away lets the estimate follow learning (QUEST-style posteriors assume a stationary
-   observer: R5 §1.2). Warm-up trials (first items of a new condition: R2 §1.0) do not move thresholds. */
+   observer: R5 §1.2). Warm-up trials (first items of a new condition: R2 §1.0) do not move thresholds.
+   1.3 P3 (R22 §5): a dial never met starts from the player's standing on the dials already met (standing, startOf), and
+   while every answer at the limit of an exercise has been right its estimates keep a wide spread (updateRaw). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -223,6 +225,22 @@
       return o;
     }
 
+    /* 1.3 P3: the player's standing on the dials already met, in prior SDs (0 = the average player, + = stronger), from
+       every exercise but skipEx (E.model.share: numbers and their source). */
+    function standing(skipEx) {
+      var h = M().share, st = self.state.dials, sw = 0, sz = 0;
+      if (!h || !(h.k > 0)) return 0;
+      Object.keys(st).forEach(function (k) {
+        var r = st[k], i = k.lastIndexOf('.'), x = baseEx(k.slice(0, i)), d;
+        if (!(r.n >= h.minN) || x === skipEx || !(d = dialDef(x, k.slice(i + 1))) || d.live) return;
+        var w = Math.max(0, 1 - r.s * r.s / (d.prior.s * d.prior.s));
+        sw += w; sz += w * clamp(d.dir * (r.m - d.prior.m) / d.prior.s, -h.clip, h.clip);
+      });
+      return h.k * sz / (sw + 1);
+    }
+    /** Where a dial of this exercise starts for this player going by the other exercises alone (the average level without them). */
+    function startOf(ex, d) { return d.prior.m + (d.live ? 0 : d.dir * d.prior.s * standing(ex)); }
+
     // Posterior with day-drift applied lazily (not stored until the next update).
     function post(ex, d, ck) {
       var r = self.state.dials[key(ck || ex, d.id)];
@@ -232,7 +250,7 @@
         var base = self.state.dials[key(baseEx(ck), d.id)];
         if (base) r = { m: base.m + (d.id === 'tmr' ? -3 : 0), s: Math.max(base.s, pr.s * 0.7), n: 0, at: base.at };
       }
-      if (!r) return { m: pr.m, s: pr.s, n: 0, at: 0, prior: true };
+      if (!r) return { m: pr.m + (d.live ? 0 : d.dir * pr.s * standing()), s: pr.s, n: 0, at: 0, prior: true };
       var s2 = r.s * r.s;
       if (r.at) {
         var days = Math.min(30, Math.max(0, (self.clock() - r.at) / DAY));
@@ -495,6 +513,8 @@
       // too lets confounded posteriors wander off). Every dial is the focus often enough (bandit + staleness).
       var fid = set.focus && dials[set.focus] !== undefined ? set.focus : act[0].id;
       var keff = Math.pow(k, 0.7), now = self.clock();
+      // 1.3 P3: every answer at the limit of this exercise right so far (fewer than 20 of them)
+      var e0 = st.edge[ex] || [], wide = M().wide > 0 && e0.length > 0 && e0.length < 20 && e0.every(function (v) { return v >= 1; }) ? M().wide : 0;
       // 1.1 B2 runs: when the trial held a condition step (the focus dial at a fixed step for the run) and the
       // exercise's level dial carried the staircase (decision.primary), the dial that moved is the one the trial
       // informs: it learns first and fully; the held step learns at a fraction (HELD_W), from the updated level, so its
@@ -513,7 +533,7 @@
         var others = 1;
         for (var i = 0; i < act.length; i++) if (i !== j) others *= comps[i];
         var pr = posts[j];
-        var dr = d.drift * (M().driftScale || 1);
+        var dr = Math.max(d.drift * (M().driftScale || 1), wide * d.prior.s);
         pr = { m: pr.m, s: Math.sqrt(pr.s * pr.s + dr * dr), n: pr.n };
         var x = dials[d.id], off = offsetFor(ex, d, dials, offDb, set.focus);
         var nUsed = nm ? nm.skip.filter(function (b) { return !b; }).length : rs ? rs.length : 0;
@@ -611,6 +631,8 @@
     self.active = function (ex, opts) { return active(ex, withLive(ex, opts)); };
     self.zStar = zStar;
     self.post = post;
+    self.standing = standing;
+    self.startOf = startOf;
     self.est = est;
     self.compE = compE;
     self.compP = compP;

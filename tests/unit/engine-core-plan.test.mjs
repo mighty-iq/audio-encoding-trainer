@@ -121,7 +121,7 @@ export const tests = [
       assert.deepEqual(f.out, e.out, ex); assert.equal(f.state, e.state, ex);
     }
     const share = (mode) => { const lr = E.learner.create(null, () => T0), sc = E.flow.start('far', { learner: lr, mode, lab: { weakest: 'rooms' }, seed: 'fc02t', trials: 60 }); let t, n = 0, d = 0;
-      while ((t = E.flow.next(sc))) { if (!t.setting.anchor && !t.setting.warmup) { n++; if (t.setting.focus === 'dist') d++; } E.flow.answer(sc, t, { picks: t.question.slots.map((x) => x.answer) }); } return d / n; };
+      while ((t = E.flow.next(sc))) { if (!t.setting.anchor && !t.setting.warmup) { n++; if (t.setting.focus === 'dist') d++; } E.flow.answer(sc, t, { picks: t.question.slots.map((x) => ((n * 0.618) % 1 < 0.72 ? x.answer : x.options.find((o) => o !== x.answer))) }); } return d / n; };   // (1.3 P3: with every answer right the target's dial reaches its end within the set)
     // Focus puts about 60 % of edge trials on the target's dial; Edge's share there is the bandit's (about 0.4 with the
     // plan's calibration, B-07, where Far's other dials reach their delivered ends sooner)
     const fs = share('focus'), es = share('edge');

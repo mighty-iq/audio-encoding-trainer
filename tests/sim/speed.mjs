@@ -20,19 +20,21 @@
 // assumes on average (its own factor per player), and learns as in learners.mjs unless --learn still.
 // Usage: node tests/sim/speed.mjs [--code now|1.2.1|REV] [--set path=value …] [--players 4] [--days 28]
 //        [--kinds weak,average,verygood] [--learn still|steady|fast] [--week 7|3] [--minutes 20] [--next 0.9] [--seed speed]
-//        [--only crowd,far] [--mix more:conversation,off:seek] [--challenge hard] [--aim] [--no-game] [--json out.jsonl]
-//        [--variants file.json]
+//        [--only crowd,far] [--mix "more:conversation;off:seek"] [--challenge hard] [--aim] [--build offline] [--no-game]
+//        [--json out.jsonl] [--variants file.json]
 //   About a minute at the default size, longer on a busy machine. --json appends one line of numbers a player.
 //   --set changes one number of the engine's tables (or, with game:, of the game's) before the run, so that a repair can be
 //   switched off or moved alone: --set model.share.k=0 --set stage.GATE.days=2 --set dose.ARMS.amount=[40,40].
 //   --next: seconds from a fully right answer to the next voice, for the minutes only (0.9 since 1.3; 1.2.1 took 2–5 s: --next app).
 //   --aim: one aimed set a day at the next rung not yet shown (needs the planner's aim and the game's marks.next).
+//   --build offline: the sounds of the single offline file (without the web-only packs), for the code on disk.
 //   --variants scores other settings of 1.2.1's level rules (js/game/marks.js P, js/game/window.js P, a finer ladder) on the
 //   same training, with --code 1.2.1: [{"name": "m0", "P": {"measureDays": 0}}, {"name": "fine", "fine": 1}].
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { ROOT } from './load.mjs';
 import { makeLearner, respond, newDay, hear, trueTheta, pTrue } from './learners.mjs';
 import { GAME_DOM } from '../unit/game-load.mjs';
@@ -81,9 +83,10 @@ function apply(ES, set) {
   return ES;
 }
 /** The engine and the pure game files of one version in a fresh window. o: {code: 'now' | '1.2.1' | revision, set: [texts
-    or {path, value}]}. The scripts and their order come from that version's index.html. */
+    or {path, value}], build: 'offline'}. The scripts and their order come from that version's index.html. */
 export async function load(o = {}) {
-  const read = source(o.code), patches = process.env.SPEED_PLAIN ? [] : FASTER.concat(HOOKS);
+  const cut = o.build === 'offline' ? (await import(pathToFileURL(path.join(ROOT, 'tools', 'audio', 'single_subset.mjs')).href)).singleCut(ROOT) : null;
+  const read0 = source(o.code), read = cut ? (rel) => (rel.startsWith('data/') ? cut.transform(rel, read0(rel)) : read0(rel)) : read0, patches = process.env.SPEED_PLAIN ? [] : FASTER.concat(HOOKS);
   const ctx = { console, Math, Date, JSON, Object, Array, Number, String, Boolean, Error, Map, Set, WeakMap, Float64Array, Float32Array, Int32Array, Uint32Array, performance: globalThis.performance };
   ctx.window = ctx; ctx.globalThis = ctx;
   vm.createContext(ctx);
@@ -425,7 +428,7 @@ export function mixOf(txt) {
   return { v: 1, ex, goal: 'own', at: 1, asked: 0 };
 }
 if (process.argv[1] && process.argv[1].endsWith('speed.mjs')) {
-  const code = opt('code', 'now'), set = args.flatMap((a, i) => (a === '--set' ? [args[i + 1]] : [])), ES = await load({ code, set });
+  const code = opt('code', 'now'), set = args.flatMap((a, i) => (a === '--set' ? [args[i + 1]] : [])), ES = await load({ code, set, build: opt('build', null) });
   const N = +opt('players', 4), days = +opt('days', 28), kinds = opt('kinds', 'weak,average,verygood').split(','), jf = opt('json', null), t0 = Date.now(), all = [], next = opt('next', code === 'now' ? '0.9' : 'app');
   for (const kind of kinds) for (let li = +opt('from', 0); li < N; li++) {
     const p = simPlayer(ES, { kind: isNaN(+kind) ? kind : +kind, li, seed: opt('seed', 'speed'), learn: opt('learn', 'steady'), scatter: opt('scatter', null) === null ? undefined : +opt('scatter'), T: opt('T', null) === null ? undefined : +opt('T'), days, week: +opt('week', 7), minutes: +opt('minutes', 20), next: next === 'app' ? undefined : +next, mode: opt('mode', 'edge'), variants: opt('variants', null) ? JSON.parse(fs.readFileSync(opt('variants'), 'utf8')) : null, game: !args.includes('--no-game'),

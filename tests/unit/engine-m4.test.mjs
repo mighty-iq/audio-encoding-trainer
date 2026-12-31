@@ -61,7 +61,7 @@ export const tests = [
     assert.equal(p1.sc.answer.step, 'six', 'Repair first reaches six options');
     // two training days later (the dose tally) the typed top step enters
     const ck = lr.ctxKey('repair', false), dayA = new Date(now.t + DAY).toDateString(), dayB = new Date(now.t + 2 * DAY).toDateString();
-    lr.state.days.repair.push([dayA, 60, 0, 'edge'], [dayB, 60, 0, 'edge']); lr.state.lvl[ck].push([dayA, 1.4], [dayB, 1.5]);
+    lr.state.days.repair.push([dayA, 60, 0, 'edge'], [dayB, 60, 0, 'edge']); const l0 = lr.state.lvl[ck][lr.state.lvl[ck].length - 1][1]; lr.state.lvl[ck].push([dayA, l0 + 0.1], [dayB, l0 + 0.2]);   // the level held (1.3 P3 starts Repair higher)
     now.t += 3 * DAY;
     skilled(E, lr, 'repair', now);
     const p2 = playSet(E, lr, 'repair', now, { trials: 3, tag: 'r2' });

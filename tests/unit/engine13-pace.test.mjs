@@ -81,5 +81,31 @@ export const tests = [
     assert.ok(['accent', 'fast'].includes(pick()), 'not while the last answers do not hold');
     lr.state.cond['strange:' + third + ':x'] = { n: 20, acc: 0.8, at: T0 }; lr.state.recent.strange = Array(10).fill(1);
     assert.ok(['accent', 'fast', third].includes(pick()), 'a fourth waits for a wider variety');
+  } },
+  { name: 'P3: a dial never met starts at 0.7 of the player\'s standing on the dials met, shrunk by how sure that is; without data at the average player; live dials never', fn(ES, assert) {
+    const E = ES.engine, { lr } = fresh(E, 'share'), far = E.dialDef('far', 'dist'), set = (ex, id, z, k, n = 30) => { const d = E.dialDef(ex, id); lr.state.dials[ex + '.' + id] = { m: d.prior.m + d.dir * z * d.prior.s, s: k * d.prior.s, n, at: T0 }; };
+    assert.equal(lr.post('far', far).m, far.prior.m); assert.equal(lr.standing(), 0);
+    set('crowd', 'tmr', 1.5, 0.3); set('crowd', 'similar', 1.5, 0.3);
+    const w = 2 * (1 - 0.09), z = 0.7 * 1.5 * w / (w + 1), p = lr.post('far', far);
+    assert.ok(Math.abs((p.m - far.prior.m) * far.dir / far.prior.s - z) < 1e-9, 'start ' + p.m); assert.equal(p.n, 0); assert.equal(p.prior, true, 'still a dial not met');
+    assert.equal(p.s, far.prior.s, 'as wide as any start');
+    set('echo', 'snr', -9, 0.3, 4); assert.ok(Math.abs(lr.standing() - z) < 1e-9, 'fewer than 8 answers say nothing');
+    assert.ok(Math.abs(lr.startOf('far', far) - p.m) < 1e-9); assert.equal(lr.startOf('crowd', E.dialDef('crowd', 'talkers')), E.dialDef('crowd', 'talkers').prior.m, 'an exercise\'s own dials are not its start');
+    const live = (E.dials.crowd || []).find((d) => d.live); if (live) assert.equal(lr.post('crowd', live).m, live.prior.m);
+    set('crowd', 'tmr', -1.2, 0.3); set('crowd', 'similar', -1.2, 0.3); assert.ok(lr.standing() < -0.5, 'a weaker player starts easier');
+  } },
+  { name: 'P3: while every answer at the limit was right the estimates stay wide; the first miss ends it', fn(ES, assert) {
+    const E = ES.engine, climb = (ok) => { const { lr } = learnerWith(E, ['far'], T0, 'wide'); playSet(E, lr, 'far', { trials: 16, seed: 'w', focus: 'noise' }, ok); return lr.state.dials['far.noise']; }, d = E.dialDef('far', 'noise');
+    const all = climb(() => true), one = climb((t, k) => k !== 4), move = (r) => d.dir * (r.m - d.prior.m) / d.prior.s;
+    assert.ok(all.s > 0.6 * d.prior.s, 'wide: ' + all.s / d.prior.s); assert.ok(one.s < all.s, 'narrower after a miss');
+    const was = E.model.wide; E.model.wide = 0; const slow = climb(() => true); E.model.wide = was;
+    assert.ok(move(all) > move(slow) + 0.3, 'climbs faster: ' + move(all) + ' against ' + move(slow));
+  } },
+  { name: 'P3, K9: on the first two days a held step stops at the average level, or at the player\'s start by the other exercises where that is harder', fn(ES, assert) {
+    const E = ES.engine, top = (z) => { const { lr } = fresh(E, 'cap'); if (z) ['far.noise', 'far.dist', 'echo.snr', 'repair.gap'].forEach((k) => { const [ex, id] = k.split('.'), d = E.dialDef(ex, id); lr.state.dials[k] = { m: d.prior.m + d.dir * z * d.prior.s, s: 0.3 * d.prior.s, n: 60, at: T0 }; });
+      let mx = 0; for (let i = 0; i < 3; i++) playSet(E, lr, 'crowd', { trials: 16, seed: 'c' + i, focus: 'similar' }).out.forEach((t) => { if (!t.setting.warmup && !t.setting.anchor) mx = Math.max(mx, t.setting.dials.similar); }); return mx; };
+    const m = Math.floor(E.dialDef('crowd', 'similar').prior.m);
+    assert.equal(top(0), m, 'a beginner, whatever the answers of the day'); assert.equal(top(-1.2), m, 'never below the average level');
+    assert.ok(top(2.2) > m, 'a strong player starts higher');
   } }
 ];

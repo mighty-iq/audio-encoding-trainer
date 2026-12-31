@@ -599,6 +599,15 @@
     var today = E.dose.dayOf ? E.dose.dayOf(lr) : E.dose.dayKey(lr.clock());
     return E.dose.trainingDays(lr, ex, 1).filter(function (d) { return d !== today; }).length < 2;
   }
+  /* RV11-play P1: on a player's first two training days of the exercise a held step goes no further than the average
+     player's level (a beginner's first Crowd sets are not held at the near-twin step, nor Repair's at "fading out"); since
+     1.3 (P3, K9) no further than where this player starts by the other exercises, where that is harder. The first two days
+     over: null. */
+  function earlyCap(lr, ex, d) {
+    if (E.stage.isLive(d) || !earlyDays(lr, ex)) return null;
+    var own = lr.startOf ? lr.startOf(ex, d) : d.prior.m, at = d.dir * (own - d.prior.m) > 0 ? own : d.prior.m;
+    return d.kind === 'ord' ? Math.max(d.min, Math.floor(at)) : towardEasy(d, at);
+  }
   // RV11-play P1: a blocked set steps its held condition one step easier after 4 misses in its last 6 trials
   var STEP_DOWN = { misses: 4, of: 6 };
   // 1.2: the highest accuracy an anchor or warm-up with an event is planned at (its event cost added to 0.9 or 0.85)
@@ -626,9 +635,8 @@
     // first moving step (3 dB, ±20 %) and the level dial pays for it inside the run (decideRun)
     if (run.level !== null && S.isLive(chosen.d) && run.level <= chosen.d.min) run.level = chosen.d.min + 1;
     if (set.forcedKind && S.liveId(chosen.d) === sched.forceKind) run.entering = true;
-    // RV11-play P1: on a player's first two training days of the exercise a held step goes no further than the dial's
-    // prior mean (a beginner's first Crowd sets are not held at the near-twin step, nor Repair's at "fading out")
-    if (run.level !== null && !S.isLive(chosen.d) && earlyDays(lr, ex)) { var capL = Math.max(chosen.d.min, Math.floor(chosen.d.prior.m)); if (run.level > capL) run.level = capL; }
+    var capL = run.level !== null ? earlyCap(lr, ex, chosen.d) : null;
+    if (capL !== null && run.level > capL) run.level = capL;
     var cnd = S.condOf(ex, run.dial, run.level !== null ? run.level : chosen.dials[run.dial], family);
     var stg = set.forcedKind && S.liveId(chosen.d) === sched.forceKind ? 'blocked' : S.stageFor(set, cnd);
     run.len = Math.max(S.runLength(stg, cnd, rng), set.newFamilyBlock || 0);
