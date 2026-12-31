@@ -21,6 +21,8 @@
       one set in five without surprises has one too, at rate 0, so the mark never tells which). Path and Free sets, the
       daily minute, weekly sets, yardsticks and check sets have none, so they show no mark, no stop and no Pause stop. */
   function evPlanned(set) { return !!(set && !set.demo && set.sc && set.sc.set && set.sc.set.ev); }
+  function noun(n) { return ES.ui.sessionInfo.noun(cur && cur.set ? cur.set.exId : '', n); }
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
   function onScreen(set) {
     var st = cur && cur.view && typeof cur.view.state === 'function' ? cur.view.state() : '';
     return Math.max(1, Math.min(set.results.length + (/^(feedback|example|done)$/.test(st) ? 0 : 1), set.n));
@@ -29,7 +31,7 @@
     U.clear(ol);
     var n = set.n, at = onScreen(set), done = at - 1, h1 = cur && cur.h1;   // the screen's heading for screen readers (RV A4)
     if (cur && cur.practice) {                        // a practice board is not a trial of the set (FRESH-B L7)
-      ol.setAttribute('aria-label', 'Practice, before trial 1 of ' + n);
+      ol.setAttribute('aria-label', 'Practice, before ' + noun(1) + ' 1 of ' + n);
       if (h1) h1.textContent = (cur.name || '') + ', practice';
       for (var j = 0; j < Math.min(n, 30); j++) ol.appendChild(U.el('li'));
       return;
@@ -39,13 +41,13 @@
     var SU = ES.ui.surprise, sp = evPlanned(set) && SU && typeof SU.active === 'function' && SU.active(set.exId) ? (SU.mode() === 'full' ? 'Full' : 'Soft') : '';
     // fixT12 (FRESH-12b M4): a set that plays Storm says so in the bar, like the surprises mark
     var storm = !!(cur && cur.storm), wild = !!(set.plan && set.plan.kind === 'wild');
-    ol.setAttribute('aria-label', 'Trial ' + at + ' of ' + n + (wild ? ', Wild Night' : '') + (storm ? ', Storm' : '') + (sp ? ', surprises on (' + sp + ')' : ''));
+    ol.setAttribute('aria-label', cap(noun(1)) + ' ' + at + ' of ' + n + (wild ? ', Wild Night' : '') + (storm ? ', Storm' : '') + (sp ? ', surprises on (' + sp + ')' : ''));
     // RV11-a11y M1: the heading carries the trial's condition, as the label above the prompt shows it
-    if (h1) h1.textContent = (cur.name || '') + ', trial ' + at + ' of ' + n + (cur.cue ? ': ' + cur.cue.label + (cur.cue.run ? ', ' + cur.cue.run.n + ' of ' + cur.cue.run.len + ' in a row' : '') : '');
+    if (h1) h1.textContent = (cur.name || '') + ', ' + noun(1) + ' ' + at + ' of ' + n + (cur.cue ? ': ' + cur.cue.label + (cur.cue.run ? ', ' + cur.cue.run.n + ' of ' + cur.cue.run.len + ' in a row' : '') : '');
     if (n > 30) ol.appendChild(U.el('li', { class: 'dots-count mono' }, at + '/' + n));
     else for (var i = 0; i < n; i++) ol.appendChild(U.el('li', { class: i < done ? 'is-done' : i === done ? 'is-now' : '' }));
     if (wild) ol.appendChild(U.el('li', { class: 'dots-tag mono', 'aria-hidden': 'true', title: set.plan.title || 'Wild Night', 'data-wild-on': '' }, 'Wild Night'));
-    if (storm) ol.appendChild(U.el('li', { class: 'dots-tag mono', 'aria-hidden': 'true', title: 'Storm: everything at once; these trials never move your levels', 'data-storm-on': '' }, 'Storm'));
+    if (storm) ol.appendChild(U.el('li', { class: 'dots-tag mono', 'aria-hidden': 'true', title: 'Storm: everything at once; these answers never move your levels', 'data-storm-on': '' }, 'Storm'));
     if (sp) ol.appendChild(U.el('li', { class: 'dots-tag mono', 'aria-hidden': 'true', title: 'Surprises on: ' + sp, 'data-surprises-on': sp }, 'Surprises'));
   }
   /** The level in the bar: the dial's name shortens first, its value only when it alone is too long for the bar,
@@ -117,7 +119,11 @@
 
     var packsOk = false;
     if (info.view === 'custom' && typeof info.custom === 'function') {
-      withPacks(function custom() { if (cur && !cur.aborted && !held(custom)) runCustom(host, set, info); });
+      withPacks(function custom() {
+        if (!cur || cur.aborted || held(custom)) return;
+        if (!set.results.length && !set.introShown && ruleOf(set)) { intro(set, custom); return; }
+        runCustom(host, set, info);
+      });
       return;
     }
     loop();
@@ -125,7 +131,8 @@
     /** The set's sounds, once per mount, before anything plays (plan D1); a failure offers Try again or Skip. */
     function withPacks(then) {
       if (packsOk || !ES.ui.packGate) { packsOk = true; then(); return; }
-      var g = ES.ui.packGate.run(host, set, { name: set.plan.title || info.name, onSkip: function () { if (cur && !cur.aborted) sess.endSetEarly({ reason: 'sounds' }); } });
+      var g = ES.ui.packGate.run(host, set, { name: set.plan.title || info.name, onSkip: function () { if (cur && !cur.aborted) sess.endSetEarly({ reason: 'sounds' }); },
+        onPresent: function () { sess.usePresent(); } });
       cur.gate = g;
       g.done.then(function (r) {
         if (cur) cur.gate = null;
@@ -144,7 +151,7 @@
       if (set.results.length >= set.n) { sess.finishSet(); return; }
       cur.view = null; cur.cue = null;                             // the trial before has ended: the next one is on screen
       paintDots(dots, set);
-      if (!set.results.length && !set.introShown && introOf(set)) { intro(set); return; }
+      if (!set.results.length && !set.introShown && introOf(set)) { intro(set, loop); return; }
       var trial = null, err = null;
       try { trial = sess.makeTrial(); } catch (e) { err = e; reportErr(e); }
       if (!trial && !err) { sess.finishSet(); return; }          // the engine says the set is complete
@@ -178,6 +185,8 @@
             try { if (typeof v.dropEvents === 'function') v.dropEvents(); } catch (e) { reportErr(e); }
           } });
         },
+        // 1.3 K20: after a right answer the next trial is drawn and its sound made while the player reads "Right"
+        onWait: function () { var t = null; try { t = sess.drawAhead(); } catch (e) { reportErr(e); } if (t && ES.ui.trialView.early) ES.ui.trialView.early(t); },
         onTense: function (v, t) { sess.tense(t, v); } });
       cur.view = view;
       view.done.then(function (out) {
@@ -203,23 +212,30 @@
       view.done.then(function (out) { if (!cur || cur.aborted || (out && out.aborted)) return; loop(); });
       return true;
     }
-    /** What to say before a set starts: an overnight check or fresh-ears set (plan.text), and the set's answer format
+    /** U4: back after two weeks or more away from the app, each exercise says its rule once more before its first trial
+        (ES.ui.sessionInfo.ruleDue). */
+    function ruleOf(s) {
+      if (s.ruleDue === undefined) s.ruleDue = !s.demo && ES.ui.sessionInfo.ruleDue(s.exId, sess.state());
+      return s.ruleDue ? { eyebrow: 'How ' + info.name + ' goes', lines: [ES.ui.sessionInfo.RULES[s.exId]], seen: null, rule: true } : null;
+    }
+    /** What to say before a set starts: the rule after a long time away, an overnight check or fresh-ears set (plan.text), and the set's answer format
         (1.1 M4: a "Type it" round; six choices the first time). */
     function introOf(s) {
-      var p = s.plan || {}, out = null;
-      if (p.text) out = { eyebrow: p.kind === 'fresh' ? 'Fresh ears' : p.kind === 'overnight' ? 'Overnight check' : 'This set', lines: [p.text], seen: null };
+      var p = s.plan || {}, out = ruleOf(s), rule = !!out;
+      if (p.text && !rule) out = { eyebrow: p.kind === 'fresh' ? 'A gentle start' : p.kind === 'overnight' ? 'Morning check' : 'This set', lines: [p.text], seen: null };
+      else if (p.text) out.lines.push(p.text);
       var a = ES.ui.answerBox && ES.ui.answerBox.intro ? ES.ui.answerBox.intro(s.exId, p.answer, s.sc && s.sc.answer) : null;
       if (a) { out = out || { eyebrow: a.eyebrow, lines: [], seen: null }; out.lines.push(a.text); out.seen = a.seen; out.answer = p.answer.mode === 'type' ? 'type' : 'six'; }
       return out;
     }
     /** Say what this set is before it starts (static; no sound yet). */
-    function intro(s) {
+    function intro(s, then) {
       var it = introOf(s);
       U.clear(host);
-      host.appendChild(U.el('div', { class: 'tut-card card set-intro', 'data-set-intro': it.answer || '' }, [
+      host.appendChild(U.el('div', { class: 'tut-card card set-intro', 'data-set-intro': it.answer || '', 'data-rule': it.rule ? s.exId : null }, [
         U.el('p', { class: 'eyebrow mono' }, it.eyebrow)].concat(it.lines.map(function (t, i) { return U.el('p', { class: i ? 'set-intro-more' : 'tut-text' }, t); }), [
         U.el('p', { class: 'tut-next' }, 'Next: tap Start, then listen.'),
-        ES.ui.button('Start', { kind: 'primary', wide: true, attrs: { 'data-intro-start': '' }, onClick: function () { s.introShown = true; if (it.seen) it.seen(); loop(); } })
+        ES.ui.button('Start', { kind: 'primary', wide: true, attrs: { 'data-intro-start': '' }, onClick: function () { s.introShown = true; if (it.seen) it.seen(); then(); } })
       ])));
     }
     function reportErr(e) {
@@ -264,10 +280,10 @@
     // RV12-play M6, FRESH-12 M5 (fixE12): the stop is in Pause too, the control a startled player reaches for at once
     var SU = ES.ui.surprise, canStop = !set.demo && !set.evStopped && evPlanned(set) && !!(SU && typeof SU.active === 'function' && SU.active(set.exId));
     var h = ES.ui.sheet({ title: 'Paused', cls: 'sheet-pause', body: function (b) {
-      b.appendChild(U.el('p', null, cur.view && cur.view.isListen ? 'Listen-only sentences after trial ' + set.results.length + ' of ' + n +
+      b.appendChild(U.el('p', null, cur.view && cur.view.isListen ? 'Sentences to listen to, after ' + noun(1) + ' ' + set.results.length + ' of ' + n +
         '. What you heard so far counts; nothing is lost while you pause.' : cur.practice ? 'A practice board: it does not count. Nothing is lost while you pause.'
-        : 'Trial ' + i + ' of ' + n + ' in this set. Nothing is lost while you pause.'));
-      if (canStop) b.appendChild(U.el('p', { class: 'hint', 'data-pause-stop-note': '' }, 'Stop surprises ends them for the rest of this session; this trial goes on without the surprise.'));
+        : cap(noun(1)) + ' ' + i + ' of ' + n + ' in this set. Nothing is lost while you pause.'));
+      if (canStop) b.appendChild(U.el('p', { class: 'hint', 'data-pause-stop-note': '' }, 'Stop surprises ends them for the rest of this session; this ' + noun(1) + ' goes on without the surprise.'));
     }, actions: [
       canStop ? { label: 'Stop surprises', value: 'stop-surprises', attrs: { 'data-pause-stop-surprises': '' } } : null,
       { label: 'End set', value: 'end', attrs: { 'data-end-set': '' } },
@@ -294,7 +310,7 @@
     ES.core.clock.pause('menu');
     var hasTut = !!(info.tutorial && info.tutorial.steps && info.tutorial.steps.length);
     var acts = [hasTut ? { label: 'Replay the tutorial', value: 'tutorial' } : null,
-      { label: fromPause ? 'Resume' : 'Back to the trial', kind: 'primary', value: 'resume' }].filter(Boolean);
+      { label: fromPause ? 'Resume' : 'Back to the set', kind: 'primary', value: 'resume' }].filter(Boolean);
     function after(v) {
       ES.core.clock.resume('menu');
       if (!cur) return;

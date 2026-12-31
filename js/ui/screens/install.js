@@ -57,6 +57,14 @@
         : (e.protocol === 'file:' ? 'This copy is a single file and already works without internet.' : 'This copy is a single file, opened from the web: downloaded, it works without internet.') +
           ' The web version installs as an app: open its address in your phone’s browser.'), addressRow()];
     }
+    if (I().macSafari(e)) {
+      return [steps([
+        ['In the menu bar choose ', b('File › Add to Dock'), ', or press Share in Safari’s toolbar and choose ', b('Add to Dock'), '.'],
+        ['Press ', b('Add'), '.'],
+        'Open Earshot from the Dock once while you are online and give it a minute: it saves itself for use without internet.']),
+        para('This needs macOS 14 or later. On an older Mac, Earshot plays the same on this page.', 'hint'),
+        para('Already added? Open it from the Dock.', 'hint')].concat(phoneToo());
+    }
     return (ph ? [para(['Open your browser’s menu (the three dots) and choose ', b('Install app'), ', ', b('Install'), ' or ', b('Add to Home screen'), ', whichever it has (in Edge: Add to phone).' +
         (I().menuOnly(e) ? '' : ' When the browser offers it by itself, an Install button appears here.')])]
       : [para('When your browser offers it, an Install button appears here; Chrome and Edge also have one at the end of the address bar. A browser that cannot install web apps plays the same Earshot on this page.')])
@@ -64,25 +72,26 @@
   }
   function phoneToo() { return [para('To have it on your phone, open this address in the phone’s browser:', 'app-phone'), addressRow()]; }
 
-  // ---- iPhone and iPad: the app has a record of its own ----
+  // ---- iPhone, iPad and Safari on a Mac: the app has a record of its own ----
   function movePart(e, k) {
-    if (!I().ios(e) || (k !== 'ios' && k !== 'installed')) return null;
+    var mac = I().macSafari(e);
+    if (!I().ownRecord(e) || (k !== 'ios' && k !== 'installed' && !mac) || (mac && k !== 'menu' && k !== 'installed')) return null;
     var D = ES.ui.settingsData, own = 'Voices you recorded yourself do not move.';
     if (k === 'installed') {
       return [para('This app keeps its own progress, apart from Safari and other browsers. To bring over what you did there:'), steps([
-        ['Open Earshot in the browser you used before (Safari, for most): ', b('Settings › Your data › Export backup'), '. Save the file or copy the text.'],
+        ['Open Earshot in ' + (mac ? 'Safari' : 'the browser you used before (Safari, for most)') + ': ', b('Settings › Your data › Export backup'), '. Save the file or copy the text.'],
         ['Come back here and import it.', U.el('span', { class: 'app-act' }, ES.ui.button('Import backup', { small: true, attrs: { 'data-app-import': '' }, onClick: function () { D.importBackup(); } }))]]),
         para('The backup is added to what is already here. Where you trained the same thing in both, your newer levels count once there is half as much practice behind them; until then the older ones do. ' + own, 'hint')];
     }
     var safari = !/\b(?:CriOS|FxiOS|EdgiOS|OPiOS|OPT|DuckDuckGo)\b/.test(e.ua || ''), some = I().carries();
-    return [para('On iPhone and iPad the app keeps its own progress, apart from the browser. ' + (some ? 'Yours stays here until you carry it over:' : 'You have none to move yet, so add the app now and train there.')),
+    return [para((mac ? 'In the Dock' : 'On iPhone and iPad') + ' the app keeps its own progress, apart from the browser. ' + (some ? 'Yours stays here until you carry it over:' : 'You have none to move yet, so add the app now and train there.')),
       some && ES.ui.session && ES.ui.session.active() ? para('You have a session open. Finish it first: a backup carries what is done, not a set in the middle.') : null,
       some ? steps([
         ['Export a backup here. Save the file or copy its text.', U.el('span', { class: 'app-act' }, ES.ui.button('Export backup', { small: true, attrs: { 'data-app-export': '' }, onClick: function () { D.exportBackup(); } }))],
-        'Add Earshot to your home screen (the steps are below) and open it from there.',
+        mac ? 'Add Earshot to the Dock (the steps are below) and open it from there.' : 'Add Earshot to your home screen (the steps are below) and open it from there.',
         ['In the app: ', b('Settings › Your data › Import backup'), '. Choose the file or paste the text.']]) : null,
       some ? para(own, 'hint') : null,
-      safari ? para('Worth doing: Safari can delete what a website saved after 7 days without a visit. Apps on the home screen are exempt.', 'hint') : null];
+      safari && !mac ? para('Worth doing: Safari can delete what a website saved after 7 days without a visit. Apps on the home screen are exempt.', 'hint') : null];
   }
 
   // ---- Without internet ----

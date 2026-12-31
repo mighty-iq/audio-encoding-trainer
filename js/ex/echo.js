@@ -172,7 +172,7 @@
       { kind: 'practice', force: { dials: { snr: 9, details: 0, rate: 0, delay: 1 }, answerAt: [2, 0, 3] },
         text: 'The place is louder now, and the wait is ' + lv('delay', 1, '3 s') + '.' },
       { kind: 'caption', minMs: 3500, then: 'tap',
-        text: 'From here the noise, the number of details, the speed and the wait adapt to you, always near your edge. After a miss the message plays again with its words on screen.' }
+        text: 'From here the noise, the number of details, the speed and the wait adapt to you, always near your limit. After a miss the message plays again with its words on screen.' }
     ];
   }
   M.tutorial = {};

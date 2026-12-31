@@ -111,7 +111,7 @@
     var cnt = counts(slots), cap0 = caption(sp, cnt);
     // RV12-play L4: the group's name gives the spans; the visible caption is its content, read once
     var aria = sp.map(function (s) { return (KIND[s.kind] || s.kind) + ' from ' + U.round(s.at, 1) + ' to ' + U.round(s.end, 1) + ' seconds'; }).join('; ');
-    return U.el('figure', { class: 'ev-strip', 'data-ev-strip': '', role: 'group', 'aria-label': 'Timeline of the trial: ' + aria }, [
+    return U.el('figure', { class: 'ev-strip', 'data-ev-strip': '', role: 'group', 'aria-label': 'Timeline of this sound: ' + aria }, [
       track, U.el('figcaption', { class: 'hint ev-cap', 'data-ev-cap': '' }, cap0)]);
   }
 

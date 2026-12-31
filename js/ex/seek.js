@@ -112,7 +112,9 @@
       try { lab = ES.lab && typeof ES.lab.context === 'function' ? ES.lab.context() : ES.lab && typeof ES.lab.forPlanner === 'function' ? ES.lab.forPlanner() : null; } catch (e) { lab = null; }
       sc = E().flow.start('seek', { mode: settings.mode || 'edge', seed: (S ? S.id : 'seek') + ':' + (set.index || 0), headphones: !!settings.headphones, kind: plan.kind,
         hint: plan.hint, avoidVoices: plan.avoidVoices, daysAway: plan.daysAway, lab: lab, trials: mode === 'search' ? set.n : Math.max(1, nS), pin: plan.pin, focus: plan.focus,
-        role: plan.role, check: plan.check === true ? true : undefined, family: typeof plan.family === 'string' ? plan.family : undefined });   // 1.1 planner (B1)
+        role: plan.role, check: plan.check === true ? true : undefined, family: typeof plan.family === 'string' ? plan.family : undefined,   // 1.1 planner (B1)
+        packs: plan.packs === 'first' || plan.packs === 'all' || plan.packs === 'present' ? plan.packs : undefined,
+        challenge: !(S && S.kind) && settings.challenge === 'hard' ? 'hard' : undefined });      // 1.3 P7 (K8)
       if (typeof api.flow === 'function') api.flow(sc); else set.sc = sc;   // the set's log entry comes from flow.end
     }
     var learn = !(sc && sc.learn === false), recentTV = [];
@@ -231,19 +233,21 @@
   function tallyOf(index) { var k = setKey(index); return tally[k] = tally[k] || { n: 0, found: 0, named: 0, both: 0, tb: 0, tf: 0, te: [], ty: null }; }
   var MARKS = [0, -3, -6, -9, -12, -15, -18];
   if (ES.hooks && typeof ES.hooks.on === 'function') {
+    // 1.3: lines for the three the screen has room for, the Trace's tally first (K8)
     ES.hooks.on('results:news', function (p) {
-      var t = p && p.exId === 'seek' && !p.done ? tally[setKey(p.index)] : null, el = p && p.el, u = U();
-      if (!t || !el) return;
+      var t = p && p.exId === 'seek' && !p.done && Array.isArray(p.lines) ? tally[setKey(p.index)] : null, own = [];
+      if (!t) return;
       if (t.tb && TR()) {
         var st = traceState(), err = t.te.length ? t.te.reduce(function (a, x) { return a + x; }, 0) / t.te.length : null;
-        el.appendChild(u.el('p', { class: 'hint', 'data-seek-trace-tally': '' }, 'Trace: finished ' + t.tf + ' of ' + t.tb + (t.tb === 1 ? ' board' : ' boards') +
-          (err !== null ? ' · on average ' + fmtM(Math.round(err * 100) / 100) + ' from the path' : '') + ' · next: ' + voice(st.ceil) + ' on the path.'));
-        if (t.stall) el.appendChild(u.el('p', { class: 'hint', 'data-seek-stall': '' }, 'Your lowest level has held for ' + t.stall.boards + ' boards, so the next ' + t.stall.ease + ' boards ' +
-          (t.stall.how === 'corner' ? 'have one corner fewer' : 'widen the band where the voice clears') + ' at this level. Then the boards are as before.'));
-        if (st.weeks.on) el.appendChild(u.el('p', { class: 'hint', 'data-seek-weeks': '' }, weekLine(st)));
+        own.push({ kind: 'seek', attrs: { 'data-seek-trace-tally': '' }, text: 'Trace: ' + t.tf + ' of ' + t.tb + (t.tb === 1 ? ' board' : ' boards') + ' finished' +
+          (err !== null ? ', on average ' + fmtM(Math.round(err * 100) / 100) + ' from the path' : '') + '. Next: ' + voice(st.ceil) + ' on the path.' });
+        if (t.stall) own.push({ kind: 'seek', attrs: { 'data-seek-stall': '' }, text: 'Your lowest level has held for ' + t.stall.boards + ' boards, so the next ' + t.stall.ease + ' boards ' +
+          (t.stall.how === 'corner' ? 'have one corner fewer' : 'widen the band where the voice clears') + ' at this level. Then the boards are as before.' });
       }
-      if (t.n) el.appendChild(u.el('p', { class: 'hint', 'data-seek-tally': '' }, (t.tb ? 'Search: ' : 'A scene counts when both are right. ') + 'Found the spot in ' + t.found + ' of ' + t.n +
-        ' · named the word in ' + t.named + ' of ' + t.n + ' · both in ' + t.both + '.'));
+      if (t.n) own.push({ kind: 'seek', attrs: { 'data-seek-tally': '' }, text: (t.tb ? 'Search: ' : 'A scene counts when both are right. ') + 'Found the spot in ' + t.found + ' of ' + t.n +
+        ', named the word in ' + t.named + ' of ' + t.n + ', both in ' + t.both + '.' });
+      p.lines.unshift.apply(p.lines, own);
+      if (t.tb && TR() && st.weeks.on) p.lines.push({ kind: 'seek', attrs: { 'data-seek-weeks': '' }, text: weekLine(st) });
     });
     // between sets: Seek time for Seek weeks, the record's copy in the log entry (kept when the learner is reloaded),
     // and a milestone when the set reached a new round level (shown with the Chimera invitation on Results)
@@ -325,7 +329,7 @@
       var st = traceState(), w = st.weeks, S = ES.ui.session, busy = !!(ES.ui.inSet || (S && S.active && S.active()));
       u.clear(box);
       box.appendChild(u.el('h3', { class: 'help-h' }, 'Seek weeks (optional)'));
-      box.appendChild(u.el('p', null, 'For players who want to test this bet at a dose nearer the study’s: pick a weekly amount and play Seek sittings of mostly tracing whenever you like. Weekly totals only: a short week loses nothing.'));
+      box.appendChild(u.el('p', null, 'For players who want to test this bet at a dose nearer the study’s: pick a weekly amount and play long Seek sessions, mostly tracing, whenever you like. Weekly totals only: a short week loses nothing.'));
       if (!w.on) { box.appendChild(ES.ui.button('Start Seek weeks', { kind: 'secondary', attrs: { 'data-seek-weeks': 'on' }, onClick: function () { setWeeks(function (x) { x.on = true; x.since = U().dayKey(Date.now()); }); draw(); } })); return; }
       box.appendChild(u.el('p', { class: 'mono', 'data-seek-weeks-line': '' }, weekLine(st)));
       box.appendChild(u.el('div', { class: 'row-buttons', role: 'group', 'aria-label': 'Seek a week' }, [[60, '1 h a week'], [120, '2 h a week'], [210, '3.5 h a week (the study’s goal)']].map(function (g) {
@@ -333,13 +337,14 @@
           onClick: function () { setWeeks(function (x) { x.goal = g[0]; }); draw(); } });
       })));
       var n = SITTING[w.goal] || 6;
-      if (busy) box.appendChild(u.el('p', { class: 'hint' }, 'Start a Seek sitting from Exercises when no session is running.'));
-      else box.appendChild(ES.ui.button('Start a Seek sitting (about ' + sittingMin(n) + ' minutes)', { kind: 'primary', attrs: { 'data-seek-sitting': '' }, onClick: function () { sitting(n); } }));
+      if (busy) box.appendChild(u.el('p', { class: 'hint' }, 'Start a long Seek session from here when no session is running.'));
+      else box.appendChild(ES.ui.button('Start a long Seek session (about ' + sittingMin(n) + ' minutes)', { kind: 'primary', attrs: { 'data-seek-sitting': '' }, onClick: function () { sitting(n); } }));
       box.appendChild(ES.ui.button('Stop Seek weeks', { small: true, kind: 'ghost', attrs: { 'data-seek-weeks': 'off' }, onClick: function () { setWeeks(function (x) { x.on = false; }); draw(); } }));
     }
     draw();
     el.appendChild(box);
   }
+  function off() { var X = E().mix; try { return !!X && X.state(X.of((ES.core.store.peek('profile') || {}).settings || {}), 'seek') === 'off'; } catch (e) { return false; } }
   function sitting(n) {
     var S = ES.ui.session;
     if (!S || typeof S.start !== 'function') return false;
@@ -348,17 +353,18 @@
     try { if (ES.ui.sound && ES.ui.sound.unlock) ES.ui.sound.unlock(); } catch (e) { /* sound unlocks on the next tap */ }
     var sets = [];
     for (var i = 0; i < n; i++) sets.push({ exId: 'seek', trials: (E().dialMeta.seek || {}).setTrials || 6, kind: 'normal', role: 'edge', board: 'mix', sitting: true });
-    S.start({ sets: sets, kind: 'seek-sitting', title: 'Seek sitting' });
+    S.start({ sets: sets, kind: 'seek-sitting', title: 'Long Seek session' });
     return true;
   }
-  /** A Home card while Seek weeks are on (null otherwise): this week's Seek and a button for a sitting. */
+  /** A Home card while Seek weeks are on and Seek is not Off in the mix (null otherwise: the weeks rest while it is off,
+      contracts 2.5): this week's Seek and a button for a long session. */
   M.homeCard = function () {
     if (!TR() || !TV()) return null;
     var st = traceState(), u = U();
-    if (!st.weeks.on) return null;
+    if (!st.weeks.on || off()) return null;
     var n = SITTING[st.weeks.goal] || 6;
     return u.el('div', { class: 'card home-card', 'data-seek-weeks-card': '' }, [u.el('h2', { class: 'h-small' }, 'Seek weeks'), u.el('p', null, weekLine(st).replace(/^Seek weeks: /, '')),
-      ES.ui.button('Start a Seek sitting', { kind: 'primary', small: true, onClick: function () { sitting(n); } })]);
+      ES.ui.button('Start a long Seek session', { kind: 'primary', small: true, onClick: function () { sitting(n); } })]);
   };
   /** Seek's skill meter (plan D8): tracking error in m, lower is better; yardstick boards apart from the ratchet. */
   M.meter = function () { var T = TR(); return T ? Object.assign({ name: 'Tracking error', unit: 'm', lowerBetter: true }, T.meter(traceState())) : null; };
