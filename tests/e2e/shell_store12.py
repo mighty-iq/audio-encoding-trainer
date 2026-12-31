@@ -1,6 +1,6 @@
 """Store v3 in the browser (1.2; CONTRACTS-v1.2 §0, §2.4; brief shell12 acceptance): the save the 1.1.0 release wrote
 for a simulated player (tests/unit/core-save110.json, made by tests/e2e/make_save110.py) opens in this build without
-loss (profile 2, learner, log and trials 3, surprises off, nothing rewritten on load) and plays on; then two tabs of
+loss (since 1.3: profile 3, learner, log and trials 4, surprises off, nothing rewritten on load) and plays on; then two tabs of
 one browser change the new fields at the same moment, three times, and both end with every change (js/core/store.js:
 two tabs writing at once; the rules: tests/unit/core.tabs.test.mjs)."""
 import json
@@ -25,7 +25,7 @@ def run(h):
     st = pg.evaluate("ES.core.store.status()")
     c.ok(st['saved'] and not st['readOnly'] and not st['newerVersion'], '1.1.0 save: opens writable', st)
     v = pg.evaluate("['profile', 'learner', 'log', 'trials', 'game'].map(k => ES.core.store.get(k).v)")
-    c.eq(v[:4], [2, 3, 3, 3], '1.1.0 save: profile 2, learner, log and trials 3')
+    c.eq(v[:4], [3, 4, 4, 4], '1.1.0 save: profile 3, learner, log and trials 4 (store v4)')
     raw = pg.evaluate("(keys) => keys.map(k => localStorage.getItem(k))", list(SAVE.keys()))
     c.ok(raw == list(SAVE.values()), '1.1.0 save: nothing rewritten on load')
     p = pg.evaluate("ES.core.store.get('profile')")

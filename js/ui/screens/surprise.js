@@ -26,12 +26,13 @@
   /** Where surprises come (RV12-claims C12-03, C12-07; DECISIONS 2026-12-17 17:37 UTC): training sets in the modes
       that schedule them, the Lab's two check-ins made for them, never tutorials or the daily minute. */
   var WHERE = 'Where: training sets (not in Path or Free mode) and two Lab check-ins that say so first; never in tutorials or the daily minute.';
-  /** The unlock rule as the engine has it (events.js ready(): the family's head exercise has three training days, and
-      a week has passed since the first session; C12-06). */
+  /** The unlock rule as the engine has it (events.js ready(): one of the family's exercises that are on in the player's
+      mix has three training days, and a week has passed since the first session; C12-06, 1.3 X6). */
   function waitLine(f) {
-    var head = f.id === 'far' ? 'Far' : 'Crowd';
-    return (f.id === 'far' ? 'Far opens' : f.name + ' open') + ' after three training days in ' + head + ', once a week has passed since your first session' +
-      (f.days != null ? ' (' + Math.min(f.days, 3) + ' of 3 days in ' + head + ' so far)' : '') + '.';
+    var ns = f.names && f.names.length ? f.names : [f.id === 'far' ? 'Far' : 'Crowd'];
+    return (f.id === 'far' ? 'Far opens' : f.name + ' open') + ' after three training days in ' +
+      (ns.length > 1 ? 'one of them (' + ns.slice(0, -1).join(', ') + ' or ' + ns[ns.length - 1] + ')' : ns[0]) + ', once a week has passed since your first session' +
+      (f.days != null ? ' (' + Math.min(f.days, 3) + ' of 3 days' + (ns.length > 1 && f.head ? ' in ' + f.head : '') + ' so far)' : '') + '.';
   }
 
   // ---- the steps
