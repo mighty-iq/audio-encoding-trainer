@@ -152,6 +152,17 @@ export const tests = {
       assert.equal(X.importJson(text).kind, 'pooled');
     });
   },
+  'pooled format, 1.3: sessions a week by mix, sets on Hard and aimed sets; a mix text of another shape stays out'(ES, assert) {
+    return ES.core.store.init({ force: true }).then(() => {
+      seed(ES);
+      ES.core.store.update('log', (r) => { ['more:crowd;off:seek', 'more:crowd;off:seek', '', 'call me at home'].forEach((mix, i) => r.sessions.push({ id: 'm' + i, start: T0 + (i + 1) * 3600000,
+        end: T0 + (i + 1) * 3600000 + 60000, activeMs: 60000, mode: 'edge', plan: 1, mix, sets: [{ ex: 'crowd', n: 9, correct: 6, challenge: 'hard' }, { ex: 'far', n: 9, correct: 6, kind: 'aim' }] })); });
+      const o = ES.lab.exporter.pooled({}), w = o.obj.training[0];
+      assert.deepEqual(w.mix, { 'more:crowd;off:seek': 2, '': 1 });
+      assert.equal(w.hard, 4); assert.equal(w.aimed, 4);
+      assert.ok(!o.text.includes('home'));
+    });
+  },
   'display values match the units of each probe'(ES, assert) {
     const X = ES.lab.exporter;
     const plain = (s) => s.replace(/\u00a0/g, ' ');   // dB comes from ES.core.util.fmtDb (no-break space since RV P13)
