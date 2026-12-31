@@ -412,6 +412,7 @@
   };
   SC.SCHEMAS.profile.v = 3;
   SC.SCHEMAS.learner.v = 4; SC.SCHEMAS.log.v = 4; SC.SCHEMAS.trials.v = 4;
+  ['learner', 'log', 'trials'].forEach(function (key) { SC.MIGRATIONS[key][3] = function (rec) { rec.v = 4; return rec; }; });
 
   /* B-08 (one budget over three years): the Lab keeps its newest runs whole (LAB_FULL_CHARS); older runs are kept
      slimmed: every field but the per-trial rows, which shrink to the item codes the Lab must not repeat (`codes`, from
