@@ -1,20 +1,16 @@
 /* ES.game.record — the game layer listens to the shell's hooks (CONTRACTS §2, §11) and keeps the `game` record.
    trial:done → cast notes and the week's variety tally in memory (nothing is written during a set). set:done (between
-   sets, before the shell logs the set) → one store write: the measuring week and dial starts (plan C3), personal bests
-   on the careful value (C3: they replace the engine's on the set's entry, which the shell then logs, shows and passes
-   to the Chimera invitation and the plateau check), marks and the Earshot level (C1, C2), level-up lines after the
-   measuring week, venue earshots, bests and openings, milestones (cast, lines), the weekly stop, the daily minute, a
-   yardstick set, venue masteries and surprise firsts (C7), fresh-ears and overnight results, met and known voices;
-   then news lines for the screen after the set. Ruling R16 (second amendment): the level counts the rungs a player
-   handles now, read through the window of the exercise's recent scored trials (window.js), kept in memory during the
-   set (trial:done) and added at its end; the first week's rungs are said once, when the week is over. A rung handled,
-   else a milestone, reaches the Chimera invitation through the `milestone` hook (one a set, shown between sets by the
-   shell); bests through the shell's own `pb` hook. Nothing here says a player improved: that is the Lab's to say.
-   1.2: marks pass on the sitting day (B-15: core.sitDay); level-up lines read the R16 window's careful values (B-19);
-   surprise sets feed composure (C4: events weathered, words through surprises, composure marks), a pressure run is
+   sets, before the shell logs the set) → one store write: the exercise's first week and dial starts (plan C3), personal
+   bests on the careful value (C3: they replace the engine's on the set's entry, which the shell then logs and shows), venue
+   earshots, bests and openings, the weekly stop, the daily minute, a yardstick set, voices met and known, surprise firsts
+   (C7), then the window of the exercise's recent answers (window.js) and what it shows: new rungs, venue masteries and the
+   level (1.3 S3, marks.js: one pass, no week), milestones (cast, lines), the season. What the set held goes on its entry
+   (1.3 S1, held.js), what is new is kept for the screen after the set (news.js), and a high point raises the `milestone` hook
+   for the Chimera invitation (K19). Nothing here says a player improved: that is the Lab's to say.
+   The levels of the set count as heard while it is settled (core.useHeard): the shell writes its trial log after this hook.
+   1.2: surprise sets feed composure (C4: events weathered, words through surprises, composure marks), a pressure run is
    recorded in the store's `pressure` record (C5: a counted pass becomes a composure mark) and a Wild Night stop in the
-   store's `wild` record (E1); the first composure mark and the end of a block of surprise sessions (C6) reach the
-   Chimera invitation through the `milestone` hook, between sets.
+   store's `wild` record (E1).
    Pure except for the hooks; settle(payload) is callable directly (tests, other runners). */
 (function (root) {
   'use strict';
@@ -40,7 +36,7 @@
   function settle(payload, opts) {
     opts = opts || {};
     var entry = payload && payload.set, news = { lines: [], opened: [], milestones: [], marks: [], returns: [], weekly: null, daily: null, yard: null,
-      venueBest: [], measuring: null, started: null, level: null, pbs: [], firsts: [], sure: null, comp: null, pressure: null, wild: null };
+      venueBest: [], level: null, pbs: [], firsts: [], sure: null, comp: null, pressure: null, wild: null, held: null };
     if (!entry || payload.demo || entry.ex === 'demo') {
       if (G().cast) G().cast._reset(); if (G().recap) G().recap._reset(); if (G().composure) G().composure._reset();
       return news;
@@ -48,21 +44,20 @@
     var ex = entry.ex, now = opts.now || K().now(), ck = entry.ctxKey || K().ctxKey(ex), plan = opts.plan || sessionPlan(payload.index).plan || {};
     var kind = plan.kind || entry.kind, learns = !entry.partial && entry.learn !== false && !fixedKind(kind);
     var M = G().milestones, V = G().venues, MK = G().marks, day = K().sitDay(now, entry);       // B-15: the sitting day
-    var CP = G().composure, cRows = CP ? CP.takePending(payload.index) : [], cSrc = kind === 'wild' ? 'wild' : kind === 'pressure' ? 'pressure' : 'train', cOut = null, firstComp = false;
+    var CP = G().composure, cRows = CP ? CP.takePending(payload.index) : [], cSrc = kind === 'wild' ? 'wild' : kind === 'pressure' ? 'pressure' : 'train', cOut = null;
     entry.pb = false; entry.pbs = [];
-    K().update(function (r) {
-      var lv0 = MK.level(r, now).level, ms = MK.measuring(r, ex, now);
-      // C3: the measuring week, dial starts and the bar for bests
-      var ns = learns ? MK.noteSet(r, ex, ck, now) : null;
-      // said once per exercise, at its first scored set (RV11-play P19); Progress shows it all week
-      if (ns && ns.measuring && ns.started) news.measuring = { ex: ex, until: ns.until, text: 'Measuring your first week in ' + G().venues.exName(ex) + ' until ' + dateWords(ns.until) +
-        ': from then, the rungs you handle count toward your level, and personal bests count too.' };
+    K().useHeard(ex, payload.results);
+    try { K().update(function (r) {
+      var lv0 = MK.level(r, now).level;
+      // C3, K7: the exercise's first week; personal bests, venue bests and surprise firsts wait for its end
+      if (learns) MK.noteSet(r, ex, ck, now);
+      var week = MK.firstWeek(r, ex, now).on;
       // C3 personal bests on the careful value; the shell reads entry.pb/pbs after this hook
       if (learns) {
         var pbs = MK.bests(r, entry, ex, ck, now);
         entry.pbs = pbs; entry.pb = pbs.length > 0; news.pbs = pbs;
       }
-      // venue earshots: history, and bests held to the rule of personal bests (after the measuring week, a whole step
+      // venue earshots: history, and bests held to the rule of personal bests (after the first week, a whole step
       // beyond the best so far: 3 dB or one level). One set moves every venue of its exercise at once, so a venue best is
       // said only beside a personal best of the set, or after a set played at that venue; otherwise the stored best
       // follows silently (sim: venue bests on their own added 5–7 % of a non-learner's sessions)
@@ -71,7 +66,7 @@
         var e = V.earshot(v), sv = r.venues[v.id] = r.venues[v.id] || {};
         if (!e || (e.status !== 'in' && e.status !== 'beyond')) return;
         sv.h = (sv.h || []).concat([[now, e.x]]).slice(-HIST);
-        if (!learns || ms.on || !M.venueBetter(v, e, sv.best, { pbDb: MK.P.venueDb })) { if (sv.best === undefined || sv.best === null) { sv.best = e.x; sv.bestAt = now; } return; }
+        if (!learns || week || !M.venueBetter(v, e, sv.best, { pbDb: MK.P.venueDb })) { if (sv.best === undefined || sv.best === null) { sv.best = e.x; sv.bestAt = now; } return; }
         var first = sv.best === undefined || sv.best === null, say = entry.pb || (kind === 'venue' && plan.venue === v.id);
         if (!first && say) news.venueBest.push({ id: v.id, text: 'New best at the ' + V.venueName(v) + ': ' + e.text + ' (was ' + K().levelText(v.head.ex, v.head.dial, sv.best) + ')' });
         sv.best = e.x; sv.bestAt = now;
@@ -109,33 +104,24 @@
       // "known" = picked out by ear often enough (cast.js KNOWN_AT), not merely met (exB 2026-11-27 00:14)
       if (c2.known > before.known) news.lines.push({ kind: 'cast', text: 'You can now pick out ' + c2.known + ' cast voice' + (c2.known === 1 ? '' : 's') + ' by ear.' });
       pendingMet = {};
-      // C7: the week's variety, surprise firsts, venue masteries and encores
-      // R16 (second amendment): rungs, masteries and Trace ceilings are read through the window of the exercise's recent
-      // scored trials (window.js), so the level describes what the player handles now; the posterior stays for the rest
-      // B-19: level-up lines read the window's careful values before and after this set (the scale of the rungs), after
-      // the measuring week only, worded as readings
-      var wBefore = learns && !ms.on && M.windowSnapshot ? M.windowSnapshot(r, ex, ck) : null;
-      if (learns && G().window) G().window.onSet(r, ex, pendingRows[ex] || [], now);
+      // S3 new rungs, venue masteries and Trace ceilings, read through the window of the exercise's recent answers (window.js),
+      // so the level describes what the player shows now; C7 the week's variety and surprise firsts
+      var found = [];
+      if (learns && G().window) { G().window.onSet(r, ex, pendingRows[ex] || [], now); MK.noteFirst(r, ex, now); }
       pendingRows = {};
-      if (wBefore) M.levelUps(ex, wBefore, M.windowSnapshot(r, ex, ck), { careful: true }).slice(0, 3).reverse().forEach(function (u) { news.lines.unshift({ kind: 'up', text: u.text }); });
-      var found = [], west = r.west && r.west[ex] ? r.west[ex].d : null;
-      K().useWindow(learns ? west || {} : null);
+      K().useWindow(learns ? obj(obj(obj(r.west)[ex]).d) : null);
       try {
         if (G().recap) {
-          var rc = G().recap.onSet(r, { ex: ex, ck: ck, learns: learns, measuring: ms.on, now: now, day: day, sid: sessionPlan(payload.index).sid, results: payload.results || [],
-            venue: kind === 'venue' && plan.venue ? plan.venue : null });
+          var rc = G().recap.onSet(r, { ex: ex, ck: ck, learns: learns, measuring: week, now: now, sid: sessionPlan(payload.index).sid, results: payload.results || [], venue: kind === 'venue' ? plan.venue || null : null });
           news.firsts = rc.firsts || [];
-          found = found.concat(rc.marks || []);
+          found = rc.marks || [];
         }
-        if (learns) found = found.concat(MK.check(r, ex, ck, now, null, { results: payload.results || [], day: day }));
       } finally { K().useWindow(null); }
-      // what a first week showed is said once, when the week is over (RV11-play P3); later rungs one by one
-      if (ns && ns.startDone) news.started = { ex: ex, marks: found.length,
-        text: 'Your first week in ' + G().venues.exName(ex) + ' is measured' + (found.length ? ': you handled ' + found.length + (found.length === 1 ? ' rung' : ' rungs') + ' (in Progress).' : '.') + ' Personal bests count from now on.' };
-      else news.marks = found;
+      if (learns) found = MK.check(r, ex, ck, now, null, { results: payload.results || [] }).concat(found);
+      news.marks = found;
       // milestones that are not marks (cast voices known, whole lines of venues open)
       M.check(r, { venues: V.state({ rec: r }) }).forEach(function (m) { if (m.kind === 'dial') return; r.badges[m.id] = now; news.milestones.push(m); });
-      if (learns && MK.noteMeter) MK.noteMeter(r, ex, now);             // the bar never goes back without a mark (RV11-play P17)
+      if (learns) MK.noteMeter(r, ex, now);                              // the bar never goes back without a rung (RV11-play P17)
       var lv1 = MK.level(r, now);
       if (lv1.level !== lv0) news.level = { from: lv0, to: lv1.level, band: lv1.band };
       // C4 seasons and C5 the weekly plan follow every learning set
@@ -143,27 +129,25 @@
       // 1.2 C4: a set with surprises (training, a pressure run, a Wild Night stop): events weathered, words through
       // surprises, composure marks against the player's own baseline; a block of surprise sessions finished (C6)
       if (CP && cRows.length) {
-        var had = Object.keys(obj(obj(r.comp).marks)).length;
         cOut = CP.onSet(r, { now: now, day: day, src: cSrc, rows: cRows });
-        firstComp = !had && cOut.marks.length > 0;
         var bl = blockState();
         if (bl && bl.due && cOut.set && (r.comp.blockSaid | 0) !== bl.k + 1) { r.comp.blockSaid = bl.k + 1; cOut.block = bl; }
       }
-    });
+    }); } finally { K().useHeard(null); }
+    // 1.3 S1: what the set held, on its entry before the shell logs it
+    if (G().held) { try { news.held = G().held.note(ex, payload.results, entry, ES.core.store && ES.core.store.peek ? ES.core.store.peek('log') : null); } catch (e) { news.held = null; } }
     if (cOut && cOut.set) news.comp = compNews(cOut, cSrc);
     // 1.2 C5: a pressure run's verdict (the store's `pressure` record); a counted pass is a composure mark
     if (kind === 'pressure' && G().pressure) {
       news.pressure = G().pressure.onSet(entry, { now: now, id: sessionPlan(payload.index).sid + ':' + payload.index, partial: entry.partial });
-      if (news.pressure && news.pressure.pass && news.pressure.first) firstComp = true;
     }
     // 1.2 E1: a Wild Night stop (the store's `wild` record; the first complete run is the week's card)
     if (kind === 'wild' && G().wild && typeof plan.stop === 'number') {
       var ws = cOut && cOut.set ? cOut.set : { events: 0, c: 0, n: 0 };
       var wr = G().wild.recordStop({ week: plan.week, stop: plan.stop, ex: ex, label: plan.label, code: plan.code, stops: plan.stops, results: payload.results, events: ws.events, c: ws.c, tn: ws.n,
         now: now, partial: !!entry.partial });
-      news.wild = { week: plan.week, stop: plan.stop, stops: plan.stops, marks: G().wild.marksOf(payload.results), practice: wr.practice, complete: wr.complete };
+      news.wild = { week: plan.week, stop: plan.stop, stops: plan.stops, marks: G().wild.marksOf(payload.results), practice: wr.practice, complete: wr.complete, firstCard: !!wr.complete && G().wild.cards() === 1 };
     }
-    news.firstComp = firstComp;
     news.returns = G().returns.afterSet(entry, { results: payload.results });
     // C2 "how sure were you?": at most one a session, in about one session in three, after a learning set of ≥ 8 trials
     var sid = sessionPlan(payload.index).sid;
@@ -208,31 +192,13 @@
     if (c) (pendingRows[c.ex] = pendingRows[c.ex] || []).push(c.row);
     if (G().composure) G().composure.noteTrial(p.trial, p.result, p.set);   // 1.2 C4: kept in memory until the set ends
   }
-  /** RV11b-C9: the rung invitation's text: "(and N more)" inside the sentence and one full stop, whatever the mark's own
-      text ends with (a Trace ceiling's has none), then the level. */
-  function inviteText(mk, more, level) {
-    return String(mk.text || mk.name || '').replace(/[\s.!?]+$/, '') + (more > 0 ? ' (and ' + more + ' more)' : '') + '.' + (level ? ' Earshot level ' + level.to + '.' : '');
-  }
   function onSet(p) {
     var sp = sessionPlan(p && p.index), news = settle(p, { plan: sp.plan });
     NEWS[sp.sid + ':' + (p && p.index)] = news;
-    // the Chimera invitation between sets: a rung handled, else a milestone (one a set; bests
-    // come through `pb`)
-    var mk = news.marks[news.marks.length - 1], more = news.marks.length - 1;
-    if (mk) ES.hooks.emit('milestone', { title: 'You handled: ' + mk.name, text: inviteText(mk, more, news.level) });
-    else if (news.firstComp) {
-      // 1.2 (R19 §8.5): the Chimera invitation fits a first composure mark or the end of a surprise block, between sets
-      var cm = news.pressure && news.pressure.pass ? { text: news.pressure.text } : (news.comp && news.comp.marks[0]) || null;
-      if (cm) ES.hooks.emit('milestone', { title: 'First composure mark', text: cm.text });
-    } else if (news.comp && news.comp.block) ES.hooks.emit('milestone', { title: 'A block of days with surprises', text: 'You finished a block of ' + news.comp.block.need + ' days with surprises.' });
-    else if (news.wild && news.wild.complete && !news.wild.practice) {
-      // 1.2 E1: the week's Wild Night card is ready (its page carries the card and the invitation too)
-      var wr = G().wild.result(news.wild.week);
-      ES.hooks.emit('milestone', { title: 'Wild Night: your card is ready', text: wr.right + ' of ' + wr.n + ' right' + (wr.events ? ', ' + G().composure.weatheredText(wr.events) : '') + '.' });
-    } else if (news.milestones.length) {
-      var m = news.milestones[news.milestones.length - 1], mm = news.milestones.length - 1;
-      ES.hooks.emit('milestone', { title: 'Milestone: ' + m.name, text: m.text + (mm > 0 ? ' (and ' + mm + ' more)' : '') });
-    }
+    // K19: a high point asks for the Chimera invitation, which the last screen of the session shows (at most one a day:
+    // news.invite); a personal best comes through the shell's `pb`
+    var hp = G().news ? G().news.high(news) : null;
+    if (hp) ES.hooks.emit('milestone', hp);
     return news;
   }
   function newsFor(index, sid) {
@@ -246,6 +212,6 @@
     ES.hooks.on('cast:met', function (p) { if (p && p.voice && G().cast.noteMet(p.voice)) pendingMet[p.voice] = 1; });
   }
 
-  ES.game.record = { settle: settle, onTrial: onTrial, onSet: onSet, inviteText: inviteText, newsFor: newsFor, _news: NEWS, _asked: ASKED, _lowerFirst: lowerFirst, dateWords: dateWords,
+  ES.game.record = { settle: settle, onTrial: onTrial, onSet: onSet, newsFor: newsFor, _news: NEWS, _asked: ASKED, _lowerFirst: lowerFirst, dateWords: dateWords,
     _pendingRows: function () { return pendingRows; } };
 })(typeof window !== 'undefined' ? window : globalThis);

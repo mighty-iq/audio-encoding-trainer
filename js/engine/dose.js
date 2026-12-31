@@ -2,16 +2,20 @@
    B1 is a working rule and a model parameter, not a measured threshold: a daily minimum exists and is task-specific
    (360 tone trials a day did nothing, 900 worked; 40 written sentences a day did nothing on a new talker, 80 worked;
    Wright & Sabin 2007; Wright et al. 2010, 2015: docs/research/v1.1/R10 §5, R12 §1–2). So a sitting trains at most
-   three exercises; the one at its edge gets ≥ 60 scored trials, the others ≥ 40, the rest come on other days.
+   three exercises and gives each its whole amount, the rest come on other days. The amount is 40 scored items for every
+   exercise, the day's main one too (1.3, P5b; until 1.2 the main one got 60, and half of all players 80 of everything,
+   which left 1.2 exercises a session: docs/research/v1.3/R22-speed.md §2.3, §5).
    Accent and talker work (Strange voices) counts ≥ 80 items a day of which ≥ 40 scored, in blocks of about 8 scored
    then 8 heard: listen-only items of the same talkers and conditions, played right after their scored block (the
    tested dose was 1:1 with practice and exposure 15 minutes later already weakened; R12). A listen-only item counts
    only on a day with scored practice of that exercise (exposure alone did nothing), never for other material.
    Nothing rewards play past the day's amount: the record says "reached", never total minutes (Reynard 2022).
    B7 (optional bet, recorded in the pooled export): each player is assigned once, from their seed, to blocked-first or
-   serial-first for new confusable conditions (stage.js) and to 40 or 80 scored trials per exercise per day.
+   serial-first for new confusable conditions (stage.js). The second lot of 1.1 and 1.2, 40 or 80 a day, ended with 1.3:
+   its field `amount` stays in the records that have it and in the export, and nothing reads it (new players: 40).
    State lives in the learner record: days[ex] = [[dayKey, scored, heard, role], …] (the last ≤ 40 training days, oldest
-   first), assign = {schedule, amount, at}, sit = {d, at} (the current sitting's day and its last activity). Day keys
+   first), assign = {schedule, amount, at}, sit = {d, at} (the current sitting's day and its last activity). Reading a
+   day never writes to the record (the planner plans without a trace: planner.tonight). Day keys
    are local calendar days, as in the planner, except that a sitting counts on the day it started: a sitting that
    crosses midnight is one training day (a pause of more than 45 minutes ends a sitting; RV11-science L8, RV11-code L4),
    and a row is found by its day, so a clock that goes back never counts a day twice (RV11-code L3). */
@@ -20,15 +24,16 @@
   var ES = root.ES = root.ES || {};
   var E = ES.engine = ES.engine || {};
 
-  // Parameters (one place to correct them). block = scored trials per listen-only block in accent work.
-  var DOSE = { edge: 60, other: 40, accent: 80, accentScoredMin: 40, block: 8, maxEx: 3, keepDays: 40 };
+  // Parameters (one place to correct them). edge, other = scored items a day for the day's main exercise and the others
+  // (equal since 1.3); block = scored trials per listen-only block in accent work.
+  var DOSE = { edge: 40, other: 40, accent: 80, accentScoredMin: 40, block: 8, maxEx: 3, keepDays: 40 };
   // Exercises whose daily amount counts listen-only items (accent and talker work; Wright et al. 2015 Exp 2).
   var KIND = { strange: 'accent' };
   // Items per trial where one trial holds several (Echo: 2–3 questions on a 4–5-s message; Seek: a 20–40-s search
   // with repeated calls; Conversation: a gist question and who said it after a 10–15-s exchange), so an amount in items
   // fits a sitting. A working rule like the amounts themselves.
   var UNIT = { echo: 2, seek: 3, conversation: 2 };
-  var ARMS = { schedule: ['blocked-first', 'serial-first'], amount: [40, 80] };
+  var ARMS = { schedule: ['blocked-first', 'serial-first'], amount: [40, 80] };   // amount: what old records may hold
 
   var SIT_GAP = 45 * 60000;
   function dayKey(t) { return new Date(t).toDateString(); }
@@ -54,26 +59,27 @@
     if (a && ARMS.schedule.indexOf(a.schedule) >= 0 && ARMS.amount.indexOf(a.amount) >= 0) return a;
     var seed = st.seed || (st.seed = 'p' + ES.core.hash(String(lr.clock())));
     var h = ES.core.hash(String(seed) + ':assign:b7');
-    st.assign = { schedule: ARMS.schedule[h % 2], amount: ARMS.amount[Math.floor(h / 2) % 2], at: lr.clock() };
+    st.assign = { schedule: ARMS.schedule[h % 2], amount: DOSE.other, at: lr.clock() };
     return st.assign;
   }
 
   // ---- amounts. role: 'edge' (the sitting's main exercise) or 'other'.
   /** {scored, total, kind, trials}: scored items needed and all items (scored + heard) needed today. */
-  function amountOf(ex, role, lr) {
-    var arm = lr ? assign(lr).amount : DOSE.other, base = role === 'edge' ? Math.max(DOSE.edge, arm) : arm, k = kindOf(ex);
-    var scored = base, total = base;
-    if (k === 'accent') { scored = Math.max(DOSE.accentScoredMin, Math.round(base / 2)); total = Math.max(DOSE.accent, base); }
+  function amountOf(ex, role) {
+    var k = kindOf(ex), scored = role === 'edge' ? DOSE.edge : DOSE.other, total = scored;
+    if (k === 'accent') { scored = DOSE.accentScoredMin; total = DOSE.accent; }
     return { scored: scored, total: total, kind: k, unit: UNIT[ex] || 1, trials: Math.ceil(scored / (UNIT[ex] || 1)) };
   }
 
   // ---- day tally (learner state)
-  function days(lr, ex) { var st = lr.state; st.days = st.days || {}; return (st.days[ex] = st.days[ex] || []); }
+  /** The day rows of an exercise, oldest first (an empty list when it has none; the record is not touched). */
+  function days(lr, ex) { return (lr.state.days || {})[ex] || []; }
   // t: a time (its training day) or a day key
   function todayRow(lr, ex, t, create) {
     var a = days(lr, ex), k = keyOf(lr, t);
     for (var i = a.length - 1; i >= 0; i--) if (a[i][0] === k) return a[i];
     if (!create) return null;
+    var st = lr.state; st.days = st.days || {}; a = st.days[ex] = st.days[ex] || [];
     var row = [k, 0, 0, 'other'], km = dayMs(k), j = a.length;
     while (j > 0 && dayMs(a[j - 1][0]) > km) j--;                     // rows stay in day order
     a.splice(j, 0, row);
@@ -96,7 +102,7 @@
   function today(ex, opts) {
     opts = opts || {};
     var lr = lrOf(opts.learner), t = opts.day || now(lr, opts), row = todayRow(lr, ex, t, false) || [keyOf(lr, t), 0, 0, 'other'];
-    var r = opts.role || row[3] || 'other', amt = amountOf(ex, r, lr), s = row[1], h = s > 0 ? row[2] : 0;
+    var r = opts.role || row[3] || 'other', amt = amountOf(ex, r), s = row[1], h = s > 0 ? row[2] : 0;
     var heardNeed = Math.max(0, amt.total - amt.scored);
     var reached = s >= amt.scored && s + Math.min(h, heardNeed) >= amt.total;
     return { ex: ex, scored: s, heard: h, amount: { scored: amt.scored, total: amt.total }, reached: reached, role: r, kind: amt.kind,

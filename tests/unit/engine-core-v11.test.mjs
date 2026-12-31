@@ -116,7 +116,7 @@ export const tests = [
     for (let d = 3; d < 9; d++) { box.t = T0 + d * DAY; seen.push(S.due(lr, 'crowd').some((x) => x.dial === 'similar' && x.level === 2)); }
     assert.deepEqual(seen, [true, true, true, true, false, false]);
   } },
-  { name: 'B6, B7: trials carry cond, stage, assign, dose and the planned accuracy; arms are stable per player and split about evenly', fn(ES, assert) {
+  { name: 'B6, B7: trials carry cond, stage, assign, dose and the planned accuracy; the schedule arm is stable per player and split about evenly', fn(ES, assert) {
     const E = ES.engine, { lr } = learnerAt(E, T0);
     const { specs } = play(E, lr, 'far');
     specs.forEach((s) => {
@@ -127,8 +127,12 @@ export const tests = [
       assert.equal(row[E.features.ROW_V2.indexOf('cond')], s.setting.cond.id);
     });
     const arms = {};
-    for (let i = 0; i < 400; i++) { const l = E.learner.create(null, () => T0); l.state.seed = 'p' + i; const a = E.dose.assign(l); arms[a.schedule + a.amount] = (arms[a.schedule + a.amount] || 0) + 1; assert.deepEqual(E.dose.assign(l), a); }
-    Object.values(arms).forEach((n) => assert.ok(n > 70 && n < 130, JSON.stringify(arms)));
+    for (let i = 0; i < 400; i++) { const l = E.learner.create(null, () => T0); l.state.seed = 'p' + i; const a = E.dose.assign(l); arms[a.schedule] = (arms[a.schedule] || 0) + 1; assert.equal(a.amount, 40, 'no lot of 80 a day since 1.3 (P5b)'); assert.deepEqual(E.dose.assign(l), a); }
+    assert.deepEqual(Object.keys(arms).sort(), ['blocked-first', 'serial-first']);
+    Object.values(arms).forEach((n) => assert.ok(n > 160 && n < 240, JSON.stringify(arms)));
+    // a record of 1.1 or 1.2 keeps the lot it was given (the export says it), and nothing reads it
+    const old = E.learner.create(null, () => T0); old.state.assign = { schedule: 'serial-first', amount: 80, at: 5 };
+    assert.deepEqual(E.dose.assign(old), { schedule: 'serial-first', amount: 80, at: 5 }); assert.equal(E.dose.today('far', { learner: old, now: T0 }).amount.scored, 40);
   } },
   { name: 'B9: a slot\'s floor is 1/(1 + k) with k other voices\' words among its options; Crowd predictions use it', fn(ES, assert) {
     const E = ES.engine, lr = E.learner.create(null, () => T0);

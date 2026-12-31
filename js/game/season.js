@@ -26,15 +26,9 @@
   function MK() { return ES.game.marks; }
   function obj(x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; }
   function exName(ex) { return ES.game.venues ? ES.game.venues.exName(ex) : ex; }
+  /** The rungs shown first at or after t: [{id, ex, kind, c}] (marks.tally: what the level counts). */
   function marksSince(r, t, ex) {
-    var ms = obj(obj(r).marks), out = [];
-    Object.keys(ms).forEach(function (id) {
-      var m = ms[id];
-      if (!m || typeof m.c !== 'number' || m.c < t || !MK().counted(m)) return;   // R16: the rungs the level counts
-      var e = m.ex || (m.venue && ES.game.data && ES.game.data.venue(m.venue) ? ES.game.data.venue(m.venue).head.ex : null);
-      if (!ex || e === ex) out.push({ id: id, ex: e, kind: m.kind });
-    });
-    return out;
+    return MK().tally(r).filter(function (x) { return x.c >= t && (!ex || x.ex === ex); }).map(function (x) { return { id: x.id, ex: x.ex, kind: x.kind, c: x.c }; });
   }
   function logOf(log) { if (log) return log; try { return (ES.core && ES.core.store && ES.core.store.peek('log')) || { sessions: [] }; } catch (e) { return { sessions: [] }; } }
   /** Practice in a season from the log: {days, exercises} — distinct days with a sitting (a complete training set,
@@ -56,8 +50,13 @@
       { id: 'exercises', kind: 'exercises', n: P.goalExercises, text: 'Train ' + P.goalExercises + ' different exercises this season' },
       { id: 'firsts', kind: 'firsts', n: P.goalFirsts, text: 'Find ' + P.goalFirsts + ' firsts this season: right answers harder than any before' }];
   }
-  /** The goals on offer (the same three; a goal picked stays picked). */
-  function offers(r, s) { return s && s.opts && s.opts.length && s.opts[0].kind === 'days' ? s.opts : goalOptions(); }
+  /** Can a goal be reached with the player's mix (1.3 X6)? "Train 4 different exercises" needs four that are on. */
+  function possible(g) { return !g || g.kind !== 'exercises' || MK().exercisesOn().length >= (g.n || 1); }
+  /** The goals on offer: the three, without one that the mix rules out (a goal picked stays picked and says what it needs). */
+  function offers(r, s) {
+    var o = s && s.opts && s.opts.length && s.opts[0].kind === 'days' ? s.opts : goalOptions(), g = s && s.goal;
+    return o.filter(function (x) { return possible(x) || (g && g.id === x.id); });
+  }
   /** Progress of a goal: {done, have, need, text}. */
   function goalProgress(r, s, now, log) {
     var g = s && s.goal;
@@ -66,9 +65,11 @@
     if (g.kind === 'days' || g.kind === 'exercises') { var pr = practice(s.start, end, log); have = g.kind === 'days' ? pr.days : pr.exercises; }
     else if (g.kind === 'firsts') have = (Array.isArray(obj(r).flog) ? r.flog : []).filter(function (t) { return t >= s.start && t < end; }).length;
     else if (g.kind === 'venue') { var vo = obj(obj(r).venues)[g.venue]; have = vo && vo.open >= s.start && vo.open < end ? 1 : 0; }   // goals of earlier builds
-    else have = marksSince(r, s.start, g.ex).filter(function (m) { var x = obj(r.marks)[m.id]; return x && x.c < end; }).length;
+    else have = marksSince(r, s.start, g.ex).filter(function (m) { return m.c < end; }).length;
     var need = g.n || 1;
-    return { done: have >= need, have: Math.min(have, need), need: need, text: g.text };
+    var o = { done: have >= need, have: Math.min(have, need), need: need, text: g.text };
+    if (!o.done && !possible(g)) o.note = 'Your mix has ' + MK().exercisesOn().length + ' exercises on, and this goal needs ' + need + '. Turn one on, or pick another goal.';
+    return o;
   }
   /** The current season with its state: {i, start, end, daysLeft, goal, opts, progress, ended} or null (none yet). */
   function current(r, now) {
@@ -85,7 +86,7 @@
     if (s && typeof s.start === 'number' && now >= s.start + P.days * DAY) { close(r, now); s = r.season; }
     if (!s || typeof s.start !== 'number') {
       var i = 1 + Math.max(0, Object.keys(obj(r.seasons)).map(Number).filter(isFinite).reduce(function (a, b) { return Math.max(a, b); }, 0));
-      r.season = { i: i, start: now, at: now, goal: null, opts: goalOptions(), level0: MK().level(r, now).level };
+      r.season = { i: i, start: now, at: now, goal: null, opts: goalOptions(), level0: MK().levelAt(r, now) };
       return { line: { kind: 'season', text: 'Season ' + i + ' starts: about six weeks. Pick a goal for it on the Seasons page when you like.' } };
     }
     var pg = goalProgress(r, s, now);
@@ -114,7 +115,7 @@
   }
   /** The card of season s (data only; share.js draws it). */
   function card(r, s, now) {
-    var end = s.start + P.days * DAY, ms = marksSince(r, s.start).filter(function (m) { var x = obj(r.marks)[m.id]; return x && x.c < end; });
+    var end = s.start + P.days * DAY, ms = marksSince(r, s.start).filter(function (m) { return m.c < end; }), l0 = MK().levelAt(r, s.start);
     var fams = {}; ms.forEach(function (m) { if (m.ex) fams[m.ex] = (fams[m.ex] || 0) + 1; });
     var voices = 0; Object.keys(obj(r.cast)).forEach(function (v) { var c = r.cast[v]; if (c && c.met >= s.start && c.met < end) voices++; });
     var venues = Object.keys(obj(r.venues)).filter(function (id) { var v = r.venues[id]; return v && v.open >= s.start && v.open < end; });
@@ -123,7 +124,7 @@
     // a sitting holds at least one complete set (FRESH-B-11 M6; rhythm.sitting)
     try { var lg = ES.core.store.peek('log'); (lg && lg.sessions || []).forEach(function (x) { if (x && x.start >= s.start && x.start < end && (RH ? RH.sitting(x) : !x.demo && (x.answered || (x.sets || []).length))) sittings++; }); } catch (e) { sittings = null; }
     var pg = goalProgress(r, s, now);
-    return { i: s.i, start: s.start, end: end, at: now, marks: ms.length, families: fams, level0: s.level0 || 0, level1: ms.length + (s.level0 || 0),
+    return { i: s.i, start: s.start, end: end, at: now, marks: ms.length, families: fams, level0: l0, level1: l0 + ms.length,
       voices: voices, venues: venues, dailies: dailies, sittings: sittings, goal: s.goal ? { text: s.goal.text, have: pg.have, need: pg.need, done: pg.done } : null };
   }
   function pl(n, one) { return n + ' ' + (n === 1 ? one : one + 's'); }   // RV11b-C10
@@ -216,6 +217,6 @@
     return p.featured.indexOf(x) >= 0 ? POOL.weight : 1;
   }
 
-  ES.game.season = { P: P, POOL: POOL, LINK: LINK, keepWords: keepWords, current: current, onSet: onSet, pick: pick, close: close, card: card, goalOptions: goalOptions, goalProgress: goalProgress,
+  ES.game.season = { P: P, POOL: POOL, LINK: LINK, keepWords: keepWords, current: current, onSet: onSet, pick: pick, close: close, card: card, goalOptions: goalOptions, possible: possible, goalProgress: goalProgress,
     shareText: shareText, recheck: recheck, marksSince: marksSince, practice: practice, pool: pool, weight: weight };
 })(typeof window !== 'undefined' ? window : globalThis);

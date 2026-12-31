@@ -319,7 +319,7 @@ export const tests = {
     } finally { ES.game.core.setLearner(null); }
   },
 
-  // ---- B-15, B-19
+  // ---- B-15
   async 'B-15: a mark’s day is the sitting day: a sitting across midnight is one day'(ES, assert) {
     const K = ES.game.core, lr = ES.engine.learner.create(), late = new Date(2026, 11, 10, 23, 50).getTime(), after = new Date(2026, 11, 11, 0, 10).getTime();
     lr.state.sit = { d: new Date(late).toDateString(), at: late };
@@ -330,27 +330,15 @@ export const tests = {
       assert.equal(K.sitDay(after, { day: 'Thu Dec 10 2026' }), '2026-12-10', 'a set’s own training day wins');
     } finally { K.setLearner(null); }
   },
-  async 'B-19: level-up lines read careful values through the window and make no growth claim'(ES, assert) {
-    const M = ES.game.milestones, d = ES.engine.dialDef('crowd', 'tmr');
-    ES.game.core.setTested(() => (d.dir > 0 ? 99 : -99));
-    try {
-      const ups = M.levelUps('crowd', { tmr: { m: d.dir > 0 ? 2 : 6, n: 40 } }, { tmr: { m: d.dir > 0 ? 4 : 3, n: 40 } }, { careful: true });
-      assert.equal(ups.length, 1);
-      assert.ok(/your recent trials now read .* on the careful side \(before this set: /.test(ups[0].text), ups[0].text);
-      assert.ok(!/improv|better|grew|gain|progress/i.test(ups[0].text));
-    } finally { ES.game.core.setTested(null); }
-    assert.equal(typeof M.windowSnapshot, 'function');
-  },
-
-  // ---- the game record v6
-  async 'game record v6: a v5 record loads without loss; two tabs keep every composure mark and the larger count'(ES0, assert, env) {
+  // ---- the game record v6 (1.3: v7, tests/unit/game-13.test.mjs)
+  async 'game record: a v5 record loads without loss; two tabs keep every composure mark and the larger count'(ES0, assert, env) {
     const storage = env.makeStorage(), t0 = Date.UTC(2026, 11, 8, 18);
     const v5 = { v: 5, venues: { cafe: { open: t0 } }, cast: {}, badges: { a: t0 }, pbs: {}, weekly: { '2026-W49': { v: 1, stops: {} } }, last: {}, start: { crowd: { at: t0 - 20 * DAY, day: '2026-11-18' } },
       base: {}, marks: { 'r:crowd.tmr@6': { kind: 'rung', ex: 'crowd', dial: 'tmr', rung: 'crowd.tmr@6', p: ['2026-12-01', '2026-12-02'], n: 80, at: t0 - 9 * DAY, c: t0 - 8 * DAY } },
       yard: {}, seasons: {}, daily: {}, firsts: {}, variety: {}, sure: [], gbuf: {}, west: {}, tb: [], flog: [] };
     storage.setItem('earshot.v1.game', JSON.stringify({ rev: 1, at: t0, by: 't', rec: v5 }));
     const ES = await spawnGame(env, { storage }), g = ES.core.store.get('game');
-    assert.equal(g.v, 6);
+    assert.equal(g.v, ES.game.migrate.V);
     ['venues', 'badges', 'weekly', 'start', 'marks'].forEach((k) => assert.deepEqual(g[k], v5[k], k + ' kept'));
     const m = ES.game.migrate.rules.comp;
     const a = { at: 5, ev: 40, evk: { horn: 30 }, w: [50, 80], marks: { 1: { c: 100, day: 'x', g: 0.1 } }, ms: { 25: 3 } };

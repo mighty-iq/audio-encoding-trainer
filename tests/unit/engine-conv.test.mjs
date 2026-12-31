@@ -312,7 +312,8 @@ export const tests = [
     const log = { sessions: [{ id: 'y', start: T0 - DAY, end: T0 - DAY + 900000, answered: 40, sets: [{ ex: 'conversation', n: 20, focus: 'snr', end: { snr: -1 }, foci: { snr: 18 }, voices: [] }] }] };
     const o = E.planner.overnight({ learner: lr, log, now: T0 + 3600000 });
     assert.ok(o && o.exId === 'conversation', JSON.stringify(o));
-    assert.equal(o.text, "Yesterday's hardest: speech 1 dB under the party. The first three trials check it again after a night's sleep.");
+    // 1.3: the exercise's own noun where js/engine/mix.js is loaded (mix.NOUN)
+    assert.equal(o.text, "Yesterday's hardest: speech 1 dB under the party. The first three " + (E.mix ? 'talks' : 'trials') + " check it again after a night's sleep.");
   } },
   { name: 'tutorial exchanges never come as scored trials: least-heard-first cycles, listen-only blocks, yardsticks, random draws (FRESH-A M1)', fn(ES, assert) {
     const E = ES.engine, G = E.items.conversation, K = G.content(), tut = new Set(K.tut.map((e) => e.id)), { lr } = lrAt(E, 'tut-out');

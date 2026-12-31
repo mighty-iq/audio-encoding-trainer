@@ -8,29 +8,28 @@ let T = Date.now();                                 // trial rows are keyed by (
 function heard(ES, ex, dial, levels) { logTrials(ES, levels.map((x) => [++T, ex, dial, x, 1, 1, 0])); }
 
 export const tests = {
-  async 'a milestone needs the careful side of the estimate and a level the player was tested at'(ES0, assert, env) {
-    const ES = await spawnGame(env), M = ES.game.milestones, K = ES.game.core;
+  async 'a rung needs the careful side of the estimate and a level the player was tested at'(ES0, assert, env) {
+    // 1.3 (S3): one rule for rungs, read from the window (marks.check); the bests' careful value (core.claim) stays as it was
+    const ES = await spawnGame(env), MK = ES.game.marks, K = ES.game.core, D = ES.engine.dialDef('crowd', 'tmr');
+    const rungs = (ES1, ex, id, m, s, n = 40) => { const r = ES1.game.migrate.blank(); r.west[ex] = { at: 1, d: { [ex + '.' + id]: { m, s, n } } }; return ES1.game.marks.check(r, ex, ex, 1).map((x) => x.id); };
     setDial(ES, 'crowd.tmr', -4, 0.5, 20);
     assert.equal(K.claim('crowd', 'tmr'), null, 'no trials of that dial logged: no claim');
-    assert.equal(M.reached('crowd', 'tmr', 0), false);
+    assert.deepEqual(rungs(ES, 'crowd', 'tmr', -4, 0.5), [], 'no answer heard on the dial: no rung');
     heard(ES, 'crowd', 'tmr', [3, 0, -6]);
     const c = K.claim('crowd', 'tmr');
     assert.equal(c.careful, -4 + 1.28 * 0.5); assert.equal(c.tested, -6); assert.equal(c.value, c.careful); assert.equal(c.capped, false);
-    assert.equal(M.reached('crowd', 'tmr', -3), true, 'careful side −3.36 dB passes −3 dB');
-    assert.equal(M.reached('crowd', 'tmr', -6), false, 'the point estimate −4 dB alone is not enough for −6 dB');
-    setDial(ES, 'crowd.tmr', -4, 2, 20);
-    assert.equal(M.reached('crowd', 'tmr', -3), false, 'more uncertainty, a more careful claim');
-    assert.equal(M.reached('crowd', 'tmr', 0), true);
+    const zw = MK.P.zw, at = (x) => 'r:crowd.tmr@' + x;
+    assert.ok(rungs(ES, 'crowd', 'tmr', 3 - zw * 0.5, 0.5).includes(at(3)), 'the careful side at 3 dB passes 3 dB');
+    assert.ok(!rungs(ES, 'crowd', 'tmr', 3 - zw * 0.5, 0.5).includes(at(1.5)), 'the point estimate alone is not enough for the next step');
+    assert.ok(!rungs(ES, 'crowd', 'tmr', 3 - zw * 0.5, 2).includes(at(3)), 'more uncertainty, a more careful claim');
+    assert.ok(rungs(ES, 'crowd', 'tmr', -4, 0.5).includes(at(0)) && D.min < 0, 'the hardest rung played is 0 dB, whatever the dial could go to');
     const ES2 = await spawnGame(env);
     setDial(ES2, 'crowd.tmr', -8, 0.5, 30);
     heard(ES2, 'crowd', 'tmr', [6, 3, -1]);
     const c2 = ES2.game.core.claim('crowd', 'tmr');
     assert.equal(c2.value, -1); assert.equal(c2.capped, true);
-    assert.equal(ES2.game.milestones.reached('crowd', 'tmr', 0), true);
-    assert.equal(ES2.game.milestones.reached('crowd', 'tmr', -3), false, 'never beyond the hardest level heard (FRESH-B C3)');
-    setDial(ES2, 'far.dist', 8, 0.6, 30);
     heard(ES2, 'far', 'dist', [1, 2, 3]);
-    assert.deepEqual(ES2.game.milestones.check().filter((m) => m.dial === 'dist').map((m) => m.id), ['far.dist@2', 'far.dist@3'], 'Far: only up to “Across the table” after trials up to 3 m (1.1 adds the 2 m rung)');
+    assert.deepEqual(rungs(ES2, 'far', 'dist', 8, 0.6), ['r:far.dist@1', 'r:far.dist@2', 'r:far.dist@3'], 'never beyond the hardest level heard (FRESH-B C3)');
   },
   async 'venue earshots: careful, never beyond the hardest level heard, and say so'(ES0, assert, env) {
     const ES = await spawnGame(env), V = ES.game.venues;
@@ -79,14 +78,12 @@ export const tests = {
     assert.equal(P('crowd', 'tmr', 0, { talkers: 1 }), 'the voices about level');
     assert.equal(P('far', 'noise', -2), 'noise 2 dB above the speech');
     assert.ok(/^the voice \d+(\.\d)? m away$/.test(P('far', 'dist', 4)), P('far', 'dist', 4));
-    ES.game.milestones.LADDERS.forEach((row) => {
-      const d = ES.engine.dialDef(row[0], row[1]);
-      if (!d) return;
-      row[2].forEach((at) => { const t = P(row[0], row[1], at); assert.ok(t && !/undefined|NaN|index/.test(t), row[0] + '.' + row[1] + '@' + at + ': ' + t); });
-    });
+    const rows = ES.game.milestones.all();                         // every rung of every ladder (1.3: a ladder is made from its dial)
+    assert.ok(rows.length > 100);
+    rows.forEach((m) => { const t = P(m.ex, m.dial, m.at); assert.ok(t && !/undefined|NaN|index/.test(t), m.id + ': ' + t); });
     const bad = /\b(a|an) (a|an|the)\b|\bthe (a|an)\b/i;          // e.g. "You catch a a harder accented voice"
     ES.game.milestones.all().forEach((m) => assert.ok(!bad.test(m.name) && !bad.test(m.text), m.id + ': ' + m.text));
-    ES.game.milestones.LADDERS.forEach((row) => row[2].forEach((at) => { const t = P(row[0], row[1], at); assert.ok(!bad.test(t), row[0] + '.' + row[1] + '@' + at + ': ' + t); }));
+    rows.forEach((m) => { const t = P(m.ex, m.dial, m.at); assert.ok(!bad.test(t), m.id + ': ' + t); });
     assert.equal(ES.game.core.phrase('an easier accented voice, +10 dB'), 'an easier accented voice');
     assert.equal(ES.game.core.phrase('clear line'), 'a clear line');
   }
