@@ -33,7 +33,7 @@
   function chip(x, p) {
     var more = X().state(x.ex) === 'more', nm = ES.ui.sessionInfo.exInfo(x.ex).name;
     return U.el('li', null, U.el('button', { type: 'button', class: 'plan-chip' + (more ? ' is-more' : ''), 'data-plan-ex': x.ex, 'aria-haspopup': 'dialog',
-      on: { click: function () { X().sheet(x.ex, { tonight: true, last: p.exercises.length < 2, onChange: function () { paint(true); } }); } } },
+      on: { click: function () { X().sheet(x.ex, { tonight: true, last: p.exercises.length < 2, onChange: function () { paint(true); setTimeout(function () { focusChip(x.ex); }, 0); } }); } } },
       [U.el('span', { class: 'plan-name' }, nm), U.el('span', { class: 'plan-n' }, X().noun(x.ex, x.trials))]));
   }
   /** The lines under the chips: what opens the session, what the planner has to say, what was taken out by hand. */
@@ -72,8 +72,14 @@
     lines(p).concat([focusNote()]).forEach(function (n) { if (n) shown.box.appendChild(n); });
     if (!p.sets.length) shown.box.appendChild(U.el('p', { class: 'plan-none', 'data-plan-none': '' }, 'Nothing in your mix can play here yet. Turn something on in My mix, or play a set by hand there.'));
     shown.start.disabled = !p.sets.length;
-    if (ex) { var b = shown.box.querySelector('[data-plan-ex="' + ex + '"]') || shown.box.querySelector('[data-plan-ex]') || shown.start; try { b.focus(); } catch (e) { /* not focusable */ } }
+    if (ex) focusChip(ex);
     return p;
+  }
+  /** The keyboard's place after the chips were drawn again: the same exercise, else the first one, else Start. */
+  function focusChip(ex) {
+    if (!shown || !shown.box.isConnected || ES.ui.sheetOpen()) return;
+    var b = shown.box.querySelector('[data-plan-ex="' + ex + '"]') || shown.box.querySelector('[data-plan-ex]') || shown.start;
+    try { b.focus({ preventScroll: true }); } catch (e) { /* not focusable */ }
   }
   function onSeen() { if (!win.document.hidden && !ES.ui.sheetOpen()) paint(false); }
 

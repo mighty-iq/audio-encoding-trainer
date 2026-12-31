@@ -208,6 +208,8 @@
 .set-sec > .h-small { padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--rule); }
 .row, .row-toggle { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 10px 0; }
 .row-toggle { cursor: pointer; }
+.row-tall .row-text { flex-basis: 100%; }
+.set-label { display: block; margin: 10px 0 6px; }
 .row-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; }
 .row-buttons { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0; }
 .row-buttons:empty { display: none; }

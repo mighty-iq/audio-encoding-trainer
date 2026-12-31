@@ -111,9 +111,9 @@
     if (!C || !C.HARD) return null;
     var pct = function (x) { return Math.round(x * 100) + ' %'; };
     var normal = T && typeof T.target === 'number' ? T.target : 0.72;
-    return U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Challenge'),
-      U.el('span', { class: 'hint', 'data-challenge-text': '' }, 'At your limit, Normal aims at about ' + pct(normal) + ' right. Hard aims at about ' + pct(C.HARD.target) + ', with fewer easy ones in between. When fewer than half of your last answers at the limit are right, the next set plays Normal and says so.'),
-      U.el('span', { class: 'hint' }, 'Works in ' + listing(HARD_IN.map(function (id) { return MODES.filter(function (m) { return m[0] === id; })[0][1]; })) + '.')]),
+    return U.el('div', { class: 'row row-tall' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Challenge'),
+      U.el('span', { class: 'hint', 'data-challenge-text': '' }, 'How often you get it right at your limit. Normal: about ' + pct(normal) + '. Hard: about ' + pct(C.HARD.target) + ', with fewer easy ones in between. When fewer than half go right, the next set plays Normal and says so.'),
+      U.el('span', { class: 'hint' }, 'Hard works in ' + listing(HARD_IN.map(function (id) { return MODES.filter(function (m) { return m[0] === id; })[0][1]; })) + '.')]),
       seg('Challenge', [['normal', 'Normal'], ['hard', 'Hard']], s.challenge === 'hard' ? 'hard' : 'normal', function (v) {
         ES.core.store.update('profile', function (r) { r.settings = r.settings || {}; if (v === 'hard') r.settings.challenge = 'hard'; else delete r.settings.challenge; }); })]);
   }
@@ -196,11 +196,13 @@
     root.appendChild(U.el('div', { class: 'wrap settings' }, [
       ES.ui.w.header({ back: true, title: 'Settings', settings: false }),
       U.el('h1', { class: 'sr-only' }, 'Settings'),
-      section('Training', modeList(s.mode || 'edge').concat([
-        challengeRow(s),
+      section('Training', [
         mixRow(),
         U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Session length'), U.el('span', { class: 'hint' }, 'Real minutes, with the answers and replays in between.')]),
           seg('Session length', minutesOf().choices.map(function (n) { return [n, n + ' min']; }), s.sessionMin || minutesOf().def, function (v) { setSetting('sessionMin', v); })]),
+        challengeRow(s),
+        U.el('strong', { class: 'set-label' }, 'Mode')
+      ].concat(modeList(s.mode || 'edge'), [
         // 1.1 M4 (plan A4): typed rounds keep their field; this adds a "Tap instead" link to them
         toggle('Answer by tapping', 'Rounds that ask you to type what you heard get a Tap instead link, to pick from the options. A typed answer can’t be guessed from a list; turn this on if typing is hard for you.',
           !!s.answerTap, function (on) { setSetting('answerTap', on); }, { key: 'answerTap' }),
