@@ -70,7 +70,8 @@ def same(c, chips, counts, st, what):
             order.append(s['ex'])
         n[s['ex']] = n.get(s['ex'], 0) + s['n']
     c.eq(order, chips, what + ': the chips are the exercises that Start plays, in that order')
-    c.eq([n.get(x) for x in chips], counts, what + ': and the numbers on them are the numbers played')
+    if counts:                                     # a new player's chips carry no numbers yet
+        c.eq([n.get(x) for x in chips], counts, what + ': and the numbers on them are the numbers played')
 
 
 def nums(pg):
@@ -137,7 +138,7 @@ def new_player(h, c):
     c.ok(b['b'] < b['ih'], 'new player: Start is on the first screen', b)
     c.ok(pg.locator('[data-first-time]').count() == 1, 'new player: says that tonight takes a little longer')
     n = pg.evaluate("() => document.querySelector('.home-hero').innerText.trim().split(/\\s+/).length")
-    c.ok(n <= 60, f'new player: at most 60 words down to Start ({n})')
+    c.ok(n <= 25, f'check 16: a new player reads at most 25 words down to Start ({n})')
     pg.click('[data-index-link="exercises"]')
     pg.wait_for_selector('[data-mix-goals]')
     c.eq(pg.locator('[data-forecast]').count(), 0, 'new player: no forecast before the first session')

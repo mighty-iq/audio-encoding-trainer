@@ -4,7 +4,8 @@
    what is the same for everyone; at most two things that are due; the other pages by name.
    - The chips are the plan that Start plays: both ask the planner with the same options (ES.ui.sessionInfo.planOptions).
      A page left open asks again when it is seen again and once more at the tap (K28).
-   - Until the first session is finished only the header, the plan, Start and the list show.
+   - Until the first session is finished only the header, the plan, Start and the list show, in no more words than 1.2 had
+     there (check 16): the welcome has just said what Earshot is, and a number of calls means nothing yet.
    The parts come from js/ui/mix.js (chips' sheet, the question), js/game/ui-home.js (level, shared plays, gifts), the Lab's
    schedule, Missions and Seek weeks. A part that fails is left out and never blocks Start. */
 (function (ES, win) {
@@ -30,11 +31,11 @@
   var shown = null;                                   // {box, start, sig} while Home is on screen
   function minutes(p) { return Math.max(1, Math.round(p.seconds / 60)); }
   function firstTime(p) { return p.exercises.some(function (x) { return ES.ui.sessionInfo.needsTutorial(x.ex); }); }
-  function chip(x, p) {
+  function chip(x, p, isNew) {
     var more = X().state(x.ex) === 'more', nm = ES.ui.sessionInfo.exInfo(x.ex).name;
     return U.el('li', null, U.el('button', { type: 'button', class: 'plan-chip' + (more ? ' is-more' : ''), 'data-plan-ex': x.ex, 'aria-haspopup': 'dialog',
       on: { click: function () { X().sheet(x.ex, { tonight: true, last: p.exercises.length < 2, onChange: function () { paint(true); setTimeout(function () { focusChip(x.ex); }, 0); } }); } } },
-      [U.el('span', { class: 'plan-name' }, nm), U.el('span', { class: 'plan-n' }, X().noun(x.ex, x.trials))]));
+      [U.el('span', { class: 'plan-name' }, nm), isNew ? null : U.el('span', { class: 'plan-n' }, X().noun(x.ex, x.trials))]));
   }
   /** The lines under the chips: what opens the session, what the planner has to say, what was taken out by hand. */
   function lines(p) {
@@ -67,8 +68,8 @@
     U.clear(shown.box);
     if (!p) return p;
     shown.time.textContent = p.sets.length ? 'Tonight · about ' + minutes(p) + ' min' : 'Tonight';
-    if (p.exercises.length) shown.box.appendChild(U.el('ul', { class: 'plan-chips', 'aria-label': 'Tonight’s plan' }, p.exercises.map(function (x) { return chip(x, p); })));
-    if (firstTime(p) && p.sets.length) shown.box.appendChild(U.el('p', { class: 'hint', 'data-first-time': '' }, 'A little longer tonight: new ones first show you how.'));
+    if (p.exercises.length) shown.box.appendChild(U.el('ul', { class: 'plan-chips', 'aria-label': 'Tonight’s plan' }, p.exercises.map(function (x) { return chip(x, p, shown.isNew); })));
+    if (firstTime(p) && p.sets.length) shown.box.appendChild(U.el('p', { class: 'hint', 'data-first-time': '' }, shown.isNew ? 'A little longer the first time.' : 'A little longer tonight: new ones first show you how.'));
     lines(p).concat([focusNote()]).forEach(function (n) { if (n) shown.box.appendChild(n); });
     if (!p.sets.length) shown.box.appendChild(U.el('p', { class: 'plan-none', 'data-plan-none': '' }, 'Nothing in your mix can play here yet. Turn something on in My mix, or play a set by hand there.'));
     shown.start.disabled = !p.sets.length;
@@ -88,7 +89,7 @@
     var time = U.el('p', { class: 'eyebrow mono', 'data-tonight': '' }, 'Tonight'), box = U.el('div', { class: 'plan', 'data-plan-box': '' });
     var start = running ? ES.ui.button('Resume session', { kind: 'primary', wide: true, cls: 'btn-start', attrs: { 'data-start': '', 'data-resume-session': '' }, onClick: function () { ES.ui.sound.unlock(); sess.resume(); } })
       : ES.ui.button('Start session', { kind: 'primary', wide: true, cls: 'btn-start', attrs: { 'data-start': '' }, onClick: function () { ES.ui.sound.unlock(); if (real) paint(false); sess.start(); } });
-    shown = running || !real ? null : { box: box, start: start, time: time, sig: null };
+    shown = running || !real ? null : { box: box, start: start, time: time, sig: null, isNew: isNew };
     return U.el('section', { class: 'home-hero', 'aria-label': 'Tonight' }, [
       U.el('div', { class: 'home-hero-head' }, [time, U.el('h1', { class: 'h-big' }, running ? 'Your session is waiting.' : 'Ready when you are.')]),
       U.el('div', { class: 'home-hero-pic', 'aria-hidden': 'true' }, ES.ui.field(null, { compact: true, labels: false, voices: [
@@ -96,7 +97,7 @@
         { id: 'c', role: 'masker', az: 140, dist: 2.6 }, { id: 'd', role: 'masker', az: 95, dist: 3.6 }] })),
       U.el('div', { class: 'home-hero-body' }, [
         !real ? U.el('p', { class: 'lead' }, 'Demo session: two short sets of tones walk you through the flow. The voice exercises arrive with the audio build.')
-          : isNew && !running ? U.el('p', { class: 'lead' }, 'Short rounds of listening that get harder as you get better.') : null,
+          : null,
         shown ? box : null, start,
         // FRESH-B L14, FRESH-A M5: one exercise by name is one tap from the top of Home (K25: one link to My mix)
         real && !isNew ? ES.ui.button('My mix, or play one exercise', { kind: 'ghost', wide: true, cls: 'btn-one', go: 'exercises', attrs: { 'data-one-exercise': '' } }) : null])
