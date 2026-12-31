@@ -16,7 +16,10 @@
 // S11b-03 (split by context level; the gap-length one is reported, not judged) and the rhyme-majority responder of
 // S11b-04 (six-option slots). A row fails only beyond sampling noise (S11b-10): above its target + 2.5 binomial
 // standard errors of its chance level.
-// Usage: node tests/sim/items.mjs [--learners 12] [--days 28] [--variety low,high|edge] [--format tap,six]
+// 1.3 P8 (R14 (c) as amended by CONTRACTS-v1.3 K22): talks and recorded sentences count again 28 days after the last hearing, so
+// the check runs 84 days (--days 84) with a responder that forgets a hearing after 28 days (--forget; R25's assumption, the same
+// number as the app's), and reports the returns that count apart, with the same target.
+// Usage: node tests/sim/items.mjs [--learners 12] [--days 28|84] [--forget 28] [--variety low,high|edge] [--format tap,six]
 //        [--packs] [--no-fresh] [--all-voices] [--check] [--json out.json]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,6 +31,7 @@ import { antiRecentAcc, syllableAcc, gapLengthAcc, rhymeMajorityAcc } from './sh
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const N = +opt('learners', 12), DAYS = +opt('days', 28), DAY = 86400000, DAY0 = Date.UTC(2026, 0, 5, 17, 0, 0);
+const FORGET = +opt('forget', DAYS > 28 ? 28 : 0);                        // days a hearing is remembered (0: for ever)
 const VARIETY = opt('variety', 'low,high').split(','), FORMATS = opt('format', 'tap,six').split(','), PACKS = args.includes('--packs');
 // --loader m.mjs: a module whose loadVirtual() returns ES with what-if data (e.g. a planned build before its renders)
 const LOADER = opt('loader', null);
@@ -54,7 +58,7 @@ function roleOf(spec, id) { const p = ((spec.audio || {}).parts || []).find((x) 
 
 function run(variety, format) {
   const per = {}, packFails = {};
-  const P = (ex, w) => { const k = ex + '|' + w; return (per[k] = per[k] || { ex, w, n: 0, acc: 0, ch: 0, tg: 0, inf: 0, part: 0, tn: 0, tacc: 0, cn: 0, cacc: 0, cch: 0, trials: 0, rep: 0, n6: 0, mpn: 0, mpacc: 0, inv: 0, ctg: 0,
+  const P = (ex, w) => { const k = ex + '|' + w; return (per[k] = per[k] || { ex, w, n: 0, acc: 0, ch: 0, tg: 0, inf: 0, part: 0, tn: 0, tacc: 0, cn: 0, cacc: 0, cch: 0, trials: 0, rep: 0, n6: 0, mpn: 0, mpacc: 0, inv: 0, ctg: 0, ret: R4(),
     r4: { ar1: R4(), ar3: R4(), syl_hi: R4(), syl_lo: R4(), gap_hi: R4(), gap_lo: R4(), rhyme: R4() } }); };
   const R4 = () => ({ n: 0, acc: 0, ch: 0, tg: 0 });
   const add4 = (A, acc, ch, six) => { if (acc === null || acc === undefined) return; A.n++; A.acc += acc; A.ch += ch; A.tg += six ? Math.max(ch + 0.05, 0.3) : ch + 0.05; };
@@ -69,9 +73,12 @@ function run(variety, format) {
     const lr = E.learner.create(null, () => now); lr.state.seed = 'items' + li;
     const pin = () => { if (variety === 'edge') return; lr.state.breadth = lr.state.breadth || {}; for (const ex of E.exercises) lr.state.breadth[ex] = variety === 'low' ? 0 : 1; };
     const log = { sessions: [] }, M = makeMemory(), heard = {};
+    let J = [];                                                             // the hearings the responder remembers, by day
+    const keep = (fn, ...a) => { fn(M, ...a); if (FORGET) J.push([now, fn, a]); };
     let sid = 0;
     for (let day = 0; day < DAYS; day++) {
       newDay(S, 'd' + day, DAY0 + day * DAY);
+      if (FORGET && J.length) { J = J.filter((x) => (DAY0 + day * DAY - x[0]) / DAY < FORGET - 0.5); const m = makeMemory(); J.forEach((x) => x[1](m, ...x[2])); Object.assign(M, m); }
       if (r.next() > S.adherence) continue;
       const nSess = r.next() < 0.1 ? 2 : 1, week = Math.floor(day / 7) + 1;
       for (let k = 0; k < nSess; k++) {
@@ -109,6 +116,8 @@ function run(variety, format) {
                 if (!m) return;
                 // R14 (c): a natural recording heard before trains unscored (reported apart, not judged)
                 if (spec.meta && spec.meta.memoryPossible) { A.mpn++; A.mpacc += m.acc; return; }
+                // 1.3: a talk or recorded sentence that counts again (its answer may move a threshold)
+                if (spec.meta && typeof spec.meta.ret === 'number' && !m.typed) add4(A.ret, m.acc, m.chance, sl.options.length >= 6);
                 if (m.typed) { A.tn++; A.tacc += m.acc; return; }
                 const six = sl.options.length >= 6;
                 A.n++; A.acc += m.acc; A.ch += m.chance; A.part += m.part; A.inf += m.informed ? 1 : 0; A.inv += m.inverse; if (six) A.n6++;
@@ -133,14 +142,14 @@ function run(variety, format) {
             const ans = E.flow.answer(sc, spec, { picks });
             if (!caught) spec.question.slots.forEach((sl) => { if (Array.isArray(sl.options)) (hist[sl.label] = hist[sl.label] || []).push(sl.answer); });
             if (!caught) {
-              remember(M, ex, it); heard[ex + '|' + key] = 1; rememberCallSign(M, spec);
-              spec.question.slots.forEach((sl, si) => { if (Array.isArray(sl.options) && sl.kind !== 'locate' && !spanOf(spec, it, si, sl.answer)) rememberWho(M, ex, it, sl.label, sl.answer); });
+              keep(remember, ex, it); heard[ex + '|' + key] = 1; keep(rememberCallSign, FORGET ? JSON.parse(JSON.stringify({ ex: spec.ex, question: spec.question, audio: spec.audio, meta: spec.meta })) : spec);
+              spec.question.slots.forEach((sl, si) => { if (Array.isArray(sl.options) && sl.kind !== 'locate' && !spanOf(spec, it, si, sl.answer)) keep(rememberWho, ex, it, sl.label, sl.answer); });
             }
             if (ans.listen) {
               const blk = E.flow.listen(sc);
               if (blk && blk.n) {
                 hear(S, st.exId, blk.n); E.flow.heard(sc, blk, blk.n);
-                blk.items.forEach((x) => { const xi = itemOf(ES, x.audio, { voices: [x.voice] }); remember(M, st.exId, xi); heard[st.exId + '|' + xi.toks.join(' ')] = 1; checkPacks({ ex: st.exId, audio: x.audio, feedback: {} }); });
+                blk.items.forEach((x) => { const xi = itemOf(ES, x.audio, { voices: [x.voice] }); keep(remember, st.exId, xi); heard[st.exId + '|' + xi.toks.join(' ')] = 1; checkPacks({ ex: st.exId, audio: x.audio, feedback: {} }); });
                 now += blk.n * 4500;
               }
             }
@@ -160,7 +169,7 @@ function run(variety, format) {
 const f3 = (x) => (x === null || x === undefined || !isFinite(x) ? '  —  ' : x.toFixed(3));
 const out = { learners: N, days: DAYS, runs: {} };
 let missed = 0;
-console.log('R14 memory responder: ' + N + ' simulated players × ' + DAYS + ' days, Edge, real planner, flow and generators, data as built');
+console.log('R14 memory responder: ' + N + ' simulated players × ' + DAYS + ' days' + (FORGET ? ' (a hearing is forgotten after ' + FORGET + ')' : '') + ', Edge, real planner, flow and generators, data as built');
 console.log('acc = expected accuracy of the memory responder; target = chance + 0.05 (six options: 1/4 + 0.05); * = above target');
 for (const variety of VARIETY) for (const format of FORMATS) {
   const t0 = Date.now(), res = run(variety, format), rows = Object.values(res.per).sort((a, b) => (a.ex < b.ex ? -1 : a.ex > b.ex ? 1 : a.w - b.w));
@@ -181,6 +190,10 @@ for (const variety of VARIETY) for (const format of FORMATS) {
       String(A.tn).padStart(10) + '   ' + f3(tacc) + (tbad ? '*' : ' ') + '    ' + (A.cn ? f3(cacc) + (cbad ? '*' : ' ') + ' vs ' + f3(cch) : '          —       ') + '     ' + (A.trials ? (100 * A.rep / A.trials).toFixed(1) + ' %' : '—') +
       (A.mpn ? '   (memory-possible natural slots ' + A.mpn + ', acc ' + f3(A.mpacc / A.mpn) + ')' : ''));
   }
+  // 1.3 P8: returns that count, over the weeks they came in
+  { const by = {}; rows.forEach((A) => { if (!A.ret.n) return; const B = by[A.ex] = by[A.ex] || { n: 0, acc: 0, ch: 0, tg: 0, w: A.w }; ['n', 'acc', 'ch', 'tg'].forEach((k) => { B[k] += A.ret[k]; }); });
+    Object.keys(by).forEach((ex) => { const B = by[ex], a = B.acc / B.n, t = B.tg / B.n, bad = B.n >= 20 && a > t + noise(B.ch / B.n, B.n) + 1e-9; if (bad) missed++; R[ex].returns = { n: B.n, memory: a, target: t, from: B.w };
+      console.log('returns that count: ' + ex + ', from week ' + B.w + ': ' + B.n + ' slots, memory ' + f3(a) + (bad ? '*' : '') + ', target ' + f3(t)); }); }
   // fix round 4 responders, per exercise and week (acc vs target; * = above target beyond noise)
   console.log('fix round 4 responders (acc / target, n):');
   for (const A of rows) {
