@@ -5,11 +5,13 @@ import { SAVE_100, BACKUP_100 } from './core-saves.mjs';
 export const scripts = ['js/core/ns.js', 'js/core/util.js', 'js/core/rng.js', 'js/core/store-schema.js', 'js/core/store-merge.js', 'js/core/store.js', 'js/engine/migrate.js'];
 const V2 = ['learner', 'log', 'trials'];
 
-/** A 1.0 profile as store v3 reads it: version 2 and the 1.2 surprise and scene-change settings at their defaults. */
+/** A 1.0 profile as store v4 reads it: the current version, the 1.2 surprise and scene-change settings and the 1.3 mix at their
+    defaults, and the session length in real minutes. */
 function plus12(ES, p) {
   const SC = ES.core.storeSchema, F = SC.descOf('profile').fields.settings.fields, o = JSON.parse(JSON.stringify(p));
   o.v = SC.current('profile');
   o.settings.surprise = SC.defaults(F.surprise); o.settings.changes = SC.defaults(F.changes);
+  o.settings.mix = null; o.settings.sessionMin = SC.realMinutes(o.settings.sessionMin);
   return o;
 }
 const KEYS = Object.keys(SAVE_100).map((k) => k.replace('earshot.v1.', ''));
@@ -26,11 +28,12 @@ export const tests = {
   'the app version is 1.2.1'(ES, assert) {
     assert.match(ES.VERSION, /^1\.2\.1(-dev)?$/);
   },
-  'the 1.0.0 fixture: profile and game need no step; learner, log and trials step up to the current store'(ES, assert) {
+  'the 1.0.0 fixture: the profile takes one step (real minutes), the game none; learner, log and trials step up to the current store'(ES, assert) {
     for (const k of KEYS) {
       const m = ES.core.storeSchema.migrate(k, recOf(k));
       assert.equal(m.newer, false, k + ' is not from a newer version');
       if (V2.includes(k)) assert.equal(m.rec.v, ES.core.storeSchema.current(k), k + ' migrates to the current version (store v3 since 1.2)');
+      else if (k === 'profile') { const want = recOf(k); want.settings.sessionMin = 20; assert.deepEqual(m.rec, want, 'the profile changes its session length only (15 is 20 real minutes, store v4)'); }
       else assert.deepEqual(m.rec, recOf(k), k + ' needs no migration');
     }
   },

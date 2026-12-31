@@ -1,6 +1,7 @@
 /* ES.core.storeSchema.mergeLearner / compactLog — store hooks for two records (RV M1, M10), used by the learner and
    log schemas in store-schema.js — the store's v2 (Earshot 1.1, CONTRACTS-v1.1 §0 and §3) and its v3 (Earshot 1.2,
-   CONTRACTS-v1.2 §2.4: surprise and scene-change settings, pressure runs, Wild Night, three-year caps; at the end). Pure.
+   CONTRACTS-v1.2 §2.4: surprise and scene-change settings, pressure runs, Wild Night, three-year caps) and its v4
+   (Earshot 1.3, CONTRACTS-v1.3 §4: the mix, real session minutes, heard items with their day). Pure.
    Store v2: learner, log and trials move to schema 2. The steps from v1 are the engine's (js/engine/migrate.js:
    ES.engine.migrate.learner(rec, log), .log(rec), .trials(rec)), looked up when a record is read, because the engine
    loads after the core; without the engine a record keeps its fields and only its version changes. A 1.0 or 1.0.1
@@ -65,12 +66,23 @@
     var ta = dayTime(a), tb = dayTime(b);
     return ta && (!tb || ta <= tb) ? a : b;
   }
-  /** A3 item records ({n, k: {hash: n when last heard}, at} per exercise): the larger count, and each item's later hearing. */
+  /** Per key of two maps of numbers the larger one; undefined when neither side has the map. */
+  function larger(a, b) {
+    if (!U.isObj(a) && !U.isObj(b)) return undefined;
+    var o = {};
+    [a, b].forEach(function (m) { if (U.isObj(m)) Object.keys(m).forEach(function (h) { if (!U.badKey(h)) o[h] = Math.max(num(o[h]), num(m[h])); }); });
+    return o;
+  }
+  /** A3 item records ({n, k: {hash: n when last heard}, at} per exercise): the larger count, and each item's later hearing.
+      Store v4 (1.3 P8), for Conversation and Strange voices: d {hash: day number of the last hearing}, c {hash: hearings that
+      counted}; per item the later day and the larger count. */
   function mergeItems(a, b) {
     if (!U.isObj(a)) return b; if (!U.isObj(b)) return a;
     var ka = U.isObj(a.k) ? a.k : {}, kb = U.isObj(b.k) ? b.k : {}, k = {};
     Object.keys(ka).concat(Object.keys(kb)).forEach(function (h) { if (U.badKey(h)) return; k[h] = Math.max(num(ka[h]), num(kb[h])); });
-    return { n: Math.max(num(a.n), num(b.n)), k: k, at: Math.max(num(a.at), num(b.at)) };
+    var o = { n: Math.max(num(a.n), num(b.n)), k: k, at: Math.max(num(a.at), num(b.at)) };
+    ['d', 'c'].forEach(function (f) { var m = larger(a[f], b[f]); if (m) o[f] = m; });
+    return o;
   }
   /** rt lists (≤ 200 response times per exercise, newest last): the longer one. */
   function longer(a, b) { return (Array.isArray(b) ? b.length : -1) >= (Array.isArray(a) ? a.length : -1) ? b : a; }
@@ -241,7 +253,7 @@
     if (typeof t.answered === 'number') e.answered = t.answered;                // set-aside trials (L5: n counts the scored)
     if (num(t.heard) > 0) e.heard = t.heard;                                     // listen-only items (1.1, B1)
     if (U.isObj(t.trace) && num(t.trace.b) > 0) e.trace = { b: t.trace.b };     // Seek Trace boards: not Search trials (D8)
-    V3_SET.forEach(function (k) { if (t[k] !== undefined && t[k] !== null && t[k] !== false) e[k] = t[k]; });   // store v3 (1.2)
+    V3_SET.concat(V4_SET).forEach(function (k) { if (t[k] !== undefined && t[k] !== null && t[k] !== false) e[k] = t[k]; });   // store v3 (1.2), v4 (1.3)
     return e;
   }
   /* 1.2 set fields kept in a compacted set (store v3): ev (event tallies of a surprise set: B10, C4), tags (words right
@@ -249,7 +261,10 @@
      stopped (the stop control ended the set's surprises), storm (E2) and surprise (the set's surprise mode). */
   var V3_SET = ['ev', 'tags', 'act', 'notice', 'tense', 'stopped', 'storm', 'surprise'];
   var COMPACT = { ex: 1, n: 1, correct: 1, focus: 1, idx: 1, fv: 1, partial: 1, kind: 1, venue: 1, week: 1, pb: 1, learn: 1, answered: 1, heard: 1, trace: 1 };
-  V3_SET.forEach(function (k) { COMPACT[k] = 1; });
+  /* 1.3 (store v4): pushed (the dials the set pushed, with their trials), aim ({dial, at}), challenge ('hard'), eased (the
+     guard played it Normal); of a session: lead (who opened the plan and why), mix (its key), minutes, plan (1: a planned one). */
+  var V4_SET = ['pushed', 'aim', 'challenge', 'eased'], KEEP_SESSION = ['kind', 'demo', 'answered', 'lead', 'mix', 'minutes', 'plan'];
+  V3_SET.concat(V4_SET).forEach(function (k) { COMPACT[k] = 1; });
   function isCompact(t) { for (var k in t) if (Object.prototype.hasOwnProperty.call(t, k) && !COMPACT[k]) return false; return true; }
   /** An older session as its summary; `keep(set)` names the sets that stay whole. Idempotent. */
   function compactSession(x, keep) {
@@ -257,7 +272,7 @@
     var o = x;
     if (x.c !== 1) {
       o = { id: x.id, start: x.start, end: x.end, activeMs: x.activeMs, mode: x.mode, c: 1 };
-      ['kind', 'demo', 'answered'].forEach(function (k) { if (x[k] !== undefined && x[k] !== false) o[k] = x[k]; });
+      KEEP_SESSION.forEach(function (k) { if (x[k] !== undefined && x[k] !== false) o[k] = x[k]; });
     }
     var sets = (Array.isArray(x.sets) ? x.sets : []).filter(U.isObj), changed = x.c !== 1;
     var out = sets.map(function (t) { if ((keep && keep(t)) || isCompact(t)) return t; changed = true; return compactSet(t); });
@@ -374,6 +389,29 @@
   SC.SCHEMAS.wild = { v: 1, desc: T.obj({
     weeks: T.map(T.obj({ at: T.num(0, { min: 0 }) }, { merge: 'fn', fn: fuller }), { finish: newestEntries(WILD_WEEKS) })
   }) };
+
+  /* ---- store v4 (Earshot 1.3; CONTRACTS-v1.3 §4). Versions: profile 3, learner 4, log 4, trials 4, game 7 (set by
+     js/game/migrate.js). Nothing is dropped: the learner, the log and the trial rows only change version, the profile's
+     session length becomes real minutes (a "15-minute" session of 1.2 took about 19: R22), so a stored length gets the
+     label of what it always was. The step runs when a record or a backup of an older version is read, so an import of an
+     older backup is converted too, and only once. A 1.2 tab that meets these records goes read-only. */
+  var MINUTES = { 10: 15, 15: 20, 20: 25, 30: 40 }, LENGTHS = [10, 15, 20, 25, 40];
+  function realMinutes(m) {
+    m = num(m);
+    if (!(m > 0)) return 20;
+    if (MINUTES[m]) return MINUTES[m];
+    return LENGTHS.reduce(function (best, c) { return Math.abs(c - m * 1.25) < Math.abs(best - m * 1.25) ? c : best; }, LENGTHS[0]);
+  }
+  SC.realMinutes = realMinutes;
+  PS.sessionMin = T.int(20, { min: 5, max: 60 });
+  PS.mix = T.any(null, { merge: 'newest', by: 'at' });       // X1: {v, ex: {id: 'more' | 'off'}, goal, at} (js/engine/mix.js cleans it)
+  SC.MIGRATIONS.profile = SC.MIGRATIONS.profile || {};
+  SC.MIGRATIONS.profile[2] = function (rec) {
+    if (U.isObj(rec.settings) && rec.settings.sessionMin !== undefined) rec.settings.sessionMin = realMinutes(rec.settings.sessionMin);
+    return rec;
+  };
+  SC.SCHEMAS.profile.v = 3;
+  SC.SCHEMAS.learner.v = 4; SC.SCHEMAS.log.v = 4; SC.SCHEMAS.trials.v = 4;
 
   /* B-08 (one budget over three years): the Lab keeps its newest runs whole (LAB_FULL_CHARS); older runs are kept
      slimmed: every field but the per-trial rows, which shrink to the item codes the Lab must not repeat (`codes`, from

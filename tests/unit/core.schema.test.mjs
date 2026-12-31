@@ -7,7 +7,7 @@ export const tests = {
     const p = SC.defaultRecord('profile');
     assert.equal(p.v, SC.current('profile'));
     assert.equal(p.settings.mode, 'edge');
-    assert.equal(p.settings.sessionMin, 15);
+    assert.equal(p.settings.sessionMin, 20);
     assert.equal(p.settings.theme, 'system');
     assert.deepEqual(SC.defaultRecord('trials').rows, []);
     for (const k of Object.keys(SC.SCHEMAS)) assert.equal(SC.defaultRecord(k).v, SC.current(k));
