@@ -13,8 +13,9 @@
      weekly stops and yardsticks: js/game names the exact packs of their trials); a fixed-item set without that list
      gets the packs of its trials (plan.make). Incidental draws follow what is loaded (ES.engine.packs).
    - run(host, what, opts) → {done: Promise<{ok, failed, waited}>, abort()}; opts: {name (shown), onSkip (adds
-     "Skip this set" after a failure)}. A failure says so and offers Try again; done resolves only when every pack
-     is in (or with skipped:true after Skip).
+     "Skip this set" after a failure), onPresent (1.3 C-13: after a failure, "Play with the sounds that are here" for a
+     training set whose exercise has something to play in the packs already loaded, playable(what))}. A failure says so and offers Try again; done resolves only when every pack
+     is in (or with skipped:true after Skip, present:true after "Play with …").
    - prefetch(what) → Promise: loads quietly (between sets, for the next one); warm(what): decodes its likely beds. */
 (function (ES, win) {
   'use strict';
@@ -33,6 +34,7 @@
       // 1.2 B-14 (RV11b-code L3b): a fixed-item set (the Daily minute, weekly stops, yardsticks, Wild Night stops with
       // clipPacks or make) needs exactly its own trials' packs, not its exercise's whole list (first-day beds for nothing)
       var own = w.plan && (Array.isArray(w.plan.clipPacks) || typeof w.plan.make === 'function');
+      if (w.plan && w.plan.packs === 'present') return;                // it plays what is loaded, whatever that is (C-13)
       if (w.exId && !own) ex.push(w.exId);
       var p = w.plan && w.plan.packs;
       if (p === 'first') phase = 'first'; else if (p === 'all' && phase !== 'first') phase = null;
@@ -102,6 +104,13 @@
   }
   function mb(bytes) { return (bytes / 1e6).toFixed(1); }
 
+  /** C-13: can this set play with the packs that are loaded? Never a fixed set: it stays on the packs every build carries. */
+  function playable(set) {
+    var P = E().packs, p = set && set.plan;
+    if (!p || !P || typeof P.canPlay !== 'function' || Array.isArray(p.clipPacks) || typeof p.make === 'function' || p.learn === false) return false;
+    try { return !!P.canPlay(set.exId); } catch (e) { report(e); return false; }
+  }
+
   function run(host, what, opts) {
     opts = opts || {};
     var aborted = false, shown = false, showT = null, resolveDone, waited = false, t0 = Date.now();
@@ -149,13 +158,16 @@
       if (showT) { clearTimeout(showT); showT = null; }
       show();
       card.setAttribute('data-pack-gate', 'failed');
-      text.textContent = 'Some sounds could not be loaded. Check the connection, then try again.';
+      var here = typeof opts.onPresent === 'function' && playable(what);
+      text.textContent = here ? 'Some sounds could not be loaded. This set can play with the sounds that are already here: fewer voices and places, and it counts like any set.'
+        : 'Some sounds could not be loaded. Check the connection, then try again.';
       meter.hidden = true; sizes.hidden = true;          // a full bar would say they had arrived
       U.clear(acts);
       if (typeof opts.onSkip === 'function') acts.appendChild(ES.ui.button(opts.skipLabel || 'Skip this set', { kind: 'secondary', attrs: { 'data-gate-skip': '' }, onClick: function () {
         finish({ ok: [], failed: names, waited: true, skipped: true }); opts.onSkip();
       } }));
-      acts.appendChild(ES.ui.button('Try again', { kind: 'primary', attrs: { 'data-gate-retry': '' }, onClick: attempt }));
+      if (here) acts.appendChild(ES.ui.button('Play with these', { kind: 'primary', attrs: { 'data-gate-present': '' }, onClick: function () { opts.onPresent(); finish({ ok: [], failed: names, waited: true, present: true }); } }));
+      acts.appendChild(ES.ui.button('Try again', { kind: here ? 'secondary' : 'primary', attrs: { 'data-gate-retry': '' }, onClick: attempt }));
     }
     function finish(r) {
       if (showT) { clearTimeout(showT); showT = null; }
@@ -168,5 +180,5 @@
     return { done: done, abort: function () { if (showT) clearTimeout(showT); aborted = true; resolveDone({ ok: [], failed: [], aborted: true }); } };
   }
 
-  ES.ui.packGate = { needed: needed, missing: missing, beds: beds, warm: warm, prefetch: prefetch, run: run, SHOW_MS: SHOW_MS };
+  ES.ui.packGate = { needed: needed, missing: missing, beds: beds, warm: warm, prefetch: prefetch, playable: playable, run: run, SHOW_MS: SHOW_MS };
 })(window.ES, window);

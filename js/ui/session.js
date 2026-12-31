@@ -135,6 +135,15 @@
       set.sc = E().flow.start(set.exId, fo);
     } catch (e) { report('flow.start', e); set.sc = null; }
   }
+  /** C-13: play the current set with the packs that are loaded (the gate's "Play with these"): its engine context opens
+      again on them. */
+  function usePresent() {
+    var set = currentSet();
+    if (!set || set.finished) return;
+    set.plan.packs = 'present'; set.sc = null; set.snap = null;
+    openFlow(set);
+    persist();
+  }
   function beginSet(i) {
     if (!S || !S.sets[i]) { finish(); return; }
     S.setIndex = i;
@@ -485,7 +494,7 @@
   ES.hooks.on('app:ready', function () { syncLearner(); restore(); });
 
   ES.ui.session = { supports: { plan: true, make: true, pin: true, learn: true, resume: true, flow: true, mode: true }, active: active, state: state, start: start, pauseEvents: pauseEvents, eventsOff: eventsOff, tense: tense,
-    beginSet: beginSet, afterTutorial: afterTutorial, currentSet: currentSet, exInfo: exInfo, makeTrial: makeTrial, drawAhead: drawAhead, scorer: scorer,
+    beginSet: beginSet, afterTutorial: afterTutorial, currentSet: currentSet, exInfo: exInfo, makeTrial: makeTrial, drawAhead: drawAhead, usePresent: usePresent, scorer: scorer,
     plainScorer: plainScorer, record: record, skipTrial: skip, skip: skip13, skipped: skipped, replaceTrial: replaceTrial, levelText: levelText, finishSet: finishSet,
     endSetEarly: endSetEarly, next: next, finish: finish, failKind: failKind, abandon: abandon, resume: resume, restore: restore, persist: persist,
     runnable: runnable, engineReady: engineReady, needsTutorial: needsTutorial, realAvailable: realAvailable, syncLearner: syncLearner,

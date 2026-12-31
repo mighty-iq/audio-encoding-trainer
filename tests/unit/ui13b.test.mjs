@@ -74,5 +74,32 @@ export const tests = {
     S.start({ sets: [{ exId: 'far', trials: 16, kind: 'aim', aim: { dial: 'dist', at: 5 }, role: 'other' }] });
     assert.deepEqual(got[3].aim, { dial: 'dist', at: 5 }); assert.deepEqual(S.state().sets[0].sc.aim, { dial: 'dist', at: 5 });
     F.start = was;
+  },
+  async 'U4: after two weeks or more away each exercise says its rule once more; one that merely did not come up does not'(_, assert) {
+    const { ES } = await shell(), I = ES.ui.sessionInfo, DAY = 864e5, now = Date.now();
+    const s = (id, ago, ...ex) => ({ id, start: now - ago * DAY, end: now - ago * DAY + 6e5, answered: 20, sets: ex.map((e) => ({ ex: e, n: 20 })) });
+    const set = (l) => ES.core.store.update('log', (r) => { r.sessions = l; }), due = (...x) => x.map((ex) => I.ruleDue(ex, null));
+    set([s('a', 40, 'crowd', 'far'), s('b', 20, 'crowd', 'echo')]);
+    assert.deepEqual(due('crowd', 'far', 'echo'), [true, true, true], 'away for 20 days');
+    assert.deepEqual(due('voices'), [false], 'never played: the tutorial');
+    set([s('a', 40, 'crowd', 'far'), s('b', 20, 'crowd'), s('c', 1, 'crowd')]);
+    assert.deepEqual(due('crowd', 'far'), [false, true], 'the day after the return Far still has its rule to say, Crowd has said it');
+    set([s('a', 30, 'far'), s('b', 21, 'crowd'), s('c', 12, 'crowd'), s('d', 2, 'crowd')]);
+    assert.deepEqual(due('crowd', 'far'), [false, false], 'Far did not come up for a month, but the player was here');
+    set([s('a', 13, 'crowd')]); assert.deepEqual(due('crowd'), [false], '13 days');
+    ES.engine.exercises.forEach((ex) => assert.ok(I.RULES[ex], 'a rule for ' + ex));
+  },
+  async 'C-13: a set can play with the packs that are loaded, a fixed set never'(_, assert) {
+    const { ES } = await shell();
+    ES.core.loader = { missing: (n) => n.slice(), present: () => false, bytesOf: () => 0 };
+    const code = (await import('node:fs')).readFileSync(new URL('../../js/ui/packgate.js', import.meta.url), 'utf8');
+    const F = ES.engine.planner.session.constructor; new F('window', code)({ ES, console });
+    const G = ES.ui.packGate, was = ES.engine.packs.canPlay;
+    ES.engine.packs.canPlay = (ex) => ex === 'crowd';
+    assert.equal(G.playable({ exId: 'crowd', plan: { exId: 'crowd' } }), true);
+    assert.equal(G.playable({ exId: 'far', plan: { exId: 'far' } }), false, 'nothing here to play');
+    for (const plan of [{ clipPacks: ['a'] }, { make() {} }, { learn: false }]) assert.equal(G.playable({ exId: 'crowd', plan }), false, 'a fixed set stays on its own packs');
+    assert.ok(G.needed({ exId: 'crowd', plan: { packs: 'all' } }).length > 0); assert.deepEqual(G.needed({ exId: 'crowd', plan: { packs: 'present' } }), []);
+    ES.engine.packs.canPlay = was;
   }
 };

@@ -117,7 +117,11 @@
 
     var packsOk = false;
     if (info.view === 'custom' && typeof info.custom === 'function') {
-      withPacks(function custom() { if (cur && !cur.aborted && !held(custom)) runCustom(host, set, info); });
+      withPacks(function custom() {
+        if (!cur || cur.aborted || held(custom)) return;
+        if (!set.results.length && !set.introShown && ruleOf(set)) { intro(set, custom); return; }
+        runCustom(host, set, info);
+      });
       return;
     }
     loop();
@@ -125,7 +129,8 @@
     /** The set's sounds, once per mount, before anything plays (plan D1); a failure offers Try again or Skip. */
     function withPacks(then) {
       if (packsOk || !ES.ui.packGate) { packsOk = true; then(); return; }
-      var g = ES.ui.packGate.run(host, set, { name: set.plan.title || info.name, onSkip: function () { if (cur && !cur.aborted) sess.endSetEarly({ reason: 'sounds' }); } });
+      var g = ES.ui.packGate.run(host, set, { name: set.plan.title || info.name, onSkip: function () { if (cur && !cur.aborted) sess.endSetEarly({ reason: 'sounds' }); },
+        onPresent: function () { sess.usePresent(); } });
       cur.gate = g;
       g.done.then(function (r) {
         if (cur) cur.gate = null;
@@ -144,7 +149,7 @@
       if (set.results.length >= set.n) { sess.finishSet(); return; }
       cur.view = null; cur.cue = null;                             // the trial before has ended: the next one is on screen
       paintDots(dots, set);
-      if (!set.results.length && !set.introShown && introOf(set)) { intro(set); return; }
+      if (!set.results.length && !set.introShown && introOf(set)) { intro(set, loop); return; }
       var trial = null, err = null;
       try { trial = sess.makeTrial(); } catch (e) { err = e; reportErr(e); }
       if (!trial && !err) { sess.finishSet(); return; }          // the engine says the set is complete
@@ -205,23 +210,30 @@
       view.done.then(function (out) { if (!cur || cur.aborted || (out && out.aborted)) return; loop(); });
       return true;
     }
-    /** What to say before a set starts: an overnight check or fresh-ears set (plan.text), and the set's answer format
+    /** U4: back after two weeks or more away from the app, each exercise says its rule once more before its first trial
+        (ES.ui.sessionInfo.ruleDue). */
+    function ruleOf(s) {
+      if (s.ruleDue === undefined) s.ruleDue = !s.demo && ES.ui.sessionInfo.ruleDue(s.exId, sess.state());
+      return s.ruleDue ? { eyebrow: 'How ' + info.name + ' goes', lines: [ES.ui.sessionInfo.RULES[s.exId]], seen: null, rule: true } : null;
+    }
+    /** What to say before a set starts: the rule after a long time away, an overnight check or fresh-ears set (plan.text), and the set's answer format
         (1.1 M4: a "Type it" round; six choices the first time). */
     function introOf(s) {
-      var p = s.plan || {}, out = null;
-      if (p.text) out = { eyebrow: p.kind === 'fresh' ? 'Fresh ears' : p.kind === 'overnight' ? 'Overnight check' : 'This set', lines: [p.text], seen: null };
+      var p = s.plan || {}, out = ruleOf(s), rule = !!out;
+      if (p.text && !rule) out = { eyebrow: p.kind === 'fresh' ? 'A gentle start' : p.kind === 'overnight' ? 'Morning check' : 'This set', lines: [p.text], seen: null };
+      else if (p.text) out.lines.push(p.text);
       var a = ES.ui.answerBox && ES.ui.answerBox.intro ? ES.ui.answerBox.intro(s.exId, p.answer, s.sc && s.sc.answer) : null;
       if (a) { out = out || { eyebrow: a.eyebrow, lines: [], seen: null }; out.lines.push(a.text); out.seen = a.seen; out.answer = p.answer.mode === 'type' ? 'type' : 'six'; }
       return out;
     }
     /** Say what this set is before it starts (static; no sound yet). */
-    function intro(s) {
+    function intro(s, then) {
       var it = introOf(s);
       U.clear(host);
-      host.appendChild(U.el('div', { class: 'tut-card card set-intro', 'data-set-intro': it.answer || '' }, [
+      host.appendChild(U.el('div', { class: 'tut-card card set-intro', 'data-set-intro': it.answer || '', 'data-rule': it.rule ? s.exId : null }, [
         U.el('p', { class: 'eyebrow mono' }, it.eyebrow)].concat(it.lines.map(function (t, i) { return U.el('p', { class: i ? 'set-intro-more' : 'tut-text' }, t); }), [
         U.el('p', { class: 'tut-next' }, 'Next: tap Start, then listen.'),
-        ES.ui.button('Start', { kind: 'primary', wide: true, attrs: { 'data-intro-start': '' }, onClick: function () { s.introShown = true; if (it.seen) it.seen(); loop(); } })
+        ES.ui.button('Start', { kind: 'primary', wide: true, attrs: { 'data-intro-start': '' }, onClick: function () { s.introShown = true; if (it.seen) it.seen(); then(); } })
       ])));
     }
     function reportErr(e) {

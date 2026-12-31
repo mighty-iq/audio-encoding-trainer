@@ -112,7 +112,9 @@
       try { lab = ES.lab && typeof ES.lab.context === 'function' ? ES.lab.context() : ES.lab && typeof ES.lab.forPlanner === 'function' ? ES.lab.forPlanner() : null; } catch (e) { lab = null; }
       sc = E().flow.start('seek', { mode: settings.mode || 'edge', seed: (S ? S.id : 'seek') + ':' + (set.index || 0), headphones: !!settings.headphones, kind: plan.kind,
         hint: plan.hint, avoidVoices: plan.avoidVoices, daysAway: plan.daysAway, lab: lab, trials: mode === 'search' ? set.n : Math.max(1, nS), pin: plan.pin, focus: plan.focus,
-        role: plan.role, check: plan.check === true ? true : undefined, family: typeof plan.family === 'string' ? plan.family : undefined });   // 1.1 planner (B1)
+        role: plan.role, check: plan.check === true ? true : undefined, family: typeof plan.family === 'string' ? plan.family : undefined,   // 1.1 planner (B1)
+        packs: plan.packs === 'first' || plan.packs === 'all' || plan.packs === 'present' ? plan.packs : undefined,
+        challenge: !(S && S.kind) && settings.challenge === 'hard' ? 'hard' : undefined });      // 1.3 P7 (K8)
       if (typeof api.flow === 'function') api.flow(sc); else set.sc = sc;   // the set's log entry comes from flow.end
     }
     var learn = !(sc && sc.learn === false), recentTV = [];

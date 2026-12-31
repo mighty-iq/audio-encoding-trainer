@@ -120,6 +120,29 @@
     if (!steps || !steps.length) return false;
     return !(ES.core.store.peek('profile').tutorials || {})[exId];
   }
+  // U4: what to do in each exercise, for a player who has been away from the app (the first line of its tutorial, in short)
+  var RULES = {
+    crowd: 'Several voices talk at once. One of them calls a name: follow that voice and answer with the words it says next.',
+    far: 'Someone in a room says two phrases. The first lets you hear the room. Answer with what you heard in the second.',
+    strange: 'Each phrase comes from an unusual voice. Answer with the words you heard. Then the voice plays again with its words on screen.',
+    repair: 'One word is lost under a burst of noise. Listen to all of it, then answer with the word that was there.',
+    echo: 'A voice gives you a message in a busy place, once. After a pause, questions ask for its details. Answer from memory.',
+    seek: 'Move your dot along a path you cannot see. On the path the voice is clear; off it, the voice sinks into the noise.',
+    voices: 'You hear a voice. Answer with who it was.',
+    conversation: 'Two or three people talk at a party. Follow who says what. Then answer what was said and who said it.'
+  };
+  var AWAY_RULE = 14 * 86400000;                                  // plan U4: two weeks
+  /** Is the rule of this exercise due? Only after AWAY_RULE without any session, for an exercise played before that break and
+      not since (an exercise that merely did not come up for two weeks does not say it). S: the running session. */
+  function ruleDue(exId, S) {
+    if (!RULES[exId] || needsTutorial(exId)) return false;
+    var id = S && S.id, t = S && S.start || Date.now(), since = null, has = function (s) { return (s.sets || []).some(function (x) { return x && x.ex === exId && (x.n | 0) > 0; }); };
+    var ss = (ES.core.store.peek('log').sessions || []).filter(function (s) { return s && s.id !== id && !s.demo && s.start && s.start < t && s.answered !== 0; }).sort(function (a, b) { return a.start - b.start; });
+    for (var i = ss.length - 1, next = t; i >= 0; next = ss[i].start, i--) if (next - Math.max(ss[i].start, ss[i].end || 0) >= AWAY_RULE) { since = next; break; }
+    if (since === null || !ss.some(function (s) { return s.start < since && has(s); })) return false;
+    if (ss.some(function (s) { return s.start >= since && has(s); })) return false;
+    return !(S && (S.sets || []).some(function (x) { return x.exId === exId && (x.results.length || x.introShown) && x !== S.sets[S.setIndex]; }));
+  }
   /** A planner set without its functions (make), as plain JSON for the stored session. */
   function planCopy(p) {
     var o = {};
@@ -173,5 +196,5 @@
 
   ES.ui.sessionInfo = { NAMES: NAMES, pathPlace: pathPlace, flowOk: flowOk, engineReady: engineReady, runnable: runnable, audioData: audioData,
     realAvailable: realAvailable, exInfo: exInfo, labInfo: labInfo, focusLevel: focusLevel, levelText: levelText, pbText: pbText,
-    fallbackEntry: fallbackEntry, planCopy: planCopy, planOptions: planOptions, rowOf: rowOf, today: today, needsTutorial: needsTutorial, m4Out: m4Out, recOf: recOf };
+    fallbackEntry: fallbackEntry, planCopy: planCopy, RULES: RULES, ruleDue: ruleDue, planOptions: planOptions, rowOf: rowOf, today: today, needsTutorial: needsTutorial, m4Out: m4Out, recOf: recOf };
 })(window.ES, window);
