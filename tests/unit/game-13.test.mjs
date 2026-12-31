@@ -63,6 +63,16 @@ export const tests = {
     assert.equal(MK.level(b, T0).level, 2);
     assert.ok(MK.confirmed(b).every((m) => typeof m.name === 'string'));
   },
+  'S3: a rung asks for 99.5 % certainty in an exercise\u2019s first two weeks and for 99.9 % after them; what was shown stays'(ES, assert) {
+    const MK = ES.game.marks, r = ES.game.migrate.blank(), z = 2.8;                       // a reading 2.8 SDs past the rung at 15 dB
+    r.gbuf.far = [[1, 'far', { noise: 0 }, 'noise', [], {}, 0.25, 1, 2]]; r.west.far = { at: 2, d: { 'far.noise': { m: 15 - z, s: 1, n: 60 } } };
+    r.start.far = { at: T0, last: T0 };
+    const late = copy(r), got = MK.check(r, 'far', 'far', T0 + 13 * DAY).map((m) => m.id);
+    assert.ok(got.includes('r:far.noise@15')); assert.equal(MK.level(r, T0 + 60 * DAY).level, got.length);
+    assert.ok(!MK.check(late, 'far', 'far', T0 + 14 * DAY).map((m) => m.id).includes('r:far.noise@15'));
+    late.west.far.d['far.noise'].m = 15 - 3.1; assert.ok(MK.check(late, 'far', 'far', T0 + 15 * DAY).map((m) => m.id).includes('r:far.noise@15'));
+    assert.deepEqual([MK.boundPct(MK.P.zw), MK.boundPct(MK.P.zLate)], [99.5, 99.9]); assert.ok(/99\.5 % certainty, or 99\.9 % once .* 2 weeks/.test(MK.ruleText()), MK.ruleText());
+  },
   'S7: ladders name each rung with the time it was shown, where the reading stands, and the next one; the bar runs from the rung before'(ES, assert) {
     const MK = ES.game.marks, r = ES.game.migrate.blank(), l0 = lad(ES, 'far', 'noise');
     assert.equal(MK.next('far', { rec: r }), null, 'an exercise not trained has no next rung');
@@ -70,7 +80,7 @@ export const tests = {
     const n0 = MK.next('far', { rec: r });
     assert.equal(n0.id, lad(ES, 'far', 'dist').rungs[0].id, 'trained, nothing read yet: the first rung of the main dial'); assert.equal(n0.frac, 0);
     r.gbuf.far = [[1, 'far', { noise: 0 }, 'noise', [], {}, 0.25, 1, 2]];
-    r.west.far = { at: 2, d: { 'far.noise': { m: 16.5 - MK.P.zw * 1, s: 1, n: 60 } } };
+    r.west.far = { at: 2, d: { 'far.noise': { m: 16.5 - MK.P.zLate, s: 1, n: 60 } } };
     r.marks['r:far.noise@18'] = rung('far', 'noise', 18, 7);
     const l = MK.ladders('far', r).find((x) => x.dial === 'noise');
     assert.equal(l.now, 16.5); assert.equal(l.n, 60); assert.equal(l.next.at, 15);
@@ -85,7 +95,7 @@ export const tests = {
     const MK = ES.game.marks, r = ES.game.migrate.blank(), E = ES.engine, K = ES.game.core, rec0 = K.rec, P0 = E.planner.aim, X0 = E.mix;
     [['far', 'noise', 16.5], ['crowd', 'tmr', 6.3], ['echo', 'snr', 11]].forEach(([ex, dial, careful]) => {
       r.start[ex] = { at: 1, last: 1 }; r.gbuf[ex] = [[1, ex, { [dial]: -9 }, dial, [], {}, 0.25, 1, 2]];
-      r.west[ex] = { at: 2, d: { [ex + '.' + dial]: { m: careful - MK.P.zw, s: 1, n: 60 } } };
+      r.west[ex] = { at: 2, d: { [ex + '.' + dial]: { m: careful - MK.P.zLate, s: 1, n: 60 } } };
     });
     r.marks['r:far.noise@18'] = rung('far', 'noise', 18, 7); r.marks['r:crowd.tmr@7.5'] = rung('crowd', 'tmr', 7.5, 7); r.marks['r:echo.snr@15'] = rung('echo', 'snr', 15, 7);
     const asked = [];
@@ -103,7 +113,7 @@ export const tests = {
   },
 
   'S4: after an aimed set the result says how far the rung is, from the same reading as every rung'(ES, assert) {
-    const MK = ES.game.marks, r = ES.game.migrate.blank(), W = (careful) => { r.west.far = { at: 2, d: { 'far.noise': { m: careful - MK.P.zw, s: 1, n: 60 } } }; };
+    const MK = ES.game.marks, r = ES.game.migrate.blank(), W = (careful) => { r.west.far = { at: 2, d: { 'far.noise': { m: careful - MK.P.zLate, s: 1, n: 60 } } }; };
     r.start.far = { at: 1, last: 1 }; r.gbuf.far = [[1, 'far', { noise: 0 }, 'noise', [], {}, 0.25, 1, 2]]; r.marks['r:far.noise@18'] = rung('far', 'noise', 18, 7);
     W(13.5);
     assert.deepEqual(MK.toRung('far', 'noise', 9, r), { shown: false, steps: 3, frac: 0.5, text: 'Not shown yet. Your recent answers are about 50 % of the way there from your last rung, which is 3 rungs back.' });
