@@ -264,7 +264,7 @@
       cur.asking = true;
       var h = ES.ui.sheet({ title: 'Skip the tutorial?', role: 'alertdialog', cls: 'sheet-skip',
         // fixT12 (FRESH-12b L16): a set that never moves the levels (Wild Night) does not say that its first trial counts
-        body: (set ? (s.currentSet().plan && s.currentSet().plan.learn === false ? 'The set starts at once, with no practice.' : 'The set starts at once, with no practice: its first trial counts.')
+        body: (set ? (s.currentSet().plan && s.currentSet().plan.learn === false ? 'The set starts at once, with no practice.' : 'The set starts at once, with no practice: its first answer counts.')
           : 'You leave the tutorial here.') + ' Help can replay the tutorial at any time.',
         actions: [{ label: 'Back to the tutorial', kind: 'secondary', value: 'back', attrs: { 'data-skip-cancel': '' } },
           { label: 'Skip it', kind: 'primary', value: 'skip', attrs: { 'data-skip-confirm': '' } }] });

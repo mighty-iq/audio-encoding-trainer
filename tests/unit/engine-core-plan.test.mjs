@@ -17,15 +17,17 @@ export const tests = [
     for (let i = 0; i < 300; i++) {
       const lr = E.learner.create(null, () => T0);
       lr.state.assign = { schedule: 'blocked-first', amount: i % 2 ? 40 : 80, at: 0 };
-      const p = E.planner.session({ learner: lr, log: all(E), minutes: 15, rng: ES.core.rng('pl' + i), now: T0 });
+      const p = E.planner.session({ learner: lr, log: all(E), minutes: 20, rng: ES.core.rng('pl' + i), now: T0 });
       // a sitting ends once its exercises have their amounts (RV11-play P6: no sets past the day's amount), so it may hold
       // only the two sets of one exercise's amount (Strange voices: 40 answered and 40 heard)
       assert.ok(p.sets.length >= 2 && p.sets.length <= 7, 'sets ' + p.sets.length);
       assert.ok(trainEx(p).length <= 3, trainEx(p).join(','));
-      p.sets.forEach((s, k) => { cnt[s.exId] = (cnt[s.exId] || 0) + 1; if (k && trainEx(p).length > 1) assert.notEqual(s.exId, p.sets[k - 1].exId, 'twice in a row'); });
+      p.sets.forEach((s, k) => { cnt[s.exId] = (cnt[s.exId] || 0) + s.trials * E.dialMeta[s.exId].secPerTrial; if (k && trainEx(p).length > 1) assert.notEqual(s.exId, p.sets[k - 1].exId, 'twice in a row'); });
       assert.ok(p.sets.every((s) => !s.interlude), 'no 1.0 exposure interludes');
       assert.ok(p.notes.some((n) => n.kind === 'plan' && /^Today: /.test(n.text)));
     }
+    // 1.3 (P5c, R22's real seconds): by time, not by sets; Echo's whole amount is under four minutes and fits where
+    // Crowd's eight do not, so it comes in more sessions and still gets less of them
     assert.ok(cnt.crowd > cnt.voices && cnt.far > cnt.echo, JSON.stringify(cnt));
   } },
   { name: 'planner (B1; 1.3 P5b): the day\'s amounts — 40 for every exercise, accent work 40 answered + 40 heard; a second sitting continues the day', fn(ES, assert) {
@@ -74,9 +76,10 @@ export const tests = [
     const E = ES.engine, lr = E.learner.create(null, () => T0), L = log('crowd', 1, 0, T0 - DAY);
     let p = E.planner.session({ learner: lr, log: L, now: T0 + 3600000 });
     assert.equal(p.sets[0].kind, 'overnight');
+    // 1.3 (E.mix.NOUN): the exercise's own word for its items, never "trials"
     // fix-2 task 5: words true whatever the check's other dials turn out to be, and voices left out where the exercise
     // pools them (Crowd: one other voice or several, so the level difference is "apart", not "louder")
-    assert.ok(/^Yesterday's hardest: .+\. The first three trials check it again after a night's sleep, with voices that were not in that set\.$/.test(p.sets[0].text), p.sets[0].text);
+    assert.ok(/^Yesterday's hardest: .+\. The first three calls check it again after a night's sleep, with voices that were not in that set\.$/.test(p.sets[0].text), p.sets[0].text);
     if (p.sets[0].exId === 'crowd' && p.sets[0].hint.focus === 'tmr') assert.ok(/apart|about level/.test(p.sets[0].text) && !/louder/.test(p.sets[0].text), p.sets[0].text);
     assert.equal(E.dialPhraseAny('crowd', 'tmr', 6), 'the voice you follow and the others about 6 dB apart');
     assert.equal(E.dialPhraseAny('crowd', 'tmr', 0), 'the voices about level');

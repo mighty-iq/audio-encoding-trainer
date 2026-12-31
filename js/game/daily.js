@@ -208,7 +208,7 @@
     for (var i = 0; i < len; i++) cleared += runs.some(function (m) { return m[i] === '1'; }) ? '1' : '0';
     var label = kind === 'daily' ? 'Daily minute ' + key : 'Weekly Night Out ' + key;
     return { kind: kind, key: key, members: runs.length, right: right, n: n, cleared: cleared, rungs: rightOf(cleared), len: len,
-      text: ['Earshot · Crew card · ' + label, runs.length + ' of us · ' + right + ' of ' + n + ' trials right together', 'Cleared by at least one of us: ' + glyphs(cleared) + ' (' + rightOf(cleared) + ' of ' + len + ')',
+      text: ['Earshot · Crew card · ' + label, runs.length + ' of us · ' + right + ' of ' + n + ' answers right together', 'Cleared by at least one of us: ' + glyphs(cleared) + ' (' + rightOf(cleared) + ' of ' + len + ')',
         'No ranking: just the crew’s night. Built by the Chimera community: ' + LINK].join('\n') };
   }
   /** Plain text for chats: spoiler-free marks, the score, the code, the build, and always the Chimera link. */

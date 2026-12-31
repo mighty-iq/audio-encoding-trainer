@@ -75,6 +75,15 @@
         why ? U.el('p', { class: 'hint week-why', 'data-week-why': '' }, why) : null])
     ]);
   }
+  /** 1.3 K13: this week in one line (Home, Progress): "This week: 3 of 4 sessions". The goal is the player's own plan, else
+      the good rhythm. No word about missed days. → text; done and goal as numbers in weekLine.of(). */
+  function weekOf() { return { done: sessionsThisWeek(), goal: weekPlan() || GOOD_RHYTHM[0], own: !!weekPlan() }; }
+  function weekLine() {
+    var w = weekOf();
+    return w.done > w.goal ? 'This week: ' + U.plural(w.done, 'session') + ' (' + (w.own ? 'your plan: ' + w.goal : 'a good rhythm is ' + GOOD_RHYTHM.join(' to ')) + ').'
+      : 'This week: ' + w.done + ' of ' + w.goal + ' sessions' + (w.done === w.goal ? ', all done.' : '.');
+  }
+  weekLine.of = weekOf;
   /** ✓/✕ glyphs for the trials of a finished set (shown only after the set). */
   function glyphRow(results) {
     var t = tally(results);
@@ -87,7 +96,7 @@
         var k = kind(r); return U.el('li', { class: 'is-' + k }, ES.ui.glyph(k));
       }));
     // FRESH-A L5: labelled, so a lone ✕ reads as a missed trial, not a close button
-    return U.el('div', { class: 'glyph-wrap' }, [U.el('span', { class: 'glyph-lab', 'aria-hidden': 'true' }, results.length === 1 ? 'Your trial:' : 'Your trials:'), ol]);
+    return U.el('div', { class: 'glyph-wrap' }, [U.el('span', { class: 'glyph-lab', 'aria-hidden': 'true' }, results.length === 1 ? 'Your answer:' : 'Your answers:'), ol]);
   }
   function mark() {
     return U.svg('svg', { class: 'wordmark-mark', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, [
@@ -171,7 +180,7 @@
     if (touched) return false;
     try { return !!(win.matchMedia && win.matchMedia('(hover: hover) and (pointer: fine)').matches); } catch (e) { return false; }
   };
-  ES.ui.w = { weekRing: weekRing, weekCard: weekCard, glyphRow: glyphRow, header: header, footer: footer, mark: mark, counts: counts, tally: tally, fmtLevel: fmtLevel,
+  ES.ui.w = { weekRing: weekRing, weekCard: weekCard, weekLine: weekLine, glyphRow: glyphRow, header: header, footer: footer, mark: mark, counts: counts, tally: tally, fmtLevel: fmtLevel,
     sessionsThisWeek: sessionsThisWeek, sessionsToday: sessionsToday, dialText: dialText, placeholderCard: placeholderCard,
     GOOD_RHYTHM: GOOD_RHYTHM };
 })(window.ES, window);

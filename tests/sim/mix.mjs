@@ -25,6 +25,7 @@ export function world({ real = false } = {}) {
   ES.asBuilt = E.dialMeta.crowd.secPerTrial > 7;
   if (!ES.asBuilt) Object.keys(R22).forEach((ex) => { E.dialMeta[ex].secPerTrial = R22[ex]; });
   ES.counts = real && typeof E.items.fresh === 'function';                  // the fixture has no talks to count
+  if (!ES.counts) stub(E, null);
   return ES;
 }
 /** Conversation's talks as the contracts word them: count(day) = how many count, play(k, day) = hear k of those. */

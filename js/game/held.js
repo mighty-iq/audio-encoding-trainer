@@ -7,11 +7,11 @@
        'held'  the hardest step with at least HELD.n answers of which HELD.share were right (warm-ups and easy ones left out);
        'found' no step has that: level and text say where the set ended;
        'wide'  the set brought more variety in place of more difficulty (entry.push 'variety'): level as in the two above;
-       'aim'   an aimed set: level is the setting aimed at.
+       'aim'   an aimed set: level is the setting aimed at; after: how far the rung is now, as a sentence.
      A step is a rung's step of the ladder (milestones.js); an answer between two steps counts for the easier one.
      Null for a set with fixed settings (weekly, daily, yardstick, Wild Night, a pressure run) and for one without a level.
    - shown(ex): "at least 8 m away": the hardest rung shown on the exercise's main dial, or on the first dial that has one.
-   - contrast(ex): {dial, first: {dials, text}, now: {dials, text}}: one sentence at the first firm reading and at the newest rung
+   - contrast(ex): {dial, first: {dials, text}, now: {dials, text}, seed}: one sentence at the first firm reading and at the newest rung
      shown. Only when that rung lies beyond the range of the first reading (FAR.z standard deviations), so a player who did
      not move is not told that they did; null for Echo, Voices and Seek (K16). */
 (function (root) {
@@ -19,8 +19,8 @@
   var ES = root.ES = root.ES || {};
   ES.game = ES.game || {};
   var HELD = { n: 3, share: 2 / 3 };                                         // plan S1
-  // FAR.z: the range of the first reading (R22 §7: 95 %, both sides). OFFER: exercises whose example can be played (K16).
-  var FAR = { z: 1.96 }, OFFER = { crowd: 1, far: 1, strange: 1, repair: 1, conversation: 1 };
+  // FAR.z: the range of the first reading (R22 §7: 95 %, both sides); tries: sentences looked at for a pair (assumption). OFFER: exercises whose example can be played (K16).
+  var FAR = { z: 1.96, tries: 6 }, OFFER = { crowd: 1, far: 1, strange: 1, repair: 1, conversation: 1 };
   var FIXED = { weekly: 1, daily: 1, yardstick: 1, wild: 1, pressure: 1 };
 
   function K() { return ES.game.core; }
@@ -93,6 +93,7 @@
     var last = obj(entry.held);
     if (last.d === dial && num(last.l)) o.last = { level: last.l, text: levelText(ex, dial, last.l, dials) };
     o.line = lineOf(o, !!best);
+    if (aim) { var to = MK().toRung(ex, dial, at); o.after = to ? to.text : ''; }                   // how far the rung is now (S4)
     return o;
   }
   function valueText(ex, d, v) { return d.id === 'ceil' && ex === 'seek' ? K().fmtDb(v) : K().levelText(ex, d, v); }
@@ -130,22 +131,38 @@
   }
   function topTrace() { var b = null; MK().tally(K().rec()).forEach(function (x) { if (x.kind === 'trace' && (b === null || x.at < b)) b = x.at; }); return b; }
 
-  /** The settings of "Hear the difference" for an exercise, or null when it has nothing to say. */
+  /** The settings of "Hear the difference" for an exercise, or null when it has nothing to say. seed: with it,
+      E.flow.example(ex, {dials, seed, headphones}) says the same words at both. */
   function contrast(ex, o) {
     if (!OFFER[ex]) return null;
-    var r = (o && o.rec) || K().rec(), F = obj(r.first), best = null;
+    var r = (o && o.rec) || K().rec(), F = obj(r.first), list = [];
     MK().ladders(ex, r).forEach(function (l) {
       var d = K().dialDef(ex, l.dial), top = null, f = null;
       l.rungs.forEach(function (rg) { if (rg.shown) top = rg; });
       if (!top || !l.playable) return;
       MK().contexts(ex).forEach(function (ck) { var x = F[ck + '.' + l.dial]; if (x && num(x.m) && num(x.s) && (!f || x.at < f.at)) f = x; });
       if (!f || d.dir * (top.at - f.m) <= ((o && o.z) || FAR.z) * f.s) return;
-      var far = d.slope * d.dir * (top.at - f.m);                             // in logits, to compare dials
-      if (!best || far > best.far) best = { far: far, dial: l.dial, first: clamp(d, f.m), now: top.at };
+      list.push({ far: d.slope * d.dir * (top.at - f.m), dial: l.dial, first: clamp(d, f.m), now: top.at });       // far: in logits, to compare dials
     });
-    if (!best) return null;
-    var side = function (at) { var x = {}; x[best.dial] = at; return { dials: x, text: W().level(ex, best.dial, at, ex === 'crowd' ? { talkers: 0 } : null) }; };
-    return { dial: best.dial, first: side(best.first), now: side(best.now) };
+    list.sort(function (a, b) { return b.far - a.far; });
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i], seed = pairSeed(ex, c);
+      if (seed) return { dial: c.dial, first: side(ex, c.dial, c.first), now: side(ex, c.dial, c.now), seed: seed };
+    }
+    return null;
+  }
+  function one(dial, at) { var x = {}; x[dial] = at; return x; }
+  function side(ex, dial, at) { return { dials: one(dial, at), text: W().level(ex, dial, at, ex === 'crowd' ? { talkers: 0 } : null) }; }
+  /** A seed whose sentence is the same at both settings (some settings choose the words: an accent's voice, Repair's
+      context), or null. Without the engine's examples (an older engine) the first one. */
+  function pairSeed(ex, c) {
+    var F = ES.engine && ES.engine.flow, base = 'contrast:' + ex + '.' + c.dial + '@' + c.now + ':';
+    if (!F || typeof F.example !== 'function') return base + 0;
+    for (var i = 0; i < FAR.tries; i++) {
+      var play = function (at) { return F.example(ex, { dials: one(c.dial, at), seed: base + i, headphones: K().headphones(), learner: K().learner() }); };
+      try { var a = play(c.first), b = play(c.now); if (a && b && a.audio && b.audio && a.text && a.text === b.text) return base + i; } catch (e) { return null; }
+    }
+    return null;
   }
   /** The first reading as a level the app plays: a dial's own level or half a dB, toward easy, inside its range. */
   function clamp(d, m) {

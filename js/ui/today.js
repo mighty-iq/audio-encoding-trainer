@@ -34,13 +34,13 @@
   function exampleRow(rs) { var plain = rs.filter(function (x) { return x.heardNeed <= 0; }); return plain.filter(function (x) { return x.unit === 1; })[0] || plain[0] || null; }
   function explain(rs) {
     var r = exampleRow(rs);
-    if (!r) return 'Trials done today, of the amount that makes a full day for each exercise.';
+    if (!r) return 'Answers given today, of the amount that makes a full day for each exercise.';
     var n = Math.min(r.scored, r.need), head = '“' + n + ' of ' + r.need + '”: ';
     if (r.unit > 1) {
       var tr = Math.round(n / r.unit);
-      return head + U.plural(tr, r.name + ' trial') + ' done today, ' + (tr === 1 ? 'counted' : 'each counted') + ' as ' + r.unit + ', of the ' + r.need + ' that make a full day of ' + r.name + '.';
+      return head + tr + ' ' + ES.ui.sessionInfo.noun(r.ex, tr) + ' in ' + r.name + ' today, ' + (tr === 1 ? 'counted' : 'each counted') + ' as ' + r.unit + ', of the ' + r.need + ' that make a full day of ' + r.name + '.';
     }
-    return head + U.plural(n, 'trial') + ' done today, of the ' + r.need + ' that make a full day of ' + r.name + '.';
+    return head + n + ' ' + ES.ui.sessionInfo.noun(r.ex, n) + ' answered today, of the ' + r.need + ' that make a full day of ' + r.name + '.';
   }
   /** The card, or null when no listed exercise has an amount. opts: {title, lead}. */
   function card(exIds, opts) {
@@ -48,7 +48,7 @@
     var rs = rows(exIds);
     if (!rs.length) return null;
     var ex0 = exampleRow(rs);                                // its example already says how its trials count
-    var units = rs.filter(function (r) { return r.unit > 1 && r !== ex0; }).map(function (r) { return 'a' + (r.ex === 'echo' ? 'n ' : ' ') + r.name + ' trial counts as ' + r.unit; });
+    var units = rs.filter(function (r) { return r.unit > 1 && r !== ex0; }).map(function (r) { return 'a' + (r.ex === 'echo' ? 'n ' : ' ') + r.name + ' ' + ES.ui.sessionInfo.noun(r.ex, 1) + ' counts as ' + r.unit; });
     var maxEx = E().dose && E().dose.DOSE ? E().dose.DOSE.maxEx : 3;
     return U.el('section', { class: 'card today', 'data-today': '', 'aria-label': 'Today’s amount' }, [
       U.el('h2', { class: 'h-small' }, opts.title || 'Today'),
@@ -68,10 +68,16 @@
       units.length ? U.el('p', { class: 'hint t-units' }, cap(units.join('; ')) + '.') : null
     ]);
   }
-  /** "Today's amount reached for Far." on the screen of the set in which it happened. */
-  function reachedLine(exId) {
-    return U.el('p', { class: 'lead today-reached', 'data-reached-now': exId }, [ES.ui.glyph('right'), ' Today’s amount reached for ' + name(exId) + '.']);
+  /** 1.3 (S1, K35): an exercise's day in one line for Results: "Crowd today: 24 of 40 answers." → element or null. o.now: this
+      set filled it, said once with a tick. */
+  function line(exId, o) {
+    var r = rows([exId])[0];
+    if (!r) return null;
+    var word = r.ex === 'seek' ? '' : ' answers', full = r.name + ' has its full day';
+    var heard = r.heardNeed > 0 ? ' and ' + Math.min(r.heard, r.heardNeed) + ' of ' + r.heardNeed + ' sentences to hear' : '';
+    var text = r.reached ? full + (r.scored > r.need ? ': ' + r.need + word + ', and ' + (r.scored - r.need) + ' more.' : '.')
+      : r.name + ' today: ' + Math.min(r.scored, r.need) + ' of ' + r.need + word + heard + '.';
+    return U.el('p', { class: 'day-line' + (r.reached ? ' is-full' : ''), 'data-day-line': exId, 'data-reached': r.reached ? '1' : '0', 'data-reached-now': o && o.now ? exId : null }, [r.reached ? ES.ui.glyph('right') : null, r.reached ? ' ' : null, text]);
   }
-
-  ES.ui.today = { rows: rows, card: card, reachedLine: reachedLine, trainedToday: trainedToday };
+  ES.ui.today = { rows: rows, card: card, line: line, trainedToday: trainedToday };
 })(window.ES, window);

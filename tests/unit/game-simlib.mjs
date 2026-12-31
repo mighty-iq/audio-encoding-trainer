@@ -117,7 +117,7 @@ export async function simulate(opts = {}) {
         vs.forEach((x, vi) => {
           const rec = x.rec, p = x.v.p;
           const ns = M.noteSet(rec, ex, ck, now, p);
-          if (!ns.measuring && vi === 0) out.setsAfterMeasuring++;
+          if (!ns.week && vi === 0) out.setsAfterMeasuring++;
           const pbs = M.bests(rec, entry, ex, ck, now, p);
           if (pbs.length) { x.pbThis = true; x.pbs += pbs.length; }
           // venue bests and openings as record.settle keeps them (posterior earshots; openings are never undone)
@@ -126,7 +126,7 @@ export async function simulate(opts = {}) {
             const e = G.venues.earshot(v), sv = rec.venues[v.id] = rec.venues[v.id] || {};
             if (!e || (e.status !== 'in' && e.status !== 'beyond')) return;
             if (sv.best === undefined || sv.best === null) { sv.best = e.x; return; }
-            if (opts.venues && !ns.measuring && G.milestones.venueBetter(v, e, sv.best, { pbDb: p.venueDb })) { sv.best = e.x; if (pbs.length) { x.pbThis = true; x.venueBests = (x.venueBests || 0) + 1; } }
+            if (opts.venues && !ns.week && G.milestones.venueBetter(v, e, sv.best, { pbDb: p.venueDb })) { sv.best = e.x; if (pbs.length) { x.pbThis = true; x.venueBests = (x.venueBests || 0) + 1; } }
           });
           G.venues.state({ rec }).forEach((s0) => { if (!s0.open) return; const sv = rec.venues[s0.id] = rec.venues[s0.id] || {}; if (!sv.open && (s0.newly || !s0.venue.opens)) sv.open = now; });
           // the window, then rungs and masteries read through it
@@ -136,7 +136,7 @@ export async function simulate(opts = {}) {
           K.useWindow(rec.west && rec.west[ex] ? rec.west[ex].d : {});
           let fresh = [];
           try {
-            fresh = G.recap.venueMarks(rec, { ex, ck, now, measuring: ns.measuring, venue: null, p });
+            fresh = G.recap.venueMarks(rec, { ex, now, venue: null, p });
             fresh = fresh.concat(M.check(rec, ex, ck, now, p, { results: [] }));
           } finally { K.useWindow(null); }
           fresh.forEach((m) => { x.marks.push({ id: m.id, kind: m.kind, ex, day }); });
