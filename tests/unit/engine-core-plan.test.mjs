@@ -28,15 +28,17 @@ export const tests = [
     }
     assert.ok(cnt.crowd > cnt.voices && cnt.far > cnt.echo, JSON.stringify(cnt));
   } },
-  { name: 'planner (B1): the day\'s amounts — edge 60, others 40, accent work 40 answered + 40 heard; a second sitting continues the day', fn(ES, assert) {
+  { name: 'planner (B1; 1.3 P5b): the day\'s amounts — 40 for every exercise, accent work 40 answered + 40 heard; a second sitting continues the day', fn(ES, assert) {
     const E = ES.engine, D = E.dose;
     const lr = E.learner.create(null, () => T0);
     lr.state.assign = { schedule: 'blocked-first', amount: 40, at: 0 };
-    assert.deepEqual([D.amountOf('crowd', 'edge', lr).scored, D.amountOf('far', 'other', lr).scored], [60, 40]);
-    assert.deepEqual([D.amountOf('strange', 'other', lr).scored, D.amountOf('strange', 'other', lr).total], [40, 80]);
+    // 1.3 (P5b): the main exercise's 60 and the lot of 80 ended; a record that still says 80 gets 40 too
+    for (const amount of [40, 80]) {
+      lr.state.assign.amount = amount;
+      assert.deepEqual([D.amountOf('crowd', 'edge', lr).scored, D.amountOf('crowd', 'other', lr).scored, D.amountOf('far', 'other', lr).scored], [40, 40, 40]);
+      assert.deepEqual([D.amountOf('strange', 'edge', lr).scored, D.amountOf('strange', 'other', lr).scored, D.amountOf('strange', 'other', lr).total], [40, 40, 80]);
+    }
     assert.equal(D.amountOf('echo', 'other', lr).trials, 20, 'Echo counts two items a trial');
-    lr.state.assign.amount = 80;
-    assert.deepEqual([D.amountOf('crowd', 'edge', lr).scored, D.amountOf('far', 'other', lr).scored, D.amountOf('strange', 'other', lr).total], [80, 80, 80]);
     lr.state.assign.amount = 40;
     // today(): heard items count only on a day with scored practice, and never beyond the listen-only share
     let t = D.today('strange', { learner: lr, now: T0 });
@@ -53,7 +55,8 @@ export const tests = [
     D.role(lr2, 'repair', 'edge', T0); D.note(lr2, 'repair', 's', 22, T0);
     const p = E.planner.session({ learner: lr2, log: all(E), minutes: 15, rng: ES.core.rng('cont'), now: T0 + 3600000 });
     assert.equal(p.sets.filter((s) => !s.check)[0].exId, 'repair', p.sets.map((s) => s.exId).join(' '));
-    assert.equal(E.planner.today('repair', { learner: lr2, now: T0 }).amount.scored, 60);
+    assert.equal(p.sets.filter((s) => s.exId === 'repair').reduce((a, s) => a + s.trials, 0), 22, 'what is left of its 40, in one set');
+    assert.equal(E.planner.today('repair', { learner: lr2, now: T0 }).amount.scored, 40);
   } },
   { name: 'planner: overnight re-test, fresh ears after 2 days, sleep note after 3 sessions', fn(ES, assert) {
     const E = ES.engine, lr = E.learner.create(null, () => T0), L = log('crowd', 1, 0, T0 - DAY);
@@ -127,18 +130,20 @@ export const tests = [
     const fs = share('focus'), es = share('edge');
     assert.ok(fs >= 0.55 && fs > es + 0.15, 'focus ' + fs + ' edge ' + es);
   } },
-  { name: 'planner: Focus mode makes the weakest probe\'s exercise the day\'s main exercise about every other day (≈ 60 % of sets)', fn(ES, assert) {
-    const E = ES.engine; let days = 0, far = 0, n = 0;
+  { name: 'planner: Focus mode makes the weakest probe\'s exercise the day\'s main exercise about every other day, and trains it on most others', fn(ES, assert) {
+    const E = ES.engine; let days = 0, far = 0, n = 0, on = 0;
     for (let i = 0; i < 200; i++) {
       const lr = E.learner.create(null, () => T0 + i * DAY); lr.state.assign = { schedule: 'blocked-first', amount: i % 2 ? 40 : 80, at: 0 }; lr.state.seed = 'f';
       const yday = { sessions: [{ id: 'y', start: T0 + (i - 1) * DAY, end: T0 + (i - 1) * DAY + 600000, answered: 70, sets: E.exercises.map((ex) => ({ ex, n: 10 })) }] };
       const p = E.planner.session({ learner: lr, log: yday, mode: 'focus', lab: { weakest: 'rooms' }, rng: ES.core.rng('f' + i), now: T0 + i * DAY });
       const main = p.sets.some((s) => s.exId === 'far' && s.focusEx);
       if (main) { days++; assert.ok(p.sets.filter((s) => s.exId === 'far').every((s) => s.role === 'edge' && s.focusEx)); }
-      n += p.sets.length; far += p.sets.filter((s) => s.exId === 'far').length;
+      n += p.sets.length; far += p.sets.filter((s) => s.exId === 'far').length; if (trainEx(p).includes('far')) on++;
     }
     assert.ok(days / 200 > 0.4 && days / 200 < 0.6, 'focus days ' + days / 200);
-    assert.ok(far / n >= 0.45 && far / n <= 0.7, 'share of sets ' + far / n);
+    // 1.3 (P5b): its day is 40 like every other's, so of three exercises it gets a third of the sets (until 1.2: about 60 %)
+    assert.ok(on / 200 >= 0.85, 'trained on ' + on + ' of 200 days');
+    assert.ok(far / n >= 0.28 && far / n <= 0.5, 'share of sets ' + far / n);
   } },
   { name: 'plateau: the current Focus target is never rested (FC-01)', fn(ES, assert) {
     const E = ES.engine, C = E.plateau.config(), need = C.window + C.persist - 1;
