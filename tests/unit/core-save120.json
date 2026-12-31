@@ -1,0 +1,1825 @@
+{
+ "about": "A 1.2.0 save: the records Earshot 1.2.0 (single file of the release commit fa74bc2) wrote for a simulated player after one short session (Crowd 5, Far 4, Repair 4, Conversation 3 trials), and the backup it exported. Made by tests/e2e/make_save12x.py.",
+ "version": "1.2.0",
+ "storage": {
+  "earshot.v1.profile": "{\"rev\":4,\"at\":1798719133871,\"by\":\"tab_mybix3r7117vxv3\",\"rec\":{\"createdAt\":1796500000000,\"nickname\":\"sim-player-12x\",\"settings\":{\"theme\":\"dark\",\"mode\":\"edge\",\"sessionMin\":15,\"headphones\":false,\"hpCheck\":null,\"volumeSet\":0,\"playtest\":false,\"captions\":false,\"free\":null,\"surprise\":{\"mode\":\"off\",\"at\":0,\"kinds\":{\"siren\":true,\"horn\":true,\"alarm\":true,\"impact\":true,\"cheer\":true,\"shout\":true,\"callout\":true,\"jump\":true},\"myCall\":\"\",\"sampleAt\":0,\"briefedAt\":0,\"unlocked\":{},\"stops\":[]},\"changes\":{\"swell\":true,\"join\":true,\"walk\":true},\"answerTap\":true},\"welcomeSeen\":1,\"tutorials\":{\"crowd\":true,\"far\":true,\"strange\":true,\"repair\":true,\"echo\":true,\"voices\":true,\"seek\":true,\"conversation\":true,\"missions\":true,\"demo\":true},\"cards\":{\"x-again\":1798719121539,\"cue-new\":1798719133871},\"v\":2},\"pv\":[\"3:tab_mybix3r7117vxv3\",\"2:tab_mybix3r7117vxv3\"]}",
+  "earshot.v1.learner": "{\"rev\":20,\"at\":1798719223502,\"by\":\"tab_mybix3r7117vxv3\",\"rec\":{\"dials\":{\"crowd.similar\":{\"m\":1.768,\"s\":1.017,\"n\":1,\"at\":1798719138336,\"h\":[],\"f\":1,\"lf\":5,\"u\":1}},\"breadth\":{},\"recent\":{\"crowd\":[1,0,1,1,0],\"far\":[1,1,0,1],\"repair\":[1,0,1,1],\"conversation\":[0,1,1]},\"edge\":{\"crowd\":[0]},\"cond\":{\"crowd:base\":{\"n\":5,\"acc\":0.6795803125,\"at\":1798719138335},\"far:room:small\":{\"n\":4,\"acc\":0.78038125,\"at\":1798719167098},\"repair:base\":{\"n\":4,\"acc\":0.79950625,\"at\":1798719182779},\"conversation:mixed\":{\"n\":3,\"acc\":0.530375,\"at\":1798719223131}},\"path\":{},\"best\":{\"crowd.similar\":1.0608},\"plat\":{},\"cast\":{},\"n\":16,\"seed\":\"p1198697827\",\"days\":{\"crowd\":[[\"Thu Dec 31 2026\",5,0,\"other\"]],\"far\":[[\"Thu Dec 31 2026\",4,0,\"other\"]],\"repair\":[[\"Thu Dec 31 2026\",4,0,\"other\"]],\"conversation\":[[\"Thu Dec 31 2026\",6,0,\"other\"]]},\"stage\":{\"crowd|focus\":{\"s\":\"blocked\",\"since\":\"Thu Dec 31 2026\",\"d\":\"Thu Dec 31 2026\",\"dn\":5,\"days\":0,\"n\":5,\"back\":0,\"sw\":{\"sn\":0,\"ss\":0,\"rn\":0,\"rs\":0},\"at\":1798719116115},\"far|focus\":{\"s\":\"blocked\",\"since\":\"Thu Dec 31 2026\",\"d\":\"Thu Dec 31 2026\",\"dn\":4,\"days\":0,\"n\":4,\"back\":0,\"sw\":{\"sn\":0,\"ss\":0,\"rn\":0,\"rs\":0},\"at\":1798719138750},\"repair|focus\":{\"s\":\"blocked\",\"since\":\"Thu Dec 31 2026\",\"d\":\"Thu Dec 31 2026\",\"dn\":4,\"days\":0,\"n\":4,\"back\":0,\"sw\":{\"sn\":0,\"ss\":0,\"rn\":0,\"rs\":0},\"at\":1798719167514},\"conversation|focus\":{\"s\":\"blocked\",\"since\":\"Thu Dec 31 2026\",\"d\":\"Thu Dec 31 2026\",\"dn\":3,\"days\":0,\"n\":3,\"back\":0,\"sw\":{\"sn\":0,\"ss\":0,\"rn\":0,\"rs\":0},\"at\":1798719183164}},\"sched\":{\"crowd\":{\"push\":\"difficulty\",\"d\":\"Thu Dec 31 2026\",\"at\":1798719116115},\"far\":{\"push\":\"difficulty\",\"d\":\"Thu Dec 31 2026\",\"at\":1798719138750},\"repair\":{\"push\":\"difficulty\",\"d\":\"Thu Dec 31 2026\",\"at\":1798719167514},\"conversation\":{\"push\":\"difficulty\",\"d\":\"Thu Dec 31 2026\",\"at\":1798719183164}},\"lvl\":{\"crowd\":[[\"Thu Dec 31 2026\",-0.77]],\"far\":[[\"Thu Dec 31 2026\",0]],\"repair\":[[\"Thu Dec 31 2026\",0]],\"conversation\":[[\"Thu Dec 31 2026\",0]]},\"live\":{\"crowd\":{},\"far\":{},\"repair\":{},\"conversation\":{}},\"mast\":{\"crowd|similar:0\":{\"days\":[\"Thu Dec 31 2026\"],\"done\":\"\",\"left\":0,\"ld\":\"\"},\"crowd|similar:1\":{\"days\":[\"Thu Dec 31 2026\"],\"done\":\"\",\"left\":0,\"ld\":\"\"}},\"cseen\":{\"crowd:tmr\":4,\"crowd:similar:2\":1,\"far:dist\":4,\"repair:gap\":4,\"conversation:snr\":3},\"tvoice\":{},\"bday\":{},\"unlock\":{},\"v1days\":{},\"bedx\":{\"ms-snsd.demand.bed.living-1\":{\"w\":2974,\"c\":[\"000000000000000000000000000000000000000000000000000000000000000000000000000000001111111111111000000000000000000000000000\",\"000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\"],\"at\":1798719167098},\"ms-snsd.demand.bed.cafe-1\":{\"w\":2974,\"c\":[\"000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001111111111111111111100000000000\",\"000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\",\"000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\"],\"at\":1798719211109}},\"d0\":\"Thu Dec 31 2026\",\"fmt\":{\"crowd\":{\"s\":0,\"d\":\"\",\"k\":0,\"z6\":0.15,\"n6\":0,\"zt\":0.5,\"nt\":0,\"at\":0},\"far\":{\"s\":0,\"d\":\"\",\"k\":0,\"z6\":0.15,\"n6\":0,\"zt\":0.5,\"nt\":0,\"at\":0},\"repair\":{\"s\":0,\"d\":\"\",\"k\":0,\"z6\":0.15,\"n6\":0,\"zt\":0.5,\"nt\":0,\"at\":0},\"conversation\":{\"s\":0,\"d\":\"\",\"k\":0,\"z6\":0.15,\"n6\":0,\"zt\":0.5,\"nt\":0,\"at\":0}},\"rt\":{\"crowd\":[610,720,760],\"far\":[870,920,630],\"repair\":[680,790,840],\"conversation\":[940,600]},\"fa\":{},\"ep\":{\"crowd\":{\"n\":4.803,\"at\":1798719138337,\"soundalike\":1.941,\"voice\":0.941,\"number\":1},\"far\":{\"n\":3.881,\"at\":1798719167098,\"soundalike\":1.96},\"repair\":{\"n\":3.881,\"at\":1798719182779,\"soundalike\":0.96},\"conversation\":{\"n\":2.94,\"at\":1798719223131,\"binding\":0.96,\"talker\":0.96}},\"conf\":{\"pan\":[\"van\"],\"eight\":[\"seven\"],\"van\":[\"can\"],\"seven\":[\"two\"],\"shape\":[\"tape\"],\"bug\":[\"jug\"],\"fan\":[\"van\"],\"noon\":[\"ten\"],\"voice 2\":[\"voice 1\"]},\"trace\":{},\"items\":{\"crowd\":{\"n\":5,\"k\":{\"1bvc4cu\":1,\"1oz1eoa\":2,\"11z0jw5\":3,\"1umusto\":4,\"t8z07g\":5},\"at\":1798719138335},\"far\":{\"n\":4,\"k\":{\"1omkegq\":1,\"pn3txn\":2,\"1ccfj4j\":3,\"1f6u0ps\":4},\"at\":1798719167098},\"repair\":{\"n\":4,\"k\":{\"rjth9g\":1,\"9sh1sy\":2,\"1ewtgqq\":3,\"1rb6yca\":4},\"at\":1798719182779},\"conversation\":{\"n\":3,\"k\":{\"avmcvk\":1,\"1b4dayi\":2,\"1jrax44\":3},\"at\":1798719223131}},\"ev\":{},\"scn\":{\"crowd\":{\"at\":1798719138337,\"k\":{},\"d\":\"\",\"sw\":{\"l\":1,\"d\":\"\",\"kn\":0,\"ks\":0,\"wn\":0,\"ws\":0},\"lg\":{\"g\":1.5,\"sxx\":0,\"sxy\":0},\"cc\":{\"s\":0,\"n\":0,\"b\":0,\"m\":0,\"q\":0,\"qn\":0},\"rz\":{\"z\":0.4,\"n\":0}},\"far\":{\"at\":1798719138750,\"k\":{},\"d\":\"\",\"sw\":{\"l\":1,\"d\":\"\",\"kn\":0,\"ks\":0,\"wn\":0,\"ws\":0},\"lg\":{\"g\":1.5,\"sxx\":0,\"sxy\":0},\"cc\":{\"s\":0,\"n\":0,\"b\":0,\"m\":0,\"q\":0,\"qn\":0},\"rz\":{\"z\":0.4,\"n\":0}},\"repair\":{\"at\":1798719167514,\"k\":{},\"d\":\"\",\"sw\":{\"l\":1,\"d\":\"\",\"kn\":0,\"ks\":0,\"wn\":0,\"ws\":0},\"lg\":{\"g\":1.5,\"sxx\":0,\"sxy\":0},\"cc\":{\"s\":0,\"n\":0,\"b\":0,\"m\":0,\"q\":0,\"qn\":0},\"rz\":{\"z\":0.4,\"n\":0}},\"conversation\":{\"at\":1798719183164,\"k\":{},\"d\":\"\",\"sw\":{\"l\":1,\"d\":\"\",\"kn\":0,\"ks\":0,\"wn\":0,\"ws\":0},\"lg\":{\"g\":1.5,\"sxx\":0,\"sxy\":0},\"cc\":{\"s\":0,\"n\":0,\"b\":0,\"m\":0,\"q\":0,\"qn\":0},\"rz\":{\"z\":0.4,\"n\":0}}},\"evb\":{},\"v\":3,\"assign\":{\"schedule\":\"blocked-first\",\"amount\":80,\"at\":1798719116112},\"sit\":{\"d\":\"Thu Dec 31 2026\",\"at\":1798719223131},\"first\":1798719122201,\"taught\":{\"d\":\"Thu Dec 31 2026\",\"ex\":\"conversation\"}},\"pv\":[\"19:tab_mybix3r7117vxv3\",\"18:tab_mybix3r7117vxv3\"]}",
+  "earshot.v1.log": "{\"rev\":5,\"at\":1798719223616,\"by\":\"tab_mybix3r7117vxv3\",\"rec\":{\"sessions\":[{\"id\":\"s_mybix4k02h4o524\",\"start\":1798719116112,\"end\":1798719223616,\"activeMs\":107504,\"mode\":\"edge\",\"sets\":[{\"ex\":\"crowd\",\"n\":5,\"correct\":3,\"acc\":0.6,\"focus\":\"similar\",\"foci\":{\"similar\":1},\"end\":{\"similar\":1.77},\"avg\":{\"similar\":1.77},\"sd\":{\"similar\":1.02},\"pb\":false,\"pbs\":[],\"idx\":-0.77,\"startIdx\":0,\"mode\":\"edge\",\"ctxKey\":\"crowd\",\"anchors\":0,\"warmups\":4,\"breadth\":0.2,\"voices\":[\"kokoro.bm_fable\",\"kokoro.af_bella\",\"kokoro.am_eric\",\"kokoro.af_nicole\",\"kokoro.am_michael\",\"kokoro.am_puck\"],\"heard\":0,\"cond\":\"crowd:tmr\",\"conds\":2,\"stage\":\"blocked\",\"push\":\"difficulty\",\"assign\":{\"schedule\":\"blocked-first\",\"amount\":80},\"dose\":{\"scored\":5,\"heard\":0,\"amount\":{\"scored\":80,\"total\":80},\"reached\":false},\"day\":\"Thu Dec 31 2026\",\"answer\":{\"mode\":\"tap\",\"n\":null,\"step\":\"tap\",\"why\":null},\"activeMs\":22568},{\"ex\":\"far\",\"n\":4,\"correct\":3,\"acc\":0.75,\"focus\":null,\"foci\":{},\"end\":{},\"avg\":{},\"sd\":{},\"pb\":false,\"pbs\":[],\"idx\":0,\"startIdx\":0,\"mode\":\"edge\",\"ctxKey\":\"far\",\"anchors\":0,\"warmups\":4,\"breadth\":0.2,\"voices\":[\"piper-libritts.p6509\",\"piper-libritts.p708\",\"piper-libritts.p2577\",\"piper-libritts.p8824\"],\"heard\":0,\"cond\":\"far:dist\",\"conds\":1,\"stage\":\"blocked\",\"push\":\"difficulty\",\"assign\":{\"schedule\":\"blocked-first\",\"amount\":80},\"dose\":{\"scored\":4,\"heard\":0,\"amount\":{\"scored\":80,\"total\":80},\"reached\":false},\"day\":\"Thu Dec 31 2026\",\"answer\":{\"mode\":\"tap\",\"n\":null,\"step\":\"tap\",\"why\":null},\"activeMs\":28698},{\"ex\":\"repair\",\"n\":4,\"correct\":3,\"acc\":0.75,\"focus\":null,\"foci\":{},\"end\":{},\"avg\":{},\"sd\":{},\"pb\":false,\"pbs\":[],\"idx\":0,\"startIdx\":0,\"mode\":\"edge\",\"ctxKey\":\"repair\",\"anchors\":0,\"warmups\":4,\"breadth\":0.2,\"voices\":[\"kokoro.am_eric\",\"kokoro.bm_fable\",\"kokoro.af_nicole\",\"kokoro.am_puck\"],\"heard\":0,\"cond\":\"repair:gap\",\"conds\":1,\"stage\":\"blocked\",\"push\":\"difficulty\",\"assign\":{\"schedule\":\"blocked-first\",\"amount\":80},\"dose\":{\"scored\":4,\"heard\":0,\"amount\":{\"scored\":80,\"total\":80},\"reached\":false},\"day\":\"Thu Dec 31 2026\",\"answer\":{\"mode\":\"tap\",\"n\":null,\"step\":\"tap\",\"why\":null},\"activeMs\":15600},{\"ex\":\"conversation\",\"n\":3,\"correct\":2,\"acc\":0.667,\"focus\":null,\"foci\":{},\"end\":{},\"avg\":{},\"sd\":{},\"pb\":false,\"pbs\":[],\"idx\":0,\"startIdx\":0,\"mode\":\"edge\",\"ctxKey\":\"conversation\",\"anchors\":0,\"warmups\":3,\"breadth\":0.2,\"voices\":[\"kokoro.bm_daniel\",\"kokoro.bf_lily\",\"piper-libritts.p2628\",\"piper-libritts.p4434\",\"kokoro.af_aoede\",\"piper-libritts.p8824\"],\"heard\":0,\"cond\":\"conversation:snr\",\"conds\":1,\"stage\":\"blocked\",\"push\":\"difficulty\",\"assign\":{\"schedule\":\"blocked-first\",\"amount\":80},\"dose\":{\"scored\":6,\"heard\":0,\"amount\":{\"scored\":80,\"total\":80},\"reached\":false},\"day\":\"Thu Dec 31 2026\",\"answer\":{\"mode\":\"tap\",\"n\":null,\"step\":\"tap\",\"why\":null},\"activeMs\":40338}],\"answered\":16}],\"v\":3},\"pv\":[\"4:tab_mybix3r7117vxv3\",\"3:tab_mybix3r7117vxv3\"]}",
+  "earshot.v1.trials": "{\"rev\":4,\"at\":1798719223518,\"by\":\"tab_mybix3r7117vxv3\",\"rec\":{\"rows\":[[1798719122201,\"crowd\",\"tmr\",7,1,1,0,\"crowd:tmr\",\"blocked\",0.866,\"kokoro.bm_fable.phrase.r14-ruby-can-eight\",\"kokoro.bm_fable\",\"kokoro.af_bella.phrase.r14-kevin-van-two\",\"kevin van two\",null,null,null,1,3.72,\"tap\",\"b80\",null,0,\"tap\",4,0,0,612,null,null,null,null,2,null,null,null,null,null,null],[1798719126250,\"crowd\",\"tmr\",7,0,0,1,\"crowd:tmr\",\"blocked\",0.866,\"kokoro.am_eric.phrase.r14-tyler-pan-eight\",\"kokoro.am_eric\",\"kokoro.af_bella.phrase.r14-kevin-fan-seven\",\"kevin fan seven\",null,null,null,2,3.39,\"tap\",\"b80\",null,0,\"tap\",4,0,0,648,\"cue|masker\",null,null,null,1,null,null,null,null,null,null],[1798719129735,\"crowd\",\"tmr\",7,1,1,0,\"crowd:tmr\",\"blocked\",0.866,\"kokoro.af_nicole.phrase.r14-nora-pan-eight\",\"kokoro.af_nicole\",\"kokoro.am_michael.phrase.r14-felix-van-two\",\"felix van two\",null,null,null,1,-1.42,\"tap\",\"b80\",null,0,\"tap\",4,0,0,715,null,null,null,null,0.3,null,null,null,null,null,null],[1798719133532,\"crowd\",\"tmr\",7,1,1,0,\"crowd:tmr\",\"blocked\",0.866,\"kokoro.am_puck.phrase.r14-molly-pan-eight\",\"kokoro.am_puck\",\"kokoro.af_nicole.phrase.r14-nora-van-three\",\"nora van three\",null,null,null,1,1.24,\"tap\",\"b80\",null,0,\"tap\",4,0,0,760,null,null,null,null,0.6,null,null,null,null,null,null],[1798719138337,\"crowd\",\"similar\",2,0,0,0,\"crowd:similar:2\",\"blocked\",0.77,\"kokoro.af_bella.phrase.r14-kevin-van-seven\",\"kokoro.af_bella\",\"kokoro.af_nicole.phrase.r14-nora-pan-three\",\"nora pan three\",null,null,null,1,-6.45,\"tap\",\"b80\",null,0,\"tap\",4,0,0,810,\"cue|cue\",null,null,null,0.6,null,null,null,null,null,null],[1798719145764,\"far\",\"dist\",0,1,1,0,\"far:dist\",\"blocked\",0.835,\"piper-libritts.p6509.sentence.r14far-p6509-crab-boot-n4s9\",\"piper-libritts.p6509\",null,\"\",\"babble:0.49 mod:0.51 tilt:-1.1 synth:mod\",null,null,null,null,\"tap\",\"b80\",null,0,\"tap\",4,0,0,872,null,null,0.3,0.68,0.3,null,null,null,null,null,null],[1798719153112,\"far\",\"dist\",0,1,1,0,\"far:dist\",\"blocked\",0.835,\"piper-libritts.p708.sentence.r14far-p708-fog-bed\",\"piper-libritts.p708\",null,\"\",\"babble:0.46 mod:0.54 tilt:-0.4 synth:mod\",null,null,null,null,\"tap\",\"b80\",null,0,\"tap\",4,0,0,921,null,null,0.3,0.68,1,null,null,null,null,null,null],[1798719159581,\"far\",\"dist\",0,0,0,0,\"far:dist\",\"blocked\",0.835,\"piper-libritts.p2577.sentence.r14far-p2577-shape-bug\",\"piper-libritts.p2577\",null,\"\",\"babble:0.63 ssn:0.38 tilt:0.5 synth:ssn\",null,null,null,null,\"tap\",\"b80\",null,0,\"tap\",4,0,0,579,\"cue|cue\",null,0.3,0.68,0.6,null,null,null,null,null,null],[1798719167099,\"far\",\"dist\",0,1,1,0,\"far:dist\",\"blocked\",0.835,\"piper-libritts.p8824.sentence.r14far-p8824-car-lip\",\"piper-libritts.p8824\",null,\"\",\"babble:0.25 ssn:0.45 ambience:0.3 tilt:0.9 synth:ssn\",\"ms-snsd.demand.bed.living-1\",40.14,null,null,\"tap\",\"b80\",null,0,\"tap\",4,0,0,625,null,null,0.3,0.68,2,null,null,null,null,null,null],[1798719171329,\"repair\",\"gap\",0,1,1,0,\"repair:gap\",\"blocked\",0.75,\"kokoro.am_eric.phrase.r14-tyler-fan-seven\",\"kokoro.am_eric\",null,\"\",null,null,null,null,null,\"tap\",\"b80\",null,0,\"tap\",4,0,0,680,null,null,null,null,0.3,null,null,null,null,null,null],[1798719175262,\"repair\",\"gap\",0,0,0,0,\"repair:gap\",\"blocked\",0.75,\"kokoro.bm_fable.phrase.r14-ruby-fan-eight\",\"kokoro.bm_fable\",null,\"\",null,null,null,null,null,\"tap\",\"b80\",null,0,\"tap\",4,0,0,733,\"cue\",null,null,null,0.6,null,null,null,null,null,null],[1798719179313,\"repair\",\"gap\",0,1,1,0,\"repair:gap\",\"blocked\",0.75,\"kokoro.af_nicole.phrase.r14-nora-van-three\",\"kokoro.af_nicole\",null,\"\",null,null,null,null,null,\"tap\",\"b80\",null,0,\"tap\",4,0,0,785,null,null,null,null,1,null,null,null,null,null,null],[1798719182779,\"repair\",\"gap\",0,1,1,0,\"repair:gap\",\"blocked\",0.75,\"kokoro.am_puck.phrase.r14-molly-van-seven\",\"kokoro.am_puck\",null,\"\",null,null,null,null,null,\"tap\",\"b80\",null,0,\"tap\",4,0,0,841,null,null,null,null,0.6,null,null,null,null,null,null],[1798719199845,\"conversation\",\"snr\",11.5,0,0,0,\"conversation:snr\",\"blocked\",0.783,\"kokoro.bf_lily.turn.conv-001-1\",\"kokoro.bm_daniel\",null,\"\",\"babble:0.39 mod:0.61 tilt:-2.3 synth:mod\",null,null,1,7.99,\"tap\",\"b80\",null,0,\"tap\",4,0,0,893,\"written|\",null,null,null,2,null,null,null,null,null,null],[1798719211110,\"conversation\",\"snr\",11.5,1,1,0,\"conversation:snr\",\"blocked\",0.783,\"piper-libritts.p4434.turn.conv-005-1\",\"piper-libritts.p2628\",null,\"\",\"babble:0.33 rev:0.51 ambience:0.16 tilt:0.4 synth:rev\",\"ms-snsd.demand.bed.cafe-1\",44.58,1,10.59,\"tap\",\"b80\",null,0,\"tap\",4,0,0,939,null,null,null,null,0.6,null,null,null,null,null,null],[1798719223131,\"conversation\",\"snr\",11.5,1,1,0,\"conversation:snr\",\"blocked\",0.783,\"piper-libritts.p8824.turn.conv-056-1\",\"kokoro.af_aoede\",null,\"\",\"babble:0.47 ssn:0.53 tilt:-0.2 synth:ssn\",null,null,1,8.58,\"tap\",\"b80\",null,0,\"tap\",4,0,0,596,null,null,null,null,0.3,null,null,null,null,null,null]],\"v\":3},\"pv\":[\"3:tab_mybix3r7117vxv3\",\"2:tab_mybix3r7117vxv3\"]}",
+  "earshot.v1.game": "{\"rev\":4,\"at\":1798719223513,\"by\":\"tab_mybix3r7117vxv3\",\"rec\":{\"venues\":{\"cafe\":{\"open\":1798719138683},\"restaurant\":{},\"bar\":{},\"party\":{},\"club\":{},\"concert\":{},\"lecture\":{\"open\":1798719138683},\"phone\":{\"open\":1798719138683},\"park\":{},\"station\":{},\"stadium\":{},\"cathedral\":{}},\"cast\":{\"kokoro.bm_fable\":{\"met\":1798719122203,\"n\":2,\"id\":0,\"at\":1798719175263},\"kokoro.am_eric\":{\"met\":1798719126252,\"n\":2,\"id\":0,\"at\":1798719171330},\"kokoro.af_nicole\":{\"met\":1798719129736,\"n\":2,\"id\":0,\"at\":1798719179315},\"kokoro.am_puck\":{\"met\":1798719133533,\"n\":2,\"id\":0,\"at\":1798719182781},\"kokoro.af_bella\":{\"met\":1798719138340,\"n\":1,\"id\":0,\"at\":1798719138340},\"piper-libritts.p6509\":{\"met\":1798719145766,\"n\":1,\"id\":0,\"at\":1798719145766},\"piper-libritts.p708\":{\"met\":1798719153113,\"n\":1,\"id\":0,\"at\":1798719153113},\"piper-libritts.p2577\":{\"met\":1798719159583,\"n\":1,\"id\":0,\"at\":1798719159583},\"piper-libritts.p8824\":{\"met\":1798719167101,\"n\":1,\"id\":0,\"at\":1798719167101},\"kokoro.bm_daniel\":{\"met\":1798719199848,\"n\":1,\"id\":0,\"at\":1798719199848},\"kokoro.af_aoede\":{\"met\":1798719223136,\"n\":1,\"id\":0,\"at\":1798719223136}},\"badges\":{},\"pbs\":{},\"weekly\":{},\"start\":{\"crowd\":{\"at\":1798719138683,\"day\":\"2026-12-31\",\"last\":1798719138683},\"far\":{\"at\":1798719167448,\"day\":\"2026-12-31\",\"last\":1798719167448},\"repair\":{\"at\":1798719183111,\"day\":\"2026-12-31\",\"last\":1798719183111},\"conversation\":{\"at\":1798719223504,\"day\":\"2026-12-31\",\"last\":1798719223504}},\"base\":{},\"marks\":{},\"yard\":{},\"season\":{\"i\":1,\"start\":1798719138683,\"at\":1798719138683,\"goal\":null,\"opts\":[{\"id\":\"days\",\"kind\":\"days\",\"n\":12,\"text\":\"Train on 12 different days this season\"},{\"id\":\"exercises\",\"kind\":\"exercises\",\"n\":4,\"text\":\"Train 4 different exercises this season\"},{\"id\":\"firsts\",\"kind\":\"firsts\",\"n\":3,\"text\":\"Find 3 firsts this season: right answers harder than any before\"}],\"level0\":0},\"seasons\":{},\"plan\":null,\"gift\":null,\"daily\":{},\"crew\":null,\"sure\":[],\"firsts\":{\"crowd.tmr\":-7,\"far.dist\":0,\"repair.gap\":0,\"conversation.snr\":-11.5},\"variety\":{\"2026-W53\":{\"v\":[\"kokoro.bm_fable\",\"kokoro.af_bella\",\"kokoro.am_eric\",\"kokoro.af_nicole\",\"kokoro.am_michael\",\"kokoro.am_puck\",\"piper-libritts.p6509\",\"piper-libritts.p708\",\"piper-libritts.p2577\",\"piper-libritts.p8824\",\"kokoro.bm_daniel\",\"kokoro.bf_lily\",\"piper-libritts.p2628\",\"piper-libritts.p4434\",\"kokoro.af_aoede\"],\"r\":[\"room:small:0.3\"],\"n\":[\"babble\",\"mod\",\"ssn\",\"rec:ms-snsd.demand.bed.living-1\",\"rev\",\"rec:ms-snsd.demand.bed.cafe-1\"],\"c\":[\"Loudness gap\",\"Same sex, similar pitch\",\"Distance\",\"Lost part of the word\",\"Party noise\"],\"t\":16}},\"keep\":null,\"last\":{},\"gifts\":{},\"mbest\":{},\"gbuf\":{\"crowd\":[[1798719138341,\"crowd\",{\"tmr\":0,\"talkers\":0,\"similar\":2},\"similar\",[],{\"levelRank\":1,\"offsets\":[0.295]},0.5,0,2]]},\"west\":{\"crowd\":{\"at\":1798719138683,\"d\":{}},\"far\":{\"at\":1798719167448,\"d\":{}},\"repair\":{\"at\":1798719183111,\"d\":{}},\"conversation\":{\"at\":1798719223504,\"d\":{}}},\"tb\":[],\"tbn\":0,\"flog\":[],\"comp\":null,\"storm\":null,\"v\":6},\"pv\":[\"3:tab_mybix3r7117vxv3\",\"2:tab_mybix3r7117vxv3\"]}"
+ },
+ "backup": {
+  "format": "earshot-backup",
+  "fv": 1,
+  "app": "Earshot",
+  "appVersion": "1.2.0",
+  "exportedAt": "2026-12-31T12:13:44.187Z",
+  "records": {
+   "profile": {
+    "createdAt": 1796500000000,
+    "nickname": "sim-player-12x",
+    "settings": {
+     "theme": "dark",
+     "mode": "edge",
+     "sessionMin": 15,
+     "headphones": false,
+     "hpCheck": null,
+     "volumeSet": 0,
+     "playtest": false,
+     "captions": false,
+     "free": null,
+     "surprise": {
+      "mode": "off",
+      "at": 0,
+      "kinds": {
+       "siren": true,
+       "horn": true,
+       "alarm": true,
+       "impact": true,
+       "cheer": true,
+       "shout": true,
+       "callout": true,
+       "jump": true
+      },
+      "myCall": "",
+      "sampleAt": 0,
+      "briefedAt": 0,
+      "unlocked": {},
+      "stops": []
+     },
+     "changes": {
+      "swell": true,
+      "join": true,
+      "walk": true
+     },
+     "answerTap": true
+    },
+    "welcomeSeen": 1,
+    "tutorials": {
+     "crowd": true,
+     "far": true,
+     "strange": true,
+     "repair": true,
+     "echo": true,
+     "voices": true,
+     "seek": true,
+     "conversation": true,
+     "missions": true,
+     "demo": true
+    },
+    "cards": {
+     "x-again": 1798719121539,
+     "cue-new": 1798719133871
+    },
+    "v": 2
+   },
+   "learner": {
+    "dials": {
+     "crowd.similar": {
+      "m": 1.768,
+      "s": 1.017,
+      "n": 1,
+      "at": 1798719138336,
+      "h": [],
+      "f": 1,
+      "lf": 5,
+      "u": 1
+     }
+    },
+    "breadth": {},
+    "recent": {
+     "crowd": [
+      1,
+      0,
+      1,
+      1,
+      0
+     ],
+     "far": [
+      1,
+      1,
+      0,
+      1
+     ],
+     "repair": [
+      1,
+      0,
+      1,
+      1
+     ],
+     "conversation": [
+      0,
+      1,
+      1
+     ]
+    },
+    "edge": {
+     "crowd": [
+      0
+     ]
+    },
+    "cond": {
+     "crowd:base": {
+      "n": 5,
+      "acc": 0.6795803125,
+      "at": 1798719138335
+     },
+     "far:room:small": {
+      "n": 4,
+      "acc": 0.78038125,
+      "at": 1798719167098
+     },
+     "repair:base": {
+      "n": 4,
+      "acc": 0.79950625,
+      "at": 1798719182779
+     },
+     "conversation:mixed": {
+      "n": 3,
+      "acc": 0.530375,
+      "at": 1798719223131
+     }
+    },
+    "path": {},
+    "best": {
+     "crowd.similar": 1.0608
+    },
+    "plat": {},
+    "cast": {},
+    "n": 16,
+    "seed": "p1198697827",
+    "days": {
+     "crowd": [
+      [
+       "Thu Dec 31 2026",
+       5,
+       0,
+       "other"
+      ]
+     ],
+     "far": [
+      [
+       "Thu Dec 31 2026",
+       4,
+       0,
+       "other"
+      ]
+     ],
+     "repair": [
+      [
+       "Thu Dec 31 2026",
+       4,
+       0,
+       "other"
+      ]
+     ],
+     "conversation": [
+      [
+       "Thu Dec 31 2026",
+       6,
+       0,
+       "other"
+      ]
+     ]
+    },
+    "stage": {
+     "crowd|focus": {
+      "s": "blocked",
+      "since": "Thu Dec 31 2026",
+      "d": "Thu Dec 31 2026",
+      "dn": 5,
+      "days": 0,
+      "n": 5,
+      "back": 0,
+      "sw": {
+       "sn": 0,
+       "ss": 0,
+       "rn": 0,
+       "rs": 0
+      },
+      "at": 1798719116115
+     },
+     "far|focus": {
+      "s": "blocked",
+      "since": "Thu Dec 31 2026",
+      "d": "Thu Dec 31 2026",
+      "dn": 4,
+      "days": 0,
+      "n": 4,
+      "back": 0,
+      "sw": {
+       "sn": 0,
+       "ss": 0,
+       "rn": 0,
+       "rs": 0
+      },
+      "at": 1798719138750
+     },
+     "repair|focus": {
+      "s": "blocked",
+      "since": "Thu Dec 31 2026",
+      "d": "Thu Dec 31 2026",
+      "dn": 4,
+      "days": 0,
+      "n": 4,
+      "back": 0,
+      "sw": {
+       "sn": 0,
+       "ss": 0,
+       "rn": 0,
+       "rs": 0
+      },
+      "at": 1798719167514
+     },
+     "conversation|focus": {
+      "s": "blocked",
+      "since": "Thu Dec 31 2026",
+      "d": "Thu Dec 31 2026",
+      "dn": 3,
+      "days": 0,
+      "n": 3,
+      "back": 0,
+      "sw": {
+       "sn": 0,
+       "ss": 0,
+       "rn": 0,
+       "rs": 0
+      },
+      "at": 1798719183164
+     }
+    },
+    "sched": {
+     "crowd": {
+      "push": "difficulty",
+      "d": "Thu Dec 31 2026",
+      "at": 1798719116115
+     },
+     "far": {
+      "push": "difficulty",
+      "d": "Thu Dec 31 2026",
+      "at": 1798719138750
+     },
+     "repair": {
+      "push": "difficulty",
+      "d": "Thu Dec 31 2026",
+      "at": 1798719167514
+     },
+     "conversation": {
+      "push": "difficulty",
+      "d": "Thu Dec 31 2026",
+      "at": 1798719183164
+     }
+    },
+    "lvl": {
+     "crowd": [
+      [
+       "Thu Dec 31 2026",
+       -0.77
+      ]
+     ],
+     "far": [
+      [
+       "Thu Dec 31 2026",
+       0
+      ]
+     ],
+     "repair": [
+      [
+       "Thu Dec 31 2026",
+       0
+      ]
+     ],
+     "conversation": [
+      [
+       "Thu Dec 31 2026",
+       0
+      ]
+     ]
+    },
+    "live": {
+     "crowd": {},
+     "far": {},
+     "repair": {},
+     "conversation": {}
+    },
+    "mast": {
+     "crowd|similar:0": {
+      "days": [
+       "Thu Dec 31 2026"
+      ],
+      "done": "",
+      "left": 0,
+      "ld": ""
+     },
+     "crowd|similar:1": {
+      "days": [
+       "Thu Dec 31 2026"
+      ],
+      "done": "",
+      "left": 0,
+      "ld": ""
+     }
+    },
+    "cseen": {
+     "crowd:tmr": 4,
+     "crowd:similar:2": 1,
+     "far:dist": 4,
+     "repair:gap": 4,
+     "conversation:snr": 3
+    },
+    "tvoice": {},
+    "bday": {},
+    "unlock": {},
+    "v1days": {},
+    "bedx": {
+     "ms-snsd.demand.bed.living-1": {
+      "w": 2974,
+      "c": [
+       "000000000000000000000000000000000000000000000000000000000000000000000000000000001111111111111000000000000000000000000000",
+       "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+       "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "at": 1798719167098
+     },
+     "ms-snsd.demand.bed.cafe-1": {
+      "w": 2974,
+      "c": [
+       "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001111111111111111111100000000000",
+       "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+       "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "at": 1798719211109
+     }
+    },
+    "d0": "Thu Dec 31 2026",
+    "fmt": {
+     "crowd": {
+      "s": 0,
+      "d": "",
+      "k": 0,
+      "z6": 0.15,
+      "n6": 0,
+      "zt": 0.5,
+      "nt": 0,
+      "at": 0
+     },
+     "far": {
+      "s": 0,
+      "d": "",
+      "k": 0,
+      "z6": 0.15,
+      "n6": 0,
+      "zt": 0.5,
+      "nt": 0,
+      "at": 0
+     },
+     "repair": {
+      "s": 0,
+      "d": "",
+      "k": 0,
+      "z6": 0.15,
+      "n6": 0,
+      "zt": 0.5,
+      "nt": 0,
+      "at": 0
+     },
+     "conversation": {
+      "s": 0,
+      "d": "",
+      "k": 0,
+      "z6": 0.15,
+      "n6": 0,
+      "zt": 0.5,
+      "nt": 0,
+      "at": 0
+     }
+    },
+    "rt": {
+     "crowd": [
+      610,
+      720,
+      760
+     ],
+     "far": [
+      870,
+      920,
+      630
+     ],
+     "repair": [
+      680,
+      790,
+      840
+     ],
+     "conversation": [
+      940,
+      600
+     ]
+    },
+    "fa": {},
+    "ep": {
+     "crowd": {
+      "n": 4.803,
+      "at": 1798719138337,
+      "soundalike": 1.941,
+      "voice": 0.941,
+      "number": 1
+     },
+     "far": {
+      "n": 3.881,
+      "at": 1798719167098,
+      "soundalike": 1.96
+     },
+     "repair": {
+      "n": 3.881,
+      "at": 1798719182779,
+      "soundalike": 0.96
+     },
+     "conversation": {
+      "n": 2.94,
+      "at": 1798719223131,
+      "binding": 0.96,
+      "talker": 0.96
+     }
+    },
+    "conf": {
+     "pan": [
+      "van"
+     ],
+     "eight": [
+      "seven"
+     ],
+     "van": [
+      "can"
+     ],
+     "seven": [
+      "two"
+     ],
+     "shape": [
+      "tape"
+     ],
+     "bug": [
+      "jug"
+     ],
+     "fan": [
+      "van"
+     ],
+     "noon": [
+      "ten"
+     ],
+     "voice 2": [
+      "voice 1"
+     ]
+    },
+    "trace": {},
+    "items": {
+     "crowd": {
+      "n": 5,
+      "k": {
+       "1bvc4cu": 1,
+       "1oz1eoa": 2,
+       "11z0jw5": 3,
+       "1umusto": 4,
+       "t8z07g": 5
+      },
+      "at": 1798719138335
+     },
+     "far": {
+      "n": 4,
+      "k": {
+       "1omkegq": 1,
+       "pn3txn": 2,
+       "1ccfj4j": 3,
+       "1f6u0ps": 4
+      },
+      "at": 1798719167098
+     },
+     "repair": {
+      "n": 4,
+      "k": {
+       "rjth9g": 1,
+       "9sh1sy": 2,
+       "1ewtgqq": 3,
+       "1rb6yca": 4
+      },
+      "at": 1798719182779
+     },
+     "conversation": {
+      "n": 3,
+      "k": {
+       "avmcvk": 1,
+       "1b4dayi": 2,
+       "1jrax44": 3
+      },
+      "at": 1798719223131
+     }
+    },
+    "ev": {},
+    "scn": {
+     "crowd": {
+      "at": 1798719138337,
+      "k": {},
+      "d": "",
+      "sw": {
+       "l": 1,
+       "d": "",
+       "kn": 0,
+       "ks": 0,
+       "wn": 0,
+       "ws": 0
+      },
+      "lg": {
+       "g": 1.5,
+       "sxx": 0,
+       "sxy": 0
+      },
+      "cc": {
+       "s": 0,
+       "n": 0,
+       "b": 0,
+       "m": 0,
+       "q": 0,
+       "qn": 0
+      },
+      "rz": {
+       "z": 0.4,
+       "n": 0
+      }
+     },
+     "far": {
+      "at": 1798719138750,
+      "k": {},
+      "d": "",
+      "sw": {
+       "l": 1,
+       "d": "",
+       "kn": 0,
+       "ks": 0,
+       "wn": 0,
+       "ws": 0
+      },
+      "lg": {
+       "g": 1.5,
+       "sxx": 0,
+       "sxy": 0
+      },
+      "cc": {
+       "s": 0,
+       "n": 0,
+       "b": 0,
+       "m": 0,
+       "q": 0,
+       "qn": 0
+      },
+      "rz": {
+       "z": 0.4,
+       "n": 0
+      }
+     },
+     "repair": {
+      "at": 1798719167514,
+      "k": {},
+      "d": "",
+      "sw": {
+       "l": 1,
+       "d": "",
+       "kn": 0,
+       "ks": 0,
+       "wn": 0,
+       "ws": 0
+      },
+      "lg": {
+       "g": 1.5,
+       "sxx": 0,
+       "sxy": 0
+      },
+      "cc": {
+       "s": 0,
+       "n": 0,
+       "b": 0,
+       "m": 0,
+       "q": 0,
+       "qn": 0
+      },
+      "rz": {
+       "z": 0.4,
+       "n": 0
+      }
+     },
+     "conversation": {
+      "at": 1798719183164,
+      "k": {},
+      "d": "",
+      "sw": {
+       "l": 1,
+       "d": "",
+       "kn": 0,
+       "ks": 0,
+       "wn": 0,
+       "ws": 0
+      },
+      "lg": {
+       "g": 1.5,
+       "sxx": 0,
+       "sxy": 0
+      },
+      "cc": {
+       "s": 0,
+       "n": 0,
+       "b": 0,
+       "m": 0,
+       "q": 0,
+       "qn": 0
+      },
+      "rz": {
+       "z": 0.4,
+       "n": 0
+      }
+     }
+    },
+    "evb": {},
+    "v": 3,
+    "assign": {
+     "schedule": "blocked-first",
+     "amount": 80,
+     "at": 1798719116112
+    },
+    "sit": {
+     "d": "Thu Dec 31 2026",
+     "at": 1798719223131
+    },
+    "first": 1798719122201,
+    "taught": {
+     "d": "Thu Dec 31 2026",
+     "ex": "conversation"
+    }
+   },
+   "log": {
+    "sessions": [
+     {
+      "id": "s_mybix4k02h4o524",
+      "start": 1798719116112,
+      "end": 1798719223616,
+      "activeMs": 107504,
+      "mode": "edge",
+      "sets": [
+       {
+        "ex": "crowd",
+        "n": 5,
+        "correct": 3,
+        "acc": 0.6,
+        "focus": "similar",
+        "foci": {
+         "similar": 1
+        },
+        "end": {
+         "similar": 1.77
+        },
+        "avg": {
+         "similar": 1.77
+        },
+        "sd": {
+         "similar": 1.02
+        },
+        "pb": false,
+        "pbs": [],
+        "idx": -0.77,
+        "startIdx": 0,
+        "mode": "edge",
+        "ctxKey": "crowd",
+        "anchors": 0,
+        "warmups": 4,
+        "breadth": 0.2,
+        "voices": [
+         "kokoro.bm_fable",
+         "kokoro.af_bella",
+         "kokoro.am_eric",
+         "kokoro.af_nicole",
+         "kokoro.am_michael",
+         "kokoro.am_puck"
+        ],
+        "heard": 0,
+        "cond": "crowd:tmr",
+        "conds": 2,
+        "stage": "blocked",
+        "push": "difficulty",
+        "assign": {
+         "schedule": "blocked-first",
+         "amount": 80
+        },
+        "dose": {
+         "scored": 5,
+         "heard": 0,
+         "amount": {
+          "scored": 80,
+          "total": 80
+         },
+         "reached": false
+        },
+        "day": "Thu Dec 31 2026",
+        "answer": {
+         "mode": "tap",
+         "n": null,
+         "step": "tap",
+         "why": null
+        },
+        "activeMs": 22568
+       },
+       {
+        "ex": "far",
+        "n": 4,
+        "correct": 3,
+        "acc": 0.75,
+        "focus": null,
+        "foci": {},
+        "end": {},
+        "avg": {},
+        "sd": {},
+        "pb": false,
+        "pbs": [],
+        "idx": 0,
+        "startIdx": 0,
+        "mode": "edge",
+        "ctxKey": "far",
+        "anchors": 0,
+        "warmups": 4,
+        "breadth": 0.2,
+        "voices": [
+         "piper-libritts.p6509",
+         "piper-libritts.p708",
+         "piper-libritts.p2577",
+         "piper-libritts.p8824"
+        ],
+        "heard": 0,
+        "cond": "far:dist",
+        "conds": 1,
+        "stage": "blocked",
+        "push": "difficulty",
+        "assign": {
+         "schedule": "blocked-first",
+         "amount": 80
+        },
+        "dose": {
+         "scored": 4,
+         "heard": 0,
+         "amount": {
+          "scored": 80,
+          "total": 80
+         },
+         "reached": false
+        },
+        "day": "Thu Dec 31 2026",
+        "answer": {
+         "mode": "tap",
+         "n": null,
+         "step": "tap",
+         "why": null
+        },
+        "activeMs": 28698
+       },
+       {
+        "ex": "repair",
+        "n": 4,
+        "correct": 3,
+        "acc": 0.75,
+        "focus": null,
+        "foci": {},
+        "end": {},
+        "avg": {},
+        "sd": {},
+        "pb": false,
+        "pbs": [],
+        "idx": 0,
+        "startIdx": 0,
+        "mode": "edge",
+        "ctxKey": "repair",
+        "anchors": 0,
+        "warmups": 4,
+        "breadth": 0.2,
+        "voices": [
+         "kokoro.am_eric",
+         "kokoro.bm_fable",
+         "kokoro.af_nicole",
+         "kokoro.am_puck"
+        ],
+        "heard": 0,
+        "cond": "repair:gap",
+        "conds": 1,
+        "stage": "blocked",
+        "push": "difficulty",
+        "assign": {
+         "schedule": "blocked-first",
+         "amount": 80
+        },
+        "dose": {
+         "scored": 4,
+         "heard": 0,
+         "amount": {
+          "scored": 80,
+          "total": 80
+         },
+         "reached": false
+        },
+        "day": "Thu Dec 31 2026",
+        "answer": {
+         "mode": "tap",
+         "n": null,
+         "step": "tap",
+         "why": null
+        },
+        "activeMs": 15600
+       },
+       {
+        "ex": "conversation",
+        "n": 3,
+        "correct": 2,
+        "acc": 0.667,
+        "focus": null,
+        "foci": {},
+        "end": {},
+        "avg": {},
+        "sd": {},
+        "pb": false,
+        "pbs": [],
+        "idx": 0,
+        "startIdx": 0,
+        "mode": "edge",
+        "ctxKey": "conversation",
+        "anchors": 0,
+        "warmups": 3,
+        "breadth": 0.2,
+        "voices": [
+         "kokoro.bm_daniel",
+         "kokoro.bf_lily",
+         "piper-libritts.p2628",
+         "piper-libritts.p4434",
+         "kokoro.af_aoede",
+         "piper-libritts.p8824"
+        ],
+        "heard": 0,
+        "cond": "conversation:snr",
+        "conds": 1,
+        "stage": "blocked",
+        "push": "difficulty",
+        "assign": {
+         "schedule": "blocked-first",
+         "amount": 80
+        },
+        "dose": {
+         "scored": 6,
+         "heard": 0,
+         "amount": {
+          "scored": 80,
+          "total": 80
+         },
+         "reached": false
+        },
+        "day": "Thu Dec 31 2026",
+        "answer": {
+         "mode": "tap",
+         "n": null,
+         "step": "tap",
+         "why": null
+        },
+        "activeMs": 40338
+       }
+      ],
+      "answered": 16
+     }
+    ],
+    "v": 3
+   },
+   "trials": {
+    "rows": [
+     [
+      1798719122201,
+      "crowd",
+      "tmr",
+      7,
+      1,
+      1,
+      0,
+      "crowd:tmr",
+      "blocked",
+      0.866,
+      "kokoro.bm_fable.phrase.r14-ruby-can-eight",
+      "kokoro.bm_fable",
+      "kokoro.af_bella.phrase.r14-kevin-van-two",
+      "kevin van two",
+      null,
+      null,
+      null,
+      1,
+      3.72,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      612,
+      null,
+      null,
+      null,
+      null,
+      2,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719126250,
+      "crowd",
+      "tmr",
+      7,
+      0,
+      0,
+      1,
+      "crowd:tmr",
+      "blocked",
+      0.866,
+      "kokoro.am_eric.phrase.r14-tyler-pan-eight",
+      "kokoro.am_eric",
+      "kokoro.af_bella.phrase.r14-kevin-fan-seven",
+      "kevin fan seven",
+      null,
+      null,
+      null,
+      2,
+      3.39,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      648,
+      "cue|masker",
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719129735,
+      "crowd",
+      "tmr",
+      7,
+      1,
+      1,
+      0,
+      "crowd:tmr",
+      "blocked",
+      0.866,
+      "kokoro.af_nicole.phrase.r14-nora-pan-eight",
+      "kokoro.af_nicole",
+      "kokoro.am_michael.phrase.r14-felix-van-two",
+      "felix van two",
+      null,
+      null,
+      null,
+      1,
+      -1.42,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      715,
+      null,
+      null,
+      null,
+      null,
+      0.3,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719133532,
+      "crowd",
+      "tmr",
+      7,
+      1,
+      1,
+      0,
+      "crowd:tmr",
+      "blocked",
+      0.866,
+      "kokoro.am_puck.phrase.r14-molly-pan-eight",
+      "kokoro.am_puck",
+      "kokoro.af_nicole.phrase.r14-nora-van-three",
+      "nora van three",
+      null,
+      null,
+      null,
+      1,
+      1.24,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      760,
+      null,
+      null,
+      null,
+      null,
+      0.6,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719138337,
+      "crowd",
+      "similar",
+      2,
+      0,
+      0,
+      0,
+      "crowd:similar:2",
+      "blocked",
+      0.77,
+      "kokoro.af_bella.phrase.r14-kevin-van-seven",
+      "kokoro.af_bella",
+      "kokoro.af_nicole.phrase.r14-nora-pan-three",
+      "nora pan three",
+      null,
+      null,
+      null,
+      1,
+      -6.45,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      810,
+      "cue|cue",
+      null,
+      null,
+      null,
+      0.6,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719145764,
+      "far",
+      "dist",
+      0,
+      1,
+      1,
+      0,
+      "far:dist",
+      "blocked",
+      0.835,
+      "piper-libritts.p6509.sentence.r14far-p6509-crab-boot-n4s9",
+      "piper-libritts.p6509",
+      null,
+      "",
+      "babble:0.49 mod:0.51 tilt:-1.1 synth:mod",
+      null,
+      null,
+      null,
+      null,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      872,
+      null,
+      null,
+      0.3,
+      0.68,
+      0.3,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719153112,
+      "far",
+      "dist",
+      0,
+      1,
+      1,
+      0,
+      "far:dist",
+      "blocked",
+      0.835,
+      "piper-libritts.p708.sentence.r14far-p708-fog-bed",
+      "piper-libritts.p708",
+      null,
+      "",
+      "babble:0.46 mod:0.54 tilt:-0.4 synth:mod",
+      null,
+      null,
+      null,
+      null,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      921,
+      null,
+      null,
+      0.3,
+      0.68,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719159581,
+      "far",
+      "dist",
+      0,
+      0,
+      0,
+      0,
+      "far:dist",
+      "blocked",
+      0.835,
+      "piper-libritts.p2577.sentence.r14far-p2577-shape-bug",
+      "piper-libritts.p2577",
+      null,
+      "",
+      "babble:0.63 ssn:0.38 tilt:0.5 synth:ssn",
+      null,
+      null,
+      null,
+      null,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      579,
+      "cue|cue",
+      null,
+      0.3,
+      0.68,
+      0.6,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719167099,
+      "far",
+      "dist",
+      0,
+      1,
+      1,
+      0,
+      "far:dist",
+      "blocked",
+      0.835,
+      "piper-libritts.p8824.sentence.r14far-p8824-car-lip",
+      "piper-libritts.p8824",
+      null,
+      "",
+      "babble:0.25 ssn:0.45 ambience:0.3 tilt:0.9 synth:ssn",
+      "ms-snsd.demand.bed.living-1",
+      40.14,
+      null,
+      null,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      625,
+      null,
+      null,
+      0.3,
+      0.68,
+      2,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719171329,
+      "repair",
+      "gap",
+      0,
+      1,
+      1,
+      0,
+      "repair:gap",
+      "blocked",
+      0.75,
+      "kokoro.am_eric.phrase.r14-tyler-fan-seven",
+      "kokoro.am_eric",
+      null,
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      680,
+      null,
+      null,
+      null,
+      null,
+      0.3,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719175262,
+      "repair",
+      "gap",
+      0,
+      0,
+      0,
+      0,
+      "repair:gap",
+      "blocked",
+      0.75,
+      "kokoro.bm_fable.phrase.r14-ruby-fan-eight",
+      "kokoro.bm_fable",
+      null,
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      733,
+      "cue",
+      null,
+      null,
+      null,
+      0.6,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719179313,
+      "repair",
+      "gap",
+      0,
+      1,
+      1,
+      0,
+      "repair:gap",
+      "blocked",
+      0.75,
+      "kokoro.af_nicole.phrase.r14-nora-van-three",
+      "kokoro.af_nicole",
+      null,
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      785,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719182779,
+      "repair",
+      "gap",
+      0,
+      1,
+      1,
+      0,
+      "repair:gap",
+      "blocked",
+      0.75,
+      "kokoro.am_puck.phrase.r14-molly-van-seven",
+      "kokoro.am_puck",
+      null,
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      841,
+      null,
+      null,
+      null,
+      null,
+      0.6,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719199845,
+      "conversation",
+      "snr",
+      11.5,
+      0,
+      0,
+      0,
+      "conversation:snr",
+      "blocked",
+      0.783,
+      "kokoro.bf_lily.turn.conv-001-1",
+      "kokoro.bm_daniel",
+      null,
+      "",
+      "babble:0.39 mod:0.61 tilt:-2.3 synth:mod",
+      null,
+      null,
+      1,
+      7.99,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      893,
+      "written|",
+      null,
+      null,
+      null,
+      2,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719211110,
+      "conversation",
+      "snr",
+      11.5,
+      1,
+      1,
+      0,
+      "conversation:snr",
+      "blocked",
+      0.783,
+      "piper-libritts.p4434.turn.conv-005-1",
+      "piper-libritts.p2628",
+      null,
+      "",
+      "babble:0.33 rev:0.51 ambience:0.16 tilt:0.4 synth:rev",
+      "ms-snsd.demand.bed.cafe-1",
+      44.58,
+      1,
+      10.59,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      939,
+      null,
+      null,
+      null,
+      null,
+      0.6,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      1798719223131,
+      "conversation",
+      "snr",
+      11.5,
+      1,
+      1,
+      0,
+      "conversation:snr",
+      "blocked",
+      0.783,
+      "piper-libritts.p8824.turn.conv-056-1",
+      "kokoro.af_aoede",
+      null,
+      "",
+      "babble:0.47 ssn:0.53 tilt:-0.2 synth:ssn",
+      null,
+      null,
+      1,
+      8.58,
+      "tap",
+      "b80",
+      null,
+      0,
+      "tap",
+      4,
+      0,
+      0,
+      596,
+      null,
+      null,
+      null,
+      null,
+      0.3,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    "v": 3
+   },
+   "lab": {
+    "runs": [],
+    "v": 1
+   },
+   "game": {
+    "venues": {
+     "cafe": {
+      "open": 1798719138683
+     },
+     "restaurant": {},
+     "bar": {},
+     "party": {},
+     "club": {},
+     "concert": {},
+     "lecture": {
+      "open": 1798719138683
+     },
+     "phone": {
+      "open": 1798719138683
+     },
+     "park": {},
+     "station": {},
+     "stadium": {},
+     "cathedral": {}
+    },
+    "cast": {
+     "kokoro.bm_fable": {
+      "met": 1798719122203,
+      "n": 2,
+      "id": 0,
+      "at": 1798719175263
+     },
+     "kokoro.am_eric": {
+      "met": 1798719126252,
+      "n": 2,
+      "id": 0,
+      "at": 1798719171330
+     },
+     "kokoro.af_nicole": {
+      "met": 1798719129736,
+      "n": 2,
+      "id": 0,
+      "at": 1798719179315
+     },
+     "kokoro.am_puck": {
+      "met": 1798719133533,
+      "n": 2,
+      "id": 0,
+      "at": 1798719182781
+     },
+     "kokoro.af_bella": {
+      "met": 1798719138340,
+      "n": 1,
+      "id": 0,
+      "at": 1798719138340
+     },
+     "piper-libritts.p6509": {
+      "met": 1798719145766,
+      "n": 1,
+      "id": 0,
+      "at": 1798719145766
+     },
+     "piper-libritts.p708": {
+      "met": 1798719153113,
+      "n": 1,
+      "id": 0,
+      "at": 1798719153113
+     },
+     "piper-libritts.p2577": {
+      "met": 1798719159583,
+      "n": 1,
+      "id": 0,
+      "at": 1798719159583
+     },
+     "piper-libritts.p8824": {
+      "met": 1798719167101,
+      "n": 1,
+      "id": 0,
+      "at": 1798719167101
+     },
+     "kokoro.bm_daniel": {
+      "met": 1798719199848,
+      "n": 1,
+      "id": 0,
+      "at": 1798719199848
+     },
+     "kokoro.af_aoede": {
+      "met": 1798719223136,
+      "n": 1,
+      "id": 0,
+      "at": 1798719223136
+     }
+    },
+    "badges": {},
+    "pbs": {},
+    "weekly": {},
+    "start": {
+     "crowd": {
+      "at": 1798719138683,
+      "day": "2026-12-31",
+      "last": 1798719138683
+     },
+     "far": {
+      "at": 1798719167448,
+      "day": "2026-12-31",
+      "last": 1798719167448
+     },
+     "repair": {
+      "at": 1798719183111,
+      "day": "2026-12-31",
+      "last": 1798719183111
+     },
+     "conversation": {
+      "at": 1798719223504,
+      "day": "2026-12-31",
+      "last": 1798719223504
+     }
+    },
+    "base": {},
+    "marks": {},
+    "yard": {},
+    "season": {
+     "i": 1,
+     "start": 1798719138683,
+     "at": 1798719138683,
+     "goal": null,
+     "opts": [
+      {
+       "id": "days",
+       "kind": "days",
+       "n": 12,
+       "text": "Train on 12 different days this season"
+      },
+      {
+       "id": "exercises",
+       "kind": "exercises",
+       "n": 4,
+       "text": "Train 4 different exercises this season"
+      },
+      {
+       "id": "firsts",
+       "kind": "firsts",
+       "n": 3,
+       "text": "Find 3 firsts this season: right answers harder than any before"
+      }
+     ],
+     "level0": 0
+    },
+    "seasons": {},
+    "plan": null,
+    "gift": null,
+    "daily": {},
+    "crew": null,
+    "sure": [],
+    "firsts": {
+     "crowd.tmr": -7,
+     "far.dist": 0,
+     "repair.gap": 0,
+     "conversation.snr": -11.5
+    },
+    "variety": {
+     "2026-W53": {
+      "v": [
+       "kokoro.bm_fable",
+       "kokoro.af_bella",
+       "kokoro.am_eric",
+       "kokoro.af_nicole",
+       "kokoro.am_michael",
+       "kokoro.am_puck",
+       "piper-libritts.p6509",
+       "piper-libritts.p708",
+       "piper-libritts.p2577",
+       "piper-libritts.p8824",
+       "kokoro.bm_daniel",
+       "kokoro.bf_lily",
+       "piper-libritts.p2628",
+       "piper-libritts.p4434",
+       "kokoro.af_aoede"
+      ],
+      "r": [
+       "room:small:0.3"
+      ],
+      "n": [
+       "babble",
+       "mod",
+       "ssn",
+       "rec:ms-snsd.demand.bed.living-1",
+       "rev",
+       "rec:ms-snsd.demand.bed.cafe-1"
+      ],
+      "c": [
+       "Loudness gap",
+       "Same sex, similar pitch",
+       "Distance",
+       "Lost part of the word",
+       "Party noise"
+      ],
+      "t": 16
+     }
+    },
+    "keep": null,
+    "last": {},
+    "gifts": {},
+    "mbest": {},
+    "gbuf": {
+     "crowd": [
+      [
+       1798719138341,
+       "crowd",
+       {
+        "tmr": 0,
+        "talkers": 0,
+        "similar": 2
+       },
+       "similar",
+       [],
+       {
+        "levelRank": 1,
+        "offsets": [
+         0.295
+        ]
+       },
+       0.5,
+       0,
+       2
+      ]
+     ]
+    },
+    "west": {
+     "crowd": {
+      "at": 1798719138683,
+      "d": {}
+     },
+     "far": {
+      "at": 1798719167448,
+      "d": {}
+     },
+     "repair": {
+      "at": 1798719183111,
+      "d": {}
+     },
+     "conversation": {
+      "at": 1798719223504,
+      "d": {}
+     }
+    },
+    "tb": [],
+    "tbn": 0,
+    "flog": [],
+    "comp": null,
+    "storm": null,
+    "v": 6
+   },
+   "diary": {
+    "entries": [],
+    "events": [],
+    "v": 1
+   },
+   "missions": {
+    "weeks": {},
+    "v": 1
+   },
+   "pressure": {
+    "goal": null,
+    "runs": [],
+    "v": 1
+   },
+   "wild": {
+    "weeks": {},
+    "v": 1
+   }
+  }
+ }
+}

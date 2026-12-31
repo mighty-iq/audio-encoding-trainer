@@ -181,7 +181,14 @@
       var w = week(s.start), b = byWeek[w] = byWeek[w] || { week: w, sessions: 0, activeMin: 0, byEx: {} };
       b.sessions++; b.activeMin += (s.activeMs || 0) / 60000;
       var sets = Array.isArray(s.sets) ? s.sets : [], per = sets.length ? (s.activeMs || 0) / 60000 / sets.length : 0;
-      sets.forEach(function (x) { if (x && x.ex) b.byEx[x.ex] = (b.byEx[x.ex] || 0) + per; });
+      sets.forEach(function (x) {
+        if (!x || !x.ex) return;
+        b.byEx[x.ex] = (b.byEx[x.ex] || 0) + per;
+        if (x.challenge === 'hard') b.hard = (b.hard || 0) + 1;      // 1.3: sets on Hard, and aimed sets
+        if (x.kind === 'aim') b.aimed = (b.aimed || 0) + 1;
+      });
+      // 1.3 (X7): sessions a week by mix, so that narrow and wide mixes can be compared; '' is everything on
+      if (s.plan === 1) { var mk = mixKey(s.mix); if (mk !== null) { b.mix = b.mix || {}; b.mix[mk] = (b.mix[mk] || 0) + 1; } }
     });
     Object.keys(byWeek).map(Number).sort(function (a, b) { return a - b; }).forEach(function (w) {
       var b = byWeek[w]; b.activeMin = r2(b.activeMin); Object.keys(b.byEx).forEach(function (k) { b.byEx[k] = r2(b.byEx[k]); });
@@ -195,6 +202,8 @@
     });
     return obj;
   };
+  /** A mix key of js/engine/mix.js ('more:crowd;off:seek,voices'), or '' for everything on; null when it is anything else. */
+  function mixKey(m) { return m === undefined || m === null || m === '' ? '' : typeof m === 'string' && m.length <= 160 && /^(more|off):[a-z,]+(;(more|off):[a-z,]+)?$/.test(m) ? m : null; }
   function knownClip(id) { var m = ES.data && ES.data.manifest && ES.data.manifest.clips; return !!(m && m[id]); }
   function knownVoice(id) { var v = ES.data && ES.data.voices; return !!(v && v[id]); }
   function num(x) { return typeof x === 'number' && isFinite(x); }
