@@ -75,7 +75,8 @@ export const tests = {
     const l = MK.ladders('far', r).find((x) => x.dial === 'noise');
     assert.equal(l.now, 16.5); assert.equal(l.n, 60); assert.equal(l.next.at, 15);
     assert.deepEqual(l.rungs.filter((x) => x.shown).map((x) => x.at), l0.rungs.map((x) => x.at).filter((x) => x >= 18)); assert.ok(l.rungs.filter((x) => x.shown).every((x) => x.shown === 7));
-    const n = MK.next('far', { rec: r });
+    const aim0 = ES.engine.planner.aim; ES.engine.planner.aim = null;
+    let n; try { n = MK.next('far', { rec: r }); } finally { ES.engine.planner.aim = aim0; }
     assert.equal(n.id, 'far.noise@15'); assert.equal(n.frac, 0.5, 'half way from 18 dB to 15 dB'); assert.equal(n.words, 'Speech only 15 dB above the noise');
     assert.deepEqual([n.aim.ok, n.aim.why, n.aim.set], [false, 'engine', null], 'without the planner\u2019s Aim the rung says why');
     assert.ok(MK.whyText('engine') && MK.whyText('hard').includes('55 %') && MK.whyText(null) === '');
