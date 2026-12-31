@@ -1,5 +1,6 @@
 // How fast does a player get on? Where a player of Earshot waits for progress, measured on the real engine and game
-// layer. Results of the full-size runs and what they mean: docs/research/v1.3/R22-speed.md.
+// layer: the code as it stands, or 1.2.1 as the reference (its files from git, commit f309c03). The study that found the
+// waits, on 1.2.1: docs/research/v1.3/R22-speed.md. The acceptance checks 1 to 6 of 1.3 use this file: tests/sim/checks13.mjs.
 // Simulated players of five strengths (weak −1.2, average 0, good +0.75, very good +1.5, expert +2.25 prior SDs on every
 // dial, ±0.4 SD per dial) play the default plan (Edge) from their first day through the planner, flow, controller,
 // generators on the sounds as built, scene changes, stages, plateau check and the game's own end-of-set step
@@ -9,28 +10,32 @@
 //   edge    per exercise, the first set from which what is played sits at the player's edge (two sets together with a mean
 //           true chance of 0.66–0.78 on their edge trials): scored trials before it, and the day;
 //   light   the share of scored trials with a true chance above 0.85, and the mean true chance on edge trials, by session;
+//   hard    the share of scored trials with a true chance below 0.60, by session;
 //   use     training days, days between them, scored trials a week, trials that move a threshold; minutes by kind of time
 //           (the shell's own timings, answer times assumed: 1.2 s and 0.9 s a tapped question);
 //   shown   the day of the first number and the first rung, the level by day, sessions with a personal best, and counted
 //           rungs that the player's true thresholds do not support.
-// The truths have a random stream of their own (PLAN-v1.3-backlog C-06): the same player meets every lever, and answers
+// The truths have a random stream of their own (PLAN-v1.3-backlog C-06): the same player meets every version, and answers
 // are drawn per trial number. The listener finds a quieter target, a short lead and changed words harder, as the engine
 // assumes on average (its own factor per player), and learns as in learners.mjs unless --learn still.
-// Usage: node tests/sim/speed.mjs [--players 4] [--days 28] [--kinds weak,average,verygood] [--learn still|steady|fast]
-//        [--week 7|3] [--minutes 15] [--next 0.9] [--seed speed] [--only crowd,far] [--lever name[+name…]] [--no-game]
-//        [--json out.jsonl] [--variants file.json]
+// Usage: node tests/sim/speed.mjs [--code now|1.2.1|REV] [--set path=value …] [--players 4] [--days 28]
+//        [--kinds weak,average,verygood] [--learn still|steady|fast] [--week 7|3] [--minutes 20] [--next 0.9] [--seed speed]
+//        [--only crowd,far] [--mix more:conversation,off:seek] [--challenge hard] [--aim] [--no-game] [--json out.jsonl]
+//        [--variants file.json]
 //   About a minute at the default size, longer on a busy machine. --json appends one line of numbers a player.
-//   --next: seconds from a fully right answer to the next voice, for the minutes only (left out: the 2–5 s of 1.2.1).
-//   --lever: patches of single places in the source (--lever list prints them); one stops with "text not found" when its
-//   place has changed, which is expected once 1.3 has built it in.
-//   --variants scores other settings of the level's rules (js/game/marks.js P, js/game/window.js P, a finer ladder) on
-//   the same training: [{"name": "m0", "P": {"measureDays": 0}}, {"name": "fine", "fine": 1}].
+//   --set changes one number of the engine's tables (or, with game:, of the game's) before the run, so that a repair can be
+//   switched off or moved alone: --set model.share.k=0 --set stage.GATE.days=2 --set dose.ARMS.amount=[40,40].
+//   --next: seconds from a fully right answer to the next voice, for the minutes only (0.9 since 1.3; 1.2.1 took 2–5 s: --next app).
+//   --aim: one aimed set a day at the next rung not yet shown (needs the planner's aim and the game's marks.next).
+//   --variants scores other settings of 1.2.1's level rules (js/game/marks.js P, js/game/window.js P, a finer ladder) on the
+//   same training, with --code 1.2.1: [{"name": "m0", "P": {"measureDays": 0}}, {"name": "fine", "fine": 1}].
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { spawnSync } from 'node:child_process';
 import { ROOT } from './load.mjs';
 import { makeLearner, respond, newDay, hear, trueTheta, pTrue } from './learners.mjs';
-import { engineFiles, gamePure } from '../unit/game-load.mjs';
+import { GAME_DOM } from '../unit/game-load.mjs';
 
 process.env.TZ = 'UTC';
 export const DAY = 86400000, DAY0 = Date.UTC(2026, 0, 5, 17, 0, 0);      // a Monday
@@ -40,27 +45,57 @@ export const EDGE_LO = 0.66, EDGE_HI = 0.78;
 const r2 = (x) => Math.round(x * 100) / 100, r3 = (x) => Math.round(x * 1000) / 1000;
 function gauss(r) { let u = 0; while (u === 0) u = r.next(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r.next()); }
 
+export const REF = 'f309c03';                                            // 1.2.1, the reference of 1.3 (its release commit)
 // two exact shortcuts for speed (same results: the manifest never changes in a run, norm is a pure function of its text)
 const FASTER = [['js/engine/heldout.js', 'var D = ES.data || {}, man =', 'if (TABLE) return TABLE; var D = ES.data || {}, man ='],
   ['js/engine/items/common.js', 'function norm(t) {', 'var NRM = new Map(); function norm(t) { var c = NRM.get(t); if (c === undefined) { c = norm0(t); NRM.set(t, c); } return c; } function norm0(t) {'],
   ['js/game/milestones.js', 'function all() {', 'var ALL0 = null; function all() { return ALL0 || (ALL0 = all0()); } function all0() {']];
-// a rule the measuring week does not have, for the variants: P.measureTD = until the n-th training day of the exercise (no effect without it)
+// a rule 1.2.1's measuring week does not have, for the variants: P.measureTD = until the n-th training day of the exercise (no effect without it)
 const HOOKS = [['js/game/marks.js', 'return { started: true, on: (now === undefined ? K().now() : now) < until, until: until };', 'if (p.measureTD) return { started: true, on: E().dose.trainingDays(K().learner(), ex, 1).length < p.measureTD, until: until };\n    return { started: true, on: (now === undefined ? K().now() : now) < until, until: until };']];
-/** The engine and the pure game files in a fresh window, with source patches (levers): [[file, from, to], …]. */
-export async function load(patches0 = []) {
-  const own = process.env.SPEED_PLAIN ? 0 : FASTER.length + HOOKS.length, patches = (own ? FASTER.concat(HOOKS) : []).concat(patches0);   // its own patches are left out where the text has changed
-  const ctx = { console, Math, Date, JSON, Object, Array, Number, String, Boolean, Error, Map, Set, Float64Array, Float32Array, Int32Array, Uint32Array, performance: globalThis.performance };
+/** How a version is read: 'now' = the files on disk; '1.2.1' or any git revision = that commit's files. */
+function source(code) {
+  if (!code || code === 'now') return (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const rev = code === '1.2.1' ? REF : code, got = new Map();
+  return (rel) => {
+    if (!got.has(rel)) {
+      const r = spawnSync('git', ['-C', ROOT, 'show', rev + ':' + rel], { maxBuffer: 1 << 28 });
+      if (r.status !== 0) throw new Error('cannot read ' + rel + ' of ' + rev + ' (the reference needs this repository with its history): ' + String(r.stderr).trim().slice(0, 200));
+      got.set(rel, String(r.stdout));
+    }
+    return got.get(rel);
+  };
+}
+/** 'model.share.k=0' → [['model','share','k'], 0]; 'game:marks.P.zw=2' names the game's tables. */
+export function parseSet(txt) {
+  const i = txt.indexOf('='), game = txt.startsWith('game:'), v = txt.slice(i + 1);
+  return { game, path: txt.slice(game ? 5 : 0, i).split('.'), value: v === 'Infinity' ? Infinity : JSON.parse(v) };
+}
+function apply(ES, set) {
+  (set || []).map((x) => (typeof x === 'string' ? parseSet(x) : x)).forEach(({ game, path: p, value }) => {
+    let o = game ? ES.game : ES.engine;
+    p.slice(0, -1).forEach((k) => { o = o && o[k]; });
+    const k = p[p.length - 1];
+    if (!o || !(k in o)) throw new Error('--set: ' + (game ? 'game:' : '') + p.join('.') + ' is not in this version');
+    o[k] = Array.isArray(value) ? value.slice() : value;
+  });
+  return ES;
+}
+/** The engine and the pure game files of one version in a fresh window. o: {code: 'now' | '1.2.1' | revision, set: [texts
+    or {path, value}]}. The scripts and their order come from that version's index.html. */
+export async function load(o = {}) {
+  const read = source(o.code), patches = process.env.SPEED_PLAIN ? [] : FASTER.concat(HOOKS);
+  const ctx = { console, Math, Date, JSON, Object, Array, Number, String, Boolean, Error, Map, Set, WeakMap, Float64Array, Float32Array, Int32Array, Uint32Array, performance: globalThis.performance };
   ctx.window = ctx; ctx.globalThis = ctx;
   vm.createContext(ctx);
-  const used = new Set(), files = ['js/core/ns.js', 'js/core/util.js', 'js/core/rng.js', 'data/voices.js', 'data/vocab.js', 'data/manifest.js', 'data/packs.js', 'data/heldout.js', 'data/phon.js']
-    .concat(await engineFiles(), await gamePure());
+  const list = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  const files = ['js/core/ns.js', 'js/core/util.js', 'js/core/rng.js', 'data/voices.js', 'data/vocab.js', 'data/manifest.js', 'data/packs.js', 'data/heldout.js', 'data/phon.js']
+    .concat(list.filter((f) => f.startsWith('js/engine/')), list.filter((f) => f.startsWith('js/game/') && !GAME_DOM.has(f)));
   for (const f of files) {
-    let src = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    patches.forEach((p, i) => { if (p[0] !== f) return; if (!src.includes(p[1])) { if (i < own) { used.add(i); return; } throw new Error('lever: text not found in ' + f + ': ' + p[1].slice(0, 60)); } src = src.replace(p[1], () => p[2]); used.add(i); });
+    let src = read(f);
+    patches.forEach((p) => { if (p[0] === f && src.includes(p[1])) src = src.replace(p[1], () => p[2]); });   // left out where the text has changed
     vm.runInContext(src, ctx, { filename: f });
   }
-  if (used.size !== patches.length) throw new Error('lever: a patch names a file that is not loaded');
-  return ctx.ES;
+  return apply(ctx.ES, o.set);
 }
 
 // ---- the listener
@@ -112,7 +147,8 @@ export function fineLadders(ES) {
   return out;
 }
 
-/** One player: o = {kind, li, seed, learn, days, week (7 or 3 days), minutes, game, arm: {schedule, amount}}. Plain numbers. */
+/** One player: o = {kind, li, seed, learn, days, week (7 or 3 days), minutes, game, arm: {schedule, amount}, mix (a stored
+    mix record), challenge, aim}. Plain numbers. */
 export function simPlayer(ES, o) {
   const E = ES.engine, G = ES.game, K = G.core, MK = G.marks, R = G.record, T = E.items.seek.trace, S = makePlayer(ES, o), seed = o.seed + ':' + o.li, mode = o.mode || 'edge';
   if (o.headphones !== undefined) S.headphones = o.headphones;
@@ -121,7 +157,7 @@ export function simPlayer(ES, o) {
   lr.state.seed = seed;
   E.learner = lr; K.setLearner(lr); K.now = () => now; K.setTested(null);
   if (G.cast) G.cast._reset(); if (G.recap) G.recap._reset(); if (G.composure) G.composure._reset();
-  const db = { profile: { settings: { headphones: !!S.headphones, mode } }, log: { sessions: [] }, trials: { rows: [] }, game: G.migrate.blank(), pressure: null, wild: null, learner: lr.state };
+  const db = { profile: { settings: { headphones: !!S.headphones, mode, mix: o.mix || undefined, challenge: o.challenge || undefined } }, log: { sessions: [] }, trials: { rows: [] }, game: G.migrate.blank(), pressure: null, wild: null, learner: lr.state };
   ES.core.store = { peek: (k) => (db[k] === undefined ? null : db[k]), get: (k) => db[k], set: () => true, update: (k, fn) => { fn(db[k] || (db[k] = {})); return true; } };
   if (o.arm) lr.state.assign = { schedule: o.arm.schedule || 'blocked-first', amount: o.arm.amount || 40, at: now };
   const out = { kind: o.kind, li: o.li, learn: o.learn, week: o.week, minutes: o.minutes, hp: !!S.headphones, sets: [], sess: [], opens: {}, snaps: {}, days: {}, foci: {}, evid: {} };
@@ -204,15 +240,19 @@ export function simPlayer(ES, o) {
     if (o.week === 3 ? [0, 2, 4].indexOf(day % 7) < 0 : o.week < 7 && day % 7 >= o.week) { endDay(day); continue; }
     sn++;
     const sid = 's' + sn, start = now, dayOff = 0.12 * gauss(ES.core.rng(seed + ':day:' + day));
-    const lvHome = MK.level(db.game, now), plan = E.planner.session({ learner: lr, log: db.log, now, mode, minutes: o.minutes, headphones: S.headphones, available: o.only || undefined, rng: ES.core.rng(seed + ':plan:' + sn) });
-    const sess = { id: sid, start: now, end: now, mode, sets: [], answered: 0 }, ex0 = new Set(plan.sets.filter((x) => !x.check).map((x) => x.exId));
+    // a planner of before 1.3's mix never gives Conversation's place away when too few of its talks count (K2): done here for it
+    const old = !E.planner.tonight && !!E.items.fresh, few = old ? E.exercises.filter((ex) => E.items.fresh(ex, now, { learner: lr }) < 5) : [];
+    const lvHome = MK.level(db.game, now), plan = E.planner.session({ learner: lr, log: db.log, now, mode, minutes: o.minutes, headphones: S.headphones, mix: o.mix || undefined,
+      available: few.length ? (o.only || E.exercises).filter((ex) => !few.includes(ex)) : o.only || undefined, rng: ES.core.rng(seed + ':plan:' + sn) });
+    if (o.aim && E.planner.aim && MK.nearest) { const nx = (MK.nearest(8) || []).filter((r) => r.aim && r.aim.ok)[0]; if (nx) plan.sets.unshift(nx.aim.set); }
+    const sess = { id: sid, start: now, end: now, mode, sets: [], answered: 0, plan: 1, lead: plan.lead || null, mix: plan.mix || '', minutes: plan.minutes }, ex0 = new Set(plan.sets.filter((x) => !x.check).map((x) => x.exId));
     const so = { s: sn, day, home: lvHome.measuring ? -1 : lvHome.level, nEx: ex0.size, ex: [...ex0], t: { sound: 0, answer: 0, feedback: 0, listen: 0, check: 0, between: 8, tutorial: 0 }, news: {}, up: 0, n: 0 };
     plan.sets.forEach((st, idx) => {
       const ex = st.exId, ck = lr.ctxKey(ex, S.headphones), mix = ex === 'seek' && !st.hint && !st.check && st.kind !== 'overnight' && st.kind !== 'fresh';
-      const rec = { ex, day, s: sn, k: (exSets[ex] = (exSets[ex] || 0) + 1), n0: exN[ex] || 0, sec0: exSec[ex] || 0, kind: st.check ? 'check' : st.kind, n: 0, warm: 0, anch: 0, over: 0, rev: 0, aside: 0, ev: 0, eN: 0, eP: 0, eOk: 0, all: 0, l85: 0, l90: 0, e85: 0, e90: 0, h60: 0, e60: 0, foc: {}, sat: 0, cap: 0 };
+      const rec = { ex, day, s: sn, k: (exSets[ex] = (exSets[ex] || 0) + 1), n0: exN[ex] || 0, sec0: exSec[ex] || 0, kind: st.check ? 'check' : st.kind, n: 0, warm: 0, anch: 0, over: 0, rev: 0, aside: 0, ev: 0, eN: 0, eP: 0, eOk: 0, all: 0, l85: 0, l90: 0, e85: 0, e90: 0, h60: 0, e60: 0, foc: {}, sat: 0, cap: 0, sec2: 0, mem: 0 };
       if (exSets[ex] === 1) { so.t.tutorial += 75; opened('exercise ' + ex, day, sn); }
       const sc = E.flow.start(ex, { mode, learner: lr, seed: sid + seed + ':' + idx, headphones: S.headphones, kind: st.kind, hint: st.hint, avoidVoices: st.avoidVoices, daysAway: st.daysAway, trials: mix ? 2 : st.trials,
-        role: st.role, check: st.check === true ? true : undefined, listen: st.listen === false ? false : undefined, packs: st.packs });
+        role: st.role, check: st.check === true ? true : undefined, listen: st.listen === false ? false : undefined, packs: st.packs, aim: st.aim, challenge: o.challenge });
       const results = [], rows = [];
       let tt = 0, prevCond = null, fin = 0, spec;
       const put = (sp, res, level) => {
@@ -245,6 +285,7 @@ export function simPlayer(ES, o) {
         rec.n++; so.n++;
         const upd = ans.update && ans.update.updated ? ans.update.updated : [];
         if (upd.length) { rec.ev++; upd.forEach((id) => { const k = ex + '.' + id; out.evid[k] = (out.evid[k] || 0) + 1; }); }
+        if (m.memoryPossible === true) rec.mem++;
         if (before === null) { rec.aside++; continue; }
         rec.all += before; if (before < 0.6) rec.h60++; if (before > 0.85) rec.l85++; if (before > 0.9) rec.l90++;
         const cat = s.warmup ? 'warm' : m.decision.overnight ? 'over' : s.anchor ? 'anch' : s.review ? 'rev' : 'edge';
@@ -253,7 +294,7 @@ export function simPlayer(ES, o) {
         if (cat !== 'edge') { rec[cat]++; } else {
           rec.eN++; rec.eP += before; rec.eOk += res.prop; if (before < 0.6) rec.e60++; if (before > 0.85) rec.e85++; if (before > 0.9) rec.e90++;
           rec.foc[s.focus] = (rec.foc[s.focus] || 0) + 1; const kf = ex + '.' + s.focus; out.foci[kf] = (out.foci[kf] || 0) + 1;
-          if (m.decision.saturated) rec.sat++; if (m.decision.capped) rec.cap++;
+          if (m.decision.saturated) rec.sat++; if (m.decision.capped) rec.cap++; if (s.second) rec.sec2++;
         }
         if (ans.listen) { const blk = E.flow.listen(sc); if (blk && blk.n) { hear(S, ex, blk.n); E.flow.heard(sc, blk, blk.n); const ls = 2.2 + blk.items.reduce((a, it) => a + 1 + (+(it.audio && it.audio.dur) || 3), 0); now += ls * 1000; tt += ls; so.t.listen += ls; rec.heard = (rec.heard || 0) + blk.n; } }
       }
@@ -262,7 +303,7 @@ export function simPlayer(ES, o) {
       entry.n = scored.length; entry.correct = scored.filter((x) => x.correct).length; if (st.kind && st.kind !== 'normal') entry.kind = st.kind;
       if (mix) entry.trace = { b: st.trials - 2, f: fin };
       rec.fmt = sc.answer ? sc.answer.mode === 'type' ? 'type' : sc.answer.n === 6 ? 'six' : 'tap' : 'tap';
-      rec.push = sc.set.sched ? sc.set.sched.push : null;
+      rec.push = sc.set.sched ? sc.set.sched.push : null; if (entry.challenge) rec.hard = 1; if (entry.eased) rec.eased = 1; if (entry.aim) rec.aim = 1;
       exN[ex] = rec.n0 + rec.n; exSec[ex] = rec.sec0 + tt; rec.sec = Math.round(tt); rec.all = r3(rec.all); rec.eP = r3(rec.eP);
       out.sets.push(rec);
       if (!st.check) {                                                     // the reading after an exercise's first sets: [estimate, its SD, updates, truth]
@@ -341,64 +382,6 @@ export function simPlayer(ES, o) {
   return JSON.parse(JSON.stringify(out));
 }
 
-// ---- levers: one change each, applied to the source text at load: name → {what, patches: [[file, from, to], …]}
-const CT = 'js/engine/controller.js', LN = 'js/engine/learner.js', PL = 'js/engine/planner.js', DS = 'js/engine/dose.js', ST = 'js/engine/stage.js', FL = 'js/engine/flow.js', AN = 'js/engine/answers.js';
-const FAR = '(1 + 0.25 * daysSince(lr, ex, now))';
-export const LEVERS = {
-  // how often an exercise comes back
-  amt40: { what: 'the day’s amount is 40 for everyone (no 80-trial arm)', patches: [[DS, 'amount: [40, 80] }', 'amount: [40, 40] }']] },
-  edge40: { what: 'the day’s main exercise gets 40 answers like the others (60 today)', patches: [[DS, 'edge: 60, other: 40', 'edge: 40, other: 40']] },
-  realsec: { what: 'the planner counts the seconds a trial takes when the next voice starts 0.9 s after a right answer (Crowd 9.6, Far 13.2, Strange 11.5, Repair 8.9, Echo 11.6, Conversation 22.9, Voices 7.6, Seek 40)', patches: [['js/engine/dials.js', "setTrials: 24, secPerTrial: 7 }", "setTrials: 24, secPerTrial: 9.6 }"], ['js/engine/dials.js', "primary: 'noise', setTrials: 20, secPerTrial: 9 }", "primary: 'noise', setTrials: 20, secPerTrial: 13.2 }"],
-    ['js/engine/dials.js', "families: true, setTrials: 20, secPerTrial: 9 }", "families: true, setTrials: 20, secPerTrial: 11.5 }"], ['js/engine/dials.js', "primary: null, setTrials: 22, secPerTrial: 8 }", "primary: null, setTrials: 22, secPerTrial: 8.9 }"], ['js/engine/dials.js', "setTrials: 10, secPerTrial: 18 }", "setTrials: 10, secPerTrial: 11.6 }"],
-    ['js/engine/dials.js', "setTrials: 6, secPerTrial: 45 }", "setTrials: 6, secPerTrial: 40 }"], ['js/engine/dials.js', "primary: 'snr', setTrials: 22, secPerTrial: 8,", "primary: 'snr', setTrials: 22, secPerTrial: 7.6,"], ['js/engine/items/conversation.js', 'setTrials: 10, secPerTrial: 20,', 'setTrials: 10, secPerTrial: 22.9,']] },
-  longest: { what: 'the draw leans harder on what has waited longest: 1 + (days / 3)² instead of 1 + days / 4', patches: [[PL, FAR, '(1 + Math.pow(daysSince(lr, ex, now) / 3, 2))'], [PL, FAR, '(1 + Math.pow(daysSince(lr, ex, now) / 3, 2))']] },
-  // how fast an estimate finds the player
-  share: { what: 'a dial without data starts from the player’s standing on the dials already measured (0.7 of it, shrunk)', patches: [[LN, 'function post(ex, d, ck) {',
-    `function shared() {
-      var st = self.state.dials, sw = 0, sz = 0;
-      Object.keys(st).forEach(function (k) { var i = k.lastIndexOf('.'), dd = dialDef(baseEx(k.slice(0, i)), k.slice(i + 1)), r = st[k]; if (!dd || dd.live || !(r.n >= 8)) return;
-        var w = Math.max(0, 1 - r.s * r.s / (dd.prior.s * dd.prior.s)); sw += w; sz += w * clamp(dd.dir * (r.m - dd.prior.m) / dd.prior.s, -2.5, 2.5); });
-      return sw > 0 ? 0.7 * sz / (sw + 1) : 0;
-    }
-    function post(ex, d, ck) {`], [LN, 'if (!r) return { m: pr.m, s: pr.s, n: 0, at: 0, prior: true };', 'if (!r) return { m: pr.m + (d.live ? 0 : d.dir * pr.s * shared()), s: pr.s, n: 0, at: 0, prior: true };']] },
-  quick: { what: 'when the last ten edge answers of an exercise are far off the plan (one-sided 5 %), its estimates move in bigger steps', patches: [[LN, 'var dr = d.drift * (M().driftScale || 1);',
-    `var dr = d.drift * (M().driftScale || 1), l10 = (st.edge[ex] || []).slice(-10);
-        if (l10.length === 10 && Math.abs(l10.reduce(function (a, v) { return a + v; }, 0) / 10 - md.target) > 1.64 * Math.sqrt(0.2016 / (10 * keff))) dr = Math.max(dr, 0.35 * d.prior.s);`]] },
-  drift: { what: 'every estimate stays twice as ready to move (drift scale 3 instead of 1.5)', patches: [['js/engine/dials.js', 'driftScale: 1.5,', 'driftScale: 3,']] },
-  spill: { what: 'when an answer moves the pushed dial, the exercise’s other measured dials move with it by 0.3 of the change (in logits)', patches: [[LN, 'st.dials[key(ck, d.id)] = r;',
-    'st.dials[key(ck, d.id)] = r; if (!d.live) { var dz = 0.3 * d.dir * d.slope * (r.m - posts[j].m); E.dials[ex].forEach(function (o) { var ro = o.live || o.id === d.id ? null : st.dials[key(ck, o.id)]; if (ro) ro.m = Math.round(clamp(ro.m + o.dir * dz / o.slope, o.min - 4, o.max + 4) * 1000) / 1000; }); }']] },
-  first: { what: 'big steps until the first miss: while every edge answer of an exercise has been right, its estimates keep a wide spread', patches: [[LN, 'var dr = d.drift * (M().driftScale || 1);',
-    'var e0 = st.edge[ex] || [], dr = d.drift * (M().driftScale || 1); if (e0.length < 20 && e0.every(function (v) { return v >= 1; })) dr = Math.max(dr, 0.7 * d.prior.s);']] },
-  short: { what: 'a set’s warm-ups follow its length: none below 8 trials, one below 16, two from there (two always today)', patches: [[CT, "var setWarm = set.kind === 'fresh' ? 3 : 2;", "var setWarm = Math.min(set.kind === 'fresh' ? 3 : 2, set.n0 ? Math.floor(set.n0 / 8) : 9);"], [FL, 'set: { __flow: true, i: 0,', 'set: { __flow: true, n0: opts.trials || meta.setTrials || 20, i: 0,']] },
-  nocap: { what: 'no cap at the average level for held steps on an exercise’s first two days', patches: [[CT, '!S.isLive(chosen.d) && earlyDays(lr, ex)', '!S.isLive(chosen.d) && false']] },
-  capown: { what: 'on an exercise’s first two days a held step stops at the average level or at the player’s own estimate, whichever is harder', patches: [[CT, 'var capL = Math.max(chosen.d.min, Math.floor(chosen.d.prior.m));', 'var capL = Math.max(chosen.d.min, Math.floor(Math.max(chosen.d.prior.m, lr.post(ex, chosen.d, ck).m)));']] },
-  heldup: { what: 'a held step also goes up inside a set: after six edge trials in a row without a miss', patches: [[CT, 'run.left--; run.n++;',
-    'if (run.level !== null && run.len >= 99 && !run.review && Array.isArray(run.res) && run.res.length >= 6 && run.res.slice(-6).every(Boolean)) { var ru = E.dialDef(ex, run.dial), rt = hardOf(ex, ru, comfort); if (run.level < rt) { run.level++; run.res = []; } }\n    run.left--; run.n++;']] },
-  stack: { what: 'when the pushed dial is at its hardest step and the plan is still easy, the other free dials go up past comfort, the easiest first', patches: [[CT, '    // difficulty or variety, never both: a set that widened keeps each edge level at most where it started',
-    `    if (out.saturated && !out.capped && out.p > target + 0.02) {
-      var more = act.filter(function (x) { return x !== d && x.id !== out.primary && pins[x.id] === undefined && !S.isLive(x) && !x.family; }), gd = 0;
-      while (out.p > target + 0.02 && more.length && gd++ < 24) {
-        var bx = null, bc = -1; more.forEach(function (x) { var c0 = comp(lr, ex, x, dials[x.id], ck, zs); if (c0 > bc) { bc = c0; bx = x; } });
-        var old = dials[bx.id], hd = hardOf(ex, bx, dials), nx = bx.kind === 'ord' ? old + 1 : lr.snap(bx, old + bx.dir * bx.step * 2);
-        if (bx.dir * (old - hd) >= -1e-9 || bx.dir * (nx - hd) > 1e-9) { more.splice(more.indexOf(bx), 1); continue; }
-        dials[bx.id] = nx; var p2 = pAt(lr, ex, ck, act, dials, zs);
-        if (p2 < target - 0.02) { dials[bx.id] = old; more.splice(more.indexOf(bx), 1); } else out.p = p2;
-      }
-    }
-    // difficulty or variety, never both: a set that widened keeps each edge level at most where it started`]] },
-  voices3: { what: 'Crowd may play three other voices while places switch (two at most since 1.2)', patches: [['js/engine/scene.js', 'SW_TALKERS: 1', 'SW_TALKERS: 2']] },
-  hpfree: { what: 'Crowd with headphones is not held on the spatial dial', patches: [[ST, "if (ck.indexOf('@hp') > 0 && rec.s === 'blocked' && !variety", "if (false && ck.indexOf('@hp') > 0 && rec.s === 'blocked' && !variety"]] },
-  // what opens
-  items: { what: 'the stage gates count items, as the day’s amount does (Echo, Conversation 2, Seek 3 a trial)', patches: [[ST, 'if (!stormT) { r.dn++; r.n++; }', 'if (!stormT) { r.dn += (E.dose.UNIT[ex] || 1); r.n++; }']] },
-  again: { what: 'a conversation counts as new again once 90 others were heard since (today: never again)', patches: [['js/engine/items/conversation-pick.js', 'if (rec.k[Cm.itemHash(itemKey(e))] !== undefined) return true;', 'var old = function (h) { return !(rec.k[h] !== undefined && rec.n - rec.k[h] < 90); }; if (!old(Cm.itemHash(itemKey(e)))) return true;'],
-    ['js/engine/items/conversation-pick.js', 'return e.vers.some(function (v) { return rec.k[Cm.itemHash(norm(transcript(e, v.s, v.c)))] !== undefined; });', 'return e.vers.some(function (v) { return !old(Cm.itemHash(norm(transcript(e, v.s, v.c)))); });'],
-    ['js/engine/items/conversation.js', '(P().heard(ctx, e) || !!(pick.cursor && pick.cursor.pass >= 1))', 'P().heard(ctx, e)']] },
-  gate1: { what: 'each stage opens after one training day instead of two', patches: [[ST, 'var GATE = { days: 2,', 'var GATE = { days: 1,']] },
-  open3: { what: 'changes, live voices and answer formats may enter after 3 days instead of 7', patches: [[ST, 'liveDays: 7', 'liveDays: 3'], [AN, 'firstWeekDays: 7', 'firstWeekDays: 3']] },
-  broad: { what: 'variety widens by 0.2 a training day instead of 0.1', patches: [[ST, 'breadthStep: 0.1', 'breadthStep: 0.2']] },
-  fams: { what: 'Strange may rotate three voice families from the start (two at first today, one more per 0.2 of variety)', patches: [[CT, 'var nRot = Math.max(1, Math.round(1 + breadth * (order.length - 1)));', 'var nRot = Math.max(3, Math.round(1 + breadth * (order.length - 1)));']] }
-};
-
 // ---- summary
 export const med = (a) => { const b = a.filter((x) => x !== null && x !== undefined && !Number.isNaN(x)).sort((x, y) => x - y); return b.length ? b[Math.floor((b.length - 1) / 2)] : null; };
 export const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -418,6 +401,8 @@ export function summary(P) {
   exs.forEach((ex) => console.log(pad(ex, 14) + ks.map((k) => { const a = of(k).map((p) => atEdge(p, ex)); const m = medInf(a.map((x) => x.trials)), no = a.filter((x) => x.day === Infinity).length / a.length; return pad(m === Infinity ? `never (${pc(no)})` : `${num(m)}, day ${num(medInf(a.map((x) => x.day)))} (${pc(no)})`, 26); }).join('')));
   head('light: scored trials with a true chance above 0.85 (mean true chance on edge trials)');
   [[1, 1], [1, 3], [4, 10], [11, 30]].forEach(([a, b]) => console.log(pad('session ' + (a === b ? a : a + '–' + b), 14) + ks.map((k) => { const s = of(k).flatMap((p) => p.sets.filter((x) => x.s >= a && x.s <= b && x.ex !== 'seek')); return pad(s.length ? `${pc(sum(s, 'l85') / sum(s, 'n'))} (${num(sum(s, 'eP') / sum(s, 'eN'), 2)})` : '–', 26); }).join('')));
+  head('hard: scored trials with a true chance below 0.60');
+  [[1, 1], [1, 3], [4, 10], [11, 30]].forEach(([a, b]) => console.log(pad('session ' + (a === b ? a : a + '–' + b), 14) + ks.map((k) => { const s = of(k).flatMap((p) => p.sets.filter((x) => x.s >= a && x.s <= b && x.ex !== 'seek')); return pad(s.length ? pc(sum(s, 'h60') / sum(s, 'n')) : '–', 26); }).join('')));
   console.log('\nuse: per exercise, median training days, median days between two of them, scored trials a week, share of them that moves a threshold');
   const wk = (P[0].sess[P[0].sess.length - 1].day + 1) / 7;
   exs.forEach((ex) => { const D = P.map((p) => [...new Set(p.sets.filter((s) => s.ex === ex && s.kind !== 'check').map((s) => s.day))]), s = P.flatMap((p) => p.sets.filter((x) => x.ex === ex)); console.log(pad(ex, 14) + `${num(med(D.map((d) => d.length)))} days, ${num(med(D.flatMap((d) => d.slice(1).map((x, i) => x - d[i]))))} between, ${num(sum(s, 'n') / P.length / wk)} a week, ${pc(sum(s, 'ev') / sum(s, 'n'))}`); });
@@ -433,22 +418,25 @@ export function summary(P) {
 }
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
+/** 'more:conversation,crowd;off:seek' → a stored mix record. */
+export function mixOf(txt) {
+  if (!txt) return null;
+  const ex = {}; txt.split(';').forEach((g) => { const [st, l] = g.split(':'); (l || '').split(',').filter(Boolean).forEach((x) => { ex[x] = st; }); });
+  return { v: 1, ex, goal: 'own', at: 1, asked: 0 };
+}
 if (process.argv[1] && process.argv[1].endsWith('speed.mjs')) {
-  const names = (opt('lever', '') || '').split('+').filter(Boolean);
-  if (names[0] === 'list') { Object.keys(LEVERS).forEach((k) => console.log(k.padEnd(14) + LEVERS[k].what)); process.exit(0); }
-  const ES = await load(names.flatMap((n) => LEVERS[n].patches || []));
-  names.forEach((n) => { if (LEVERS[n].tune) LEVERS[n].tune(ES); });
-  const N = +opt('players', 4), days = +opt('days', 28), kinds = opt('kinds', 'weak,average,verygood').split(','), jf = opt('json', null), t0 = Date.now(), all = [];
+  const code = opt('code', 'now'), set = args.flatMap((a, i) => (a === '--set' ? [args[i + 1]] : [])), ES = await load({ code, set });
+  const N = +opt('players', 4), days = +opt('days', 28), kinds = opt('kinds', 'weak,average,verygood').split(','), jf = opt('json', null), t0 = Date.now(), all = [], next = opt('next', code === 'now' ? '0.9' : 'app');
   for (const kind of kinds) for (let li = +opt('from', 0); li < N; li++) {
-    const p = simPlayer(ES, { kind: isNaN(+kind) ? kind : +kind, li, seed: opt('seed', 'speed'), learn: opt('learn', 'steady'), scatter: opt('scatter', null) === null ? undefined : +opt('scatter'), T: opt('T', null) === null ? undefined : +opt('T'), days, week: +opt('week', 7), minutes: +opt('minutes', 15), next: opt('next', null) === null ? undefined : +opt('next'), mode: opt('mode', 'edge'), variants: opt('variants', null) ? JSON.parse(fs.readFileSync(opt('variants'), 'utf8')) : null, game: !args.includes('--no-game'),
-      only: opt('only', null) ? opt('only').split(',') : null,
+    const p = simPlayer(ES, { kind: isNaN(+kind) ? kind : +kind, li, seed: opt('seed', 'speed'), learn: opt('learn', 'steady'), scatter: opt('scatter', null) === null ? undefined : +opt('scatter'), T: opt('T', null) === null ? undefined : +opt('T'), days, week: +opt('week', 7), minutes: +opt('minutes', 20), next: next === 'app' ? undefined : +next, mode: opt('mode', 'edge'), variants: opt('variants', null) ? JSON.parse(fs.readFileSync(opt('variants'), 'utf8')) : null, game: !args.includes('--no-game'),
+      only: opt('only', null) ? opt('only').split(',') : null, mix: mixOf(opt('mix', null)), challenge: opt('challenge', null) || undefined, aim: args.includes('--aim'),
       // the app draws the arm of the seeded schedule test (dose.js B7) from the player's seed; here it is balanced over the players, as are headphones (one in three)
-      arm: { amount: +opt('amount', li % 2 ? 80 : 40), schedule: opt('schedule', (li >> 1) % 2 ? 'serial-first' : 'blocked-first') }, headphones: opt('hp', null) === null ? li % 3 === 2 : opt('hp') === '1' });
-    p.lever = names.join('+') || 'none'; p.seed = opt('seed', 'speed');
+      arm: { amount: +opt('amount', code === 'now' ? 40 : li % 2 ? 80 : 40), schedule: opt('schedule', (li >> 1) % 2 ? 'serial-first' : 'blocked-first') }, headphones: opt('hp', null) === null ? li % 3 === 2 : opt('hp') === '1' });
+    p.code = code; p.set = set.join(' '); p.seed = opt('seed', 'speed');
     if (jf) fs.appendFileSync(jf, JSON.stringify(p) + '\n');
     all.push(p);
     if (args.includes('--progress')) console.error(kind, li, ((Date.now() - t0) / 1000).toFixed(0) + ' s');
   }
-  console.log(`${all.length} players, ${days} days, ${opt('week', 7)} sessions a week, learning: ${opt('learn', 'steady')}, lever: ${names.join('+') || 'none'}; ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  console.log(`${all.length} players, ${days} days, ${opt('week', 7)} sessions a week of ${opt('minutes', 20)} minutes, learning: ${opt('learn', 'steady')}, code: ${code}${set.length ? ' with ' + set.join(', ') : ''}; ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   if (all.length) summary(all);
 }
