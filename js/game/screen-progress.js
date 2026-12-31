@@ -222,12 +222,12 @@
     else {
       var w = sm.wins.filter(function (x) { return x && typeof x.g === 'number'; }).slice(-1)[0];
       kids.push(el('p', { class: 'g-note', 'data-comp-base': 'set' }, (w ? 'Over your last ' + P.winN + ' words, surprises cost you ' + pts(w.g) + ' points of accuracy ' + (w.g >= 0 ? 'less' : 'more') + ' than when you first met them at the same steps (give or take ' + pts((P.band || 1.645) * w.se) + '). ' : '') +
-        'The next look comes after ' + sm.toWindow + ' more words. A composure mark needs two looks in a row that clearly beat your start.'));
+        'The next look comes after ' + sm.toWindow + ' more words. A composure mark needs two looks, one right after the other, that clearly beat your start.'));
     }
     if (sm.marks.length) kids.push(el('ul', { class: 'g-also', 'data-comp-marks': String(sm.marks.length) }, sm.marks.slice().reverse().slice(0, 12).map(function (m) {
       return el('li', null, [el('span', null, [el('span', { class: 'g-vname' }, m.name), el('span', { class: 'g-vdesc' }, m.text)]), el('span', { class: 'g-vval' }, G.ui.dateText(m.at))]);
     })));
-    else kids.push(el('p', { class: 'g-note', 'data-comp-marks': '0' }, 'No composure marks yet. A counted pressure run that reaches your target is one; so is beating your start twice in a row.'));
+    else kids.push(el('p', { class: 'g-note', 'data-comp-marks': '0' }, 'No composure marks yet. A counted pressure run that reaches your target is one; so is beating your start twice, one look right after the other.'));
     if (st.on) kids.push(el('p', { class: 'g-note' }, ['Pressure runs: ' + st.runs + ' counted, ' + st.passes + ' passed. ', el('a', { href: '#pressure', class: 'g-link', 'data-go': 'pressure' }, 'Pressure run')]));
     var pool = st.on && G.season.pool ? G.season.pool(G.core.rec(), G.core.now()) : null;
     if (pool) kids.push(el('p', { class: 'g-note', 'data-comp-pool': '' }, pool.text));

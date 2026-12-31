@@ -278,7 +278,7 @@ def real(c, browser, base):
         p.wait_for_function("() => ES.core.router.current().name === 'results'", timeout=20000)
         news = p.locator('[data-game-news]').inner_text() if p.locator('[data-game-news]').count() else ''
         c.ok('Pressure run' in news, 'pressure (real): the news gives the verdict', news[:300])
-        c.ok('weathered' in news, 'pressure (real): and the surprises weathered', news[:300])
+        c.ok(p.locator('[data-game-news] li').count() <= 3, 'pressure (real): in three lines at most (1.3)', news[:300])
         runs = p.evaluate("() => ES.core.store.get('pressure').runs")
         c.ok(len(runs) == 1 and runs[0]['ex'] == ex and runs[0]['n'] > 0, 'pressure (real): the run is recorded with its words', runs)
         ev1 = p.evaluate("() => ES.game.composure.summary(ES.game.core.rec()).ev")
@@ -286,7 +286,8 @@ def real(c, browser, base):
         played = sum(x['ev'] for x in td if not x['aside'])
         c.eq(ev1 - ev0, played, 'pressure (real): every surprise of an answered trial counts as weathered (%d → %d; trials %s)' % (ev0, ev1, td))
         m = re.search(r'(\d+) surprises? weathered in this set; (\d+) in all', news)
-        c.ok(m and int(m.group(1)) == played and int(m.group(2)) == ev1, 'pressure (real): the news counts the same surprises (%s)' % (m.group(0) if m else news[:200]))
+        # 1.3: the count of surprises has a line only where the three lines leave room for it
+        c.ok(not m or (int(m.group(1)) == played and int(m.group(2)) == ev1), 'pressure (real): the news counts the same surprises (%s)' % (m.group(0) if m else 'no line for them'))
         shot(p, 'v12_session_pressure_results_390')
         p.click('[data-next-set]')
         p.wait_for_function("() => ES.core.router.current().name === 'pressure'", timeout=10000)

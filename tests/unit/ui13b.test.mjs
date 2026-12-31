@@ -25,7 +25,7 @@ const sig = (p) => JSON.stringify(p.sets.map((s) => [s.exId, s.trials, s.kind]))
 
 export const tests = {
   async 'K5: Start plays the plan that Home was shown, with a mix, a length and "Not tonight"'(_, assert) {
-    for (const [st, skip] of [[{}, 0], [{ sessionMin: 40 }, 0], [{ mix: { v: 1, ex: { far: 'more', seek: 'off' }, at: 5 } }, 0], [{ sessionMin: 40 }, 1]]) {
+    for (const [st, skip] of [[{}, 0], [{ sessionMin: 25 }, 0], [{ mix: { v: 1, ex: { far: 'more', seek: 'off' }, at: 5 } }, 0], [{ sessionMin: 25 }, 1]]) {
       const { ES } = await shell(st), P = ES.engine.planner, I = ES.ui.sessionInfo, S = ES.ui.session;
       assert.equal(I.planOptions().rng, undefined, 'no generator of the shell\'s own');
       if (skip) { const first = P.tonight(I.planOptions()).exercises[1].ex; S.skip(first); assert.deepEqual(I.planOptions().skip, [first]); assert.ok(!P.tonight(I.planOptions()).exercises.some((x) => x.ex === first), 'not tonight'); }
