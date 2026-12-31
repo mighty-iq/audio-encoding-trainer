@@ -523,7 +523,8 @@
       if (out.p < mda.floor && Object.keys(pins).length) easePins(lr, ex, ck, act, dials, pins, mda, zs, out);
       if (out.p < mda.floor) out.floor = true;
       if (run.review) out.review = true;
-      if (run.level !== null && dials[run.dial] !== run.level) run.level = dials[run.dial];
+      // 1.3 C-08: what a sudden event costs is paid by this trial alone, never by the run's held step (below: nor by the caps)
+      if (run.level !== null && dials[run.dial] !== run.level && !out.ev) run.level = dials[run.dial];
       return out;
     }
     dials = JSON.parse(JSON.stringify(comfort));
@@ -545,7 +546,7 @@
         if (rp.saturated) out.saturated = true;
         if (set.capLevels) {
           if (!set.caps) set.caps = {};
-          if (set.caps[prim] === undefined) set.caps[prim] = dials[prim];
+          if (set.caps[prim] === undefined) { if (!out.ev) set.caps[prim] = dials[prim]; }
           else if (pd.dir * (dials[prim] - set.caps[prim]) > 0) { dials[prim] = set.caps[prim]; out.p = pAt(lr, ex, ck, act, dials, zs); out.capped = true; }
         }
       }
@@ -553,7 +554,7 @@
         act.forEach(function (x) { if (x !== d && pins[x.id] === undefined) dials[x.id] = easiest(x); });
         out.p = pAt(lr, ex, ck, act, dials, zs);
         var lowest = S.isLive(d) ? d.min + 1 : d.min;          // a live kind stays at a moving step (RV11-play P2)
-        while (out.p < fl && dials[run.dial] > lowest) { dials[run.dial]--; run.level = dials[run.dial]; out.p = pAt(lr, ex, ck, act, dials, zs); }
+        while (out.p < fl && dials[run.dial] > lowest) { dials[run.dial]--; if (!out.ev) run.level = dials[run.dial]; out.p = pAt(lr, ex, ck, act, dials, zs); }
         if (out.p < fl) out.floor = true;
       }
     } else {
@@ -572,7 +573,7 @@
     // difficulty or variety, never both: a set that widened keeps each edge level at most where it started
     if (set.capLevels) {
       if (!set.caps) set.caps = {};
-      if (set.caps[d.id] === undefined) set.caps[d.id] = dials[d.id];
+      if (set.caps[d.id] === undefined) { if (!out.ev) set.caps[d.id] = dials[d.id]; }
       else if (d.dir * (dials[d.id] - set.caps[d.id]) > 0) { dials[d.id] = set.caps[d.id]; if (run.level !== null) run.level = dials[d.id]; out.p = pAt(lr, ex, ck, act, dials, zs); out.capped = true; }
     }
     out.target = md.target;
@@ -607,7 +608,7 @@
     }
     if (!best) return;
     dials[best.id] = best.at; out.second = best.id; out.p = best.p;
-    if (set.capLevels) { set.caps = set.caps || {}; if (set.caps[best.id] === undefined) set.caps[best.id] = best.at; }
+    if (set.capLevels && !out.ev) { set.caps = set.caps || {}; if (set.caps[best.id] === undefined) set.caps[best.id] = best.at; }
   }
   /** The accuracy of a setting for a player k SDs weaker than the estimates on every dial. */
   function pCareful(lr, ex, ck, act, dials, zs, k) {

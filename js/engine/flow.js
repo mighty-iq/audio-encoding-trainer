@@ -384,6 +384,10 @@
         return { result: res, update: null, path: null, done: sc.i >= sc.n, aside: { why: 'fast', rt: rt, threshold: thr, say: say }, listen: sc.listenPlan ? listenDue(sc) : false };
       }
     }
+    // the words an event touched, before the learner reads them (C-07; the shell tags from the render report, sims and a failed
+    // render from the plan's times); a coping action changes the sound that was heard
+    if (evT && !Array.isArray(spec.meta.tags)) E.events.tag(spec, null);
+    if (evT && response && (response.act === 'again' || response.act === 'lean')) res.act = response.act;
     var upd = sc.learn ? lr.update(spec, res) : { updated: [], warmup: false, skipped: 'learn:false' }, pr = null;
     if (A && sc.learn) {
       if (isCatch) { A.noteCatch(lr, ex, !res.correct && !res.again); extra.catch = { correct: res.correct }; }
@@ -404,8 +408,7 @@
     }
     if (sc.mode === 'path' && sc.learn && !isCatch && !noEv && (!E.path.has || E.path.has(ex))) pr = E.path.record(ex, spec, res, lr);
     // 1.2: the event trial's tags (during / after / clear, right/total), coping action, notice and tension (events.js)
-    // (tags from the plan's times when the trial was never annotated from a render report: sims, a failed render)
-    if (evT && !Array.isArray(spec.meta.tags)) E.events.tag(spec, null);
+    if (evT) delete res.act;                                 // events.after says which action counted
     var evx = evT ? E.events.after(sc, spec, res, response) : null;
     if (!evT && E.events && sc.set.ev) E.events.note0(sc, spec, res);
     if (E.scene) E.scene.after(sc, spec, res);          // 1.2: the lead's gain, the retro offset, change and switch costs

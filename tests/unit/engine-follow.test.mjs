@@ -242,7 +242,8 @@ tests.push(
     assert.equal(plan({ weakest: 'space' }, false, 0).effective, 'edge');
     let crowdSets = 0, all = 0;
     for (let d = 0; d < 10; d++) { const p = plan({ weakest: 'open' }, false, d); assert.equal(p.effective, 'focus'); p.sets.forEach((s) => { all++; if (s.exId === 'crowd') crowdSets++; }); }
-    assert.ok(crowdSets / all > 0.3, 'Focus on open: Crowd sets ' + crowdSets + ' of ' + all);
+    // (1.3 P5b: its day is 40 like every other's, so among three exercises it gets about a third of the sets, not half)
+    assert.ok(crowdSets / all > 0.25, 'Focus on open: Crowd sets ' + crowdSets + ' of ' + all);
     const pHp = plan({ weakest: 'space' }, true, 1);
     assert.equal(pHp.effective, 'focus');
   } },

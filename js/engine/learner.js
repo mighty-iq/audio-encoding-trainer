@@ -461,12 +461,17 @@
       // logged, but moves no threshold and no accuracy record; only its exposure counts (the condition and voice heard)
       // 1.2 B10 (events.js): an event trial trains and is logged; it moves no threshold, no accuracy record and never the
       // level (its words feed the recovery model instead); only its exposure counts, as for a memory-possible trial
+      var only = null;                                       // C-07: per slot, whether it counts (an event trial), else null
       if (trial && trial.meta && (trial.meta.memoryPossible === true || trial.meta.storm === true || (trial.meta.ev && trial.meta.ev.list && trial.meta.ev.list.length))) {
         var why = trial.meta.memoryPossible === true ? 'memory' : trial.meta.storm === true ? 'storm' : 'event';
         var st0 = self.state, cid0 = trial.ex + ':' + (trial.meta.cond || 'base'), c0 = st0.cond[cid0] = st0.cond[cid0] || { n: 0, acc: 0.7, at: 0 };
         st0.n++; c0.n++; c0.at = self.clock();
         if (trial.ex === 'voices' && trial.meta.voices && trial.meta.voices[0]) st0.cast[trial.meta.voices[0]] = (st0.cast[trial.meta.voices[0]] || 0) + 1;
-        return { updated: [], warmup: false, skipped: why };
+        // 1.3 C-07 (CONTRACTS-v1.3 K22 amends 1.2's B10 for the learner alone): the words of an event trial that no event or
+        // change touched ('clear') were heard as in any trial, so they move the threshold (Far lost 20 to 28 % of its evidence);
+        // the accuracy records, the condition's accuracy, formats, response times, the game's window and the level still leave it out
+        only = why === 'event' ? clearSlots(trial, result) : null;
+        if (!only || c0.n <= 3) return { updated: [], warmup: false, skipped: why };
       }
       var st = self.state, ex = trial.ex, set = trial.setting || {}, md = M();
       var ck = (trial.meta && trial.meta.ctxKey) || ctxKey(ex, false);
@@ -476,13 +481,15 @@
       var k = Math.max(1, slots.length), g = 0, gs = slots.map(function (sl) { return typedIn && !(mixed && sl.mode === 'tap') ? typedFloor(ex, sl) : slotFloor(sl); });
       gs.forEach(function (x) { g += x; });
       g = slots.length ? g / slots.length : gammaOf(ex, set.dials);
+      var newCond = false;
+      if (!only) {
       st.n++;
       var rec = st.recent[ex] = st.recent[ex] || [];
       rec.push(Math.round(prop * 100) / 100);
       if (rec.length > 30) rec.splice(0, rec.length - 30);
       var cond = (trial.meta && trial.meta.cond) || 'base', cid = ex + ':' + cond;
       var c = st.cond[cid] = st.cond[cid] || { n: 0, acc: 0.7, at: 0 };
-      var newCond = c.n < 3 && !(trial.meta && trial.meta.task === 'meet'); // first items of a condition: rapid adaptation, no threshold update
+      newCond = c.n < 3 && !(trial.meta && trial.meta.task === 'meet'); // first items of a condition: rapid adaptation, no threshold update
       c.n++; c.acc = c.n === 1 ? 0.5 * c.acc + 0.5 * prop : 0.85 * c.acc + 0.15 * prop; c.at = self.clock();
       if (!set.warmup && !set.anchor) {
         var er = st.edge[ex] = st.edge[ex] || [];
@@ -493,6 +500,7 @@
       }
       if (ex === 'voices' && trial.meta && trial.meta.voices && trial.meta.voices[0]) {
         var cv = trial.meta.voices[0]; st.cast[cv] = (st.cast[cv] || 0) + 1;
+      }
       }
       var out = { updated: [], warmup: !!set.warmup || newCond };
       if (set.warmup || set.noUpdate || newCond || set.tutorial) return out;
@@ -513,6 +521,7 @@
       // 1.2 A5 (scene.js): scored words just after a scene change are left out until the change cost is estimated, then
       // carry it (accuracy units, like the switch cost); without per-slot results the trial counts as before
       var nm = E.scene && rs ? E.scene.nearMask(self, trial) : null;
+      if (only) nm = nm ? { skip: nm.skip.map(function (x, i) { return x || !only[i]; }), near: nm.near, cost: nm.cost } : { skip: only.map(function (x) { return !x; }), cost: 0 };
       if (nm && nm.skip.every(Boolean)) return out;
       // Only the focus dial learns from a trial: its threshold is defined with the others at comfort, and dials held
       // at one level carry no information that could separate their thresholds from the focus dial's (updating them
@@ -589,6 +598,14 @@
       var pp = post(ex, dp, ck), ph = post(ex, dh, ck), lim = E.limits && E.limits.hardAt ? E.limits.hardAt(ex, prim, dials) : null;
       if (lim !== null && Math.abs(dials[prim] - lim) < 1e-9 && dp.dir * (pp.m - lim) >= 0) return [[fid, 1]];
       return [[prim, 1], [fid, HELD_W]];
+    }
+    // C-07: which scored words of an event trial no event touched ([bool]), null when none, when they are not known word by word,
+    // or when the player asked to hear it again or louder (response.act: another sound than the plan's)
+    function clearSlots(trial, result) {
+      var tg = trial.meta.tags, rs = result && result.slots;
+      if (!Array.isArray(tg) || !Array.isArray(rs) || tg.length !== rs.length || result.again || result.act) return null;
+      var a = tg.map(function (t) { return t === 'clear'; });
+      return a.some(Boolean) ? a : null;
     }
     // 1.3 P2: a dial at its hardest delivered step with its estimate already past it: a trial cannot tell how far past
     function atEnd(ex, ck, dials, id) {
