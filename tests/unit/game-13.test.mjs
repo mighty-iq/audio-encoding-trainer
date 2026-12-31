@@ -294,6 +294,22 @@ export const tests = {
       const r = copy(g); MK.families().forEach((ex) => assert.deepEqual(MK.check(r, ex, ex, T0).map((m) => m.id), [], who + ' ' + ex));
     }
   },
+  async 'check 13: the saves that 1.0.1, 1.1.0, 1.2.0 and 1.2.1 wrote themselves: every game field kept, from storage and from their backups'(ES0, assert, env) {
+    for (const v of ['101', '110', '120', '121']) {
+      const S = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'unit', 'core-save' + v + '.json'), 'utf8')), storage = env.makeStorage();
+      Object.keys(S.storage).forEach((k) => storage.setItem(k, S.storage[k]));
+      const was = JSON.parse(S.storage['earshot.v1.game']).rec, A = await spawnGame(env, { storage }), g = A.core.store.get('game');
+      assert.equal(A.core.store.status().lastError || null, null, v); assert.equal(g.v, A.game.migrate.V);
+      const kept = (x, y, at) => { if (x && typeof x === 'object' && !Array.isArray(x)) Object.keys(x).forEach((k) => kept(x[k], (y || {})[k], at + '.' + k)); else if (at !== '.v') assert.deepEqual(y, x, v + at); };
+      kept(was, g, '');
+      assert.ok(A.game.marks.level(g).level >= old(Object.assign({ marks: {} }, was)), v);
+      // its backup into a fresh device and into a player of 1.3, and that player's into it
+      const B = await spawnGame(env, { storage: store121(env, SAVE.players[1]) }), before = B.game.marks.level().level, C = await spawnGame(env);
+      assert.equal(C.core.store.importAll(JSON.stringify(S.backup)).ok, true, v); kept(S.backup.records.game, C.core.store.get('game'), '');
+      assert.equal(B.core.store.importAll(JSON.stringify(S.backup)).ok, true, v); assert.ok(B.game.marks.level().level >= before, v + ' into 1.3');
+      assert.equal(A.core.store.importAll(B.core.store.exportAll()).ok, true, v); assert.ok(A.game.marks.level().level >= before, '1.3 into ' + v);
+    }
+  },
   async 'check 13: untidy records: broken marks, windows and starts neither stop the update nor cost a level'(ES0, assert, env) {
     const p = copy(SAVE.players[1]), g = p.game;
     g.marks.bad1 = null; g.marks.bad2 = 'x'; g.marks['r:nowhere@3'] = { kind: 'rung', c: 5 }; g.marks['r:crowd.tmr@-3'] = { kind: 'rung', ex: 'crowd', dial: 'tmr', rung: 'crowd.tmr@-3', c: 6 };

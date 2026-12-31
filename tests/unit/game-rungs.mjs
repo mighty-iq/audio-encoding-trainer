@@ -9,11 +9,11 @@ import fs from 'node:fs';
 import { load, simPlayer, KINDS } from '../sim/speed.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
-export const CHECK = [1, 8, 14, 30, 60, 120, 180], ZW = [2.33, 2.58, 2.81, 3.09], FIRST = [15, 30, 45];
+export const CHECK = [1, 3, 8, 14, 30, 60, 120, 180], ZW = [2.58, 2.81, 3.09, 3.29], FIRST = [15, 30, 45];
 const r2 = (x) => Math.round(x * 100) / 100;
 
 export function player(ES, o) {
-  const G = ES.game, E = ES.engine, MK = G.marks, K = G.core, check0 = MK.check, note0 = G.held.note, out = { kind: o.kind, li: o.li, learn: o.learn, aim: o.aim ? 1 : 0, lv: {}, bad: {}, z: {}, venues: {}, shut: {}, tops: {}, offer: {}, held: {}, pb: 0, sess: 0, first: null };
+  const G = ES.game, E = ES.engine, MK = G.marks, K = G.core, check0 = MK.check, note0 = G.held.note, out = { kind: o.kind, li: o.li, learn: o.learn, aim: o.aim ? 1 : 0, lv: {}, bad: {}, z: {}, venues: {}, shut: {}, tops: {}, best: {}, truth: {}, offer: {}, held: {}, pb: 0, sess: 0, first: null };
   const best = {}, firsts = {};
   // every careful reading of the run, for other bounds than the shipped one: the furthest each dial got
   MK.check = (r, ex, ...a) => {
@@ -26,16 +26,20 @@ export function player(ES, o) {
   };
   G.held.note = (...a) => { const h = note0(...a), k = a[0] + ' ' + (h ? h.kind : 'none'); out.held[k] = (out.held[k] || 0) + 1; return h; };
   const beyond = (d, key, top, tb) => { let n = 0, worst = 0; const [ex, dial] = key.split('.'), l = G.milestones.laddersOf(ex).find((x) => x.dial === dial); l.rungs.forEach((rg) => { if (d.dir * (top - rg.at) < -1e-9) return; const gap = tb === null ? 99 : d.dir * (rg.at - tb); if (gap > 1e-9) { n++; const i = l.rungs.indexOf(rg), step = Math.abs(rg.at - (i ? l.rungs[i - 1].at : d.dir > 0 ? d.min : d.max)) || 1; worst = Math.max(worst, gap / step); } }); return [n, r2(worst)]; };
+  // the truth of a dial the player has met at all (speed.mjs asks for six answers of the learner's own count; a window may show it before)
+  const truth = (x, ex, dial) => { const n = MK.P.minN; MK.P.minN = 1e-6; try { return x.trueBest(ex, dial, x.t); } finally { MK.P.minN = n; } };
   const onDay = (day, x) => {
     if (out.first === null && MK.level(x.db.game, K.now()).level > 0) out.first = day;
     if (CHECK.indexOf(day) < 0) return;
     const r = x.db.game, t = MK.tally(r); out.lv[day] = t.length;
     const bad = [];                                          // by the ladder's own steps: a rung one step past the truth has a gap up to 1
     const tops = {}; t.forEach((m) => { if (m.kind !== 'rung') return; const d = E.dialDef(m.ex, m.dial), k = m.ex + '.' + m.dial; if (tops[k] === undefined || d.dir * (m.at - tops[k]) > 0) tops[k] = m.at; });
-    Object.keys(tops).forEach((k) => { const [ex, dial] = k.split('.'), b = beyond(E.dialDef(ex, dial), k, tops[k], x.trueBest(ex, dial, x.t)); if (b[0]) bad.push([k + '@' + tops[k], ...b]); });
+    Object.keys(tops).forEach((k) => { const [ex, dial] = k.split('.'), b = beyond(E.dialDef(ex, dial), k, tops[k], truth(x, ex, dial)); if (b[0]) bad.push([k + '@' + tops[k], ...b]); });
     t.filter((m) => m.kind === 'venue' || m.kind === 'encore').forEach((m) => { const g = x.miss({ kind: m.kind, venue: m.venue }, x.t); if (g > 1e-9) bad.push([m.id, 1, r2(g)]); });
     out.bad[day] = bad; out.tops[day] = tops;
-    out.z[day] = {}; ZW.forEach((z) => { let n = 0, w = 0; Object.keys(best[z] || {}).forEach((k) => { const [ex, dial] = k.split('.'), b = beyond(E.dialDef(ex, dial), k, best[z][k], x.trueBest(ex, dial, x.t)); if (b[0]) { n += b[0]; w = Math.max(w, b[1]); } }); out.z[day][z] = [n, w]; });
+    out.z[day] = {}; ZW.forEach((z) => { let n = 0, w = 0; Object.keys(best[z] || {}).forEach((k) => { const [ex, dial] = k.split('.'), b = beyond(E.dialDef(ex, dial), k, best[z][k], truth(x, ex, dial)); if (b[0]) { n += b[0]; w = Math.max(w, b[1]); } }); out.z[day][z] = [n, w]; });
+    // the furthest every dial's careful reading has got by today under each bound, and its truth: other rules can be scored from the file
+    out.best[day] = JSON.parse(JSON.stringify(best)); out.truth[day] = {}; Object.keys(best[ZW[0]] || {}).forEach((k) => { const [ex, dial] = k.split('.'), v = truth(x, ex, dial); out.truth[day][k] = v === null ? null : r2(v); });
     const st = G.venues.state({ rec: r }); out.venues[day] = st.filter((s) => s.open).map((s) => s.id);
     out.shut[day] = st.filter((s) => s.next).map((s) => [s.id, s.from.earshot.status, s.from.earshot.x, s.at, s.earshot.status, s.earshot.u0 === undefined ? null : r2(s.earshot.u0)]);
     // "Hear the difference": the shipped offer, and other choices of the first reading and its range
