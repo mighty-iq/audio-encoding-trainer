@@ -109,7 +109,7 @@
   function today() { return new Date().toDateString(); }
   /** Families open now (the engine's word), recording the day each first opened. → [{id, name, day}] */
   function testOpen() { return !!ES.TEST_BUILD; }
-  var TEST_LINE = 'Test build: surprises are open from the start. A release build opens them in Crowd, Conversation and Repair after three training days in Crowd, and in Far after three in Far, once a week has passed since your first session.';
+  var TEST_LINE = 'Test build: surprises are open from the start. A release build opens them in Crowd, Conversation and Repair after three training days in one of the three that is on in your mix, and in Far after three in Far, once a week has passed since your first session.';
   function families() {
     var V = EV(), lr = learner(), ids = [];
     if (testOpen()) ids = Object.keys(FAMILIES);
@@ -122,7 +122,8 @@
     }
     return Object.keys(un).filter(function (f) { return FAMILIES[f]; }).map(function (f) { return { id: f, name: FAMILIES[f], day: un[f] }; });
   }
-  /** What a family still needs before surprises come there (the engine's ready()). */
+  /** What a family still needs before surprises come there (the engine's ready()): days, the most training days of one of its
+      exercises; head, that exercise's name; names, its exercises that are on in the player's mix (1.3 X6: any of them opens it). */
   function pending() {
     if (testOpen()) { families(); return []; }
     var V = EV(), lr = learner(), open = {};
@@ -130,7 +131,8 @@
     return Object.keys(FAMILIES).filter(function (f) { return !open[f]; }).map(function (f) {
       var r = null;
       try { r = V && lr && typeof V.ready === 'function' ? V.ready(lr, f) : null; } catch (e) { r = null; }
-      return { id: f, name: FAMILIES[f], days: r && typeof r.days === 'number' ? r.days : null, week: !!(r && r.week) };
+      var X = ES.ui.mix, on = FAMILY_EX[f].filter(function (ex) { return !X || X.state(ex) !== 'off'; }), nm = function (ex) { return ES.ui.sessionInfo.exInfo(ex).name; };
+      return { id: f, name: FAMILIES[f], days: r && typeof r.days === 'number' ? r.days : null, week: !!(r && r.week), head: r && r.head ? nm(r.head) : null, names: on.map(nm) };
     });
   }
   function familyOf(exId) { var V = EV(); return V && typeof V.familyOf === 'function' ? V.familyOf(exId) : (exId === 'far' ? 'far' : FAMILY_EX.crowd.indexOf(exId) >= 0 ? 'crowd' : null); }
