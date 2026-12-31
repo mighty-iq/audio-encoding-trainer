@@ -124,53 +124,15 @@
 
   /** The news block for the screen after a set (null when there is nothing to say). */
   function sessionRunning() { var S = ES.ui && ES.ui.session; return !!(S && typeof S.active === 'function' && S.active()); }
-  /** The news block for the screen after a set (null when there is nothing to say). At most two milestones show
-      ("and N more in Progress", RV-play P2). Inside a running session it carries no links: leaving for a venue
-      would strand the session (FRESH-B D3), so it says where to look afterwards instead. */
-  function newsBlock(n) {
-    if (!n) return null;
-    var items = [], live = sessionRunning(), ms = n.milestones || [], mk = n.marks || [];
-    // 1.1: the measuring week (C3), marks and the level (C1), yardsticks (C2), the daily minute's race (C6, C8), firsts (C7)
-    if (n.measuring) items.push(['k-measure', n.measuring.text]);
-    // a first week is said once (RV11-play P3); later rungs one by one, as facts (R16, second amendment)
-    if (n.started) items.push(['k-start', n.started.text]);
-    mk.slice(0, 3).forEach(function (m) { items.push(['k-mark', 'You handled: ' + m.name + '. ' + m.text + (/[.!?]$/.test(m.text) ? '' : '.')]); });
-    if (mk.length > 3) items.push(['k-mark', 'And ' + (mk.length - 3) + ' more rung' + (mk.length - 3 === 1 ? '' : 's') + ': see them in Progress.']);
-    if (n.level && n.level.to !== n.level.from) items.push(['k-level', 'Earshot level ' + n.level.from + ' → ' + n.level.to + '.', live ? null : { go: 'progress', params: {}, label: 'Your meters' }]);
-    if (n.yard && n.yard.text) items.push(['k-yard', n.yard.text]);
-    if (n.daily) items.push(['k-daily', (n.daily.practice ? 'Daily minute practice run: ' : 'Daily minute: ') + n.daily.marks.replace(/1/g, '✓').replace(/0/g, '✕') + (n.daily.ghost ? '. ' + n.daily.ghost.text : '.')]);
-    (n.firsts || []).forEach(function (f) { items.push(['k-first', f.text]); });
-    (n.returns || []).forEach(function (r) { items.push(['k-ret', r.title + ': ' + r.text]); });
-    (n.opened || []).forEach(function (o) {
-      items.push(['k-open', o.text + (live ? ' Find it on the map after this session.' : ''), live ? null : { go: 'venue', params: { id: o.id }, label: 'See ' + o.name }]);
-    });
-    ms.slice(0, 2).forEach(function (m) { items.push(['k-ms', 'Milestone: ' + m.name + '. ' + m.text]); });
-    if (ms.length > 2) items.push(['k-ms', 'And ' + (ms.length - 2) + ' more milestone' + (ms.length - 2 === 1 ? '' : 's') + ' in Progress.']);
-    (n.venueBest || []).forEach(function (b) { items.push(['k-best', b.text]); });
-    (n.lines || []).forEach(function (l) { items.push(['k-' + l.kind, l.text]); });
-    if (n.weekly) {
-      var mk = n.weekly.marks.replace(/1/g, '✓').replace(/0/g, '✕');
-      items.push(['k-week', n.weekly.practice ? 'Weekly practice run: ' + mk + ' (your card for the week stays as it was).'
-        : 'Weekly Night Out, stop ' + (n.weekly.stop + 1) + ' of 4: ' + mk + (n.weekly.complete ? (live ? '. Your card is ready: it shows on the Weekly page when this session ends.' : '. Your card is ready.') : '.'),
-      n.weekly.complete && !live ? { go: 'weekly', params: { week: n.weekly.week }, label: 'See your card' } : null]);
-    }
-    // 1.2: surprises (C4: words through surprises, surprises weathered, composure marks, a finished block), a pressure
-    // run's verdict (C5) and a Wild Night stop (E1); links only once the session is over (FRESH-B D3)
-    if (n.comp) n.comp.lines.forEach(function (l) { items.push(['k-' + l.kind, l.text, l.go && !live ? { go: l.go, params: {}, label: 'Open the Lab' } : null]); });
-    if (n.pressure && n.pressure.text) items.push(['k-pressure', n.pressure.text, live ? null : { go: 'pressure', params: {}, label: 'Your runs' }]);
-    if (n.wild) {
-      var wm = String(n.wild.marks || '').replace(/1/g, '✓').replace(/0/g, '✕');
-      items.push(['k-wild', n.wild.practice ? 'Wild Night practice run: ' + wm + ' (your card for the week stays as it was).'
-        : 'Wild Night, stop ' + (n.wild.stop + 1) + ' of ' + (n.wild.stops || 3) + ': ' + wm + (n.wild.complete ? (live ? '. Your card is ready: it shows on the Wild Night page when this session ends.' : '. Your card is ready.') : '.'),
-      n.wild.complete && !live ? { go: 'wild', params: { week: n.wild.week }, label: 'See your card' } : null]);
-    }
-    var sure = n.sure ? sureTap(n.sure) : null;
-    if (!items.length && !sure) return null;
-    return el('section', { class: 'card g-news', 'data-game-news': '' }, [el('h2', null, 'After this set'),
-      items.length ? el('ul', null, items.slice(0, 10).map(function (it) {
-        return el('li', { class: it[0] }, el('span', null, [it[1], it[2] ? ' ' : null,
-          it[2] ? el('a', { href: '#' + it[2].go, class: 'g-link', 'data-go': it[2].go, 'data-params': JSON.stringify(it[2].params) }, it[2].label) : null]));
-      })) : null, sure]);
+  /** The news after a set: lines ready to show ([{kind, text, go?}], ES.game.news and the exercise's own), or null. Inside a
+      running session they carry no links: leaving for a venue would strand the session (FRESH-B D3). */
+  function newsBlock(lines) {
+    if (!lines || !lines.length) return null;
+    return el('section', { class: 'card g-news', 'data-game-news': String(lines.length) }, [el('h2', { class: 'sr-only' }, 'New'),
+      el('ul', null, lines.map(function (x) {
+        return el('li', Object.assign({ class: 'k-' + x.kind }, x.attrs || {}), el('span', null, [x.text, x.go ? ' ' : null,
+          x.go ? el('a', { href: '#' + x.go.name, class: 'g-link', 'data-go': x.go.name, 'data-params': JSON.stringify(x.go.params || {}) }, x.go.label) : null]));
+      }))]);
   }
   /** C2 "how sure were you?": one tap, then the measured result beside it (Long & Aleven 2013). */
   function sureTap(o) {
@@ -282,12 +244,13 @@
     return true;
   }
 
-  // The shell's screen between sets hosts the news block (hook `results:news`); Home calls ES.game.homeCard().
+  // The shell's screen between sets shows the news lines (hook `results:news`); Home calls ES.game.homeCard().
   if (ES.hooks && ES.hooks.on) {
     ES.hooks.on('results:news', function (p) {
-      if (!p || !p.el || p.done) return;
-      var b = newsBlock(G.record.newsFor(p.index));
-      if (b) p.el.appendChild(b);
+      if (!p || p.done || !Array.isArray(p.lines) || typeof G.news !== 'function') return;
+      var n = G.news(p.index);
+      n.lines.forEach(function (x) { p.lines.push(x); });
+      p.sure = p.sure || n.sure;
     });
   }
 

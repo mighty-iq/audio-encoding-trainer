@@ -37,20 +37,32 @@
     if (L && typeof L.save === 'function') { try { L.save(); } catch (e) { report('learner save', e); } }
   }
 
-  function buildPlan(id, mode, only) {
+  // "Not tonight" (1.3 X3, K5): kept in memory with the training day, gone when the day changes or the page reloads
+  var skips = { day: '', ex: [] };
+  function trainingDay(now) { var D = E().dose; return D && typeof D.dayOf === 'function' && E().lrOf ? D.dayOf(E().lrOf(), now) : U.dayKey(now); }
+  /** The exercises the player does not want tonight. */
+  function skipped(now) { return skips.day === trainingDay(now || Date.now()) ? skips.ex.slice() : []; }
+  /** Leave an exercise out of tonight's plan (skip(ex, false): put it back). The planner keeps the last one that can play. */
+  function skip13(exId, on) {
+    var list = skipped().filter(function (x) { return x !== exId; });
+    if (on !== false) list.push(exId);
+    skips = { day: trainingDay(Date.now()), ex: list };
+    return list.slice();
+  }
+
+  /** The planned session: {sets, demo, notes, entry: {lead, mix, minutes, plan} for the log, empty: the planner's own words
+      when nothing can play}. The options are Home's (ES.ui.sessionInfo.planOptions). */
+  function buildPlan(mode, only) {
     if (realAvailable()) {
       try {
-        var avail = (E().exercises || Object.keys(E().items || {})).filter(runnable), st = settings();
-        // fixT12 (FRESH-12b M4): opts.only plans from those exercises alone (one Storm session: Storm's own list)
-        if (Array.isArray(only) && only.length) { var o = avail.filter(function (x) { return only.indexOf(x) >= 0; }); if (o.length) avail = o; }
-        mode = mode || st.mode || 'edge';
-        // Free mode trains one exercise: the picked one (Settings, RV C06), else the first with the trial view
-        var freeEx = mode !== 'free' ? undefined : st.free && st.free.exId && avail.indexOf(st.free.exId) >= 0 ? st.free.exId
-          : avail.filter(function (x) { return exInfo(x).view !== 'custom'; })[0];
-        var p = E().planner.session({ mode: mode, minutes: st.sessionMin || 15, now: Date.now(), exId: freeEx,
-          rng: ES.core.rng('plan:' + id), log: store().peek('log'), available: avail, lab: labInfo(), headphones: !!st.headphones });
-        var sets = (p && p.sets || []).filter(function (s) { return s && runnable(s.exId); });
-        if (sets.length) return { sets: sets, demo: false, notes: (p.notes || []).slice() };
+        var o = I.planOptions({ mode: mode, only: only }), p = E().planner.session(o);
+        var sets = (p && p.sets || []).filter(function (s) { return s && runnable(s.exId); }), notes = (p && p.notes || []).slice();
+        // K4: what the planner reads back from the log; an extra Storm session from its own list is not the evening's plan
+        var entry = { lead: p && p.lead || null, mix: p && p.mix || '', minutes: p && p.minutes || o.minutes };
+        if (!(Array.isArray(only) && only.length)) entry.plan = 1;
+        if (sets.length) return { sets: sets, demo: false, notes: notes, entry: entry };
+        var why = notes.filter(function (n) { return n && n.text && (n.kind === 'mix' || n.kind === 'nodata'); })[0];
+        if (why) return { sets: [], demo: false, notes: notes, empty: why.text };
       } catch (e) { report('planner', e); }
     }
     return { sets: ES.ui.demo.plan().sets, demo: true, notes: [] };
@@ -63,7 +75,8 @@
   /** Start a session (call from the Start tap, so sound can unlock). opts (the game's venue sets and the Weekly
       Night Out): {sets:[planner-shaped sets, may carry make(i, ctx), title, pin, focus, family, learn], kind, title,
       done:{name, params}, learn:false (never teaches the learner: RV M8), mode (one session in that mode), only:[exId]
-      (a planned session from those exercises alone)}. */
+      (a planned session from those exercises alone)}. → the session, or null when nothing in the mix can play here (the
+      planner's words are shown; the demo never stands in for a mix). */
   function start(opts) {
     opts = opts && typeof opts === 'object' ? opts : {};
     var id = U.uid('s');
@@ -71,7 +84,8 @@
     // 1.2 (game12, requests 2026-12-10 23:20): opts.mode plays one planned session in that mode (Storm) and leaves
     // profile.settings.mode as it is
     var mode = typeof opts.mode === 'string' && opts.mode ? opts.mode : settings().mode || 'edge';
-    var plan = opts.sets ? { sets: opts.sets.filter(function (x) { return x && (typeof x.make === 'function' ? !!ES.engine.score : runnable(x.exId)); }), demo: false, notes: [] } : buildPlan(id, mode, opts.only);
+    var plan = opts.sets ? { sets: opts.sets.filter(function (x) { return x && (typeof x.make === 'function' ? !!ES.engine.score : runnable(x.exId)); }), demo: false, notes: [] } : buildPlan(mode, opts.only);
+    if (plan.empty) { if (ES.ui.toast) ES.ui.toast(plan.empty); return null; }
     if (!plan.sets.length) plan = { sets: ES.ui.demo.plan().sets, demo: true, notes: [] };
     S = { id: id, start: Date.now(), mode: mode, demo: plan.demo, setIndex: 0, done: false, demoTmr: 6, rows: [], notes: plan.notes,
       kind: opts.kind || null, title: opts.title || null, doneRoute: opts.done || null, learn: opts.learn === false ? false : undefined,
@@ -81,6 +95,7 @@
     S.log = { id: S.id, start: S.start, end: S.start, activeMs: 0, mode: S.mode, sets: [] };
     if (S.demo) S.log.demo = true;
     if (S.kind) S.log.kind = S.kind;
+    if (plan.entry) Object.keys(plan.entry).forEach(function (k) { S.log[k] = plan.entry[k]; });
     ES.core.clock.start();
     beginSet(0);
     persist();
@@ -106,7 +121,10 @@
         hint: p.hint, avoidVoices: p.avoidVoices, daysAway: p.daysAway, lab: labInfo(), trials: Math.max(1, set.n - set.results.length),
         pin: p.pin, focus: typeof p.focus === 'string' ? p.focus : undefined, family: typeof p.family === 'string' ? p.family : undefined,
         overrides: free && Object.keys(free).length ? free : null, role: p.role, check: p.check === true ? true : undefined,
-        listen: p.listen === false ? false : undefined, learn: noLearn(set) ? false : undefined, packs: p.packs === 'first' || p.packs === 'all' ? p.packs : undefined,
+        listen: p.listen === false ? false : undefined, learn: noLearn(set) ? false : undefined, packs: p.packs === 'first' || p.packs === 'all' || p.packs === 'present' ? p.packs : undefined,
+        // 1.3: the player's Challenge (never for a session with a kind of its own; the engine leaves out the other fixed
+        // sets: K21) and the rung an aimed set plays (S4)
+        challenge: !S.kind && settings().challenge === 'hard' ? 'hard' : undefined, aim: p.aim || undefined,
         answer: p.answer && p.answer.force ? p.answer : undefined };
       // 1.2 (game12, requests 2026-12-10 23:20): a plan set may carry flow.start options the engine built (Wild Night's
       // stop.flow, a pressure run's options); they go over the defaults, but a set that must not teach stays learn:false
@@ -116,6 +134,15 @@
       if (S.evOff) fo.surprise = { mode: 'off' };
       set.sc = E().flow.start(set.exId, fo);
     } catch (e) { report('flow.start', e); set.sc = null; }
+  }
+  /** C-13: play the current set with the packs that are loaded (the gate's "Play with these"): its engine context opens
+      again on them. */
+  function usePresent() {
+    var set = currentSet();
+    if (!set || set.finished) return;
+    set.plan.packs = 'present'; set.sc = null; set.snap = null;
+    openFlow(set);
+    persist();
   }
   function beginSet(i) {
     if (!S || !S.sets[i]) { finish(); return; }
@@ -171,6 +198,14 @@
       t._salt = set.salt;
     }
     return finishTrial(t, seed, set);
+  }
+  /** 1.3 K20: the next trial, drawn during the wait after a right answer. It stays pending, so leaving charges nothing.
+      Null where the set is over, a listen-only block comes first, or the set does not run through the engine's flow. */
+  function drawAhead() {
+    var set = currentSet(), F = E().flow;
+    if (!set || set.finished || set.demo || !set.sc || set.sc.pending || typeof set.plan.make === 'function' || set.results.length >= set.n) return null;
+    if (typeof F.listenDue === 'function' ? F.listenDue(set.sc) : set.lastOut && set.lastOut.listen) return null;
+    return makeTrial();
   }
   function finishTrial(t, seed, set) {
     if (t.seed == null) t.seed = seed;
@@ -325,7 +360,7 @@
     // plan B4: at most one plateau card a session (the engine's check says so too; the session never asks again)
     if (learns && !partial && !S.plateauShown && E().plateau && typeof E().plateau.check === 'function') {
       try {
-        var logNow = store().peek('log'), pl = E().plateau.check(set.exId, { log: logNow, headphones: !!settings().headphones });
+        var logNow = store().peek('log'), pl = E().plateau.check(set.exId, { log: logNow, headphones: !!settings().headphones, mix: E().mix ? E().mix.of(settings()) : undefined });
         if (pl) {
           set.plateau = pl; S.plateauShown = true;
           // RV H1: the breaker is applied, not only announced (breadth, forced focus, anchors or a rest), then saved.
@@ -398,6 +433,9 @@
       if (V && typeof V.stop === 'function') { try { V.stop(sc); } catch (e) { report('events.stop', e); } }
       else { sc.set.ev.at = {}; sc.set.ev.stopped = true; }
     }
+    // a trial drawn during the wait may already hold a surprise: another one comes in its place (K20)
+    var nx = sc && sc.pending, shown = ES.ui.trialView && ES.ui.trialView.current && ES.ui.trialView.current.trial;
+    if (nx && nx !== shown && nx.meta && nx.meta.ev && typeof E().flow.skip === 'function') { try { E().flow.skip(sc, { free: true, bad: [] }); } catch (e) { report('flow.skip', e); } }
     if (set) set.evStopped = true;
     if (!S.evOff) { S.evOff = true; persist(); }
   }
@@ -456,8 +494,8 @@
   ES.hooks.on('app:ready', function () { syncLearner(); restore(); });
 
   ES.ui.session = { supports: { plan: true, make: true, pin: true, learn: true, resume: true, flow: true, mode: true }, active: active, state: state, start: start, pauseEvents: pauseEvents, eventsOff: eventsOff, tense: tense,
-    beginSet: beginSet, afterTutorial: afterTutorial, currentSet: currentSet, exInfo: exInfo, makeTrial: makeTrial, scorer: scorer,
-    plainScorer: plainScorer, record: record, skip: skip, replaceTrial: replaceTrial, levelText: levelText, finishSet: finishSet,
+    beginSet: beginSet, afterTutorial: afterTutorial, currentSet: currentSet, exInfo: exInfo, makeTrial: makeTrial, drawAhead: drawAhead, usePresent: usePresent, scorer: scorer,
+    plainScorer: plainScorer, record: record, skipTrial: skip, skip: skip13, skipped: skipped, replaceTrial: replaceTrial, levelText: levelText, finishSet: finishSet,
     endSetEarly: endSetEarly, next: next, finish: finish, failKind: failKind, abandon: abandon, resume: resume, restore: restore, persist: persist,
     runnable: runnable, engineReady: engineReady, needsTutorial: needsTutorial, realAvailable: realAvailable, syncLearner: syncLearner,
     noLearn: noLearn, NAMES: NAMES, MAX_REPLACE: MAX_REPLACE };

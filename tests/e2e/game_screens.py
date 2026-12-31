@@ -69,7 +69,7 @@ def fresh_suite(c, browser, base):
     c.eq(p.locator('.g-chart').count(), 0, 'fresh progress: no chart')
     shot(p, 'progress_fresh_390_light')
     open_screen(p, base, 'home')
-    c.eq(p.locator('[data-game-home]').count(), 1, 'home shows the game card')
+    c.eq(p.locator('[data-shared]').count(), 0, 'home of a new player: the plan and the list only (1.3 K34)')
     shot(p, 'home_fresh_390_light')
     mine, other = game_errors(tab)
     c.ok(not mine, 'fresh: no errors from js/game', mine)
@@ -108,8 +108,11 @@ def longterm_suite(c, browser, base):
         c.ok(not small, 'long-term %s: venue buttons and links at least 44 px high (A3)' % tag, small[:4])
         shot(p, 'venue_cafe_long_' + tag)
         open_screen(p, base, 'progress')
+        p.click('[data-progress-chip="crowd"]')
+        p.evaluate("() => document.querySelectorAll('details.g-fold').forEach(d => { d.open = true; })")
+        p.wait_for_timeout(120)
         nch = p.locator('.g-chart').count()
-        c.ok(nch >= 4, 'long-term %s: progress charts (%d)' % (tag, nch))
+        c.ok(nch >= 2, 'long-term %s: progress charts (%d)' % (tag, nch))
         # C-18 (1.3): an estimate beyond the hardest step stays inside its chart (it ran over the title and the card above)
         out = p.evaluate('''() => [...document.querySelectorAll('.g-chart')].filter(f => {
           const g = [...f.querySelectorAll('.gc-grid')].map(l => +l.getAttribute('y1')), lo = Math.min(...g) - 0.5, hi = Math.max(...g) + 0.5;
@@ -167,13 +170,12 @@ def longterm_suite(c, browser, base):
                 { name: 'Across the table', text: 'You catch the words from 3 m away, about 7 times in 10.' },
                 { name: 'Same-sex voices', text: 'You follow a voice against same-sex voices, about 7 times in 10.' }],
               venueBest: [{ text: 'New best at the café: +1.5 dB (was +3 dB)' }], lines: [{ kind: 'up', text: 'The voice you follow vs the others: +6 dB → +4 dB' }],
-              weekly: null }; const b = ES.game.ui.newsBlock(n); const host = document.querySelector('[data-screen]'); host.prepend(b); }""")
+              weekly: null }; const b = ES.game.ui.newsBlock(ES.game.news.lines(n, true).slice(0, 3)); const host = document.querySelector('[data-screen]'); host.prepend(b); }""")
             p.locator('[data-game-news]').screenshot(path=str(SHOTS / ('news_block_' + tag + '.png')))
             lines = p.locator('[data-game-news] li').all_text_contents()
-            c.ok(len(lines) == 7 and sum(1 for x in lines if x.startswith('Milestone:')) == 2 and 'And 2 more milestones in Progress.' in lines,
-                 'news block: at most two milestones, then a count (P2)', lines)
+            c.ok(len(lines) == 3 and lines[0].startswith('Fresh ears') and p.locator('[data-game-news] a').count() == 0, 'news block: three lines, the most telling first, no links in a session', lines)
             open_screen(p, base, 'home')
-            c.eq(p.locator('[data-game-home]').count(), 1, 'home shows the game card (long-term)')
+            c.eq(p.locator('[data-shared]').count(), 3, 'home shows the shared plays (long-term)')
             shot(p, 'home_long_' + tag)
         mine, other = game_errors(tab)
         c.ok(not mine, 'long-term %s: no errors from js/game' % tag, mine)

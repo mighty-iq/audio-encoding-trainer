@@ -64,7 +64,9 @@ export const tests = {
   'C11-02: the season texts name both placebo-controlled game studies, as the guide does'(ES, assert) {
     ['screen-season.js', 'ui-home.js', 'season.js'].forEach((f) => assert.ok(!/one placebo-controlled game study/.test(src(f)), f));
     assert.ok(/placebo-controlled game studies we know of, the gains were gone one to two months after play stopped \(Whitton 2017; Lelo de Larrea-Mancera 2022\)/.test(src('screen-season.js')));
-    assert.equal((src('ui-home.js').match(/placebo-controlled game studies we know of, the gains were gone one to two months after play stopped/g) || []).length, 2);
+    // 1.3 (S6): Home says it once; wherever the studies are named, the sentence is whole
+    const home = src('ui-home.js'), whole = (home.match(/placebo-controlled game studies we know of, the gains were gone one to two months after play stopped/g) || []).length;
+    assert.ok(whole >= 1); assert.equal((home.match(/placebo-controlled/g) || []).length, whole);
   },
   'C11-09: the daily minute and the weekly invite in the fixed form: built by the Chimera community, post your card there'(ES, assert) {
     [['screen-daily.js', 'daily'], ['screen-weekly.js', 'weekly']].forEach(([f, w]) => {
@@ -143,7 +145,7 @@ export const tests = {
     r.start.far = { at: t - 20 * DAY, v1: true, done: 1, last: t };
     const d = E.dialDef('far', 'dist'), rg = ES.game.milestones.all().filter((x) => x.ex === 'far' && x.dial === 'dist')[0];
     const easy = d.dir > 0 ? d.min : d.max, u0 = Math.min(d.dir * easy, d.dir * rg.at - MK.step(d)), u1 = d.dir * rg.at;
-    const at = (f) => ({ at: t, d: { 'far.dist': { m: d.dir * (u0 + f * (u1 - u0)) + d.dir * MK.P.zw * 0.5, s: 0.5, n: 40 } } });   // careful value a share f of the way
+    const at = (f) => ({ at: t, d: { 'far.dist': { m: d.dir * (u0 + f * (u1 - u0)) + d.dir * MK.P.zLate * 0.5, s: 0.5, n: 40 } } });   // careful value a share f of the way
     r.west.far = at(0.6);
     MK.noteMeter(r, 'far', t);
     const a = MK.meters(r, t).find((x) => x.ex === 'far').next;

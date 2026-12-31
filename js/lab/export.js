@@ -151,7 +151,7 @@
     if (L.ledger) obj.trialCols = ['i', 'level', 'k', 'n', 'x', 'rt1_ms', 'rt_done_ms', 'code', 'level_rank', 'more'];
     // 1.2 (F5): the trial rows of the 1.2 probes have columns of their own
     obj.trialColsOf = X.TRIAL_COLS_12;
-    // B6/B7: every training trial row by the engine's column names (ES.engine.features.ROW_V3 in 1.2), with days instead
+    // B6/B7: every training trial row by the engine's column names (ES.engine.features.ROW_V4 since 1.3), with days instead
     // of times; rows of voices from the player's own recordings, and any clip or voice id the app does not ship, stay
     // out. 1.2: the tension taps (column `tense`, C3) only when the player ticked them in.
     if (opts.training !== false) {
@@ -224,12 +224,13 @@
       change: m.change ? { d: m.change.d, se: m.change.se, lo: m.change.lo, hi: m.change.hi, n1: m.change.n1 || null, n2: m.change.n2 || null, verdict: m.change.verdict } : null,
       curve: (m.curve || []).map(function (c) { return { bin: String(c.bin), n: c.n, acc: c.acc, exp: c.exp }; }) };
   };
-  /** Training trial rows for the pool (B6): column names from ES.engine.features.ROW_V3 (older rows padded), the time
+  /** Training trial rows for the pool (B6): column names from ES.engine.features.ROW_V4 (older rows padded; 1.3: `ret` =
+      days since a talk or a recorded sentence that comes back was last heard), the time
       column as days from the player's start, ids only when the app ships them, free text capped. 1.2 (F5): the
       tension taps (`tense`) stay null unless opts.tension (the player's tick in the export sheet). */
   X.trainingRows = function (rows, t0, opts) {
     opts = opts || {};
-    var F = ES.engine && ES.engine.features, cols = F && Array.isArray(F.ROW_V3) ? F.ROW_V3.slice() : F && Array.isArray(F.ROW_V2) ? F.ROW_V2.slice() : ['t', 'ex', 'focus', 'level', 'correct', 'prop', 'intrusions'];
+    var F = ES.engine && ES.engine.features, cols = F && Array.isArray(F.ROW_V4) ? F.ROW_V4.slice() : F && Array.isArray(F.ROW_V3) ? F.ROW_V3.slice() : F && Array.isArray(F.ROW_V2) ? F.ROW_V2.slice() : ['t', 'ex', 'focus', 'level', 'correct', 'prop', 'intrusions'];
     if (!Array.isArray(rows) || !rows.length) return null;
     var ix = {}; cols.forEach(function (c, i) { ix[c] = i; });
     var out = [];

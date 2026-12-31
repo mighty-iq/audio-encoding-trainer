@@ -4,9 +4,10 @@
 // less than wall time; the fastest of several runs, with and without the event alternating so both meet the same
 // conditions; every event gets a fresh seed (no cache hit). Trials: a Crowd-like scene (target, two maskers, babble bed,
 // 3 s, head model). The scripts load into this realm (loadMainRealm), so global lookups cost what they cost in a browser.
+// Every time is divided by how much slower than the reference machine this one is (slowness in audio-helpers.mjs).
 // Run: node tests/unit/run.mjs audio-budget12
 import os from 'node:os';
-import { loadMainRealm, stubAssets, burstClip } from './audio-helpers.mjs';
+import { loadMainRealm, stubAssets, burstClip, cpuMs as cpu, slowness } from './audio-helpers.mjs';
 
 export async function setup(env) { return loadMainRealm(env.ROOT); }
 const KINDS = {
@@ -14,7 +15,6 @@ const KINDS = {
   horn: { kind: 'horn' }, alarm: { kind: 'alarm' }, dishes: { kind: 'impact', p: { type: 'dishes' } }, cheer: { kind: 'cheer' },
   shout: { kind: 'shout', p: { clip: 'm2' } }, jump: { kind: 'jump', p: { db: 9 } }
 };
-const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
 function scene(ES) {
   const D = ES.audio.dsp, t = burstClip(D, 1, 2.4), m = burstClip(D, 2, 2.2);
   const { A } = stubAssets(ES, { tw: t.x, mw: m.x }, { tw: { words: t.words.map((_, k) => 'w' + k), wt: t.words }, mw: { words: m.words.map((_, k) => 'm' + k), wt: m.words } });
@@ -24,14 +24,15 @@ function scene(ES) {
   return { A, spec };
 }
 async function added(A, spec, ev, db, n) {
-  let w = Infinity, o = Infinity, dur = 0;
+  let w = Infinity, o = Infinity, dur = 0; const s0 = slowness();
   for (let i = 0; i < n + 2; i++) {
     const e = Object.assign({ at: 1.0, db, az: 120, seed: 'b' + i + ':' + Math.random() }, ev);
     let c0 = cpu(); const r = await A.render(spec(e), { seed: 'r' + i }); const cw = cpu() - c0;
     c0 = cpu(); await A.render(spec(null), { seed: 'r' + i }); const co = cpu() - c0;
     if (i >= 2) { w = Math.min(w, cw); o = Math.min(o, co); dur = r.report.dur; }
   }
-  return { ms: Math.max(0, w - o), dur, base: o };
+  const slow = Math.max(s0, slowness());
+  return { ms: Math.max(0, w - o) / slow, dur, base: o / slow };
 }
 
 export const tests = [
@@ -62,7 +63,7 @@ export const tests = [
     assert.deepEqual(bad, [], lines.join('; '));
   } },
   { name: 'coping renders (C1): Lean in and Say that again ready in < 150 ms at desktop speed x 4 after the trial was rendered', async fn(ES, assert) {
-    const { A, spec } = scene(ES), lean = [], again = [];
+    const { A, spec } = scene(ES), lean = [], again = [], s0 = slowness();
     for (let i = 0; i < 10; i++) {
       const ev = Object.assign({ at: 1.0, db: 6, az: 120, seed: 'c' + i }, KINDS['siren wail']), seed = 's' + i;
       await A.render(spec(ev), { seed }); // the trial itself (its event source is then in the cache, as in the app)
@@ -71,7 +72,7 @@ export const tests = [
       const as = spec(null); as.audio.parts.forEach((p) => { if (p.role !== 'target') p.db -= 3; }); as.audio.beds.forEach((b) => { b.db -= 3; });
       c0 = cpu(); await A.render(as, { seed }); again.push(cpu() - c0);
     }
-    const l = Math.min(...lean.slice(2)), g = Math.min(...again.slice(2));
+    const slow = Math.max(s0, slowness()), l = Math.min(...lean.slice(2)) / slow, g = Math.min(...again.slice(2)) / slow;
     console.log('    coping: lean ' + l.toFixed(1) + ' ms (x4 ' + (4 * l).toFixed(0) + '), again ' + g.toFixed(1) + ' ms (x4 ' + (4 * g).toFixed(0) + '); load ' + os.loadavg()[0].toFixed(1));
     assert.ok(4 * l < 150 && 4 * g < 150, 'lean ' + l.toFixed(1) + ', again ' + g.toFixed(1));
   } }

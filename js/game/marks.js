@@ -1,10 +1,12 @@
 /* ES.game.marks — the rungs a player has shown and the Earshot level (plan C1), the first week and personal bests (C3), and
    since 1.3 one plain rule (plan S3, RV13-contracts K7, K14, K22). Pure; loads in Node with the engine.
    - A rung (milestones.js: a step of a dial's ladder) counts as soon as the careful reading of the exercise's recent scored
-     trials passes it once: the window's estimate (window.js) moved P.zw SDs to the easy side (2.58: the one-sided 99.5 %
-     bound), never beyond the hardest level heard. No second day, no measuring week. A harder rung carries the easier ones
+     trials passes it once: the window's estimate (window.js) moved to the easy side, never beyond the hardest level heard: by
+     P.zw SDs in an exercise's first P.lateDays days (2.58: the one-sided 99.5 % bound), by P.zLate after them (3.09: 99.9 %).
+     Every evening is one more look, and a lucky one counts for good: with 2.58 throughout, 3 of 14 simulated players held a
+     rung their hearing does not support by day 180. No second day, no measuring week. A harder rung carries the easier ones
      of its dial. Venue masteries and encores (recap.js) and Seek's Trace ceilings follow the same rule: one pass, no week.
-     Never taken away. Price, simulated (docs/research/v1.3/R22-speed.md §6; tests/unit/game-rungs.mjs): see P.unsupported.
+     Never taken away. Price, simulated (docs/research/v1.3/R22-speed.md §6; tests/unit/game-rungs.mjs): see above.
    - The level is the number of rungs shown. It says what a player has shown so far, so it also climbs while new exercises
      and conditions are tried; it makes no claim of growth (ruling R16, second amendment: that is the Lab's).
    - What the level counted in an earlier version stays counted: a mark of 1.2.1 counts with every easier rung of the finer
@@ -26,9 +28,9 @@
   var ES = root.ES = root.ES || {};
   ES.game = ES.game || {};
   var DAY = 864e5;
-  // Parameters in one place. zw: R22 §6 (99 % left 3 of 76 simulated players with a rung their hearing does not support,
+  // Parameters in one place. zLate, lateDays: tests/unit/game-rungs.mjs (numbers in the header). zw: R22 §6 (99 % left 3 of 76 simulated players with a rung their hearing does not support,
   // 99.5 % 1 of 48). weekDays, startN, pb*: 1.1's C3. firstN: assumption (see contrast.js, where it is measured).
-  var P = { weekDays: 7, startN: 50, minN: 6, stepDb: 1.5, stepOrd: 0.5, z: 1.28, zw: 2.58, bandBase: 1, graceDays: 7,
+  var P = { weekDays: 7, startN: 50, minN: 6, stepDb: 1.5, stepOrd: 0.5, z: 1.28, zw: 2.58, zLate: 3.09, lateDays: 14, bandBase: 1, graceDays: 7,
     pbDb: 2, pbOrd: 1, pbMain: 1, venueDb: 3, traceN: 12, traceFin: 2, traceShare: 0.6, firstN: 30 };
   var COUNTED = { rung: 1, venue: 1, encore: 1, trace: 1 };
 
@@ -126,6 +128,12 @@
   }
 
   // ---- the careful reading
+  /** The bound of an exercise's rungs at a time: P.zw in its first P.lateDays days, P.zLate after them. */
+  function zOf(r, ex, now, p) {
+    p = p || P;
+    var s = obj(obj(r).start)[ex];
+    return p.zLate && s && (s.v1 || typeof s.at !== 'number' || (now === undefined ? K().now() : now) >= s.at + p.lateDays * DAY) ? p.zLate : p.zw;
+  }
   /** The hardest level of a dial in the window's own answers, or null. */
   function inWindow(r, ex, d) {
     var rows = obj(obj(r).gbuf)[ex], h = null;
@@ -135,18 +143,18 @@
     });
     return h;
   }
-  /** What the recent answers of an exercise show of a dial: the window's estimate moved P.zw SDs to the easy side, the better
+  /** What the recent answers of an exercise show of a dial: the window's estimate moved zOf SDs to the easy side, the better
       of its contexts (Crowd with and without headphones), never beyond the hardest level heard: {value, n: the answers that
       pushed the dial, heard} or null without enough of them. r.west[ex].d = {'ck.dial': {m, s, n}} (window.js); own: only the
       window's own answers count as heard (a record without its trial log: absorb). */
-  function reading(r, ex, d, p, own) {
+  function reading(r, ex, d, p, own, now) {
     p = p || P;
-    var wd = obj(obj(obj(obj(r).west)[ex]).d), best = null, h = inWindow(r, ex, d), t = own ? null : K().testedMax(ex, d.id);
+    var z = zOf(r, ex, now, p), wd = obj(obj(obj(obj(r).west)[ex]).d), best = null, h = inWindow(r, ex, d), t = own ? null : K().testedMax(ex, d.id);
     if (t !== null && (h === null || d.dir * (t - h) > 0)) h = t;
     Object.keys(wd).forEach(function (key) {
       var w = wd[key];
       if (key.slice(key.lastIndexOf('.') + 1) !== d.id || !w || !(w.n >= p.minN) || typeof w.m !== 'number' || typeof w.s !== 'number') return;
-      var c = w.m - d.dir * p.zw * w.s;
+      var c = w.m - d.dir * z * w.s;
       if (best === null || d.dir * (c - best.value) > 0) best = { value: c, n: w.n, heard: h };
     });
     if (best && h !== null && d.dir * (best.value - h) > 0) best.value = h;
@@ -213,7 +221,7 @@
     if (!MS()) return out;
     var top = tops(tally(r));
     MS().laddersOf(ex).forEach(function (lad) {
-      var d = K().dialDef(ex, lad.dial), v = d ? reading(r, ex, d, p, own) : null, t = top[ex + '.' + lad.dial];
+      var d = K().dialDef(ex, lad.dial), v = d ? reading(r, ex, d, p, own, now) : null, t = top[ex + '.' + lad.dial];
       if (!v || v.heard === null) return;
       lad.rungs.forEach(function (rg) {
         if (d.dir * (v.value - rg.at) < -1e-9 || (t !== undefined && d.dir * (rg.at - t) <= 1e-9)) return;
@@ -346,7 +354,7 @@
       return { ok: !!a.ok, why: a.ok ? null : a.why || 'engine', set: a.ok ? a.set || null : null };
     } catch (e) { return { ok: false, why: 'engine', set: null }; }
   }
-  /** The nearest next rung of an exercise: {id, ex, dial, at, name, words, text, frac, aim: {ok, why}} or null (not trained yet, or
+  /** The nearest next rung of an exercise: {id, ex, dial, at, name, words, text, frac, aim: {ok, why, set}} or null (not trained yet, or
       every rung shown). frac: how far the careful reading stands on the way from the rung before to this one, 0 to 1; it never
       goes back while the rung is the next one (mbest; RV11-play P17). o = {rec, now, aim: false (leave the planner out)}. */
   function next(ex, o) {
@@ -362,7 +370,7 @@
     var b = obj(r.mbest)[ex];
     best.frac = best.frac || 0;
     if (b && b.key === best.id && b.frac > best.frac + 1e-9) { best.frac = b.frac; best.held = true; }
-    if (o.aim !== false) { var a = aimAt(ex, best.dial, best.at, o.now); best.aim = { ok: a.ok, why: a.why }; }
+    if (o.aim !== false) best.aim = aimAt(ex, best.dial, best.at, o.now);
     return best;
   }
   /** How far the reading stands between the rung before a ladder's next one (or one step easier) and that rung; null unread. */
@@ -370,6 +378,19 @@
     if (l.now === null) return null;
     var d = K().dialDef(ex, l.dial), i = l.rungs.indexOf(l.next), prev = i > 0 ? l.rungs[i - 1].at : d.dir > 0 ? d.min : d.max, u0 = d.dir * prev, u1 = d.dir * l.next.at;
     return Math.max(0, Math.min(1, (d.dir * l.now - u0) / Math.max(1e-6, u1 - u0)));
+  }
+  /** How far a rung is, after a set aimed at it (S4): {shown, steps: the rungs from the last one shown to this one, frac: where the
+      careful reading stands between the two, text} or null for a level that is no rung. */
+  function toRung(ex, dial, at, r) {
+    var l = ladders(ex, r).filter(function (x) { return x.dial === dial; })[0], d = K().dialDef(ex, dial);
+    var i = l ? l.rungs.map(function (x) { return Math.abs(x.at - at) < 1e-9; }).indexOf(true) : -1, j = -1;
+    if (i < 0) return null;
+    if (l.rungs[i].shown) return { shown: true, steps: 0, frac: 1, text: 'You have shown this rung.' };
+    l.rungs.forEach(function (x, k) { if (x.shown) j = k; });
+    var from = j >= 0 ? l.rungs[j].at : d.dir > 0 ? d.min : d.max, u = function (x) { return d.dir * x; };
+    var f = l.now === null ? 0 : Math.max(0, Math.min(1, (u(l.now) - u(from)) / Math.max(1e-6, u(at) - u(from)))), pct = Math.min(95, Math.round(f * 20) * 5);
+    return { shown: false, steps: i - j, frac: f, text: 'Not shown yet. ' + (pct >= 5 ? 'Your recent answers are about ' + pct + ' % of the way there' : 'Your recent answers are still at the start of the way') +
+      (j >= 0 ? ' from your last rung' : '') + (i - j > 1 ? ', which is ' + (i - j) + ' rungs back.' : '.') };
   }
   /** Keep the furthest the bar has stood toward an exercise's next rung (inside a store update; RV11-play P17). */
   function noteMeter(r, ex, now) {
@@ -410,7 +431,7 @@
     unknown: 'This rung cannot be played here.', engine: 'Aim is not ready here.' };
   /** The reason as a sentence, or '' when the rung can be aimed at. */
   function whyText(why) { var w = why ? WHY[why] || WHY.unknown : ''; return typeof w === 'function' ? w() : w; }
-  /** The careful side in words: the one-sided bound of P.zw as a percentage (2.58 → 99.5). */
+  /** The careful side in words: a one-sided bound as a percentage (2.58 → 99.5). */
   function boundPct(z) {
     z = typeof z === 'number' ? z : P.zw;
     var t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2);
@@ -419,7 +440,7 @@
   }
   /** How a rung counts, for "How this is counted" (S7): every number read from the code. */
   function ruleText() {
-    return 'A rung counts as soon as your recent answers in an exercise (up to the last ' + ES.game.window.P.n + ') show it with ' + boundPct() + ' % certainty. A harder rung brings the easier ones with it. ' +
+    return 'A rung counts as soon as your recent answers in an exercise (up to the last ' + ES.game.window.P.n + ') show it with ' + boundPct(P.zw) + ' % certainty, or ' + boundPct(P.zLate) + ' % once you have trained the exercise for ' + Math.round(P.lateDays / 7) + ' weeks: every evening is one more chance for a lucky one. A harder rung brings the easier ones with it. ' +
       'It stays yours. Your level is the number of rungs you have shown so far, so it also climbs while you try new things.';
   }
   /** Every exercise's window estimates as one map for core.useWindow: {'ck.dial': {m, s, n}}. */
@@ -497,8 +518,8 @@
   };
 
   ES.game.marks = { P: P, DAY: DAY, TRACE: TRACE, families: families, step: step, stepWords: stepWords, firstWeek: firstWeek, anyWeekOver: anyWeekOver, noteSet: noteSet, noteFirst: noteFirst,
-    check: check, traceMeter: traceMeter, counts: counts, counted: counted, countTop: countTop, describe: describe, tally: tally, confirmed: confirmed, level: level, levelAt: levelAt, absorb: absorb,
-    ladders: ladders, next: next, nearest: nearest, aimAt: aimAt, whyText: whyText, noteMeter: noteMeter, exercisesOn: exercisesOn, meters: meters, bests: bests, dayKey: dayKey, contexts: contexts,
-    windowMap: windowMap, throughWindow: throughWindow, reading: reading, boundPct: boundPct, ruleText: ruleText, oldMarks: oldMarks,
+    check: check, traceMeter: traceMeter, counts: counts, counted: counted, countTop: countTop, describe: describe, tally: tally, tops: tops, confirmed: confirmed, level: level, levelAt: levelAt, absorb: absorb,
+    ladders: ladders, next: next, nearest: nearest, aimAt: aimAt, whyText: whyText, toRung: toRung, noteMeter: noteMeter, exercisesOn: exercisesOn, meters: meters, bests: bests, dayKey: dayKey, contexts: contexts,
+    windowMap: windowMap, throughWindow: throughWindow, reading: reading, zOf: zOf, boundPct: boundPct, ruleText: ruleText, oldMarks: oldMarks,
     measuring: firstWeek };                                              // the old name of firstWeek (tests/sim/speed.mjs --variants)
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -13,3 +13,4 @@ same version did not have. Tokens as the harness reports them when the agent sto
 | 2026-12-31 | 1.3 speed study A (R22, speed.mjs); interrupted twice, tokens of the last run | Opus | max | 513k | engine, planner, level rule | 6 faults | 6 | – |
 | 2026-12-31 | 1.3 plan check (RV13-plan), tokens of the last run | Fable | max | 273k | plan, contracts draft | 34 | 7 | – |
 | 2026-12-31 | 1.3 check of the contracts (RV13-contracts) | Fable | max | 714k | contracts, plan, store, planner, game rule | 45 | 8 | – |
+| 2026-12-31 | 1.3 build: planner and mix (interrupted twice, tokens of the last run) | Opus | max | 176k | js/engine/mix.js, planner.js, checks 9 to 12 | 1 fault of the engine (set-aside taps) | 0 | – |

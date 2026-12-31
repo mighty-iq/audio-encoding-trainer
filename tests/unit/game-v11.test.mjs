@@ -152,7 +152,7 @@ export const tests = {
   },
   async 'R16 second amendment: through the window a rung needs recent trials that show it, not time played; no start is subtracted'(ES0, assert, env) {
     const ES = await spawnGame(env), MK = ES.game.marks, W = ES.game.window, t = Date.UTC(2026, 11, 1, 18), r = ES.game.migrate.blank();
-    r.start.crowd = { at: t - 30 * DAY, v1: true, done: 1, last: t };
+    r.start.crowd = { at: t - 9 * DAY, done: 1, last: t };                    // inside the two weeks of the 99.5 % bound (1.3 S3)
     r.base['crowd.tmr'] = { m: 9, s: 1, n: 60, at: t - 20 * DAY };            // a start: nothing is subtracted from it
     heard(ES, 'crowd', 'tmr', [9, 6, 3, 0]);
     setDial(ES, 'crowd.tmr', -3, 0.2, 2000);                                 // a long history: a tight posterior at −3 dB
@@ -160,7 +160,7 @@ export const tests = {
     W.onSet(r, 'crowd', windowRows(ES, 'crowd', 'tmr', { tmr: 6, talkers: 0, similar: 0 }, three(130), t - 130), t);
     const w = r.west.crowd.d['crowd.tmr'];
     assert.ok(w && w.n === 130 && w.s > 0.3 && w.s < 4, 'the window reads the dial from its own trials: ' + JSON.stringify(w));
-    const got = MK.check(r, 'crowd', 'crowd', t).map((m) => m.id), careful = w.m + MK.P.zw * w.s, rungs = ES.game.milestones.laddersOf('crowd').find((l) => l.dial === 'tmr').rungs;
+    const got = MK.check(r, 'crowd', 'crowd', t).map((m) => m.id), careful = w.m + MK.zOf(r, 'crowd', t) * w.s, rungs = ES.game.milestones.laddersOf('crowd').find((l) => l.dial === 'tmr').rungs;
     assert.deepEqual(got, rungs.filter((x) => x.at >= careful).map((x) => 'r:' + x.id), 'the rungs up to the careful side of the window (' + careful.toFixed(2) + ' dB): ' + got.join());
     assert.ok(got.includes('r:crowd.tmr@9'));
     assert.ok(!got.includes('r:crowd.tmr@3') && !got.includes('r:crowd.tmr@0'), 'the learner’s own −3 dB does not count: ' + got.join());
@@ -198,7 +198,7 @@ export const tests = {
     assert.ok(!got.some((id) => /^ty:/.test(id)), 'yardstick boards are shown, not counted: ' + got.join());
     assert.equal(r.tb.length, 6); assert.equal(r.tbn, 6);
     const d = MK.describe('t:seek@3', r.marks['t:seek@3']);
-    assert.equal(d.text, 'You finish Trace boards with the voice 3 dB above the crowd on the path.');
+    assert.equal(d.text, 'You finish Trace boards with the voice only 3 dB above the crowd on the path.');
     assert.equal(MK.level(r, t + DAY).level, 2, 'Trace ceilings are rungs of the level (R16, second amendment)');
     // a fixed window of the last boards: a lucky board among many misses makes no ceiling
     const r2 = ES.game.migrate.blank(); r2.start.seek = r.start.seek;
@@ -319,7 +319,7 @@ export const tests = {
     assert.equal(after.season, null); assert.ok(after.seasons[1]); assert.ok(after.keep && after.keep.offered, 'B8: a lighter rhythm is offered');
     assert.equal(MK.level(after, t + 43 * DAY).level, lv, 'nothing resets: the level carries over');
     const txt = S.shareText(card, { nickname: 'Owl' });
-    assert.ok(/Season 1 · Owl/.test(txt) && /discord\.gg\/chmr/.test(txt) && txt.includes(upTo6 + ' rungs'), txt);
+    assert.ok(/Season 1 · Owl/.test(txt) && /discord\.gg\/chmr/.test(txt) && txt.includes(upTo6 + ' new rungs'), txt);
     ES.game.core.update((r) => { line = S.onSet(r, { ex: 'crowd', now: t + 50 * DAY }); });
     assert.ok(/Season 2 starts/.test(line.line.text));
   },

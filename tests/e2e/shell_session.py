@@ -105,7 +105,7 @@ def one(h, c, size):
     head = pg.inner_text('.results h1').replace('\n', ' ')
     multi = pg.get_attribute('.results h1', 'data-headline') == 'answers'
     # RV P5: a set with two-answer trials counts answers in the headline and trials on the line below
-    c.ok(('answers right' in head and 'of 6 trials fully right' in pg.inner_text('[data-trials-line]')) if multi else 'of 6 right' in head,
+    c.ok(('answers right' in head and 'of 6 rounds fully right' in pg.inner_text('[data-trials-line]')) if multi else 'of 6 right' in head,
          'results: set summary', head)
     c.eq(pg.locator('.glyph-row li').count(), 6, 'results: one glyph per trial, after the set')
     c.eq(pg.evaluate('ES.ui.inSet'), False, 'between sets: invitations may show')

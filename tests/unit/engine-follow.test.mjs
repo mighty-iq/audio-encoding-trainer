@@ -240,10 +240,10 @@ tests.push(
     E.exercises.forEach((ex) => { lr.state.recent[ex] = [0.7]; });
     const plan = (lab, hp, d) => E.planner.session({ learner: lr, log: { sessions: [] }, now: T0 + d * DAY, mode: 'focus', minutes: 20, rng: ES.core.rng('pf' + d), lab, headphones: hp });
     assert.equal(plan({ weakest: 'space' }, false, 0).effective, 'edge');
-    let crowdSets = 0, all = 0;
-    for (let d = 0; d < 10; d++) { const p = plan({ weakest: 'open' }, false, d); assert.equal(p.effective, 'focus'); p.sets.forEach((s) => { all++; if (s.exId === 'crowd') crowdSets++; }); }
-    // (1.3 P5b: its day is 40 like every other's, so among three exercises it gets about a third of the sets, not half)
-    assert.ok(crowdSets / all > 0.25, 'Focus on open: Crowd sets ' + crowdSets + ' of ' + all);
+    // 1.3 (P5b, P5c): by practice time and sessions; the main exercise has 40 answers like the others, not 60
+    let crowd = 0, all = 0, came = 0;
+    for (let d = 0; d < 10; d++) { const p = plan({ weakest: 'open' }, false, d); assert.equal(p.effective, 'focus'); came += p.sets.some((s) => s.exId === 'crowd') ? 1 : 0; p.sets.forEach((s) => { const t = s.trials * E.dialMeta[s.exId].secPerTrial; all += t; if (s.exId === 'crowd') crowd += t; }); }
+    assert.ok(crowd / all > 0.3 && came >= 7, 'Focus on open: Crowd ' + Math.round(100 * crowd / all) + ' % of the time, in ' + came + ' of 10 sessions');
     const pHp = plan({ weakest: 'space' }, true, 1);
     assert.equal(pHp.effective, 'focus');
   } },

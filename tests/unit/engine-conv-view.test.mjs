@@ -19,7 +19,7 @@ export const tests = [
     assert.ok(/following a conversation/i.test(M.bet) && /not been tested/.test(M.bet), 'the bet says it is untested');
     const kinds = M.tutorial.steps.map((s) => s.kind);
     assert.ok(kinds[0] === 'caption' && kinds[kinds.length - 1] === 'caption' && kinds.indexOf('demo') > 0 && kinds.indexOf('practice') > 0, kinds.join());
-    assert.ok(M.tutorial.steps.every((s) => s.kind !== 'caption' || (s.minMs >= 3000 && /Voice 1|near your edge/.test(s.text))));
+    assert.ok(M.tutorial.steps.every((s) => s.kind !== 'caption' || (s.minMs >= 3000 && /Voice 1|near your limit/.test(s.text))));
     const ids = ES.engine.dials.conversation.map((d) => d.id), help = M.helpData();
     ids.forEach((id) => assert.ok(help.dials[id], 'Help says what ' + id + ' does'));
     assert.ok(ES.ex.strategies.pick('conversation', { dial: 'similar' }).id === 'conversation.tag', 'cards reach the plateau breaker');

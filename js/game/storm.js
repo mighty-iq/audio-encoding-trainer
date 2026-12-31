@@ -14,8 +14,8 @@
   var STORM = {
     when: 'Right when the normal sets feel settled and you want everything at once.',
     // fixT12 (FRESH-12b L17): short plain sentences, and one on surprises
-    what: 'Everything at once, mixed at random. The crowd swells and more voices join. In Crowd, you may learn whose words to report only after the sound. In Crowd, Far, Strange voices and Repair, the place switches between trials: on half of them or on every one, drawn for each set. Surprises come as in your other sets, if you switched them on. Each exercise joins after its first week of training and its first stage of variety; until then it plays as Edge.',
-    keeps: 'Storm trials train your ear but never move your levels or your rungs.'
+    what: 'Everything at once, mixed at random. The crowd swells and more voices join. In Crowd, you may learn whose words to report only after the sound. In Crowd, Far, Strange voices and Repair, the place switches between one voice and the next: every other time or every time, drawn for each set. Surprises come as in your other sets, if you switched them on. Each exercise joins after its first week of training and its first stage of variety; until then it plays as Edge.',
+    keeps: 'Storm trains your ear but never moves your levels or your rungs.'
   };
   var ORDER = ['crowd', 'conversation', 'far', 'echo', 'strange', 'repair'];
 

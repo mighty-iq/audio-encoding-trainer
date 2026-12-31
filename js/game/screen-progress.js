@@ -1,112 +1,199 @@
-/* Screen 'progress' — your ear: the Earshot level with its ± band (1.1 plan C1; ruling R16, second amendment: the
-   rungs a player handles now, a description that makes no growth claim), one skill meter per exercise with the
-   careful level its recent trials show and the bar to the next rung (C2, read from the window of recent scored trials,
-   window.js; the first week reads "measuring", C3), yardstick results side by side at their fixed settings (C2), the
-   rungs handled (what the level counts), then the levels over time in real units: one small chart per dial with data
-   (the engine's estimate after each session's last set of that exercise, ±1 SD shaded; up = harder), milestones and
-   the weekly nights; 1.2: composure (C4: surprises weathered, words through surprises, composure marks). Honest by design: estimates only, the axis in the dial's own units, a table view for every chart;
-   in-game levels and Lab results are never drawn on one chart, and only the Lab says whether a player improved. */
+/* Screen 'progress' — what you have shown (1.3 plan S4, S5, S7; CONTRACTS-v1.3 §2.4, §2.6): the level in one line with the
+   rule behind a tap, then one exercise at a time: its ladders (each rung a step: shown, next, still ahead), "Aim at it"
+   for the next one, every rung with its own Aim behind a tap, "Hear the difference" where the player has clearly moved,
+   and the levels over time folded. Below, folded: milestones, yardsticks, composure (1.2 C4) and the weekly nights.
+   Values come from js/game/marks.js, held.js and words.js; the charts (js/game/ui.js levelChart) show the engine's estimate
+   after each session's last set of an exercise, never on one chart with Lab results: only the Lab says what carried over.
+   Params: {ex} opens on that exercise. Folded parts are built when they open. */
 (function (ES, win) {
   'use strict';
   var G = ES.game;
   function U() { return ES.core.util; }
   function el(t, a, c) { return U().el(t, a, c); }
-  var ORDER = ['crowd', 'far', 'strange', 'repair', 'echo', 'seek', 'voices', 'conversation'];
+  function cap(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function low(t) { t = String(t || ''); return /^[A-Z][a-z]/.test(t) || /^A /.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; }
+  function report(where, e) { if (win.console) console.error('[progress ' + where + ']', e); if (ES._keepError) ES._keepError({ at: Date.now(), kind: 'progress', msg: where + ': ' + String(e && e.message || e), stack: String(e && e.stack || '').slice(0, 800) }); }
+  function name(ex) { return G.venues.exName(ex); }
 
   function logRec() { try { return ES.core.store.peek('log'); } catch (e) { return { sessions: [] }; } }
-  function exSection(ex, byCk) {
-    var hpNote = null, cks = Object.keys(byCk).sort(function (a, b) { return a.length - b.length; });
-    var charts = [];
-    cks.forEach(function (ck) {
+  /** A folded part, built when it first opens. build() → element or null. */
+  function fold(title, attr, build, open) {
+    var box = el('div', { class: 'g-fold-body' }), made = false, d = el('details', { class: 'g-fold' }, [el('summary', null, title), box]);
+    d.setAttribute(attr, '');
+    function make() { if (made) return; made = true; try { var x = build(); if (x) box.appendChild(x); } catch (e) { report(attr, e); } }
+    d.addEventListener('toggle', function () { if (d.open) make(); });
+    if (open) { d.open = true; make(); }
+    return d;
+  }
+
+  // ---- the level
+  function levelBlock(r) {
+    var lv = G.marks.level(r), old = G.marks.oldMarks(r), w = ES.ui.w;
+    return el('section', { class: 'g-levelhead', 'data-level-card': lv.level }, [
+      el('h1', { class: 'g-level' }, [el('span', { class: 'g-level-lab' }, 'Your level'), ' ', el('span', { class: 'g-level-num' }, String(lv.level))]),
+      el('p', { class: 'g-level-say' }, lv.level ? 'You have shown ' + U().plural(lv.level, 'rung') + ' so far.' + (w && w.weekLine ? ' ' + w.weekLine() : '') : 'A rung is a step you have shown you can hear. Your first ones come within a few sets.'),
+      fold('How this is counted', 'data-level-rule', function () {
+        return el('div', null, [el('p', { class: 'g-note' }, G.marks.ruleText()),
+          el('p', { class: 'g-note' }, 'It says what you have shown in the exercises. What carries over to sounds you never trained is for the Lab’s check-ins to show.'),
+          // RV11b-C8: a record from a test build of 1.1 keeps its earlier marks, which this level does not count
+          old ? el('p', { class: 'g-note', 'data-old-marks': old }, U().plural(old, 'entry', 'entries') + ' from a test build of 1.1 ' + (old === 1 ? 'stays' : 'stay') + ' in your record and ' + (old === 1 ? 'counts' : 'count') + ' toward nothing.') : null]);
+      })]);
+  }
+
+  // ---- one exercise
+  /** The ladders of an exercise as this screen shows them; Seek's Trace, whose rungs are its levels, comes first. */
+  function laddersOf(ex, r) {
+    var L = G.marks.ladders(ex, r);
+    if (ex !== 'seek') return L;
+    var got = {}, next = null;
+    G.marks.tally(r).forEach(function (x) { if (x.kind === 'trace') got[x.at] = x.c; });
+    var rungs = G.marks.TRACE.map(function (at) {
+      var t = G.words.rung('seek', 'ceil', at), o = { id: 'ceil@' + at, at: at, name: t.name, words: t.name, text: t.text, shown: got[at] || 0 };
+      if (!o.shown && !next) next = o;
+      return o;
+    });
+    return [{ dial: 'ceil', label: 'Trace', rungs: rungs, next: next, playable: true, noAim: true }].concat(L);
+  }
+  function top(l) { var t = null; l.rungs.forEach(function (x) { if (x.shown) t = x; }); return t; }
+  function shownN(l) { return l.rungs.filter(function (x) { return x.shown; }).length; }
+  function steps(l) {
+    var n = l.rungs.length;
+    return el('span', { class: 'g-steps', 'aria-hidden': 'true' }, l.rungs.map(function (x, i) {
+      return el('i', { class: x.shown ? 'is-on' : x === l.next ? 'is-next' : '', style: 'height:' + Math.round(8 + 18 * (n > 1 ? i / (n - 1) : 1)) + 'px' });
+    }));
+  }
+  function canAim(ex, l, at) { return l.noAim ? { ok: false, why: 'seek' } : G.marks.aimAt(ex, l.dial, at); }
+  function aim(ex, l, at) {
+    var X = ES.ui.exercises;
+    if (X && typeof X.aim === 'function') { X.aim(ex, l.dial, at); return; }
+    var a = canAim(ex, l, at);
+    if (!a.ok || !a.set) { ES.ui.toast(G.marks.whyText(a.why)); return; }
+    G.ui.startPlan({ sets: [a.set] });
+  }
+  function aimButton(ex, l, rg, label) {
+    return ES.ui.button(label, { small: true, attrs: { 'data-aim': ex + '.' + l.dial + '@' + rg.at, 'aria-label': 'Aim at ' + low(rg.words) + ' in ' + name(ex) }, onClick: function () { aim(ex, l, rg.at); } });
+  }
+  function ladderRow(ex, l) {
+    var t = top(l), n = shownN(l), nx = l.next, a = nx ? canAim(ex, l, nx.at) : null;
+    return el('li', { class: 'g-ladder', 'data-ladder': ex + '.' + l.dial, 'data-shown': String(n) }, [
+      el('button', { type: 'button', class: 'g-ladder-top', 'aria-label': l.label + ': ' + n + ' of ' + l.rungs.length + ' rungs shown. See every rung.', on: { click: function () { rungSheet(ex, l); } } }, [
+        el('span', { class: 'g-vname' }, l.label), el('span', { class: 'g-ladder-n' }, n + ' of ' + l.rungs.length), steps(l)]),
+      el('div', { class: 'g-ladder-say' }, [
+        el('p', null, [t ? el('span', { class: 'g-ladder-got' }, cap(G.words.atLeast(ex, l.dial, t.at))) : null,
+          nx ? el('span', { class: 'g-ladder-next' }, 'Next: ' + low(nx.words)) : el('span', { class: 'g-ladder-next' }, 'Every rung shown')]),
+        a && a.ok ? aimButton(ex, l, nx, 'Aim at it') : null])]);
+  }
+  /** Every rung of a ladder: when it was shown, or Aim where a set can be aimed at it, and why not where it cannot. */
+  function rungSheet(ex, l) {
+    var h = ES.ui.sheet({ title: name(ex) + ' · ' + l.label, cls: 'sheet-rungs', body: function (b) {
+      var why = {}, list = el('ul', { class: 'g-also', 'data-rungs': ex + '.' + l.dial }), any = false;
+      l.rungs.forEach(function (rg) {
+        var a = rg.shown ? null : canAim(ex, l, rg.at), btn = null;
+        if (a && a.ok) { any = true; btn = ES.ui.button('Aim', { small: true, attrs: { 'data-aim': ex + '.' + l.dial + '@' + rg.at, 'aria-label': 'Aim at ' + low(rg.words) }, onClick: function () { h.close('aim'); aim(ex, l, rg.at); } }); }
+        else if (a) why[a.why] = 1;
+        list.appendChild(el('li', { class: rg.shown ? 'is-shown' : '' }, [el('span', { class: 'g-vname' }, cap(rg.words)), btn || el('span', { class: 'g-vval' }, rg.shown ? '✓ ' + G.ui.dateText(rg.shown) : a.why === 'hard' ? 'later' : '')]));
+      });
+      b.appendChild(list);
+      if (any) b.appendChild(el('p', { class: 'g-note' }, 'Aim plays one set at exactly that step. It trains like any other set, and the rung counts by the same rule.'));
+      Object.keys(why).forEach(function (w) { b.appendChild(el('p', { class: 'g-note', 'data-aim-why': w }, G.marks.whyText(w))); });
+    }, actions: [{ label: 'Close', kind: 'primary', value: 'close' }] });
+    return h;
+  }
+
+  // ---- S5: hear the difference
+  var playing = null;
+  function stopSound() { if (playing) { var p = playing; playing = null; try { p.stop(); } catch (e) { /* ended */ } } }
+  /** One sentence at both settings (the same words: the same seed), or null when the build has no such pair. */
+  function pairOf(ex, c) {
+    var F = ES.engine && ES.engine.flow, hp = G.core.headphones();
+    if (!F || typeof F.example !== 'function') return null;
+    for (var i = 0; i < 4; i++) {
+      var o = { seed: 'difference:' + ex + ':' + G.marks.dayKey(G.core.now()) + ':' + i, headphones: hp };
+      var a = F.example(ex, Object.assign({ dials: c.first.dials }, o)), b = F.example(ex, Object.assign({ dials: c.now.dials }, o));
+      if (a && b && a.text && a.text === b.text) return { first: a, now: b, text: a.text };
+    }
+    return null;
+  }
+  function differenceBlock(ex, r) {
+    var c = null, pair = null, TA = ES.ui.trialAudio, tok = 0;
+    try { c = G.contrast(ex, { rec: r }); pair = c && TA ? pairOf(ex, c) : null; } catch (e) { report('difference', e); }
+    if (!pair) return null;
+    var status = el('p', { class: 'g-note', role: 'status', 'data-difference-status': '' }, 'One sentence, twice: at your first level and at the hardest rung you have shown.'), btns = [];
+    function lock(on) { btns.forEach(function (b) { b.disabled = on; }); }
+    function play(which) {
+      var my = ++tok, x = pair[which];
+      ES.ui.sound.unlock(); stopSound(); lock(true); status.textContent = 'Getting the sound ready…';
+      var P = ES.engine.packs, L = ES.core.loader, names = P && P.packsOf ? P.packsOf([{ audio: x.audio }]) : [];
+      Promise.resolve(L && names.length ? L.ensure(names) : null).then(function () { return TA.renderSpec({ seed: x.seed }, x.audio); }).then(function (buf) {
+        if (my !== tok || !status.isConnected) return;
+        status.textContent = which === 'first' ? 'Playing your first level…' : 'Playing your level now…';
+        playing = TA.play(buf);
+        return playing.ended.then(function (q) {
+          if (my !== tok) return;
+          playing = null; lock(false);
+          status.textContent = q && q.silent ? 'No sound came through. Check the volume, then try again.' : 'It said: “' + pair.text + '”';
+        });
+      }).catch(function (e) { report('difference sound', e); if (my === tok) { lock(false); status.textContent = 'This sound could not be loaded. Check the connection, then try again.'; } });
+    }
+    btns = [['first', 'First'], ['now', 'Now']].map(function (x) {
+      return ES.ui.button([el('span', { class: 'g-diff-lab' }, x[1]), el('span', { class: 'g-diff-val' }, cap(c[x[0]].text))], { attrs: { 'data-difference': x[0], 'aria-label': 'Play ' + x[1].toLowerCase() + ': ' + c[x[0]].text }, onClick: function () { play(x[0]); } });
+    });
+    return el('section', { class: 'card g-diff', 'data-difference-card': ex }, [el('h3', { class: 'h-small' }, 'Hear the difference'), el('div', { class: 'g-diff-row' }, btns), status]);
+  }
+
+  // ---- over time
+  function charts(ex) {
+    var byCk = G.milestones.series(logRec())[ex] || {}, out = [], hpNote = null;
+    Object.keys(byCk).sort(function (a, b) { return a.length - b.length; }).forEach(function (ck) {
       var hp = ck.indexOf('@hp') > 0, dials = byCk[ck];
       (ES.engine.dials[ex] || []).forEach(function (d) {
         var pts = dials[d.id];
         if (!pts || pts.length < 2) return;
-        var best = G.milestones.bestOf(ex, d.id, pts), last = pts[pts.length - 1];
-        charts.push(G.ui.levelChart({ ex: ex, dial: d.id, points: pts, title: d.label + (hp ? ' (headphones)' : ''),
-          sub: 'Now ' + G.core.levelText(ex, d, last.y) + ' · best ' + G.core.levelText(ex, d, best) + ' · ' + pts.length + ' sessions' }));
+        var best = G.milestones.bestOf(ex, d.id, pts), last = pts[pts.length - 1];          // null: too few answers behind it (C-15)
+        out.push(G.ui.levelChart({ ex: ex, dial: d.id, points: pts, title: d.label + (hp ? ' (headphones)' : ''),
+          sub: 'Now ' + G.core.levelText(ex, d, last.y) + (typeof best === 'number' ? ' · best ' + G.core.levelText(ex, d, best) : '') + ' · ' + pts.length + ' sessions' }));
       });
       if (hp) hpNote = el('p', { class: 'g-note' }, 'With headphones, Crowd keeps its own levels: voices from different directions make it easier.');
     });
-    if (!charts.length) return null;
-    return el('section', { class: 'g-prog-ex', 'data-progress-ex': ex }, [el('h2', { class: 'g-sec' }, G.venues.exName(ex)), el('div', { class: 'g-charts' }, charts), hpNote]);
+    var t = ex === 'seek' ? G.marks.traceMeter() : null, f = function (x) { return G.core.num(x, 2) + '\u00a0m'; }, tr = t ? el('p', { class: 'g-note', 'data-trace-meter': '' },
+      'Trace: ' + (t.recent !== null ? 'on average ' + f(t.recent) + ' from the path on your last ' + U().plural(t.recentN, 'board') : U().plural(t.boards, 'board') + ' so far') +
+      (t.yardN >= 2 ? '; yardstick boards: first ' + f(t.yardFirst) + ', now ' + f(t.yardNow) : '') + '. The voice is at ' + G.core.fmtDb(t.ceil) + ' on the path now. Closer is better.') : null;
+    if (!out.length) return el('div', null, [tr, el('p', { class: 'g-note', 'data-progress-empty': '' }, 'Your levels appear here after two sessions with ' + name(ex) + '.')]);
+    return el('div', { 'data-progress-ex': ex }, [tr, el('p', { class: 'g-note' }, 'The level where about 7 in 10 of your answers go right, session by session. Higher is harder; the shade shows how sure the app is.'), el('div', { class: 'g-charts' }, out), hpNote]);
   }
-  function milestonesBlock() {
-    // 1.1: a rung confirmed as a mark is listed with the marks; here the other milestones (cast voices known, whole
-    // lines of venues, rungs reached under the 1.0 rules) and the next rung per dial
-    var mk = G.core.rec().marks || {};
-    var got = G.milestones.reachedList().filter(function (m) { return !(mk['r:' + m.id] && mk['r:' + m.id].c); });
-    var next = G.marks.throughWindow(G.core.rec(), function () { return G.milestones.nextUp(); });   // the meters' scale (R16)
-    if (!got.length && !next.length) return null;
-    var kids = [el('h2', { class: 'g-sec' }, 'Milestones and next rungs')];
-    if (got.length) {
-      var row = function (m) {
-        return el('li', null, [el('span', null, [el('span', { class: 'g-vname' }, m.name), m.text ? el('span', { class: 'g-vdesc' }, m.text) : null]),
-          el('span', { class: 'g-vval' }, G.ui.dateText(m.at))]);
-      };
-      var list = el('ul', { class: 'g-also', 'data-milestones': '' }, got.slice(0, 8).map(row));
-      kids.push(list);
-      if (got.length > 8) {
-        var more = el('button', { type: 'button', class: 'g-link', 'data-more-milestones': '' }, 'Show all ' + got.length);
-        more.addEventListener('click', function () { got.slice(8).forEach(function (m) { list.appendChild(row(m)); }); more.parentNode.removeChild(more); });
-        kids.push(el('p', { class: 'g-note' }, more));
-      }
-    }
-    if (next.length) {
-      kids.push(el('p', { class: 'eyebrow mono', style: 'margin-top:14px' }, 'Next up'));
-      kids.push(el('ul', { class: 'g-also' }, next.slice(0, 5).map(function (m) {
-        return el('li', null, [el('span', null, [el('span', { class: 'g-vname' }, m.name), el('span', { class: 'g-vdesc' }, G.venues.exName(m.ex) + ' · now ' + m.now)]),
-          el('span', { class: 'g-vval' }, m.value)]);
-      })));
-    }
-    return el('section', null, kids);
+  /** The dials of an exercise nobody has touched yet stay in one line: seven ladders of Strange voices would fill the screen. */
+  function exPanel(ex, r) {
+    var L = laddersOf(ex, r), n = L.reduce(function (a, l) { return a + shownN(l); }, 0);
+    return el('section', { class: 'g-exp', 'data-progress-panel': ex, 'aria-label': name(ex) }, [
+      el('h2', { class: 'g-sec' }, [name(ex), el('span', { class: 'g-exp-n' }, U().plural(n, 'rung'))]),
+      el('ul', { class: 'g-ladders' }, L.map(function (l) { return ladderRow(ex, l); })),
+      differenceBlock(ex, r),
+      fold('Over time', 'data-over-time', function () { return charts(ex); })]);
   }
-  // ---- 1.1: the level, meters, yardsticks and marks
-  function levelBlock(now) {
-    var r = G.core.rec(), lv = G.marks.level(r, now), st = G.rhythm.status(r, now), se = G.season.current(r, now);
-    return el('section', { class: 'card g-levelcard', 'data-level-card': lv.level }, [
-      el('p', { class: 'g-level', 'data-level-measuring': lv.measuring ? '' : null }, [el('span', { class: 'g-level-lab' }, lv.measuring ? 'Earshot level' : 'Your level'), el('span', { class: 'g-level-num' }, G.home.levelText(lv))]),
-      el('p', { class: 'g-note' }, (lv.measuring ? 'Measuring' + (lv.until ? ' until ' + G.record.dateWords(lv.until) : ' your first week') + '. ' : '') +
-        'Your level counts the rungs you handle: steps on each exercise’s ladders in real units, venues mastered and Trace ceilings. A rung counts when your recent scored trials of that exercise (up to the last ' + G.window.P.n +
-        ') show it on the careful side (the ' + G.marks.boundPct() + ' % bound), on two training days, the second time on mostly new trials (Trace ceilings: from your last ' + G.marks.P.traceN + ' boards). It says what you handle, not how far you have come: the Lab’s check-ins measure change. A rung, once counted, stays counted. ' +
-        (lv.band > 1 ? 'The ± is wider after time away from some exercises; it narrows again as you train them.' : 'The ± says how sure the number is today; it widens after time away and never lowers the number.')),
-      // RV11b-C8: a record from a test build of 1.1 keeps its earlier marks, which this level does not count
-      G.marks.oldMarks(r) ? el('p', { class: 'g-note', 'data-old-marks': G.marks.oldMarks(r) }, U().plural(G.marks.oldMarks(r), 'mark') + ' from a test build of 1.1 (steps beyond your start, growth and yardstick marks) ' + (G.marks.oldMarks(r) === 1 ? 'stays' : 'stay') + ' in your record but ' + (G.marks.oldMarks(r) === 1 ? 'counts' : 'count') + ' toward nothing: this level counts rungs only, so it may read lower than the test build did.') : null,
-      el('div', { class: 'g-row' }, [el('span', { class: 'g-note' }, 'This week: ' + st.done + ' of ' + st.n + ' sittings · sittings in all: ' + st.total),
-        el('a', { href: '#season', class: 'g-link', 'data-go': 'season' }, se ? 'Season ' + se.i + (se.goal ? ' · goal ' + se.progress.have + ' of ' + se.progress.need : ' · pick a goal') : 'Seasons')])]);
-  }
-  function lowerFirst(t) { t = String(t || ''); return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; }
-  function meterRow(m) {
-    var kids = [el('div', { class: 'g-meter-head' }, [el('span', { class: 'g-vname' }, m.name), el('span', { class: 'g-vval' }, m.marks + (m.marks === 1 ? ' rung' : ' rungs'))])];
-    if (m.trace) {                                           // Seek's meter is the Trace's tracking error (plan D8)
-      var t = m.trace, f = function (x) { return G.core.num(x, 2) + '\u00a0m'; };
-      kids.push(el('p', { class: 'g-note', 'data-trace-meter': '' }, 'Trace: ' + (t.recent !== null ? 'on average ' + f(t.recent) + ' from the path on your last ' + U().plural(t.recentN, 'board') : U().plural(t.boards, 'board') + ' so far') +
-        (t.yardN >= 2 ? ' · yardstick boards: first ' + f(t.yardFirst) + ', now ' + f(t.yardNow) : '') + ' · the voice at ' + G.core.fmtDb(t.ceil) + ' on the path now. Lower is better.'));
+
+  // ---- everything else
+  function rowList(list, attr) {
+    var row = function (m) { return el('li', null, [el('span', null, [el('span', { class: 'g-vname' }, m.name), m.text ? el('span', { class: 'g-vdesc' }, m.text) : null]), el('span', { class: 'g-vval' }, G.ui.dateText(m.at))]); };
+    var a = { class: 'g-also' }; a[attr] = String(list.length);
+    var ul = el('ul', a, list.slice(0, 8).map(row)), kids = [ul];
+    if (list.length > 8) {
+      var more = el('button', { type: 'button', class: 'g-link', 'data-more-milestones': '' }, 'Show all ' + list.length);
+      more.addEventListener('click', function () { list.slice(8).forEach(function (m) { ul.appendChild(row(m)); }); more.parentNode.removeChild(more); });
+      kids.push(el('p', { class: 'g-note' }, more));
     }
-    if (!m.started) kids.push(el('p', { class: 'g-note' }, 'Not played yet.'));
-    else if (m.measuring) kids.push(el('p', { class: 'g-note', 'data-measuring': '' }, 'Measuring your first week until ' + G.record.dateWords(m.until) + '. From then, the rungs you handle here count toward your level.'));
-    else if (!m.next) kids.push(el('p', { class: 'g-note', 'data-meter-wait': m.top ? 'top' : 'n' }, m.top ? 'Every rung of this exercise’s ladders is handled.'
-      : 'This meter fills once your recent trials hold ' + G.window.P.minFocus + ' or more on one of its scales.'));
-    else {
-      var n = m.next, pct = Math.round(n.frac * 100);
-      kids.push(el('div', { class: 'g-bar', role: 'img', 'aria-label': 'Next rung ' + pct + ' % of the way' }, [el('span', { style: 'width:' + pct + '%' })]));
-      kids.push(el('p', { class: 'g-note', 'data-next-rung': m.ex }, (n.pending ? 'Handled on one day; a second training day confirms it: ' : 'Next: ') + lowerFirst(n.goal) + ' (now ' + n.nowText + ' on the careful side, from your last ' + U().plural(n.n, 'trial') + ' on this scale).' +
-        (n.held ? ' The bar holds the furthest you have reached toward it; today’s reading is lower.' : '')));
-    }
-    return el('li', { class: 'g-meter', 'data-meter': m.ex }, kids);
+    return el('div', null, kids);
   }
-  function metersBlock(now) {
-    var ms = G.marks.meters(G.core.rec(), now).filter(function (m) { return m.started; });
-    if (!ms.length) return null;
-    return el('section', null, [el('h2', { class: 'g-sec' }, 'Skill meters'),
-      el('p', { class: 'g-note' }, 'Each meter reads your recent scored trials of the exercise (up to the last ' + G.window.P.n + '): the hardest setting they show you handle, on the careful side (the ' + G.marks.boundPct() + ' % bound). The bar fills toward the next rung.'),
-      el('ul', { class: 'g-meters' }, ms.map(meterRow))]);
+  /** Milestones that no ladder shows: venues mastered, whole lines of venues, cast voices known, what 1.0 counted. */
+  function milestones(r) {
+    var mk = r.marks || {}, on = {};
+    G.marks.families().forEach(function (ex) { G.marks.ladders(ex, r).forEach(function (l) { l.rungs.forEach(function (x) { on[x.id] = 1; }); }); });
+    return G.marks.confirmed(r).filter(function (m) { return m.kind !== 'rung' && m.kind !== 'trace'; })
+      .concat(G.milestones.reachedList().filter(function (m) { return !on[m.id] && !(mk['r:' + m.id] && mk['r:' + m.id].c); })).sort(function (a, b) { return b.at - a.at; });
   }
   function yardBlock() {
     var hs = G.yardstick.history(G.core.rec()).filter(function (h) { return h.runs.length; });
     if (!hs.length) return null;
-    return el('section', null, [el('h2', { class: 'g-sec' }, 'Yardsticks'),
-      el('p', { class: 'g-note' }, 'The same fixed setting about every two weeks, with new items, its results side by side. These are in-game numbers; the Lab’s check-ins measure change and what carries over.'),
+    return el('div', null, [el('p', { class: 'g-note' }, 'The same fixed setting about every two weeks, each time with new words, the results side by side. The Lab’s check-ins measure what carries over.'),
       el('ul', { class: 'g-also' }, hs.map(function (h) {
         var byTier = {}; h.runs.forEach(function (x) { (byTier[x.tier] = byTier[x.tier] || []).push(x); });
         return Object.keys(byTier).map(function (t) {
@@ -116,86 +203,85 @@
         });
       }))]);
   }
-  /** A list of rungs with "Show all" past eight. */
-  function markList(list, title, attr, note) {
-    if (!list.length) return null;
-    var row = function (m) { return el('li', null, [el('span', null, [el('span', { class: 'g-vname' }, m.name), m.text ? el('span', { class: 'g-vdesc' }, m.text) : null]), el('span', { class: 'g-vval' }, G.ui.dateText(m.at))]); };
-    var a = { class: 'g-also' }; a[attr] = list.length;
-    var ul = el('ul', a, list.slice(0, 8).map(row)), kids = [el('h2', { class: 'g-sec' }, title), note ? el('p', { class: 'g-note' }, note) : null, ul];
-    if (list.length > 8) {
-      var more = el('button', { type: 'button', class: 'g-link', 'data-more-marks': attr }, 'Show all ' + list.length);
-      more.addEventListener('click', function () { list.slice(8).forEach(function (m) { ul.appendChild(row(m)); }); more.parentNode.removeChild(more); });
-      kids.push(el('p', { class: 'g-note' }, more));
-    }
-    return el('section', null, kids);
-  }
-  /** The rungs the level counts (R16, second amendment). */
-  function marksBlock() { return markList(G.marks.confirmed(G.core.rec()), 'Rungs handled', 'data-marks', 'Each seen on two training days; together they make your level.'); }
   /** 1.2 C4: composure — surprises weathered (by kind), words through surprises beside the normal, the baseline and the
-      last window against it (with its 90 % band), composure marks (windows and pressure runs passed). Totals only; it
+      last stretch against it, composure marks (windows and pressure runs passed). Totals only; it
       never counts days in a row. Shown once surprises are on or a surprise was weathered (a Wild Night has them too). */
   function compBlock() {
     var CP = G.composure, PR = G.pressure;
     if (!CP) return null;
     var sm = CP.summary(G.core.rec(), PR ? PR.rec() : null), st = PR ? PR.status() : { on: false };
     if (!sm.ev && !st.on) return null;
-    var P = CP.P, kids = [el('h2', { class: 'g-sec' }, 'Composure')];
+    var P = CP.P, kids = [];
     var kinds = Object.keys(sm.evk).sort(function (a, b) { return sm.evk[b] - sm.evk[a]; }).map(function (k) { return CP.kindWords(k, sm.evk[k]); });
     kids.push(el('p', { 'data-comp-ev': String(sm.ev) }, [el('strong', { class: 'g-mono' }, String(sm.ev)), ' ' + (sm.ev === 1 ? 'surprise' : 'surprises') + ' weathered' + (kinds.length ? ': ' + kinds.join(', ') + '.' : '.')]));
     if (sm.through.n) kids.push(el('p', { 'data-comp-through': '' }, CP.throughText(sm.through.c, sm.through.n, sm.normal.right, sm.normal.n).replace('Through surprises you caught', 'Through surprises you have caught, in all,')));
     var pts = function (x) { return Math.round(Math.abs(x) * 100); };
     // fixL12 (requests 2026-12-17 20:12 UTC; RV12-science M6): composure compares at the same surprise step
     if (!sm.base) kids.push(el('p', { class: 'g-note', 'data-comp-base': 'pending' }, 'Your start for composure marks: the first ' + P.baseN + ' words through surprises at each step of the surprise ladder' + (sm.through.n ? ' (' + sm.toBase + ' to go at your current step)' : '') +
-      '. Each word is judged against what the plan expected without the surprise, so the difficulty you play at cancels out.'));
+      '. Each word is compared with how it would have gone without the surprise, so your difficulty does not matter here.'));
     else {
       var w = sm.wins.filter(function (x) { return x && typeof x.g === 'number'; }).slice(-1)[0];
-      kids.push(el('p', { class: 'g-note', 'data-comp-base': 'set' }, (w ? 'Your last window of ' + P.winN + ' words: surprises cost you ' + pts(w.g) + ' points of accuracy ' + (w.g >= 0 ? 'less' : 'more') + ' than when you first met them at the same steps (90 % band: ± ' + pts((P.band || 1.645) * w.se) + '). ' : '') +
-        'Next window in ' + sm.toWindow + ' words. A mark needs two windows, one right after the other, whose careful reading beats your start.'));
+      kids.push(el('p', { class: 'g-note', 'data-comp-base': 'set' }, (w ? 'Over your last ' + P.winN + ' words, surprises cost you ' + pts(w.g) + ' points of accuracy ' + (w.g >= 0 ? 'less' : 'more') + ' than when you first met them at the same steps (give or take ' + pts((P.band || 1.645) * w.se) + '). ' : '') +
+        'The next look comes after ' + sm.toWindow + ' more words. A composure mark needs two looks in a row that clearly beat your start.'));
     }
     if (sm.marks.length) kids.push(el('ul', { class: 'g-also', 'data-comp-marks': String(sm.marks.length) }, sm.marks.slice().reverse().slice(0, 12).map(function (m) {
       return el('li', null, [el('span', null, [el('span', { class: 'g-vname' }, m.name), el('span', { class: 'g-vdesc' }, m.text)]), el('span', { class: 'g-vval' }, G.ui.dateText(m.at))]);
     })));
-    else kids.push(el('p', { class: 'g-note', 'data-comp-marks': '0' }, 'No composure marks yet. A counted pressure run that reaches your target is one; so are windows that beat your start.'));
+    else kids.push(el('p', { class: 'g-note', 'data-comp-marks': '0' }, 'No composure marks yet. A counted pressure run that reaches your target is one; so is beating your start twice in a row.'));
     if (st.on) kids.push(el('p', { class: 'g-note' }, ['Pressure runs: ' + st.runs + ' counted, ' + st.passes + ' passed. ', el('a', { href: '#pressure', class: 'g-link', 'data-go': 'pressure' }, 'Pressure run')]));
     var pool = st.on && G.season.pool ? G.season.pool(G.core.rec(), G.core.now()) : null;
     if (pool) kids.push(el('p', { class: 'g-note', 'data-comp-pool': '' }, pool.text));
     kids.push(el('p', { class: 'g-note' }, 'Composure marks describe your training. Whether it carries over to surprises you never trained is for the Lab’s Through check to show.'));
-    return el('section', { 'data-progress-comp': '' }, kids);
+    return el('div', { 'data-progress-comp': '' }, kids);
   }
   function weeklyBlock() {
     var rec = G.core.rec(), weeks = Object.keys(rec.weekly || {}).filter(G.weekly.validWeek).sort().reverse().slice(0, 8);
     if (!weeks.length) return null;
-    return el('section', null, [el('h2', { class: 'g-sec' }, 'Weekly nights'), el('ul', { class: 'g-hist' }, weeks.map(function (w) {
+    return el('div', null, [el('ul', { class: 'g-hist' }, weeks.map(function (w) {
       var r = G.weekly.result(w, rec);
       return el('li', null, [el('a', { href: '#weekly', 'data-go': 'weekly', 'data-params': JSON.stringify({ week: w }), class: 'g-mono' }, w),
         el('span', null, r.stops.map(function (s) { return s.marks ? G.weekly.glyphs(s.marks) : '·'; }).join('  ')), el('span', { class: 'g-mono' }, r.right + '/' + r.n)]);
     }))]);
   }
 
-  function mount(root) {
-    var S = G.milestones.series(logRec()), secs = ORDER.filter(function (ex) { return S[ex]; }).map(function (ex) { return exSection(ex, S[ex]); }).filter(Boolean);
-    var empty = !secs.length, now = G.core.now();
+
+  function elseBlock(r) {
+    var ms = milestones(r), kids = [];
+    if (ms.length) kids.push(fold('Milestones (' + ms.length + ')', 'data-fold-milestones', function () { return rowList(ms, 'data-milestones'); }));
+    [['Yardsticks', 'data-fold-yard', yardBlock], ['Composure', 'data-fold-comp', compBlock], ['Weekly nights', 'data-fold-weekly', weeklyBlock]].forEach(function (x) {
+      var made = null;
+      try { made = x[2](); } catch (e) { report(x[1], e); }
+      if (made) kids.push(fold(x[0], x[1], function () { return made; }));
+    });
+    return kids.length ? el('section', { class: 'g-else' }, [el('h2', { class: 'g-sec' }, 'Everything else')].concat(kids)) : null;
+  }
+
+  /** The exercises played so far, in the app's order; the one trained last opens. */
+  function started(r) {
+    var st = r.start || {}, by = G.marks.level(r).byFamily;
+    return G.marks.families().filter(function (ex) { return st[ex] || by[ex]; });
+  }
+  function mount(root, params) {
+    var r = G.core.rec(), list = started(r), last = function (ex) { return ((r.start || {})[ex] || {}).last || 0; };
+    var now = params && list.indexOf(params.ex) >= 0 ? params.ex : list.slice().sort(function (a, b) { return last(b) - last(a); })[0], host = el('div', { class: 'g-exp-host' }), chips = [];
+    function show(ex) {
+      stopSound(); now = ex;
+      chips.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-progress-chip') === ex ? 'true' : 'false'); });
+      U().clear(host); host.appendChild(exPanel(ex, r));
+    }
+    chips = list.map(function (ex) { return el('button', { type: 'button', class: 'chip g-chip', 'data-progress-chip': ex, on: { click: function () { if (now !== ex) show(ex); } } }, name(ex)); });
     root.appendChild(el('div', { class: 'wrap g-wrap g-progress' }, [
       ES.ui.w.header({ back: true, title: 'Progress' }),
-      el('p', { class: 'eyebrow mono' }, 'Progress'),
-      el('h1', { class: 'h-mid' }, 'Your ear'),
-      levelBlock(now),
-      metersBlock(now),
-      yardBlock(),
-      marksBlock(),
-      compBlock(),
-      el('h2', { class: 'g-sec' }, 'Your levels over time'),
-      el('p', { class: 'g-sub' }, 'Each level is where you get about 7 in 10 right, in its own units: decibels, metres, seconds of echo, line quality. Higher on a chart is harder.'),
-      empty ? el('div', { class: 'g-empty', 'data-progress-empty': '' }, [el('p', null, 'Your levels appear here after your first two sessions with an exercise.'),
-        el('p', { class: 'g-note' }, 'Nothing is drawn before there is something real to draw.')]) : null,
-      secs,
-      milestonesBlock(),
-      weeklyBlock(),
-      empty ? null : el('p', { class: 'g-note' }, 'Shaded: the estimate’s spread (±1 SD). Untrained check-ins that test carry-over live in the Lab.'),
+      levelBlock(r),
+      list.length ? el('div', { class: 'g-chips', role: 'group', 'aria-label': 'Exercise' }, chips)
+        : el('div', { class: 'g-empty', 'data-progress-empty': '' }, el('p', null, 'Play a set and its ladders appear here: how far, how loud, how many voices.')),
+      host,
+      elseBlock(r),
       ES.ui.w.footer()
     ]));
+    if (now) show(now);
     if (ES.core.playtest && ES.core.playtest.enabled()) setTimeout(function () { ES.core.playtest.sampleFrames('progress', 1000); }, 400);
   }
 
-  ES.ui.screens.progress = { mount: mount, unmount: function () {} };
+  ES.ui.screens.progress = { mount: mount, unmount: stopSound };
 })(window.ES, window);

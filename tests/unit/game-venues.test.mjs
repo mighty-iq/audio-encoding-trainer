@@ -62,19 +62,19 @@ export const tests = {
       assert.ok(e.status === 'none' || e.status === 'below' || e.x >= 0, id + ' earshot below 0 dB: ' + JSON.stringify(e));
       if (e.status === 'beyond') {
         assert.equal(e.x, 0); assert.equal(e.text, '0 dB (top)');
-        assert.ok(/hardest level here \(0 dB: the (two voices equally loud|voices about level)\)/.test(V.meaning(head, e)), V.meaning(head, e));
+        assert.ok(/hardest level here \(0 dB: a voice (about )?as loud as the others?\)/.test(V.meaning(head, e)), V.meaning(head, e));
       }
       if (e.status === 'in') {
         const m = V.meaning(head, e);
-        assert.ok(head.pin.talkers === 0 ? /either one louder|equally loud/.test(m) : /louder than the others|about level/.test(m), id + ': ' + m);
+        assert.ok(head.pin.talkers === 0 ? /louder or quieter than the other|as loud as the other/.test(m) : /louder than the others|about as loud as the others/.test(m), id + ': ' + m);
       }
     }
     assert.equal(V.earshot('cafe').status, 'beyond', 'a strong player is at the café\u2019s top');
     const L = ES.engine.limits;
     for (const t of [0, 1, 2]) assert.equal(L.hardAt('crowd', 'tmr', { talkers: t }), 0, (t + 1) + ' other voice(s): 0 dB');
-    assert.equal(V.plainLevel('crowd', 'tmr', 6, { talkers: 0 }), 'the two voices 6 dB apart, either one louder');
-    assert.equal(V.plainLevel('crowd', 'tmr', 0, { talkers: 0 }), 'the two voices equally loud');
-    assert.equal(V.plainLevel('crowd', 'tmr', 3, { talkers: 2 }), 'the voice you follow about 3 dB louder than the others');
+    assert.equal(V.plainLevel('crowd', 'tmr', 6, { talkers: 0 }), 'a voice 6 dB louder or quieter than the other');
+    assert.equal(V.plainLevel('crowd', 'tmr', 0, { talkers: 0 }), 'a voice as loud as the other');
+    assert.equal(V.plainLevel('crowd', 'tmr', 3, { talkers: 2 }), 'a voice about 3 dB louder than the others');
   },
   async '1.0.1: a player short of the floor sees their careful earshot; only a careful earshot at the floor reads "(top)"'(ES0, assert, env) {
     // the release check's case: the point estimate is past 0 dB but its careful side is not (1.0 showed +4 dB there);

@@ -412,7 +412,7 @@ def two_minutes(h, c):
     pg.wait_for_timeout(PACE['mode'] * 1000); pg.click('[data-surprise-finish]')       # the set step: the defaults (Soft)
     pg.click('[data-surprise-done]')
     t_opt = time.time() - t0
-    pg.click('[data-one-exercise]')
+    pg.click('[data-index-link="exercises"]')
     pg.click('[data-ex-play="crowd"]', timeout=8000)
     pg.wait_for_function("() => ES.core.router.current().name === 'play'", timeout=30000)
     k, got, none = 0, None, False

@@ -90,7 +90,7 @@
       el('p', { class: 'eyebrow mono' }, 'Weekly Night Out · ' + wk),
       G.ui.sessionNotice('play the night out'),
       el('h1', { class: 'h-mid' }, G.weekly.weekLabel(wk)),
-      el('p', { class: 'g-sub' }, 'Four stops, six trials each, from easy to hard. Everyone on this version plays the same night this week, so you can compare runs with friends.'),
+      el('p', { class: 'g-sub' }, 'Four stops, six answers each, from easy to hard. Everyone on this version plays the same night this week, so you can compare runs with friends.'),
       routeList(res),
       el('p', { class: 'g-note' }, ['Everyone plays this same night until Monday. ', el('span', { class: 'g-mono g-code' }, 'Night code ' + G.weekly.identity())]),
       playArea(wk, res, avail),

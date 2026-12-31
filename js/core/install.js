@@ -3,7 +3,9 @@
      installed   the installed app itself, or a page whose install has just finished
      prompt      the browser offers its own install dialog (beforeinstallprompt: Chrome, Edge, Samsung Internet …)
      ios         a browser on an iPhone or iPad: Add to Home Screen by hand, and a record of its own afterwards
-     menu        the web version in a browser that has offered nothing (yet): its menu can install
+     menu        the web version in a browser that has offered nothing (yet): its menu can install. Safari on a Mac is one of
+                 these (File › Add to Dock, macOS 14 and Safari 17 on), and like an iPhone's its app starts with a record of
+                 its own: Apple says a web app shares no website data with Safari (support.apple.com/104996; C-14)
      inapp       inside another app's browser (Discord, Instagram …): open it in the real browser first
      file        the single file, a preview or a test page: install from the web address
    The browser's install event is kept and its own bar held back, so nothing covers the answer keys; the Install button
@@ -24,6 +26,13 @@
 
   // ---- what kind of page this is (plain values in, so it can be tested) ----
   function ios(e) { return /\b(?:iPhone|iPad|iPod)\b/.test(e.ua || '') || (/\bMacintosh\b/.test(e.ua || '') && (e.touch | 0) > 1); }   // iPadOS says Macintosh
+  /** Safari on a Mac that can put a site in the Dock (Safari 17, macOS 14). Safari 17's Dock app names itself as Safari does. */
+  function macSafari(e) {
+    var ua = e.ua || '', v = /\bVersion\/(\d+)[\d.]* Safari\//.exec(ua);
+    return !ios(e) && /\bMacintosh\b/.test(ua) && !!v && +v[1] >= 17 && !/\b(?:Chrome|Chromium|Edg|OPR|Firefox)\//.test(ua);
+  }
+  /** The installed app keeps a record of its own, apart from the browser's: iPhone, iPad, and Safari on a Mac. */
+  function ownRecord(e) { return ios(e) || macSafari(e); }
   function phone(e) { return ios(e) || /\bAndroid\b/.test(e.ua || ''); }
   /** The web version at its own address: https (or a local server), not in a frame, from separate files, not a test build. */
   function onSite(e) {
@@ -39,7 +48,7 @@
   /** May the one offer come now? e also carries {sessions, offered, updating}. */
   function mayOffer(e) {
     var k = kind(e);
-    return (k === 'prompt' || k === 'ios' || (k === 'menu' && menuOnly(e))) && e.sessions >= MIN_SESSIONS && !e.offered && !e.updating;
+    return (k === 'prompt' || k === 'ios' || (k === 'menu' && (menuOnly(e) || macSafari(e)))) && e.sessions >= MIN_SESSIONS && !e.offered && !e.updating;
   }
   /** Firefox on a phone installs from its menu and never says so. (Chrome without its event may have Earshot already.) */
   function menuOnly(e) { return /\bAndroid\b/.test(e.ua || '') && /\bFirefox\//.test(e.ua || ''); }
@@ -80,8 +89,8 @@
     var S = ES.ui.session, id = S && S.active && S.active() && S.state() ? S.state().id : null;
     return log().filter(function (s) { return s && !s.demo && s.id !== id; }).length;
   }
-  /** The home-screen app of an iPhone or iPad before anything was trained in it: progress may be waiting in Safari. */
-  function freshIos() { return standalone() && ios(env()) && !log().length; }
+  /** The app of an iPhone, an iPad or a Mac's Dock before anything was trained in it: progress may be waiting in Safari. */
+  function freshIos() { return standalone() && ownRecord(env()) && !log().length; }
   function changed() { ES.hooks.emit('pwa', null); }
 
   // ---- the one offer ----
@@ -199,7 +208,7 @@
     });
   }
 
-  ES.core.install = { KEY: KEY, MIN_SESSIONS: MIN_SESSIONS, SITE: SITE, ios: ios, phone: phone, onSite: onSite, kind: kind, mayOffer: mayOffer, menuOnly: menuOnly,
+  ES.core.install = { KEY: KEY, MIN_SESSIONS: MIN_SESSIONS, SITE: SITE, ios: ios, macSafari: macSafari, ownRecord: ownRecord, phone: phone, onSite: onSite, kind: kind, mayOffer: mayOffer, menuOnly: menuOnly,
     env: env, standalone: standalone, finished: finished, trained: trained, carries: carries, freshIos: freshIos, seen: seen, install: install, summary: summary, reportLine: reportLine,
     state: function () { return { event: !!T.event, accepted: T.accepted, done: T.done, kept: T.kept, offered: offered() }; } };
 })(window.ES, window);

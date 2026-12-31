@@ -59,7 +59,7 @@ export const tests = {
     });
     const eq = all.find((m) => m.id === 'crowd.tmr@0');
     assert.equal(eq.name, 'Equal footing');
-    assert.equal(eq.text, 'You follow one voice with the two voices equally loud, about 7 times in 10.', '1.1: one other voice at the start, either one louder');
+    assert.equal(eq.text, 'You follow a voice as loud as the other, about 7 times in 10.', '1.1: one other voice at the start, either one louder');
     assert.ok(!all.some((m) => m.ex === 'crowd' && m.dial === 'tmr' && m.at < 0), '1.1 (R4): no milestone below 0 dB');
     assert.equal(ES.game.milestones.check().length, 0, 'nothing on a fresh profile');
   },
@@ -87,9 +87,9 @@ export const tests = {
     [held, rust, rose].forEach((x) => assert.ok(!/\d\s*(dB|points)|index/.test(x.text), 'C10: no index number in ' + x.text));
     const night = { ex: 'crowd', overnight: { n: 3, prop: 0.833, expected: 0.72, focus: 'similar' } };
     const on = R.afterSet(night, { results: [{ correct: true }, { correct: false }, { correct: true }, { correct: false }] })[0];
-    assert.equal(on.title + ': ' + on.text, 'Overnight check: 2 of 3 right at the hardest level of your last training day (voice similarity). It counts toward your trend.');
+    assert.equal(on.title + ': ' + on.text, 'Morning check: 2 of 3 right at the hardest level of your last training day (voice similarity).');
     const bare = R.afterSet(night)[0];
-    assert.equal(bare.text, '3 trials at the hardest level of your last training day (voice similarity). They count toward your trend.', 'no results: the count of trials only');
+    assert.equal(bare.text, '3 calls at the hardest level of your last training day (voice similarity).', 'no results: the count only');
     [on, bare].forEach((x) => assert.ok(!/%|too few|held|rose|better|worse/.test(x.text), 'FC-04: plain counts, no verdict, no percentage: ' + x.text));
     assert.ok(!/new to you|yesterday/i.test(on.text), 'C19 wording');
     [held, rust, on].forEach((x) => assert.ok(!/streak|missed|lost your|penalt/i.test(x.text)));
@@ -148,7 +148,7 @@ export const tests = {
     const news = ES.game.record.settle({ set: { ex: 'crowd', n: 5, focus: 'tmr', overnight: { n: 3, prop: 0.5, expected: 0.72, focus: 'similar' } }, index: 0,
       results: [{ correct: false }, { correct: true }, { correct: false }, { correct: true }, { correct: true }] }, { plan: {} });
     assert.equal(news.returns.length, 1);
-    assert.equal(news.returns[0].text, '1 of 3 right at the hardest level of your last training day (voice similarity). It counts toward your trend.');
+    assert.equal(news.returns[0].text, '1 of 3 right at the hardest level of your last training day (voice similarity).');
   },
   async 'settle: demo sets change nothing; weekly stops are recorded with their marks'(ES0, assert, env) {
     const ES = await spawnGame(env);

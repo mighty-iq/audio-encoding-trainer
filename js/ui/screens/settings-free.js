@@ -62,8 +62,8 @@
     row.appendChild(U.el('strong', null, d.label));
     row.appendChild(val);
     row.appendChild(ctl);
-    row.appendChild(U.el('span', { class: 'free-coach', 'data-free-coach': '' }, 'Coach suggests ' + valText(exId, d.id, it.coach) +
-      (it.known ? ' (your edge now).' : ' (a starting level; your edge shows after a few trials).')));
+    row.appendChild(U.el('span', { class: 'free-coach', 'data-free-coach': '' }, 'Suggested: ' + valText(exId, d.id, it.coach) +
+      (it.known ? ' (as hard as you manage now).' : ' (a start; it follows you after a few answers).')));
     row.appendChild(clear);
     paint();
     return row;
@@ -75,7 +75,7 @@
     function render() {
       U.clear(box);
       var list = choices(), f = current();
-      box.appendChild(U.el('strong', null, 'Free mode: what to train'));
+      box.appendChild(U.el('strong', null, 'Free mode: what to play'));
       if (!list.length) { box.appendChild(U.el('p', { class: 'hint' }, 'Free mode needs the training sounds; the demo plays tones only.')); return; }
       if (list.indexOf(f.exId) < 0) { f = { exId: list[0], dials: {} }; save(f); }
       var chips = U.el('div', { class: 'seg', role: 'group', 'aria-label': 'Exercise for Free mode' });
@@ -84,14 +84,14 @@
           on: { click: function () { if (id !== f.exId) { save({ exId: id, dials: {} }); render(); } } } }, ES.ui.sessionInfo.exInfo(id).name));
       });
       box.appendChild(U.el('div', { class: 'chips' }, chips));
-      box.appendChild(U.el('p', { class: 'hint' }, 'Set any dial yourself, or leave it at a comfortable level. Sessions in Free mode train only this exercise.'));
+      box.appendChild(U.el('p', { class: 'hint' }, 'Set any of these yourself, or leave it comfortable. Sessions in Free mode play only this exercise.'));
       var rows = dialsFor(f.exId);
-      if (!rows.length) box.appendChild(U.el('p', { class: 'hint', 'data-free-nodials': '' }, ES.ui.sessionInfo.exInfo(f.exId).name + ' picks its kind of voice or level for you here; there is no dial to set.'));
+      if (!rows.length) box.appendChild(U.el('p', { class: 'hint', 'data-free-nodials': '' }, ES.ui.sessionInfo.exInfo(f.exId).name + ' picks its voices and levels for you; there is nothing to set.'));
       function onSave(again) { save(f); if (again) render(); }
       rows.forEach(function (it) { box.appendChild(dialRow(f.exId, it, f, onSave)); });
       box.appendChild(U.el('div', { class: 'row-buttons' }, [
-        ES.ui.button('Use the coach’s levels', { small: true, attrs: { 'data-free-coach-all': '' }, onClick: function () {
-          rows.forEach(function (it) { f.dials[it.d.id] = it.coach; }); onSave(true); ES.ui.toast('Dials set to the coach’s levels'); } }),
+        ES.ui.button('Use the suggested levels', { small: true, attrs: { 'data-free-coach-all': '' }, onClick: function () {
+          rows.forEach(function (it) { f.dials[it.d.id] = it.coach; }); onSave(true); ES.ui.toast('Set to the suggested levels'); } }),
         ES.ui.button('Clear all', { small: true, kind: 'ghost', attrs: { 'data-free-clear-all': '' }, onClick: function () { f.dials = {}; onSave(true); } })
       ]));
     }

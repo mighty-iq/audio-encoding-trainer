@@ -48,16 +48,16 @@ export const tests = {
     const h = N.high({ marks: [mk('far.dist@4'), mk('far.dist@5')], level: { from: 3, to: 5 } });
     assert.deepEqual(h, { title: 'New rung: Across the room', text: 'You catch the words with the voice 6 m away, about 7 times in 10. Earshot level 5.' });
     assert.equal(N.rungLine([mk('far.dist@4'), mk('far.dist@5')], { from: 3, to: 5 }), '2 new rungs, up to: “Across the room” (6 m away). Level 3 → 5.');
-    assert.equal(N.rungLine([mk('far.noise@9')], { from: 5, to: 6 }), 'New rung: speech 9 dB above the noise. Level 5 → 6.');
+    assert.equal(N.rungLine([mk('far.noise@9')], { from: 5, to: 6 }), 'New rung: speech only 9 dB above the noise. Level 5 → 6.');
     assert.equal(N.high({ marks: [mk('far.noise@9')], level: { from: 5, to: 6 } }), null, 'a rung without a name of its own is no high point');
   },
   async 'C10: the season share text uses rungs and singulars'(ES0, assert, env) {
     const ES = await spawnGame(env), S = ES.game.season;
     const one = S.shareText({ i: 1, marks: 1, families: { far: 1 }, level0: 0, level1: 1, voices: 1, venues: ['cafe'], sittings: 1, goal: null });
-    assert.ok(/^1 rung handled/m.test(one) && /Rungs by exercise: /.test(one) && /1 new voice ·/.test(one) && /1 venue opened/.test(one) && /1 sitting$/m.test(one), one);
+    assert.ok(/^1 new rung · /m.test(one) && /Rungs by exercise: /.test(one) && /1 new voice ·/.test(one) && /1 venue opened/.test(one) && /1 session$/m.test(one), one);
     assert.ok(!/Marks by exercise/.test(one));
     const two = S.shareText({ i: 2, marks: 3, families: {}, level0: 1, level1: 4, voices: 0, venues: [], sittings: 5, goal: null });
-    assert.ok(/^3 rungs handled/m.test(two) && /5 sittings/.test(two), two);
+    assert.ok(/^3 new rungs · /m.test(two) && /5 sessions/.test(two), two);
     assert.ok(/discord\.gg\/chmr/.test(two), 'the Chimera link stays');
   },
   async 'C11: a yardstick due after its setting moved up names the move'(ES0, assert, env) {

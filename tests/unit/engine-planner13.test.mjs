@@ -209,7 +209,7 @@ export const tests = [
       (sizes[minutes] = sizes[minutes] || []).push(names.length);
     }
     const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-    assert.ok(mean(sizes[20]) > 2.4 && mean(sizes[10]) >= 1 && mean(sizes[40]) === 3, JSON.stringify(Object.fromEntries(Object.entries(sizes).map(([k, a]) => [k, mean(a)]))));
+    assert.ok(mean(sizes[20]) > 2.4 && mean(sizes[10]) >= 1 && mean(sizes[25]) > mean(sizes[20]), JSON.stringify(Object.fromEntries(Object.entries(sizes).map(([k, a]) => [k, mean(a)]))));
     assert.equal(P.tonight({ learner: known(ES, at(0)), log: { sessions: [] }, now: at(0) }).minutes, P.MINUTES.def);
     // Seek's 40 items are two sets of seven boards; a day broken off is finished, not doubled
     const seek = P.tonight({ learner: known(ES, at(0), { seek: 30 }), log: { sessions: [some(at(0), 1)] }, now: at(0) }).sets.filter((s) => s.exId === 'seek').map((s) => s.trials);
@@ -334,6 +334,6 @@ export const tests = [
     const win = makeWindow(); assert.deepEqual(loadScripts(win, ['js/core/ns.js', 'js/core/util.js', 'js/core/rng.js', 'js/core/store-schema.js', 'js/core/store-merge.js']), []);
     const SC = win.ES.core.storeSchema;
     for (let m = 5; m <= 60; m++) assert.ok(P.MINUTES.choices.includes(SC.realMinutes(m)), m + ' → ' + SC.realMinutes(m));
-    assert.deepEqual([10, 15, 20, 30].map(SC.realMinutes), [15, 20, 25, 40]); assert.equal(SC.realMinutes(undefined), P.MINUTES.def);
+    assert.deepEqual([10, 15, 20, 30].map(SC.realMinutes), [15, 20, 25, 25]); assert.equal(SC.realMinutes(undefined), P.MINUTES.def);
   } }
 ];

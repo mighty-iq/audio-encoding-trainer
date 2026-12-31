@@ -176,7 +176,7 @@
     }
     (o.marks || []).forEach(function (m) { lines.push({ kind: 'cmark', text: m.name + ': ' + m.text }); });
     // RV12-claims C12-10 (the block counts days with surprises), C12-19 (one Through run tests, the runs build the trend)
-    if (o.block) lines.push({ kind: 'block', text: 'You finished a block of ' + o.block.need + ' days with surprises. A Lab check with surprises you never trained is due: it tests whether this carries over.', go: 'lab' });
+    if (o.block) lines.push({ kind: 'block', text: 'You trained with surprises on ' + o.block.need + ' days. A Lab check with surprises you never trained is due: it tests whether this carries over.', go: 'lab' });
     return { lines: lines, marks: o.marks || [], block: o.block || null, set: st };
   }
   // "Rings the bells on Sundays" → "rings the bells on Sundays": the blurb keeps its own capitals (RV-play P12).

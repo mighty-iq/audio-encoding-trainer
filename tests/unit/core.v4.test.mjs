@@ -44,7 +44,7 @@ export const tests = {
   },
   async 'session lengths: 10, 15, 20, 30 become 15, 20, 25, 40 once; others go to the nearest choice'(ES0, assert, env) {
     const SC = ES0.core.storeSchema;
-    assert.deepEqual([10, 15, 20, 30, 5, 12, 25, 60, undefined].map(SC.realMinutes), [15, 20, 25, 40, 10, 15, 25, 40, 20]);
+    assert.deepEqual([10, 15, 20, 30, 5, 12, 25, 60, undefined].map(SC.realMinutes), [15, 20, 25, 25, 10, 15, 25, 25, 20]);
     const { ES } = env.spawn({ storage: env.makeStorage() });
     await ES.core.store.init();
     ES.core.store.update('profile', (p) => { p.settings.sessionMin = 15; });

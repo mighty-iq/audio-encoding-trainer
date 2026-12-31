@@ -67,7 +67,7 @@
       el('p', { class: 'eyebrow mono' }, 'Daily minute · ' + day),
       G.ui.sessionNotice('play the daily minute'),
       el('h1', { class: 'h-mid' }, res.label),
-      el('p', { class: 'g-sub' }, av.ok ? rt.exName + ' at the ' + rt.name.toLowerCase() + ': ' + rt.ramp.length + ' trials from easy to hard, about a minute. Everyone plays the same minute today; it changes at midnight UTC.'
+      el('p', { class: 'g-sub' }, av.ok ? rt.exName + ' at the ' + rt.name.toLowerCase() + ': ' + rt.ramp.length + ' answers from easy to hard, about a minute. Everyone plays the same minute today; it changes at midnight UTC.'
         : 'Today’s minute needs the voice packs of the audio build.'),
       play ? el('div', { class: 'g-actions' }, [play]) : null,
       sup ? null : el('p', { class: 'g-note' }, 'Playing the daily minute from here arrives with the next build.'),

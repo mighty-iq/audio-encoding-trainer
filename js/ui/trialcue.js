@@ -28,7 +28,7 @@
     var review = !!(s.review || (r && r.review)), isNew = prev !== label, changed = prev != null && prev !== label;
     var tail = (review ? ' · review' : '') + (run ? ' · ' + run.n + ' of ' + run.len + ' in a row' : '');
     return { label: label, id: c.id || '', run: run, review: review, isNew: isNew, changed: changed, text: label + tail,
-      aria: 'Condition: ' + label + (review ? ', a review' : '') + (run ? ', trial ' + run.n + ' of ' + run.len + ' in a row' : '') + (changed ? ', new' : '') };
+      aria: 'Condition: ' + label + (review ? ', a review' : '') + (run ? ', ' + run.n + ' of ' + run.len + ' in a row' : '') + (changed ? ', new' : '') };
   }
   /** The label's element (static: built once per trial, before its sound). */
   function el(cue) {
@@ -42,7 +42,7 @@
     if (cue.run) p.setAttribute('data-run', cue.run.n + '/' + cue.run.len);
     if (!chip || seen()) return p;
     seen(true);
-    return U.el('div', { class: 'trial-cond-wrap' }, [p, U.el('p', { class: 'trial-cond-note', 'data-cond-note': '' }, '“New”: this trial’s condition differs from the one before.')]);
+    return U.el('div', { class: 'trial-cond-wrap' }, [p, U.el('p', { class: 'trial-cond-note', 'data-cond-note': '' }, '“New”: something changed since the one before.')]);
   }
   /** Whether the player has met the "New" chip's explanation (profile.cards 'cue-new'); seen(true) records it. */
   function seen(mark) {
