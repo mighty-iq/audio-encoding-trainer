@@ -54,6 +54,8 @@ ZERO = '0' * 40
 
 NOREPLY = re.compile(r'^(?:noreply@anthropic\.com|noreply@github\.com|(?:\d+\+)?[A-Za-z0-9-]+@users\.noreply\.github\.com)$', re.I)
 EMAIL = re.compile(r'(?<![\w.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}\b')
+# not an address: the learner's name for a dial of Crowd in headphones (js/engine/learner.js), as it stands in saves and fixtures
+DIAL_KEY = re.compile(r'^crowd@hp\.(?:tmr|talkers|similar|space|swell|pace)$')
 LINKS = re.compile(
     r'(?:\b[\w-]+\.)?claude\.ai/[^\s)>\]"\'`]*'           # chats, sessions, artifacts, projects
     r'|\bClaude-Session\s*:'                              # the harness's session-link line
@@ -179,7 +181,7 @@ def check_text(text, where, cfg, rep):
         rep.add(where, 'link to a chat, session or private page', excerpt(text, m))
     for m in EMAIL.finditer(text):
         addr = m.group(0).lower()
-        if NOREPLY.match(addr) or addr in cfg['allow_email']:
+        if NOREPLY.match(addr) or addr in cfg['allow_email'] or DIAL_KEY.match(addr):
             continue
         rep.add(where, 'email address outside the allowlist', m.group(0))
     for m in HOME.finditer(text):
@@ -316,9 +318,9 @@ def self_test():
            '/ho' + 'me/alice/notes', '/ro' + 'ot/.config', 'C:' + '\\Users\\Bob\\x', '/Us' + 'ers/Carol/x',
            'zone Mars/' + 'Olympus', 'a privatevalue'.replace('privatevalue', 'priv' + 'atevalue'),
            'https://discord' + '.com/channels/1/2/3', '/tmp/claude-' + '0/-x/abc/scratchpad/f', 'session' + '_01ABCDEFGHIJKLMNOPQRS',
-           'file:///ho' + 'me/someones/x.js', '/Us' + 'ers/Example2/x']
+           'file:///ho' + 'me/someones/x.js', 'crowd' + '@' + 'hp.com', 'x.crowd' + '@' + 'hp.space', '/Us' + 'ers/Example2/x']
     good = ['https://discord.gg/chmr', 'Co-Authored-By: Claude <noreply' + '@anthropic.com>',
-            'https://docs.claude.com/en/docs', 'home/away', 'tests/e2e/out/x.png', '12345+someone' + '@users.noreply.github.com',
+            'https://docs.claude.com/en/docs', 'home/away', 'tests/e2e/out/x.png', '12345+someone' + '@users.noreply.github.com', 'crowd' + '@' + 'hp.tmr',
             'file:///ho' + 'me/someone/parallax/js/ui/play.js', 'C:' + '\\Users\\username\\x']
     ok = True
     for s in bad:
