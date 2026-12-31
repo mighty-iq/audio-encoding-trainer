@@ -54,10 +54,10 @@ export const tests = {
   async 'C10: the season share text uses rungs and singulars'(ES0, assert, env) {
     const ES = await spawnGame(env), S = ES.game.season;
     const one = S.shareText({ i: 1, marks: 1, families: { far: 1 }, level0: 0, level1: 1, voices: 1, venues: ['cafe'], sittings: 1, goal: null });
-    assert.ok(/^1 rung handled/m.test(one) && /Rungs by exercise: /.test(one) && /1 new voice ·/.test(one) && /1 venue opened/.test(one) && /1 sitting$/m.test(one), one);
+    assert.ok(/^1 new rung · /m.test(one) && /Rungs by exercise: /.test(one) && /1 new voice ·/.test(one) && /1 venue opened/.test(one) && /1 session$/m.test(one), one);
     assert.ok(!/Marks by exercise/.test(one));
     const two = S.shareText({ i: 2, marks: 3, families: {}, level0: 1, level1: 4, voices: 0, venues: [], sittings: 5, goal: null });
-    assert.ok(/^3 rungs handled/m.test(two) && /5 sittings/.test(two), two);
+    assert.ok(/^3 new rungs · /m.test(two) && /5 sessions/.test(two), two);
     assert.ok(/discord\.gg\/chmr/.test(two), 'the Chimera link stays');
   },
   async 'C11: a yardstick due after its setting moved up names the move'(ES0, assert, env) {

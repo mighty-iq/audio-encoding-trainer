@@ -346,7 +346,7 @@
       return { ok: !!a.ok, why: a.ok ? null : a.why || 'engine', set: a.ok ? a.set || null : null };
     } catch (e) { return { ok: false, why: 'engine', set: null }; }
   }
-  /** The nearest next rung of an exercise: {id, ex, dial, at, name, words, text, frac, aim: {ok, why}} or null (not trained yet, or
+  /** The nearest next rung of an exercise: {id, ex, dial, at, name, words, text, frac, aim: {ok, why, set}} or null (not trained yet, or
       every rung shown). frac: how far the careful reading stands on the way from the rung before to this one, 0 to 1; it never
       goes back while the rung is the next one (mbest; RV11-play P17). o = {rec, now, aim: false (leave the planner out)}. */
   function next(ex, o) {
@@ -362,7 +362,7 @@
     var b = obj(r.mbest)[ex];
     best.frac = best.frac || 0;
     if (b && b.key === best.id && b.frac > best.frac + 1e-9) { best.frac = b.frac; best.held = true; }
-    if (o.aim !== false) { var a = aimAt(ex, best.dial, best.at, o.now); best.aim = { ok: a.ok, why: a.why }; }
+    if (o.aim !== false) best.aim = aimAt(ex, best.dial, best.at, o.now);
     return best;
   }
   /** How far the reading stands between the rung before a ladder's next one (or one step easier) and that rung; null unread. */
@@ -370,6 +370,19 @@
     if (l.now === null) return null;
     var d = K().dialDef(ex, l.dial), i = l.rungs.indexOf(l.next), prev = i > 0 ? l.rungs[i - 1].at : d.dir > 0 ? d.min : d.max, u0 = d.dir * prev, u1 = d.dir * l.next.at;
     return Math.max(0, Math.min(1, (d.dir * l.now - u0) / Math.max(1e-6, u1 - u0)));
+  }
+  /** How far a rung is, after a set aimed at it (S4): {shown, steps: the rungs from the last one shown to this one, frac: where the
+      careful reading stands between the two, text} or null for a level that is no rung. */
+  function toRung(ex, dial, at, r) {
+    var l = ladders(ex, r).filter(function (x) { return x.dial === dial; })[0], d = K().dialDef(ex, dial);
+    var i = l ? l.rungs.map(function (x) { return Math.abs(x.at - at) < 1e-9; }).indexOf(true) : -1, j = -1;
+    if (i < 0) return null;
+    if (l.rungs[i].shown) return { shown: true, steps: 0, frac: 1, text: 'You have shown this rung.' };
+    l.rungs.forEach(function (x, k) { if (x.shown) j = k; });
+    var from = j >= 0 ? l.rungs[j].at : d.dir > 0 ? d.min : d.max, u = function (x) { return d.dir * x; };
+    var f = l.now === null ? 0 : Math.max(0, Math.min(1, (u(l.now) - u(from)) / Math.max(1e-6, u(at) - u(from)))), pct = Math.min(95, Math.round(f * 20) * 5);
+    return { shown: false, steps: i - j, frac: f, text: 'Not shown yet. ' + (pct >= 5 ? 'Your recent answers are about ' + pct + ' % of the way there' : 'Your recent answers are still at the start of the way') +
+      (j >= 0 ? ' from your last rung' : '') + (i - j > 1 ? ', which is ' + (i - j) + ' rungs back.' : '.') };
   }
   /** Keep the furthest the bar has stood toward an exercise's next rung (inside a store update; RV11-play P17). */
   function noteMeter(r, ex, now) {
@@ -497,8 +510,8 @@
   };
 
   ES.game.marks = { P: P, DAY: DAY, TRACE: TRACE, families: families, step: step, stepWords: stepWords, firstWeek: firstWeek, anyWeekOver: anyWeekOver, noteSet: noteSet, noteFirst: noteFirst,
-    check: check, traceMeter: traceMeter, counts: counts, counted: counted, countTop: countTop, describe: describe, tally: tally, confirmed: confirmed, level: level, levelAt: levelAt, absorb: absorb,
-    ladders: ladders, next: next, nearest: nearest, aimAt: aimAt, whyText: whyText, noteMeter: noteMeter, exercisesOn: exercisesOn, meters: meters, bests: bests, dayKey: dayKey, contexts: contexts,
+    check: check, traceMeter: traceMeter, counts: counts, counted: counted, countTop: countTop, describe: describe, tally: tally, tops: tops, confirmed: confirmed, level: level, levelAt: levelAt, absorb: absorb,
+    ladders: ladders, next: next, nearest: nearest, aimAt: aimAt, whyText: whyText, toRung: toRung, noteMeter: noteMeter, exercisesOn: exercisesOn, meters: meters, bests: bests, dayKey: dayKey, contexts: contexts,
     windowMap: windowMap, throughWindow: throughWindow, reading: reading, boundPct: boundPct, ruleText: ruleText, oldMarks: oldMarks,
     measuring: firstWeek };                                              // the old name of firstWeek (tests/sim/speed.mjs --variants)
 })(typeof window !== 'undefined' ? window : globalThis);

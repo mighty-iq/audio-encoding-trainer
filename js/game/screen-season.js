@@ -18,6 +18,7 @@
       var p = se.progress;
       kids.push(el('div', { class: 'g-bar', role: 'img', 'aria-label': p.have + ' of ' + p.need }, [el('span', { style: 'width:' + Math.round(100 * p.have / p.need) + '%' })]));
       kids.push(el('p', { class: 'g-note' }, p.done ? 'Goal reached. The season runs on; anything more is yours to keep.' : p.have + ' of ' + p.need + ' so far.'));
+      if (p.note) kids.push(el('p', { class: 'g-note', 'data-goal-note': '' }, p.note));
     }
     var opts = se.opts || [];
     if (opts.length) {
@@ -34,27 +35,27 @@
       });
       kids.push(list);
     }
-    kids.push(el('p', { class: 'g-note' }, 'At the season’s end you get its card; your level, the rungs you handled, venues and cast carry over untouched.'));
+    kids.push(el('p', { class: 'g-note' }, 'At the season’s end you get its card; your level, the rungs you have shown, venues and cast carry over untouched.'));
     return el('section', { class: 'card', 'data-season-current': se.i }, kids);
   }
   function cardOf(c) {
     var fam = Object.keys(c.families || {}).map(function (ex) { return { name: G.venues.exName(ex), value: c.families[ex] + (c.families[ex] === 1 ? ' rung' : ' rungs') }; });
     return el('section', { class: 'card', 'data-season-card': c.i }, [el('p', { class: 'eyebrow mono' }, 'Season ' + c.i),
       el('p', { class: 'g-score' }, c.level0 + ' → ' + c.level1),
-      el('p', { class: 'g-note' }, 'Earshot level at the start and the end · ' + c.marks + (c.marks === 1 ? ' rung' : ' rungs') + ' handled' + (c.voices ? ' · ' + c.voices + ' new voices' : '') +
-        (c.venues.length ? ' · ' + c.venues.length + ' venues opened' : '') + (c.sittings ? ' · ' + c.sittings + ' sittings' : '')),
+      el('p', { class: 'g-note' }, 'Earshot level at the start and the end · ' + c.marks + (c.marks === 1 ? ' new rung' : ' new rungs') + (c.voices ? ' · ' + c.voices + ' new voices' : '') +
+        (c.venues.length ? ' · ' + c.venues.length + ' venues opened' : '') + (c.sittings ? ' · ' + U().plural(c.sittings, 'session') : '')),
       c.goal ? el('p', null, 'Goal: ' + c.goal.text + ' (' + c.goal.have + ' of ' + c.goal.need + ')') : null,
       G.ui.shareBox({ attr: 'data-season-share', name: 'earshot-season-' + c.i + '.png', alt: 'Season ' + c.i + ': level ' + c.level0 + ' to ' + c.level1,
         text: function (nick) { return G.season.shareText(c, { nickname: nick }); },
-        draw: function (nick) { return G.share.drawCard({ kicker: 'Season ' + c.i, title: c.marks + (c.marks === 1 ? ' rung' : ' rungs') + ' handled' + (nick ? ' · ' + nick : ''), rows: fam.length ? fam : [{ name: 'Rungs handled', value: c.marks }],
-          big: c.level0 + '→' + c.level1, bigSub: 'Earshot level', ident: (c.sittings ? c.sittings + ' sittings · ' : '') + 'six weeks' }); } })]);
+        draw: function (nick) { return G.share.drawCard({ kicker: 'Season ' + c.i, title: c.marks + (c.marks === 1 ? ' new rung' : ' new rungs') + (nick ? ' · ' + nick : ''), rows: fam.length ? fam : [{ name: 'New rungs', value: c.marks }],
+          big: c.level0 + '→' + c.level1, bigSub: 'Earshot level', ident: (c.sittings ? U().plural(c.sittings, 'session') + ' · ' : '') + 'six weeks' }); } })]);
   }
   function keepBox(r, now) {
     var st = G.rhythm.status(r, now), rc = G.season.recheck(r, now);
     return el('section', { class: 'card', 'data-keep': '' }, [el('p', { class: 'eyebrow mono' }, 'Keep it'),
       el('p', null, 'In the placebo-controlled game studies we know of, the gains were gone one to two months after play stopped (Whitton 2017; Lelo de Larrea-Mancera 2022). Our bet for keeping what you built after a season: ' + G.season.keepWords() +
-        '. And a Lab check-in ' + Math.round(G.season.P.recheckFrom / 7) + '–' + Math.round(G.season.P.recheckTo / 7) + ' weeks after your last sitting shows what stayed.'),
-      el('p', { class: 'g-note' }, 'Your plan now: ' + st.n + ' sitting' + (st.n === 1 ? '' : 's') + ' a week.'),
+        '. And a Lab check-in ' + Math.round(G.season.P.recheckFrom / 7) + '–' + Math.round(G.season.P.recheckTo / 7) + ' weeks after your last session shows what stayed.'),
+      el('p', { class: 'g-note' }, 'Your plan now: ' + st.n + ' session' + (st.n === 1 ? '' : 's') + ' a week.'),
       st.n !== G.season.P.keepPerWeek ? ES.ui.button('Plan ' + G.season.keepWords(), { small: true, attrs: { 'data-keep-plan': '' }, onClick: function (e, b) {
         K().update(function (g) { G.rhythm.setPlan(g, G.season.P.keepPerWeek, K().now()); });
         b.disabled = true; ES.ui.toast('Weekly plan: ' + G.season.keepWords());

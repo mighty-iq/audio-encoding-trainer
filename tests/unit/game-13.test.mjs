@@ -77,7 +77,7 @@ export const tests = {
     assert.deepEqual(l.rungs.filter((x) => x.shown).map((x) => x.at), l0.rungs.map((x) => x.at).filter((x) => x >= 18)); assert.ok(l.rungs.filter((x) => x.shown).every((x) => x.shown === 7));
     const n = MK.next('far', { rec: r });
     assert.equal(n.id, 'far.noise@15'); assert.equal(n.frac, 0.5, 'half way from 18 dB to 15 dB'); assert.equal(n.words, 'Speech 15 dB above the noise');
-    assert.deepEqual([n.aim.ok, n.aim.why], [false, 'engine'], 'without the planner\u2019s Aim the rung says why');
+    assert.deepEqual([n.aim.ok, n.aim.why, n.aim.set], [false, 'engine', null], 'without the planner\u2019s Aim the rung says why');
     assert.ok(MK.whyText('engine') && MK.whyText('hard').includes('55 %') && MK.whyText(null) === '');
   },
   'S4: the nearest rungs come from the exercises that are on; the planner says whether a rung can be aimed at'(ES, assert) {
@@ -99,6 +99,17 @@ export const tests = {
       E.mix = { of: () => ({}), on: (m, avail) => avail.filter((x) => x !== 'crowd') };
       assert.deepEqual(MK.nearest(1).map((n) => n.ex), ['echo'], 'an exercise that is off is not offered');
     } finally { K.rec = rec0; if (P0) E.planner.aim = P0; else delete E.planner.aim; if (X0) E.mix = X0; else delete E.mix; }
+  },
+
+  'S4: after an aimed set the result says how far the rung is, from the same reading as every rung'(ES, assert) {
+    const MK = ES.game.marks, r = ES.game.migrate.blank(), W = (careful) => { r.west.far = { at: 2, d: { 'far.noise': { m: careful - MK.P.zw, s: 1, n: 60 } } }; };
+    r.start.far = { at: 1, last: 1 }; r.gbuf.far = [[1, 'far', { noise: 0 }, 'noise', [], {}, 0.25, 1, 2]]; r.marks['r:far.noise@18'] = rung('far', 'noise', 18, 7);
+    W(13.5);
+    assert.deepEqual(MK.toRung('far', 'noise', 9, r), { shown: false, steps: 3, frac: 0.5, text: 'Not shown yet. Your recent answers are about 50 % of the way there from your last rung, which is 3 rungs back.' });
+    W(20); assert.ok(/still at the start of the way from your last rung/.test(MK.toRung('far', 'noise', 15, r).text));
+    assert.equal(MK.toRung('far', 'noise', 21, r).shown, true); assert.equal(MK.toRung('far', 'noise', 8.5, r), null, 'no rung');
+    const K = ES.game.core, rec0 = K.rec; K.rec = () => r;
+    try { assert.ok(/^Not shown yet/.test(ES.game.held('far', [{ focus: 'noise', level: 9, correct: true, prop: 1 }], { ex: 'far', aim: { dial: 'noise', at: 9 } }).after)); } finally { K.rec = rec0; }
   },
 
   // ---- S1: what a set held
@@ -245,6 +256,25 @@ export const tests = {
     } finally { if (X0) E.mix = X0; else delete E.mix; }
   },
 
+  'S8: a venue says its whole rule and what is left of it; a player who has shown every part of its setting can open it'(ES, assert) {
+    const V = ES.game.venues, K = ES.game.core, r = ES.game.migrate.blank(), lr = ES.engine.learner.create();
+    ['cafe', 'restaurant', 'bar'].forEach((id) => { r.venues[id] = { open: 1 }; });
+    const set = (id, m, s) => { lr.state.dials['crowd.' + id] = { m, s, n: 60, at: Date.now() }; };
+    K.setLearner(lr); K.setTested((ex, id) => ({ tmr: 0, talkers: 2, similar: 3 })[id]);
+    try {
+      set('tmr', -3, 1); set('talkers', 2, 0.35); set('similar', 3, 0.35);             // the hardest steps played, the bar at its top, three others still "below"
+      const party = () => V.state({ rec: r }).find((s) => s.id === 'party'), p = party();
+      assert.equal(V.earshot('bar').status, 'beyond'); assert.equal(p.earshot.status, 'below'); assert.ok(!p.open && p.next);
+      assert.deepEqual(p.has, { from: true, own: false });
+      const n = V.next({ rec: r }).text;
+      assert.ok(/^Your earshot at the bar is there\. What is left: about 7 in 10 right at the house party’s easiest level: 3 other voices · same sex\.$/.test(n), n);
+      assert.ok(/reaches \+3 dB or better and the house party itself is within reach: .*3 other voices · same sex.*shown as a rung/.test(p.rule), p.rule);
+      r.marks['r:crowd.talkers@2'] = rung('crowd', 'talkers', 2, 5); assert.ok(!party().open, 'one part of two');
+      r.marks['r:crowd.similar@1'] = rung('crowd', 'similar', 1, 5); assert.ok(party().open && party().newly, 'each part shown');
+      set('tmr', 9, 1); assert.ok(!party().open, 'the bar’s own number is still asked for');
+    } finally { K.setTested(null); K.setLearner(null); }
+  },
+
   // ---- records from before (check 13)
   async 'check 13: records of 1.2.1 come to 1.3 with every field and no lower level; the rungs the window shows count at once'(ES0, assert, env) {
     for (const p of SAVE.players) {
@@ -262,6 +292,22 @@ export const tests = {
       assert.equal(ES.game.update13().was, p.level);
       // the first set after the update finds nothing left over to hand out from the same window
       const r = copy(g); MK.families().forEach((ex) => assert.deepEqual(MK.check(r, ex, ex, T0).map((m) => m.id), [], who + ' ' + ex));
+    }
+  },
+  async 'check 13: the saves that 1.0.1, 1.1.0, 1.2.0 and 1.2.1 wrote themselves: every game field kept, from storage and from their backups'(ES0, assert, env) {
+    for (const v of ['101', '110', '120', '121']) {
+      const S = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'unit', 'core-save' + v + '.json'), 'utf8')), storage = env.makeStorage();
+      Object.keys(S.storage).forEach((k) => storage.setItem(k, S.storage[k]));
+      const was = JSON.parse(S.storage['earshot.v1.game']).rec, A = await spawnGame(env, { storage }), g = A.core.store.get('game');
+      assert.equal(A.core.store.status().lastError || null, null, v); assert.equal(g.v, A.game.migrate.V);
+      const kept = (x, y, at) => { if (x && typeof x === 'object' && !Array.isArray(x)) Object.keys(x).forEach((k) => kept(x[k], (y || {})[k], at + '.' + k)); else if (at !== '.v') assert.deepEqual(y, x, v + at); };
+      kept(was, g, '');
+      assert.ok(A.game.marks.level(g).level >= old(Object.assign({ marks: {} }, was)), v);
+      // its backup into a fresh device and into a player of 1.3, and that player's into it
+      const B = await spawnGame(env, { storage: store121(env, SAVE.players[1]) }), before = B.game.marks.level().level, C = await spawnGame(env);
+      assert.equal(C.core.store.importAll(JSON.stringify(S.backup)).ok, true, v); kept(S.backup.records.game, C.core.store.get('game'), '');
+      assert.equal(B.core.store.importAll(JSON.stringify(S.backup)).ok, true, v); assert.ok(B.game.marks.level().level >= before, v + ' into 1.3');
+      assert.equal(A.core.store.importAll(B.core.store.exportAll()).ok, true, v); assert.ok(A.game.marks.level().level >= before, '1.3 into ' + v);
     }
   },
   async 'check 13: untidy records: broken marks, windows and starts neither stop the update nor cost a level'(ES0, assert, env) {

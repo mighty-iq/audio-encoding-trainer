@@ -319,7 +319,7 @@ export const tests = {
     assert.equal(after.season, null); assert.ok(after.seasons[1]); assert.ok(after.keep && after.keep.offered, 'B8: a lighter rhythm is offered');
     assert.equal(MK.level(after, t + 43 * DAY).level, lv, 'nothing resets: the level carries over');
     const txt = S.shareText(card, { nickname: 'Owl' });
-    assert.ok(/Season 1 · Owl/.test(txt) && /discord\.gg\/chmr/.test(txt) && txt.includes(upTo6 + ' rungs'), txt);
+    assert.ok(/Season 1 · Owl/.test(txt) && /discord\.gg\/chmr/.test(txt) && txt.includes(upTo6 + ' new rungs'), txt);
     ES.game.core.update((r) => { line = S.onSet(r, { ex: 'crowd', now: t + 50 * DAY }); });
     assert.ok(/Season 2 starts/.test(line.line.text));
   },
