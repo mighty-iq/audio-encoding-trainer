@@ -212,7 +212,12 @@
     share: { k: 0.7, minN: 8, clip: 2.5 },
     // 1.3 P3 (R22 §5 `first`): while every answer at the limit of an exercise has been right, each answer first widens its
     // estimates to at least this many prior SDs, so that the climb does not slow down before the first miss. 0 = off.
-    wide: 0.7 };
+    wide: 0.7,
+    // 1.3 P2 (R22 §4, §5 `stack`): where the pushed dial is at its end and the plan still `over` the target or more above
+    // it, one other dial goes past comfort, as far as the plan stays within `over` below the target. careful, sure
+    // (assumption, measured with tests/sim/checks13.mjs check 6): and only as far as a player `careful` SDs weaker than the
+    // estimates would still get `sure` right, so that a beginner nobody knows yet is not stacked. on false = no second dial.
+    second: { on: true, over: 0.02, careful: 1, sure: 0.6 } };
 
   // Margins in dial units for the UI ("the other dials sit this far below your edge"); live dials do not count
   // among the typical dials (they stay at level 0 until their kind enters).

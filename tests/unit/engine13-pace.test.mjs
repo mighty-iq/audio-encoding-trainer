@@ -107,5 +107,33 @@ export const tests = [
     const m = Math.floor(E.dialDef('crowd', 'similar').prior.m);
     assert.equal(top(0), m, 'a beginner, whatever the answers of the day'); assert.equal(top(-1.2), m, 'never below the average level');
     assert.ok(top(2.2) > m, 'a strong player starts higher');
+  } },
+  { name: 'P2: where the pushed dial is at its end and the plan still easy, one other dial goes past comfort and learns; the trial and the set\'s record name it', fn(ES, assert) {
+    const E = ES.engine, strong = (days, z = 1.5) => { const { lr, box } = learnerWith(E, ['crowd'], T0, 'second'); lr.state.days = { crowd: Array.from({ length: days }, (_, i) => [new Date(T0 - (days - i) * DAY).toDateString(), 40, 0, 'other']) };
+      lr.state.stage = { 'crowd|focus': { s: 'runs', since: '', d: new Date(T0).toDateString(), days: 0, n: 100, back: 0, sw: { sn: 0, ss: 0, rn: 0, rs: 0 }, at: 1 } };
+      E.dials.crowd.filter((d) => !d.live).forEach((d) => { lr.state.dials['crowd.' + d.id] = { m: d.prior.m + d.dir * z * d.prior.s, s: 0.3 * d.prior.s, n: 60, at: T0 }; }); void box; return lr; };
+    const edge = (r) => r.out.filter((t) => !t.setting.warmup && !t.setting.anchor && !t.setting.review), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    const lr = strong(5), before = JSON.stringify(lr.state.dials), r = playSet(E, lr, 'crowd', { trials: 24, focus: 'tmr' }, most), two = edge(r).filter((t) => t.setting.second);
+    assert.ok(two.length > edge(r).length / 2, two.length + ' of ' + edge(r).length + ' with a second dial');
+    two.forEach((t) => { const s = t.setting; assert.equal(t.meta.decision.second, s.second); assert.notEqual(s.second, s.focus); assert.equal(s.dials.tmr, 0, 'the first is at its end'); assert.ok(t.meta.decision.p >= E.model.target - 0.05, 'p ' + t.meta.decision.p); });
+    assert.ok(r.rec.pushed.some(([id, n]) => id === two[0].setting.second && n >= 1), JSON.stringify(r.rec.pushed));
+    const was = JSON.parse(before), id = two[0].setting.second; assert.ok(lr.state.dials['crowd.' + id].n > was['crowd.' + id].n, 'the second dial learns'); assert.ok(lr.state.dials['crowd.tmr'].n - was['crowd.tmr'].n <= r.out.filter((t) => !t.setting.warmup && !t.setting.second).length, 'a dial past its end does not: no trial can say how far');
+    E.model.second.on = false; const one = edge(playSet(E, strong(5), 'crowd', { trials: 24, focus: 'tmr' }, most)); E.model.second.on = true;
+    assert.ok(mean(edge(r).map((t) => t.meta.decision.p)) < mean(one.map((t) => t.meta.decision.p)) - 0.03, 'nearer the target than with one dial');
+    // K9: the first two days stop at the average level (nothing known from other exercises); no confusable step in the first stage
+    const cap = Object.fromEntries(E.dials.crowd.map((d) => [d.id, Math.floor(d.prior.m)]));
+    edge(playSet(E, strong(1), 'crowd', { trials: 24, focus: 'tmr' }, most)).forEach((t) => { if (t.setting.second) assert.ok(t.setting.dials[t.setting.second] <= cap[t.setting.second], 'past the early cap: ' + JSON.stringify(t.setting.dials)); });
+    const b = strong(5); b.state.stage['crowd|focus'].s = 'blocked';
+    edge(playSet(E, b, 'crowd', { trials: 24, focus: 'tmr' }, most)).forEach((t) => assert.notEqual(t.setting.second, 'similar', 'a confusable step in the first stage'));
+  } },
+  { name: 'P2, check 6: a player nobody knows yet is not given a second dial that one a standard deviation weaker would get wrong', fn(ES, assert) {
+    const E = ES.engine, n = (careful) => { const w = E.model.second.careful; E.model.second.careful = careful; let k = 0; for (let i = 0; i < 6; i++) playSet(E, fresh(E, 'new' + i).lr, 'crowd', { trials: 24, headphones: true, seed: 'n' + i, focus: 'tmr' }, most).out.forEach((t) => { if (t.setting.second) k++; }); E.model.second.careful = w; return k; };
+    const bold = n(0), careful = n(1); assert.ok(careful < bold, careful + ' against ' + bold);
+  } },
+  { name: 'An answer set aside as too quick counts for the day\'s amount, and only there', fn(ES, assert) {
+    const E = ES.engine, { lr, box } = learnerWith(E, ['far'], T0, 'quick'); lr.state.rt = { far: Array(60).fill(2500) };
+    const sc = E.flow.start('far', { learner: lr, seed: 'q', trials: 8 }); let t, aside = 0, k = 0;
+    while ((t = E.flow.next(sc))) { const a = E.flow.answer(sc, t, { picks: t.question.slots.map((s) => s.answer), rt: k++ === 5 ? 20 : 2500 }); if (a.aside) aside++; }
+    assert.equal(aside, 1); assert.equal(E.dose.today('far', { learner: lr, now: box.t }).scored, 8); assert.equal(E.flow.end(sc).scored, 7);
   } }
 ];

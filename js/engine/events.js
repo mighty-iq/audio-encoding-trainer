@@ -31,7 +31,7 @@
      event in a third of event trials, pass-by sirens with Doppler; louder events make the talker pause). Soft caps at
      rung 2. Up after success (accuracy on the rung's event trials near the plan), at most one step a training day; down
      on a safety signal (the stop control used, high tension taps, many misses, a surprise set left early).
-   - B10: an event trial moves no threshold, no format offset, no response-time record, no switch cost and never the
+   - B10: an event trial moves no threshold (1.3 C-07: but by its 'clear' words, learner.js clearSlots), no format offset, no response-time record, no switch cost and never the
      Earshot level (E.evidence(spec) is false; learner.update counts its exposure only); its words feed the recovery
      model (recovery.js) through the trial row's `ev` and `tags` columns (migrate.js).
    - C1 coping actions, C2 notice-then-return, C3 tension taps: question.actions / question.notice / question.tense on

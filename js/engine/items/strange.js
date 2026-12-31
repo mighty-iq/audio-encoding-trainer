@@ -142,7 +142,8 @@
         accent: vo.accent, synthetic: vo.src === 'kokoro' || vo.src === 'piper-libritts', natural: !!nat, offsetDb: (c && c.diff) || 0, text: hit.item.text, relaxed: relaxed,
         // R14 (c): a natural recording cannot be crossed (its reader said it once), so after this player's first hearing it
         // could be answered from memory: the learner, plateau, marks and level skip it then (fix3-engine, fix3-game)
-        memoryPossible: nat ? heardBefore(ctx, hit.item.text) : undefined,
+        // 1.3 P8: until its wait is over (items/common.js WAIT: 28 days, doubling); ret = days since the last hearing
+        memoryPossible: nat ? !counts(ctx, hit.item.text) : undefined, ret: nat ? daysSince(ctx, hit.item.text) : undefined,
         leadIn: lead, levelRank: null, maskerWords: [], live: liveInfo, stress: stress, bed: X.bedLog(beds), yardstick: C.yardstick(setting, ctx),
         // where each slot's answer is said in the clip (part, word indices), for meta.offsets after the render
         scoredAt: slots.map(function (sl) { var w = C.wordSpan(hit.clip, sl.answer, hit.item.keys[sl.answer === k1 ? 0 : 1]); return w.length ? [[0, w]] : null; }) }
@@ -169,6 +170,7 @@
     if (!(ctx && ctx.natural === true) && !(breadth >= NATURAL.from && r.next() < NATURAL.p)) return null;
     // a talker block (ctx.voices, B2) keeps its voice: a natural sentence only when that voice is a reader
     if (ctx && Array.isArray(ctx.voices) && ctx.voices.length) { items = items.filter(function (it) { return ctx.voices.indexOf(it.voice) >= 0; }); if (!items.length) return null; }
+    var open = items.filter(function (x) { return counts(ctx, x.text); }); if (open.length) items = open;      // 1.3 P8: those that count first
     var recent = C.recentOf(ctx) || [], fresh = items.filter(function (it) { return recent.indexOf(it.voice) < 0; });
     var it = C.pick(r, fresh.length ? fresh : items), ks = C.sample(r, it.keys, 2).sort(function (a, b) { return a - b; });
     var all = [];
@@ -176,11 +178,10 @@
     var d = C.answerDist(all.map(function (w) { return { w: w }; }), function (o) { return o.w; });
     return { hit: { item: { id: it.id, text: it.text, words: it.words, keys: ks, natural: true }, voice: it.voice, clip: it.clip }, dist: [d, d] };
   }
-  // R14 (c): whether this player has heard the item before in Strange (the A3 record of items heard, learner state `items`)
-  function heardBefore(ctx, text) {
-    var lr = ctx && ctx.learner && ctx.learner.state ? ctx.learner : null, r = lr && lr.state.items && lr.state.items.strange;
-    return !!(r && r.k && typeof r.k[C.itemHash(C.norm(text))] === 'number');
-  }
+  // R14 (c): what this player's record says of a sentence in Strange (the A3 record of items heard, learner state `items`)
+  function seen(ctx, text) { var lr = ctx && ctx.learner && ctx.learner.state ? ctx.learner : null; return lr ? C.itemSeen(lr, 'strange', [C.itemHash(C.norm(text))]) : null; }
+  function counts(ctx, text) { var s = seen(ctx, text); return !s || C.today(ctx.learner) >= C.dueDay(s); }
+  function daysSince(ctx, text) { var s = seen(ctx, text); return s ? Math.max(0, C.today(ctx.learner) - s.d) : null; }
   // setting.live as delivered: the floor, and the pace when the family is 'uneven'
   function liveOut(L, cnd) { var o = C.liveSetting(L); if (cnd.pace) o.pace = { m: cnd.pace }; return o; }
   // Listen-only exposure: words first, then the degraded phrase (text before sound helps: Sohoglu 2014).

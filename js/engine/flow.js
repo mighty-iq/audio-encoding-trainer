@@ -77,6 +77,8 @@
       synth: opts.synth || null, avgS: {}, avgN: {}, recentVoices: [], lastRoom: null, results: [], voices: {}, startIdx: index(lr, ex, lr.ctxKey(ex, !!opts.headphones)), pending: null,
       learn: opts.learn !== false, k: 0, replaced: 0, bad: {}, voided: [], dec: null, partial: false, ended: null };
     if (aim) sc.aim = sc.set.aim = aim;
+    // 1.3 K2: a planned set of Conversation holds only talks that count (P8), so it is as long as they allow
+    if (opts.role && sc.learn && E.items.fresh) { var cnt = E.items.fresh(ex, lr.clock(), { learner: lr, packs: opts.packs }); if (cnt >= 1 && cnt < sc.n) sc.n = cnt; }
     if (sc.kind === 'fresh') sc.fresh = { before: sc.startIdx, daysAway: opts.daysAway || null };
     // the training day the set counts on: the day its sitting started (a sitting across midnight is one day; a pause
     // over 45 minutes starts a new sitting: dose.js; RV11-science L8, RV11-code L4); opts.day (a day key) overrides
@@ -344,6 +346,12 @@
     var recent = ((sc.lr.state.tvoice || {})[sc.ex + '|' + k]) || [];
     if (recent.length) { ctx.avoidVoices = (ctx.avoidVoices || []).concat(recent); ctx.recentVoices = (ctx.recentVoices || []).concat(recent); }
   }
+  // 1.3 P8: what the record keeps of a hearing that memory could use later (meta.memoryPossible is set for such items alone)
+  function heardHow(spec) {
+    var m = (spec && spec.meta) || {}, s = spec.setting || {};
+    if (typeof m.memoryPossible !== 'boolean') return null;
+    return { dated: true, counted: !s.listen && !m.memoryPossible };
+  }
   function answer(sc, spec, response) {
     var lr = sc.lr, ex = sc.ex, res = E.score(spec, response), set = sc.set, A = E.answers;
     // a trial that was skipped or voided is never counted (a late answer after a skip changes nothing)
@@ -359,7 +367,7 @@
     var evT = !!(E.events && E.events.isEvent(spec)), noEv = memo || evT || !!(spec.meta && spec.meta.storm === true);
     if (sc.learn && E.dose && sc.day && E.dose.sit) E.dose.sit(lr, sc.day);
     // A3: the item was heard (a "not there" trial left its sentence out)
-    if (sc.learn && !isCatch && E.items.common && E.items.common.noteItem) E.items.common.noteItem(lr, ex, E.items.common.itemKeyOf(spec));
+    if (sc.learn && !isCatch && E.items.common && E.items.common.noteItem) E.items.common.noteItem(lr, ex, E.items.common.itemKeyOf(spec), undefined, heardHow(spec));
     // A7: a tap faster than this player's own guessing threshold is set aside (not scored; the set goes on)
     if (A && sc.learn && res.mode === 'tap' && !res.again && !res.notThere && !isCatch) {
       var rt = A.rtOf(response), thr = rt === null ? null : A.threshold(lr, ex);
@@ -368,11 +376,18 @@
         sc.aside = (sc.aside || 0) + 1; res.aside = true;
         var say = !sc.fastSaid; sc.fastSaid = true;
         if (E.items.beds) E.items.beds.note(lr, spec.audio, 1 + (res.correct ? 0 : 1));
+        // 1.3: it was heard, so it counts for the day's amount: a day planned at exactly its 40 items would often end at 37 to 39 and
+        // open no stage (measured by the planner's builder: 38 % of such days); accuracy and the learner still leave it out
+        if (E.dose && E.SCHEDULE !== '1.0' && !sc.check) E.dose.note(lr, ex, 's', 1, sc.day);
         set.i++; sc.i++; sc.k = 0; sc.dec = null; sc.pending = null;
         sc.results.push({ prop: res.prop, correct: res.correct, aside: true, rt: rt, foils: [], anchor: !!spec.setting.anchor, warmup: !!spec.setting.warmup, focus: spec.setting.focus, p: spec.meta.decision.p, dials: spec.setting.dials });
         return { result: res, update: null, path: null, done: sc.i >= sc.n, aside: { why: 'fast', rt: rt, threshold: thr, say: say }, listen: sc.listenPlan ? listenDue(sc) : false };
       }
     }
+    // the words an event touched, before the learner reads them (C-07; the shell tags from the render report, sims and a failed
+    // render from the plan's times); a coping action changes the sound that was heard
+    if (evT && !Array.isArray(spec.meta.tags)) E.events.tag(spec, null);
+    if (evT && response && (response.act === 'again' || response.act === 'lean')) res.act = response.act;
     var upd = sc.learn ? lr.update(spec, res) : { updated: [], warmup: false, skipped: 'learn:false' }, pr = null;
     if (A && sc.learn) {
       if (isCatch) { A.noteCatch(lr, ex, !res.correct && !res.again); extra.catch = { correct: res.correct }; }
@@ -393,8 +408,7 @@
     }
     if (sc.mode === 'path' && sc.learn && !isCatch && !noEv && (!E.path.has || E.path.has(ex))) pr = E.path.record(ex, spec, res, lr);
     // 1.2: the event trial's tags (during / after / clear, right/total), coping action, notice and tension (events.js)
-    // (tags from the plan's times when the trial was never annotated from a render report: sims, a failed render)
-    if (evT && !Array.isArray(spec.meta.tags)) E.events.tag(spec, null);
+    if (evT) delete res.act;                                 // events.after says which action counted
     var evx = evT ? E.events.after(sc, spec, res, response) : null;
     if (!evT && E.events && sc.set.ev) E.events.note0(sc, spec, res);
     if (E.scene) E.scene.after(sc, spec, res);          // 1.2: the lead's gain, the retro offset, change and switch costs
@@ -468,7 +482,7 @@
       if (!best) return;
       var t = String((best.meta && best.meta.text) || (best.feedback && best.feedback.text) || '');
       seen[t.toLowerCase()] = 1;
-      items.push({ text: t.replace(/^[“"]|[”"]$/g, ''), audio: best.audio, voice: best.meta.voices ? best.meta.voices[0] : null, cond: sp.setting.cond || null, seed: best.seed || best.setting.seed });
+      items.push({ text: t.replace(/^[“"]|[”"]$/g, ''), audio: best.audio, voice: best.meta.voices ? best.meta.voices[0] : null, cond: sp.setting.cond || null, seed: best.seed || best.setting.seed, how: heardHow(best) });
     });
     var blk = { id: sc.seed + ':L' + sc.blocks.length, ex: sc.ex, items: items, n: items.length, label: 'Listen only', played: 0 };
     sc.blocks.push({ id: blk.id, n: blk.n, played: 0 });
@@ -483,7 +497,7 @@
     if (n && E.dose) { E.dose.note(sc.lr, sc.ex, 'h', n, sc.day); if (sc.day && E.dose.sit) E.dose.sit(sc.lr, sc.day); }
     if (n && E.items.beds) (blk.items || []).slice(rec ? rec.played - n : 0, rec ? rec.played : n).forEach(function (it) { E.items.beds.note(sc.lr, it.audio, 1); });
     // A3: listen-only items were heard with their words
-    if (n && E.items.common && E.items.common.noteItem) (blk.items || []).slice(rec ? rec.played - n : 0, rec ? rec.played : n).forEach(function (it) { if (it.text) E.items.common.noteItem(sc.lr, sc.ex, E.items.common.norm(it.text)); });
+    if (n && E.items.common && E.items.common.noteItem) (blk.items || []).slice(rec ? rec.played - n : 0, rec ? rec.played : n).forEach(function (it) { if (it.text) E.items.common.noteItem(sc.lr, sc.ex, E.items.common.norm(it.text), undefined, it.how || null); });
     sc.heardN = (sc.heardN || 0) + n;
     return n;
   }
