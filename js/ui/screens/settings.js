@@ -1,21 +1,24 @@
-/* Screen 'settings' — mode (with when each is right), session length, answering by tapping (1.1 M4), sound (volume setup, headphones),
+/* Screen 'settings' — mode (with when each is right), Challenge (1.3 P7), the way to My mix, session length, answering by tapping (1.1 M4), sound (volume setup, headphones),
    theme, nickname, Earshot as an app (js/ui/screens/install.js), playtest, and the data section (js/ui/screens/settings-data.js). */
 (function (ES, win) {
   'use strict';
   var U = ES.core.util;
+  // the words follow CONTRACTS-v1.3 §2.7: no dial, trial or stage on a screen; Edge is explained where it is chosen
   var MODES = [
-    ['edge', 'Edge', 'Tracks your edge on every dial and pushes one at a time to it, the rest just below. No setup.', 'Right for almost everyone; it is the default.'],
-    // RV11b-code H2b (fix4-engine): an exercise without Path steps (Conversation) plays at your edge in Path mode too
-    ['path', 'Path', 'Venues in order: one condition at a time, then mixed. Conversation, which has no Path, plays at your edge.', 'Right for beginners, for clear goals, or when mixing feels confusing.'],
-    ['variety', 'Variety', 'A new talker, room or voice type on almost every trial.', 'Right after a plateau, or when you already do well and want breadth.'],
-    ['focus', 'Focus', 'Spends 60 % of the time on your hardest situation.', 'Right when one situation bothers you most.'],
-    ['free', 'Free', 'Pick one exercise and set its dials yourself; a coach line shows your current edge on each.', 'Right when you want to explore.'],
+    ['edge', 'Edge', 'Keeps you at the edge of what you can hear: one thing at a time gets as hard as you can manage, the rest stays easy to follow.', 'Right for almost everyone.'],
+    // RV11b-code H2b (fix4-engine): an exercise without Path steps (Conversation) plays as in Edge in Path mode too
+    ['path', 'Path', 'Venues in order: one difficulty at a time, then mixed. Conversation has no Path and plays as in Edge.', 'Right for beginners, for clear goals, or when mixing feels confusing.'],
+    ['variety', 'Variety', 'A new voice, room or kind of speech almost every time.', 'Right when you stopped getting better, or when you do well and want more kinds of listening.'],
+    ['focus', 'Focus', 'Your hardest situation leads about every other day.', 'Right when one situation bothers you most.'],
+    ['free', 'Free', 'You pick one exercise and set how loud, how far or how many voices yourself.', 'Right when you want to explore.'],
     // 1.2 E2 (game12, requests 2026-12-10 23:20 UTC): Storm, opt-in; the engine plays it only past an exercise's first variety stage
     // RV12-claims C12-29 (places switch in Crowd, Far, Strange voices and Repair), RV12-play M3 (each exercise after its week)
-    ['storm', 'Storm', 'Everything at once, mixed at random: the crowd swells, voices join, and in Crowd, Far, Strange voices and Repair the place switches. Each exercise joins after its first week, once past its first stage of variety (until then it plays as Edge). Never moves your levels.', 'Right when the normal sets feel settled and you want everything at once.']
+    ['storm', 'Storm', 'Everything at once, mixed at random: the crowd swells, voices join, and in Crowd, Far, Strange voices and Repair the place changes. Each exercise joins after its first week, once it mixes its difficulties; until then it plays as in Edge. Never moves your levels.', 'Right when the normal sets feel settled.']
   ];
-  var LENGTHS = [10, 15, 20, 30];
+  var HARD_IN = ['edge', 'variety', 'focus'];          // the modes that Hard has a say in (K21)
 
+  /** K11: the lengths and the default come from the planner, the one place that knows them. */
+  function minutesOf() { var P = ES.engine && ES.engine.planner; return (P && P.MINUTES) || { def: 20, choices: [20] }; }
   function prof() { return ES.core.store.peek('profile'); }
   function setSetting(k, v) { ES.core.store.update('profile', function (r) { r.settings = r.settings || {}; r.settings[k] = v; }); }
   function applyTheme() { if (ES.app && ES.app.applyTheme) ES.app.applyTheme(); }
@@ -67,23 +70,33 @@
     var L = ES.lab, c = null;
     try { c = L && typeof L.context === 'function' ? L.context() : null; } catch (e) { c = null; }
     var R = L && L.records, pick = R && typeof R.focus === 'function' ? R.focus() : null;
-    return { has: !!(c && c.weakest), name: c && c.weakest && L.probes[c.weakest] ? L.probes[c.weakest].name : '', pick: !!pick, ok: !!(R && L.probes) };
+    return { has: !!(c && c.weakest), probe: c && c.weakest || null, name: c && c.weakest && L.probes[c.weakest] ? L.probes[c.weakest].name : '', pick: !!pick, ok: !!(R && L.probes) };
   }
   function focusRow() {
     var t = focusTarget();
     if (!t.ok) return null;
     var text = t.has ? t.name + (t.pick ? ' (your pick)' : ' (furthest below our starting guesses)')
       : 'No target yet: choose one, or run a Lab check-in. Until then Focus trains like Edge.';
+    var off = focusOff();
     return U.el('div', { class: 'row focus-aim', 'data-focus-aim': t.has ? 'set' : 'none' }, [
-      U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Focus aims at'), U.el('span', { class: 'hint' }, text)]),
+      U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Focus aims at'), U.el('span', { class: 'hint' }, text),
+        off ? U.el('span', { class: 'hint', 'data-focus-off': off }, ES.ui.sessionInfo.exInfo(off).name + ' is Off in your mix. Until it is on, Focus trains like Edge.') : null]),
+      off ? ES.ui.button('Turn on ' + ES.ui.sessionInfo.exInfo(off).name, { small: true, attrs: { 'data-focus-on': off }, onClick: function () { ES.ui.mix.change(off, 'on').then(function () { ES.core.router.refresh(); }); } }) : null,
       ES.ui.button('Choose', { small: true, attrs: { 'data-focus-choose': '' }, onClick: chooseFocus })]);
+  }
+  /** K44: the exercise behind Focus's target when it is Off in the mix, else null. */
+  function focusOff() {
+    try {
+      var o = ES.ui.sessionInfo.planOptions(), t = ES.engine.controller.targetOf(o.lab, o.headphones);
+      return t && ES.engine.mix.state(o.mix, t.ex) === 'off' ? t.ex : null;
+    } catch (e) { return null; }
   }
   function chooseFocus() {
     var L = ES.lab, R = L.records, cur = R.focus() || '';
     var opts = [{ id: '', label: 'Automatic: the check-in where you sit furthest below our starting guess' }].concat((L.probeOrder || Object.keys(L.probes))
       .filter(function (id) { return id !== 'diary' && L.probes[id]; }).map(function (id) { return { id: id, label: L.probes[id].name + (L.probes[id].short ? ' — ' + L.probes[id].short : '') }; }));
     ES.ui.sheet({ title: 'Which situation bothers you most?', body: function (b) {
-      b.appendChild(U.el('p', { class: 'hint' }, 'Focus mode spends 60\u00a0% of training on the exercise behind this check-in.'));
+      b.appendChild(U.el('p', { class: 'hint' }, 'In Focus mode the exercise behind this check-in leads about every other day.'));
       opts.forEach(function (o) {
         var inp = U.el('input', { type: 'radio', name: 'focus-aim', value: o.id, 'data-focus-opt': o.id || 'auto' });
         inp.checked = cur === o.id;
@@ -91,6 +104,26 @@
         b.appendChild(U.el('label', { class: 'mode' }, [inp, U.el('span', { class: 'mode-text' }, o.label)]));
       });
     }, actions: [{ label: 'Done', kind: 'primary' }], onClose: function () { var c = ES.core.router.current(); if (c && c.name === 'settings') ES.core.router.refresh(); } });
+  }
+  /** P7: Normal or Hard, with the engine's own numbers. Hard has no say in Path, Free and Storm (K21). */
+  function challengeRow(s) {
+    var C = ES.engine && ES.engine.challenge, T = ES.engine && ES.engine.model;
+    if (!C || !C.HARD) return null;
+    var pct = function (x) { return Math.round(x * 100) + ' %'; };
+    var normal = T && typeof T.target === 'number' ? T.target : 0.72;
+    return U.el('div', { class: 'row row-tall' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Challenge'),
+      U.el('span', { class: 'hint', 'data-challenge-text': '' }, 'How often you get it right at your limit. Normal: about ' + pct(normal) + '. Hard: about ' + pct(C.HARD.target) + ', with fewer easy ones in between. When fewer than half go right, the next set plays Normal and says so.'),
+      U.el('span', { class: 'hint' }, 'Hard works in ' + listing(HARD_IN.map(function (id) { return MODES.filter(function (m) { return m[0] === id; })[0][1]; })) + '.')]),
+      seg('Challenge', [['normal', 'Normal'], ['hard', 'Hard']], s.challenge === 'hard' ? 'hard' : 'normal', function (v) {
+        ES.core.store.update('profile', function (r) { r.settings = r.settings || {}; if (v === 'hard') r.settings.challenge = 'hard'; else delete r.settings.challenge; }); })]);
+  }
+  function listing(xs) { return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; }
+  /** The way to the mix, with what it says now. */
+  function mixRow() {
+    var X = ES.ui.mix;
+    if (!X || !X.ready()) return null;
+    return U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'My mix'), U.el('span', { class: 'hint', 'data-mix-text': '' }, X.goalText())]),
+      ES.ui.button('Open', { small: true, go: 'exercises', attrs: { 'data-open-mix': '' } })]);
   }
   function headphones(s) {
     var r = s.hpCheck && s.hpCheck.result;
@@ -106,9 +139,9 @@
             if (h && h.closed) h.closed.then(function () { var c = ES.core.router.current(); if (c && c.name === 'settings') ES.core.router.refresh(); });
             return;
           }
-          ES.ui.sheet({ title: 'Headphone check', body: 'The headphone check is not available in this view. Everything except the 3D-direction dials works on a phone speaker; those dials wait for headphones.', actions: [{ label: 'OK', kind: 'primary' }] });
+          ES.ui.sheet({ title: 'Headphone check', body: 'The headphone check is not available in this view. Everything works on a phone speaker except voices from the side, which wait for headphones.', actions: [{ label: 'OK', kind: 'primary' }] });
         } })]),
-      toggle('I am wearing headphones', 'Skips the check and unlocks the direction dials; turn it off when you use a speaker.', !!s.headphones, function (on) {
+      toggle('I am wearing headphones', 'Skips the check and brings voices from the side. Turn it off when you use a speaker.', !!s.headphones, function (on) {
         ES.core.store.update('profile', function (r) { r.settings.headphones = on; r.settings.hpCheck = on ? { at: Date.now(), result: 'manual' } : null; });
         line.textContent = on ? 'You said you wear headphones (check skipped).' : 'Not checked yet.';
       }, { key: 'headphones' })
@@ -163,20 +196,24 @@
     root.appendChild(U.el('div', { class: 'wrap settings' }, [
       ES.ui.w.header({ back: true, title: 'Settings', settings: false }),
       U.el('h1', { class: 'sr-only' }, 'Settings'),
-      section('Training', modeList(s.mode || 'edge').concat([
-        U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Session length'), U.el('span', { class: 'hint' }, 'Minutes of listening per session.')]),
-          seg('Session length', LENGTHS.map(function (n) { return [n, n + ' min']; }), s.sessionMin || 15, function (v) { setSetting('sessionMin', v); })]),
+      section('Training', [
+        mixRow(),
+        U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Session length'), U.el('span', { class: 'hint' }, 'Real minutes, with the answers and replays in between.')]),
+          seg('Session length', minutesOf().choices.map(function (n) { return [n, n + ' min']; }), s.sessionMin || minutesOf().def, function (v) { setSetting('sessionMin', v); })]),
+        challengeRow(s),
+        U.el('strong', { class: 'set-label' }, 'Mode')
+      ].concat(modeList(s.mode || 'edge'), [
         // 1.1 M4 (plan A4): typed rounds keep their field; this adds a "Tap instead" link to them
         toggle('Answer by tapping', 'Rounds that ask you to type what you heard get a Tap instead link, to pick from the options. A typed answer can’t be guessed from a list; turn this on if typing is hard for you.',
           !!s.answerTap, function (on) { setSetting('answerTap', on); }, { key: 'answerTap' }),
         // fix3-ui (RV11-a11y M5, FRESH-A L9): no moving on by itself after a right answer; for screen readers and slow reading
-        toggle('Wait for me after each answer', 'After a right answer the next trial starts only when you tap Next. Handy with a screen reader, or to read the feedback at your pace.',
+        toggle('Wait for me after each answer', 'After a right answer the next one starts only when you tap Next. Handy with a screen reader, or to read the feedback at your pace.',
           !!s.waitNext, function (on) { setSetting('waitNext', on); }, { key: 'waitNext' })
       ]), 'training'),
       surpriseRow(),
       section('Sound', [
         U.el('div', { class: 'row' }, [U.el('span', { class: 'row-text' }, [U.el('strong', null, 'Comfortable level'),
-          U.el('span', { class: 'hint' }, s.volumeSet ? 'Set on ' + U.dayKey(s.volumeSet) + '. Every trial except Seek’s live search plays at this level.' : 'Not set yet. Takes 20 seconds.')]),
+          U.el('span', { class: 'hint' }, s.volumeSet ? 'Set on ' + U.dayKey(s.volumeSet) + '. Everything except Seek’s live search plays at this level.' : 'Not set yet. Takes 20 seconds.')]),
           ES.ui.button('Set level', { small: true, go: 'volume' })])
       ].concat(headphones(s), ownVoices()), 'sound'),
       section('Display', [
@@ -198,6 +235,6 @@
     ]));
   }
 
-  ES.ui.settingsParts = { section: section, seg: seg, toggle: toggle, MODES: MODES, LENGTHS: LENGTHS, focusTarget: focusTarget };
+  ES.ui.settingsParts = { section: section, seg: seg, toggle: toggle, MODES: MODES, focusTarget: focusTarget };
   if (!ES.ui.screens.settings) ES.ui.screens.settings = { mount: mount, unmount: function () { if (offSaved) { offSaved(); offSaved = null; } } };
 })(window.ES, window);
