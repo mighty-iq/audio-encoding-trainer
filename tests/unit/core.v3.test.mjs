@@ -39,7 +39,7 @@ function records12(ES) {
 export const tests = {
   'v3 defaults: surprises off for a new player, every kind on, scene changes on; versions as the contract says'(ES, assert) {
     const SC = ES.core.storeSchema, p = SC.defaultRecord('profile');
-    assert.equal(p.v, 2);
+    assert.equal(p.v, SC.current('profile'));
     assert.deepEqual(p.settings.surprise, { mode: 'off', at: 0, kinds: on(KINDS), myCall: '', sampleAt: 0, briefedAt: 0, unlocked: {}, stops: [] });
     assert.deepEqual(p.settings.changes, on(['swell', 'join', 'walk']));
     assert.deepEqual(SC.V3.SURPRISE_KINDS, KINDS, 'the kinds of CONTRACTS-v1.2 §2.4');
@@ -65,20 +65,21 @@ export const tests = {
       }
     }
     const p = ES.core.store.get('profile'), p1 = recOf('profile');
-    for (const f of Object.keys(p1.settings)) assert.deepEqual(p.settings[f], p1.settings[f], 'settings.' + f + ' kept');
+    assert.equal(p1.settings.sessionMin, 15); assert.equal(p.settings.sessionMin, 20, 'its 15 minutes keep their length under the real name (store v4)');
+    for (const f of Object.keys(p1.settings).filter((x) => x !== 'sessionMin')) assert.deepEqual(p.settings[f], p1.settings[f], 'settings.' + f + ' kept');
     assert.equal(p.settings.answerTap, true, 'a 1.1 field the schema does not declare passes through');
     assert.equal(p.settings.surprise.mode, 'off', 'surprises off for an existing player');
     assert.deepEqual(p.settings.surprise.kinds, on(KINDS));
     assert.ok(ES.core.store.get('trials').rows.length > 0 && ES.core.store.get('log').sessions[0].sets.length === 3, 'the session and its rows');
     for (const [k, v] of Object.entries(SAVE)) assert.equal(st.getItem(k), v, k + ' is not rewritten on load');
   },
-  async 'the first write stores the v3 versions and keeps every 1.1 field'(ES0, assert, env) {
+  async 'the first write stores the current versions and keeps every 1.1 field'(ES0, assert, env) {
     const { st, ES } = load(env, SAVE);
     await ES.core.store.init();
     assert.equal(ES.core.store.update('profile', (p) => { p.settings.surprise.mode = 'soft'; p.settings.surprise.at = 5; }), true);
     assert.equal(ES.core.store.update('trials', (r) => { r.rows.push([Date.now(), 'crowd', 'tmr', 1, 1, 1, 0]); }), true);
     const pr = JSON.parse(st.getItem(P + 'profile')).rec, tr = JSON.parse(st.getItem(P + 'trials')).rec;
-    assert.equal(pr.v, 2); assert.equal(tr.v, 3);
+    assert.equal(pr.v, ES.core.storeSchema.current('profile')); assert.equal(tr.v, ES.core.storeSchema.current('trials'));
     assert.equal(pr.settings.surprise.mode, 'soft');
     assert.equal(pr.nickname, recOf('profile').nickname);
     assert.deepEqual(tr.rows.slice(0, -1), recOf('trials').rows, 'the 1.1 rows as they were (a column they lack reads as null)');

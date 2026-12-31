@@ -21,7 +21,7 @@
 (function (ES) {
   'use strict';
   var U = ES.core.util, SC = ES.core.storeSchema;
-  var REACHED = 80, STAGES = ['blocked', 'runs', 'random'], NONE = { n: 0, at: 0 };      // 80: two training days (stage.js GATE)
+  var REACHED = 40, STAGES = ['blocked', 'runs', 'random'], NONE = { n: 0, at: 0 };      // 40: one training day (stage.js GATE, 1.3 P4)
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function num(x) { x = +x; return isFinite(x) ? x : 0; }
   function obj(x) { return U.isObj(x) ? x : {}; }

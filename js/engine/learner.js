@@ -168,7 +168,8 @@
   function str(x) { return typeof x === 'string' ? x : ''; }
   function nn(x) { return num(x) && x >= 0 ? x : 0; }
   // 3 (Earshot 1.2, store v3): the ev, scn and evb maps; a v2 record loads as it is (they start empty)
-  var VERSION = 3;
+  // 4 (Earshot 1.3, store v4): items carry d and c for Conversation and Strange voices; a v3 record loads as it is
+  var VERSION = 4;
   function create(initial, clock) {
     var self = {};
     self.clock = clock || function () { return Date.now(); };

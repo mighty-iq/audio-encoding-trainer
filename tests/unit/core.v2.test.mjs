@@ -9,11 +9,12 @@ const SAVES = { '1.0.0': SAVE_100, 'engine 1.0.0': SAVE_ENGINE10, '1.0.1': SAVE_
 const V1_LEARNER = ['dials', 'breadth', 'recent', 'edge', 'cond', 'path', 'best', 'plat', 'cast', 'n', 'seed'];
 const V2_MAPS = ['days', 'stage', 'sched', 'lvl', 'live', 'mast', 'cseen', 'tvoice', 'bday', 'unlock', 'v1days'];
 // store v3 (1.2) raised the versions again; these tests check that 1.0 saves still load, at whatever is current
-const SC3 = (k) => ({ learner: 3, log: 3, trials: 3, profile: 2 })[k] || 1;
-/** A record as an earlier release stored it: the current one without what store v3 added (the profile's 1.2 settings). */
+const SC3 = (k) => ({ learner: 4, log: 4, trials: 4, profile: 3 })[k] || 1;
+/** A record as an earlier release stored it: the current one without what store v3 and v4 added (the profile's 1.2 settings;
+    1.3: the mix, and session lengths in real minutes: 15 became 20). */
 function asStored(ES, key) {
   const r = ES.core.store.get(key);
-  if (key === 'profile') { r.v = 1; delete r.settings.surprise; delete r.settings.changes; }
+  if (key === 'profile') { r.v = 1; delete r.settings.surprise; delete r.settings.changes; delete r.settings.mix; if (r.settings.sessionMin === 20) r.settings.sessionMin = 15; }
   return r;
 }
 const recOf = (save, k) => save['earshot.v1.' + k] ? JSON.parse(save['earshot.v1.' + k]).rec : null;
@@ -33,12 +34,12 @@ function daysOf(log) {
 }
 
 export const tests = {
-  'schema versions (store v3, 1.2): learner, log and trials 3, profile 2; the other core records stay 1'(ES, assert) {
+  'schema versions (store v4, 1.3): learner, log and trials 4, profile 3; the other core records stay 1'(ES, assert) {
     const SC = ES.core.storeSchema;
-    for (const k of ['learner', 'log', 'trials']) assert.equal(SC.current(k), 3, k);
-    assert.equal(SC.current('profile'), 2, 'profile');
+    for (const k of ['learner', 'log', 'trials']) assert.equal(SC.current(k), 4, k);
+    assert.equal(SC.current('profile'), 3, 'profile');
     for (const k of ['lab', 'diary', 'missions', 'session', 'playtest', 'pressure', 'wild']) assert.equal(SC.current(k), 1, k);
-    assert.equal(SC.migrate('learner', { v: 4 }).newer, true, 'a record from a newer schema is flagged');
+    assert.equal(SC.migrate('learner', { v: 5 }).newer, true, 'a record from a newer schema is flagged');
   },
   async 'each earlier save loads without loss: v1 fields as written, v2 additions on top, storage not rewritten'(ES0, assert, env) {
     assert.ok(SAVE_101, 'the 1.0.1 fixture exists (tests/e2e/make_save101.py)');
