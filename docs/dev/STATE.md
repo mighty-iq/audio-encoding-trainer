@@ -1,9 +1,9 @@
 # STATE (rewritten at every milestone; under 100 lines; times UTC)
 
-Updated: 2026-12-31 10:34 UTC
+Updated: 2026-12-31 12:11 UTC
 
 ## Phase
-**1.3, phase 1 (research and plan).** Two aims lead it: progress that comes faster where it is slow today, and a mix of
+**1.3, phase 2 (build).** Plan and contracts are checked and corrected. Two aims lead it: progress that comes faster where it is slow today, and a mix of
 exercises that the player chooses. Then the backlog (docs/dev/PLAN-v1.3-backlog.md) and what the ideas round brings.
 The rules of 24 December 2026 (reviews per step, fixes that must not create new problems, docs/dev/USAGE.md) hold for all
 of 1.3; nothing of the older way is mixed in. The rule "Easy to understand" (31 December 2026) is taken in as part U of the plan.
@@ -16,11 +16,9 @@ Unless it is released on its own first, 1.2.1 ships inside 1.3. What it holds: S
 rebuild the guide; fast-forward `main`; check the live About (1.2.1) and `?app`; the post docs/dev/announcement-1.2.1.md.
 
 ## In progress
-- Done: ideas for progress and for the mix (their decisions are in the plan), R23, R24, R25, the plan draft docs/dev/PLAN-v1.3.md, the
-  contracts draft docs/dev/CONTRACTS-v1.3.md, the fixture tests/unit/identity-1.2.1.json (what is the same for everyone, made
-  from 1.2.1's code), C-18.
-- Running: the speed study (docs/research/v1.3/R22-speed.md, tests/sim/speed.mjs; worktree in /tmp) and the plan check
-  (docs/dev/reviews/RV13-plan.md). Both stopped once at a usage limit and were resumed from where they were.
+- M2, M3, M4 in parallel, one worktree each in /tmp: engine13 (`w13-engine13`), planner13 (`w13-planner13`), game13 (`w13-game13`). Their notes
+  are outside the repository. The lead does store v4 (CONTRACTS-v1.3 section 4) on `build`, then merges it into the three branches.
+- Local branches only: after a lost container the builders' work is gone unless it was merged, so merge often.
 
 ## Last verified
 - f309c03 (release commit, clean worktree): unit 674/674 with --release; pwa.py 70/70, pwa_install 275/275, pwa_upgrade 10/10,
@@ -32,10 +30,9 @@ rebuild the guide; fast-forward `main`; check the live About (1.2.1) and `?app`;
   from 1.2.0 how the surprises sound.
 
 ## Next three steps
-1. Correct the plan from the check and from R22's last numbers (session minutes, amount 60 or 40, rung bound), log DECISIONS,
-   send the plan message, go on without waiting.
-2. Check of the contracts by a reviewer who did not write them; then engine13, planner13 and game13 in their own worktrees.
-3. The screens (ui13a, ui13b), the first playable test build.
+1. Store v4 with the saves of 1.2.0 and 1.2.1; merge into the builders' branches.
+2. Merge the three interfaces, start ui13a and ui13b; checks 1 to 12 on the merged tree.
+3. The first playable test build with playtest mode.
 
 ## Rules that outlive the release
 - The offline file leaves out the web-only packs (conversation2, music, scenes, rooms2) and says so; size warning 32.0 MB.

@@ -332,3 +332,6 @@
 - 2026-12-31 10:45 UTC — (plan 1.3) Cut: Callback (no source, cannot show a change, collides with the rule on heard talks) and Tune in (six words at each end of a set are too few).
 - 2026-12-31 10:45 UTC — (plan 1.3) A Challenge switch Normal/Hard without any claim about learning; its guard acts below half of 30 hard answers.
 - 2026-12-31 10:45 UTC — (plan 1.3) No third other voice while places switch: it doubled weak players' too-hard answers in Crowd's first days (42 %) and R20 V5 stands.
+- 2026-12-31 12:11 UTC — (contracts 1.3) The 45 points of RV13-contracts are adopted with the wording given there; R14 (c), R16 and the event rule of CONTRACTS-v1.2 2.2 are amended by K22.
+- 2026-12-31 12:11 UTC — (plan 1.3, K41) Not in 1.3 from the backlog: C-01, C-02 and C-04 (new sounds), C-06 (test comfort), C-09 (Conversation's surprises), C-11 and C-16 (rare, harmless).
+- 2026-12-31 12:11 UTC — (plan 1.3, K41) P4 lets a stage open after one training day where R7 and R10 argued for two: the night between stays, the level must hold, and simulation shows a week less of waiting. P1c lets go of the spatial dial once it is at its end; a beginner still starts with it alone.

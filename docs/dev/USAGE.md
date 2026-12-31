@@ -12,3 +12,4 @@ same version did not have. Tokens as the harness reports them when the agent sto
 | 2026-12-30 | 1.3 papers: self-controlled practice, adaptive or self-chosen, chosen difficulty (R24) | Opus | high | 122k | 3 papers, 2 in full | – | – | – |
 | 2026-12-31 | 1.3 speed study A (R22, speed.mjs); interrupted twice, tokens of the last run | Opus | max | 513k | engine, planner, level rule | 6 faults | 6 | – |
 | 2026-12-31 | 1.3 plan check (RV13-plan), tokens of the last run | Fable | max | 273k | plan, contracts draft | 34 | 7 | – |
+| 2026-12-31 | 1.3 check of the contracts (RV13-contracts) | Fable | max | 714k | contracts, plan, store, planner, game rule | 45 | 8 | – |

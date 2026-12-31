@@ -154,3 +154,22 @@ From the top; the first that applies wins.
 - With the empty mix and Normal pace: the exercises a plan can hold, their order rules (A B A B, the main one first) and the overnight check.
 - What the level counted in 1.2.1 stays counted.
 - The listening level, the event rules of 1.2 and every safety rule.
+
+## 4. Rulings after the check (binding, 2026-12-31 12:11 UTC)
+docs/dev/reviews/RV13-contracts.md lists 45 points, K1 to K45. **The wording in its last column is adopted for every one of them and wins over
+the sections above.** Read the rows that name your files before you start. The ones that change most:
+- K1 `pushed` is the list of dials; `push` keeps its old meaning. K21 the setting, option and field are `challenge`; `E.challenge`, not `E.pace`.
+- K2 a Conversation set holds only talks that count, at most 10; under 5 it gives its place away, under More too.
+- K4, K28 the session's entry carries `lead`, `mix`, `minutes`, `plan: 1`; the seed counts planned sessions only and never the skips.
+- K5 one `ES.ui.sessionInfo.planOptions()` for Home and Start; the shell passes no `rng`.
+- K6 the guard is the mean of the 20 kept shares below 0.50. K7 `marks.firstWeek` keeps the week for everything but rungs and masteries.
+- K8 no Aim for Seek. K9 the second dial respects the cap of the first two days. K10 the warm-up rule holds for planned, by-hand and aimed sets.
+- K12, K13 owners: js/ex/** and js/ui/today.js to ui13b; js/engine/{migrate,wild,packs,composure}.js, `secPerTrial`, the surprise rule of X6 and
+  the plateau's levers under the mix to engine13; js/ui/surprise.js and js/game/ui-home.js to ui13a. A file nobody owns is the lead's.
+- K14 the ladders are `fineLadders` of tests/sim/speed.mjs, Echo's and Conversation's noise dial at 5 dB.
+- K23 "at most one prior SD" in P3 is dropped unless check 5 holds with it. Check 17 belongs to M4. After merging, the lead runs 1 to 12 again.
+- K33 both screen builders start when all three interfaces are merged. K36 requests go to the shared notes file.
+
+**Store v4 is the lead's work** (K3, K11, K24, K39, K40): versions profile 3, learner 4, log 4, trials 4, game 7, including the one-line
+constants in js/engine/learner.js and js/game/migrate.js; `mergeItems` with `d` and `c`; the log's compaction; the change of session lengths; the
+saves of 1.2.0 and 1.2.1. It reaches the builders by a merge the lead announces in the shared notes file.
