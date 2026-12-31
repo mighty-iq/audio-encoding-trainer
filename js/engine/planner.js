@@ -46,8 +46,9 @@
   var DAY = 86400000;
   /** Session lengths in real minutes (K11): the one place the default and the choices are read from. 20 minutes hold what
       1.2's "15" held (R22 §2.3: at 15 real minutes players would get on more slowly than in 1.2); lengths stored by 1.2
-      are converted by the store's step to 1.3 (js/core/store-merge.js realMinutes). */
-  var MINUTES = { def: 20, choices: [10, 15, 20, 25, 40] };
+      are converted by the store's step to 1.3 (js/core/store-merge.js realMinutes). No longer choice: three exercises of
+      40 answers, the most a session holds, take about 24 minutes, so 40 would promise what is not played. */
+  var MINUTES = { def: 20, choices: [10, 15, 20, 25] };
   var P = {
     AWAY: 2,             // days without a session before the gentle opening set (1.0)
     NIGHT: 2,            // the overnight check reaches back at most this many days
