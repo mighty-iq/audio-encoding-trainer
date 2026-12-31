@@ -189,7 +189,9 @@
   // ---- set start: gates, widening, live kinds, the headphone rule, talker blocks, difficulty-or-variety
   /** Called by flow.start for scheduled sets (Edge, Focus, Variety; learn:true; not Path or Free). Sets sc.set.sched. */
   function begin(sc) {
-    if (!v11() || !sc.learn || sc.mode === 'path' || sc.mode === 'free' || !E.dose) return null;
+    // 1.3 S4: an aimed set has no schedule: no stage, no variety, no changes or surprises, and the day's one look at the
+    // gates stays for the exercise's first other set (CONTRACTS-v1.3 2.3, K17); its answers count into the day's amount
+    if (!v11() || !sc.learn || sc.aim || sc.mode === 'path' || sc.mode === 'free' || !E.dose) return null;
     var lr = sc.lr, ex = sc.ex, ck = lr.ctxKey(ex, sc.headphones), t = lr.clock(), today = sc.day || dayOf(lr, t), st = lr.state, set = sc.set;
     var rec = record(lr, ex, ck, 'focus'), first = roll(rec, today);
     var prev = (st.sched = st.sched || {})[ck] || {}, mayWiden = prev.push !== 'variety' || newer(prev.d, today), rises = [], notes = [];

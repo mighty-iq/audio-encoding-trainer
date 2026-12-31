@@ -10,7 +10,10 @@
    included) eases the other dials, then the focus dial, to their easiest levels; only where even those are predicted
    below it is a trial planned there (a dial whose estimate says its easiest level is beyond the edge gets the focus now
    and then, to correct that estimate): about 0.5 % of trials in the Edge sims (fix round 4). Typed answers and six
-   options are played only where the easiest plan with them clears the floor (answers.setFormat, room() below). */
+   options are played only where the easiest plan with them clears the floor (answers.setFormat, room() below).
+   1.3 (docs/dev/CONTRACTS-v1.3.md 2.3): a set may carry `hard` (Challenge: Hard, CHALLENGE below), `aim` (every scored
+   trial at one chosen step of one dial, the other dials at comfort, no easy trials) and `warm` (how many warm-ups its
+   length allows; flow.js). */
 (function (root) {
   'use strict';
   var ES = root.ES = root.ES || {};
@@ -26,8 +29,20 @@
     open: { ex: 'crowd', dial: 'tmr' }, space: { ex: 'crowd', dial: 'space', headphones: true } };
   var FAMILY_ORDER = ['accent', 'fast', 'phone', 'muffled', 'whisper', 'vocoded'];
 
+  /* 1.3 P7 Challenge (PLAN-v1.3; R23 statement 5: no study found one best success rate for listening, so Hard is a choice
+     and never the default). Hard plans at 0.65 instead of 0.72 and never under 0.60, with an easy trial after 5 or 6 edge
+     trials instead of 3 or 4 (an easy trial after two misses stays). guard(lr, ex): 'normal' when the exercise's last edge
+     answers (the 20 the record keeps, shares of words right) are on average below one half, else 'hard'; at Hard's own
+     target chance trips it in about 4 % of windows (docs/dev/reviews/RV13-contracts.md K6). */
+  var CHALLENGE = { HARD: { target: 0.65, floor: 0.60, gap: [5, 6] }, GUARD: { n: 20, below: 0.5 } };
+  function guard(lr0, ex) {
+    var a = ((E.lrOf(lr0).state.edge || {})[ex] || []).slice(-CHALLENGE.GUARD.n);
+    return a.length >= CHALLENGE.GUARD.n && a.reduce(function (t, x) { return t + x; }, 0) / a.length < CHALLENGE.GUARD.below ? 'normal' : 'hard';
+  }
   function M() { return E.model; }
   function lrOf(ctx) { return E.lrOf(ctx && ctx.learner); }
+  // edge trials between two easy ones: 3 or 4 (Hard: 5 or 6), u in [0, 1)
+  function gapOf(set, u) { var g = set && Array.isArray(set.gap) ? set.gap : [3, 4]; return u < 0.5 ? g[0] : g[1]; }
   function rnd(ctx) { return (ctx && ctx.rng) || ES.core.rng('controller'); }
 
   // Posterior cache for one decision (posteriors do not change while a trial is planned).
@@ -240,6 +255,8 @@
     m.kind = (raw && raw.kind) || m.kind || 'normal'; m.hint = (raw && raw.hint) || m.hint || null;
     m.pin = (raw && raw.pin) || null; m.focus = raw && typeof raw.focus === 'string' ? raw.focus : null;
     m.family = raw && typeof raw.family === 'string' ? raw.family : null;
+    m.aim = (raw && raw.aim) || null; m.hard = !!(raw && raw.hard);
+    if (raw && typeof raw.warm === 'number') m.warm = raw.warm;
     return m;
   }
   function effBreadth(lr, ex, mode, ctx) {
@@ -263,15 +280,17 @@
     if (mode === 'storm' || mode === 'wild') mode = 'edge';
     if (mode === 'focus' && !hasTarget(ctx.lab, !!ctx.headphones)) mode = 'edge';
     var set = setView(ctx, lr, ex), meta = E.dialMeta[ex] || {};
+    if (set.hard) md = Object.assign({}, md, { target: CHALLENGE.HARD.target, floor: CHALLENGE.HARD.floor });    // 1.3 P7
     // Path's staged steps run normal sets; a venue set (pins, focus dial or family) keeps its condition at the edge, and
     // so does an exercise without a path (Conversation: path.has; RV11b-code H2b)
     if (mode === 'path' && E.path && E.path.next && !pinnedSet(set) && (!E.path.has || E.path.has(ex))) return label(ex, E.path.next(ex, ctx), set);
     var ck = lr.ctxKey(ex, !!ctx.headphones), zs = lr.zStar(ex, ck), breadth = effBreadth(lr, ex, mode, ctx);
-    var family = meta.families ? runFamily(ex, { learner: lr, rng: rng, set: set, breadth: breadth, family: ctx.family, lab: ctx.lab }, mode) : null;
+    var aimed = set.aim ? E.dialDef(ex, set.aim.dial) : null;
+    var family = !meta.families ? null : aimed && aimed.family ? aimed.family : runFamily(ex, { learner: lr, rng: rng, set: set, breadth: breadth, family: ctx.family, lab: ctx.lab }, mode);
     var out0 = decide(ex, ctx, lr, rng, md, set, mode, meta, ck, zs, family);
     out0.dials = dlv(ex, out0.dials);      // the plan names what will be played (p was computed for it in pAt)
     out0.breadth = breadth;
-    if (out0.anchor) { set.lastAnchor = set.i || 0; set.anchorGap = 3 + (rng.next() < 0.5 ? 0 : 1); }
+    if (out0.anchor) { set.lastAnchor = set.i || 0; set.anchorGap = gapOf(set, rng.next()); }
     if (out0.family) set.lastFamily = out0.family;
     return label(ex, out0, set);
   }
@@ -311,17 +330,19 @@
       act.forEach(function (d) { if (hd[d.id] === undefined) hd[d.id] = comfortOf(lr, ex, ck, d, zs); });
       out.dials = pick(act, hd); out.focus = set.hint.focus || act[0].id; out.overnight = true;
       out.p = pAt(lr, ex, ck, act, out.dials, zs);
-      if (out.p < md.floor) {
+      var fl0 = set.hard ? M().floor : md.floor;                       // a measurement: Challenge has no say in it
+      if (out.p < fl0) {
         // keep yesterday's hardest level on its dial; ease the others, then that dial only as far as the floor needs
         act.forEach(function (d) { if (d.id !== out.focus) out.dials[d.id] = easiest(d); });
         out.p = pAt(lr, ex, ck, act, out.dials, zs);
-        if (out.p < md.floor) { var r1 = levelFor(lr, ex, ck, act, E.dialDef(ex, out.focus), out.dials, md.floor, rng, zs, true); out.p = r1.p; }
+        if (out.p < fl0) { var r1 = levelFor(lr, ex, ck, act, E.dialDef(ex, out.focus), out.dials, fl0, rng, zs, true); out.p = r1.p; }
       }
       out.target = out.p;
       return out;
     }
     var condN = family ? famStats(lr, ex, family).n : exposureN(lr, ex, ck);
-    var setWarm = set.kind === 'fresh' ? 3 : 2;
+    // 1.3 P1a: the flow gives a set the warm-ups its length allows (flow.js warmups); 1.0's 2 (3 after days away) for a caller without it
+    var setWarm = typeof set.warm === 'number' ? set.warm : set.kind === 'fresh' ? 3 : 2;
     out.warmup = (set.i || 0) < setWarm || condN < 4;
     out.anchor = !out.warmup && ((set.sinceAnchor || 0) >= (set.anchorGap || 4) || (set.misses || 0) >= 2);
     var dials;
@@ -340,6 +361,7 @@
     liveHold(ex, act, pins, lr, ck, set);
     var free = act.filter(function (d) { return pins[d.id] === undefined; });
     if (Object.keys(pins).length) out.pinned = pins;
+    if (set.aim) { var am = aimPlan(ex, lr, ck, act, free, pins, set.aim, md, zs, out); if (am) return am; }
     if (set.sched && E.stage) return decideRun(ex, ctx, lr, rng, md, set, mode, ck, zs, family, act, pins, free, out);
     // 1.2 (RV12-science M4): an unscheduled set with sudden events or scene changes (Wild Night) is planned with their
     // costs as scheduled sets are, so the accuracy expected with them stays at the target and above the floor, and
@@ -389,6 +411,28 @@
     }
     if (chosen.r.saturated) out.saturated = true;
     out.dials = dials;
+    return out;
+  }
+  /* 1.3 S4 an aimed set (CONTRACTS-v1.3 2.3): every scored trial at aim.at on aim.dial, the other dials at comfort (a dial
+     whose step keeps `at` from being delivered goes to its easiest step); no easy trials between; the warm-up is an easy
+     trial that never goes past `at`. A plan under the floor carries the flag: the player chose the step (offered from an
+     expected 55 % right: planner.aim). */
+  function aimPlan(ex, lr, ck, act, free, pins, aim, md, zs, out) {
+    var ad = act.filter(function (d) { return d.id === aim.dial; })[0], dials = {};
+    if (!ad || typeof aim.at !== 'number') return null;
+    var at = lr.snap(ad, aim.at);
+    out.focus = ad.id; out.anchor = false; out.aim = true;
+    if (out.warmup) {
+      dials = free.length ? equalShare(lr, ex, ck, free, md.warm, zs, pins, pinnedF(lr, ex, ck, act, pins, zs)) : {};
+      Object.keys(pins).forEach(function (id) { dials[id] = pins[id]; });
+      dials[ad.id] = easier(ad, dials[ad.id], at);
+    } else act.forEach(function (d) { dials[d.id] = d === ad ? at : pins[d.id] !== undefined ? pins[d.id] : comfortOf(lr, ex, ck, d, zs); });
+    if (!out.warmup) act.forEach(function (d) {
+      var h = E.limits ? E.limits.hardAt(ex, ad.id, dials) : null;
+      if (d !== ad && h !== null && ad.dir * (at - h) > 1e-9) { var keep = dials[d.id]; dials[d.id] = easiest(d); if (E.limits.hardAt(ex, ad.id, dials) === h) dials[d.id] = keep; }
+    });
+    out.dials = dials; out.p = pAt(lr, ex, ck, act, dials, zs); out.target = out.warmup ? md.warm : out.p;
+    if (!out.warmup && out.p < md.floor) out.floor = true;
     return out;
   }
   // Live-voice dials (D9) stay at their first step (the always-on floor only) until their kind has entered this
@@ -650,7 +694,8 @@
     return ok.slice().sort(function (a, b) { return z(lr, ex, a.d.id, ck) - z(lr, ex, b.d.id, ck); })[0];
   }
 
-  E.controller = { supports: { pin: true }, exposureN: exposureN, famStats: famStats, next: next, levelFor: levelFor, pAt: pAt, equalShare: equalShare, comfortOf: comfortOf, chooseFamily: chooseFamily,
+  E.challenge = { HARD: CHALLENGE.HARD, GUARD: CHALLENGE.GUARD, guard: guard };
+  E.controller = { supports: { pin: true, aim: true, challenge: true }, gapOf: gapOf, exposureN: exposureN, famStats: famStats, next: next, levelFor: levelFor, pAt: pAt, equalShare: equalShare, comfortOf: comfortOf, chooseFamily: chooseFamily,
     bandit: bandit, PROBE_MAP: PROBE_MAP, FAMILY_ORDER: FAMILY_ORDER, hasTarget: hasTarget, targetOf: targetOf, hardOf: hardOf, room: room,
     calOf: calOf, calibrate: calibrate };
 })(typeof window !== 'undefined' ? window : globalThis);

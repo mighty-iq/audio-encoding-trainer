@@ -267,7 +267,7 @@ tests.push(
 // fix-1 (2026-12-03): Seek Trace follow-ups (requests 18:53 and 19:15 UTC, m6-seek) and the typed scorer reading
 // data/phon.js by its published names (19:17 UTC, m6-stimuli)
 tests.push(
-  { name: 'D8 Seek Trace: the learner keeps state.trace on reload (junk dropped; kept as stored before items/seek.js loads); a Seek slot is budgeted 45 s', fn(ES, assert) {
+  { name: 'D8 Seek Trace: the learner keeps state.trace on reload (junk dropped; kept as stored before items/seek.js loads); a Seek slot is budgeted 40 s', fn(ES, assert) {
     const E = ES.engine, TR = E.items.seek.trace, now = T0;
     const lr = E.learner.create(null, () => now);
     assert.deepEqual(lr.state.trace, {}, 'a fresh learner has an empty trace map');
@@ -280,7 +280,8 @@ tests.push(
     assert.deepEqual(junk.state.trace, {}, 'a record that is not v1 is dropped, never the learner');
     const early = loadEngine({ files: ENGINE_FILES.filter((f) => !f.includes('items/seek.js')) }).engine.learner.create(saved, () => now);
     assert.equal(early.state.trace.seek && early.state.trace.seek.ceil, 5, 'before the Seek file loads, a v1 record is kept as stored');
-    assert.equal(E.dialMeta.seek.secPerTrial, 45, 'about four Trace boards and two Search scenes in six slots: 45 s a slot');
+    // 1.3 P5c: 45 s until 1.2.1; R22 §2.3 counts 40
+    assert.equal(E.dialMeta.seek.secPerTrial, 40, 'about four Trace boards and two Search scenes in six slots: 40 s a slot');
   } },
   { name: 'D8 Seek plateau: only the Search part of a Seek set counts (n − trace.b), trace-only sets are left out, so a stall of Trace boards never calls a Search plateau', fn(ES, assert) {
     const E = ES.engine, P = E.plateau;

@@ -171,6 +171,15 @@
     if (s.mode === 'storm') return true;
     return (s.sets || []).some(function (t) { return t && t.ex === ex && storm(t, s); });
   }
+  /* 1.3 (CONTRACTS-v1.3 2.5, K13): the player's mix. opts.mix is the stored record (js/engine/mix.js, or the profile's when
+     the caller passes none): an exercise that is off gets neither the dose nor the rest lever (the plan leaves it out
+     anyway), one that is More is never rested. */
+  function mixState(ex, opts) {
+    var mix = opts.mix;
+    if (mix === undefined) { try { mix = ES.core && ES.core.store && ES.core.store.peek ? ((ES.core.store.peek('profile') || {}).settings || {}).mix : null; } catch (e) { mix = null; } }
+    var s = mix && typeof mix === 'object' && mix.ex && typeof mix.ex === 'object' ? mix.ex[ex] : null;
+    return s === 'off' || s === 'more' ? s : 'on';
+  }
   function check(ex, opts) {
     opts = opts || {};
     var lr = E.lrOf(opts.learner), log = opts.log || (ES.core && ES.core.store && ES.core.store.get && ES.core.store.get('log')) || { sessions: [] };
@@ -246,13 +255,13 @@
     var rec = S.record(lr, ex, ck, 'focus'), sw = S.switchCost(rec), focusDial = leastFocused(all, lr, ex, opts.headphones);
     var amt = D.amountOf(ex, 'edge', lr);
     var unlockable = S.liveKinds(ex).filter(function (k) { return !S.liveOn(lr, ck, k) && !((lr.state.unlock || {})[ck]); });
-    var listen = D.kindOf(ex) !== 'accent';
+    var listen = D.kindOf(ex) !== 'accent', mix = mixState(ex, opts);
     var apply = {
-      dose: days.length >= 2 && under.length * 2 >= days.length,
+      dose: mix !== 'off' && days.length >= 2 && under.length * 2 >= days.length,
       stage: mode !== 'variety' && ((rec.s === 'random' && sw.s > S.GATE.swMax) || (rec.s === 'blocked' && rec.days >= 4)),
       material: unlockable.length > 0,
       anchors: true, strategy: !!STRATEGY[ex], sleep: today >= 2,
-      rest: target !== ex,
+      rest: target !== ex && mix === 'on',
       focus: lr.active(ex, { ctxKey: ck }).filter(function (d) { return !d.family && !d.live; }).length >= 2
     };
     // in order, the first lever that applies and has not been tried in this stall (a stall: breakers less than 20

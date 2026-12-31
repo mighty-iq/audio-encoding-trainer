@@ -96,7 +96,14 @@
         if (!c) return true;
         return cohAll[c].filter(function (o) { return o !== v && X.voice(o).sex === tv.sex && X.bandDist(X.semis(X.voice(o).f0, tv.f0)) === 0; }).length >= nMask;
       };
-      var vFit = vPool.filter(fits), vBand = simLevel === 1 ? vFit.filter(inBand) : [];
+      // 1.3 (flow.example): the same voice at any setting, so one whose cohort can supply three talkers of either kind
+      var company = function (v) {
+        var c = A.cohortOf(v), sx = X.voice(v).sex, o = c ? cohAll[c].filter(function (x) { return x !== v; }) : allVoices.filter(function (x) { return x !== v; });
+        var same = o.filter(function (x) { return X.voice(x).sex === sx; }).length;
+        return Math.min(3, same, o.length - same);
+      };
+      if (ctx.itemSeed) { var most = Math.max.apply(null, allVoices.map(company)); vPool = allVoices.filter(function (v) { return company(v) === most; }); }
+      var vFit = ctx.itemSeed ? [] : vPool.filter(fits), vBand = simLevel === 1 ? vFit.filter(inBand) : [];
       if (vBand.length) vPool = vBand;
       else if (vFit.length) vPool = vFit;
     }
@@ -106,7 +113,8 @@
       // R14 (CONTRACTS-v1.1 §7): uniformly among that word's phrases (a voice says every word of its family with every
       // number of its set), never "least recently heard": a rotation inside a crossed set would tell the answer by
       // what has not come up for a while
-      if (wKeys.length) tPick = C.pick(rng, byWord[wKeys[C.ri(rng, wKeys.length)]]);
+      var ir = C.itemRng(rng);
+      if (wKeys.length) tPick = C.pick(ir, byWord[wKeys[C.ri(ir, wKeys.length)]]);
     }
     var target = tPick ? tPick.voice : C.pick(rng, vPool);
     var names = X.pool('name', V.names || [], 2), nouns = X.pool('word', V.nouns || [], 2), nums = X.pool('number', V.numbers || [], 2);

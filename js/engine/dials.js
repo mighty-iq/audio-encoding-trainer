@@ -178,16 +178,18 @@
 
   // Exercise-level model constants. gamma = guess rate per slot (1 / options); fc = component level at which
   // non-focus dials sit ("comfort"); primary = the dB dial that absorbs item difficulty offsets.
+  // secPerTrial (1.3 P5c): the real seconds an answer takes an average player, the next voice 0.9 s after a fully right
+  // answer (R22 §2.3, last row of the table of seconds; Conversation's 22.9 stands in js/engine/items/conversation.js)
   var META = {
-    crowd: { gamma: 0.25, slots: 2, primary: 'tmr', hpContext: true, setTrials: 24, secPerTrial: 7 },
-    far: { gamma: 0.25, slots: 2, primary: 'noise', setTrials: 20, secPerTrial: 9 },
-    strange: { gamma: 0.25, slots: 2, primary: null, families: true, setTrials: 20, secPerTrial: 9 },
-    repair: { gamma: 0.25, slots: 1, primary: null, setTrials: 22, secPerTrial: 8 },
-    echo: { gamma: 0.25, slots: 3, primary: 'snr', setTrials: 10, secPerTrial: 18 },
-    // Seek: a set's six slots hold about four Trace boards (20–90 s each) and two Search scenes (about 30 s): 45 s a
-    // slot on average (requests 2026-12-03 19:15 UTC, m6-seek; plan D8)
-    seek: { gamma: 0.155, slots: 2, primary: 'snr', setTrials: 6, secPerTrial: 45 },
-    voices: { gamma: 0.25, slots: 1, primary: 'snr', setTrials: 22, secPerTrial: 8,
+    crowd: { gamma: 0.25, slots: 2, primary: 'tmr', hpContext: true, setTrials: 24, secPerTrial: 10.4 },
+    far: { gamma: 0.25, slots: 2, primary: 'noise', setTrials: 20, secPerTrial: 13.3 },
+    strange: { gamma: 0.25, slots: 2, primary: null, families: true, setTrials: 20, secPerTrial: 11.8 },
+    repair: { gamma: 0.25, slots: 1, primary: null, setTrials: 22, secPerTrial: 9 },
+    echo: { gamma: 0.25, slots: 3, primary: 'snr', setTrials: 10, secPerTrial: 11.2 },
+    // Seek: a set's six slots hold about four Trace boards (20–90 s each) and two Search scenes (about 30 s): 40 s a
+    // slot on average (assumed in R22 §2.3; 45 s until 1.2.1)
+    seek: { gamma: 0.155, slots: 2, primary: 'snr', setTrials: 6, secPerTrial: 40 },
+    voices: { gamma: 0.25, slots: 1, primary: 'snr', setTrials: 22, secPerTrial: 7.6,
       gammaOf: function (dials) { var v = D.voices[0].values[Math.round(dials.cast || 0)] || 4; return 1 / v; } },
     missions: { gamma: 0, slots: 0, primary: null, setTrials: 0, secPerTrial: 0 }
   };

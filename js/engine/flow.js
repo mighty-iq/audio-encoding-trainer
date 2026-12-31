@@ -12,6 +12,13 @@
      partial:true, no personal best, and never count for plateau windows or the overnight check.
    - flow.snapshot(sc) → plain JSON for the stored session plan; flow.resume(snap, {learner}) rebuilds the context
      after a reload (the trial in flight is replaced by a new one, not charged to the player) (M11).
+   - 1.3 (docs/dev/CONTRACTS-v1.3.md 2.3): opts.challenge 'hard' (the player's standing switch: planned sets and "Play a
+     set" in Edge, Focus and Variety; ES.engine.challenge) and opts.aim {dial, at} (a set at exactly that step). The
+     record gains `pushed` [[dial, trials], …] (the dials its edge trials pushed, most first; `push` keeps its meaning:
+     difficulty or variety), `aim`, `challenge: 'hard'` when it was played hard and `eased: true` when the guard made it
+     Normal. A trial whose plan pushed a second dial names it: setting.second.
+   - flow.example(ex, {dials, seed, headphones}) → {audio, text, dials}: one sentence at a chosen setting, to compare two
+     settings by ear; the same seed keeps the words where the exercise's material allows (compare `text`).
    Saves are the caller's job, between trials (never during a stimulus). */
 (function (root) {
   'use strict';
@@ -32,11 +39,35 @@
     return n ? Math.round(sum / n / ref * 100) / 100 : 0;
   }
 
+  /** 1.3 S4: the step an aimed set plays ({dial, at}), or null. A set that does not teach has none, and Seek has none (K8). */
+  function aimOf(ex, opts) {
+    var a = opts.aim, d = a && ex !== 'seek' && opts.learn !== false && !opts.wild ? E.dialDef(ex, a.dial) : null;
+    return d && typeof a.at === 'number' && isFinite(a.at) ? { dial: d.id, at: a.at } : null;
+  }
+  /* 1.3 P1a: a set's warm-ups follow its length: none below 8 trials, one below 16, two from there (Seek's search opens the
+     flow with two scenes, which two warm-ups made silent for ever: R22 §4). An aimed set has one. The set after days away
+     keeps three where it has 16 trials or more, else one. Wild Night, venue sets, pressure runs and the morning check keep
+     two (docs/dev/reviews/RV13-contracts.md K10). */
+  var WARM = { per: 8, max: 2, fresh: 3, freshFrom: 16 };
+  function special(sc, opts) {
+    return !sc.learn || !!opts.wild || !!opts.pressure || sc.check || !!sc.set.pin || !!sc.set.focus || !!sc.set.family || ['venue', 'pressure', 'overnight'].indexOf(sc.kind) >= 0;
+  }
+  function warmups(sc, opts) {
+    if (sc.kind === 'fresh') return sc.n >= WARM.freshFrom ? WARM.fresh : 1;
+    if (sc.aim) return 1;
+    return special(sc, opts) ? WARM.max : Math.min(WARM.max, Math.floor(sc.n / WARM.per));
+  }
+  // 1.3 P7: which sets the player's Challenge reaches (CONTRACTS-v1.3 2.3, K21): not the fixed ones, venues, pressure runs,
+  // checks, aimed sets, Free, Storm and Path
+  function challengeFor(sc, opts) {
+    return opts.challenge === 'hard' && !sc.aim && ['edge', 'focus', 'variety'].indexOf(sc.mode) >= 0 && !(special(sc, opts) && !(sc.kind === 'overnight' && !sc.check));
+  }
+
   function start(ex, opts) {
     opts = opts || {};
-    var lr = E.lrOf(opts.learner), seed = opts.seed !== undefined ? opts.seed : 'set:' + ex + ':' + lr.state.n;
+    var lr = E.lrOf(opts.learner), seed = opts.seed !== undefined ? opts.seed : 'set:' + ex + ':' + lr.state.n, aim = aimOf(ex, opts);
     var meta = E.dialMeta[ex] || {};
-    var sc = { ex: ex, pin: opts.pin || null, focusDial: typeof opts.focus === 'string' ? opts.focus : null, mode: opts.mode || 'edge', lr: lr, rng: ES.core.rng(seed), seed: seed, i: 0,
+    var sc = { ex: ex, pin: opts.pin || null, focusDial: typeof opts.focus === 'string' ? opts.focus : null, mode: aim ? 'edge' : opts.mode || 'edge', lr: lr, rng: ES.core.rng(seed), seed: seed, i: 0,
       n: opts.trials || meta.setTrials || 20, headphones: !!opts.headphones, lab: opts.lab || null, overrides: opts.overrides || null,
       playerSeed: opts.playerSeed || (opts.learn === false ? lr.state.seed || 'p' : (lr.state.seed = lr.state.seed || ('p' + ES.core.hash(String(lr.clock()))))),
       met: opts.met, avoidVoices: opts.avoidVoices || null, breadth: opts.breadth, kind: opts.kind || 'normal',
@@ -45,14 +76,22 @@
         family: typeof opts.family === 'string' ? opts.family : null },
       synth: opts.synth || null, avgS: {}, avgN: {}, recentVoices: [], lastRoom: null, results: [], voices: {}, startIdx: index(lr, ex, lr.ctxKey(ex, !!opts.headphones)), pending: null,
       learn: opts.learn !== false, k: 0, replaced: 0, bad: {}, voided: [], dec: null, partial: false, ended: null };
+    if (aim) sc.aim = sc.set.aim = aim;
     if (sc.kind === 'fresh') sc.fresh = { before: sc.startIdx, daysAway: opts.daysAway || null };
     // the training day the set counts on: the day its sitting started (a sitting across midnight is one day; a pause
     // over 45 minutes starts a new sitting: dose.js; RV11-science L8, RV11-code L4); opts.day (a day key) overrides
     if (E.dose && E.dose.dayOf) { sc.day = typeof opts.day === 'string' && opts.day ? opts.day : E.dose.dayOf(lr); if (sc.learn) E.dose.sit(lr, sc.day); }
-    // D1: a new player's first day draws only from the 'first' packs (packs.js); opts.packs ('first' | 'all') overrides
-    if (E.packs) { if (sc.learn) E.packs.stamp(lr); sc.packs = opts.packs === 'first' || opts.packs === 'all' ? opts.packs : (E.packs.phase(lr) === 'first' ? 'first' : 'all'); }
+    // D1: a new player's first day draws only from the 'first' packs (packs.js); opts.packs ('first' | 'all' | 'present':
+    // only what is loaded, 1.3 C-13) overrides
+    if (E.packs) { if (sc.learn) E.packs.stamp(lr); sc.packs = opts.packs === 'first' || opts.packs === 'all' || opts.packs === 'present' ? opts.packs : (E.packs.phase(lr) === 'first' ? 'first' : 'all'); }
     // an overnight check of a few trials (planner: check) measures; it is not a training block of the day's amount
     sc.check = opts.check === true || (sc.kind === 'overnight' && sc.n <= 8);
+    sc.set.warm = warmups(sc, opts);
+    // 1.3 P7: Hard, unless fewer than half of the last answers at the limit were right (then Normal, and the record says so)
+    if (challengeFor(sc, opts)) {
+      if (E.challenge.guard(lr, ex) === 'hard') { sc.challenge = 'hard'; sc.set.hard = true; sc.set.gap = E.challenge.HARD.gap.slice(); sc.set.anchorGap = E.controller.gapOf(sc.set, (ES.core.hash(String(seed)) % 2) / 2); }
+      else sc.eased = true;
+    }
     // 1.1: the set's schedule (B2 stages, D9 kinds, difficulty or variety), the day's amount (B1), the arm (B7)
     if (E.stage && E.SCHEDULE !== '1.0') {
       if (E.dose && sc.learn) { sc.assign = E.dose.assign(lr); if (opts.role === 'edge') E.dose.role(lr, ex, 'edge', sc.day); }
@@ -200,7 +239,7 @@
     }
     if (!sc.learn) spec.setting.learn = false;
     // 1.2 A1–A5 (scene.js): the masker lead, the template's line, the trial's change, the place it played
-    var scx = E.scene && !sc.synth ? E.items.data.using(sc.packs === 'first' ? 'first' : null, function () { return E.scene.apply(sc, spec, E.scene.trial(sc)); }) : null;
+    var scx = E.scene && !sc.synth ? E.items.data.using(sc.packs === 'all' ? null : sc.packs, function () { return E.scene.apply(sc, spec, E.scene.trial(sc)); }) : null;
     // 1.2 E2: a Storm trial trains but never moves the default record (learner.update counts its exposure only)
     if (sc.set.scn && sc.set.scn.storm) spec.meta.storm = true;
     if (sc.set.scn && sc.set.scn.wild) spec.meta.wild = true;
@@ -215,6 +254,8 @@
     if (dec.sw) spec.meta.decision.sw = dec.sw;          // planned easier by this switch cost (B2); p is the model's
     if (dec.run) spec.meta.decision.run = dec.run;
     if (dec.primary) spec.meta.decision.primary = dec.primary;   // the dial that carried the staircase inside a held step
+    if (dec.second) spec.meta.decision.second = dec.second;       // 1.3 P2: a second dial pushed past comfort
+    if (dec.aim) spec.meta.decision.aim = true;                   // 1.3 S4: the player chose this step
     if (dec.capped) spec.meta.decision.capped = true;
     if (dec.ev) spec.meta.decision.ev = dec.ev;           // 1.2 B5: planned easier by the event's cost (events.js)
     // 1.2 A2–A4: planned easier by the scene's cost (a change, a retro-cue, a fresh place), kept only when it played
@@ -231,7 +272,7 @@
     // none only below rung 1; it sets decision.ev to the cost of the event it placed)
     if (E.events && E.events.planned(sc.set, sc.i)) {
       var dq = spec.meta.decision;
-      if (!E.events.plan(sc, spec, { p: dq.p || 0, sw: dec.sw || 0, scn: dq.scn || 0, floor: E.model.floor })) delete dq.ev;
+      if (!E.events.plan(sc, spec, { p: dq.p || 0, sw: dec.sw || 0, scn: dq.scn || 0, floor: sc.set.hard ? E.challenge.HARD.floor : E.model.floor })) delete dq.ev;
     }
     // B6: the accuracy the plan expects for this trial (switch cost and event cost included)
     spec.meta.planned = Math.round(Math.max(0, spec.meta.decision.p - (dec.sw || 0) - (spec.meta.decision.ev || 0) - (spec.meta.decision.scn || 0)) * 1000) / 1000;
@@ -243,6 +284,8 @@
     if (dec.cond) setting.cond = dec.cond;
     if (dec.stage) setting.stage = dec.stage;
     if (dec.review) setting.review = true;
+    if (dec.second) setting.second = dec.second;
+    if (sc.aim) setting.aim = { dial: sc.aim.dial, at: sc.aim.at };
     if (sc.set.rotate === false) setting.rotate = false;
     var lv = liveOf(sc.ex, dec.dials || {});
     if (lv) setting.live = lv;
@@ -250,7 +293,7 @@
     if (E.dose && sc.learn && E.SCHEDULE !== '1.0') { var td = E.dose.today(sc.ex, { learner: sc.lr, day: sc.day }); setting.dose = { scored: td.scored, heard: td.heard, amount: td.amount }; }
   }
   // generators may rebuild the setting object: keep the 1.1 fields on the spec
-  function copy11(dst, src) { if (dst && dst !== src) ['cond', 'stage', 'review', 'rotate', 'live', 'assign', 'dose', 'answer'].forEach(function (k) { if (src[k] !== undefined && dst[k] === undefined) dst[k] = src[k]; }); }
+  function copy11(dst, src) { if (dst && dst !== src) ['cond', 'stage', 'review', 'second', 'aim', 'rotate', 'live', 'assign', 'dose', 'answer'].forEach(function (k) { if (src[k] !== undefined && dst[k] === undefined) dst[k] = src[k]; }); }
   /* M4 question fields (CONTRACTS-v1.1 §8; answers.js): question.mode 'type' | 'tap' (typed sets: typeLayout 'one' =
      one line for the whole question, 'each' = one line per question: Echo, Conversation); question.notThere = the "Not there" key
      (Crowd and Far, on every trial once "not there" trials can come); question.again = "I didn't catch it" (Crowd and
@@ -360,7 +403,7 @@
     if (sc.learn && plat && plat.forceN > 0) plat.forceN--;
     if (sc.learn && plat && plat.anchorBoost > 0) plat.anchorBoost--;
     set.i++; sc.i++; sc.k = 0; sc.dec = null;
-    if (st.anchor) { set.sinceAnchor = 0; set.anchorGap = 3 + (sc.rng.fork('g' + sc.i).next() < 0.5 ? 0 : 1); set.misses = 0; }
+    if (st.anchor) { set.sinceAnchor = 0; set.anchorGap = E.controller.gapOf(set, sc.rng.fork('g' + sc.i).next()); set.misses = 0; }
     else if (!st.warmup) set.sinceAnchor++;
     set.misses = res.prop < 0.5 ? set.misses + 1 : 0;
     // the held run's last outcomes (controller: a blocked set steps its held condition down after 4 misses in 6)
@@ -378,7 +421,7 @@
       sc.avgS[d.id] = (sc.avgS[d.id] || 0) + r.m; sc.avgN[d.id] = (sc.avgN[d.id] || 0) + 1;
     });
     sc.results.push({ prop: res.prop, correct: res.correct, anchor: !!st.anchor, warmup: !!st.warmup, focus: st.focus, p: spec.meta.decision.p,
-      intrusions: res.intrusions, overnight: spec.meta.decision.overnight, dials: st.dials, cond: st.cond ? st.cond.id : null,
+      review: st.review || undefined, second: st.second, primary: spec.meta.decision.primary, intrusions: res.intrusions, overnight: spec.meta.decision.overnight, dials: st.dials, cond: st.cond ? st.cond.id : null,
       catch: isCatch || undefined, again: res.again || undefined, memory: memo || undefined, mode: res.mode, foils: (res.slots || []).map(function (x) { return x.correct ? null : x.foil; }) });
     if (evT) { var last = sc.results[sc.results.length - 1]; last.ev = true; last.id = spec.id; last.tags = res.tags; ['act', 'notice', 'tense'].forEach(function (k) { if (res[k] !== undefined) last[k] = res[k]; }); }
     sc.pending = null;
@@ -494,6 +537,10 @@
     }
     if (sc.fresh) out.fresh = { daysAway: sc.fresh.daysAway, before: sc.fresh.before, after: idx };
     if (sc.mode === 'path') { var ps = lr.state.path[ex]; out.path = ps ? { i: ps.i, best: ps.best } : null; }
+    out.pushed = pushedOf(R);
+    if (sc.aim) out.aim = { dial: sc.aim.dial, at: sc.aim.at };
+    if (sc.challenge) out.challenge = sc.challenge;
+    if (sc.eased) out.eased = true;
     if (partial) { out.partial = true; out.planned = sc.n; out.why = sc.ended === 'replacements' ? 'replacements' : 'ended early'; }
     if (sc.replaced) out.replaced = sc.replaced;
     if (!sc.learn) out.learn = false;
@@ -501,6 +548,17 @@
     endM4(sc, out, R, scored);
     if (E.events) E.events.end(sc, out, partial);     // 1.2: the set's surprise summary (out.ev)
     return out;
+  }
+  /* 1.3 (CONTRACTS-v1.3 K1): the dials that the set's edge trials pushed, [[dial, trials], …], most first: the focus, the
+     dial that carried the staircase inside a held step (decision.primary) and a second dial pushed past comfort (P2). Warm-ups,
+     easy trials, reviews of mastered levels, set-aside and "not there" trials push nothing. */
+  function pushedOf(R) {
+    var n = {}, order = [];
+    R.forEach(function (r) {
+      if (r.warmup || r.anchor || r.review || r.aside || r.catch) return;
+      [r.focus, r.primary, r.second].forEach(function (id, i, a) { if (!id || a.indexOf(id) !== i) return; if (!n[id]) { n[id] = 0; order.push(id); } n[id]++; });
+    });
+    return order.map(function (id, i) { return [id, n[id], i]; }).sort(function (a, b) { return b[1] - a[1] || a[2] - b[2]; }).map(function (x) { return x.slice(0, 2); });
   }
   // M4 record fields: the set's answer format, fast answers set aside, "not there" trials, typed answers, one tip
   function endM4(sc, out, R, scored) {
@@ -545,7 +603,7 @@
   // kept: after a reload a new trial is drawn at the same level, not charged against the replacement cap.
   var KEEP = ['ex', 'pin', 'focusDial', 'mode', 'seed', 'i', 'n', 'headphones', 'lab', 'overrides', 'playerSeed', 'met', 'avoidVoices', 'breadth', 'kind',
     'set', 'avgS', 'avgN', 'recentVoices', 'lastRoom', 'lastFocus', 'results', 'voices', 'startIdx', 'fresh', 'learn', 'k', 'replaced', 'bad', 'voided',
-    'dec', 'partial', 'ended', 'assign', 'listenPlan', 'blocks', 'heardN', 'check', 'packs', 'answer', 'catchN', 'aside', 'fastSaid', 'day', 'place', 'placeRun'];
+    'dec', 'partial', 'ended', 'assign', 'listenPlan', 'blocks', 'heardN', 'check', 'packs', 'answer', 'catchN', 'aside', 'fastSaid', 'day', 'place', 'placeRun', 'aim', 'challenge', 'eased'];
   function snapshot(sc) {
     var o = { v: 1, pendingId: sc.pending ? sc.pending.id || null : null };
     KEEP.forEach(function (k) { if (sc[k] !== undefined) o[k] = sc[k]; });
@@ -583,6 +641,30 @@
       packs: E.packs && E.packs.phase(lr) === 'first' ? 'first' : 'all' });
   }
 
-  E.flow = { start: start, next: next, answer: answer, skip: skip, end: end, snapshot: snapshot, resume: resume, exposure: exposure, index: index, clipsOf: clipsOf,
-    listen: listen, heard: heard, listenDue: listenDue, liveOf: liveOf, errorKind: errorKind, supports: { listen: true, cond: true, answers: true, errors: true } };
+  /* 1.3 S5 "Hear the difference" (CONTRACTS-v1.3 K16): one sentence at the setting asked for, as a trial plays it but
+     without a question: {audio, text, dials (as delivered)}. The seed names the voice and the words by themselves
+     (ctx.itemSeed), so the same seed says the same words at any setting, except where the setting is the material: Repair's
+     context, the accents' tiers, Conversation's number of voices and their likeness; compare `text`. Dials left out sit at
+     this player's comfort. Conversation plays its listen-only exchanges or talks this player has heard, never a fresh one.
+     Null for Echo, Voices and Seek, and where the build has nothing to play. Nothing here touches the learner. */
+  var NO_EXAMPLE = { echo: 1, voices: 1, seek: 1 };
+  function example(ex, opts) {
+    opts = opts || {};
+    var gen = E.items[ex], lr = E.lrOf(opts.learner), hp = !!opts.headphones, given = opts.dials || {}, seed = String(opts.seed === undefined ? 'example' : opts.seed);
+    if (!gen || typeof gen.make !== 'function' || NO_EXAMPLE[ex]) return null;
+    var ck = lr.ctxKey(ex, hp), meta = E.dialMeta[ex] || {}, family = meta.families ? lr.familyOf(ex, given) || null : null, zs = lr.zStar(ex, ck), dials = {};
+    lr.active(ex, { ctxKey: ck, family: family }).forEach(function (d) { dials[d.id] = typeof given[d.id] === 'number' ? lr.snap(d, given[d.id]) : E.controller.comfortOf(lr, ex, ck, d, zs); });
+    var focus = Object.keys(given).filter(function (k) { return dials[k] !== undefined; })[0] || Object.keys(dials)[0];
+    var setting = { dials: E.deliver ? E.deliver(ex, dials) : dials, focus: focus, learn: false, listen: true, seed: seed, breadth: 0.2 };
+    var ctx = { breadth: 0.2, headphones: hp, set: { __flow: true }, learner: lr, family: family, playerSeed: seed, itemSeed: 'example:' + ex + ':' + seed,
+      packs: opts.packs || (E.packs && E.packs.phase(lr) === 'first' ? 'first' : 'all') };
+    try {
+      var t = gen.make(ES.core.rng('example:' + ex + ':' + seed + ':mix'), setting, ctx), P = E.items.convPick, e = t.meta.exchange && P ? P.content().byId[t.meta.exchange] : null;
+      if (e && !e.practiceOnly && !P.heard(ctx, e)) return null;       // a talk this player has not heard stays for a set
+      return { audio: t.audio, text: t.meta.text || (t.feedback && t.feedback.text) || '', dials: t.setting.dials, seed: seed };
+    } catch (e) { return null; }
+  }
+
+  E.flow = { start: start, next: next, example: example, answer: answer, skip: skip, end: end, snapshot: snapshot, resume: resume, exposure: exposure, index: index, clipsOf: clipsOf,
+    listen: listen, heard: heard, listenDue: listenDue, liveOf: liveOf, errorKind: errorKind, supports: { listen: true, cond: true, answers: true, errors: true, challenge: true, aim: true, example: true } };
 })(typeof window !== 'undefined' ? window : globalThis);

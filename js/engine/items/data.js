@@ -12,11 +12,20 @@
   var caches = {}, cur = null;
   function firstStaged() { var P = ES.data && ES.data.packs; return !!P && Object.keys(P).some(function (k) { return P[k] && P[k].stage === 'first'; }); }
   function packStage(name) { var P = ES.data && ES.data.packs; return P && P[name] ? P[name].stage || null : null; }
+  /** The packs that are in now, by name (null without a pack list or a loader: every pack counts as in). */
+  function presentPacks() {
+    var P = ES.data && ES.data.packs, L = ES.core && ES.core.loader;
+    if (!P || !L || typeof L.present !== 'function') return null;
+    return Object.keys(P).filter(function (n) { return L.present(n); }).sort();
+  }
 
   function build(stage) {
     var D = ES.data || {}, man = (D.manifest && D.manifest.clips) || {}, voices = D.voices || {}, vocab = D.vocab || {};
     if (stage === 'first' && !firstStaged()) stage = null;
-    var key = stage || 'all', cache = caches[key];
+    var inNow = stage === 'present' ? presentPacks() : null, here = {};
+    if (stage === 'present' && (!inNow || inNow.length === Object.keys(D.packs || {}).length)) { stage = null; inNow = null; }
+    (inNow || []).forEach(function (n) { here[n] = 1; });
+    var key = stage === 'present' ? 'present:' + inNow.join(',') : stage || 'all', cache = caches[key];
     if (cache && cache.man === man && cache.vdat === voices && cache.vocab === vocab && cache.ver === (D.manifest && D.manifest.version)) return cache;
     var ids = Object.keys(man);
     var sig = (D.manifest && D.manifest.version) + ':' + ids.length + ':' + Object.keys(voices).length + ':' + key;
@@ -29,6 +38,7 @@
       var c = man[id];
       if (!c || c.set !== 'train' || (c.asr && c.asr.ok === false)) return;
       if (stage === 'first' && packStage(c.pack) !== 'first') return;
+      if (inNow && c.pack && !here[c.pack]) return;
       if (c.voice) inStage[c.voice] = 1;
       if (c.kind === 'bed') { (X.beds[c.bed || 'babble'] = X.beds[c.bed || 'babble'] || []).push(id); return; }
       if (c.kind === 'rir') { if (c.room && +c.rt60 > 0) X.rirs.push(id); return; }     // D3 measured rooms
@@ -43,16 +53,16 @@
       var key = vk + '|' + t;
       if (!X.byVKT[key]) X.byVKT[key] = id;
     });
-    X.voices = Object.keys(voices).filter(function (v) { return voices[v].set === 'train' && (stage !== 'first' || inStage[v]); }).sort();
+    X.voices = Object.keys(voices).filter(function (v) { return voices[v].set === 'train' && (!stage || inStage[v]); }).sort();
     caches[key] = X;
     return X;
   }
 
   function idx() { return build(cur); }
-  /** Run fn with the generators drawing from one pack phase ('first' or null = all); the previous phase comes back. */
+  /** Run fn with the generators drawing from one pack phase ('first', 'present' or null = all); the previous phase comes back. */
   function using(stage, fn) {
     var prev = cur;
-    cur = stage === 'first' ? 'first' : null;
+    cur = stage === 'first' || stage === 'present' ? stage : null;
     try { return fn(); } finally { cur = prev; }
   }
   /* 1.1 D1, incidental draws (RV11-code H1; the lead's rule of 2026-12-04): the clips a trial plays beside its target
@@ -434,6 +444,7 @@
      Returns { item, voice, clip } or null. avoidVoices are skipped when possible. fresh = {ctx, ex} (A3): the items
      this player should hear now (never heard, else the least recently heard quarter: C.freshItems) are tried first. */
   function itemVoice(rng, items, kind, pool, avoidVoices, fresh) {
+    rng = C.itemRng(rng);
     var X = idx(), inPool = {}, avoid = {};
     pool.forEach(function (v) { inPool[v] = 1; });
     (avoidVoices || []).forEach(function (v) { avoid[v] = 1; });
@@ -500,5 +511,5 @@
     isProbeWord: isProbeWord, neighbours: neighbours, neighboursAll: neighboursAll, semis: semis, voicePool: voicePool, maskers: maskers, twinRatio: twinRatio, f0Of: f0Of, bed: bed,
     babbleClips: babbleClips, bedSpec: bedSpec, bedTalkers: bedTalkers, hasBeds: hasBeds, poolGrows: poolGrows, reach: reach, distOf: distOf, slotDist: slotDist, room: room, fitSize: fitSize, ROOM_LEN: LEN,
     ambienceSpec: ambienceSpec, recorded: recorded, bedLog: bedLog, noiseMix: noiseMix, BAND: BAND, bandDist: bandDist, using: using, stage: function () { return cur; },
-    firstStaged: firstStaged, packStage: packStage, reset: function () { caches = {}; } };
+    firstStaged: firstStaged, packStage: packStage, presentPacks: presentPacks, reset: function () { caches = {}; } };
 })(typeof window !== 'undefined' ? window : globalThis);

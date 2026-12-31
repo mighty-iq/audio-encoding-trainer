@@ -10,8 +10,10 @@
    - packsNeeded(plan, opts) → pack names the plan's exercises read in this phase (plan: the planner's result, a list
      of exercise ids or one id; 'lab' asks for the Lab's packs), for the shell's loader; bedsNeeded(plan, opts) → the
      recorded beds it will most likely play first (to decode early).
-   - Every generator call (make, exposure) runs in the phase its ctx names (ctx.packs: 'first' | 'all'); a tutorial
-     without one takes the app learner's phase. flow and the planner pass it.
+   - Every generator call (make, exposure) runs in the phase its ctx names (ctx.packs: 'first' | 'all' | 'present'); a
+     tutorial without one takes the app learner's phase. flow and the planner pass it.
+   - 1.3 C-13 'present': a set that starts without internet plays with the packs that are in (flow.start {packs: 'present'});
+     canPlay(ex) says whether an exercise can. Fixed sets never use it: they stay on the packs every build carries.
    RV11-code H1 (fix round 3): a set never waits for a pack between trials. The shell's gate (js/ui/packgate.js) loads,
    before the set, what packsNeeded names: the packs tagged with the exercise in data/packs.js plus TARGETS below (what
    an exercise's own material reads beyond its tags), and a fixed-item set's clipPacks (js/game: the exact packs of its
@@ -48,10 +50,16 @@
     if (ex === 'echo') return A.echoItems().length > 0;
     return A.ready(ex);
   }
-  /** The exercises of `list` that can run in this phase ('first': on their own first-day material). */
+  /** The exercises of `list` that can run in this phase ('first', 'present': on their own material in those packs). */
   function runnable(list, ph) {
-    if (ph !== 'first') return list;
-    return X().using('first', function () { return list.filter(ownReady); });
+    if (ph !== 'first' && ph !== 'present') return list;
+    return X().using(ph, function () { return list.filter(ownReady); });
+  }
+  /** 1.3 C-13: can this exercise play with the packs that are in now? (Conversation: an exchange whose every turn is in.) */
+  function canPlay(ex) {
+    if (ex !== 'conversation') return runnable([ex], 'present').length > 0;
+    var ok = X().packTest(), man = X().idx().man, P = I.convPick;
+    return !!P && P.content().list.some(function (e) { return e.turns.every(function (t) { return ok((man[t.clip] || {}).pack || ''); }); });
   }
   function exercisesOf(plan) {
     if (!plan) return [];
@@ -142,7 +150,7 @@
   // The phase a generator call runs in: ctx.packs when named; a tutorial without one takes the app learner's phase;
   // else the phase in force (a call from inside flow keeps flow's).
   function stageFor(ctx) {
-    if (ctx && (ctx.packs === 'first' || ctx.packs === 'all')) return ctx.packs === 'first' ? 'first' : null;
+    if (ctx && (ctx.packs === 'first' || ctx.packs === 'all' || ctx.packs === 'present')) return ctx.packs === 'all' ? null : ctx.packs;
     if (ctx && ctx.tutorial) return phase(E.learner);
     return undefined;
   }
@@ -169,7 +177,7 @@
   }
   wrap();
 
-  E.packs = { phase: phase, stamp: stamp, ownReady: ownReady, runnable: runnable, packsNeeded: packsNeeded, bedsNeeded: bedsNeeded, exercisesOf: exercisesOf, wrap: wrap,
+  E.packs = { phase: phase, stamp: stamp, ownReady: ownReady, runnable: runnable, canPlay: canPlay, packsNeeded: packsNeeded, bedsNeeded: bedsNeeded, exercisesOf: exercisesOf, wrap: wrap,
     clipsOf: clipsOf, packsOf: packsOf, TARGETS: TARGETS };
   E.packsNeeded = packsNeeded;
   E.bedsNeeded = bedsNeeded;

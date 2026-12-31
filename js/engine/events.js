@@ -147,18 +147,33 @@
   }
 
   /** Is a venue family ready to open for surprises (R19 §8.1: after a confirmed level there; R18 §8.7: once the base
-      thresholds are stable)? Its head exercise has ≥ 3 training days and the player's first trial is ≥ 7 days old.
+      thresholds are stable)? One of its exercises has ≥ 3 training days and the player's first trial is ≥ 7 days old.
+      1.3 X6: any exercise of the family that is on in the player's mix (opts.mix, else the profile's) opens it, so a player
+      who has Crowd off is not kept waiting for Crowd; with the family's exercises all off nothing opens it. `head` is the
+      exercise that is furthest: {ok, days (its training days), week, head}.
       The shell records settings.surprise.unlocked[family] the first day this is true. */
-  function ready(lr, family) {
+  function ready(lr, family, opts) {
     lr = E.lrOf(lr);
-    var head = P.HEAD[family], st = lr.state;
-    if (!head) return { ok: false, why: 'no family' };
-    var days = E.dose && E.dose.trainingDays ? E.dose.trainingDays(lr, head, 1).length : 0;
+    var st = lr.state, off = mixOff(opts), all = Object.keys(P.EX).filter(function (ex) { return P.EX[ex] === family; });
+    if (!P.HEAD[family]) return { ok: false, why: 'no family' };
+    var head = P.HEAD[family], days = 0;
+    [P.HEAD[family]].concat(all).forEach(function (ex) {
+      var n = !off[ex] && E.dose && E.dose.trainingDays ? E.dose.trainingDays(lr, ex, 1).length : 0;
+      if (n > days) { days = n; head = ex; }
+    });
     var week = !!st.first && (lr.clock() - st.first) / 86400000 >= 7;
     return { ok: days >= 3 && week, days: days, week: week, head: head };
   }
+  // the exercises that are off in the player's mix (settings.mix.ex, js/engine/mix.js)
+  function mixOff(opts) {
+    var mix = opts && opts.mix, out = {};
+    if (mix === undefined) { try { mix = ES.core && ES.core.store && ES.core.store.peek ? ((ES.core.store.peek('profile') || {}).settings || {}).mix : null; } catch (e) { mix = null; } }
+    var ex = mix && typeof mix === 'object' && mix.ex && typeof mix.ex === 'object' ? mix.ex : {};
+    Object.keys(ex).forEach(function (k) { if (ex[k] === 'off') out[k] = true; });
+    return out;
+  }
   /** The families ready now (for the shell's one-time Home card). */
-  function open(lr) { return Object.keys(P.HEAD).filter(function (f) { return ready(lr, f).ok; }); }
+  function open(lr, opts) { return Object.keys(P.HEAD).filter(function (f) { return ready(lr, f, opts).ok; }); }
 
   // ---- the ladder record
   // pv: the placement the history was recorded under (2: rungs 1–2 cover no key word, the M7 fix round)

@@ -51,7 +51,7 @@
     ord('pace', 'Uneven pace', '%', [0, 0.2, 0.35], ['none', '±20 %', '±35 %'], { slope: 0.2, prior: { m: 3.5, s: 2 }, live: 'pace', stressFrom: 3 })
   ];
   // guessing floor per slot: 1/4 for the gist question, 1/k for who said it (B9: 1/(1 + other voices))
-  var META = { gamma: 0.33, slots: 2, primary: 'snr', setTrials: 10, secPerTrial: 20,
+  var META = { gamma: 0.33, slots: 2, primary: 'snr', setTrials: 10, secPerTrial: 22.9,   // seconds: R22 §2.3 (dials.js)
     gammaOf: function (dl) { var k = Math.round(+((dl && dl.talkers) || 0)) >= 1 ? 3 : 2; return Math.round((0.25 + 1 / k) / 2 * 1000) / 1000; } };
   // with three talkers the content has mixed and same-sex classes only: "similar pitch" is a two-talker step
   var LIMITS = { 'conversation.similar': { at: function (dl) { return Math.round(+((dl && dl.talkers) || 0)) >= 1 ? 1 : null; }, any: function () { return null; } } };
@@ -198,7 +198,7 @@
   // tutorial takes the app learner's. The turns come from the conversation pack in any phase (it has no first-day
   // material), so a first-day player who picks Conversation waits for that pack (ES.audio.assets).
   function stageFor(ctx) {
-    if (ctx.packs === 'first' || ctx.packs === 'all') return ctx.packs === 'first' ? 'first' : null;
+    if (ctx.packs === 'first' || ctx.packs === 'all' || ctx.packs === 'present') return ctx.packs === 'all' ? null : ctx.packs;
     if (ctx.tutorial && E.packs && typeof E.packs.phase === 'function') return E.packs.phase(E.learner);
     return undefined;
   }

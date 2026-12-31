@@ -269,6 +269,19 @@
   }
 
 
+  /** 1.3 P8: how many scored exchanges count today (this player has not heard them), in the packs a set would play with
+      (opts.packs 'present': only exchanges whose every turn is in now; else every pack this build carries, because the
+      shell loads them before the set). */
+  function freshCount(now, opts) {
+    var ctx = { learner: E.lrOf(opts.learner) };
+    return playable(opts.packs).filter(function (e) { return !heard(ctx, e); }).length;
+  }
+  function playable(packs) {
+    var k = content(), ok = packs === 'present' && I.data && I.data.packTest ? I.data.packTest() : null;
+    return !ok ? k.list : k.list.filter(function (e) { return e.turns.every(function (t) { return ok((k.man[t.clip] || {}).pack || ''); }); });
+  }
+  function freshFrom(now, opts) { return freshCount(now, opts) >= (opts.n || 5) ? now : null; }
+
   /* ---- which exchange, question and version (A3 least-heard-first; R13 item memory) ---- */
   var GOLD = 0.6180339887498949, ORD = {}, ORD_N = 0, NEAR = 6;
   function unit(s) { return (ES.core.hash(String(s)) % 1000003) / 1000003; }
@@ -309,7 +322,7 @@
       var open = list.filter(function (x) { return used.indexOf(x.id) < 0; }), old = lr ? open.filter(function (x) { return heard(ctx, x); }) : [];
       var spare = (k.practiceByClass[cls] || []).filter(function (x) { return used.indexOf(x.id) < 0; }).concat(old);
       if (spare.length) {
-        var eo = C().pick(rng, spare), qo = C().pick(rng.fork('q'), eo.qs.length ? eo.qs : eo.practice), vo = versionAt(qo, rng.fork('version').next());
+        var eo = C().pick(C().itemRng(rng), spare), qo = C().pick(rng.fork('q'), eo.qs.length ? eo.qs : eo.practice), vo = versionAt(qo, rng.fork('version').next());
         return { e: eo, q: qo, s: vo.s, c: vo.c, key: vo.key };
       }
     }
@@ -324,7 +337,7 @@
         return it;
       }
     }
-    var fresh = list.filter(function (x) { return used.indexOf(x.id) < 0; }), e = C().pick(rng, fresh.length ? fresh : list), q = C().pick(rng.fork('q'), e.qs);
+    var fresh = list.filter(function (x) { return used.indexOf(x.id) < 0; }), e = C().pick(C().itemRng(rng), fresh.length ? fresh : list), q = C().pick(rng.fork('q'), e.qs);
     var v = versionAt(q, rng.fork('version').next());
     return { e: e, q: q, s: v.s, c: v.c, key: v.key };
   }
@@ -411,5 +424,5 @@
 
   I.convPick = { content: content, speakers: speakers, asked: asked, balance: balance, solve: solve, wrongOf: wrongOf, kindsOf: kindsOf,
     passOrder: passOrder, itemAt: itemAt, versionAt: versionAt, choose: choose, classFor: classFor, steer: steer, gistSlot: gistSlot, whoSlot: whoSlot,
-    heard: heard, itemKey: itemKey, transcript: transcript, CLASSES: CLASSES, VOICE: VOICE, VERSIONS: VERSIONS, MIN_TURNS: MIN_TURNS, FEATS: FEATS };
+    heard: heard, freshCount: freshCount, freshFrom: freshFrom, playable: playable, itemKey: itemKey, transcript: transcript, CLASSES: CLASSES, VOICE: VOICE, VERSIONS: VERSIONS, MIN_TURNS: MIN_TURNS, FEATS: FEATS };
 })(typeof window !== 'undefined' ? window : globalThis);

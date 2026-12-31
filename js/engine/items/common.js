@@ -207,6 +207,9 @@
      their own confusions. */
   var CUR = null;
   function using(cur, fn) { var prev = CUR; CUR = cur; try { return fn(); } finally { CUR = prev; } }
+  /** 1.3 (flow.example): the stream the item in progress is drawn from. ctx.itemSeed names the voice and the words by
+      themselves, whatever the dials are, so one sentence can be heard at two settings; every other call keeps its rng. */
+  function itemRng(rng) { var s = CUR && CUR.ctx && CUR.ctx.itemSeed; return s ? ES.core.rng(String(s)) : rng; }
   var SIX = { crowd: 1, far: 1, strange: 1, repair: 1 };
   function curN() { var a = CUR && CUR.setting && CUR.setting.answer; return a && a.n && SIX[CUR.ex] ? a.n : null; }
   function confOf(w) { var lr = CUR && CUR.ctx && CUR.ctx.learner; return lr && lr.state && ES.engine.answers ? ES.engine.answers.confusions(lr, w) : []; }
@@ -461,8 +464,23 @@
     var idx = items.map(function (it, i) { return i; }).sort(function (a, b) { return last[a] - last[b]; });
     return idx.slice(0, Math.max(1, Math.ceil(FRESH.keep * items.length))).map(function (i) { return items[i]; });
   }
+  /** 1.3 P8 (CONTRACTS-v1.3 2.3, K43): how many items of an exercise count today (their answers may move a threshold),
+      in the packs its next set would play with. Infinity for an exercise without the memory rule: only Conversation's talks
+      are too few to come fresh for ever. opts: {learner, packs: 'first' | 'all' | 'present'}. */
+  function freshCount(ex, now, opts) {
+    var P = ES.engine.items.convPick;
+    return ex === 'conversation' && P && P.freshCount ? P.freshCount(now, opts || {}) : Infinity;
+  }
+  /** The first moment (ms) from which at least opts.n items count again (default 5: the shortest set of talks), `now` when
+      they do already, null when that cannot be told. */
+  function freshFrom(ex, now, opts) {
+    var P = ES.engine.items.convPick;
+    return ex === 'conversation' && P && P.freshFrom ? P.freshFrom(now, opts || {}) : now;
+  }
+  ES.engine.items.fresh = freshCount;
+  ES.engine.items.freshFrom = freshFrom;
   ES.engine.items.common = { ri: ri, pick: pick, shuffle: shuffle, sample: sample, chance: chance, weighted: weighted,
-    norm: norm, slug: slug, uniq: uniq, homophones: homophones, HOMO: HOMO, isNum: isNum, slot: slot, using: using, current: function () { return CUR; }, answerDist: answerDist, memo: memo, remember: remember,
+    norm: norm, slug: slug, uniq: uniq, homophones: homophones, HOMO: HOMO, isNum: isNum, slot: slot, using: using, itemRng: itemRng, current: function () { return CUR; }, answerDist: answerDist, memo: memo, remember: remember,
     recentOf: recentOf, breadthOf: breadthOf, sequence: sequence, seedOf: seedOf, withWords: withWords, replayOf: replayOf, WITH_WORDS: WITH_WORDS,
     narrow: narrow, liveFor: liveFor, applyLive: applyLive, liveCopy: liveCopy, liveSetting: liveSetting, yardstick: yardstick, leadIn: leadIn, clipWords: clipWords, wordSpan: wordSpan, annotate: annotate,
     FRESH: FRESH, itemHash: itemHash, itemKeyOf: itemKeyOf, noteItem: noteItem, freshItems: freshItems };

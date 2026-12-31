@@ -406,7 +406,7 @@
     return { voice: tv, clips: tc, seats: seats };
   }
   function phaseOf(ctx) {
-    if (ctx.packs === 'first' || ctx.packs === 'all') return ctx.packs === 'first' ? 'first' : null;
+    if (ctx.packs === 'first' || ctx.packs === 'all' || ctx.packs === 'present') return ctx.packs === 'all' ? null : ctx.packs;
     return E.packs && E.packs.phase(ctx.learner || E.learner) === 'first' ? 'first' : null;
   }
   /** One board for the record `st`. ctx: {practice, fixed (a set that does not teach: yardstick settings), seed,
