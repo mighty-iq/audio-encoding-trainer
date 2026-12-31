@@ -191,7 +191,7 @@
   }
 
   function mount(root) {
-    var w = W(), real = ES.ui.session.realAvailable(), isNew = !real || !X().finished();
+    var w = W(), isNew = !X().finished();
     root.appendChild(U.el('div', { class: 'wrap home' + (isNew ? ' is-new' : '') }, [
       w.header(),
       topCard(),
