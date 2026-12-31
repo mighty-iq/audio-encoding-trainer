@@ -64,7 +64,7 @@ export const tests = {
   'C11-02: the season texts name both placebo-controlled game studies, as the guide does'(ES, assert) {
     ['screen-season.js', 'ui-home.js', 'season.js'].forEach((f) => assert.ok(!/one placebo-controlled game study/.test(src(f)), f));
     assert.ok(/placebo-controlled game studies we know of, the gains were gone one to two months after play stopped \(Whitton 2017; Lelo de Larrea-Mancera 2022\)/.test(src('screen-season.js')));
-    assert.equal((src('ui-home.js').match(/placebo-controlled game studies we know of, the gains were gone one to two months after play stopped/g) || []).length, 2);
+    assert.equal((src('ui-home.js').match(/placebo-controlled game studies we know of, the gains were gone one to two months after play stopped/g) || []).length, 1);     // 1.3: the re-check is a row on Home, so the season's end is the one text
   },
   'C11-09: the daily minute and the weekly invite in the fixed form: built by the Chimera community, post your card there'(ES, assert) {
     [['screen-daily.js', 'daily'], ['screen-weekly.js', 'weekly']].forEach(([f, w]) => {
